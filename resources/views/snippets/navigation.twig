@@ -1,0 +1,303 @@
+{% set active_menu = active_menu ?? null %}
+{% set coach_global_enabled = option.features.coach.is_enabled is defined ? option.features.coach.is_enabled : true %}
+{% set coach_plan_enabled = workspace.subscription.plan.config.coach.is_enabled is defined ? workspace.subscription.plan.config.coach.is_enabled : true %}
+{% set coach_enabled = coach_global_enabled and coach_plan_enabled %}
+{% set visual_studio_global_enabled = option.features.visual_studio.is_enabled is defined ? option.features.visual_studio.is_enabled : true %}
+{% set visual_studio_plan_enabled = workspace.subscription.plan.config.visual_studio.is_enabled is defined ? workspace.subscription.plan.config.visual_studio.is_enabled : true %}
+{% set visual_studio_enabled = visual_studio_global_enabled and visual_studio_plan_enabled %}
+{% set studio_plan_enabled_by_url = {
+	'/app/imagine': workspace.subscription.plan.config.imagine.is_enabled is defined ? workspace.subscription.plan.config.imagine.is_enabled : true,
+	'/app/video': workspace.subscription.plan.config.video.is_enabled is defined ? workspace.subscription.plan.config.video.is_enabled : true,
+	'/app/visual-studio': visual_studio_plan_enabled,
+	'/app/transcriber': workspace.subscription.plan.config.transcriber.is_enabled is defined ? workspace.subscription.plan.config.transcriber.is_enabled : true,
+	'/app/composer': workspace.subscription.plan.config.composer.is_enabled is defined ? workspace.subscription.plan.config.composer.is_enabled : true,
+	'/app/voice-isolator': workspace.subscription.plan.config.voice_isolator.is_enabled is defined ? workspace.subscription.plan.config.voice_isolator.is_enabled : true
+} %}
+{% set studio_urls = [
+	'/app/imagine',
+	'/app/video',
+	'/app/visual-studio',
+	'/app/transcriber',
+	'/app/composer',
+	'/app/voice-isolator'
+] %}
+{% set studio_display_label_by_url = {
+	'/app/imagine': p__('nav', 'Image'),
+	'/app/video': p__('nav', 'Vidéo'),
+	'/app/visual-studio': p__('nav', 'Canva'),
+	'/app/transcriber': p__('nav', 'Réunions'),
+	'/app/voice-isolator': p__('nav', 'Isolateur de voix'),
+	'/app/composer': p__('nav', 'Musique')
+} %}
+{% set disabled_studio_urls = [] %}
+{% if not visual_studio_global_enabled %}
+	{% set disabled_studio_urls = disabled_studio_urls|merge(['/app/visual-studio']) %}
+{% endif %}
+
+<nav class="flex overflow-y-auto overflow-x-hidden flex-col gap-4 px-4 group-data-collapsed/html:overflow-visible">
+	{% set cls = 'flex items-center gap-1 p-1 rounded-lg text-sm transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
+	{% set active = 'bg-main no-underline text-content dark:bg-[#040505]' %}
+
+	{% set lock = '' %}
+	{% if view_namespace == 'admin' %}
+		{% for key, section in nav.admin|filter((section,key) => key not in ['account', 'settings']) %}
+			{% if section.items|default([])|length > 0 %}
+				<div class="group/nav-section" data-nav-section="admin.{{ key }}" x-data="navSection('admin', '{{ key }}')" :class="{ 'is-collapsed': !open }">
+					{% if section.label %}
+						<h4 class="flex p-1 text-xs font-medium text-intermediate-content-dimmed">
+							<button type="button" class="cursor-pointer" data-nav-section-toggle="admin.{{ key }}" @click="toggle()" :aria-expanded="open.toString()">
+								<span>{{ p__('nav', section.label) }}</span>
+								<i class="inline-flex rotate-90 transition-transform duration-200 ti ti-chevron-right group-[.is-collapsed]/nav-section:rotate-0"></i>
+							</button>
+						</h4>
+					{% endif %}
+					<div x-cloak x-show="open" x-transition.opacity.duration.150ms :aria-hidden="(!open).toString()">
+						<ul class="overflow-hidden flex flex-col gap-0.5">
+							{% for item in section.items %}
+								<li>
+									<a href="{{ item.url }}" class="{{ cls }} {{ item.from or item.to ? 'p-1.5 gap-1.5' : '' }} {{ active_menu == item.url ? active : '' }}">
+										{% set iconcls = 'flex items-center justify-center size-6 rounded-[40%] ' ~ (item.from or item.to ? 'text-white bg-black from-black to-black bg-linear-to-br' : '') %}
+										<div class="{{ iconcls }}" style="--tw-gradient-from: {{ item.from ?? item.to }}; --tw-gradient-to: {{ item.to ?? item.from ?? '#006ABF' }}">
+											{% if item.iconType.value == 'ti' %}<i class="text-lg ti ti-{{ item.icon }}"></i>{% elseif item.iconType.value == 'svg' %}{{ item.icon|raw }}{% elseif item.iconType.value == 'src' %}<img src="{{ item.icon }}" alt="{{ item.label }}">{% elseif item.iconType.value == 'include' %}{% include item.icon %}{% endif %}
+										</div>
+										{{ p__('nav', item.label) }}
+									</a>
+								</li>
+							{% endfor %}
+						</ul>
+					</div>
+				</div>
+			{% endif %}
+		{% endfor %}
+	{% else %}
+		{% if user.is_email_verified == false and option.site.email_verification_policy is defined and option.site.email_verification_policy == 'strict' %}
+			{% set cls = cls ~ " opacity-50 hover:opacity-100 group grayscale hover:grayscale-0" %}
+			{% set lock %}<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ __('Email verification required') }}"></i>{% endset %}
+		{% endif %}
+
+		{% for key, section in nav.app|filter((section,key) => key not in [ 'secondary', 'account', 'workspace']) %}
+			{% if section.items|default([])|length > 0 %}
+				<div class="group/nav-section" data-nav-section="app.{{ key }}" x-data="navSection('app', '{{ key }}')" :class="{ 'is-collapsed': !open }">
+					{% if section.label %}
+						<h4 class="flex p-1 text-xs font-medium text-intermediate-content-dimmed">
+							<button type="button" class="cursor-pointer" data-nav-section-toggle="app.{{ key }}" @click="toggle()" :aria-expanded="open.toString()">
+								<span>{{ p__('nav', section.label) }}</span>
+								<i class="inline-flex rotate-90 transition-transform duration-200 ti ti-chevron-right group-[.is-collapsed]/nav-section:rotate-0"></i>
+							</button>
+						</h4>
+					{% endif %}
+					<div x-cloak x-show="open" x-transition.opacity.duration.150ms :aria-hidden="(!open).toString()">
+
+					{% set studio_items = key == 'apps' ? section.items|filter(item => item.url in studio_urls and item.url not in disabled_studio_urls) : [] %}
+					{% set first_studio_item = studio_items|length > 0 ? studio_items|first : null %}
+					{% set first_studio_url = first_studio_item ? first_studio_item.url : null %}
+					{% set active_studio_items = studio_items|filter(item => item.url == active_menu) %}
+					{% set active_studio_item = active_studio_items|length > 0 ? active_studio_items|first : null %}
+
+					<ul class="flex flex-col gap-0.5">
+						{% for item in section.items %}
+							{% if (item.url != '/app/coach' or coach_enabled) and (item.url != '/app/visual-studio' or visual_studio_global_enabled) %}
+								{% if key == 'apps' and item.url in studio_urls %}
+									{% if item.url == first_studio_url %}
+										<li>
+											<div
+												class="relative"
+												x-data="{
+													studioMenuOpen: false,
+													studioMenuStyle: '',
+													positionStudioMenu() {
+														const button = this.$refs.studioButton;
+														const menu = this.$refs.studioMenu;
+
+														if (!button || !menu) {
+															return;
+														}
+
+														const gap = 8;
+														const rect = button.getBoundingClientRect();
+														const width = Math.min(240, window.innerWidth - 24);
+														const height = menu.offsetHeight || 260;
+														const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+														let top = rect.bottom + gap;
+
+														if (top + height > window.innerHeight - 12) {
+															top = Math.max(12, rect.top - height - gap);
+														}
+
+														const maxHeight = Math.max(160, window.innerHeight - top - 12);
+														this.studioMenuStyle = '--avata-menu-left:' + left + 'px;--avata-menu-top:' + top + 'px;width:' + width + 'px;max-height:' + maxHeight + 'px;';
+													},
+													toggleStudioMenu() {
+														this.studioMenuOpen = !this.studioMenuOpen;
+
+														if (this.studioMenuOpen) {
+															this.$nextTick(() => this.positionStudioMenu());
+														}
+													},
+													closeStudioMenu() {
+														this.studioMenuOpen = false;
+													}
+												}"
+												@click.outside="closeStudioMenu()"
+												@keydown.escape.window="closeStudioMenu()"
+												@resize.window="studioMenuOpen && positionStudioMenu()"
+												@scroll.window="studioMenuOpen && positionStudioMenu()">
+												<div class="w-60 menu menu-fixed peer" data-testid="studio-menu" x-ref="studioMenu" x-show="studioMenuOpen" :style="studioMenuStyle" :data-open="studioMenuOpen ? '' : null" @click="closeStudioMenu()">
+													<div class="flex flex-col gap-1">
+														<a href="{{ active_studio_item ? active_studio_item.url : first_studio_url }}" class="flex gap-3 items-center px-4 py-2 w-full hover:bg-intermediate group text-left rounded-xl">
+															{% set icon_source = active_studio_item ?? first_studio_item %}
+															{% set icon_source_locked = icon_source and studio_plan_enabled_by_url[icon_source.url] is defined and studio_plan_enabled_by_url[icon_source.url] == false %}
+															{% set iconcls = 'flex items-center justify-center size-7 rounded-[40%] text-white bg-black from-black to-black bg-linear-to-br' %}
+
+															<div class="{{ iconcls }}" style="--tw-gradient-from: {{ icon_source.from ?? icon_source.to ?? '#600989' }}; --tw-gradient-to: {{ icon_source.to ?? icon_source.from ?? '#CF83F3' }}">
+																{% if icon_source.iconType.value == 'ti' %}
+																	<i class="text-lg ti ti-{{ icon_source.icon }}"></i>
+																{% elseif icon_source.iconType.value == 'svg' %}
+																	{{ icon_source.icon|raw }}
+																{% elseif icon_source.iconType.value == 'src' %}
+																	<img src="{{ icon_source.icon }}" alt="{{ icon_source.label }}">
+																{% elseif icon_source.iconType.value == 'include' %}
+																	{% include icon_source.icon %}
+																{% endif %}
+															</div>
+
+															<div class="max-w-[120px] whitespace-nowrap">
+																<div class="overflow-hidden font-semibold text-ellipsis text-xs">
+																	{{ p__('nav', 'Studio') }}
+																</div>
+
+																<div class="overflow-hidden text-xs text-content-dimmed text-ellipsis">
+																	{{ active_studio_item ? studio_display_label_by_url[active_studio_item.url]|default(p__('nav', active_studio_item.label)) : __('Image, vidéo, musique') }}
+																</div>
+															</div>
+
+															{% if icon_source_locked %}
+																<i class="text-lg ti ti-lock text-content-dimmed" x-tooltip.raw="{{ __('Non inclus dans votre forfait') }}"></i>
+															{% endif %}
+
+															<i class="ms-auto text-lg ti ti-arrow-right text-content-dimmed group-hover:text-content"></i>
+														</a>
+
+														<hr class="border-t border-line-dimmed">
+
+														<ul>
+															{% for studio_item in studio_items %}
+																{% set studio_item_locked = studio_plan_enabled_by_url[studio_item.url] is defined and studio_plan_enabled_by_url[studio_item.url] == false %}
+																<li>
+																	<a href="{{ studio_item.url }}" class="menu-item {{ active_menu == studio_item.url ? 'bg-main text-content dark:bg-[#040505]' : '' }} {{ studio_item_locked ? 'opacity-70' : '' }}">
+																		{% set iconcls = 'flex items-center justify-center size-6 rounded-[40%] ' %}
+
+																		{% if studio_item.from or studio_item.to %}
+																			{% set iconcls = iconcls ~ 'text-white bg-black from-black to-black bg-linear-to-br' %}
+																		{% endif %}
+
+																		<div class="{{ iconcls }}" style="--tw-gradient-from: {{ studio_item.from ?? studio_item.to }}; --tw-gradient-to: {{ studio_item.to ?? studio_item.from ?? '#006ABF' }}">
+																			{% if studio_item.iconType.value == 'ti' %}
+																				<i class="text-lg ti ti-{{ studio_item.icon }}"></i>
+																			{% elseif studio_item.iconType.value == 'svg' %}
+																				{{ studio_item.icon|raw }}
+																			{% elseif studio_item.iconType.value == 'src' %}
+																				<img src="{{ studio_item.icon }}" alt="{{ studio_item.label }}">
+																			{% elseif studio_item.iconType.value == 'include' %}
+																				{% include studio_item.icon %}
+																			{% endif %}
+																		</div>
+
+																		{{ studio_display_label_by_url[studio_item.url]|default(p__('nav', studio_item.label)) }}
+
+																		{% if studio_item_locked %}
+																			<i class="ms-auto text-base ti ti-lock text-content-dimmed" x-tooltip.raw="{{ __('Non inclus dans votre forfait') }}"></i>
+																		{% endif %}
+																	</a>
+																</li>
+															{% endfor %}
+														</ul>
+													</div>
+												</div>
+
+												<button type="button" data-testid="studio-menu-toggle" x-ref="studioButton" class="flex items-center group w-full gap-2 px-2 py-1 text-start border rounded-lg border-line hover:bg-main peer-data-open:bg-main {{ active_menu in studio_urls ? active : '' }}" @click.stop="toggleStudioMenu()" :aria-expanded="studioMenuOpen.toString()">
+													{% set icon_source = active_studio_item ?? first_studio_item %}
+													{% set active_studio_locked = icon_source and studio_plan_enabled_by_url[icon_source.url] is defined and studio_plan_enabled_by_url[icon_source.url] == false %}
+													{% set iconcls = 'flex items-center justify-center size-7 rounded-[40%] text-white bg-black from-black to-black bg-linear-to-br' %}
+
+													<div class="{{ iconcls }}" style="--tw-gradient-from: {{ icon_source.from ?? icon_source.to ?? '#600989' }}; --tw-gradient-to: {{ icon_source.to ?? icon_source.from ?? '#CF83F3' }}">
+														{% if icon_source.iconType.value == 'ti' %}
+															<i class="text-lg ti ti-{{ icon_source.icon }}"></i>
+														{% elseif icon_source.iconType.value == 'svg' %}
+															{{ icon_source.icon|raw }}
+														{% elseif icon_source.iconType.value == 'src' %}
+															<img src="{{ icon_source.icon }}" alt="{{ icon_source.label }}">
+														{% elseif icon_source.iconType.value == 'include' %}
+															{% include icon_source.icon %}
+														{% endif %}
+													</div>
+
+													<div class="max-w-28 whitespace-nowrap">
+														<div class="overflow-hidden font-semibold text-xs text-ellipsis">
+															{{ p__('nav', 'Studio') }}
+														</div>
+
+														<div class="overflow-hidden text-xs text-intermediate-content-dimmed text-ellipsis">
+															{{ active_studio_item ? studio_display_label_by_url[active_studio_item.url]|default(p__('nav', active_studio_item.label)) : __('Image, vidéo, musique') }}
+														</div>
+													</div>
+
+													{% if active_studio_locked %}
+														<i class="ms-auto text-base ti ti-lock text-intermediate-content-dimmed" x-tooltip.raw="{{ __('Non inclus dans votre forfait') }}"></i>
+													{% endif %}
+
+													<i class="ti ti-selector text-lg text-intermediate-content-dimmed {{ active_studio_locked ? '' : 'ms-auto' }} group-hover:text-intermediate-content"></i>
+													{{ lock }}
+												</button>
+											</div>
+										</li>
+									{% endif %}
+								{% else %}
+									<li>
+										<a href="{{ item.url }}" class="{{ cls }} {{ item.from or item.to ? 'p-1.5 gap-1.5' : '' }} {{ active_menu == item.url ? active : '' }}">
+											{% set iconcls = 'flex items-center justify-center size-6 rounded-[40%] ' %}
+
+											{% if item.from or item.to %}
+												{% set iconcls = iconcls ~ 'text-white bg-black from-black to-black bg-linear-to-br' %}
+											{% endif %}
+
+											<div class="{{ iconcls }}" style="--tw-gradient-from: {{ item.from ?? item.to }}; --tw-gradient-to: {{ item.to ?? item.from ?? '#006ABF' }}">
+												{% if item.iconType.value == 'ti' %}
+													<i class="text-lg ti ti-{{ item.icon }}"></i>
+												{% elseif item.iconType.value == 'svg' %}
+													{{ item.icon|raw }}
+												{% elseif item.iconType.value == 'src' %}
+													<img src="{{ item.icon }}" alt="{{ item.label }}">
+												{% elseif item.iconType.value == 'include' %}
+													{% include item.icon %}
+												{% endif %}
+											</div>
+
+											{{ p__('nav', item.label) }}
+											{{ lock }}
+										</a>
+									</li>
+								{% endif %}
+							{% endif %}
+						{% endfor %}
+					</ul>
+				</div>
+			</div>
+			{% endif %}
+		{% endfor %}
+	{% endif %}
+</nav>
+
+<script>
+	(function () {
+		try {
+			var stored = JSON.parse(localStorage.getItem('nav_sections') || '{}');
+
+			document.querySelectorAll('[data-nav-section]').forEach(function (el) {
+				if (stored[el.dataset.navSection] === false) {
+					el.classList.add('is-collapsed');
+				}
+			});
+		} catch (e) {}
+	})();
+</script>

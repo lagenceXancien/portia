@@ -1,0 +1,49 @@
+<footer class="aw-site-footer">
+  <div class="aw-shell">
+    <div class="aw-site-footer__main">
+      <div class="aw-footer-brand">
+        <a class="aw-brand aw-brand--footer" href="{{ public_home }}" aria-label="{{ d__('theme', 'Avatawork home') }}">
+          <img src="/assets/favicon.f7d410b6.svg" width="32" height="32" alt="">
+          <span>Avatawork</span>
+        </a>
+        <p>{{ d__('theme', 'From brief to delivery, Avatawork brings work, AI and client reviews together in one space.') }}</p>
+      </div>
+
+      <nav class="aw-footer-nav" aria-label="{{ d__('theme', 'Footer navigation') }}">
+        <div>
+          <h2>{{ d__('theme', 'Explore') }}</h2>
+          <a href="{{ public_home }}#workflow">{{ d__('theme', 'Workflow') }}</a>
+          <a href="{{ public_home }}#product">{{ d__('theme', 'Product') }}</a>
+          <a href="{{ public_home }}/use-cases">{{ d__('theme', 'Use cases') }}</a>
+        </div>
+        <div>
+          <h2>{{ d__('theme', 'Contact') }}</h2>
+          <a href="mailto:support@avatawork.com">support@avatawork.com</a>
+        </div>
+        {% if
+          (option.policies.tos is defined and option.policies.tos is not empty)
+          or (option.policies.privacy is defined and option.policies.privacy is not empty)
+          or (option.policies.refund is defined and option.policies.refund is not empty)
+        %}
+          <div>
+            <h2>{{ d__('theme', 'Legal') }}</h2>
+            {% if option.policies.tos is defined and option.policies.tos is not empty %}
+              <a href="/policies/terms">{{ d__('theme', 'Terms of service') }}</a>
+            {% endif %}
+            {% if option.policies.privacy is defined and option.policies.privacy is not empty %}
+              <a href="/policies/privacy">{{ d__('theme', 'Privacy policy') }}</a>
+            {% endif %}
+            {% if option.policies.refund is defined and option.policies.refund is not empty %}
+              <a href="/policies/refund">{{ d__('theme', 'Refund policy') }}</a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </nav>
+    </div>
+
+    <div class="aw-site-footer__bottom">
+      <p>&copy; {{ 'now'|date('Y') }} Avatawork. {{ d__('theme', 'All rights reserved.') }}</p>
+      <p>{{ d__('theme', 'Human review remains part of every delivery.') }}</p>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,57 @@
+
+
+x-code {
+    pre {
+      @apply border border-line-dimmed p-0.5 rounded-2xl text-sm;
+    }
+    
+    .actions {
+      @apply flex items-center gap-2 text-content-dimmed justify-between px-4 py-2 bg-line-dimmed rounded-t-[14px];
+    }
+    
+    .lang {
+      @apply uppercase pointer-events-none text-xs;
+    }
+    
+    .copy {
+      @apply cursor-pointer hover:text-content;
+    }
+    
+    .code-wrapper {
+      @apply overflow-x-auto p-4 bg-line-super-dimmed rounded-b-[14px];
+      
+      /* Scrollbar always exists but transparent by default */
+      &::-webkit-scrollbar {
+        @apply w-2 h-2;
+      }
+      
+      &::-webkit-scrollbar-track {
+        @apply bg-line-dimmed/0;
+      }
+      
+      &::-webkit-scrollbar-thumb {
+        @apply bg-transparent rounded-xl transition-colors;
+      }
+      
+      /* Show scrollbar on hover */
+      &:hover::-webkit-scrollbar-thumb {
+        @apply bg-line;
+        
+        &:hover {
+          @apply bg-content-dimmed;
+        }
+      }
+      
+      /* Firefox */
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      
+      &:hover {
+        scrollbar-color: var(--color-line) transparent;
+      }
+    }
+    
+    code {
+      @apply text-left block whitespace-pre;
+    }
+}

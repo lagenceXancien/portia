@@ -1,0 +1,57 @@
+{% set disabled = disabled|default('false') %}
+
+<div class="relative" x-data @click.outside="$refs.{{ ref }} && $refs.{{ ref }}.removeAttribute('data-open')">
+	<button
+		type="button"
+		class="input justify-between text-start"
+		:disabled="{{ disabled }}"
+		:aria-disabled="{{ disabled }}"
+		@click="if (!({{ disabled }})) { $refs.{{ ref }}.toggleAttribute('data-open') }"
+		aria-haspopup="listbox"
+	>
+		<span class="font-medium text-content" x-text="timeValue('{{ model }}')"></span>
+		<i class="text-xl ti ti-clock text-content-dimmed"></i>
+	</button>
+
+	<div class="menu menu-bl w-full min-w-72" x-ref="{{ ref }}" @click.stop>
+		<div class="grid grid-cols-2 gap-1 p-1">
+			<div class="min-w-0">
+				<p class="px-3 py-2 text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Heure') }}</p>
+				<ul class="max-h-56 overflow-y-auto pe-1 scrollbar" role="listbox">
+					<template x-for="hour in timeHours" :key="hour">
+						<li>
+							<button
+								type="button"
+								class="menu-item justify-between"
+								:class="timeHour(timeValue('{{ model }}')) === hour ? 'font-semibold' : ''"
+								@click="setScheduleTimeHour('{{ model }}', hour)"
+							>
+								<span x-text="hour"></span>
+								<i x-show="timeHour(timeValue('{{ model }}')) === hour" class="ti ti-square-rounded-check-filled text-success"></i>
+							</button>
+						</li>
+					</template>
+				</ul>
+			</div>
+
+			<div class="min-w-0">
+				<p class="px-3 py-2 text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Minute') }}</p>
+				<ul class="max-h-56 overflow-y-auto ps-1 scrollbar" role="listbox">
+					<template x-for="minute in timeMinutes" :key="minute">
+						<li>
+							<button
+								type="button"
+								class="menu-item justify-between"
+								:class="timeMinute(timeValue('{{ model }}')) === minute ? 'font-semibold' : ''"
+								@click="setScheduleTimeMinute('{{ model }}', minute); $refs.{{ ref }}.removeAttribute('data-open')"
+							>
+								<span x-text="minute"></span>
+								<i x-show="timeMinute(timeValue('{{ model }}')) === minute" class="ti ti-square-rounded-check-filled text-success"></i>
+							</button>
+						</li>
+					</template>
+				</ul>
+			</div>
+		</div>
+	</div>
+</div>

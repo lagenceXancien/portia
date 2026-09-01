@@ -1,0 +1,635 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = active_menu|default('/app/library') %}
+{% set main_container_class = 'w-full px-0 lg:px-0 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden lg:!pt-0' %}
+{% set mobile_head_button = {
+  link: editor_work_folder_href|default(null) ? editor_work_folder_href|trim('/') : (document is defined and document ? 'app/library/documents' : 'app/writer')
+} %}
+
+{% set xdata %}
+editorView(
+{{ (document ?? null)|json_encode|raw }},
+{{ services|json_encode|raw }},
+{{ (model ?? option.features.chat.default_model ?? 'gpt-3.5-turbo')|json_encode|raw }}
+)
+{% endset %}
+
+{% set types = [] %}
+{% if workspace.subscription.plan.config.tools.embedding_search|default(false) %}
+	{% set types = types|merge([
+  '.pdf',
+  '.json',
+  'text/*',
+  '.doc',
+  '.docx',
+  '.odt',
+  '.xml',
+  '.yml',
+  '.yaml',
+  '.csv',
+  ]) %}
+{% endif %}
+
+{% set capabilities = ['embedding_search', 'web_search', 'google_search', 'web_read', 'web_extract', 'web_scrap', 'generate_image', 'generate_document', 'generate_pdf']|filter(
+  cap => (option.features.tools[cap].is_enabled is defined
+    ? option.features.tools[cap].is_enabled
+    : cap in ['generate_document', 'generate_pdf'])
+  and workspace.subscription.plan.config.tools[cap]|default(false)
+) %}
+
+{% set editor_chat_xdata %}
+chat(
+model,
+services,
+null,
+conversation,
+{{ types|json_encode|raw }},
+toolLabels,
+toolProcessingLabels,
+{{ __('Réflexion...')|json_encode|raw }},
+{{ __('Traitement...')|json_encode|raw }},
+{
+	embedded: true,
+	preserveCurrentUrl: true,
+	disableHistory: true,
+	conversationEndpoint: document?.id ? `/editor/documents/${document.id}/conversation` : '/ai/conversations',
+	effortLabel: {{ {
+		'none': __('Désactivé'),
+		'minimal': __('Minimal'),
+		'low': __('Low'),
+		'medium': __('Medium'),
+		'high': __('High'),
+		'xhigh': __('Extra high'),
+		'max': __('Max'),
+	}|json_encode|raw }}
+},
+{{ user|json_encode|raw }}
+)
+{% endset %}
+
+{% block title p__('title', 'Éditeur de document')|title %}
+
+{% block footer %}{% endblock %}
+
+{% block template %}
+	<div class="avata-editor flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_32rem]">
+		<div class="flex min-h-0 min-w-0 grow flex-col overflow-hidden">
+			<section class="grow min-h-0 min-w-0 overflow-hidden bg-main">
+				<div class="avata-editor-document-scroll h-full min-h-0 overflow-x-hidden overflow-y-auto">
+					<div class="avata-editor-document-frame mx-auto max-w-4xl px-5 py-8 md:px-8 md:py-12">
+					<div x-show="isCreating" class="flex min-h-96 items-center justify-center text-sm text-content-dimmed">
+						{% include "/snippets/spinner.twig" %}
+					</div>
+
+					<div x-show="!isCreating" class="relative">
+						<div class="mb-6 flex items-start gap-4">
+							<div class="min-w-0 grow">
+								<nav x-show="document?.work_folder?.href" class="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs font-semibold text-content-dimmed">
+									<a href="/app/work-folders" class="hover:text-content">{{ p__('button', 'Dossiers') }}</a>
+									<i class="ti ti-chevron-right text-sm"></i>
+									<template x-if="document?.work_folder?.parent_href">
+										<span class="inline-flex min-w-0 items-center gap-1">
+											<a :href="document.work_folder.parent_href" class="max-w-44 truncate hover:text-content" x-text="document.work_folder.parent_name || '{{ __('Client')|e('js') }}'"></a>
+											<i class="ti ti-chevron-right text-sm"></i>
+										</span>
+									</template>
+									<a :href="document?.work_folder?.href || '#'" class="max-w-52 truncate hover:text-content" x-text="document?.work_folder?.name || '{{ __('Projet')|e('js') }}'"></a>
+									<i class="ti ti-chevron-right text-sm"></i>
+									<span
+										class="max-w-64 truncate text-content"
+										x-text="document?.work_folder?.task_id
+											? (document?.work_folder?.task_title || document?.title || '{{ p__('label', 'Tâche')|e('js') }}')
+											: '{{ p__('label', 'Document')|e('js') }}'">
+										{{ p__('label', 'Document') }}
+									</span>
+								</nav>
+
+								<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="title">
+									<textarea placeholder="{{ __('Untitled resource') }}" autocomplete="off" x-model="title" rows="1" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
+								</div>
+
+								<div class="mt-1">
+									<x-uuid x-text="document?.id"></x-uuid>
+								</div>
+							</div>
+
+							<div class="hidden shrink-0 items-center gap-2 md:flex">
+								<a x-show="document?.work_folder?.href" :href="document?.work_folder?.href || '#'" class="text-content-dimmed transition-all hover:text-content" x-tooltip.raw="{{ __('Retour au dossier projet') }}">
+									<i class="text-2xl ti ti-folders"></i>
+								</a>
+
+								<div class="avata-editor-history-actions" aria-label="{{ __('Historique') }}">
+									<button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Annuler') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Annuler') }}">
+										<i class="ti ti-arrow-back-up text-xl"></i>
+									</button>
+
+									<button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Rétablir') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Rétablir') }}">
+										<i class="ti ti-arrow-forward-up text-xl"></i>
+									</button>
+								</div>
+
+								<a href="app/editor" class="text-content-dimmed transition-all hover:text-content" x-tooltip.raw="{{ __('Nouveau document') }}">
+									<i class="text-2xl ti ti-square-rounded-plus"></i>
+								</a>
+
+								<a href="app/library/documents" class="text-content-dimmed transition-all hover:text-content" x-tooltip.raw="{{ __('Bibliothèque') }}">
+									<i class="text-2xl ti ti-library"></i>
+								</a>
+							</div>
+						</div>
+
+						<div class="avata-editor-topbar mb-8 flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 text-sm md:items-center">
+							<div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2 md:flex-1">
+								{% include "snippets/audience.twig" with {ref: 'document', modal_name: 'editor-document-audience-modal'} %}
+
+								<span
+									class="hidden shrink-0 items-center gap-1 text-sm text-content-dimmed md:flex"
+									:class="{
+										'text-warning': ['dirty', 'saving', 'queued', 'retrying', 'offline'].includes(saveState),
+										'text-failure': ['error', 'conflict'].includes(saveState)
+									}"
+									x-tooltip="statusLabel">
+									<i
+										class="ti text-base"
+										:class="{
+											'ti-cloud-check': saveState === 'saved',
+											'ti-cloud-upload': ['dirty', 'saving'].includes(saveState),
+											'ti-refresh animate-spin': ['queued', 'retrying'].includes(saveState),
+											'ti-wifi-off': saveState === 'offline',
+											'ti-alert-triangle': ['error', 'conflict'].includes(saveState)
+										}"></i>
+									<span x-text="statusLabel"></span>
+								</span>
+
+								<span class="hidden shrink-0 items-center gap-1 text-sm text-content-dimmed lg:flex" x-tooltip.raw="{{ __('Character count') }}">
+									{% set count %}
+									<span x-text="characterCount"></span>
+									{% endset %}
+
+									<i class="ti ti-square-rounded-letter-t text-base"></i>
+									{{ __(":count characters", {':count': count})|raw }}
+								</span>
+
+								<div x-show="activeCollaborators.length" class="avata-editor-collaborators" x-tooltip.raw="{{ __('Active collaborators') }}">
+									<template x-for="session in activeCollaborators" :key="session.id || session.tab_id">
+										<span class="avata-editor-collaborator" :title="collaboratorName(session)" x-text="collaboratorInitials(session)"></span>
+									</template>
+								</div>
+							</div>
+
+							<div class="avata-editor-topbar-actions ms-auto flex shrink-0 items-center justify-end gap-x-2 gap-y-2">
+								<div class="avata-editor-history-actions md:hidden" aria-label="{{ __('Historique') }}">
+									<button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Annuler') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Annuler') }}">
+										<i class="ti ti-arrow-back-up text-xl"></i>
+									</button>
+
+									<button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Rétablir') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Rétablir') }}">
+										<i class="ti ti-arrow-forward-up text-xl"></i>
+									</button>
+								</div>
+
+								<template x-if="conflict">
+									<div class="flex items-center gap-3">
+										<button type="button" class="avata-editor-icon-action text-warning hover:text-content" @click="reloadRemoteVersion()" x-tooltip.raw="{{ __('Reload latest version') }}">
+											<i class="ti ti-refresh text-xl"></i>
+										</button>
+
+										<button type="button" class="avata-editor-icon-action text-warning hover:text-content" @click="keepLocalVersion()" x-tooltip.raw="{{ __('Keep my version') }}">
+											<i class="ti ti-device-floppy text-xl"></i>
+										</button>
+									</div>
+								</template>
+
+								<div class="relative">
+									<button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" @click="toggleRevisions()" x-tooltip.raw="{{ __('History') }}">
+										<i class="ti ti-history text-xl"></i>
+									</button>
+
+									<div
+										x-show="revisionsOpen"
+										x-transition
+										@click.outside="revisionsOpen = false"
+										class="avata-editor-history-popover">
+										<div class="avata-editor-history-header">
+											<span>{{ __('History') }}</span>
+											<button type="button" class="text-content-dimmed hover:text-content" @click="loadRevisions()" :disabled="revisionsLoading">
+												<i class="ti ti-refresh" :class="{ 'animate-spin': revisionsLoading }"></i>
+											</button>
+										</div>
+
+										<div class="avata-editor-history-list">
+											<template x-for="revision in revisions" :key="revision.id">
+												<button type="button" class="avata-editor-history-item" @click="restoreRevision(revision)">
+													<span class="avata-editor-history-title" x-text="revision.title || {{ __('Untitled document')|json_encode|e('html_attr') }}"></span>
+													<span class="avata-editor-history-meta">
+														<span x-text="`v${revision.version}`"></span>
+														<span>·</span>
+														<span x-text="collaboratorName({ user: revision.user })"></span>
+													</span>
+												</button>
+											</template>
+
+											<div x-show="!revisionsLoading && revisions.length === 0" class="avata-editor-history-empty">
+												{{ __('No saved version yet.') }}
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content disabled:pointer-events-none disabled:opacity-40" data-editor-comment-trigger @click="openCommentComposer({ event: $event })" :disabled="!editor" x-tooltip.raw="{{ __('Comment') }}">
+									<i class="ti ti-message-plus text-xl"></i>
+								</button>
+
+								<div class="relative shrink-0" x-data @click.outside="$refs.editorActionsMenu.removeAttribute('data-open')">
+									<button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" @click="$refs.editorActionsMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('More actions') }}">
+										<i class="ti ti-dots text-xl"></i>
+									</button>
+
+									<div class="menu w-56" x-ref="editorActionsMenu">
+										<ul>
+											<li>
+												<button type="button" class="menu-item" @click="$refs.editorActionsMenu.removeAttribute('data-open'); copyMarkdown()">
+													<i class="ti ti-copy"></i>
+													<span>{{ __('Copier') }}</span>
+												</button>
+											</li>
+
+											<li>
+												<button type="button" class="menu-item" @click="$refs.editorActionsMenu.removeAttribute('data-open'); downloadMarkdown()">
+													<i class="ti ti-download"></i>
+													<span>{{ __('Télécharger') }}</span>
+												</button>
+											</li>
+
+											<li x-show="document?.id">
+												<a :href="document?.id ? `/app/writer/${document.id}` : '#'" class="menu-item">
+													<i class="ti ti-arrow-back-up"></i>
+													<span>{{ __('Ouvrir dans Writer') }}</span>
+												</a>
+											</li>
+
+											<li x-show="document?.work_folder?.href">
+												<a :href="document?.work_folder?.href || '#'" class="menu-item">
+													<i class="ti ti-folders"></i>
+													<span>{{ __('Retour au dossier') }}</span>
+												</a>
+											</li>
+										</ul>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<div
+							x-show="aiPopoverOpen"
+							x-transition
+							:style="aiPopoverStyle"
+							class="avata-editor-ai-popover"
+							@click.outside="Date.now() - aiOpenedAt > 300 && !aiDraftActive && closeAiPopover()">
+							<div class="avata-editor-ai-input-row">
+								<i class="ti ti-sparkles text-lg text-accent"></i>
+
+								<form class="min-w-0 grow" @submit.prevent="generateInlineAi('custom')">
+									<input
+										x-ref="aiPrompt"
+										x-model="aiPrompt"
+										type="text"
+										class="avata-editor-ai-input"
+										placeholder="{{ __('Ask AI anything...') }}"
+										:disabled="aiIsGenerating">
+								</form>
+
+								<button
+									type="button"
+									class="avata-editor-ai-send"
+									:class="{ 'is-generating': aiIsGenerating }"
+									@click="aiIsGenerating ? stopInlineAi() : generateInlineAi('custom')"
+									x-tooltip="aiIsGenerating ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Generate')|json_encode|e('html_attr') }}">
+									<i class="ti" :class="aiIsGenerating ? 'ti-square' : 'ti-arrow-up'"></i>
+								</button>
+							</div>
+
+							<div class="avata-editor-ai-actions" x-show="!aiDraftActive">
+								<template x-for="action in aiActions" :key="action.id">
+									<div class="avata-editor-ai-action-group">
+										<button type="button" class="avata-editor-ai-action" @click="runInlineAiAction(action)" :disabled="aiIsGenerating">
+											<i class="ti" :class="action.icon"></i>
+											<span class="min-w-0 grow" x-text="action.id === 'translate' && aiTranslateLanguage ? `${action.label}: ${translateLanguageLabel(aiTranslateLanguage)}` : action.label"></span>
+											<i x-show="action.id === 'translate'" class="ti ti-chevron-right avata-editor-ai-action-chevron" :class="{ 'is-open': aiTranslateMenuOpen }"></i>
+										</button>
+
+										<template x-if="action.id === 'translate'">
+											<div x-show="aiTranslateMenuOpen" x-transition class="avata-editor-ai-language-menu" @click.stop>
+												<div class="avata-editor-ai-language-search">
+													<i class="ti ti-search"></i>
+													<input
+														x-ref="aiTranslateSearch"
+														x-model="aiTranslateQuery"
+														type="search"
+														placeholder="{{ __('Search languages') }}"
+														:disabled="aiIsGenerating">
+												</div>
+
+												<div class="avata-editor-ai-language-list">
+													<template x-for="language in filteredTranslateLanguages" :key="language.code">
+														<button type="button" class="avata-editor-ai-language-option" @click="selectTranslateLanguage(language)" :disabled="aiIsGenerating">
+															<span class="avata-editor-ai-language-name" x-text="language.name"></span>
+															<span class="avata-editor-ai-language-native" x-text="language.native"></span>
+														</button>
+													</template>
+
+													<div x-show="filteredTranslateLanguages.length === 0" class="avata-editor-ai-language-empty">
+														{{ __('No language found') }}
+													</div>
+												</div>
+											</div>
+										</template>
+									</div>
+								</template>
+							</div>
+
+							<div x-show="aiDraftActive && !aiError" class="avata-editor-ai-draft-menu">
+								<button type="button" class="avata-editor-ai-draft-action primary" @click="acceptAiDraft()" :disabled="aiIsGenerating">
+									<i class="ti ti-check"></i>
+									<span>{{ __('Accept') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-draft-action" @click="stopInlineAi(false); discardAiDraft()">
+									<i class="ti ti-x"></i>
+									<span>{{ __('Discard') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-draft-action" @click="insertAiDraftBelow()" :disabled="aiIsGenerating">
+									<i class="ti ti-text-plus"></i>
+									<span>{{ __('Insert below') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-draft-action" @click="retryAiDraft()" :disabled="aiIsGenerating">
+									<i class="ti ti-arrow-back-up"></i>
+									<span>{{ __('Try again') }}</span>
+								</button>
+							</div>
+
+							<div x-show="!aiDraftActive && (aiStatus === 'generating' || aiResult || aiError)" class="avata-editor-ai-preview">
+								<template x-if="aiError">
+									<div class="avata-editor-ai-error" x-text="aiError"></div>
+								</template>
+
+								<template x-if="!aiError">
+									<div>
+										<div class="avata-editor-ai-preview-label">
+											<i class="ti" :class="aiIsGenerating ? 'ti-loader-2 animate-spin' : 'ti-file-text-spark'"></i>
+											<span x-text="aiIsGenerating ? {{ __('Generating')|json_encode|e('html_attr') }} : {{ __('Preview')|json_encode|e('html_attr') }}"></span>
+										</div>
+
+										<div class="avata-editor-ai-preview-text" x-text="aiResult || {{ __('Waiting for AI...')|json_encode|e('html_attr') }}"></div>
+									</div>
+								</template>
+							</div>
+
+							<div x-show="aiResult && !aiError && !aiDraftActive" class="avata-editor-ai-footer">
+								<button type="button" class="avata-editor-ai-footer-action primary" @click="applyAiResult('replace')">
+									<i class="ti ti-replace"></i>
+									<span>{{ __('Replace') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-footer-action" @click="applyAiResult('insert')">
+									<i class="ti ti-arrow-down-plus"></i>
+									<span>{{ __('Insert below') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-footer-action" @click="copyAiResult()">
+									<i class="ti ti-copy"></i>
+									<span>{{ __('Copy') }}</span>
+								</button>
+
+								<button type="button" class="avata-editor-ai-footer-action" @click="askAiInChat()">
+									<i class="ti ti-message-forward"></i>
+									<span>{{ __('Ask in chat') }}</span>
+								</button>
+							</div>
+						</div>
+
+						<div
+							x-show="commentComposerOpen || activeComment"
+							x-cloak
+							class="avata-editor-comment-backdrop"
+							@pointerdown.prevent.stop="closeCommentPanels()"
+							@click.prevent.stop="closeCommentPanels()"
+							aria-hidden="true"></div>
+
+						<div
+							x-show="commentComposerOpen"
+							x-cloak
+							x-transition
+							:style="commentPanelStyle"
+							data-editor-comment-panel
+							class="avata-editor-comment-card avata-editor-comment-composer"
+							@pointerdown.stop
+							@click.stop
+							@click.outside="Date.now() - commentOpenedAt > 250 && closeCommentComposer()">
+							<div class="avata-editor-comment-card-header">
+								<span class="avata-editor-comment-avatar" :class="{ 'has-image': commentHasAvatar({ author: currentUserSnapshot() }) }" :style="commentAvatarStyle({ author: currentUserSnapshot() }, 0)">
+									<span x-text="commentInitials({ author: currentUserSnapshot() })"></span>
+								</span>
+
+								<div class="min-w-0 grow">
+									<div class="avata-editor-comment-author">{{ __('New comment') }}</div>
+									<div class="avata-editor-comment-age">{{ __('Selection annotation') }}</div>
+								</div>
+
+								<button type="button" class="avata-editor-comment-icon" data-editor-comment-close @pointerdown.prevent.stop="closeCommentComposer()" @click.prevent.stop="closeCommentComposer()" x-tooltip.raw="{{ __('Close') }}">
+									<i class="ti ti-x"></i>
+								</button>
+							</div>
+
+							<div class="avata-editor-comment-excerpt" x-text="commentTarget?.excerpt"></div>
+
+							<form class="avata-editor-comment-reply" @submit.prevent="addComment()">
+								<textarea class="avata-editor-comment-input" rows="1" x-model="commentDraft" placeholder="{{ __('Reply') }}" @input="resizeCommentTextarea($event)" @focus="resizeCommentTextarea($event)" @keydown="submitCommentOnEnter($event, 'comment')"></textarea>
+
+								<button type="submit" class="avata-editor-comment-submit" :disabled="!commentDraft.trim()" x-tooltip.raw="{{ __('Comment') }}">
+									<i class="ti ti-arrow-up"></i>
+								</button>
+							</form>
+						</div>
+
+						<template x-if="activeComment">
+							<div
+								class="avata-editor-comment-card avata-editor-comment-thread"
+								x-cloak
+								:style="commentPanelStyle"
+								data-editor-comment-panel
+								@pointerdown.stop
+								@click.stop
+								@click.outside="Date.now() - commentOpenedAt > 250 && closeActiveComment()">
+								<div class="avata-editor-comment-thread-scroll">
+									<div class="avata-editor-comment-thread-top">
+										<div class="inline-flex items-center gap-2">
+											<i class="ti ti-message-circle"></i>
+											<span x-text="(activeComment.messages || []).length"></span>
+										</div>
+
+										<div class="ms-auto flex items-center gap-1">
+											<button type="button" class="avata-editor-comment-icon" data-editor-comment-resolve @pointerdown.prevent.stop="resolveComment(activeComment)" @click.prevent.stop="resolveComment(activeComment)" x-tooltip.raw="{{ __('Resolve') }}">
+												<i class="ti ti-check"></i>
+											</button>
+
+											<button type="button" class="avata-editor-comment-icon" data-editor-comment-close @pointerdown.prevent.stop="closeActiveComment()" @click.prevent.stop="closeActiveComment()" x-tooltip.raw="{{ __('Close') }}">
+												<i class="ti ti-x"></i>
+											</button>
+										</div>
+									</div>
+
+									<template x-for="(message, index) in activeComment.messages || []" :key="message.id">
+										<article class="avata-editor-comment-message">
+											<span class="avata-editor-comment-avatar" :class="{ 'has-image': commentHasAvatar(message) }" :style="commentAvatarStyle(message, index)">
+												<span x-text="commentInitials(message)"></span>
+											</span>
+
+											<div class="min-w-0 grow">
+												<div class="avata-editor-comment-meta">
+													<span class="avata-editor-comment-author" x-text="commentAuthorName(message)"></span>
+													<span class="avata-editor-comment-age" x-text="commentAge(message.created_at)"></span>
+												</div>
+
+												<template x-if="index === 0 && activeComment.excerpt">
+													<div class="avata-editor-comment-excerpt" x-text="activeComment.excerpt"></div>
+												</template>
+
+												<div class="avata-editor-comment-text" x-text="message.text"></div>
+											</div>
+										</article>
+									</template>
+
+									<form class="avata-editor-comment-reply" @submit.prevent="addCommentReply(activeComment)">
+										<span class="avata-editor-comment-avatar" :class="{ 'has-image': commentHasAvatar({ author: currentUserSnapshot() }) }" :style="commentAvatarStyle({ author: currentUserSnapshot() }, 1)">
+											<span x-text="commentInitials({ author: currentUserSnapshot() })"></span>
+										</span>
+
+										<textarea class="avata-editor-comment-input" rows="1" x-model="replyDrafts[activeComment.id]" placeholder="{{ __('Reply') }}" @input="resizeCommentTextarea($event)" @focus="resizeCommentTextarea($event)" @keydown="submitCommentOnEnter($event, 'reply', activeComment)"></textarea>
+
+										<button type="submit" class="avata-editor-comment-submit" :disabled="!String(replyDrafts[activeComment.id] || '').trim()" x-tooltip.raw="{{ __('Reply') }}">
+											<i class="ti ti-arrow-up"></i>
+										</button>
+									</form>
+								</div>
+							</div>
+						</template>
+
+						<div x-ref="holder" class="avata-editor-surface"></div>
+					</div>
+				</div>
+				</div>
+			</section>
+		</div>
+
+		<aside class="avata-editor-chat flex min-h-0 flex-col overflow-hidden border-t border-line bg-main lg:h-full lg:border-s lg:border-t-0">
+				<template x-if="!conversation && !conversationLoadFailed">
+					<div class="flex min-h-0 grow items-center justify-center overflow-y-auto px-4 text-sm text-content-dimmed">
+						{% include "/snippets/spinner.twig" %}
+					</div>
+				</template>
+
+				<template x-if="!conversation && conversationLoadFailed">
+					<div class="flex min-h-0 grow items-center justify-center overflow-y-auto px-6 text-center text-sm text-content-dimmed">
+						<div class="max-w-xs">
+							<i class="ti ti-message-circle-off mb-3 block text-3xl"></i>
+							<p>{{ __('Le panneau IA du document n’a pas pu être chargé.') }}</p>
+							<button type="button" class="button button-sm mt-4" @click="loadConversation()">
+								<i class="ti ti-refresh"></i>
+								{{ p__('button', 'Réessayer') }}
+							</button>
+						</div>
+					</div>
+				</template>
+
+				<template x-if="conversation">
+					<div
+						class="flex min-h-0 grow flex-col overflow-hidden"
+						x-data="{{ editor_chat_xdata|e('html_attr') }}">
+						<div id="editor-chat-content" x-ref="messages" class="avata-editor-chat-scroll relative min-h-0 grow overflow-y-auto px-5 py-5">
+							<div class="mb-8 flex flex-col gap-4">
+								<div class="grow">
+									<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="conversation.title">
+										<textarea placeholder="{{ __('Untitled resource') }}" autocomplete="off" x-model="conversation.title" rows="1" @input.debounce.750ms="save(conversation)" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
+									</div>
+
+									<div class="mt-1">
+										<x-uuid x-text="conversation.id"></x-uuid>
+									</div>
+								</div>
+
+								<div class="flex gap-4 items-center">
+									<div class="flex gap-4 items-center me-auto">
+										{% include "snippets/audience.twig" with {ref: 'conversation'} %}
+
+										<template x-if="conversation.is_pinned">
+											<span class="inline-flex gap-1 items-center rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
+												<i class="ti ti-pinned-filled text-sm"></i>
+												{{ __('Pinned') }}
+											</span>
+										</template>
+
+										<span class="flex gap-1 items-center text-sm text-content-dimmed">
+											<i class="text-base ti ti-coins"></i>
+											<x-credit :data-value="conversation.cost" format="{{ __(":count credits") }}"></x-credit>
+										</span>
+									</div>
+
+									<button type="button" @click="toggleConversationPin(conversation)" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content group">
+										<template x-if="!conversation.is_pinned">
+											<i class="text-xl ti ti-pin"></i>
+										</template>
+
+										<template x-if="conversation.is_pinned">
+											<i class="text-xl ti ti-pinned-filled text-accent"></i>
+										</template>
+									</button>
+
+									<button @click="modal.open('delete-modal');" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content group">
+										<i class="text-xl ti ti-trash group-hover:text-failure"></i>
+									</button>
+								</div>
+							</div>
+
+							<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
+								<template x-for="node in tree" :key="node.children[node.index]?.id">
+									<div>
+										{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
+
+										<template x-if="node.children.length > 1">
+											<div class="mt-2 flex items-center gap-1 ps-8 text-xs text-content-dimmed">
+												<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
+													<i class="ti ti-chevron-left block text-xs rtl:rotate-180"></i>
+												</button>
+
+												<span>
+													<span x-text="node.index+1"></span>
+													<span>/</span>
+													<span x-text="node.children.length"></span>
+												</span>
+
+												<button type="button" :disabled="node.index+1 >= node.children.length" @click="generateTree(node.children[node.index+1].id || null)" class="hover:text-content">
+													<i class="ti ti-chevron-right block text-xs rtl:rotate-180"></i>
+												</button>
+											</div>
+										</template>
+									</div>
+								</template>
+							</div>
+
+							<button x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-md border-line bg-main" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
+								<i class="text-lg ti ti-corner-down-right"></i>
+								{{ p__('button', 'Reply') }}
+							</button>
+						</div>
+
+						{% include "snippets/chat/editor-composer.twig" %}
+						{% include "snippets/chat/editor-modals.twig" %}
+					</div>
+				</template>
+			</aside>
+	</div>
+{% endblock %}

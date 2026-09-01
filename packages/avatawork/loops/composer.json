@@ -1,0 +1,36 @@
+{
+    "name": "avatawork/loops",
+    "description": "Loops integration for Avatawork",
+    "version": "1.0.0",
+    "type": "avatawork-plugin",
+    "homepage": "https://avatawork.com",
+    "time": "2025-06-14",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Avatawork",
+            "email": "support@avatawork.com",
+            "homepage": "https://avatawork.com",
+            "role": "Owner"
+        }
+    ],
+    "support": {
+        "docs": "https://docs.avatawork.com/",
+        "email": "support@avatawork.com"
+    },
+    "require": {
+        "avatawork/composer": "^1.0.0"
+    },
+    "extra": {
+        "entry-class": "Avatawork\\Loops\\Plugin",
+        "title": "Loops",
+        "description": "Loops integration for Avatawork",
+        "default_url": "/admin/plugins/avatawork/loops",
+        "status": "active"
+    },
+    "autoload": {
+        "psr-4": {
+            "Avatawork\\Loops\\": "src/"
+        }
+    }
+}

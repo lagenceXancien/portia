@@ -1,0 +1,9 @@
+<template x-if="!adapter">
+	<div class="flex items-start gap-3 rounded-2xl border border-line-dimmed bg-line-super-dimmed px-4 py-3 text-sm text-content-dimmed" data-testid="chat-no-model-alert">
+		<i class="ti ti-lock text-lg"></i>
+		<div>
+			<p class="font-semibold text-content">{{ __('Aucun modèle de chat disponible') }}</p>
+			<p>{{ __('Activez un modèle dans votre forfait ou contactez l’administrateur de votre espace de travail.') }}</p>
+		</div>
+	</div>
+</template>

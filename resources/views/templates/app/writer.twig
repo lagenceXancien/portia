@@ -1,0 +1,756 @@
+{% extends "/layouts/main.twig" %}
+{% set mobile_head_button = {
+  link: 'app/writer'
+} %}
+
+{% set active_menu = '/app/presets' %}
+
+{% set xdata %}
+writer({{ (preset ?? null )|json_encode|raw }},
+{{ (document ?? null )|json_encode|raw }},
+{{ (selected_source ?? null )|json_encode|raw }},
+{{ (placeholders ?? [])|json_encode|raw }})
+{% endset %}
+
+{% block title (preset is defined ? preset.title : p__('title', 'PromptKit'))|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-2 items-start">
+		<a href="{{ document is defined ? 'app/library/documents' : 'app/presets' }}" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ document is defined ? p__('button', 'Library') : p__('button', 'PromptKit') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<div class="flex flex-col gap-1">
+			<div class="flex flex-wrap gap-3 items-center">
+				<h1>
+					{{ preset is defined ? preset.title : p__('heading', 'PromptKit libre') }}</h1>
+
+				{% if preset is defined and can_edit_preset|default(false) %}
+					<a href="/app/presets/{{ preset.id }}/edit" class="button button-sm button-outline">
+						<i class="ti ti-pencil"></i>
+						{{ p__('button', 'Modifier le modèle PromptKit') }}
+					</a>
+				{% endif %}
+			</div>
+
+			{% if preset is defined %}
+				<p class="text-content-dimmed text-sm">{{ preset.description }}</p>
+			{% endif %}
+		</div>
+	</div>
+
+	<div class="flex flex-col gap-4">
+		<section class="box" data-density="comfortable" x-show="showForm">
+			<h2>{{ p__('heading', 'PromptKit inputs') }}</h2>
+
+			<x-form>
+				<form class="grid grid-cols-1 gap-6 mt-4" x-ref="form" @submit.prevent="{{ workspace.subscription.plan.config.writer.is_enabled is defined and workspace.subscription.plan.config.writer.is_enabled ? 'submit(null)' : '' }}">
+					{% if placeholders|length > 0 %}
+						<template x-for="field in nonBuiltinPlaceholders()" :key="field.name">
+							<div class="flex flex-col col-span-full">
+								<div class="flex gap-2 items-center">
+									<label :for="`writer-field-${field.name}`" x-text="field.label"></label>
+									<i
+										class="ti ti-help-square-rounded-filled help"
+										x-show="field.info"
+										x-tooltip="field.info"
+										data-tooltip
+									></i>
+								</div>
+
+								<template x-if="field.type === 'text' && field.multiline">
+									<textarea
+										:id="`writer-field-${field.name}`"
+										:name="field.name"
+										class="mt-2 input"
+										rows="3"
+										:placeholder="field.placeholder || ''"
+										:required="field.required"
+										x-init="$el.value = fieldDefaultValue(field)"
+									></textarea>
+								</template>
+
+								<template x-if="field.type === 'text' && !field.multiline">
+									<input
+										:id="`writer-field-${field.name}`"
+										:name="field.name"
+										type="text"
+										class="mt-2 input"
+										autocomplete="off"
+										:placeholder="field.placeholder || ''"
+										:required="field.required"
+										:value="fieldDefaultValue(field)"
+									>
+								</template>
+
+								<template x-if="field.type === 'enum'">
+									<select
+										:id="`writer-field-${field.name}`"
+										:name="field.name"
+										class="mt-2 input"
+										:required="field.required"
+										x-init="$el.value = fieldDefaultValue(field)"
+									>
+										<template x-for="option in field.options || []" :key="`${field.name}-${option.value}`">
+											<option :value="option.value" x-text="option.label"></option>
+										</template>
+									</select>
+								</template>
+
+								<template x-if="field.type === 'table'">
+									<div class="mt-2 overflow-hidden rounded-2xl border border-line bg-main">
+										<div class="overflow-x-auto">
+											<table class="min-w-full text-sm">
+												<thead class="bg-base">
+													<tr>
+														<template x-for="column in field.columns || []" :key="`${field.name}-${column.name}`">
+															<th class="px-3 py-3 text-xs font-medium tracking-wide text-start uppercase text-content-dimmed" x-text="column.label"></th>
+														</template>
+														<th class="px-3 py-3 w-16"></th>
+													</tr>
+												</thead>
+
+												<tbody>
+													<template x-for="(row, rowIndex) in tableRows(field.name)" :key="`${field.name}-${rowIndex}`">
+														<tr class="border-t border-line">
+															<template x-for="column in field.columns || []" :key="`${field.name}-${column.name}-${rowIndex}`">
+																<td class="p-3 align-top min-w-40">
+																	<input
+																		type="text"
+																		class="input"
+																		:placeholder="column.label"
+																		x-model="tableFields[field.name][rowIndex][column.name]"
+																	>
+																</td>
+															</template>
+
+															<td class="p-3 align-top">
+																<button
+																	type="button"
+																	class="flex justify-center items-center w-10 h-10 rounded-xl border border-line text-content-dimmed hover:text-content hover:border-content/20"
+																	@click="removeTableRow(field.name, rowIndex)"
+																>
+																	<i class="text-lg ti ti-trash"></i>
+																</button>
+															</td>
+														</tr>
+													</template>
+												</tbody>
+											</table>
+										</div>
+									</div>
+								</template>
+
+								<div class="flex flex-wrap gap-3 justify-between items-center mt-3" x-show="field.type === 'table'">
+									<p class="text-xs text-content-dimmed" x-text="field.info || '{{ __('Ajoutez une ligne par élément répété pour réutiliser le modèle PromptKit intelligemment.')|e('js') }}'"></p>
+
+									<button
+										type="button"
+										class="button button-sm button-outline"
+										@click="addTableRow(field.name)"
+									>
+										<i class="ti ti-plus"></i>
+										{{ __('Add row') }}
+									</button>
+								</div>
+							</div>
+						</template>
+
+						{% for p in placeholders %}
+							{% set id = "i#{random()}" %}
+
+							{% if p.type == 'language' %}
+								<div class="flex flex-col col-span-full">
+									<label for="language">
+										{{ p__('label', 'Language') }}
+									</label>
+
+									{% set languages = {
+                    "sq-AL": "Albanian (Shqip)",
+                    "ar-SA": "Arabic (العربية)",
+                    "hy-AM": "Armenian (Հայերեն)",
+                    "awa-IN": "Awadhi (अवधी)",
+                    "az-AZ": "Azerbaijani (Azərbaycanca)",
+                    "ba-RU": "Bashkir (Башҡорт)",
+                    "eu-ES": "Basque (Euskara)",
+                    "be-BY": "Belarusian (Беларуская)",
+                    "bn-IN": "Bengali (বাংলা)",
+                    "bho-IN": "Bhojpuri (भोजपुरी)",
+                    "bs-BA": "Bosnian (Bosanski)",
+                    "pt-BR": "Brazilian Portugu (português brasileiro)",
+                    "bg-BG": "Bulgarian (български)",
+                    "yue-HK": "Cantonese (Yue) (粵語)",
+                    "ca-ES": "Catalan (Català)",
+                    "hi-IN": "Chhattisgarhi (छत्तीसगढ़ी)",
+                    "zh-CN": "Chinese (中文)",
+                    "hr-HR": "Croatian (Hrvatski)",
+                    "cs-CZ": "Czech (Čeština)",
+                    "da-DK": "Danish (Dansk)",
+                    "doi-IN": "Dogri (डोगरी)",
+                    "nl-NL": "Dutch (Nederlands)",
+                    "en-US": "English",
+                    "et-EE": "Estonian (Eesti)",
+                    "fo-FO": "Faroese (Føroyskt)",
+                    "fi-FI": "Finnish (Suomi)",
+                    "fr-FR": "French (Français)",
+                    "gl-ES": "Galician (Galego)",
+                    "ka-GE": "Georgian (ქართული)",
+                    "de-DE": "German (Deutsch)",
+                    "el-GR": "Greek (Ελληνικά)",
+                    "gu-IN": "Gujarati (ગુજરાતી)",
+                    "ha-IN": "Haryanvi (हरियाणवी)",
+                    "hi-IN": "Hindi (हिंदी)",
+                    "hu-HU": "Hungarian (Magyar)",
+                    "id-ID": "Indonesian (Bahasa Indonesia)",
+                    "ga-IE": "Irish (Gaeilge)",
+                    "it-IT": "Italian (Italiano)",
+                    "ja-JP": "Japanese (日本語)",
+                    "jv-ID": "Javanese (Basa Jawa)",
+                    "kn-IN": "Kannada (ಕನ್ನಡ)",
+                    "ks-IN": "Kashmiri (कश्मीरी)",
+                    "kk-KZ": "Kazakh (Қазақша)",
+                    "kok-IN": "Konkani (कोंकणी)",
+                    "ko-KR": "Korean (한국어)",
+                    "ky-KG": "Kyrgyz (Кыргызча)",
+                    "lv-LV": "Latvian (Latviešu)",
+                    "lt-LT": "Lithuanian (Lietuvių)",
+                    "mk-MK": "Macedonian (Македонски)",
+                    "mai-IN": "Maithili (मैथिली)",
+                    "ms-MY": "Malay (Bahasa Melayu)",
+                    "mt-MT": "Maltese (Malti)",
+                    "zh-CN": "Mandarin (普通话)",
+                    "zh-CN": "Mandarin Chinese (中文)",
+                    "mr-IN": "Marathi (मराठी)",
+                    "mwr-IN": "Marwari (मारवाड़ी)",
+                    "nan-TW": "Min Nan (閩南語)",
+                    "mo-MD": "Moldovan (Moldovenească)",
+                    "mn-MN": "Mongolian (Монгол)",
+                    "sr-RS": "Montenegrin (Crnogorski)",
+                    "ne-NP": "Nepali (नेपाली)",
+                    "no-NO": "Norwegian (Norsk)",
+                    "or-IN": "Oriya (ଓଡ଼ିଆ)",
+                    "ps-AF": "Pashto (پښتو)",
+                    "fa-IR": "Persian (Farsi) (فارسی)",
+                    "pl-PL": "Polish (Polski)",
+                    "pt-PT": "Portuguese (Português)",
+                    "pa-IN": "Punjabi (ਪੰਜਾਬੀ)",
+                    "raj-IN": "Rajasthani (राजस्थानी)",
+                    "ro-RO": "Romanian (Română)",
+                    "ru-RU": "Russian (Русский)",
+                    "sa-IN": "Sanskrit (संस्कृतम्)",
+                    "sat-IN": "Santali (संताली)",
+                    "sr-RS": "Serbian (Српски)",
+                    "sd-IN": "Sindhi (سنڌي)",
+                    "si-LK": "Sinhala (සිංහල)",
+                    "sk-SK": "Slovak (Slovenčina)",
+                    "sl-SI": "Slovene (Slovenščina)",
+                    "sl-SI": "Slovenian (Slovenščina)",
+                    "es-ES": "Spanish (Español)",
+                    "tr-TR": "Turkish (Türkçe)",
+                    "uk-UA": "Ukrainian (Українська)",
+                    "ur-PK": "Urdu (اردو)",
+                    "uz-UZ": "Uzbek (Ўзбек)",
+                    "vi-VN": "Vietnamese (Việt Nam)",
+                    "cy-GB": "Welsh (Cymraeg)",
+                    "wuu-CN": "Wu (吴语)"
+                    } %}
+
+									{% set default = option.features.writer.default_language|default('auto') %}
+									{% if default == 'auto' %}
+										{% set default = locale|default('en-US') %}
+									{% endif %}
+
+									<select id="language" name="language" class="mt-2 input">
+										{% for code, language in languages %}
+											<option value="{{ language }}" {{ default == code ? 'selected' : '' }}>
+												{{ language }}
+											</option>
+										{% endfor %}
+									</select>
+								</div>
+							{% endif %}
+
+							{% if p.type == 'tone' %}
+								<div class="flex flex-col col-span-full">
+									<label for="tone">
+										{{ p__('label', 'Tone of voice') }}
+									</label>
+
+									<div class="flex flex-wrap gap-2 items-center mt-2">
+										{%
+                set tones = [
+                  p__('voice-tone', 'Professional'),
+                  p__('voice-tone', 'Funny'),
+                  p__('voice-tone', 'Casual'),
+                  p__('voice-tone', 'Excited'),
+                  p__('voice-tone', 'Witty'),
+                  p__('voice-tone', 'Sarcastic'),
+                  p__('voice-tone', 'Dramatic'),
+                  p__('voice-tone', 'Feminine'),
+                  p__('voice-tone', 'Masculine'),
+                  p__('voice-tone', 'Grumpy'),
+                  p__('voice-tone', 'Bold'),
+                  p__('voice-tone', 'Secretive')
+                ]
+              %}
+
+										{% for tone in tones %}
+											<label>
+												<input type="radio" name="tone" value="{{ tone }}" class="radio-button"/>
+
+												<span>{{ tone }}</span>
+											</label>
+										{% endfor %}
+									</div>
+								</div>
+							{% endif %}
+						{% endfor %}
+					{% else %}
+						{% set id = "i#{random()}" %}
+						<div>
+							<label for="{{ id }}">{{ p__("label", "Query") }}</label>
+
+							<textarea cols="5" id="{{ id }}" name="query" placeholder="{{ __('Enter your query here') }}" class="mt-2 input" autocomplete="off" rows="3" required></textarea>
+						</div>
+					{% endif %}
+
+					{% if preset is defined %}
+						<div class="col-span-full rounded-2xl border border-line bg-main p-4">
+							<div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+								<div class="min-w-0 grow">
+									<div class="font-medium text-content">{{ __('Source for this generation') }}</div>
+									<p class="mt-1 text-sm text-content-dimmed">
+										{{ __('Optional. The selected source enriches this PromptKit run with relevant excerpts and stays saved as your default choice.') }}
+									</p>
+								</div>
+
+								<div class="flex flex-wrap gap-2 shrink-0">
+									<button type="button" class="button button-sm button-outline" @click="openSourcePicker()">
+										<i class="ti ti-database-search"></i>
+										<span x-text="currentSource ? '{{ __('Changer de source')|e('js') }}' : '{{ __('Choisir une source')|e('js') }}'"></span>
+									</button>
+
+									<template x-if="currentSource">
+										<button type="button" class="button button-sm button-dimmed" @click="clearSource()">
+											<i class="ti ti-x"></i>
+											{{ __('Remove') }}
+										</button>
+									</template>
+								</div>
+							</div>
+
+							<template x-if="currentSource">
+								<div class="flex gap-3 items-center mt-4 rounded-2xl border border-line bg-base p-3">
+									<div class="flex justify-center items-center w-11 h-11 rounded-2xl border border-line shrink-0">
+										<i class="text-xl ti" :class="sourceIcon(currentSource)"></i>
+									</div>
+
+									<div class="min-w-0 grow">
+										<div class="font-medium truncate" x-text="currentSource.title || '{{ __('Source sans titre')|e('js') }}'"></div>
+										<div class="text-sm text-content-dimmed truncate" x-text="sourceMeta(currentSource)"></div>
+									</div>
+								</div>
+							</template>
+
+							<template x-if="!currentSource">
+								<div class="mt-4 text-sm text-content-dimmed">
+									{{ __('Aucune source sélectionnée pour le moment.') }}
+								</div>
+							</template>
+						</div>
+					{% endif %}
+
+					<div class="col-span-full">
+						<div class="label">
+							{{ p__('label', 'Creativity') }}
+						</div>
+
+						<div class="flex flex-wrap gap-2 items-center mt-2">
+							{% set levels = {
+              "0.0": p__('creativity-level', 'Minimal'),
+              "0.1": p__('creativity-level', 'Subtle'),
+              "0.2": p__('creativity-level', 'Basic'),
+              "0.3": p__('creativity-level', 'Modest'),
+              "0.4": p__('creativity-level', 'Adequate'),
+              "0.5": p__('creativity-level', 'Balanced'),
+              "0.6": p__('creativity-level', 'Intermediate'),
+              "0.7": p__('creativity-level', 'Enriched'),
+              "0.8": p__('creativity-level', 'Expressive'),
+              "0.9": p__('creativity-level', 'Imaginative'),
+              "1.0": p__('creativity-level', 'Creative'),
+              "1.1": p__('creativity-level', 'Innovative'),
+              "1.2": p__('creativity-level', 'Inspired'),
+              "1.3": p__('creativity-level', 'Visionary'),
+              "1.4": p__('creativity-level', 'Inventive'),
+              "1.5": p__('creativity-level', 'Pioneering'),
+              "1.6": p__('creativity-level', 'Artistic'),
+              "1.7": p__('creativity-level', 'Radical'),
+              "1.8": p__('creativity-level', 'Genius'),
+              "1.9": p__('creativity-level', 'Transcendent'),
+              "2.0": p__('creativity-level', 'Boundless'),
+            } %}
+
+							{% for level, label in levels %}
+								<label>
+									<input type="radio" name="temperature" value="{{ level }}" class="radio-button"/>
+
+									<span>
+										{{ label }}
+									</span>
+								</label>
+							{% endfor %}
+						</div>
+					</div>
+
+					<div class="col-span-full">
+						{% if workspace.subscription.plan.config.writer.is_enabled is defined and workspace.subscription.plan.config.writer.is_enabled %}
+							<button type="submit" class="w-full button button-accent" :processing="isProcessing">
+
+								<svg width="24" height="24" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" class="spinner">
+									<style>
+										.spinner_S1WN {
+											animation: spinner_MGfb 0.8s linear infinite;
+											animation-delay: -0.8s
+										}
+
+										.spinner_Km9P {
+											animation-delay: -0.65s
+										}
+
+										.spinner_JApP {
+											animation-delay: -0.5s
+										}
+
+										@keyframes spinner_MGfb {
+
+											93.75%,
+											100% {
+												opacity: .2
+											}
+										}
+									</style>
+									<circle class="spinner_S1WN" cx="4" cy="12" r="3"/>
+									<circle class="spinner_S1WN spinner_Km9P" cx="12" cy="12" r="3"/>
+									<circle class="spinner_S1WN spinner_JApP" cx="20" cy="12" r="3"/>
+								</svg>
+
+								<span class="inline-flex gap-1 items-center" x-show="!isProcessing">
+									<i class="ti ti-sparkles"></i>
+
+									{{ p__('button', 'Generate') }}
+								</span>
+							</button>
+						{% else %}
+							<a href="app/billing" class="w-full button button-dimmed">
+								<i class="ti ti-lock-up"></i>
+
+								{{ p__('button', 'Upgrade plan') }}
+							</a>
+						{% endif %}
+					</div>
+				</form>
+			</x-form>
+		</section>
+
+		<template x-if="docs.length > 0 && docs[index]">
+			<div class="relative">
+				<div class="py-0 rounded-b-none border-b-0 opacity-0 transition-all duration-500 scale-90 box" :class="docs.length > 2 ? 'h-4 opacity-100' : 'h-0 opacity-0'"></div>
+
+				<div class="py-0 rounded-b-none border-b-0 opacity-0 transition-all duration-500 scale-95 box" :class="docs.length > 1 ? 'h-4 opacity-100' : 'h-0 opacity-0'"></div>
+
+				<div class="flex flex-col gap-4 box" data-density="comfortable">
+					<template x-if="docs.length > 1">
+						<div class="flex gap-1 items-center text-xs text-content-dimmed">
+							<button type="button" :disabled="index==0" @click="index--" ; class="hover:text-content">
+								<i class="text-xs ti ti-chevron-left"></i>
+							</button>
+
+							<span>
+								<span x-text="index+1"></span>
+								<span>/</span>
+								<span x-text="docs.length"></span>
+							</span>
+
+							<button type="button" :disabled="index+1 >= docs.length" @click="index++" ; class="hover:text-content">
+								<i class="text-xs ti ti-chevron-right"></i>
+							</button>
+						</div>
+					</template>
+
+					<div class="flex gap-4 justify-between items-start">
+						<template x-if="docs[index].id">
+							<div class="grow">
+								<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="docs[index].title">
+									<textarea placeholder="{{ __('Ressource sans titre') }}" autocomplete="off" x-model="docs[index].title" rows="1" @input.debounce.750ms="saveDocument(docs[index])" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed" name="title"></textarea>
+								</div>
+
+								<div class="mt-1">
+									<x-uuid x-text="docs[index].id"></x-uuid>
+								</div>
+							</div>
+						</template>
+
+						<template x-if="!docs[index].id">
+							<div class="flex flex-col gap-3 grow">
+								<div class="w-2/3 h-6 loading"></div>
+
+								<div class="mb-1">
+									<div class="w-full h-4 max-w-64 loading"></div>
+								</div>
+							</div>
+						</template>
+
+						<div class="flex gap-2 items-center shrink-0">
+							<button type="button" @click="showForm = !showForm" :class="{'text-content-dimmed': showForm}" x-tooltip.raw="{{ __("Toggle form") }}">
+								<i class="text-2xl ti ti-section"></i>
+							</button>
+
+							{% if workspace.subscription.plan.config.writer.is_enabled is defined and workspace.subscription.plan.config.writer.is_enabled %}
+								<button type="button" @click="submit(docs[index].params)" x-tooltip.raw="{{ __("Regenerate") }}" :disabled="isProcessing">
+									<i class="text-2xl ti ti-rotate"></i>
+								</button>
+							{% endif %}
+						</div>
+					</div>
+
+					<hr>
+
+					<template x-if="docs[index].content">
+						<x-markdown class="block editor" x-effect="$el.setContent(docs[index].content)" :animate="isProcessing"></x-markdown>
+					</template>
+
+					<template x-if="!docs[index].content">
+						<div class="flex flex-col gap-2 my-1">
+							<div class="h-4 loading"></div>
+							<div class="h-4 loading"></div>
+							<div class="w-2/3 h-4 loading"></div>
+						</div>
+					</template>
+
+					<template x-if="docs[index] && docs[index].id">
+						<div class="flex flex-col gap-4 mt-4 md:items-center md:flex-row">
+							<div class="flex gap-4 items-center me-auto">
+								{% include "snippets/audience.twig" with {ref: 'docs[index]'} %}
+
+								{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+									<span class="flex gap-1 items-center text-sm text-content-dimmed">
+										<i class="text-base ti ti-coins"></i>
+										<x-credit :data-value="docs[index].cost" format="{{ __(":count credits") }}"></x-credit>
+									</span>
+								{% endif %}
+							</div>
+
+							<div class="flex flex-wrap gap-3 items-center justify-end">
+								<button
+									type="button"
+									@click="openDocumentInEditor(docs[index])"
+									:disabled="isOpeningEditor || !docs[index].content"
+									class="transition-all text-content-dimmed hover:text-content disabled:pointer-events-none disabled:opacity-50"
+									x-tooltip.raw="{{ __('Ouvrir dans l’éditeur') }}"
+									aria-label="{{ __('Ouvrir dans l’éditeur') }}">
+									<i class="text-xl ti" :class="isOpeningEditor ? 'ti-loader-2 animate-spin' : 'ti-file-text-spark'"></i>
+								</button>
+
+								<button @click="copyDocumentContents(docs[index])" class="transition-all text-content-dimmed hover:text-content">
+									<i class="text-xl ti ti-copy"></i>
+								</button>
+
+								<div class="relative" @click.outside="$refs.downloadOptions.removeAttribute('data-open')">
+
+									<button @click="$refs.downloadOptions.toggleAttribute('data-open')" class="transition-all text-content-dimmed hover:text-content">
+										<i class="text-xl ti ti-download"></i>
+									</button>
+
+									<div class="menu menu-tr" x-ref="downloadOptions" @click="$el.removeAttribute('data-open')">
+
+										<ul class="text-sm">
+											<li>
+												<button class="menu-item" @click="download(docs[index], 'word')">
+													<i class="text-content-dimmed ti ti-letter-w"></i>
+
+													{{ p__('button', 'Word document') }}
+												</button>
+											</li>
+
+											<li>
+												<button class="menu-item" @click="download(docs[index], 'html')">
+													<i class="text-content-dimmed ti ti-brand-html5"></i>
+													{{ p__('button', 'HTML file') }}
+												</button>
+											</li>
+
+											<li>
+												<button class="menu-item" @click="download(docs[index], 'markdown')">
+													<i class="text-content-dimmed ti ti-markdown"></i>
+													{{ p__('button', 'Markdown') }}
+												</button>
+											</li>
+
+											<li>
+												<button class="menu-item" @click="download(docs[index], 'text')">
+													<i class="text-content-dimmed ti ti-txt"></i>
+													{{ p__('button', 'Text') }}
+												</button>
+											</li>
+
+											<template x-if="outputTemplates.length > 0">
+												<li>
+													<button class="menu-item" @click="openOutputTemplateExport(docs[index])">
+														<i class="text-content-dimmed ti ti-file-export"></i>
+														{{ __('Exporter avec le modèle PromptKit') }}
+													</button>
+												</li>
+											</template>
+										</ul>
+									</div>
+								</div>
+
+								<button @click="modal.open('delete-modal')" class="transition-all text-content-dimmed hover:text-content">
+									<i class="text-xl ti ti-trash group-hover:text-failure"></i>
+								</button>
+							</div>
+						</div>
+					</template>
+				</div>
+			</div>
+		</template>
+	</div>
+
+	{% if preset is defined %}
+		<modal-element name="select-source-modal">
+			<div x-data="source({ fetch: true })">
+				<div class="flex flex-col gap-8 modal">
+					<div class="flex justify-between items-center">
+						<h2 class="text-xl">Sélectionner une source</h2>
+
+						<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
+							<i class="text-xl ti ti-x"></i>
+						</button>
+					</div>
+
+					<div class="flex flex-col gap-3">
+						<input type="text" class="input" placeholder="Rechercher une source..." x-model="query" name="query">
+
+						<div class="grid grid-cols-1 gap-1 max-h-96 overflow-y-auto" x-show="sources.length > 0" @scroll.throttle="fetchSources()">
+							<template x-for="item in sources" :key="item.id">
+								<button type="button" class="flex gap-3 items-center text-start p-3 box hover:border-line group" @click="toggleSelection(item)">
+									<div class="flex justify-center items-center w-10 h-10 shrink-0">
+										<i class="text-2xl ti" :class="item.object == 'file_unit' ? 'ti-file-description' : 'ti-link'"></i>
+									</div>
+
+									<div class="min-w-0 grow">
+										<div class="font-medium truncate" x-text="item.title || 'Source sans titre'"></div>
+										<div class="mt-1 text-xs text-content-dimmed truncate" x-text="item.object == 'file_unit' ? `${(item.file?.extension || '').toUpperCase()} · ${item.user?.first_name || ''}` : item.url"></div>
+									</div>
+
+									<template x-if="item.selected">
+										<i class="text-2xl ms-auto ti ti-square-rounded-check-filled"></i>
+									</template>
+
+									<template x-if="!item.selected">
+										<i class="text-2xl ms-auto ti ti-square-rounded text-content-dimmed"></i>
+									</template>
+								</button>
+							</template>
+						</div>
+
+						<div class="text-sm text-content-dimmed" x-show="!isLoading && sources.length === 0">
+							Aucune source disponible pour votre recherche.
+						</div>
+
+						<button type="button" class="button button-outline" @click="modal.close()">
+							Fermer
+						</button>
+					</div>
+				</div>
+			</div>
+		</modal-element>
+	{% endif %}
+
+	<modal-element name="delete-modal">
+		<template x-if="docs[index]">
+			<form class="flex flex-col gap-6 items-center modal" @submit.prevent="deleteDocument(docs[index])">
+				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
+					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
+					</svg>
+
+					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
+						<i class="text-4xl ti ti-trash"></i>
+					</div>
+				</div>
+
+				<div class="flex flex-col gap-2 items-center text-center">
+					<div class="text-lg text-center">
+						{{ __('Do you really want to delete the document?') }}
+					</div>
+
+					<p class="text-sm text-content-dimmed">
+						{{ __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.') }}
+					</p>
+				</div>
+
+				<div class="flex gap-4 justify-center items-center">
+					<button class="button button-outline" @click="modal.close()" type="button">
+						{{ p__('button', 'No, cancel') }}
+					</button>
+
+					<button class="button button-failure" type="submit" :processing="isDeleting">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Yes, delete') }}
+					</button>
+				</div>
+			</form>
+		</template>
+	</modal-element>
+
+	<modal-element name="output-template-export-modal">
+		<template x-if="currentExportDocument">
+			<form class="modal flex flex-col gap-6" @submit.prevent="confirmOutputTemplateExport()">
+				<div class="flex justify-between items-center">
+					<div>
+						<h2 class="text-xl">{{ __('Exporter avec le modèle PromptKit') }}</h2>
+						<p class="mt-1 text-sm text-content-dimmed" x-text="currentExportDocument?.title || '{{ __('Generated document')|e('js') }}'"></p>
+					</div>
+
+					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
+						<i class="text-xl ti ti-x"></i>
+					</button>
+				</div>
+
+				<div class="grid gap-2 max-h-80 overflow-y-auto">
+					<template x-for="template in outputTemplates" :key="template.id">
+						<label class="flex gap-3 items-start p-4 rounded-2xl border border-line bg-main cursor-pointer hover:border-content/20">
+							<input type="radio" class="mt-1 radio" name="output_template_id" :value="template.id" x-model="currentOutputTemplateId">
+
+							<div class="min-w-0 grow">
+								<div class="flex flex-wrap gap-2 items-center">
+									<div class="font-medium" x-text="template.title"></div>
+									<span class="badge badge-outline uppercase text-[11px]" x-text="template.format"></span>
+									<template x-if="template.is_default">
+										<span class="badge">{{ __('Par défaut') }}</span>
+									</template>
+								</div>
+
+								<div class="mt-1 text-sm text-content-dimmed" x-text="template.file?.name || ''"></div>
+							</div>
+						</label>
+					</template>
+				</div>
+
+				<div class="flex gap-4 justify-end items-center">
+					<button class="button button-outline" @click="modal.close()" type="button">
+						{{ p__('button', 'Annuler') }}
+					</button>
+
+					<button class="button button-accent" type="submit" :processing="isOutputTemplateExporting" :disabled="!currentOutputTemplateId">
+						{% include "/snippets/spinner.twig" %}
+						{{ __('Export') }}
+					</button>
+				</div>
+			</form>
+		</template>
+	</modal-element>
+{% endblock %}

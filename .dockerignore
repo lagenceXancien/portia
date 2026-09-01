@@ -1,0 +1,15 @@
+.git
+.github
+.githooks
+.env
+.env.local
+node_modules
+vendor
+var/cache/*
+var/log/*
+public/uploads/*
+.DS_Store
+*.log
+tests
+coverage
+.phpunit.cache

@@ -1,0 +1,57 @@
+<header class="aw-site-header">
+  <div class="aw-shell aw-site-header__inner">
+    <a class="aw-brand" href="{{ public_home }}" aria-label="{{ d__('theme', 'Avatawork home') }}">
+      <img src="/assets/favicon.f7d410b6.svg" width="34" height="34" alt="">
+      <span>Avatawork</span>
+    </a>
+
+    <nav class="aw-primary-nav" aria-label="{{ d__('theme', 'Main navigation') }}">
+      <a href="{{ public_home }}#workflow">{{ d__('theme', 'Workflow') }}</a>
+      <a href="{{ public_home }}#product">{{ d__('theme', 'Product') }}</a>
+      <a href="{{ public_home }}/use-cases">{{ d__('theme', 'Use cases') }}</a>
+    </nav>
+
+    <div class="aw-header-actions">
+      <details class="aw-popover aw-language">
+        <summary aria-label="{{ d__('theme', 'Choose language') }}">
+          <span aria-hidden="true">{{ (locale.code ?? 'fr-FR') starts with 'fr' ? 'FR' : 'EN' }}</span>
+          <span class="aw-sr-only">{{ d__('theme', 'Language') }}</span>
+        </summary>
+        <div class="aw-popover__panel">
+          <a href="/fr-FR" lang="fr" hreflang="fr-FR"{% if (locale.code ?? 'fr-FR') starts with 'fr' %} aria-current="page"{% endif %}>Français</a>
+          <a href="/en-US" lang="en" hreflang="en-US"{% if (locale.code ?? '') starts with 'en' %} aria-current="page"{% endif %}>English</a>
+        </div>
+      </details>
+
+      <button
+        class="aw-icon-button"
+        type="button"
+        data-theme-toggle
+        data-label-dark="{{ d__('theme', 'Use dark theme')|e('html_attr') }}"
+        data-label-light="{{ d__('theme', 'Use light theme')|e('html_attr') }}"
+        aria-label="{{ d__('theme', 'Use dark theme') }}"
+        aria-pressed="false"
+      >
+        <span class="aw-theme-icon aw-theme-icon--light" aria-hidden="true">☼</span>
+        <span class="aw-theme-icon aw-theme-icon--dark" aria-hidden="true">◐</span>
+      </button>
+
+      {% if user is defined and user %}
+        <a class="aw-header-link" href="/app/account">{{ d__('theme', 'Account') }}</a>
+        <a class="aw-button aw-button--compact aw-button--primary" href="/app">{{ d__('theme', 'Open Avatawork') }}</a>
+        <form
+          class="aw-logout-form"
+          method="post"
+          action="/logout"
+          data-logout-form
+          data-error-message="{{ d__('theme', 'Unable to sign out safely. Refresh the page and try again.')|e('html_attr') }}"
+        >
+          <button class="aw-header-link aw-header-link--button" type="submit">{{ d__('theme', 'Sign out') }}</button>
+        </form>
+      {% else %}
+        <a class="aw-header-link aw-header-link--login" href="{{ public_login }}">{{ d__('theme', 'Sign in') }}</a>
+        <a class="aw-button aw-button--compact aw-button--primary" href="{{ public_signup }}">{{ d__('theme', 'Create a workspace') }}</a>
+      {% endif %}
+    </div>
+  </div>
+</header>

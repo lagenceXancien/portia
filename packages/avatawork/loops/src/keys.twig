@@ -1,0 +1,60 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/plugins' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Loops')|title %}
+
+{% block template %}
+	<div>
+		{% include "snippets/back.twig" with {link: 'admin/plugins/avatawork/loops', label: 'Overview'} %}
+
+		<h1 class="mt-4">{{ p__('heading', 'Loops') }}
+		</h1>
+	</div>
+
+	<x-form>
+		<form is="x-form" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-8">
+				<div class="flex flex-col gap-2">
+					<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+						<h2>{{ p__('heading', 'API') }}</h2>
+
+						<div>
+							<label for="loops.api_key">{{ p__('label', 'API key') }}</label>
+
+							<div class="relative mt-2" x-data="{isVisible: false}">
+								<input :type="isVisible ? 'text' : 'password'" required id="loops.api_key" name="loops[api_key]" class="mt-2 input" autocomplete="new-password" value="{{ environment != 'demo' ? option.loops.api_key ?? '' : 'hidden-in-demo' }}"/>
+
+								<button type="button" class="absolute text-2xl -translate-y-1/2 top-1/2 end-3 text-content-dimmed" @click="isVisible = !isVisible">
+									<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
+								</button>
+							</div>
+
+							<ul class="info mt-2">
+								<li>
+									{{ __("Can't find your API key?") }}
+
+									<a href="https://app.loops.so/settings?page=api" target="_blank" class="text-content">
+										{{ p__('button', 'Click here') }}
+									</a>
+								</li>
+							</ul>
+						</div>
+					</section>
+				</div>
+
+				<div class="flex justify-end gap-4">
+					<a href="admin/settings" class="button button-outline">
+						{{ p__('button', 'Cancel') }}
+					</a>
+
+					<button type="submit" class="button button-accent" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Save changes') }}
+					</button>
+				</div>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

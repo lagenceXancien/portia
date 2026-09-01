@@ -1,0 +1,316 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/sources' %}
+
+{% set strings = {
+  delete_success: __("Source has been deleted successfully.")
+} %}
+
+{% set xdata %}
+list("/sources",
+{{ strings|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Sources')|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-4 justify-between mt-4 md:items-center md:flex-row">
+		<h1>{{ __('Sources') }}</h1>
+
+		<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
+			<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
+				<i class="ti ti-plus"></i>
+				{{ p__('button', 'Add source') }}
+			</button>
+
+			<div class="z-10 menu" x-ref="context">
+				<ul>
+					<li>
+						<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
+							<i class="ti ti-file-description"></i>
+							{{ __('Add files') }}
+						</button>
+					</li>
+
+					<li>
+						<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
+							<i class="ti ti-link"></i>
+							{{ __('Add links') }}
+						</button>
+					</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+
+	{# Filters #}
+	{% include "/snippets/filters.twig" with {
+  total: __("Total :count sources"),
+	filters: [
+		{
+      label: p__('label', 'Type'),
+      model: 'type',
+      options: [
+        {
+          value: "file",
+          label: p__('type', "File")
+        },
+        {
+          value: "link",
+          label: p__('type', "Link")
+        }
+      ]
+    },
+	],
+  sort: [
+    {
+      value: null,
+      label: p__('label', 'Default')
+    },
+
+    {
+      value: 'created_at',
+      label: p__('label', 'Date')
+    },
+
+    {
+      value: 'title',
+      label: p__('label', 'Title')
+    }
+  ]
+} %}
+
+	{# List #}
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no sources yet.'), reset: __('There are no source matching your search.') } %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+			<div class="col-span-11">{{ p__('label', 'Source') }}</div>
+			<div class="col-span-1"></div>
+		</div>
+
+		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1">
+			{% for i in range(1,5) %}
+				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+					<div class="flex col-span-11 gap-3 items-center">
+						<div class="avatar loading"></div>
+
+						<div>
+							<div class="flex items-center gap-2 my-0.5">
+								<div class="flex items-center gap-1">
+									<span class="avatar avatar-xs loading"></span>
+									<span class="avatar avatar-xs loading"></span>
+								</div>
+
+								<div class="w-32 h-4 loading"></div>
+							</div>
+
+							<div class="flex items-center gap-2 text-content-dimmed text-xs mt-1.5">
+								<div class="w-16 h-3 loading"></div>
+								<div class="w-14 h-3 loading"></div>
+								<div class="w-18 h-3 loading"></div>
+							</div>
+						</div>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
+					</div>
+				</li>
+			{% endfor %}
+
+			<template x-for="item in resources" :key="item.id">
+				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					<div class="flex gap-3 items-center md:col-span-11">
+						<x-avatar :title="item.title" :icon="item.object == 'file_unit' ? 'file-description' :  'link'"></x-avatar>
+
+						<div>
+							<div class="flex items-center gap-2">
+								<div class="flex items-center gap-1">
+									<template x-if="item.user">
+										<span x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Owned by you') }}` : `{{ __('Owned by :name')|replace({':name': '${item.user.first_name}'})|raw }}`">
+											<x-avatar :title="`${item.user.first_name} ${item.user.last_name}`" :src="item.user.avatar" class="avatar-xs"></x-avatar>
+										</span>
+									</template>
+
+									<template x-if="item.visibility == 1">
+										<span class="avatar avatar-xs" x-tooltip.raw="{{ __('Accessible to all workspace members') }}">
+											<i class="text-sm ti ti-building"></i>
+										</span>
+									</template>
+
+									<template x-if="item.visibility == 0">
+										<span class="avatar avatar-xs" x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Accessible to you only') }}` : `{{ __('Accessible only by owner') }}`">
+											<i class="text-sm ti ti-lock"></i>
+										</span>
+									</template>
+								</div>
+
+								<template x-if="item.object == 'file_unit'">
+									<div x-text="item.title || `{{ __('Untitled resource') }}`" class="line-clamp-1" :class="item.title ? '' : 'text-content-dimmed'"></div>
+								</template>
+
+								<template x-if="item.object == 'link_unit'">
+									<a :href="item.url" target="_blank" rel="noopener noreferrer" class="hover:underline line-clamp-1" :class="item.title ? '' : 'text-content-dimmed'" x-text="item.title || `{{ __('Untitled resource') }}`"></a>
+								</template>
+							</div>
+
+							<div class="mt-1 text-xs text-content-dimmed [&>*]:before:content-['·'] [&>*]:before:mx-2  [&>*]:first:before:hidden">
+								<x-time :datetime="item.created_at" data-type="date"></x-time>
+
+								{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+								<x-credit fraction="4" :data-value="item.cost" format="{{ __(":count credits") }}" x-tooltip="item.cost"></x-credit>
+								{% endif %}
+
+								<template x-if="item.object == 'file_unit'">
+									<span class="uppercase" x-text="item.file.extension"></span>
+								</template>
+
+								<template x-if="item.object == 'file_unit'">
+									<x-filesize :data-value="item.file.size"></x-filesize>
+								</template>
+							</div>
+						</div>
+					</div>
+
+					<div class="justify-self-end md:col-span-1">
+						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+
+							<button @click="$refs.context.toggleAttribute('data-open')">
+								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+							</button>
+
+							<div class="z-10 menu" x-ref="context">
+								<ul>
+									<template x-if="item.object == 'file_unit'">
+										<li>
+											<a :href="item.file.url" download target="_blank" class="menu-item">
+												<i class="ti ti-download"></i>
+												{{ __('Download') }}
+											</a>
+										</li>
+									</template>
+
+									<template x-if="item.object == 'link_unit'">
+										<li>
+											<a :href="item.url" target="_blank" class="menu-item">
+												<i class="ti ti-external-link"></i>
+												{{ __('Open') }}
+											</a>
+										</li>
+									</template>
+
+									<template x-if="item.author && item.author.id == $store.user.id">
+										<li>
+											<button type="button" class="menu-item" @click="currentResource=null; $nextTick(() => { currentResource = item; modal.open('edit-modal'); })">
+												<i class="text-base ti ti-pencil"></i>
+												{{ p__('button', 'Edit') }}
+											</button>
+										</li>
+									</template>
+
+									<template x-if="item.author && (item.author.id == $store.user.id || ($store.user.id == $store.workspace.owner.id && $store.workspace.users.some(u => u.id == item.author.id)))">
+										<li>
+											<button class="menu-item" @click.prevent="currentResource = item; modal.open('delete-modal')">
+												<i class="ti ti-trash"></i>
+												{{ __('Delete') }}
+											</button>
+										</li>
+									</template>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+	</div>
+
+	<modal-element name="edit-modal">
+		<template x-if="currentResource">
+			<div x-data="source({source: currentResource})">
+				<x-form>
+					<form class="flex flex-col gap-8 modal" @submit.prevent="edit">
+						<div class="flex justify-between items-center">
+							<h2 class="text-xl">{{ p__('heading', 'Edit source') }}</h2>
+
+							<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
+								<i class="text-xl ti ti-x"></i>
+							</button>
+						</div>
+
+						<div class="flex flex-col gap-4">
+							<div>
+								<label for="source-title">{{ p__('label', 'Source title') }}</label>
+								<input type="text" class="mt-2 input" id="source-title" required x-model="source.title">
+							</div>
+
+							<div class="flex flex-col gap-1">
+								<div class="mb-1 label">{{ p__('label', 'Audience') }}</div>
+
+								<button type="button" class="flex gap-4 items-center text-start box" @click="source.visibility = 0">
+									<x-avatar icon="lock"></x-avatar>
+
+									<div>
+										<div class="font-bold">{{ p__('audience', 'Only me') }}</div>
+										<div class="text-xs text-content-dimmed">
+											{{ __('Item is only accessible by you.') }}</div>
+									</div>
+
+									<template x-if="source.visibility === 0">
+										<i class="text-2xl ms-auto ti ti-circle-dot-filled"></i>
+									</template>
+
+									<template x-if="source.visibility !== 0">
+										<i class="text-2xl ms-auto ti ti-circle text-content-dimmed"></i>
+									</template>
+								</button>
+
+								<button type="button" class="flex gap-4 items-center text-start box" @click="source.visibility = 1">
+									<x-avatar icon="building"></x-avatar>
+
+									<div>
+										<div class="font-bold">{{ p__('audience', 'Workspace') }}</div>
+										<div class="text-xs text-content-dimmed">
+											{{ __('Accesible by team members.') }}
+										</div>
+									</div>
+
+									<template x-if="source.visibility === 1">
+										<i class="text-2xl ms-auto ti ti-circle-dot-filled"></i>
+									</template>
+
+									<template x-if="source.visibility !== 1">
+										<i class="text-2xl ms-auto ti ti-circle text-content-dimmed"></i>
+									</template>
+								</button>
+							</div>
+						</div>
+
+						<div class="flex gap-4 justify-end">
+							<button type="button" class="button button-outline" @click="modal.close(); currentResource = null" type="button">
+								{{ p__('button', 'Cancel') }}
+							</button>
+
+							<button type="submit" class="button" :processing="isProcessing">
+								{% include "/snippets/spinner.twig" %}
+
+								<span>{{ p__('button', 'Save') }}</span>
+							</button>
+						</div>
+					</form>
+				</x-form>
+			</div>
+		</template>
+	</modal-element>
+
+	{% include "snippets/add-source-modals.twig" %}
+
+	{% include "sections/delete-modal.twig" with {
+		message: __('Do you really want to delete the source?'),
+		title: 'currentResource.title',
+		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	} %}
+{% endblock %}

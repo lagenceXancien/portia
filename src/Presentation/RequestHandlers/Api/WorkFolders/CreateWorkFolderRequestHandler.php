@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\WorkFolders;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
+use ValueError;
+use Presentation\AccessControls\Permission;
+use Presentation\Resources\Api\WorkFolderResource;
+use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
+use Presentation\Validation\Validator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Application\Services\WorkFolderService;
+use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderStatus;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+#[Route(path: '/', method: RequestMethod::POST)]
+class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private Validator $validator,
+        private WorkFolderRepositoryInterface $folders,
+        private WorkFolderService $service
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $this->validator->validateRequest($request, [
+            'name' => 'required|string',
+            'type' => 'required|string|in:client,project',
+            'summary' => 'string',
+            'status' => 'string|in:active,archived',
+            'parent_id' => 'sometimes|nullable|uuid',
+            'website' => 'sometimes|nullable|string',
+            'industry' => 'sometimes|nullable|string',
+            'primary_need' => 'sometimes|nullable|string',
+        ]);
+
+        /** @var WorkspaceEntity */
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $workspace);
+
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+
+        $payload = (object) $request->getParsedBody();
+        try {
+            $type = WorkFolderType::from($payload->type);
+            $status = property_exists($payload, 'status') && $payload->status
+                ? WorkFolderStatus::from($payload->status)
+                : WorkFolderStatus::ACTIVE;
+        } catch (ValueError $th) {
+            throw new ValidationException('Invalid work folder type.', 'type', previous: $th);
+        }
+        $summary = property_exists($payload, 'summary') ? ($payload->summary ?: null) : null;
+        $parent = $this->parentFromPayload($payload, $workspace);
+
+        try {
+            $folder = $this->service->create(
+                $workspace,
+                $type,
+                $payload->name,
+                $user,
+                $summary,
+                $status,
+                $parent
+            );
+
+            if ($type === WorkFolderType::CLIENT) {
+                if (property_exists($payload, 'website')) {
+                    $folder->setClientWebsite($payload->website ?: null);
+                }
+
+                if (property_exists($payload, 'industry')) {
+                    $folder->setClientIndustry($payload->industry ?: null);
+                }
+
+                if (property_exists($payload, 'primary_need')) {
+                    $folder->setClientPrimaryNeed($payload->primary_need ?: null);
+                }
+
+                $this->folders->flush();
+            }
+        } catch (InvalidArgumentException $th) {
+            throw new ValidationException($th->getMessage(), 'type', previous: $th);
+        }
+
+        return new JsonResponse(new WorkFolderResource($folder), StatusCode::CREATED);
+    }
+
+    private function parentFromPayload(object $payload, WorkspaceEntity $workspace): ?\WorkFolder\Domain\Entities\WorkFolderEntity
+    {
+        if (!property_exists($payload, 'parent_id') || !$payload->parent_id) {
+            return null;
+        }
+
+        try {
+            $parent = $this->folders->ofId(new Id($payload->parent_id));
+        } catch (WorkFolderNotFoundException $th) {
+            throw new ValidationException('Parent work folder was not found.', 'parent_id', previous: $th);
+        }
+
+        if (!$parent->getWorkspace()->getId()->equals($workspace->getId())) {
+            throw new ValidationException('Parent work folder was not found.', 'parent_id');
+        }
+
+        return $parent;
+    }
+}

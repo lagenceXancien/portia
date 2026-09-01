@@ -1,0 +1,13 @@
+# Le propriétaire du dépôt reste le dernier approbateur tant que les équipes
+# GitHub dédiées sécurité, données et production n'ont pas été créées.
+* @yvesZIO10
+
+# Surfaces nécessitant une revue explicite avant fusion.
+/.github/ @yvesZIO10
+/bootstrap/ @yvesZIO10
+/migrations/ @yvesZIO10
+/src/Billing/ @yvesZIO10
+/src/Presentation/Middlewares/ @yvesZIO10
+/src/Shared/Infrastructure/Security/ @yvesZIO10
+/src/User/ @yvesZIO10
+/docs/audit/ @yvesZIO10

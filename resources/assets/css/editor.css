@@ -1,0 +1,1581 @@
+.editor {
+  @apply prose
+    max-w-none
+    font-editor
+    prose-headings:font-editor-heading
+    prose-headings:font-medium
+    prose-h1:text-2xl
+    prose-h2:text-xl
+    prose-h3:text-lg
+    prose-h4:text-base
+    prose-pre:p-6
+    prose-pre:relative
+    prose-pre:rounded-lg
+    prose-pre:bg-line-super-dimmed;
+
+  & > *:first-child {
+    @apply mt-0;
+  }
+
+  & > *:last-child {
+    @apply mb-0;
+  }
+
+  pre {
+    @apply whitespace-pre-wrap border border-line-dimmed p-0;
+  }
+
+  pre svg {
+    @apply absolute top-0 left-0 w-full h-full rounded-lg text-line-dimmed group-hover:text-line group-data-selected:hidden -z-10;
+  }
+
+  pre .actions {
+    @apply flex items-center gap-2 text-content-dimmed justify-between px-6 py-1 bg-line-dimmed;
+  }
+
+  pre .lang {
+    @apply uppercase pointer-events-none text-xs;
+  }
+
+  pre .copy {
+    @apply cursor-pointer hover:text-content;
+  }
+
+  --tw-prose-body: var(--color-content);
+  --tw-prose-headings: var(--color-content);
+  --tw-prose-lead: var(--color-content);
+  --tw-prose-links: var(--color-content);
+  --tw-prose-bold: var(--color-content);
+  --tw-prose-counters: var(--color-content-dimmed);
+  --tw-prose-bullets: var(--color-content-dimmed);
+  --tw-prose-hr: var(--color-line-dimmed);
+  --tw-prose-quotes: var(--color-content-dimmed);
+  --tw-prose-quote-borders: var(--color-line-dimmed);
+  --tw-prose-captions: var(--color-content-dimmed);
+  --tw-prose-code: var(--color-content);
+  --tw-prose-pre-code: var(--color-content);
+  --tw-prose-pre-bg: var(--color-main);
+  --tw-prose-th-borders: var(--color-line-dimmed);
+  --tw-prose-td-borders: var(--color-line-dimmed);
+}
+
+@layer components {
+  #content:has(.avata-editor) {
+    overflow: hidden;
+  }
+
+  #content:has(.avata-editor) main {
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .avata-editor {
+    background: var(--color-main);
+  }
+
+  body:has(.avata-editor) toast-message {
+    inset-inline-start: auto !important;
+    inset-inline-end: 1rem !important;
+    bottom: auto !important;
+    margin-inline-start: 0 !important;
+    transform: none !important;
+    z-index: 1001 !important;
+  }
+
+  body:has(.avata-editor) toast-message[data-open] {
+    top: 1rem !important;
+  }
+
+  body:has(.avata-editor) toast-message:not([data-open]) {
+    top: -5rem !important;
+  }
+
+  @media (min-width: 64rem) {
+    body:has(.avata-editor) toast-message {
+      inset-inline-end: calc(32rem + 1rem) !important;
+    }
+  }
+
+  .avata-editor-document-scroll {
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+    scrollbar-gutter: stable;
+  }
+
+  .avata-editor-document-scroll:has(.ce-popover--opened),
+  .avata-editor-document-scroll:has(.ce-toolbar--opened) {
+    position: relative;
+    z-index: 90;
+  }
+
+  .avata-editor-document-frame {
+    width: min(100%, 64rem);
+  }
+
+  .avata-editor-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 42;
+    min-width: 0;
+    padding-block: 0.75rem;
+    isolation: isolate;
+    background: color-mix(in srgb, var(--color-main) 88%, transparent);
+  }
+
+  .avata-editor-topbar::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: -2rem;
+    z-index: -1;
+    background: color-mix(in srgb, var(--color-main) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+
+  .avata-editor-topbar::after {
+    content: "";
+    position: absolute;
+    top: calc(100% - 0.125rem);
+    inset-inline: -2rem;
+    z-index: -1;
+    height: 2rem;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-main) 76%, transparent),
+      color-mix(in srgb, var(--color-main) 42%, transparent) 46%,
+      transparent
+    );
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .avata-editor-topbar > *,
+  .avata-editor-topbar-actions {
+    min-width: 0;
+  }
+
+  .avata-editor-icon-action {
+    display: inline-flex;
+    min-width: 2rem;
+    min-height: 2rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    border-radius: 0.5rem;
+    transition: color 150ms ease, background-color 150ms ease;
+  }
+
+  .avata-editor-icon-action:hover {
+    background: var(--color-line-super-dimmed);
+  }
+
+  .avata-editor-history-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.15rem;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--color-main) 92%, var(--color-content) 8%);
+    box-shadow: 0 0.45rem 1.4rem color-mix(in oklab, var(--color-content) 7%, transparent);
+  }
+
+  .avata-editor-history-action {
+    color: var(--color-content);
+  }
+
+  .avata-editor-history-action:disabled {
+    pointer-events: none;
+    color: var(--color-content-dimmed);
+    opacity: 0.55;
+  }
+
+  .avata-editor-collaborators {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .avata-editor-collaborator {
+    display: inline-flex;
+    width: 1.6rem;
+    height: 1.6rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 999px;
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .avata-editor-history-popover {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    inset-inline-end: 0;
+    z-index: 130;
+    width: min(22rem, calc(100vw - 2rem));
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--color-main) 96%, transparent);
+    color: var(--color-content);
+    box-shadow: 0 22px 70px color-mix(in oklab, var(--color-content) 14%, transparent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+
+  .avata-editor-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--color-line-dimmed);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .avata-editor-history-list {
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: 0.35rem;
+  }
+
+  .avata-editor-history-item {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-radius: 0.45rem;
+    padding: 0.65rem 0.7rem;
+    text-align: start;
+    transition: background 150ms ease;
+  }
+
+  .avata-editor-history-item:hover {
+    background: var(--color-line-super-dimmed);
+  }
+
+  .avata-editor-history-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-content);
+    font-weight: 500;
+  }
+
+  .avata-editor-history-meta,
+  .avata-editor-history-empty {
+    display: flex;
+    gap: 0.35rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.78rem;
+  }
+
+  .avata-editor-history-empty {
+    padding: 0.8rem;
+  }
+
+  .avata-editor-surface {
+    --avata-editor-content-width: 46rem;
+    --avata-editor-comment-rail: 4.5rem;
+    --avata-editor-native-rail: 3.25rem;
+    --avata-editor-selection-bg: #bfdbfe;
+    --avata-editor-selection-text: #111827;
+    min-height: calc(100dvh - 12rem);
+    color: var(--color-content);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding-inline-start: var(--avata-editor-native-rail);
+    padding-inline-end: var(--avata-editor-comment-rail);
+  }
+
+  :where([data-mode='dark'], [data-mode='dark'] *) .avata-editor-surface {
+    --avata-editor-selection-bg: #1d4ed8;
+    --avata-editor-selection-text: #f8fafc;
+  }
+
+  .avata-editor-surface::selection,
+  .avata-editor-surface *::selection {
+    background-color: var(--avata-editor-selection-bg) !important;
+    color: var(--avata-editor-selection-text) !important;
+  }
+
+  .avata-editor-surface::-moz-selection,
+  .avata-editor-surface *::-moz-selection {
+    background-color: var(--avata-editor-selection-bg) !important;
+    color: var(--avata-editor-selection-text) !important;
+  }
+
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) .avata-editor-surface::selection,
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) .avata-editor-surface *::selection {
+    background-color: #1d4ed8 !important;
+    color: #f8fafc !important;
+  }
+
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) .avata-editor-surface::-moz-selection,
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) .avata-editor-surface *::-moz-selection {
+    background-color: #1d4ed8 !important;
+    color: #f8fafc !important;
+  }
+
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) body:has(.avata-editor) ::selection {
+    background-color: #1d4ed8 !important;
+    color: #f8fafc !important;
+  }
+
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) body:has(.avata-editor) ::-moz-selection {
+    background-color: #1d4ed8 !important;
+    color: #f8fafc !important;
+  }
+
+  .avata-editor-surface .codex-editor {
+    font-family: inherit;
+    min-width: 0;
+  }
+
+  .avata-editor-surface .codex-editor__redactor {
+    padding-bottom: 12rem !important;
+    min-width: 0;
+  }
+
+  .avata-editor-surface .ce-block__content,
+  .avata-editor-surface .ce-toolbar__content {
+    width: min(100%, var(--avata-editor-content-width));
+    max-width: var(--avata-editor-content-width);
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .avata-editor-surface .ce-paragraph,
+  .avata-editor-surface .cdx-list,
+  .avata-editor-surface .cdx-checklist,
+  .avata-editor-surface .cdx-quote__text,
+  .avata-editor-surface .tc-table {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  .avata-editor-surface .ce-header {
+    margin: 1.6rem 0 0.55rem;
+    padding: 0;
+    font-family: var(--font-editor-heading, inherit);
+    line-height: 1.18;
+    letter-spacing: 0;
+  }
+
+  .avata-editor-surface h1.ce-header {
+    font-size: 2.25rem;
+  }
+
+  .avata-editor-surface h2.ce-header {
+    font-size: 1.65rem;
+  }
+
+  .avata-editor-surface h3.ce-header {
+    font-size: 1.25rem;
+  }
+
+  .avata-editor-surface .ce-block--selected .ce-block__content,
+  .avata-editor-surface .ce-inline-toolbar,
+  .avata-editor-surface .ce-conversion-toolbar,
+  .avata-editor-surface .ce-settings,
+  .avata-editor-surface .ce-popover {
+    border-color: var(--color-line);
+    background: var(--color-main);
+    color: var(--color-content);
+  }
+
+  .avata-editor-surface .ce-toolbar__plus,
+  .avata-editor-surface .ce-toolbar__settings-btn,
+  .avata-editor-surface .ce-inline-tool,
+  .avata-editor-surface .ce-conversion-tool,
+  .avata-editor-surface .ce-popover-item,
+  .avata-editor-surface .ce-settings__button {
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-surface .ce-toolbar__plus,
+  .avata-editor-surface .ce-toolbar__settings-btn {
+    border: 1px solid color-mix(in oklab, var(--color-content) 12%, transparent);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--color-main) 88%, var(--color-content) 12%) !important;
+    background-color: color-mix(in oklab, var(--color-main) 88%, var(--color-content) 12%) !important;
+    color: var(--color-content) !important;
+    opacity: 1 !important;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .avata-editor-surface .ce-toolbar__plus svg,
+  .avata-editor-surface .ce-toolbar__settings-btn svg {
+    color: currentColor;
+    opacity: 1;
+  }
+
+  .avata-editor-surface .ce-toolbar__plus svg *,
+  .avata-editor-surface .ce-toolbar__settings-btn svg * {
+    stroke: currentColor;
+  }
+
+  .avata-editor-surface .ce-toolbar__plus svg :where(path, circle, rect, line, polyline, polygon):not([fill="none"]),
+  .avata-editor-surface .ce-toolbar__settings-btn svg :where(path, circle, rect, line, polyline, polygon):not([fill="none"]) {
+    fill: currentColor;
+  }
+
+  .avata-editor-surface .ce-toolbar__plus:hover,
+  .avata-editor-surface .ce-toolbar__settings-btn:hover,
+  .avata-editor-surface .ce-inline-tool:hover,
+  .avata-editor-surface .ce-conversion-tool:hover,
+  .avata-editor-surface .ce-popover-item:hover,
+  .avata-editor-surface .ce-settings__button:hover,
+  .avata-editor-surface .ce-inline-tool--active {
+    background: var(--color-line-dimmed) !important;
+    background-color: var(--color-line-dimmed) !important;
+    color: var(--color-content);
+  }
+
+  .avata-editor-surface .ce-toolbar__plus:hover,
+  .avata-editor-surface .ce-toolbar__settings-btn:hover,
+  .avata-editor-surface .ce-toolbar__plus--active,
+  .avata-editor-surface .ce-toolbar__settings-btn--active,
+  .avata-editor-surface .ce-toolbar__plus:focus-visible,
+  .avata-editor-surface .ce-toolbar__settings-btn:focus-visible {
+    border-color: color-mix(in oklab, var(--color-content) 24%, transparent);
+    background: color-mix(in oklab, var(--color-main) 78%, var(--color-content) 22%) !important;
+    background-color: color-mix(in oklab, var(--color-main) 78%, var(--color-content) 22%) !important;
+    box-shadow: 0 8px 24px color-mix(in oklab, var(--color-content) 12%, transparent);
+    outline: none;
+  }
+
+  .avata-editor-surface .cdx-search-field {
+    border-color: transparent !important;
+    background: var(--color-line-super-dimmed) !important;
+    color: var(--color-content) !important;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .avata-editor-surface .cdx-search-field:focus-within {
+    background: var(--color-main) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-content) 12%, transparent) !important;
+  }
+
+  .avata-editor-surface .cdx-search-field__input,
+  .avata-editor-surface .cdx-search-field__input:focus,
+  .avata-editor-surface .cdx-search-field__input:focus-visible {
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    --tw-ring-color: transparent !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+
+  .avata-editor-surface .cdx-search-field__input::placeholder {
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-surface .ce-toolbar__actions {
+    right: auto;
+    z-index: 80;
+  }
+
+  .avata-editor-surface .ce-toolbar,
+  .avata-editor-surface .ce-popover,
+  .avata-editor-surface .ce-popover__container,
+  .avata-editor-surface .ce-toolbox {
+    z-index: 80;
+  }
+
+  .avata-editor-surface .cdx-block,
+  .avata-editor-surface .ce-block {
+    scroll-margin-top: 6rem;
+  }
+
+  .avata-editor-surface .ce-block {
+    position: relative;
+  }
+
+  .avata-editor-presence-badge {
+    position: absolute;
+    inset-inline-end: -4.15rem;
+    top: 0.45rem;
+    z-index: 18;
+    display: inline-flex;
+    max-width: 3.5rem;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+    padding: 0.2rem 0.35rem 0.2rem 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: 0 10px 30px color-mix(in oklab, var(--color-content) 10%, transparent);
+    pointer-events: none;
+  }
+
+  .avata-editor-presence-dot {
+    display: inline-flex;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-content);
+    color: var(--color-main);
+    font-size: 0.62rem;
+    font-weight: 500;
+  }
+
+  .avata-editor-presence-label {
+    display: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  ::highlight(avata-editor-comment-marker) {
+    background-color: color-mix(in oklab, #f4d84f 16%, transparent);
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in oklab, #f4d84f 82%, transparent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+  }
+
+  ::highlight(avata-editor-comment-marker-active) {
+    background-color: color-mix(in oklab, #f4d84f 26%, transparent);
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-color: #f4d84f;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+  }
+
+  ::highlight(avata-editor-ai-selection) {
+    background-color: #bfdbfe;
+    color: #111827;
+  }
+
+  :where(:root[data-mode='dark'], html[data-mode='dark'], [data-mode='dark'], .dark) ::highlight(avata-editor-ai-selection) {
+    background-color: #1d4ed8;
+    color: #f8fafc;
+  }
+
+  .avata-editor-comment-marker {
+    background: color-mix(in oklab, #f4d84f 16%, transparent);
+    color: inherit;
+    cursor: pointer;
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in oklab, #f4d84f 82%, transparent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .avata-editor-comment-marker.is-active {
+    background: color-mix(in oklab, #f4d84f 26%, transparent);
+    text-decoration-color: #f4d84f;
+  }
+
+  .avata-editor-comment-bubble {
+    position: absolute;
+    inset-inline-end: -4rem;
+    top: 0.35rem;
+    z-index: 20;
+    display: inline-flex;
+    height: 2rem;
+    min-width: 2rem;
+    padding-inline: 0.35rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    border-radius: 0.5rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-content-dimmed);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: none;
+    transition: background 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+
+  .avata-editor-comment-bubble .ti {
+    display: inline-flex;
+    width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
+    transform: none;
+  }
+
+  .avata-editor-comment-count {
+    font-style: normal;
+    transform: translateY(-0.02rem);
+  }
+
+  .avata-editor-comment-bubble.is-active,
+  .avata-editor-comment-bubble:hover {
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+  }
+
+  @media (max-width: 64rem) {
+    .avata-editor-surface {
+      --avata-editor-comment-rail: 4.25rem;
+      --avata-editor-native-rail: 3.75rem;
+    }
+
+    .avata-editor-comment-bubble {
+      inset-inline-end: -4rem;
+    }
+  }
+
+  .avata-editor-comment-card {
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
+    z-index: 120;
+    width: min(32rem, calc(100vw - 1.5rem));
+    max-height: min(34rem, calc(100dvh - 1.5rem));
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    background: var(--color-main);
+    color: var(--color-content);
+    box-shadow: 0 22px 70px color-mix(in oklab, var(--color-content) 16%, transparent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+
+  .avata-editor-comment-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 119;
+    background: transparent;
+  }
+
+  .avata-editor-comment-thread {
+    clear: none;
+  }
+
+  .avata-editor-comment-thread-scroll {
+    max-height: inherit;
+    overflow-y: auto;
+    padding: 0.9rem 1rem 1rem;
+    scrollbar-color: var(--color-line) transparent;
+    scrollbar-width: thin;
+  }
+
+  .avata-editor-comment-thread-scroll::-webkit-scrollbar {
+    width: 0.55rem;
+  }
+
+  .avata-editor-comment-thread-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--color-line);
+  }
+
+  .avata-editor-comment-card-header,
+  .avata-editor-comment-thread-top,
+  .avata-editor-comment-message,
+  .avata-editor-comment-reply {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .avata-editor-comment-composer {
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .avata-editor-comment-card-header,
+  .avata-editor-comment-thread-top {
+    margin-bottom: 0.9rem;
+  }
+
+  .avata-editor-comment-thread-top {
+    align-items: center;
+    color: var(--color-content-dimmed);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .avata-editor-comment-message {
+    margin-bottom: 1rem;
+  }
+
+  .avata-editor-comment-avatar {
+    display: inline-flex;
+    width: 1.55rem;
+    height: 1.55rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 999px;
+    background-position: center;
+    background-size: cover;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: uppercase;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-content) 16%, transparent);
+  }
+
+  .avata-editor-comment-avatar span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(-0.01rem);
+  }
+
+  .avata-editor-comment-avatar.has-image span {
+    display: none;
+  }
+
+  .avata-editor-comment-meta {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .avata-editor-comment-author {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-content);
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .avata-editor-comment-age {
+    color: var(--color-content-dimmed);
+    font-size: 0.82rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .avata-editor-comment-excerpt {
+    margin-block: 0.4rem 0.55rem;
+    border-inline-start: 3px solid var(--color-accent, #f4d84f);
+    padding-inline-start: 0.55rem;
+    color: var(--color-content);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-comment-text {
+    color: var(--color-content);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-comment-reply {
+    margin-top: 0.8rem;
+    align-items: flex-end;
+  }
+
+  .avata-editor-comment-input {
+    min-height: 2.25rem;
+    flex: 1 1 auto;
+    resize: none;
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.45rem;
+    background: var(--color-base);
+    color: var(--color-content);
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    padding: 0.6rem 0.7rem;
+    outline: none;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .avata-editor-comment-input:focus {
+    border-color: var(--color-line);
+    background: var(--color-main);
+  }
+
+  .avata-editor-comment-input::placeholder {
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-comment-icon {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.45rem;
+    color: var(--color-content-dimmed);
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .avata-editor-comment-icon:hover {
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+  }
+
+  .avata-editor-comment-submit {
+    display: inline-flex;
+    width: 2.15rem;
+    height: 2.15rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-content);
+    color: var(--color-main);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-content) 8%, transparent);
+    transition: opacity 150ms ease, transform 150ms ease, background 150ms ease, color 150ms ease;
+  }
+
+  .avata-editor-comment-submit:hover,
+  .avata-editor-comment-submit:focus-visible {
+    opacity: 0.88;
+    outline: none;
+  }
+
+  .avata-editor-comment-submit:active {
+    transform: scale(0.96);
+  }
+
+  .avata-editor-comment-submit:disabled {
+    pointer-events: none;
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content-dimmed);
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .avata-editor-ai-popover {
+    position: fixed;
+    z-index: 70;
+    width: min(27rem, calc(100vw - 2rem));
+    max-height: min(34rem, calc(100dvh - 2rem));
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--color-main) 96%, transparent);
+    color: var(--color-content);
+    box-shadow: 0 22px 70px color-mix(in oklab, var(--color-content) 14%, transparent);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+
+  .avata-editor-ai-input-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.65rem;
+    border-bottom: 1px solid var(--color-line-dimmed);
+    padding: 0.7rem 0.75rem;
+  }
+
+  .avata-editor-ai-input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-content);
+    font: inherit;
+    font-size: 0.94rem;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .avata-editor-ai-input:focus,
+  .avata-editor-ai-input:focus-visible {
+    border-color: transparent;
+    outline: none;
+    box-shadow: none;
+    --tw-ring-color: transparent;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  .avata-editor-ai-input::placeholder {
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-ai-send {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-content, #fff);
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  .avata-editor-ai-send:hover {
+    opacity: 0.9;
+  }
+
+  .avata-editor-ai-send:active {
+    transform: scale(0.96);
+  }
+
+  .avata-editor-ai-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+    padding: 0.45rem;
+  }
+
+  .avata-editor-ai-action-group {
+    min-width: 0;
+  }
+
+  .avata-editor-ai-action {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.65rem;
+    border-radius: 0.45rem;
+    padding: 0.55rem 0.65rem;
+    color: var(--color-content);
+    font-size: 0.92rem;
+    line-height: 1.25;
+    text-align: start;
+    transition: background 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+
+  .avata-editor-ai-action:hover,
+  .avata-editor-ai-action:focus-visible {
+    background: var(--color-line-super-dimmed);
+    outline: none;
+  }
+
+  .avata-editor-ai-action:disabled {
+    pointer-events: none;
+    opacity: 0.45;
+  }
+
+  .avata-editor-ai-action-chevron {
+    margin-inline-start: auto;
+    color: var(--color-content-dimmed);
+    transition: transform 150ms ease;
+  }
+
+  .avata-editor-ai-action-chevron.is-open {
+    transform: rotate(90deg);
+  }
+
+  .avata-editor-ai-language-menu {
+    margin: 0.15rem 0 0.35rem 1.8rem;
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--color-main) 98%, transparent);
+  }
+
+  .avata-editor-ai-language-search {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-bottom: 1px solid var(--color-line-dimmed);
+    padding: 0.5rem 0.6rem;
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-ai-language-search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-content);
+    font: inherit;
+    font-size: 0.86rem;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .avata-editor-ai-language-search input:focus,
+  .avata-editor-ai-language-search input:focus-visible {
+    border-color: transparent;
+    outline: none;
+    box-shadow: none;
+    --tw-ring-color: transparent;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  .avata-editor-ai-language-search input::placeholder {
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-editor-ai-language-list {
+    display: grid;
+    max-height: 13rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+    scrollbar-color: var(--color-line) transparent;
+    scrollbar-width: thin;
+  }
+
+  .avata-editor-ai-language-option {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.4rem;
+    padding: 0.48rem 0.55rem;
+    text-align: start;
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .avata-editor-ai-language-option:hover,
+  .avata-editor-ai-language-option:focus-visible {
+    background: var(--color-line-super-dimmed);
+    outline: none;
+  }
+
+  .avata-editor-ai-language-name {
+    min-width: 0;
+    color: var(--color-content);
+    font-size: 0.88rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .avata-editor-ai-language-native {
+    color: var(--color-content-dimmed);
+    font-size: 0.78rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .avata-editor-ai-language-empty {
+    padding: 0.75rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .avata-editor-ai-draft {
+    display: inline;
+    border-radius: 0.18rem;
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    color: color-mix(in srgb, var(--color-accent) 82%, var(--color-content));
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--color-accent) 52%, transparent);
+  }
+
+  .avata-editor-ai-draft-menu {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+    border-top: 1px solid var(--color-line-dimmed);
+    padding: 0.45rem;
+  }
+
+  .avata-editor-ai-draft-action {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.65rem;
+    border-radius: 0.45rem;
+    padding: 0.55rem 0.65rem;
+    color: var(--color-content);
+    font-size: 0.92rem;
+    line-height: 1.25;
+    text-align: start;
+    transition: background 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+
+  .avata-editor-ai-draft-action:hover,
+  .avata-editor-ai-draft-action:focus-visible,
+  .avata-editor-ai-draft-action.primary {
+    background: var(--color-line-super-dimmed);
+    outline: none;
+  }
+
+  .avata-editor-ai-draft-action:disabled {
+    pointer-events: none;
+    opacity: 0.45;
+  }
+
+  .avata-editor-ai-action .ti,
+  .avata-editor-ai-preview-label .ti,
+  .avata-editor-ai-footer-action .ti,
+  .avata-editor-ai-draft-action .ti {
+    display: inline-flex;
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    font-style: normal;
+    line-height: 1;
+    transform: none;
+  }
+
+  .avata-editor-ai-action .avata-editor-ai-action-chevron.is-open {
+    transform: rotate(90deg);
+  }
+
+  .avata-editor-ai-preview {
+    max-height: 13rem;
+    overflow-y: auto;
+    border-top: 1px solid var(--color-line-dimmed);
+    padding: 0.8rem 0.9rem;
+    scrollbar-color: var(--color-line) transparent;
+    scrollbar-width: thin;
+  }
+
+  .avata-editor-ai-preview-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.45rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+
+  .avata-editor-ai-preview-text {
+    color: var(--color-content);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-ai-error {
+    color: var(--color-failure);
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  .avata-editor-ai-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    border-top: 1px solid var(--color-line-dimmed);
+    padding: 0.55rem;
+  }
+
+  .avata-editor-ai-footer-action {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 0.45rem;
+    padding: 0.35rem 0.55rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .avata-editor-ai-footer-action:hover,
+  .avata-editor-ai-footer-action:focus-visible,
+  .avata-editor-ai-footer-action.primary {
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+    outline: none;
+  }
+
+  .avata-editor-ai-transient {
+    display: none;
+  }
+
+  .avata-editor-surface .ce-popover-item__icon .ti,
+  .avata-editor-surface .ce-inline-tool .ti,
+  .avata-editor-surface .ce-settings__button .ti {
+    display: inline-flex;
+    width: 1.15rem;
+    height: 1.15rem;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    font-style: normal;
+    line-height: 1;
+    transform: none;
+  }
+
+  .avata-editor-surface .cdx-quote {
+    border-inline-start: 3px solid var(--color-content-dimmed);
+    padding-inline-start: 1rem;
+  }
+
+  .avata-editor-surface .cdx-quote__text,
+  .avata-editor-surface .cdx-quote__caption,
+  .avata-editor-surface .ce-code__textarea,
+  .avata-editor-surface .tc-cell {
+    border-color: var(--color-line);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-surface .ce-code__textarea {
+    background: var(--color-base);
+    color: var(--color-content);
+    border-radius: 0.5rem;
+  }
+
+  .avata-editor-surface .tc-table,
+  .avata-editor-surface .tc-row,
+  .avata-editor-surface .tc-cell {
+    border-color: var(--color-line);
+  }
+
+  .avata-editor-surface .tc-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .avata-editor-surface .tc-popover,
+  .avata-editor-surface .tc-toolbox,
+  .avata-editor-surface .tc-settings,
+  .avata-editor-surface .tc-add-column,
+  .avata-editor-surface .tc-add-row {
+    z-index: 35;
+  }
+
+  .avata-presentation-asset {
+    margin-block: 1.35rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--color-content) 10%, transparent);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--color-main) 92%, var(--color-content) 8%);
+    box-shadow: 0 18px 44px color-mix(in oklab, var(--color-content) 6%, transparent);
+  }
+
+  .avata-presentation-asset__inner {
+    display: grid;
+    min-width: 0;
+  }
+
+  .avata-presentation-asset__media {
+    min-width: 0;
+    background: color-mix(in oklab, var(--color-main) 86%, var(--color-content) 14%);
+  }
+
+  .avata-presentation-asset__body {
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .avata-presentation-asset__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.55rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  .avata-presentation-asset__title {
+    margin: 0;
+    color: var(--color-content);
+    font-family: var(--font-editor-heading, inherit);
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.35;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-presentation-asset__caption {
+    min-height: 1.5rem;
+    margin: 0.45rem 0 0;
+    color: var(--color-content-dimmed);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    outline: none;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .avata-presentation-asset__image,
+  .avata-presentation-asset__video {
+    display: block;
+    width: 100%;
+    background: var(--color-main);
+  }
+
+  .avata-presentation-asset__image {
+    max-height: 32rem;
+    object-fit: contain;
+  }
+
+  .avata-presentation-asset__video {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+
+  .avata-presentation-asset__audio,
+  .avata-presentation-asset__placeholder {
+    display: flex;
+    min-height: 10rem;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-content-dimmed);
+  }
+
+  .avata-presentation-asset__audio {
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1rem;
+  }
+
+  .avata-presentation-asset__audio audio {
+    width: 100%;
+    max-width: 18rem;
+  }
+
+  .avata-presentation-asset__audio-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .avata-presentation-asset__audio-head .ti,
+  .avata-presentation-asset__placeholder .ti {
+    font-size: 2rem;
+  }
+
+  .avata-presentation-asset__wave {
+    display: flex;
+    height: 2.25rem;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .avata-presentation-asset__wave span {
+    display: block;
+    width: 0.22rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-content) 42%, transparent);
+  }
+
+  .avata-presentation-asset__wave span:nth-child(1) { height: 34%; }
+  .avata-presentation-asset__wave span:nth-child(2) { height: 78%; }
+  .avata-presentation-asset__wave span:nth-child(3) { height: 52%; }
+  .avata-presentation-asset__wave span:nth-child(4) { height: 92%; }
+  .avata-presentation-asset__wave span:nth-child(5) { height: 42%; }
+
+  .avata-presentation-asset__placeholder {
+    text-decoration: none;
+  }
+
+  .avata-presentation-asset__placeholder:hover {
+    color: var(--color-content);
+  }
+
+  .avata-presentation-asset--attachment {
+    box-shadow: none;
+  }
+
+  .avata-presentation-asset--attachment .avata-presentation-asset__inner {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .avata-presentation-asset--attachment .avata-presentation-asset__media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.65rem;
+  }
+
+  .avata-presentation-asset__attachment {
+    display: flex;
+    width: 3rem;
+    height: 3rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid color-mix(in oklab, var(--color-content) 10%, transparent);
+    border-radius: 0.65rem;
+    background: var(--color-main);
+    color: var(--color-content-dimmed);
+    text-decoration: none;
+  }
+
+  .avata-presentation-asset__attachment:hover {
+    color: var(--color-content);
+  }
+
+  .avata-presentation-asset__attachment .ti {
+    font-size: 1.45rem;
+  }
+
+  .avata-presentation-asset--attachment .avata-presentation-asset__body {
+    padding: 0.8rem 0.9rem;
+  }
+
+  .avata-presentation-asset--attachment .avata-presentation-asset__eyebrow {
+    margin-bottom: 0.25rem;
+  }
+
+  .avata-presentation-asset--attachment .avata-presentation-asset__caption {
+    min-height: 0;
+    margin-top: 0.25rem;
+  }
+
+  @media (min-width: 48rem) {
+    .avata-presentation-asset:not(.avata-presentation-asset--image):not(.avata-presentation-asset--attachment) .avata-presentation-asset__inner {
+      grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+    }
+  }
+
+  .avata-editor-chat .message {
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .avata-editor-chat-scroll {
+    scrollbar-gutter: stable;
+  }
+
+  .avata-editor-chat-thread > div {
+    min-width: 0;
+  }
+
+  .avata-editor-chat .message > .sticky {
+    top: 1rem;
+  }
+
+  .avata-editor-chat .message .content {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .avata-editor-chat .avata-message-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .avata-editor-chat-actions {
+    gap: 0.25rem;
+  }
+
+  .avata-editor-chat-action {
+    display: inline-flex;
+    width: 1.875rem;
+    height: 1.875rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    color: var(--color-content-dimmed);
+    line-height: 1;
+    transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+
+  .avata-editor-chat-action:hover,
+  .avata-editor-chat-action:focus-visible {
+    background: var(--color-line-super-dimmed);
+    color: var(--color-content);
+    outline: none;
+  }
+
+  .avata-editor-chat-action .ti {
+    display: inline-flex;
+    width: 1.15rem;
+    height: 1.15rem;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    font-style: normal;
+    line-height: 1;
+    transform: none;
+  }
+
+  .avata-editor-chat .avata-message-meta {
+    max-width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .avata-editor-chat .avata-message-meta span {
+    min-width: 0;
+  }
+
+  .avata-editor-chat .content :where(p, li) {
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .avata-editor-chat .content :where(p, ul, ol, blockquote, pre) {
+    margin-block: 0.75rem;
+  }
+
+  .avata-editor-chat .content :where(p:first-child, ul:first-child, ol:first-child, blockquote:first-child, pre:first-child) {
+    margin-top: 0;
+  }
+
+  .avata-editor-chat .content :where(p:last-child, ul:last-child, ol:last-child, blockquote:last-child, pre:last-child) {
+    margin-bottom: 0;
+  }
+
+  .avata-editor-chat .content :where(ul, ol) {
+    padding-inline-start: 1.25rem;
+  }
+
+  .avata-editor-chat .content ul {
+    list-style: disc;
+  }
+
+  .avata-editor-chat .content ol {
+    list-style: decimal;
+  }
+
+  .avata-editor-chat .content strong {
+    font-weight: 500;
+  }
+
+  .avata-editor-chat .box {
+    min-width: min(18rem, 100%);
+  }
+
+}

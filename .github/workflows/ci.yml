@@ -1,0 +1,324 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+
+jobs:
+  php-quality:
+    name: PHP 8.2 tests and installation gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.2
+        env:
+          fail-fast: "true"
+
+      - name: Set up Node.js for audit scripts
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Validate Composer manifests
+        run: composer validate --strict --no-check-publish
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Enforce static-analysis debt non-regression
+        run: node scripts/static-debt-gate.mjs --check
+
+      - name: Verify OpenAPI route inventory is current
+        shell: bash
+        run: |
+          php bin/sync-openapi-routes.php --check
+          echo "status=pass" > var/reports/openapi-route-sync.txt
+
+      - name: Run security and Avatawork contracts
+        run: >-
+          php vendor/bin/phpunit
+          --filter 'Security|AvataworkBrandContract'
+          --log-junit var/reports/security-contracts.xml
+
+      - name: Run complete PHPUnit suite
+        run: php vendor/bin/phpunit --log-junit var/reports/phpunit.xml
+
+      - name: Audit persisted upload references
+        shell: bash
+        run: |
+          set -o pipefail
+          composer qa:uploads 2>&1 | tee var/reports/upload-references.txt
+
+      - name: Verify a fresh SQLite installation
+        shell: bash
+        run: |
+          set -o pipefail
+          composer qa:sqlite 2>&1 | tee var/reports/sqlite-installation.txt
+
+      - name: Record PHP build metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "runner_os=$RUNNER_OS"
+            echo "php=$(php -r 'echo PHP_VERSION;')"
+            echo "composer=$(composer --version --no-ansi 2>/dev/null | head -n 1)"
+          } > var/reports/php-build-metadata.txt
+
+      - name: Upload PHP evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: php-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend-quality:
+    name: Node 24 frontend quality gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Run Vitest suite
+        run: >-
+          npm run test:unit --
+          --reporter=default
+          --reporter=junit
+          --outputFile=var/reports/vitest.xml
+
+      - name: Build Vite assets
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee var/reports/vite-build.txt
+
+      - name: Record frontend build metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "runner_os=$RUNNER_OS"
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+          } > var/reports/frontend-build-metadata.txt
+
+      - name: Upload frontend evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: frontend-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  dependency-audit:
+    name: Locked dependency and SBOM audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          coverage: none
+          tools: composer:2.10.2
+        env:
+          fail-fast: "true"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Validate manifests and reviewed supply-chain pins
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          composer validate --strict --no-check-publish
+          node scripts/verify-supply-chain.mjs > var/reports/supply-chain-verification.json
+
+      - name: Generate and reproduce the CycloneDX SBOM
+        shell: bash
+        run: |
+          node scripts/generate-sbom.mjs --output var/reports/avatawork.cdx.json
+          node scripts/generate-sbom.mjs --validate var/reports/avatawork.cdx.json
+          node scripts/generate-sbom.mjs --output /tmp/avatawork-repeat.cdx.json
+          cmp --silent var/reports/avatawork.cdx.json /tmp/avatawork-repeat.cdx.json
+          sha256sum composer.lock package-lock.json var/reports/avatawork.cdx.json \
+            > var/reports/supply-chain-sha256.txt
+
+      - name: Audit every locked dependency scope
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          set +e
+          composer audit --locked --abandoned=report --format=json > var/reports/composer-audit.json
+          composer_status=$?
+          npm audit --package-lock-only --ignore-scripts --audit-level=high --json \
+            > var/reports/npm-audit-all.json
+          npm_all_status=$?
+          npm audit --package-lock-only --ignore-scripts --omit=dev --audit-level=high --json \
+            > var/reports/npm-audit-production.json
+          npm_production_status=$?
+          set -e
+
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "composer_status=$composer_status"
+            echo "npm_all_status=$npm_all_status"
+            echo "npm_production_status=$npm_production_status"
+          } > var/reports/dependency-audit-metadata.txt
+
+          if (( composer_status != 0 || npm_all_status != 0 || npm_production_status != 0 )); then
+            exit 1
+          fi
+
+      - name: Upload dependency audit evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dependency-audit-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_LINUX_X64_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install checksum-pinned Gitleaks
+        shell: bash
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --tlsv1.2 \
+            --output "/tmp/${archive}" "$url"
+          echo "${GITLEAKS_LINUX_X64_SHA256}  /tmp/${archive}" | sha256sum --check --strict
+          tar -xzf "/tmp/${archive}" -C /tmp gitleaks
+          /tmp/gitleaks version
+
+      - name: Scan complete repository history for secrets
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p var/reports
+          /tmp/gitleaks git \
+            --redact \
+            --config=.gitleaks.toml \
+            --report-format=sarif \
+            --report-path=var/reports/gitleaks.sarif \
+            --log-opts="--all" \
+            .
+
+      - name: Record secret scan metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "gitleaks=$GITLEAKS_VERSION"
+            echo "scope=complete reachable git history (--all)"
+          } > var/reports/secret-scan-metadata.txt
+
+      - name: Upload secret scan evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: secret-scan-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,12 @@
+parameters:
+    level: 5
+    # Keep CI/local debt snapshots deterministic and avoid orphaned workers on Windows.
+    parallel:
+        maximumNumberOfProcesses: 1
+    # bootstrapFiles:
+    #     - bootstrap/app.php
+    paths:
+        - src
+    excludePaths:
+        analyse:
+            - src/Presentation

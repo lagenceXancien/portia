@@ -1,0 +1,35 @@
+{% extends "/layouts/main.twig" %}
+
+{% block title p__('title', 'Profile')|title %}
+{% set xdata %}
+account({{ user|json_encode|raw }})
+{% endset %}
+
+{% set apiEnabled = false %}
+{% if user.role == 'admin' and option.features.admin_api.is_enabled is defined and option.features.admin_api.is_enabled %}
+	{% set apiEnabled = true %}
+{% elseif option.features.api.is_enabled is defined and option.features.api.is_enabled %}
+	{% set apiEnabled = true %}
+{% endif %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col items-start gap-2">
+				<a href="app/account" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					<span>{{ p__('button', 'Account') }}</span>
+					<i class="ti ti-chevron-right"></i>
+				</a>
+
+				<div class="flex flex-col gap-1">
+					<h1>{{ p__('heading', 'Profile') }}</h1>
+					<x-uuid>{{ user.id }}</x-uuid>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				{% include "sections/account/profile.twig" %}
+			</div>
+		</form>
+	</x-form>
+{% endblock %}

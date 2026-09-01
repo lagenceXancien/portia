@@ -1,0 +1,949 @@
+'use strict';
+
+import Alpine from 'alpinejs';
+import api from './api';
+import { buildTranscriptionExport } from './transcription-export';
+import { toast } from '../base/toast';
+import { __ } from '../base/translate';
+
+export function transcriberView() {
+    Alpine.data('transcriber', (transcription = null) => ({
+        isProcessing: false,
+        isDeleting: false,
+        isOpeningEditor: false,
+        activeTranscriptionAction: null,
+        workFolders: [],
+        workFoldersLoaded: false,
+        isLoadingWorkFolders: false,
+        isLinkingWorkFolder: false,
+        isSavingWorkFolderMemory: false,
+
+        history: [],
+        historyLoaded: false,
+
+        preview: transcription,
+        previewTime: 0,
+        file: null,
+        viewSegments: true,
+        error: null,
+
+        // Capture hub
+        captureMode: 'upload', // 'upload' | 'mic' | 'online'
+        captureMarkers: [],
+        captureNotes: '',
+        captureExtraStreams: [],
+        liveCaptionsEnabled: false,
+        liveCaptions: '',
+        liveInterim: '',
+        liveWhisperText: '',
+        recognition: null,
+        isRecording: false,
+        isPaused: false,
+        recordingTime: '00:00',
+        recordingLevel: 0,
+        recordingSeconds: 0,
+        mediaRecorder: null,
+        audioChunks: [],
+        recordingStream: null,
+        audioContext: null,
+        analyser: null,
+        recordingTimer: null,
+        animationFrame: null,
+        workFolderLink: {
+            folder_id: '',
+            title: '',
+        },
+        workFolderMemory: {
+            folder_id: '',
+            title: '',
+        },
+
+        init() {
+            this.$watch('preview', (value) => {
+                // Update the item in the history list
+                if (this.history && value) {
+                    let index = this.history.findIndex(item => item.id === value.id);
+                    if (index >= 0) {
+                        this.history[index] = value;
+                    }
+                }
+            });
+
+            this.fetchHistory();
+        },
+
+        fetchHistory() {
+            let params = {
+                limit: 25
+            };
+
+            if (this.history && this.history.length > 0) {
+                params.starting_after = this.history[this.history.length - 1].id;
+            }
+
+            api.get('/library/transcriptions', params)
+                .then(response => response.json())
+                .then(list => {
+                    let data = list.data;
+                    this.history.push(...data);
+
+                    if (data.length < params.limit) {
+                        this.historyLoaded = true;
+                    }
+                });
+        },
+
+        /** @param {File} file */
+        selectFile(file) {
+            if (!file) {
+                this.file = null;
+                return;
+            }
+
+            let isValid = this.isFileValid(file);
+            this.file = isValid ? file : null;
+        },
+
+        /** @param {File} file */
+        isFileValid(file) {
+            const validTypes = [
+                'audio/flac',
+                'audio/mp3',
+                'audio/mpeg',
+                'audio/mpga',
+                'audio/mp4',
+                'audio/m4a',
+                'audio/ogg',
+                'audio/wav',
+                'audio/webm',
+                'video/mp4',
+                'video/webm'
+            ];
+
+            if (file.size > 25 * 1024 * 1024) {
+                toast.error(__('File size must be less than 25MB.'));
+                return false;
+            }
+
+            const fileType = (file.type || '').split(';')[0].toLowerCase();
+            if (!validTypes.includes(fileType)) {
+                toast.error(__('File must be in a supported audio/video format.'));
+                return false;
+            }
+
+            return true;
+        },
+
+        setCaptureMode(mode) {
+            if (this.isRecording) {
+                return;
+            }
+
+            this.captureMode = mode;
+        },
+
+        micUnavailableMessage() {
+            if (!window.isSecureContext) {
+                return __("L'enregistrement nécessite une connexion sécurisée (HTTPS ou localhost).");
+            }
+
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+                return __("L'enregistrement audio n'est pas supporté par ce navigateur.");
+            }
+
+            return null;
+        },
+
+        startRecording() {
+            const message = this.micUnavailableMessage();
+            if (message) {
+                toast.error(message);
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then((stream) => this.beginRecorder(stream))
+                .catch(() => toast.error(__('Could not access microphone. Please check your browser permissions.')));
+        },
+
+        /** @param {MediaStream} stream */
+        beginRecorder(stream) {
+            this.audioContext = null;
+            this.recordingStream = stream;
+            this.captureExtraStreams = [];
+            this.launchRecorder(stream);
+        },
+
+        startOnlineCapture() {
+            const message = this.micUnavailableMessage();
+            if (message) {
+                toast.error(message);
+                return;
+            }
+
+            if (!navigator.mediaDevices?.getDisplayMedia) {
+                toast.error(__("La capture d'onglet n'est pas supportée par ce navigateur (utilisez Chrome ou Edge)."));
+                return;
+            }
+
+            navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+                .then(async (displayStream) => {
+                    if (!displayStream.getAudioTracks().length) {
+                        displayStream.getTracks().forEach((track) => track.stop());
+                        toast.error(__("Aucun son d'onglet capturé. Cochez « Partager l'audio de l'onglet » dans la fenêtre de partage."));
+                        return;
+                    }
+
+                    let micStream = null;
+                    try {
+                        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    } catch (error) {
+                        micStream = null; // Continue with tab audio only.
+                    }
+
+                    this.beginMixedRecorder(displayStream, micStream);
+                })
+                .catch(() => toast.error(__('Capture annulée ou refusée.')));
+        },
+
+        /**
+         * @param {MediaStream} displayStream
+         * @param {MediaStream|null} micStream
+         */
+        beginMixedRecorder(displayStream, micStream) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) {
+                this.stopStreamTracks(displayStream);
+                this.stopStreamTracks(micStream);
+                toast.error(__("L'enregistrement audio n'est pas supporté par ce navigateur."));
+                return;
+            }
+
+            const context = new AudioContextClass();
+            const destination = context.createMediaStreamDestination();
+            context.createMediaStreamSource(displayStream).connect(destination);
+            if (micStream) {
+                context.createMediaStreamSource(micStream).connect(destination);
+            }
+
+            // Keep the display video track alive while sharing. Only the
+            // mixed audio destination is passed to MediaRecorder, and all
+            // display tracks are stopped together during cleanup.
+
+            // Stop the recording if the user ends tab sharing from the browser bar.
+            displayStream.getAudioTracks().forEach((track) => {
+                track.addEventListener('ended', () => {
+                    if (this.isRecording) {
+                        this.stopRecording();
+                    }
+                });
+            });
+
+            this.audioContext = context;
+            this.recordingStream = destination.stream;
+            this.captureExtraStreams = [displayStream, micStream].filter(Boolean);
+            this.launchRecorder(destination.stream);
+        },
+
+        /** @param {MediaStream} stream */
+        launchRecorder(stream) {
+            this.audioChunks = [];
+            this.captureMarkers = [];
+            this.captureNotes = '';
+            this.isPaused = false;
+
+            const mimeType = this.supportedRecordingMimeType();
+            if (!mimeType) {
+                toast.error(__("Aucun format d'enregistrement compatible n'est supporté par ce navigateur."));
+                this.cleanupRecording();
+                return;
+            }
+
+            try {
+                // Low-bitrate opus/mp4 keeps long meetings under Whisper's 25MB limit.
+                this.mediaRecorder = new MediaRecorder(stream, {
+                    mimeType,
+                    audioBitsPerSecond: 32000,
+                });
+            } catch (error) {
+                toast.error(__("Impossible de démarrer l'enregistrement audio sur ce navigateur."));
+                this.mediaRecorder = null;
+                this.cleanupRecording();
+                return;
+            }
+
+            this.recordingMimeType = mimeType;
+
+            this.mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) {
+                    this.audioChunks.push(event.data);
+                }
+            };
+
+            this.mediaRecorder.onstop = () => {
+                this.finalizeRecording();
+                this.cleanupRecording();
+            };
+            // Periodic chunks keep long recordings recoverable and ensure the
+            // final WebM/MP4 container is emitted before tracks are released.
+            this.mediaRecorder.start(1000);
+
+            this.isRecording = true;
+            this.recordingSeconds = 0;
+            this.recordingTime = '00:00';
+            this.recordingTimer = setInterval(() => this.tickRecording(), 1000);
+            this.setupLevelMeter(stream);
+
+            this.liveCaptions = '';
+            this.liveInterim = '';
+            this.liveWhisperText = '';
+            if (this.liveCaptionsEnabled && this.liveSpeechSupported()) {
+                this.startSpeechRecognition();
+            }
+        },
+
+        supportedRecordingMimeType() {
+            const candidates = [
+                'audio/webm;codecs=opus',
+                'audio/webm',
+                'audio/mp4;codecs=mp4a.40.2',
+                'audio/mp4',
+            ];
+
+            if (!window.MediaRecorder?.isTypeSupported) {
+                return '';
+            }
+
+            return candidates.find((type) => window.MediaRecorder.isTypeSupported(type)) || '';
+        },
+
+        recordingExtension(mimeType) {
+            return mimeType.includes('mp4') ? 'm4a' : 'webm';
+        },
+
+        stopStreamTracks(stream) {
+            if (!stream) {
+                return;
+            }
+
+            stream.getTracks().forEach((track) => track.stop());
+        },
+
+        liveSpeechSupported() {
+            return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+        },
+
+        toggleLiveCaptions() {
+            this.liveCaptionsEnabled = !this.liveCaptionsEnabled;
+
+            if (!this.isRecording) {
+                return;
+            }
+
+            if (this.liveCaptionsEnabled) {
+                if (!this.isPaused) {
+                    this.startSpeechRecognition();
+                }
+            } else {
+                this.stopSpeechRecognition();
+            }
+        },
+
+        startSpeechRecognition() {
+            const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognitionClass) return;
+            if (this.recognition || this._srTimer) return;
+
+            this._srErrors = 0;
+
+            const launch = () => {
+                this._srTimer = null;
+                if (!this.isRecording || !this.liveCaptionsEnabled || this.isPaused || this.recognition) return;
+
+                let rec;
+                try {
+                    rec = new SpeechRecognitionClass();
+                } catch (e) {
+                    return;
+                }
+
+                rec.continuous = true;
+                rec.interimResults = true;
+                rec.maxAlternatives = 1;
+                rec.lang = document.documentElement.lang || 'fr-FR';
+
+                rec.onresult = (event) => {
+                    this._srErrors = 0;
+                    let interim = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const r = event.results[i];
+                        if (r.isFinal) {
+                            this.liveCaptions += r[0].transcript;
+                        } else {
+                            interim += r[0].transcript;
+                        }
+                    }
+                    this.liveInterim = interim;
+                };
+
+                rec.onerror = (event) => {
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        this.liveCaptionsEnabled = false;
+                        this.stopSpeechRecognition();
+                        return;
+                    }
+                    // no-speech / network / aborted — let onend restart with backoff
+                    this._srErrors = (this._srErrors || 0) + 1;
+                };
+
+                rec.onend = () => {
+                    this.liveInterim = '';
+                    if (this.recognition === rec) {
+                        this.recognition = null;
+                    }
+                    if (!this.isRecording || !this.liveCaptionsEnabled || this.isPaused) return;
+                    // Backoff: 50ms base, +150ms per consecutive error, max 1.5s
+                    const delay = Math.min(50 + (this._srErrors || 0) * 150, 1500);
+                    this._srTimer = setTimeout(launch, delay);
+                };
+
+                this.recognition = rec;
+                try {
+                    rec.start();
+                } catch (e) {
+                    this.recognition = null;
+                    this._srTimer = setTimeout(launch, 300);
+                }
+            };
+
+            launch();
+        },
+
+        stopSpeechRecognition() {
+            clearTimeout(this._srTimer);
+            this._srTimer = null;
+            this._srErrors = 0;
+
+            if (this.recognition) {
+                this.recognition.onend = null;
+                this.recognition.onerror = null;
+                try {
+                    this.recognition.stop();
+                } catch (e) { }
+                this.recognition = null;
+            }
+
+            this.liveInterim = '';
+        },
+
+        tickRecording() {
+            if (this.isPaused) {
+                return;
+            }
+
+            this.recordingSeconds++;
+            const minutes = Math.floor(this.recordingSeconds / 60);
+            const seconds = this.recordingSeconds % 60;
+            this.recordingTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            // ~1h at 32kbps stays under the 25MB transcription limit.
+            if (this.recordingSeconds >= 3600) {
+                toast.show(__("Enregistrement arrêté à la limite d'une heure."), 'ti ti-microphone');
+                this.stopRecording();
+            }
+        },
+
+        /** @param {MediaStream} stream */
+        setupLevelMeter(stream) {
+            if (!this.audioContext) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) {
+                    return;
+                }
+
+                this.audioContext = new AudioContextClass();
+            }
+
+            if (this.audioContext.state === 'suspended') {
+                this.audioContext.resume();
+            }
+
+            const source = this.audioContext.createMediaStreamSource(stream);
+            this.analyser = this.audioContext.createAnalyser();
+            this.analyser.fftSize = 32;
+            source.connect(this.analyser);
+
+            const data = new Uint8Array(this.analyser.frequencyBinCount);
+            const loop = () => {
+                if (!this.isRecording || !this.analyser) {
+                    return;
+                }
+
+                this.analyser.getByteFrequencyData(data);
+                const average = data.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+                this.recordingLevel = this.isPaused ? 0 : Math.min(1, average / 180);
+                this.animationFrame = requestAnimationFrame(loop);
+            };
+
+            loop();
+        },
+
+        pauseRecording() {
+            if (this.mediaRecorder?.state === 'recording') {
+                this.mediaRecorder.pause();
+                this.isPaused = true;
+                this.stopSpeechRecognition();
+            }
+        },
+
+        resumeRecording() {
+            if (this.mediaRecorder?.state === 'paused') {
+                this.mediaRecorder.resume();
+                this.isPaused = false;
+                if (this.liveCaptionsEnabled && this.liveSpeechSupported()) {
+                    this.startSpeechRecognition();
+                }
+            }
+        },
+
+        stopRecording() {
+            if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+                this.mediaRecorder.stop();
+                return;
+            }
+
+            this.cleanupRecording();
+        },
+
+        cleanupRecording() {
+            this.stopSpeechRecognition();
+            this.isRecording = false;
+            this.isPaused = false;
+            this.recordingLevel = 0;
+
+            clearInterval(this.recordingTimer);
+            this.recordingTimer = null;
+
+            if (this.animationFrame) {
+                cancelAnimationFrame(this.animationFrame);
+                this.animationFrame = null;
+            }
+
+            if (this.recordingStream) {
+                this.stopStreamTracks(this.recordingStream);
+                this.recordingStream = null;
+            }
+
+            if (this.captureExtraStreams.length) {
+                this.captureExtraStreams.forEach((stream) => this.stopStreamTracks(stream));
+                this.captureExtraStreams = [];
+            }
+
+            if (this.audioContext) {
+                this.audioContext.close().catch(() => {});
+                this.audioContext = null;
+                this.analyser = null;
+            }
+        },
+
+        finalizeRecording() {
+            if (!this.audioChunks.length) {
+                return;
+            }
+
+            const mimeType = this.recordingMimeType || 'audio/webm';
+            const blob = new Blob(this.audioChunks, { type: mimeType });
+            const extension = this.recordingExtension(mimeType);
+            const file = new File([blob], `enregistrement-${Date.now()}.${extension}`, {
+                type: mimeType.split(';')[0],
+            });
+
+            this.audioChunks = [];
+            this.selectFile(file);
+
+            // Inject the recorded file into the native file input so x-form's
+            // checkValidity() sees a non-empty input and enables the submit button.
+            try {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                if (this.$refs?.file) {
+                    this.$refs.file.files = dt.files;
+                }
+            } catch (e) { /* DataTransfer not supported */ }
+        },
+
+        discardRecordedFile() {
+            this.file = null;
+            this.resetCaptureDraft();
+
+            if (this.$refs?.file) {
+                this.$refs.file.value = null;
+            }
+        },
+
+        resetCaptureDraft() {
+            this.captureMarkers = [];
+            this.captureNotes = '';
+            this.liveCaptions = '';
+            this.liveInterim = '';
+            this.liveWhisperText = '';
+        },
+
+        transcriptionNotes(transcription) {
+            const notes = transcription?.meta?.notes;
+            return typeof notes === 'string' ? notes : '';
+        },
+
+        transcriptionMarkers(transcription) {
+            const raw = transcription?.meta?.markers;
+
+            if (Array.isArray(raw)) {
+                return raw;
+            }
+
+            if (typeof raw === 'string' && raw) {
+                try {
+                    return JSON.parse(raw);
+                } catch (error) {
+                    return [];
+                }
+            }
+
+            return [];
+        },
+
+        markerMeta(type) {
+            const map = {
+                decision: { icon: 'ti-flag-3', label: __('Décision') },
+                action: { icon: 'ti-list-check', label: __('Action') },
+                important: { icon: 'ti-star', label: __('Important') },
+            };
+
+            return map[type] || { icon: 'ti-bookmark', label: type };
+        },
+
+        addMarker(type) {
+            if (!this.isRecording || this.isPaused) {
+                return;
+            }
+
+            this.captureMarkers.push({
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                t: this.recordingSeconds,
+                type,
+            });
+        },
+
+        removeMarker(id) {
+            this.captureMarkers = this.captureMarkers.filter((marker) => marker.id !== id);
+        },
+
+        // Text of the transcript segment covering a given second (for marker context).
+        segmentTextAt(time) {
+            const segments = this.preview?.content?.segments || [];
+            if (!segments.length) {
+                return '';
+            }
+
+            const inside = segments.find((segment) => time >= segment.start && time <= segment.end);
+            if (inside) {
+                return inside.text.trim();
+            }
+
+            const nearest = segments.reduce((best, segment) => (
+                Math.abs(segment.start - time) < Math.abs((best?.start ?? Infinity) - time) ? segment : best
+            ), null);
+
+            return nearest?.text?.trim() || '';
+        },
+
+        /** @param {HTMLFormElement} [el] */
+        async submit(el) {
+            if (this.isProcessing || !this.file) {
+                return;
+            }
+
+            this.isProcessing = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('file', this.file, this.file.name || 'capture.webm');
+
+                const response = await api.post('/ai/transcriptions', formData);
+                let transcription = await response.json();
+                let captureMetaSaved = true;
+
+                if (this.captureMarkers.length || this.captureNotes.trim()) {
+                    const meta = {
+                        notes: this.captureNotes,
+                        markers: JSON.stringify(this.captureMarkers),
+                    };
+
+                    transcription.meta = { ...(transcription.meta || {}), ...meta };
+
+                    try {
+                        const metaResponse = await api.post(
+                            `/library/transcriptions/${transcription.id}`,
+                            { meta },
+                            { errorHandler: false }
+                        );
+                        const saved = await metaResponse.json();
+                        if (saved?.id) {
+                            transcription = saved;
+                        }
+                    } catch (error) {
+                        captureMetaSaved = false;
+                        toast.show(
+                            __('La transcription est créée, mais les notes et marqueurs n’ont pas pu être sauvegardés. Ils restent visibles dans cette session.'),
+                            'ti ti-alert-circle'
+                        );
+                    }
+                }
+
+                if (this.history === null) {
+                    this.history = [];
+                }
+
+                this.history.push(transcription);
+                this.select(transcription);
+
+                if (el?.reset) {
+                    el.reset();
+                }
+                this.file = null;
+                this.captureMode = 'upload';
+
+                if (captureMetaSaved) {
+                    this.resetCaptureDraft();
+                }
+            } catch (error) {
+                // The API client already shows the backend error toast; keep the
+                // selected file and capture draft so the user can retry.
+            } finally {
+                this.isProcessing = false;
+            }
+        },
+
+        save(transcription) {
+            api.post(`/library/transcriptions/${transcription.id}`, {
+                title: transcription.title,
+            });
+        },
+
+        openInEditor(transcription) {
+            if (!transcription?.id || this.isOpeningEditor) {
+                return;
+            }
+
+            this.isOpeningEditor = true;
+
+            api.post('/editor/documents/from-transcription', {
+                transcription_id: transcription.id,
+            }, { errorHandler: false })
+                .then((response) => {
+                    if (response.data?.id) {
+                        window.location.href = `/app/editor/${response.data.id}`;
+                        return;
+                    }
+
+                    toast.error(__('Unable to open transcription in editor.'));
+                })
+                .catch(() => {
+                    toast.error(__('Unable to open transcription in editor.'));
+                })
+                .finally(() => {
+                    this.isOpeningEditor = false;
+                });
+        },
+
+        runTranscriptionAction(transcription, action) {
+            if (!transcription?.id || this.activeTranscriptionAction) {
+                return;
+            }
+
+            this.activeTranscriptionAction = action;
+
+            api.post(`/library/transcriptions/${transcription.id}/actions`, {
+                action,
+            }, { errorHandler: false })
+                .then((response) => {
+                    if (response.data?.id) {
+                        window.location.href = `/app/editor/${response.data.id}`;
+                        return;
+                    }
+
+                    toast.error(__('Unable to create transcript workspace document.'));
+                })
+                .catch(() => {
+                    toast.error(__('Unable to create transcript workspace document.'));
+                })
+                .finally(() => {
+                    this.activeTranscriptionAction = null;
+                });
+        },
+
+        openWorkFolderLink(transcription) {
+            if (!transcription?.id) {
+                return;
+            }
+
+            this.workFolderLink = {
+                folder_id: '',
+                title: transcription.title || __('Ressource sans titre'),
+            };
+            this.fetchWorkFolders();
+            window.modal.open('link-work-folder-modal');
+        },
+
+        openWorkFolderMemoryModal(transcription) {
+            if (!transcription?.id) {
+                return;
+            }
+
+            this.workFolderMemory = {
+                folder_id: '',
+                title: `Synthèse - ${transcription.title || __('Transcription')}`,
+            };
+            this.fetchWorkFolders();
+            window.modal.open('save-work-folder-memory-modal');
+        },
+
+        fetchWorkFolders() {
+            if (this.workFoldersLoaded || this.isLoadingWorkFolders) {
+                return;
+            }
+
+            this.isLoadingWorkFolders = true;
+
+            api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active' })
+                .then((response) => {
+                    this.workFolders = response.data.data || [];
+                    this.workFoldersLoaded = true;
+                })
+                .finally(() => {
+                    this.isLoadingWorkFolders = false;
+                });
+        },
+
+        linkWorkFolder(transcription) {
+            if (
+                this.isLinkingWorkFolder
+                || !transcription?.id
+                || !this.workFolderLink.folder_id
+                || !this.workFolderLink.title
+            ) {
+                return;
+            }
+
+            this.isLinkingWorkFolder = true;
+
+            api.post(`/work-folders/${this.workFolderLink.folder_id}/links`, {
+                type: 'library_item',
+                resource_id: transcription.id,
+                title: this.workFolderLink.title,
+            })
+                .then(() => {
+                    window.modal.close();
+                    toast.success(__('Objet lié au dossier.'));
+                })
+                .finally(() => {
+                    this.isLinkingWorkFolder = false;
+                });
+        },
+
+        saveWorkFolderMemory(transcription) {
+            if (
+                this.isSavingWorkFolderMemory
+                || !transcription?.id
+                || !this.workFolderMemory.folder_id
+                || !this.workFolderMemory.title
+            ) {
+                return;
+            }
+
+            this.isSavingWorkFolderMemory = true;
+
+            api.post(`/library/transcriptions/${transcription.id}/work-folder-memory`, {
+                work_folder_id: this.workFolderMemory.folder_id,
+                title: this.workFolderMemory.title,
+            }, { errorHandler: false })
+                .then(() => {
+                    window.modal.close();
+                    toast.success(__('Synthèse enregistrée dans la mémoire du dossier.'));
+                })
+                .catch(() => {
+                    toast.error(__('Impossible d’enregistrer la synthèse dans la mémoire du dossier.'));
+                })
+                .finally(() => {
+                    this.isSavingWorkFolderMemory = false;
+                });
+        },
+
+        select(transcription) {
+            this.preview = transcription;
+
+            let url = new URL(window.location.href);
+            url.pathname = '/app/transcriber/' + transcription.id;
+            window.history.pushState({}, '', url);
+        },
+
+        remove(transcription) {
+            this.isDeleting = true;
+
+            api.delete(`/library/transcriptions/${transcription.id}`)
+                .then(() => {
+                    this.preview = null;
+                    window.modal.close();
+
+                    toast.show(__('La transcription a été supprimée.'), 'ti ti-trash');
+                    this.isDeleting = false;
+
+                    let url = new URL(window.location.href);
+                    url.pathname = '/app/transcriber/';
+                    window.history.pushState({}, '', url);
+
+                    this.history.splice(this.history.indexOf(transcription), 1);
+                })
+                .catch(error => this.isDeleting = false);
+        },
+
+        getReadableDuration(duration) {
+            let date = new Date(0);
+            date.setSeconds(duration);
+
+            if (duration > 3600) {
+                return date.toISOString().substring(11, 19)
+            }
+
+            return date.toISOString().substring(14, 19)
+        },
+
+        download(transcription, format) {
+            const output = buildTranscriptionExport(transcription, format);
+            const blob = new Blob(
+                [output.content],
+                { type: `${output.mimeType};charset=utf-8` },
+            );
+            const url = URL.createObjectURL(blob);
+
+            this.downloadFromUrl(
+                url,
+                transcription.title || __('Transcription'),
+                output.extension,
+            );
+            window.setTimeout(() => URL.revokeObjectURL(url), 0);
+        },
+
+        downloadFromUrl(url, filename, ext) {
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `${filename}.${ext}`;
+
+            document.body.appendChild(anchor);
+            anchor.click();
+
+            // Clean up
+            document.body.removeChild(anchor);
+        }
+    }));
+}

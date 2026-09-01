@@ -1,0 +1,250 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/plugins' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Loops')|title %}
+
+{% block template %}
+	<h1>{{ p__('heading', 'Loops') }}</h1>
+
+	<div class="hidden">
+		<form action="admin/plugins/avatawork/loops/sync/resume" method="POST" id="resume-form"></form>
+		<form action="admin/plugins/avatawork/loops/sync/pause" method="POST" id="pause-form"></form>
+	</div>
+
+	<x-form>
+		<form is="x-form" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-8">
+				<div class="flex flex-col gap-2">
+					<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+						<h2>{{ p__('heading', 'Api Credentials') }}</h2>
+
+
+						<div class="flex flex-col gap-4 md:items-center md:flex-row">
+							<div class="flex gap-4 items-center">
+								<span class="flex justify-center items-center w-10 h-10 rounded-lg bg-intermediate text-intermediate-content">
+									<i class="ti ti-key text-2xl"></i>
+								</span>
+
+								<div>
+									<div class="font-medium">
+										{{ __('API key') }}
+									</div>
+
+									{% set key = environment != 'demo' ? option.loops.api_key ?? '' : 'hidden-in-demo' %}
+									<x-copy class="mt-1 badge" data-copy="{{ key }}">
+										<span x-text="'*'.repeat('{{ key }}'.length - 4) + '{{ key }}'.slice(-4)"></span>
+									</x-copy>
+								</div>
+							</div>
+
+							<a href="admin/plugins/avatawork/loops/keys" class="md:ms-auto button button-outline button-sm">
+								<i class="ti ti-edit"></i>
+								{{ p__('button', 'Edit') }}
+							</a>
+						</div>
+					</section>
+
+					<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+						<div class="flex gap-2 items-center">
+							<h2>{{ p__('heading', 'Contact Synchronization') }}</h2>
+
+							<a href="admin/plugins/avatawork/loops/config" class="badge">
+								<i class="ti ti-settings"></i>
+								{{ p__('button', 'Configuration') }}
+							</a>
+						</div>
+
+						<div>
+							<div class="flex items-center justify-between p-3 rounded-lg bg-intermediate text-intermediate-content text-sm font-medium">
+								{{ p__('label', 'Auto-sync new contacts') }}
+
+								<label class="inline-flex items-center gap-2 cursor-pointer">
+									<input type="checkbox" name="loops[auto_sync]" class="hidden peer" {{ option.loops.auto_sync|default(false) ? 'checked' : '' }} @change="submit">
+
+									<span class="h-6 w-10 rounded-3xl bg-line relative block peer-checked:bg-success transition-all after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ml-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+
+									<span class="text-content-dimmed peer-checked:hidden">
+										{{ __('No') }}
+									</span>
+
+									<span class="hidden text-success peer-checked:inline">
+										{{ __('Yes') }}
+									</span>
+								</label>
+							</div>
+
+							<ul class="info mt-2">
+								<li>{{ __('Auto-sync will automatically send new contacts to Loops') }}</li>
+							</ul>
+						</div>
+
+						<hr>
+
+						<div class="flex flex-col gap-2">
+							<div class="label">{{ p__('label', 'Sync existing contacts') }}</div>
+
+							{% if option.loops.sync.status is not defined %}
+								<p>
+									{{ __('Click the button below to start syncing your existing contacts with Loops. You can pause or stop the sync process at any time.') }}
+								</p>
+							{% endif %}
+
+							{% if option.loops.sync.status is defined %}
+								<div class="flex gap-4 box">
+									<div class="flex flex-col gap-1">
+										<div class="text-xs text-content-dimmed">{{ __('Synced') }}</div>
+										<div class="text-2xl font-bold">{{ option.loops.sync.synced|default(0) }}</div>
+									</div>
+
+									<div class="w-px bg-line-dimmed"></div>
+
+									<div class="flex flex-col gap-1">
+										<div class="text-xs text-content-dimmed">{{ __('Failed') }}</div>
+										<div class="text-2xl font-bold">{{ option.loops.sync.failed|default(0) }}</div>
+									</div>
+
+									<div class="w-px bg-line-dimmed"></div>
+
+									<div class="flex flex-col gap-1">
+										<div class="text-xs text-content-dimmed">{{ __('Skipped') }}</div>
+										<div class="text-2xl font-bold">{{ option.loops.sync.skipped|default(0) }}</div>
+									</div>
+
+									<div class="w-px bg-line-dimmed"></div>
+
+									<div class="flex flex-col gap-1">
+										<div class="text-xs text-content-dimmed">{{ __('Status') }}</div>
+										<div class="text-2xl font-bold">
+											{% if option.loops.sync.status|default(null) == 'completed' %}
+												{{ __('Completed') }}
+											{% elseif option.loops.sync.status|default(null) == 'processing' %}
+												{{ __('Processing') }}
+											{% elseif option.loops.sync.status|default(null) == 'paused' %}
+												{{ __('Paused') }}
+											{% else %}
+												{{ option.loops.sync.status|capitalize }}
+											{% endif %}
+										</div>
+									</div>
+								</div>
+							{% endif %}
+
+							<div class="flex items-center gap-2 mt-2" x-data="{isProcessing: false}">
+								{% if option.loops.sync.status|default(null) == 'processing' %}
+									<button type="submit" class="button button-sm button-outline" form="pause-form" :processing="isProcessing" @click="isProcessing = true">
+										{% include "/snippets/spinner.twig" %}
+
+										<i class="ti ti-player-pause-filled"></i>
+										{{ p__('button', 'Pause contact sync') }}
+									</button>
+
+									<button type="button" class="button button-sm button-failure" @click="modal.open('stop-confirmation-modal')">
+										<i class="ti ti-cancel"></i>
+										{{ p__('button', 'Stop contact sync') }}
+									</button>
+								{% elseif option.loops.sync.status|default(null) == 'paused' %}
+									<button type="submit" class="button button-sm button-outline" form="resume-form" :processing="isProcessing" @click="isProcessing = true">
+										{% include "/snippets/spinner.twig" %}
+
+										<i class="ti ti-rotate-2"></i>
+										{{ p__('button', 'Resume contact sync') }}
+									</button>
+
+									<button type="button" class="button button-sm button-failure" @click="modal.open('stop-confirmation-modal')">
+										<i class="ti ti-cancel"></i>
+										{{ p__('button', 'Stop contact sync') }}
+									</button>
+								{% elseif option.loops.sync.status|default(null) == 'completed' %}
+									<button type="button" class="button button-sm" @click="modal.open('start-confirmation-modal')" {{ environment == 'demo' ? 'disabled' : '' }}>
+										<i class="ti ti-rotate-2"></i>
+										{{ p__('button', 'Synchronize again') }}
+									</button>
+								{% else %}
+									<button type="button" class="button button-sm" @click="modal.open('start-confirmation-modal')" {{ environment == 'demo' ? 'disabled' : '' }}>
+										{{ p__('button', 'Start contact sync') }}
+									</button>
+								{% endif %}
+
+								{% if environment == 'demo' %}
+									<p class="text-xs text-content-dimmed">
+										{{ __('This feature is disabled in demo environment.') }}
+									</p>
+								{% endif %}
+							</div>
+						</div>
+
+						<hr>
+
+						<ul class="info">
+							<li>{{ __('Changes made to contacts in Loops will not be synced back to your system') }}</li>
+						</ul>
+					</section>
+				</div>
+			</div>
+		</form>
+	</x-form>
+
+	<modal-element name="start-confirmation-modal">
+		<form class="flex flex-col gap-8 modal" action="admin/plugins/avatawork/loops/sync/start" method="POST">
+			<div class="flex items-center justify-between">
+				<h2 class="text-xl">{{ p__('heading', 'Start Contact Sync') }}</h2>
+
+				<button class="flex items-center justify-center w-8 h-8 border border-transparent rounded-full bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
+					<i class="text-xl ti ti-x"></i>
+				</button>
+			</div>
+
+			<p class="text-sm">
+				{{ __("The contact sync process will run in the background through cron jobs. You can continue using the application while it's running. You can monitor the progress, pause, or stop the sync process at any time from this page.") }}
+			</p>
+
+			<div>
+				<div class="flex items-center gap-1 text-sm font-bold">
+					<i class="text-lg ti ti-info-square-rounded "></i>
+					{{ __('Important') }}
+				</div>
+
+				<p class="mt-2 text-sm">
+					{{ __('Make sure your cron job is properly configured for background processes.') }}
+					<a href="https://docs.avatawork.com/get-started/initial-setup" target="_blank" class="text-content font-bold hover:underline">
+						{{ __("View docs") }}
+						<i class="ti ti-external-link"></i>
+					</a>
+				</p>
+			</div>
+
+			<div class="flex items-center">
+				<button class="w-full button" type="submit">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Start contact sync') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
+
+	<modal-element name="stop-confirmation-modal">
+		<form class="flex flex-col gap-8 modal" action="admin/plugins/avatawork/loops/sync/stop" method="POST">
+			<div class="flex items-center justify-between">
+				<h2 class="text-xl">{{ p__('heading', 'Stop Contact Sync') }}</h2>
+
+				<button class="flex items-center justify-center w-8 h-8 border border-transparent rounded-full bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
+					<i class="text-xl ti ti-x"></i>
+				</button>
+			</div>
+
+			<p class="text-sm">
+				{{ __("Are you sure you want to stop the contact sync process? This will stop the current process and all progress will be lost. When you start the sync again, it will begin from the beginning with all contacts.") }}
+			</p>
+
+			<div class="flex items-center">
+				<button class="w-full button button-failure" type="submit">
+					{% include "/snippets/spinner.twig" %}
+
+					{{ p__('button', 'Stop synchronization') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
+{% endblock %}

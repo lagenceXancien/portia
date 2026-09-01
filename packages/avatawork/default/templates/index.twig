@@ -1,0 +1,11 @@
+{% extends '@theme/layouts/theme.twig' %}
+
+{% block title %}{{ d__('theme', 'Work, AI and client reviews') }}{% endblock %}
+
+{% block template %}
+  {% include '@theme/sections/hero.twig' %}
+  {% include '@theme/sections/workflow.twig' %}
+  {% include '@theme/sections/product-system.twig' %}
+  {% include '@theme/sections/collaboration.twig' %}
+  {% include '@theme/sections/cta.twig' %}
+{% endblock %}

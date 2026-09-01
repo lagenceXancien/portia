@@ -1,0 +1,496 @@
+[dir='rtl'] select,
+select[dir='rtl'] {
+  background-position: left 0.5rem center;
+}
+
+.input {
+  @apply bg-transparent w-full rounded-xl border border-line h-12 px-3 py-0 appearance-none font-normal text-base flex items-center placeholder:text-content-super-dimmed;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-line);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-content) 12%, transparent);
+  }
+
+  &:disabled {
+    @apply bg-line-dimmed cursor-not-allowed opacity-50;
+  }
+}
+
+select.input {
+  @apply pe-8 cursor-pointer;
+}
+
+.work-folder-date-control {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+}
+
+.work-folder-date-control > .button {
+  width: 100%;
+  height: 100%;
+}
+
+.work-folder-date-control.is-active > .button {
+  color: var(--color-content);
+  border-color: color-mix(in oklab, var(--color-content) 22%, var(--color-line));
+}
+
+.work-folder-date-control-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.work-folder-date-control-picker [data-datepicker-root],
+.work-folder-date-control-picker [data-datepicker-root] > .relative,
+.work-folder-date-control-picker .input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.work-folder-date-control-picker .input {
+  padding: 0 !important;
+  cursor: pointer;
+}
+
+.work-folder-date-control-picker .ti-calendar,
+.work-folder-date-control-picker .ti-x {
+  display: none !important;
+}
+
+/* Textarea */
+textarea.input {
+  @apply min-h-[48px] resize-y h-auto py-3;
+}
+
+.range-control {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 6rem;
+  height: 2.25rem;
+  --range-progress: 0%;
+  --range-track-height: 0.75rem;
+  --range-thumb-size: 1.45rem;
+}
+
+.range-control-track,
+.range-control-fill,
+.range-control-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.range-control-track {
+  inset-inline: 0;
+  height: var(--range-track-height);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--color-content) 10%, transparent);
+}
+
+.range-control-fill {
+  inset-inline-start: 0;
+  width: var(--range-progress);
+  height: var(--range-track-height);
+  border-radius: 999px;
+  background: var(--color-button);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-button-content) 18%, transparent);
+}
+
+.range-control-thumb {
+  inset-inline-start: var(--range-progress);
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--color-button);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 6px 14px color-mix(in oklab, var(--color-content) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.range-input:focus,
+.range-input:focus-visible {
+  outline: none;
+}
+
+.range-input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+.range-input::-webkit-slider-thumb {
+  width: var(--range-thumb-size);
+  height: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.range-input::-moz-range-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+.range-input::-moz-range-thumb {
+  width: var(--range-thumb-size);
+  height: 2.25rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.range-control:focus-within .range-control-thumb {
+  box-shadow: 0 0 0 2px var(--color-main), 0 0 0 4px var(--color-button);
+}
+
+.range-control:has(.range-input:disabled) {
+  opacity: 0.5;
+}
+
+.range-control:has(.range-input:disabled) .range-input {
+  cursor: not-allowed;
+}
+
+.reasoning-effort-scale {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 1.65rem;
+  --reasoning-progress: 0%;
+}
+
+.reasoning-effort-rail {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in oklab, var(--color-line) 80%, transparent);
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--color-content) 8%, var(--color-main));
+  box-shadow: inset 0 1px 3px color-mix(in oklab, var(--color-content) 12%, transparent);
+}
+
+.reasoning-effort-stops {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.reasoning-effort-stop {
+  position: relative;
+  width: 1.25rem;
+  height: 1.65rem;
+  flex: 0 0 1.25rem;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.reasoning-effort-stop::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.24rem;
+  height: 0.24rem;
+  border-radius: 999px;
+  background: var(--color-content-super-dimmed);
+  content: '';
+  transform: translate(-50%, -50%);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.reasoning-effort-stop:hover::after,
+.reasoning-effort-stop:focus-visible::after,
+.reasoning-effort-stop.is-active::after {
+  background: var(--color-button-accent);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.reasoning-effort-stop.is-active {
+  pointer-events: none;
+}
+
+.reasoning-effort-stop:focus-visible {
+  outline: none;
+}
+
+.reasoning-effort-thumb {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  inset-inline-start: var(--reasoning-progress);
+  width: 1.25rem;
+  height: 1.5rem;
+  border: 1px solid color-mix(in oklab, var(--color-content) 18%, var(--color-line));
+  border-radius: 0.45rem;
+  background: color-mix(in oklab, var(--color-content) 67%, var(--color-main));
+  box-shadow: 0 2px 5px color-mix(in oklab, var(--color-content) 20%, transparent);
+  pointer-events: none;
+  transform: translate(calc(0% - var(--reasoning-progress)), -50%);
+  transition: inset-inline-start 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+
+[dir='rtl'] .reasoning-effort-thumb {
+  transform: translate(var(--reasoning-progress), -50%);
+}
+
+.reasoning-effort-input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.reasoning-effort-input:active {
+  cursor: grabbing;
+}
+
+.reasoning-effort-scale:has(.reasoning-effort-input:active) .reasoning-effort-thumb {
+  transition: none;
+}
+
+.reasoning-effort-input:focus,
+.reasoning-effort-input:focus-visible {
+  outline: none;
+}
+
+.reasoning-effort-input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+
+.reasoning-effort-input::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.65rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+}
+
+.reasoning-effort-input::-moz-range-track {
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.reasoning-effort-input::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.65rem;
+  border: 0;
+  background: transparent;
+}
+
+.reasoning-effort-scale:focus-within .reasoning-effort-thumb {
+  box-shadow:
+    0 0 0 2px var(--color-main),
+    0 0 0 4px color-mix(in oklab, var(--color-button-accent) 65%, transparent),
+    0 3px 7px color-mix(in oklab, var(--color-content) 20%, transparent);
+}
+
+.color-control {
+  position: relative;
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--color-content) 7%, transparent),
+    0 6px 16px color-mix(in oklab, var(--color-content) 8%, transparent);
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.color-control:hover {
+  border-color: color-mix(in oklab, var(--color-content) 28%, var(--color-line));
+  transform: translateY(-1px);
+}
+
+.color-control:focus-within {
+  border-color: var(--color-button);
+  box-shadow:
+    0 0 0 2px var(--color-main),
+    0 0 0 4px color-mix(in oklab, var(--color-button) 65%, transparent);
+}
+
+.color-control-swatch {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--color-value, #ffffff), var(--color-value, #ffffff)),
+    conic-gradient(#d6d6d6 25%, #fff 0 50%, #d6d6d6 0 75%, #fff 0);
+  background-size: auto, 0.65rem 0.65rem;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #000 14%, transparent),
+    inset 0 0 0 999px color-mix(in oklab, var(--color-value, #ffffff) 94%, transparent);
+}
+
+.color-control.is-empty .color-control-swatch {
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), var(--color-line) 50%, transparent calc(50% + 1px)),
+    conic-gradient(var(--color-line-super-dimmed) 25%, var(--color-main) 0 50%, var(--color-line-super-dimmed) 0 75%, var(--color-main) 0);
+  background-size: auto, 0.55rem 0.55rem;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.color-control-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color-control-add {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-style: dashed;
+  border-radius: 999px;
+}
+
+.color-control-remove,
+.button.color-control-remove,
+.modal .button.color-control-remove {
+  position: absolute;
+  top: -0.35rem;
+  inset-inline-end: -0.35rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  min-width: 1.35rem;
+  min-height: 1.35rem;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-main);
+  color: var(--color-content);
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--color-content) 18%, transparent);
+  line-height: 1;
+  cursor: pointer;
+  gap: 0;
+  white-space: normal;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.color-control-remove:hover,
+.color-control-remove:focus-visible,
+.button.color-control-remove:hover,
+.button.color-control-remove:focus-visible,
+.modal .button.color-control-remove:hover,
+.modal .button.color-control-remove:focus-visible {
+  border-color: color-mix(in oklab, var(--color-content) 32%, var(--color-line));
+  background: var(--color-button);
+  color: var(--color-button-content);
+  outline: 0;
+  transform: scale(1.04);
+}
+
+.color-control-remove i,
+.button.color-control-remove i,
+.modal .button.color-control-remove i {
+  font-size: 0.75rem;
+}
+
+.autogrow-textarea {
+  @apply grid after:whitespace-pre-wrap after:invisible after:row-start-1 after:col-start-1 after:row-end-2 after:col-end-2;
+
+  &:after {
+    content: attr(data-replicated-value) ' ';
+  }
+
+  & > textarea {
+    @apply resize-none overflow-hidden row-start-1 col-start-1 row-end-2 col-end-2;
+    font: inherit;
+  }
+}
+
+/* Radio inputs */
+input[type='radio'].radio-button {
+  @apply hidden;
+
+  & + span {
+    @apply inline-flex px-3 py-1 border rounded-lg cursor-pointer border-line hover:border-content;
+  }
+
+  &:checked + span {
+    @apply bg-button border-button text-button-content cursor-default;
+  }
+
+  &:disabled + span {
+    @apply border-line-dimmed cursor-not-allowed opacity-75;
+  }
+}
+
+/* Styles */
+.input-dimmed {
+  @apply bg-button-dimmed text-button-dimmed-content;
+}
+
+/* Sizes */
+.input-sm,
+.input-xs {
+  @apply h-9 px-3 text-sm rounded-lg;
+}
+
+.input-xs {
+  @apply h-6 px-1.5;
+}

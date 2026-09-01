@@ -1,0 +1,359 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/presets' %}
+
+{% set xdata %}
+promptkitTemplate(
+{{ promptkit_template|json_encode|raw }},
+{{ (recommended_model_keys|default([]))|json_encode|raw }},
+{{ (workspace_templates_enabled|default(false))|json_encode|raw }},
+{{ (unavailable_recommended_model|default(null))|json_encode|raw }}
+)
+{% endset %}
+
+{% block title p__('title', 'Edit PromptKit template')|title %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit">
+			<div class="flex flex-col items-start gap-2">
+				{% include "snippets/back.twig" with { link: 'app/presets', label: p__('button', 'PromptKit') } %}
+
+				<div class="flex flex-col gap-4 w-full md:flex-row md:items-start md:justify-between">
+					<div class="flex flex-col gap-1">
+						<h1>{{ p__('title', 'Edit PromptKit template') }}</h1>
+
+						<p class="text-content-dimmed text-sm">
+							{{ __('Refine the PromptKit template, then run it from PromptKit where each user can choose the source to apply for the current generation.') }}
+						</p>
+
+						<template x-if="currentTemplate">
+							<div class="mt-1">
+								<x-uuid x-text="currentTemplate.id"></x-uuid>
+							</div>
+						</template>
+					</div>
+
+					<template x-if="currentTemplate">
+						<a :href="window.writerUrl(`/app/writer/${currentTemplate.id}`)" class="button button-sm">
+							<i class="ti ti-arrow-up-right"></i>
+							{{ p__('button', 'Open in PromptKit') }}
+						</a>
+					</template>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<section class="grid gap-6 box" data-density="comfortable">
+					<div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+						<div>
+							<h2>{{ __('PromptKit output templates') }}</h2>
+							<p class="text-sm text-content-dimmed">
+								{{ __('Attach reusable DOCX, XLSX, HTML, or PPTX templates to this PromptKit template. They will be available later when exporting the generated result.') }}
+							</p>
+						</div>
+
+						<div class="flex flex-wrap gap-2">
+							<input
+								x-ref="outputTemplateInput"
+								type="file"
+								class="hidden"
+								multiple
+								accept=".docx,.xlsx,.html,.pptx"
+								@change="uploadOutputTemplateFiles($event.target.files); $event.target.value = ''"
+							>
+
+							<button
+								type="button"
+								class="button button-sm button-outline"
+								@click="$refs.outputTemplateInput.click()"
+								:disabled="isOutputTemplateUploading"
+							>
+								<i class="ti" :class="isOutputTemplateUploading ? 'ti-loader-2 animate-spin' : 'ti-upload'"></i>
+								{{ __('Add PromptKit output templates') }}
+							</button>
+						</div>
+					</div>
+
+					<template x-if="outputTemplates().length === 0">
+						<div class="rounded-2xl border border-dashed border-line bg-main px-5 py-8 text-center">
+							<div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-base">
+								<i class="ti ti-file-type-doc text-xl text-content-dimmed"></i>
+							</div>
+
+							<p class="mt-4 font-medium text-content">{{ __('No PromptKit output template yet') }}</p>
+							<p class="mt-2 text-sm text-content-dimmed">
+								{{ __('Start from the file you already designed by hand, then add placeholders such as ${client_name} or ${line_items.description}.') }}
+							</p>
+						</div>
+					</template>
+
+					<div class="grid gap-4" x-show="outputTemplates().length > 0">
+						<template x-for="item in outputTemplates()" :key="item.id">
+							<div class="rounded-2xl border border-line bg-main p-4">
+								<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_10rem_auto] md:items-start">
+									<div>
+										<div class="font-medium text-content" x-text="item.title || '{{ __('Untitled PromptKit output template')|e('js') }}'"></div>
+										<div class="mt-2 text-xs text-content-dimmed">
+											<span x-text="item.file?.name || item.title"></span>
+										</div>
+									</div>
+
+									<div>
+										<label>{{ __('Format') }}</label>
+										<div class="mt-2 rounded-xl border border-line bg-base px-3 py-3 text-sm font-medium uppercase text-content" x-text="item.format"></div>
+									</div>
+
+									<div class="flex flex-wrap gap-2 md:justify-end">
+										<button
+											type="button"
+											class="button button-sm button-outline"
+											@click="setPersistedOutputTemplateDefault(item)"
+											:disabled="currentOutputTemplateActionId === item.id"
+										>
+											<i class="ti" :class="item.is_default ? 'ti-circle-check-filled' : 'ti-circle'"></i>
+											<span x-text="item.is_default ? '{{ __('Default')|e('js') }}' : '{{ __('Set as default')|e('js') }}'"></span>
+										</button>
+
+										<button
+											type="button"
+											class="button button-sm button-dimmed"
+											@click="removePersistedOutputTemplate(item)"
+											:disabled="currentOutputTemplateActionId === item.id"
+										>
+											<i class="ti" :class="currentOutputTemplateActionId === item.id ? 'ti-loader-2 animate-spin' : 'ti-trash'"></i>
+											{{ __('Remove') }}
+										</button>
+									</div>
+								</div>
+							</div>
+						</template>
+					</div>
+
+					<ul class="info">
+						<li>{{ __('Use ${field} for simple values and ${line_items.column} inside a table row for repeated lines.') }}</li>
+						<li>{{ __('The generated file keeps the original PromptKit output template styling. PPTX currently supports simple placeholders only.') }}</li>
+					</ul>
+				</section>
+
+				<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+					<h2 class="md:col-span-2">{{ p__('heading', 'Details') }}</h2>
+
+					<div class="md:col-span-2">
+						<label for="title">{{ p__('label', 'Title') }}</label>
+						<input type="text" id="title" name="title" class="mt-2 input" autocomplete="off" required placeholder="{{ __('Include a title for the PromptKit template') }}" x-model="form.title" maxlength="255"/>
+					</div>
+
+					<div class="md:col-span-2">
+						<label for="description">{{ p__('label', 'Description') }}</label>
+						<textarea name="description" id="description" rows="5" class="mt-2 input" placeholder="{{ __('Include a description for the PromptKit template') }}" x-model="form.description"></textarea>
+					</div>
+
+					<div>
+						<label for="category">{{ p__('label', 'Category') }}</label>
+
+						<select name="category" id="category" class="mt-2 input" x-model="form.category" :disabled="!categoriesFetched">
+							<option value="">{{ p__('input-value', 'Uncategorized') }}</option>
+
+							<template x-for="category in categories" :key="category.id">
+								<option :value="category.id" x-text="category.title"></option>
+							</template>
+						</select>
+					</div>
+
+					<div>
+						<label for="color">{{ p__('label', 'Color') }}</label>
+
+						<div class="relative mt-2">
+							<div class="flex overflow-hidden absolute start-3 top-1/2 justify-center items-center w-6 h-6 rounded-full -translate-y-1/2">
+								<span class="absolute top-0 start-0 w-full h-full rounded-full opacity-10 bg-intermediate" :style="{backgroundColor: form.color}"></span>
+
+								<div class="overflow-hidden relative w-3 h-3 rounded-full">
+									<input type="color" class="w-[300%] h-[300%] absolute -top-full -start-full rounded-full border-none cursor-pointer appearance-none" x-model="form.color" @input="validateColor()">
+								</div>
+							</div>
+
+							<input type="text" id="color" name="color" class="ps-12 mt-2 input" autocomplete="off" placeholder="{{ __('Include hex color code') }}" maxlength="7" @input.debounce.500="validateColor()" x-model="form.color"/>
+						</div>
+					</div>
+
+					<div class="md:col-span-2">
+						<label for="icon">{{ p__('label', 'Icon') }}</label>
+
+						<input type="text" id="icon" name="icon" class="mt-2 input" autocomplete="off" x-model="form.image"/>
+
+						<p class="flex gap-1 items-center mt-2 text-sm text-intermediate-content">
+							<i class="text-lg ti ti-info-square-rounded"></i>
+
+							{% set link %}
+							<a href="https://tabler-icons.io/" target="_blank" class="font-semibold text-content">Tabler Icons</a>
+							{% endset %}
+
+							{{ __('Include SVG source code or name of the any icon from %s', link)|raw }}
+						</p>
+					</div>
+
+					<div class="flex justify-between items-center p-3 rounded-lg md:col-span-2 bg-intermediate">
+						{{ p__('label', 'Status') }}
+
+						<label class="inline-flex gap-2 items-center cursor-pointer">
+							<input type="checkbox" name="status" class="hidden peer" :checked="form.status == 1" x-model="form.status">
+
+							<span class="text-content-dimmed peer-checked:hidden">
+								{{ p__('input-value', 'Inactive') }}
+							</span>
+
+							<span class="hidden text-success peer-checked:inline">
+								{{ p__('input-value', 'Active') }}
+							</span>
+
+							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+						</label>
+					</div>
+				</section>
+
+				<section class="grid gap-6 box" data-density="comfortable">
+					<div class="flex flex-wrap gap-3 justify-between items-center">
+						<div class="flex gap-2 items-center">
+							<h2>{{ p__('heading', 'Prompt') }}</h2>
+						</div>
+
+						<button
+							type="button"
+							class="flex justify-center items-center w-10 h-10 rounded-full border border-line bg-main text-content-dimmed hover:text-content hover:border-content/20"
+							aria-label="{{ __('Describe the PromptKit template with AI') }}"
+							x-tooltip.raw="{{ __('Describe the PromptKit template with AI') }}"
+							@click="assistPrompt()"
+							:disabled="isPromptAssistProcessing"
+						>
+							<i class="text-lg ti" :class="isPromptAssistProcessing ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>
+						</button>
+					</div>
+
+					<div>
+						<div class="flex gap-3 justify-between items-center">
+							<label for="template">{{ p__('label', 'PromptKit prompt') }}</label>
+
+							<p class="text-xs text-content-dimmed">
+								{{ __('Click the AI icon if you prefer describing the need in natural language.') }}
+							</p>
+						</div>
+
+						<textarea
+							name="template"
+							id="template"
+							rows="8"
+							class="mt-2 input"
+							required
+							x-ref="template"
+							placeholder="{{ __('Write the PromptKit template here. You can use PromptKit fields such as { topic | label:Topic } or { audience | type:enum | label:Audience | options:General public,Founders,Experts }.') }}"
+							x-model="form.template"
+						></textarea>
+
+						<ul class="info mt-2">
+							<li>{{ __('The source is not configured here. It will be chosen later in PromptKit for each generation.') }}</li>
+						</ul>
+					</div>
+				</section>
+
+				<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+					<h2 class="md:col-span-2">{{ p__('heading', 'Sharing') }}</h2>
+
+					<div>
+						<label for="scope">{{ p__('label', 'Visibility') }}</label>
+
+						<select id="scope" class="mt-2 input" x-model="form.scope">
+							<option value="user">{{ p__('input-value', 'Only me') }}</option>
+							<option value="workspace" :disabled="!workspaceTemplatesEnabled">{{ p__('input-value', 'Workspace') }}</option>
+						</select>
+
+						<ul class="info mt-2">
+							<li x-show="form.scope === 'user'">{{ __('Only you can use this PromptKit template.') }}</li>
+							<li x-show="form.scope === 'workspace'">{{ __('Members of the workspace can use this PromptKit template.') }}</li>
+							<li x-show="!workspaceTemplatesEnabled">{{ __('Workspace-shared PromptKit templates are not enabled on this plan.') }}</li>
+						</ul>
+					</div>
+
+					<div>
+						<label for="default-model">{{ p__('label', 'Recommended model') }}</label>
+
+						<select id="default-model" class="mt-2 input" x-model="form.default_model">
+							<option value="">{{ p__('input-value', 'None') }}</option>
+
+							{% for service in recommended_model_services|default([]) %}
+								{% for model in service.models %}
+									<option value="{{ model.key }}">
+										{{ model.name }}
+									</option>
+								{% endfor %}
+							{% endfor %}
+						</select>
+
+						{% set unavailable_model %}
+						<span class="text-content font-medium" x-text="unavailableRecommendedModel"></span>
+						{% endset %}
+
+						<ul class="info mt-2">
+							<li x-show="unavailableRecommendedModel">
+								{{ __("The previous recommended model is no longer available in this workspace: %s", unavailable_model)|raw }}
+							</li>
+							<li>{{ __('The recommended model will be used by default in PromptKit when it is available in the workspace.') }}</li>
+							<li>{{ __("If the recommended model is not accessible, an available model will be selected automatically.") }}</li>
+						</ul>
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Danger zone') }}</h2>
+
+					<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+						<div>
+							<label>{{ p__('label', 'Delete PromptKit template') }}</label>
+							<div class="text-content-dimmed">
+								{{ __('Deleting a PromptKit template is permanent. Existing generated documents remain in the library.') }}
+							</div>
+						</div>
+
+						<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('delete-template-modal')">
+							{{ p__('button', 'Delete PromptKit template') }}
+						</button>
+					</div>
+				</section>
+			</div>
+
+			<div class="flex gap-4 justify-end">
+				<a href="app/presets" class="button button-outline">
+					{{ p__('button', 'Cancel') }}
+				</a>
+
+				<button type="submit" class="button button-accent" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Save changes') }}
+				</button>
+			</div>
+		</form>
+	</x-form>
+
+	<modal-element name="delete-template-modal">
+		<form class="modal" @submit.prevent="removeTemplate()">
+			<div class="flex flex-col gap-4">
+				<h2>{{ __('Delete PromptKit template') }}</h2>
+				<p class="text-content-dimmed">
+					{{ __('This action is permanent and cannot be undone.') }}
+				</p>
+				<p class="font-medium" x-text="currentTemplate?.title"></p>
+			</div>
+
+			<div class="flex gap-4 justify-end items-center mt-10">
+				<button class="button button-outline" @click="modal.close()" type="button">
+					{{ p__('button', 'Cancel') }}
+				</button>
+
+				<button class="button button-failure" type="submit" :processing="isDeleting">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Delete PromptKit template') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
+{% endblock %}

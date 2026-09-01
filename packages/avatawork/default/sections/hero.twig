@@ -1,0 +1,98 @@
+<section class="aw-hero">
+  <div class="aw-shell aw-hero__grid">
+    <div class="aw-hero__copy">
+      <p class="aw-eyebrow">
+        <span class="aw-eyebrow__mark" aria-hidden="true"></span>
+        {{ d__('theme', 'The collaborative AI workspace') }}
+      </p>
+      <h1>{{ d__('theme', 'From brief to delivery, bring work, AI and client reviews together.') }}</h1>
+      <p class="aw-hero__lead">{{ d__('theme', 'Avatawork gives entrepreneurs, marketing teams, studios and service providers one structured space to produce, review and deliver.') }}</p>
+
+      <div class="aw-hero__actions">
+        {% if user is defined and user %}
+          <a class="aw-button aw-button--primary" href="/app">{{ d__('theme', 'Open Avatawork') }}</a>
+        {% else %}
+          <a class="aw-button aw-button--primary" href="{{ public_signup }}">{{ d__('theme', 'Create a workspace') }}</a>
+        {% endif %}
+        <a class="aw-button aw-button--secondary" href="#workflow">{{ d__('theme', 'See the workflow') }}</a>
+      </div>
+
+      <ul class="aw-capability-list" aria-label="{{ d__('theme', 'Core capabilities') }}">
+        <li>{{ d__('theme', 'Work folders') }}</li>
+        <li>PromptKit</li>
+        <li>{{ d__('theme', 'Text, image, audio and video') }}</li>
+        <li>{{ d__('theme', 'Client review') }}</li>
+      </ul>
+    </div>
+
+    <div class="aw-product-frame" aria-label="{{ d__('theme', 'Avatawork workflow preview') }}">
+      <div class="aw-product-frame__bar">
+        <div class="aw-product-frame__brand">
+          <span class="aw-product-frame__mark" aria-hidden="true">A</span>
+          <span>Avatawork</span>
+        </div>
+        <span class="aw-product-frame__context">{{ d__('theme', 'Launch campaign') }}</span>
+        <span class="aw-status aw-status--active"><span aria-hidden="true">●</span> {{ d__('theme', 'In progress') }}</span>
+      </div>
+
+      <div class="aw-product-frame__body">
+        <aside class="aw-product-frame__rail" aria-label="{{ d__('theme', 'Work folder context') }}">
+          <p class="aw-product-frame__label">{{ d__('theme', 'Work folder') }}</p>
+          <strong>{{ d__('theme', 'Launch brief') }}</strong>
+          <ul>
+            <li class="is-current"><span aria-hidden="true">01</span> {{ d__('theme', 'Brief') }}</li>
+            <li><span aria-hidden="true">02</span> {{ d__('theme', 'Production') }}</li>
+            <li><span aria-hidden="true">03</span> {{ d__('theme', 'Review') }}</li>
+            <li><span aria-hidden="true">04</span> {{ d__('theme', 'Delivery') }}</li>
+          </ul>
+          <span class="aw-scope aw-scope--workspace"><span aria-hidden="true">◎</span> WORKSPACE</span>
+        </aside>
+
+        <div class="aw-product-frame__canvas">
+          <div class="aw-canvas-heading">
+            <div>
+              <p class="aw-product-frame__label">{{ d__('theme', 'Current stage') }}</p>
+              <h2>{{ d__('theme', 'Prepare the review') }}</h2>
+            </div>
+            <span class="aw-progress-label">3 / 4</span>
+          </div>
+
+          <div class="aw-progress-track" aria-label="{{ d__('theme', 'Three of four stages complete') }}">
+            <span></span><span></span><span></span><span class="is-pending"></span>
+          </div>
+
+          <div class="aw-output-grid">
+            <article>
+              <span class="aw-output-icon" aria-hidden="true">T</span>
+              <div><strong>{{ d__('theme', 'Campaign copy') }}</strong><small>{{ d__('theme', 'Text · ready to review') }}</small></div>
+              <span class="aw-decision aw-decision--ready"><span aria-hidden="true">✓</span> {{ d__('theme', 'Ready') }}</span>
+            </article>
+            <article>
+              <span class="aw-output-icon" aria-hidden="true">I</span>
+              <div><strong>{{ d__('theme', 'Visual direction') }}</strong><small>{{ d__('theme', 'Image · version 2') }}</small></div>
+              <span class="aw-decision aw-decision--comment"><span aria-hidden="true">2</span> {{ d__('theme', 'Comments') }}</span>
+            </article>
+            <article>
+              <span class="aw-output-icon" aria-hidden="true">A</span>
+              <div><strong>{{ d__('theme', 'Voice draft') }}</strong><small>{{ d__('theme', 'Audio · internal draft') }}</small></div>
+              <span class="aw-scope aw-scope--private"><span aria-hidden="true">◉</span> PRIVATE</span>
+            </article>
+            <article>
+              <span class="aw-output-icon" aria-hidden="true">V</span>
+              <div><strong>{{ d__('theme', 'Short video') }}</strong><small>{{ d__('theme', 'Video · awaiting review') }}</small></div>
+              <span class="aw-decision aw-decision--waiting"><span aria-hidden="true">…</span> {{ d__('theme', 'Review') }}</span>
+            </article>
+          </div>
+
+          <div class="aw-client-review">
+            <div>
+              <p class="aw-product-frame__label">{{ d__('theme', 'Client presentation') }}</p>
+              <strong>{{ d__('theme', 'Four deliverables, one decision space') }}</strong>
+            </div>
+            <span class="aw-decision aw-decision--approved"><span aria-hidden="true">✓</span> {{ d__('theme', 'Copy approved') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

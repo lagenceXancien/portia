@@ -1,0 +1,211 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/presets' %}
+{% set content_max_width = 'max-w-6xl' %}
+
+{% set xdata %}
+writerPresetLibrary({
+    families: {{ families|json_encode|raw }},
+    specialFamily: {{ special_family|json_encode|raw }}
+})
+{% endset %}
+
+{% set family_filters = [] %}
+{% for family in families %}
+	{% if family != special_family %}
+		{% set family_filters = family_filters|merge([{
+			value: family,
+			label: family
+		}]) %}
+	{% endif %}
+{% endfor %}
+
+{% block title 'Bibliothèque de contenus' %}
+
+{% block template %}
+	<div>
+		{% include "snippets/back.twig" with {link: 'app/writer', label: 'Rédaction libre'} %}
+
+		<div class="flex flex-col gap-4 justify-between mt-4 md:flex-row md:items-start">
+			<div class="max-w-3xl">
+				<h1>Bibliothèque de contenus</h1>
+				<p class="text-content-dimmed">
+					Retrouvez tous les modèles de contenu utiles pour aller de l’idée au contenu final, puis à sa diffusion et à son optimisation.
+				</p>
+			</div>
+
+			<div class="flex gap-2 items-center">
+				<a :href="window.writerUrl('/app/writer')" class="button button-sm button-outline">
+					<i class="ti ti-wand"></i>
+					Écriture libre
+				</a>
+			</div>
+		</div>
+	</div>
+
+	<div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+		<div class="flex relative flex-col gap-5 p-6 box box-selected">
+			<div class="flex gap-4 items-start">
+				<x-avatar
+					:title="'Rédaction libre'"
+					:icon="'sparkles'"
+					:style="{'backgroundColor': '#111827', 'color': '#fff'}"
+				></x-avatar>
+
+				<div class="min-w-0">
+					<h2 class="text-xl font-semibold">Rédaction libre</h2>
+					<p class="mt-1 text-sm text-content-dimmed">
+						Vous avez déjà votre angle en tête ? Lancez l’écriture libre sans passer par un modèle.
+					</p>
+				</div>
+			</div>
+
+			<div class="flex gap-2 items-center mt-auto text-sm text-content-dimmed">
+				<span class="px-2 py-1 rounded-lg border border-line-dimmed">Libre</span>
+				<span class="px-2 py-1 rounded-lg border border-line-dimmed">Tous formats</span>
+			</div>
+
+			<a :href="window.writerUrl('/app/writer')" class="absolute inset-0" aria-label="Ouvrir l’écriture libre"></a>
+		</div>
+
+		<div class="box p-6">
+			<p class="text-xs font-medium tracking-wide uppercase text-content-dimmed">Comment utiliser la bibliothèque</p>
+			<ul class="flex flex-col gap-3 mt-4 text-sm text-content-dimmed">
+				<li>1. Choisissez une famille de contenus ou recherchez un besoin précis.</li>
+				<li>2. Ouvrez un modèle et remplissez seulement les informations utiles.</li>
+				<li>3. Utilisez ensuite le résultat tel quel ou réinjectez-le dans un autre flux.</li>
+			</ul>
+		</div>
+	</div>
+
+	{% include "/snippets/filters.twig" with {
+		total: 'Total :count modèles',
+		filters: [
+			{
+				label: 'Famille',
+				model: 'family',
+				options: family_filters
+			}
+		],
+		sort: [
+			{
+				value: null,
+				label: 'Défaut'
+			},
+			{
+				value: 'title',
+				label: 'Titre'
+			}
+		]
+	} %}
+
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=error]/list:block">
+			{% include "sections/empty.twig" with {
+				title: 'Impossible de charger la bibliothèque',
+				message: "La liste des modèles de contenu n'a pas pu être chargée pour le moment.",
+				reset: 'Réessayez dans quelques instants.'
+			} %}
+		</div>
+
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with {
+				title: 'Aucun modèle trouvé',
+				message: 'Aucun modèle ne correspond à votre recherche ou à votre filtre.',
+				reset: 'Réinitialisez les filtres pour revoir toute la bibliothèque.'
+			} %}
+		</div>
+
+		<div class="hidden group-data-[state=initial]/list:block">
+			<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+				{% for i in range(1, 6) %}
+					{% include "/snippets/cards/preset.twig" with {placeholder:true} only %}
+				{% endfor %}
+			</div>
+		</div>
+
+		<div class="space-y-10 group-data-[state=error]/list:hidden group-data-[state=empty]/list:hidden group-data-[state=initial]/list:hidden">
+			<template x-for="section in groupedCorePresets()" :key="section.family">
+				<section class="space-y-4">
+					<div class="flex flex-col gap-2 justify-between md:flex-row md:items-end">
+						<div>
+							<h2 class="text-xl font-semibold" x-text="section.family"></h2>
+						</div>
+
+						<div class="text-xs text-content-dimmed">
+							<span x-text="`${section.items.length} modèles`"></span>
+						</div>
+					</div>
+
+					<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+						<template x-for="preset in section.items" :key="preset.id">
+							<div class="flex relative flex-col gap-5 p-6 box hover:border-line">
+								<div class="flex gap-4 items-start">
+									<x-avatar
+										:title="preset.title"
+										:icon="icon(preset)"
+										:style="{backgroundColor: color(preset), color: '#fff'}"
+									></x-avatar>
+
+									<div class="min-w-0">
+										<h3 class="font-semibold leading-snug text-pretty" x-text="preset.title"></h3>
+										<p class="mt-2 text-sm text-content-dimmed text-pretty line-clamp-3" x-text="preset.description"></p>
+									</div>
+								</div>
+
+								<div class="flex gap-2 items-center mt-auto text-xs text-content-dimmed">
+									<span class="px-2 py-1 rounded-lg border border-line-dimmed" x-text="section.family"></span>
+								</div>
+
+								<a class="absolute inset-0" :href="window.writerUrl(`/app/writer/${preset.id}`)" :aria-label="preset.title"></a>
+							</div>
+						</template>
+					</div>
+				</section>
+			</template>
+
+			<template x-if="specialPresets().length > 0">
+				<section class="pt-2 space-y-4 border-t border-line-dimmed">
+					<div class="flex flex-col gap-2 justify-between md:flex-row md:items-end">
+						<div>
+							<p class="text-xs font-medium tracking-wide uppercase text-content-dimmed">Bloc secondaire</p>
+							<h2 class="text-xl font-semibold">Outils spéciaux de contenu</h2>
+							<p class="text-sm text-content-dimmed">
+								Des outils utiles dans certains cas précis, mais secondaires par rapport au catalogue principal.
+							</p>
+						</div>
+
+						<div class="text-xs text-content-dimmed">
+							<span x-text="`${specialPresets().length} modèles`"></span>
+						</div>
+					</div>
+
+					<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+						<template x-for="preset in specialPresets()" :key="preset.id">
+							<div class="flex relative flex-col gap-5 p-6 box hover:border-line border-dashed">
+								<div class="flex gap-4 items-start">
+									<x-avatar
+										:title="preset.title"
+										:icon="icon(preset)"
+										:style="{backgroundColor: color(preset), color: '#fff'}"
+									></x-avatar>
+
+									<div class="min-w-0">
+										<h3 class="font-semibold leading-snug text-pretty" x-text="preset.title"></h3>
+										<p class="mt-2 text-sm text-content-dimmed text-pretty line-clamp-3" x-text="preset.description"></p>
+									</div>
+								</div>
+
+								<div class="flex gap-2 items-center mt-auto text-xs text-content-dimmed">
+									<span class="px-2 py-1 rounded-lg border border-line-dimmed">Outil spécial</span>
+								</div>
+
+								<a class="absolute inset-0" :href="window.writerUrl(`/app/writer/${preset.id}`)" :aria-label="preset.title"></a>
+							</div>
+						</template>
+					</div>
+				</section>
+			</template>
+		</div>
+	</div>
+{% endblock %}

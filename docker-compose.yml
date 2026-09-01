@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: avatawork_app
+    restart: always
+    ports:
+      - "8000:80"
+    environment:
+      ENVIRONMENT: "prod"
+      DEBUG: "false"
+      CACHE: "true"
+      DB_DRIVER: "mysql"
+      DB_HOST: "db"
+      DB_PORT: "3306"
+      DB_NAME: "${DB_NAME:-avatawork}"
+      DB_USER: "${DB_USER:-avatawork}"
+      DB_PASSWORD: "${DB_PASSWORD:-secret_password}"
+      JWT_TOKEN: "${JWT_TOKEN:-change_this_to_a_random_32_char_secret}"
+      RUN_MIGRATIONS: "true"
+    volumes:
+      - avatawork_var:/var/www/html/var
+      - avatawork_uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: avatawork_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: "${DB_NAME:-avatawork}"
+      MYSQL_USER: "${DB_USER:-avatawork}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-secret_password}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root_secret}"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  avatawork_var:
+  avatawork_uploads:
+  mysql_data:

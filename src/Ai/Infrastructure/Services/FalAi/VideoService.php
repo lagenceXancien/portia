@@ -1,0 +1,1002 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ai\Infrastructure\Services\FalAi;
+
+use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\Entities\VideoEntity;
+use Ai\Domain\Exceptions\DomainException;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\ValueObjects\RequestParams;
+use Ai\Domain\ValueObjects\State;
+use Ai\Domain\Video\VideoServiceInterface;
+use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaInspector;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderStorageReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderUploadReader;
+use Billing\Domain\Services\BillingService;
+use Doctrine\ORM\EntityManagerInterface;
+use Override;
+use Psr\Http\Message\UploadedFileInterface;
+use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Services\ModelRegistry;
+use Throwable;
+use Workspace\Domain\Entities\WorkspaceEntity;
+use User\Domain\Entities\UserEntity;
+use Traversable;
+
+class VideoService implements VideoServiceInterface
+{
+    private ?array $models = null;
+
+    public function __construct(
+        private Client $client,
+        private Helper $helper,
+        private CostCalculator $calc,
+        private ModelRegistry $registry,
+        private CdnInterface $cdn,
+        private EntityManagerInterface $em,
+        private KlingVoiceService $klingVoiceService,
+        private ?BillingService $billing = null,
+    ) {
+    }
+
+    #[Override]
+    public function generateVideo(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        Model $model,
+        ?array $params = null
+    ): VideoEntity {
+        $params ??= [];
+        $this->parseDirectory();
+
+        $card = $this->models[$model->value] ?? null;
+        if (!$card) {
+            throw new DomainException('Unsupported model: ' . $model->value);
+        }
+
+        $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
+        if ($requiresPrompt && !$this->hasPromptInput($params)) {
+            throw new DomainException('Missing parameter: prompt');
+        }
+
+        $estimate = $this->calc->estimate($model);
+        if ($this->billing !== null) {
+            $this->billing->reserve($workspace, $estimate, $model);
+        } else {
+            if (!$workspace->hasSufficientCredit($estimate)) {
+                throw new InsufficientCreditsException();
+            }
+            $workspace->allocate($estimate);
+        }
+        $this->em->flush(); // Save the workspace with the allocated credits
+
+        $storedParams = $params;
+        $this->stripSourceVideoParams($storedParams);
+
+        $entity = new VideoEntity(
+            $workspace,
+            $user,
+            $model,
+            RequestParams::fromArray($storedParams)
+        );
+
+        try {
+            [$endpoint, $body] = $this->buildRequestPayload(
+                $card,
+                $model,
+                $params,
+                $workspace,
+                $user
+            );
+        } catch (Throwable $th) {
+            $workspace->unallocate($estimate);
+            throw $th;
+        }
+
+        $query = [];
+        $callbackUrl = $this->helper->getCallBackUrl($entity);
+        if ($callbackUrl !== null) {
+            $query['fal_webhook'] = $callbackUrl;
+        }
+
+        try {
+            $resp = $this->client->sendRequest(
+                'POST',
+                $endpoint,
+                $body,
+                $query
+            );
+        } catch (Throwable $th) {
+            $workspace->unallocate($estimate);
+            throw $th;
+        }
+
+        $content = ProviderResponseReader::read($resp);
+        $content = json_decode($content);
+
+        $this->client->queuePath((string) ($content->response_url ?? ''));
+        $entity->addMeta('reserved_credit', $estimate->value);
+        $entity->addMeta('falai_id', $content->request_id);
+        $entity->addMeta('falai_response_url', $content->response_url);
+
+        if (isset($content->status_url)) {
+            $this->client->queuePath((string) $content->status_url);
+            $entity->addMeta('falai_status_url', $content->status_url);
+        }
+
+        if (isset($content->cancel_url)) {
+            $this->client->queuePath((string) $content->cancel_url);
+            $entity->addMeta('falai_cancel_url', $content->cancel_url);
+        }
+
+        $entity->setState(State::QUEUED);
+
+        return $entity;
+    }
+
+    /**
+     * @return array{0:string,1:array<string,mixed>}
+     */
+    private function buildRequestPayload(
+        array $card,
+        Model $model,
+        array $params,
+        ?WorkspaceEntity $workspace = null,
+        ?UserEntity $user = null
+    ): array {
+        $endpoint = $card['config']['endpoint'] ?? $model->value;
+        $body = [];
+
+        if (isset($params['prompt']) && trim((string) $params['prompt']) !== '') {
+            $body['prompt'] = $params['prompt'];
+        }
+
+        if (
+            isset($params['negative_prompt'])
+            && ($card['config']['negative_prompt'] ?? false)
+        ) {
+            $body['negative_prompt'] = $params['negative_prompt'];
+        }
+
+        foreach ($card['config']['params'] ?? [] as $p) {
+            if ($this->isProductOnlyParam($p['key'] ?? null)) {
+                continue;
+            }
+
+            if (!array_key_exists($p['key'], $params)) {
+                continue;
+            }
+
+            $val = $this->normalizeParamValue($params[$p['key']], $p);
+            if ($val === null) {
+                continue;
+            }
+
+            $field = $p['field'] ?? $p['key'];
+            $body[$field] = $val;
+        }
+
+        foreach ($card['config']['json_params'] ?? [] as $p) {
+            if ($this->isProductOnlyParam($p['key'] ?? null)) {
+                continue;
+            }
+
+            if (!array_key_exists($p['key'], $params)) {
+                continue;
+            }
+
+            $val = $this->normalizeJsonParamValue($params[$p['key']]);
+            if ($val !== null) {
+                $field = $p['field'] ?? $p['key'];
+                $body[$field] = $val;
+            }
+        }
+
+        $framesConfig = $card['config']['frames'] ?? [];
+        $frameType = $framesConfig['mode'] ?? $this->resolveFrameType($params, $framesConfig);
+        $frameUrls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
+        $count = null;
+        $urls = [];
+
+        if (
+            !empty($params['frame_response_urls'])
+            || !empty($params['frame_response_urls[]'])
+        ) {
+            throw new DomainException(
+                'Provider response URLs are not accepted as frame inputs.'
+            );
+        }
+
+        if (($frameUrls || isset($params['frames'])) && isset($card['config']['frames'])) {
+            $i = 0;
+            $limit = $card['config']['frames']['limit'] ?? 1;
+
+            if ($frameUrls) {
+                $count = count($frameUrls);
+                if ($count > $limit) {
+                    $count = $limit;
+                    $frameUrls = array_slice($frameUrls, 0, $limit);
+                }
+
+                foreach ($frameUrls as $url) {
+                    $urls[] = $url;
+                    $this->assignFrameUrl($body, $url, $count, $frameType, $i, $card['config']['frames']);
+                    $i++;
+                }
+            } else {
+                $count = count($params['frames']);
+                if ($count > $limit) {
+                    $count = $limit;
+                    $params['frames'] = array_slice($params['frames'], 0, $limit);
+                }
+
+                /** @var UploadedFileInterface $frame */
+                foreach ($params['frames'] as $frame) {
+                    $validated = ProviderImageUpload::fromUploadedFile($frame);
+
+                    $url = $this->client->uploadFileToCdn(
+                        $validated->contents,
+                        $validated->filename,
+                        $validated->contentType,
+                    );
+                    $urls[] = $url;
+                    $this->assignFrameUrl($body, $url, $count, $frameType, $i, $card['config']['frames']);
+                    $i++;
+                }
+            }
+
+            $this->assignFramesToBody($body, $urls, $frameType, $framesConfig);
+        }
+
+        if ($count !== null) {
+            if (isset($framesConfig["endpoint_{$frameType}"])) {
+                $endpoint = $framesConfig["endpoint_{$frameType}"];
+            } elseif (isset($framesConfig["endpoint_{$count}"])) {
+                $endpoint = $framesConfig["endpoint_{$count}"];
+            } elseif (isset($framesConfig['endpoint'])) {
+                $endpoint = $framesConfig['endpoint'];
+            }
+        }
+
+        $hasSourceVideo = $this->hasSourceVideoParams($params);
+        $sourceVideoUrl = $this->resolveSourceVideoUrl($params);
+        $sourceVideoTarget = trim((string) ($params['source_video_target'] ?? 'media:video')) ?: 'media:video';
+        $hasSourceAudio = $this->hasSourceAudioParams($params);
+        $sourceAudioUrl = $this->resolveSourceAudioUrl($params);
+        $sourceAudioTarget = trim((string) ($params['source_audio_target'] ?? 'media:audio')) ?: 'media:audio';
+
+        if ($hasSourceVideo && !$sourceVideoUrl) {
+            throw new DomainException('Source video URL could not be prepared.');
+        }
+
+        if ($hasSourceAudio && !$sourceAudioUrl) {
+            throw new DomainException('Source audio URL could not be prepared.');
+        }
+
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $urls = $this->resolveMediaInputUrls(
+                $params,
+                $input,
+                $workspace,
+                $user,
+                $sourceVideoUrl,
+                $sourceVideoTarget,
+                $sourceAudioUrl,
+                $sourceAudioTarget
+            );
+            if (!$urls) {
+                continue;
+            }
+
+            $this->assignMediaUrls($body, $urls, $input);
+
+            if (isset($input['endpoint'])) {
+                $endpoint = $input['endpoint'];
+            }
+        }
+
+        if ($workspace && $user) {
+            $voiceId = $this->klingVoiceService->resolveVoiceId($card, $params, $workspace, $user);
+            if ($voiceId !== null) {
+                $body['voice_id'] = $voiceId;
+            }
+        }
+
+        return [$endpoint, $body];
+    }
+
+    #[Override]
+    public function supportsModel(Model $model): bool
+    {
+        $this->parseDirectory();
+        return array_key_exists($model->value, $this->models);
+    }
+
+    #[Override]
+    public function getSupportedModels(): Traversable
+    {
+        $this->parseDirectory();
+
+        foreach ($this->models as $key => $model) {
+            yield new Model($key);
+        }
+    }
+
+    private function resolveFrameType(array $params, array $framesConfig): string
+    {
+        $frameType = $params['frame_type'] ?? 'auto';
+
+        if (
+            ($framesConfig['reference_auto'] ?? false)
+            && isset($params['frames'])
+            && count($params['frames']) > 0
+            && $this->promptHasReferenceTags($params['prompt'], $framesConfig)
+            && ($frameType === 'auto' || $frameType === '')
+        ) {
+            return 'reference';
+        }
+
+        return $frameType === '' ? 'auto' : $frameType;
+    }
+
+    private function promptHasReferenceTags(string $prompt, array $framesConfig): bool
+    {
+        if (preg_match('/[@#](?i)(image|element)\d+/', $prompt)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param string[] $urls
+     */
+    private function assignFramesToBody(
+        array &$body,
+        array $urls,
+        string $frameType,
+        array $framesConfig
+    ): void {
+        $count = count($urls);
+        $referenceMode = $framesConfig['reference_mode'] ?? null;
+        $imageField = $framesConfig['image_field'] ?? 'image_url';
+        $endImageField = $framesConfig['end_image_field'] ?? 'end_image_url';
+        $customImageFields = isset($framesConfig['image_field']);
+        $elementStartIndex = (int) ($framesConfig['element_start_index'] ?? 0);
+        $elementsAlso = (bool) ($framesConfig['elements_also'] ?? false);
+
+        if ($referenceMode === 'elements') {
+            $this->assignElementFrames(
+                $body,
+                $urls,
+                $frameType,
+                $imageField,
+                $endImageField,
+                $elementStartIndex,
+                $framesConfig
+            );
+
+            return;
+        }
+
+        if ($frameType === 'reference' || ($referenceMode === 'image_urls' && $count > 2)) {
+            $body['image_urls'] = $urls;
+
+            if ($elementsAlso && $this->bodyPromptHasElementTags($body)) {
+                $body['elements'] = $this->buildElements(
+                    $urls,
+                    (bool) ($framesConfig['elements_reference_urls'] ?? false)
+                );
+            }
+
+            return;
+        }
+
+        if ($count === 1 && $frameType !== 'reference') {
+            $body[$imageField] = $urls[0];
+            return;
+        }
+
+        if ($count === 2 && $frameType !== 'reference') {
+            if ($customImageFields) {
+                $body[$imageField] = $urls[0];
+                $body[$endImageField] = $urls[1];
+                return;
+            }
+
+            $body['first_frame_url'] = $urls[0];
+            $body[$imageField] = $urls[0];
+            $body['last_frame_url'] = $urls[1];
+            $body['tail_image_url'] = $urls[1];
+            $body[$endImageField] = $urls[1];
+            return;
+        }
+
+        $body['image_urls'] = $urls;
+    }
+
+    /**
+     * @param string[] $urls
+     */
+    private function assignElementFrames(
+        array &$body,
+        array $urls,
+        string $frameType,
+        string $imageField,
+        string $endImageField,
+        int $elementStartIndex,
+        array $framesConfig
+    ): void {
+        $withReferenceUrls = (bool) ($framesConfig['elements_reference_urls'] ?? false);
+
+        if ($frameType === 'reference') {
+            // Kling v3 i2v always requires a start frame alongside elements.
+            $body[$imageField] = $urls[0];
+            $body['elements'] = $this->buildElements($urls, $withReferenceUrls);
+
+            return;
+        }
+
+        $elementUrls = [];
+
+        foreach ($urls as $i => $url) {
+            if ($elementStartIndex > 0 && $i < $elementStartIndex) {
+                if ($i === 0) {
+                    $body[$imageField] = $url;
+                } elseif ($i === 1) {
+                    $body[$endImageField] = $url;
+                }
+                continue;
+            }
+
+            if ($elementStartIndex === 0 || $i >= $elementStartIndex) {
+                $elementUrls[] = $url;
+            }
+        }
+
+        if ($elementUrls !== []) {
+            $body['elements'] = $this->buildElements($elementUrls, $withReferenceUrls);
+        }
+    }
+
+    /**
+     * @param string[] $urls
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildElements(array $urls, bool $withReferenceUrls = false): array
+    {
+        $elements = [];
+
+        foreach ($urls as $url) {
+            $element = ['frontal_image_url' => $url];
+
+            if ($withReferenceUrls) {
+                $element['reference_image_urls'] = [$url];
+            }
+
+            $elements[] = $element;
+        }
+
+        return $elements;
+    }
+
+    private function bodyPromptHasElementTags(array $body): bool
+    {
+        return isset($body['prompt']) && preg_match('/@Element\d+/', $body['prompt']) === 1;
+    }
+
+    private function parseDirectory(): void
+    {
+        if ($this->models !== null) {
+            return;
+        }
+
+        $services = array_filter($this->registry['directory'], fn($service) => $service['key'] === 'falai');
+
+        if (count($services) === 0) {
+            $this->models = [];
+            return;
+        }
+
+        $service = array_values($services)[0];
+        $models = array_filter($service['models'], fn($model) => $model['type'] === 'video');
+
+        $this->models = array_reduce($models, function ($carry, $model) {
+            $carry[$model['key']] = $model;
+            return $carry;
+        }, []);
+    }
+
+    private function hasPromptInput(array $params): bool
+    {
+        if (isset($params['prompt']) && trim((string) $params['prompt']) !== '') {
+            return true;
+        }
+
+        return isset($params['multi_prompt'])
+            && $this->normalizeJsonParamValue($params['multi_prompt']) !== null;
+    }
+
+    private function normalizeParamValue(mixed $value, array $config): mixed
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $allowed = array_map(fn($o) => $o['value'], $config['options'] ?? []);
+        if ($allowed && !in_array($value, $allowed, false)) {
+            return null;
+        }
+
+        return $this->castParamValue($value, $config['type'] ?? 'string');
+    }
+
+    private function isProductOnlyParam(?string $key): bool
+    {
+        return in_array($key, [
+            'voice_id',
+            'voice_mode',
+            'voice_source_id',
+        ], true);
+    }
+
+    private function castParamValue(mixed $value, string $type): mixed
+    {
+        if ($value === 'true' || $value === true) {
+            return true;
+        }
+
+        if ($value === 'false' || $value === false) {
+            return false;
+        }
+
+        return match ($type) {
+            'integer' => (int) $value,
+            'number', 'float' => (float) $value,
+            'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            'json', 'array', 'object', 'list' => $this->normalizeJsonParamValue($value),
+            default => $value,
+        };
+    }
+
+    private function normalizeJsonParamValue(mixed $value): mixed
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $decoded = json_decode($value, true);
+
+        return json_last_error() === JSON_ERROR_NONE ? $decoded : null;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function resolveMediaInputUrls(
+        array $params,
+        array $input,
+        ?WorkspaceEntity $workspace,
+        ?UserEntity $user,
+        ?string $sourceVideoUrl = null,
+        ?string $sourceVideoTarget = null,
+        ?string $sourceAudioUrl = null,
+        ?string $sourceAudioTarget = null
+    ): array {
+        $key = $input['key'] ?? $input['field'] ?? null;
+        if (!$key) {
+            return [];
+        }
+
+        $limit = $input['limit'] ?? 1;
+        $fileKey = 'media_' . $key;
+        $urls = [];
+        $sourceVideoTarget = trim((string) ($sourceVideoTarget ?? '')) ?: 'media:video';
+        $sourceAudioTarget = trim((string) ($sourceAudioTarget ?? '')) ?: 'media:audio';
+
+        if (
+            $sourceVideoUrl
+            && in_array($sourceVideoTarget, [$key, 'media:' . $key], true)
+        ) {
+            $urls[] = $sourceVideoUrl;
+        }
+
+        if (
+            $sourceAudioUrl
+            && in_array($sourceAudioTarget, [$key, 'media:' . $key], true)
+        ) {
+            $urls[] = $sourceAudioUrl;
+        }
+
+        if (isset($params[$fileKey])) {
+            $urls = array_merge(
+                $urls,
+                $this->uploadFiles(
+                    $params[$fileKey],
+                    max(0, $limit - count($urls)),
+                    $input['mime'] ?? [],
+                )
+            );
+        }
+
+        if (isset($params[$key])) {
+            $urls = array_merge($urls, $this->normalizeUrlList($params[$key]));
+        }
+
+        return array_slice(array_values(array_unique($urls)), 0, $limit);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function uploadFiles(
+        mixed $files,
+        int $limit,
+        array $allowedContentTypes = [],
+    ): array {
+        if ($limit <= 0) {
+            return [];
+        }
+
+        if (!is_array($files)) {
+            $files = [$files];
+        }
+
+        $urls = [];
+
+        foreach ($files as $file) {
+            if (!$file instanceof UploadedFileInterface) {
+                continue;
+            }
+
+            $contentType = $this->normalizeUploadedContentType(
+                $file->getClientMediaType(),
+            );
+            $allowed = array_map(
+                fn(mixed $type): string => $this->normalizeUploadedContentType(
+                    is_string($type) ? $type : null,
+                ),
+                $allowedContentTypes,
+            );
+            if ($allowed !== [] && !in_array($contentType, $allowed, true)) {
+                throw new DomainException('Uploaded provider media type is not allowed.');
+            }
+
+            if (str_starts_with($contentType, 'image/')) {
+                $validated = ProviderImageUpload::fromUploadedFile($file);
+                $contents = $validated->contents;
+                $contentType = $validated->contentType;
+                $filename = $validated->filename;
+            } else {
+                [, $maxBytes] = $this->uploadedMediaPolicy($contentType);
+                $contents = ProviderUploadReader::read($file, $maxBytes);
+                $media = str_starts_with($contentType, 'audio/')
+                    ? ProviderMediaInspector::inspectAudio($contents, $contentType)
+                    : ProviderMediaInspector::inspectVideo($contents, $contentType);
+                $contentType = $media->contentType;
+                $extension = $media->extension;
+
+                $clientExtension = strtolower(pathinfo(
+                    str_replace('\\', '/', (string) $file->getClientFilename()),
+                    PATHINFO_EXTENSION,
+                ));
+                if ($clientExtension !== '' && $clientExtension !== $extension) {
+                    throw new DomainException('Uploaded provider media extension is invalid.');
+                }
+
+                $filename = 'provider-media.' . $extension;
+            }
+
+            // Fal's bounded storage endpoint avoids publishing arbitrary
+            // client uploads from Avatawork's own webroot.
+            $urls[] = $this->client->uploadFileToCdn(
+                $contents,
+                $filename,
+                $contentType,
+            );
+
+            if (count($urls) >= $limit) {
+                break;
+            }
+        }
+
+        return $urls;
+    }
+
+    private function normalizeUploadedContentType(?string $contentType): string
+    {
+        $contentType = strtolower(trim(strtok((string) $contentType, ';') ?: ''));
+
+        return match ($contentType) {
+            'audio/mp3' => 'audio/mpeg',
+            'audio/x-m4a' => 'audio/mp4',
+            'audio/x-wav' => 'audio/wav',
+            'image/jpg' => 'image/jpeg',
+            'image/x-png' => 'image/png',
+            default => $contentType,
+        };
+    }
+
+    /** @return array{string,int} Safe extension and maximum byte size. */
+    private function uploadedMediaPolicy(string $contentType): array
+    {
+        return match ($contentType) {
+            'audio/aac' => ['aac', 50 * 1024 * 1024],
+            'audio/flac' => ['flac', 50 * 1024 * 1024],
+            'audio/mpeg' => ['mp3', 50 * 1024 * 1024],
+            'audio/mp4' => ['m4a', 50 * 1024 * 1024],
+            'audio/ogg' => ['ogg', 50 * 1024 * 1024],
+            'audio/wav' => ['wav', 50 * 1024 * 1024],
+            'audio/webm' => ['webm', 50 * 1024 * 1024],
+            'video/mp4' => ['mp4', 128 * 1024 * 1024],
+            'video/quicktime' => ['mov', 128 * 1024 * 1024],
+            'video/webm' => ['webm', 128 * 1024 * 1024],
+            'video/x-m4v' => ['m4v', 128 * 1024 * 1024],
+            default => throw new DomainException(
+                'Uploaded provider media type is not supported.'
+            ),
+        };
+    }
+
+    private function hasSourceVideoParams(array $params): bool
+    {
+        foreach (['source_video_id', 'source_video_url', 'source_video_object_key'] as $key) {
+            if (trim((string) ($params[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasSourceAudioParams(array $params): bool
+    {
+        foreach (['source_audio_id', 'source_audio_url', 'source_audio_object_key'] as $key) {
+            if (trim((string) ($params[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function resolveSourceVideoUrl(array $params): ?string
+    {
+        $objectKey = trim((string) ($params['source_video_object_key'] ?? ''));
+        if ($objectKey !== '') {
+            $contents = ProviderStorageReader::read(
+                $this->cdn,
+                $objectKey,
+                128 * 1024 * 1024,
+            );
+            if ($contents !== '') {
+                $media = ProviderMediaInspector::inspectVideo(
+                    $contents,
+                    trim((string) ($params['source_video_content_type'] ?? 'video/mp4'))
+                        ?: 'video/mp4',
+                );
+                return $this->client->uploadFileToCdn(
+                    $contents,
+                    'provider-source-video.' . $media->extension,
+                    $media->contentType,
+                );
+            }
+        }
+
+        return $this->normalizeUrlList($params['source_video_url'] ?? null)[0] ?? null;
+    }
+
+    private function resolveSourceAudioUrl(array $params): ?string
+    {
+        $objectKey = trim((string) ($params['source_audio_object_key'] ?? ''));
+        if ($objectKey !== '') {
+            $contents = ProviderStorageReader::read(
+                $this->cdn,
+                $objectKey,
+                50 * 1024 * 1024,
+            );
+            if ($contents !== '') {
+                $media = ProviderMediaInspector::inspectAudio(
+                    $contents,
+                    trim((string) ($params['source_audio_content_type'] ?? 'audio/mpeg'))
+                        ?: 'audio/mpeg',
+                );
+                return $this->client->uploadFileToCdn(
+                    $contents,
+                    'provider-source-audio.' . $media->extension,
+                    $media->contentType,
+                );
+            }
+        }
+
+        return $this->normalizeUrlList($params['source_audio_url'] ?? null)[0] ?? null;
+    }
+
+    private function stripSourceVideoParams(array &$params): void
+    {
+        foreach (array_keys($params) as $key) {
+            $key = (string) $key;
+            if (
+                str_starts_with($key, 'source_video_')
+                || str_starts_with($key, 'source_audio_')
+                || str_starts_with($key, 'media_')
+                || in_array($key, [
+                    'frame_library_item_ids',
+                    'frame_library_item_ids[]',
+                    'frame_response_urls',
+                    'frame_response_urls[]',
+                    'frame_urls',
+                    'frame_urls[]',
+                    'frames',
+                    'voice_id',
+                    'voice_source_id',
+                ], true)
+            ) {
+                unset($params[$key]);
+            }
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function normalizeUrlList(mixed $value): array
+    {
+        if (!is_array($value)) {
+            $value = $value ? [$value] : [];
+        }
+
+        return array_values(array_filter(array_map(function ($url) {
+            $url = trim((string) $url);
+
+            if (str_starts_with($url, 'data:')) {
+                return $url;
+            }
+
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+            return in_array($scheme, ['http', 'https'], true)
+                && filter_var($url, FILTER_VALIDATE_URL) !== false
+                && $this->isProviderAccessibleUrl($url)
+                    ? $url
+                    : null;
+        }, $value)));
+    }
+
+    private function isProviderAccessibleUrl(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($host === '') {
+            return false;
+        }
+
+        if (in_array($host, ['localhost', '127.0.0.1', '::1', 'lvh.me'], true)) {
+            return false;
+        }
+
+        return !str_ends_with($host, '.localhost')
+            && !str_ends_with($host, '.lvh.me');
+    }
+
+    private function assignMediaUrls(array &$body, array $urls, array $config): void
+    {
+        if (!$urls) {
+            return;
+        }
+
+        $field = $config['field'] ?? null;
+        $limit = $config['limit'] ?? 1;
+        $structure = $config['structure'] ?? 'urls';
+
+        if (!$field) {
+            $field = $limit > 1 ? 'image_urls' : 'image_url';
+        }
+
+        if ($structure === 'objects') {
+            $urlKey = $config['url_key'] ?? 'image_url';
+            $defaults = $config['defaults'] ?? [];
+
+            $body[$field] = array_map(
+                fn(string $url) => array_merge([$urlKey => $url], $defaults),
+                $urls
+            );
+            return;
+        }
+
+        if (($config['multiple'] ?? false) || $limit > 1) {
+            $body[$field] = $urls;
+            return;
+        }
+
+        $body[$field] = $urls[0];
+    }
+
+    /**
+     * @return string[]
+     */
+    private function normalizeFrameUrls(mixed $value): array
+    {
+        if (!is_array($value)) {
+            $value = $value ? [$value] : [];
+        }
+
+        return array_values(array_filter(array_map(function ($url) {
+            $url = trim((string) $url);
+            return $this->isSupportedImageInput($url) ? $url : null;
+        }, $value)));
+    }
+
+    private function isSupportedImageInput(string $value): bool
+    {
+        if (str_starts_with($value, 'data:image/')) {
+            return preg_match('/^data:image\/[a-z0-9.+-]+;base64,/i', $value) === 1;
+        }
+
+        $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true)
+            && filter_var($value, FILTER_VALIDATE_URL) !== false;
+    }
+
+    private function assignFrameUrl(
+        array &$body,
+        string $url,
+        int $count,
+        string $frameType,
+        int $index,
+        array $config = []
+    ): void {
+        if ($count == 1 && $frameType !== 'reference') {
+            $body[$config['field'] ?? 'image_url'] = $url;
+            return;
+        }
+
+        if ($count == 2 && $frameType !== 'reference') {
+            if (isset($config['first_field']) || isset($config['last_field'])) {
+                if ($index == 0) {
+                    $body[$config['first_field'] ?? 'image_url'] = $url;
+                    return;
+                }
+
+                if ($index == 1) {
+                    $body[$config['last_field'] ?? 'end_image_url'] = $url;
+                    return;
+                }
+            }
+
+            if ($index == 0) {
+                $body['first_frame_url'] = $url;
+                $body['image_url'] = $url;
+                return;
+            }
+
+            if ($index == 1) {
+                $body['last_frame_url'] = $url;
+                $body['tail_image_url'] = $url;
+                $body['end_image_url'] = $url;
+                return;
+            }
+        }
+
+        $field = $config['reference_field'] ?? 'image_urls';
+
+        if (!isset($body[$field])) {
+            $body[$field] = [];
+        }
+
+        $body[$field][] = $url;
+    }
+}

@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientPresentation\Application\Services;
+
+use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Dataset\Domain\Entities\FileUnitEntity;
+use Dataset\Domain\Entities\LinkUnitEntity;
+use Dataset\Domain\Exceptions\DataUnitNotFoundException;
+use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
+use Presentation\Resources\Api\FileResource;
+use Shared\Domain\ValueObjects\SortDirection;
+use User\Domain\Entities\UserEntity;
+use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
+use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
+use WorkFolder\Application\Services\WorkFolderLinkResolver;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Entities\WorkFolderItemEntity;
+use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
+use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
+use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
+use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
+
+final class ClientPresentationAssetProvider
+{
+    private ClientPresentationAssetFormatter $formatter;
+
+    public function __construct(
+        private WorkFolderItemRepositoryInterface $items,
+        private WorkFolderLinkRepositoryInterface $links,
+        private WorkFolderTaskRepositoryInterface $tasks,
+        private WorkFolderContactRepositoryInterface $contacts,
+        private LibraryItemRepositoryInterface $libraryItems,
+        private WorkFolderLinkResolver $resolver,
+        private ?DataUnitRepositoryInterface $dataUnits = null,
+        private ?VisualStudioProjectRepositoryInterface $visualStudioProjects = null,
+        private ?WorkFolderRepositoryInterface $folders = null,
+    ) {
+        $this->formatter = new ClientPresentationAssetFormatter();
+    }
+
+    /**
+     * @return array<int,array<string,mixed>>
+     */
+    public function assetsForFolder(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
+    {
+        $assets = [];
+
+        $context = trim((string) $folder->getSummary());
+        if ($context !== '') {
+            $assets[] = $this->folderContextAsset($folder, $context);
+        }
+
+        foreach ($this->items->filterByFolder($folder) as $item) {
+            if ($item instanceof WorkFolderItemEntity) {
+                $assets[] = $this->folderItemAsset($item);
+            }
+        }
+
+        foreach ($this->tasks->filterByFolder($folder) as $task) {
+            if ($task instanceof WorkFolderTaskEntity) {
+                $assets[] = $this->formatter->taskAsset($task, $viewer);
+            }
+        }
+
+        foreach ($this->links->filterByFolder($folder) as $link) {
+            if (!$link instanceof WorkFolderLinkEntity) {
+                continue;
+            }
+
+            $asset = $this->linkAsset($link, $viewer);
+            if ($asset !== null) {
+                $assets[] = $asset;
+            }
+        }
+
+        if ($this->folders !== null) {
+            foreach ($this->folders->filterByParent($folder)->sortByName(SortDirection::ASC) as $child) {
+                if ($child instanceof WorkFolderEntity) {
+                    $assets[] = $this->childFolderAsset($child);
+                }
+            }
+        }
+
+        if ($viewer !== null && $this->visualStudioProjects !== null) {
+            $projects = $this->visualStudioProjects
+                ->filterByWorkspace($folder->getWorkspace())
+                ->filterByUser($viewer)
+                ->filterByStatus(VisualStudioProjectEntity::STATUS_ACTIVE)
+                ->sortByUpdated(SortDirection::DESC);
+
+            foreach ($projects as $project) {
+                if (!$project instanceof VisualStudioProjectEntity) {
+                    continue;
+                }
+
+                $metadata = $project->getMetadata() ?? [];
+                if (
+                    ($metadata['document_type'] ?? null) !== 'visual_studio_template'
+                    && (string) ($metadata['work_folder_id'] ?? '') === (string) $folder->getId()
+                ) {
+                    $assets[] = $this->visualStudioAsset($project);
+                }
+            }
+        }
+
+        $contactFolder = $folder->getParent() ?: $folder;
+        foreach ($this->contacts->filterByFolder($contactFolder) as $contact) {
+            $email = trim((string) $contact->getEmail());
+            $assets[] = [
+                'id' => 'contact:' . (string) $contact->getId(),
+                'type' => 'contact',
+                'title' => $contact->getName(),
+                'description' => trim(implode(' · ', array_filter([
+                    $contact->getRole(),
+                    $email,
+                ]))),
+                'thumbnail_url' => null,
+                'preview_url' => null,
+                'source' => 'client_contact',
+                'presentation_mode' => 'attachment',
+                'metadata' => [
+                    'contact_id' => (string) $contact->getId(),
+                    'email' => $email,
+                    'role' => $contact->getRole(),
+                    'is_primary' => $contact->isPrimary(),
+                ],
+            ];
+        }
+
+        return array_values($assets);
+    }
+
+    public function assetById(
+        WorkFolderEntity $folder,
+        string $id,
+        ?UserEntity $viewer = null,
+    ): ?array {
+        foreach ($this->assetsForFolder($folder, $viewer) as $asset) {
+            if (($asset['id'] ?? null) === $id) {
+                return $asset;
+            }
+        }
+
+        return null;
+    }
+
+    private function folderContextAsset(WorkFolderEntity $folder, string $context): array
+    {
+        return [
+            'id' => 'folder:' . (string) $folder->getId() . ':context',
+            'type' => 'folder_context',
+            'title' => 'Contexte du dossier',
+            'description' => $context,
+            'thumbnail_url' => null,
+            'preview_url' => '/app/work-folders/' . (string) $folder->getId(),
+            'source' => 'work_folder',
+            'presentation_mode' => 'native_text',
+            'metadata' => [
+                'folder_id' => (string) $folder->getId(),
+                'folder_type' => $folder->getType()->value,
+                'text' => $context,
+            ],
+        ];
+    }
+
+    private function folderItemAsset(WorkFolderItemEntity $item): array
+    {
+        $text = trim((string) $item->getBody());
+
+        return [
+            'id' => 'item:' . (string) $item->getId(),
+            'type' => $item->getType()->value,
+            'title' => $item->getTitle(),
+            'description' => $text,
+            'thumbnail_url' => null,
+            'preview_url' => null,
+            'source' => 'work_folder_item',
+            'presentation_mode' => 'native_text',
+            'metadata' => [
+                'item_id' => (string) $item->getId(),
+                'is_done' => $item->isDone(),
+                'due_at' => $item->getDueAt()?->format(DATE_ATOM),
+                'text' => $text,
+            ],
+        ];
+    }
+
+    private function linkAsset(WorkFolderLinkEntity $link, ?UserEntity $viewer): ?array
+    {
+        $resolved = $this->resolver->resolve($link, $viewer);
+        if (!$resolved['is_available']) {
+            return null;
+        }
+
+        if (
+            in_array(
+                $link->getType(),
+                [
+                    WorkFolderLinkType::LIBRARY_ITEM,
+                    WorkFolderLinkType::CONVERSATION,
+                ],
+                true
+            )
+        ) {
+            try {
+                $item = $this->libraryItems->ofId($link->getResourceId());
+            } catch (LibraryItemNotFoundException) {
+                return null;
+            }
+
+            $asset = $this->baseLinkAsset($link, $resolved);
+            return $this->formatter->libraryItemAsset($asset, $item);
+        }
+
+        if (
+            in_array($link->getType(), [WorkFolderLinkType::SOURCE, WorkFolderLinkType::FILE], true)
+            && $this->dataUnits !== null
+        ) {
+            try {
+                $unit = $this->dataUnits->ofId($link->getResourceId());
+            } catch (DataUnitNotFoundException) {
+                return null;
+            }
+
+            $asset = $this->baseLinkAsset($link, $resolved);
+            if ($unit instanceof FileUnitEntity) {
+                $file = $unit->getFile();
+                $resource = (new FileResource(
+                    $file,
+                    '/api/sources/' . (string) $unit->getId() . '/content',
+                ))->jsonSerialize();
+                $asset['type'] = 'file';
+                $asset['file_id'] = (string) $file->getId();
+                $asset['preview_url'] = $resource['url'] ?? $asset['preview_url'];
+                $asset['metadata']['file_id'] = (string) $file->getId();
+                $asset['metadata']['extension'] = $resource['extension'] ?? null;
+                $asset['metadata']['size'] = $resource['size'] ?? null;
+            } elseif ($unit instanceof LinkUnitEntity) {
+                $asset['type'] = 'link';
+                $asset['preview_url'] = $unit->getUrl()->value;
+                $asset['metadata']['url'] = $unit->getUrl()->value;
+            }
+
+            return $asset;
+        }
+
+        return $this->baseLinkAsset($link, $resolved);
+    }
+
+    private function baseLinkAsset(WorkFolderLinkEntity $link, array $resolved): array
+    {
+        return [
+            'id' => 'link:' . (string) $link->getId(),
+            'type' => (string) ($resolved['object'] ?? $link->getType()->value),
+            'title' => $link->getTitle() ?: (string) ($resolved['title'] ?? $link->getType()->value),
+            'description' => (string) ($resolved['description'] ?? ''),
+            'thumbnail_url' => null,
+            'preview_url' => $resolved['href'] ?? null,
+            'source' => 'work_folder_link',
+            'presentation_mode' => 'attachment',
+            'metadata' => [
+                'link_id' => (string) $link->getId(),
+                'task_id' => $link->getTask() ? (string) $link->getTask()->getId() : null,
+                'resource_id' => (string) $link->getResourceId(),
+                'resolved_object' => $resolved['object'] ?? null,
+            ],
+        ];
+    }
+
+    private function childFolderAsset(WorkFolderEntity $folder): array
+    {
+        return [
+            'id' => 'folder:' . (string) $folder->getId(),
+            'type' => 'work_folder',
+            'title' => $folder->getName(),
+            'description' => trim((string) $folder->getSummary()),
+            'thumbnail_url' => null,
+            'preview_url' => '/app/work-folders/' . (string) $folder->getId(),
+            'source' => 'child_work_folder',
+            'presentation_mode' => 'attachment',
+            'metadata' => [
+                'folder_id' => (string) $folder->getId(),
+                'folder_type' => $folder->getType()->value,
+                'status' => $folder->getStatus()->value,
+            ],
+        ];
+    }
+
+    private function visualStudioAsset(VisualStudioProjectEntity $project): array
+    {
+        $flow = $project->getFlow();
+        $nodes = is_array($flow['nodes'] ?? null) ? count($flow['nodes']) : 0;
+        $edges = is_array($flow['edges'] ?? null) ? count($flow['edges']) : 0;
+
+        return [
+            'id' => 'visual-studio:' . (string) $project->getId(),
+            'type' => 'visual_studio',
+            'title' => $project->getTitle(),
+            'description' => sprintf('%d nœuds · %d liens', $nodes, $edges),
+            'thumbnail_url' => null,
+            'preview_url' => '/app/visual-studio?project=' . rawurlencode((string) $project->getId()),
+            'source' => 'visual_studio_project',
+            'presentation_mode' => 'attachment',
+            'metadata' => [
+                'project_id' => (string) $project->getId(),
+                'nodes_count' => $nodes,
+                'edges_count' => $edges,
+            ],
+        ];
+    }
+}

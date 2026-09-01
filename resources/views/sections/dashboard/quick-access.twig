@@ -1,0 +1,128 @@
+<div>
+	<div id="quick-access" class="relative group" data-collapsed x-init="$el.removeAttribute('data-collapsed')" x-data="quickAccess">
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-col items-center">
+				<div class="text-content-dimmed transition-all flex items-center gap-2 duration-1000 delay-250 group-[[data-collapsed]]:opacity-0 group-[[data-collapsed]]:invisible group-[[data-collapsed]]:translate-y-3">
+					<span>👋</span>
+					{{ p__('greeting', 'Hello, %s!', user.first_name) }}
+				</div>
+
+				<h1 class="text-2xl font-bold transition-all duration-500 group-[[data-collapsed]]:opacity-0 group-[[data-collapsed]]:invisible group-[[data-collapsed]]:translate-y-1">
+					{{ p__('greeting', 'How can I assist you?') }}
+				</h1>
+			</div>
+
+			<div class="flex flex-col gap-4">
+				<form action="app/chat" method="GET" class="relative" x-ref="form">
+					<div class="relative p-0.5 rounded-3xl bg-line-dimmed focus-within:bg-gradient-from focus-within:bg-linear-to-br focus-within:from-gradient-from focus-within:to-gradient-to">
+						<div class="flex gap-2 items-end p-2 rounded-[1.375rem] bg-main pl-4 group">
+							<div class="overflow-y-auto pt-2 mb-2 max-h-36 autogrow-textarea text-content grow" :data-replicated-value="prompt">
+								<textarea placeholder="{{ __('Ask anything...') }}" name="q" autocomplete="off" rows="1" required x-model="prompt" x-ref="input" class="block p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" @keydown.enter="enter"></textarea>
+							</div>
+
+							{% set kybdcls = 'h-10 block text-content-dimmed items-center justify-center gap-1 px-4 text-sm transition-all rounded-lg pointer-events-none font-primary ms-auto' %}
+
+							<template x-if="prompt.length == 0">
+								<kbd class="{{ kybdcls }} font-medium group-focus-within:hidden hidden md:flex" dir="ltr">
+									<span class="-mr-0.5">⌘</span>K
+								</kbd>
+							</template>
+
+							<template x-if="prompt.length == 0">
+								<kbd class="{{ kybdcls }} font-medium hidden md:group-focus-within:flex">
+									{{ p__('keyboard', 'ESC') }}
+								</kbd>
+							</template>
+
+							<template x-if="prompt.length > 0">
+								<button type="submit" class="button button-accent rounded-[0.875rem] p-0 w-10 h-10" :disabled="processing" :processing="processing">
+									{% include "/snippets/spinner.twig" %}
+
+									<template x-if="!processing">
+										<i class="ti ti-arrow-right"></i>
+									</template>
+								</button>
+							</template>
+						</div>
+					</div>
+				</form>
+
+				<div class="grid gap-3">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="text-center sm:text-start">
+							<h2 class="text-base font-bold">{{ p__('heading', 'Dossiers de travail') }}</h2>
+							<p class="text-sm text-content-dimmed">
+								{{ __('Retrouvez vos clients et projets récents, ou créez un nouveau dossier pour démarrer.') }}
+							</p>
+						</div>
+
+						<div class="flex justify-center gap-2">
+							<a href="/app/work-folders?create=1" class="button button-sm p-0 h-10 w-10 justify-center" aria-label="{{ p__('button', 'Nouveau dossier') }}" x-tooltip.raw="{{ p__('button', 'Nouveau dossier') }}">
+								<i class="ti ti-plus"></i>
+							</a>
+
+							<a href="/app/work-folders" class="button button-sm button-outline p-0 h-10 w-10 justify-center" aria-label="{{ p__('button', 'Voir tous') }}" x-tooltip.raw="{{ p__('button', 'Voir tous') }}">
+								<i class="ti ti-folders"></i>
+							</a>
+						</div>
+					</div>
+
+					<template x-if="recentFoldersLoading">
+						<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+							{% for i in range(1,6) %}
+								<div class="box flex gap-3 items-start min-h-24">
+									<div class="loading size-10 rounded-lg"></div>
+									<div class="grid gap-2 grow">
+										<div class="loading h-5 w-32"></div>
+										<div class="loading h-4 w-24"></div>
+									</div>
+								</div>
+							{% endfor %}
+						</div>
+					</template>
+
+					<template x-if="!recentFoldersLoading && !recentFoldersError && recentFolders.length > 0">
+						<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+							<template x-for="folder in recentFolders" :key="folder.id">
+								<a :href="folder.href" class="box flex gap-3 items-start min-h-24 hover:border-line">
+									<span class="size-10 shrink-0 rounded-lg bg-intermediate text-intermediate-content flex items-center justify-center">
+										<i :class="folderIcon(folder)"></i>
+									</span>
+
+									<span class="grid gap-1 min-w-0">
+										<span class="font-bold line-clamp-1" x-text="folder.name"></span>
+										<span class="flex flex-wrap gap-1">
+											<span class="badge" x-text="folder.type_label || folder.type"></span>
+											<span class="badge" x-text="folder.status_label || folder.status"></span>
+										</span>
+										<span class="text-xs text-content-dimmed line-clamp-1" x-text="folder.summary || '{{ __('Aucun contexte enregistré')|e('js') }}'"></span>
+									</span>
+								</a>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="!recentFoldersLoading && !recentFoldersError && recentFolders.length === 0">
+						<div class="box flex flex-col items-center justify-center gap-3 text-center min-h-32">
+							<div class="size-10 rounded-lg bg-intermediate text-intermediate-content flex items-center justify-center">
+								<i class="ti ti-folders"></i>
+							</div>
+							<div>
+								<p class="font-bold">{{ __('Aucun dossier pour le moment') }}</p>
+								<p class="text-sm text-content-dimmed">{{ __('Créez votre premier dossier client ou projet pour centraliser le contexte de travail.') }}</p>
+							</div>
+						</div>
+					</template>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="scroll pt-1" x-ref="explore">
+		<button type="button" class="text-xs text-content-dimmed hover:text-content inline-flex items-center gap-1" @click="$refs.explore.scrollIntoView({ behavior: 'smooth' });">
+			<i class="ti ti-arrow-down"></i>
+
+			{{ p__('button', 'Scroll to explore') }}
+		</button>
+	</div>
+</div>

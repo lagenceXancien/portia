@@ -1,0 +1,38 @@
+{% extends "/layouts/minimal.twig" %}
+
+{% block title "Archives - " ~ publication_site.title %}
+
+{% block template %}
+<div class="flex flex-col gap-8 py-6">
+  <div>
+    <a href="/blog" class="text-sm text-content-dimmed hover:text-content">Retour au blog</a>
+    <h1 class="mt-3 text-3xl font-semibold">Archives</h1>
+    <p class="mt-2 text-content-dimmed">Retrouve tous les posts publies par ordre chronologique.</p>
+  </div>
+
+  <div class="flex flex-col gap-3">
+    {% for post in posts %}
+      <article class="rounded-3xl border border-line bg-main p-5">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-content-dimmed">
+          <span class="badge">{{ post.postType.value }}</span>
+          {% if post.publishedAt %}
+            <span>{{ post.publishedAt|date('d/m/Y H:i') }}</span>
+          {% endif %}
+        </div>
+
+        <h2 class="mt-3 text-xl font-semibold">
+          <a href="/blog/{{ post.slug }}" class="hover:no-underline">{{ post.title }}</a>
+        </h2>
+
+        {% if post.excerpt %}
+          <p class="mt-2 text-content-dimmed">{{ post.excerpt }}</p>
+        {% endif %}
+      </article>
+    {% else %}
+      <div class="rounded-3xl border border-line bg-main p-6 text-content-dimmed">
+        Aucune archive disponible pour le moment.
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

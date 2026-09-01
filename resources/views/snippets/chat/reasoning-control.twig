@@ -1,0 +1,55 @@
+<template x-if="adapter && adapter.model.capabilities?.reasoning">
+	<span class="flex items-center" data-testid="chat-reasoning-control">
+		<template x-if="adapter.model.capabilities.reasoning === true || adapter.model.capabilities.reasoning.mode === 'intrinsic'">
+			<i class="cursor-auto ti ti-brain text-content" data-testid="chat-reasoning-intrinsic" x-tooltip.raw="{{ __('Ce modèle raisonne toujours avant de répondre') }}"></i>
+		</template>
+
+		<template x-if="adapter.model.capabilities.reasoning?.mode === 'optional'">
+			<button type="button" class="flex items-center gap-1 hover:text-content" data-testid="chat-reasoning-toggle" :class="reasoning ? 'text-content' : 'text-content-dimmed'" x-tooltip="reasoning ? '{{ __('Désactiver le raisonnement') }}' : '{{ __('Activer le raisonnement') }}'" @click="reasoning = !reasoning">
+				<i class="ti ti-brain"></i>
+			</button>
+		</template>
+
+		<template x-if="['adaptive', 'extended'].includes(adapter.model.capabilities.reasoning?.mode)">
+			<div class="relative" x-data="{ effortOpen: false }" @click.outside="effortOpen = false" @keydown.escape.stop="effortOpen = false; $refs.effortButton.focus()">
+				<div class="reasoning-effort-menu menu menu-tr peer whitespace-normal" :data-open="effortOpen ? '' : null" data-testid="chat-reasoning-menu">
+					<div class="flex items-center justify-between gap-3">
+						<p class="font-semibold">
+							{{ __('Effort') }}
+							<span class="capitalize" x-text="formatEffortLabel(reasoning || 'none')"></span>
+						</p>
+
+						<button type="button" class="reasoning-effort-help" x-tooltip.raw="{{ __('Un effort plus élevé produit des réponses plus approfondies, mais prend davantage de temps et consomme plus rapidement vos limites.') }}">
+							<i class="ti ti-question-mark"></i>
+							<span class="sr-only">{{ __('À propos du budget de raisonnement') }}</span>
+						</button>
+					</div>
+
+					<div class="flex justify-between gap-4 text-xs font-medium text-content-dimmed">
+						<span>{{ __('Plus rapide') }}</span>
+						<span>{{ __('Plus intelligent') }}</span>
+					</div>
+
+					<div class="reasoning-effort-scale" :style="`--reasoning-progress: ${reasoningEffortProgress()}%`">
+						<div class="reasoning-effort-rail"></div>
+
+						<div class="reasoning-effort-stops">
+							<template x-for="value in reasoningEffortValues()" :key="value || 'none'">
+								<button type="button" tabindex="-1" class="reasoning-effort-stop" :class="reasoning === value ? 'is-active' : ''" :data-testid="`chat-reasoning-option-${value || 'none'}`" :aria-label="formatEffortLabel(value || 'none')" @click="reasoning = value"></button>
+							</template>
+						</div>
+
+						<div class="reasoning-effort-thumb" aria-hidden="true"></div>
+
+						<input type="range" class="reasoning-effort-input" min="0" :max="Math.max(reasoningEffortValues().length - 1, 0)" step="1" :value="reasoningEffortIndex()" :aria-valuetext="formatEffortLabel(reasoning || 'none')" aria-label="{{ __('Budget de raisonnement') }}" data-testid="chat-reasoning-range" @input="setReasoningEffortIndex($event.target.value)">
+					</div>
+				</div>
+
+				<button type="button" class="flex items-center gap-1 peer-data-open:text-content hover:text-content" data-testid="chat-reasoning-selector" :class="reasoning ? 'text-content' : 'text-content-dimmed'" :aria-expanded="effortOpen.toString()" aria-haspopup="true" @click="effortOpen = !effortOpen" x-ref="effortButton" x-tooltip="reasoning !== false ? '{{ __('Effort de raisonnement') }}' : '{{ __('Raisonnement désactivé') }}'">
+					<i class="ti ti-brain"></i>
+					<span class="reasoning-effort-trigger-label capitalize" x-text="formatEffortLabel(reasoning || 'none')"></span>
+				</button>
+			</div>
+		</template>
+	</span>
+</template>
