@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ai\Infrastructure\Services\Tools;
+
+use Ai\Domain\Entities\ConversationEntity;
+use Billing\Domain\ValueObjects\CreditCount;
+use Override;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Application\Services\WorkFolderContextPackBuilder;
+use WorkFolder\Application\Services\WorkFolderContextRetrievalService;
+use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+class WorkFolderContext extends AbstractTool implements ToolInterface
+{
+    public const LOOKUP_KEY = 'work_folder_context';
+
+    public function __construct(
+        private WorkFolderRepositoryInterface $folders,
+        private WorkFolderContextPackBuilder $packBuilder,
+        private WorkFolderContextRetrievalService $retrieval
+    ) {
+    }
+
+    #[Override]
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function getDescription(): string
+    {
+        return 'Retrieves the selected Avatawork work folder context, including project memory, direct project linked objects, task-attached objects, project tasks, and parent client context when available.';
+    }
+
+    #[Override]
+    public function getDefinitions(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'query' => [
+                    'type' => 'string',
+                    'description' => 'The user question or information need to retrieve work folder context for.',
+                ],
+                'top_n' => [
+                    'type' => 'integer',
+                    'description' => 'Maximum number of relevant context blocks to return.',
+                    'minimum' => 1,
+                    'maximum' => 16,
+                ],
+                'budget_tokens' => [
+                    'type' => 'integer',
+                    'description' => 'Maximum approximate token budget for retrieved work folder context.',
+                    'minimum' => 500,
+                    'maximum' => 7000,
+                ],
+            ],
+        ];
+    }
+
+    #[Override]
+    public function getSystemInstructions(): ?string
+    {
+        return 'A work folder is selected in Avatawork. Treat the selected work folder as the default working context. Use the '
+            . self::LOOKUP_KEY
+            . ' tool before answering project or client-folder-specific questions, and do not invent missing folder facts. '
+            . 'When answering about objects in a project, distinguish direct project linked objects from objects attached to tasks; total linked objects are the sum of both scopes.';
+    }
+
+    #[Override]
+    public function call(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?\Ai\Domain\Embedding\VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        $folderId = $conversation->getMeta('work_folder_id');
+
+        if (!is_string($folderId) || trim($folderId) === '') {
+            return $this->response(['error' => 'No work folder is linked to this conversation.']);
+        }
+
+        try {
+            $folder = $this->folders->ofId(new Id($folderId));
+        } catch (WorkFolderNotFoundException) {
+            return $this->response(['error' => 'The linked work folder could not be found.']);
+        }
+
+        if (!$folder->getWorkspace()->getId()->equals($workspace->getId())) {
+            return $this->response(['error' => 'The linked work folder is not available in this workspace.']);
+        }
+
+        $topN = max(1, min(16, (int) ($params['top_n'] ?? 8)));
+        $budgetTokens = max(500, min(7000, (int) ($params['budget_tokens'] ?? 5000)));
+        $query = trim((string) ($params['query'] ?? ''));
+        $retrieval = $this->retrieval->retrieve($folder, $query, $budgetTokens);
+        $relevant = array_slice($retrieval->blocks, 0, $topN);
+
+        return $this->response([
+            'work_folder_id' => (string) $folder->getId(),
+            'work_folder_name' => $folder->getName(),
+            'work_folder_type' => $folder->getType()->value,
+            'context' => $this->packBuilder->compactContext($folder),
+            'relevant_context' => $relevant,
+            'retrieval' => [
+                'strategy' => 'work_folder_hybrid_index',
+                'returned_count' => count($relevant),
+                'candidate_count' => $retrieval->candidateCount,
+                'omitted_count' => $retrieval->omittedCount + max(0, $retrieval->returnedCount - count($relevant)),
+                'budget_tokens' => $retrieval->budgetTokens,
+                'index_status' => $retrieval->indexStatus,
+            ],
+        ], $retrieval->cost);
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     */
+    private function response(array $payload, ?CreditCount $cost = null): CallResponse
+    {
+        $content = json_encode(
+            $payload,
+            JSON_PRETTY_PRINT
+            | JSON_UNESCAPED_UNICODE
+            | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+
+        return new CallResponse(
+            $content === false ? '{"error":"Unable to encode work folder context."}' : $content,
+            $cost ?? new CreditCount(0)
+        );
+    }
+}

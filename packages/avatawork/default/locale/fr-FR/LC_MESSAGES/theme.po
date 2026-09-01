@@ -1,0 +1,416 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Avatawork public theme 2.1.0\n"
+"Language: fr_FR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: theme\n"
+
+msgid "A clear operating space for every production rhythm."
+msgstr "Un espace de travail clair pour chaque rythme de production."
+
+msgid "A continuous delivery path"
+msgstr "Un parcours de livraison continu"
+
+msgid "A dedicated work folder per assignment"
+msgstr "Un dossier de travail dédié à chaque mission"
+
+msgid "A walkthrough grounded in your work"
+msgstr "Une présentation guidée à partir de votre travail"
+
+msgid "A work folder for each initiative"
+msgstr "Un dossier de travail pour chaque initiative"
+
+msgid "A working draft is not automatically a team resource or a public asset. Avatawork makes the sharing scope explicit so review does not become accidental exposure."
+msgstr "Un brouillon de travail ne devient pas automatiquement une ressource d’équipe ou un contenu public. Avatawork explicite la portée du partage afin qu’une revue ne provoque pas une exposition accidentelle."
+
+msgid "Account"
+msgstr "Compte"
+
+msgid "All rights reserved."
+msgstr "Tous droits réservés."
+
+msgid "Audio · internal draft"
+msgstr "Audio · brouillon interne"
+
+msgid "Available to authorised workspace members for production and review."
+msgstr "Accessible aux membres autorisés de l’espace pour la production et la revue."
+
+msgid "Avatawork connects production capabilities to the workspace, the people involved and the decision that must be made."
+msgstr "Avatawork relie les capacités de production à l’espace de travail, aux personnes impliquées et à la décision à prendre."
+
+msgid "Avatawork gives entrepreneurs, marketing teams, studios and service providers one structured space to produce, review and deliver."
+msgstr "Avatawork offre aux entrepreneurs, équipes marketing, studios et prestataires un espace structuré unique pour produire, relire et livrer."
+
+msgid "Avatawork home"
+msgstr "Accueil Avatawork"
+
+msgid "Avatawork keeps the brief, production context, reviews and client decisions connected. Each team can shape that path around its own responsibilities."
+msgstr "Avatawork maintient le brief, le contexte de production, les revues et les décisions client reliés. Chaque équipe peut adapter ce parcours à ses responsabilités."
+
+msgid "Avatawork workflow preview"
+msgstr "Aperçu du flux de travail Avatawork"
+
+msgid "Brief"
+msgstr "Brief"
+
+msgid "Bring one real brief. Build the path around it."
+msgstr "Apportez un brief réel. Construisez le parcours autour de lui."
+
+msgid "Built around real delivery work"
+msgstr "Conçu autour du travail réellement livré"
+
+msgid "Campaign copy"
+msgstr "Textes de campagne"
+
+msgid "Capture the steps and instructions behind a repeatable result, then apply them with the right context."
+msgstr "Consignez les étapes et instructions qui produisent un résultat répétable, puis appliquez-les avec le bon contexte."
+
+msgid "Choose language"
+msgstr "Choisir la langue"
+
+msgid "Client presentation"
+msgstr "Présentation client"
+
+msgid "Client presentations focus review"
+msgstr "Les présentations client cadrent la revue"
+
+msgid "Client presentations for focused review"
+msgstr "Des présentations client pour une revue ciblée"
+
+msgid "Client review"
+msgstr "Revue client"
+
+msgid "Coach guidance linked to the context"
+msgstr "Un accompagnement Coach relié au contexte"
+
+msgid "Coach supports reflection"
+msgstr "Coach accompagne la réflexion"
+
+msgid "Comments and decisions kept with the delivery"
+msgstr "Les commentaires et décisions conservés avec la livraison"
+
+msgid "Comments"
+msgstr "Commentaires"
+
+msgid "Connect completed work to the next practical step instead of treating every generation as an endpoint."
+msgstr "Reliez le travail terminé à la prochaine étape concrète au lieu de traiter chaque génération comme une fin."
+
+msgid "Contact Avatawork support"
+msgstr "Contacter le support Avatawork"
+
+msgid "Contact"
+msgstr "Contact"
+
+msgid "Continue in Avatawork"
+msgstr "Continuer dans Avatawork"
+
+msgid "Copy approved"
+msgstr "Texte approuvé"
+
+msgid "Core capabilities"
+msgstr "Capacités principales"
+
+msgid "Create a workspace"
+msgstr "Créer un espace de travail"
+
+msgid "Create the workspace, structure the work folder and invite collaborators when the context is ready."
+msgstr "Créez l’espace, structurez le dossier de travail et invitez les collaborateurs lorsque le contexte est prêt."
+
+msgid "Current stage"
+msgstr "Étape actuelle"
+
+msgid "Deliberately published material"
+msgstr "Contenu publié volontairement"
+
+msgid "Deliver and learn"
+msgstr "Livrer et apprendre"
+
+msgid "Delivery"
+msgstr "Livraison"
+
+msgid "Entrepreneurs"
+msgstr "Entrepreneurs"
+
+msgid "Every stage keeps its source, owner and review state visible. The team can move forward without rebuilding context in another tool."
+msgstr "Chaque étape garde visibles sa source, son responsable et son état de revue. L’équipe avance sans reconstruire le contexte dans un autre outil."
+
+msgid "Explore"
+msgstr "Explorer"
+
+msgid "Footer navigation"
+msgstr "Navigation de pied de page"
+
+msgid "Four deliverables, one decision space"
+msgstr "Quatre livrables, un seul espace de décision"
+
+msgid "From brief to delivery, Avatawork brings work, AI and client reviews together in one space."
+msgstr "Du brief à la livraison, Avatawork réunit le travail, l’IA et les validations client dans un même espace."
+
+msgid "From brief to delivery, bring work, AI and client reviews together."
+msgstr "Du brief à la livraison, réunissez le travail, l’IA et les validations client."
+
+msgid "Group deliverables, comments and explicit decisions in a focused review space."
+msgstr "Regroupez les livrables, commentaires et décisions explicites dans un espace de revue ciblé."
+
+msgid "Human review remains part of every delivery."
+msgstr "La relecture humaine reste intégrée à chaque livraison."
+
+msgid "I already have an account"
+msgstr "J’ai déjà un compte"
+
+msgid "Image · version 2"
+msgstr "Image · version 2"
+
+msgid "In progress"
+msgstr "En cours"
+
+msgid "Include the type of work, the people involved and the point where the current flow slows down."
+msgstr "Indiquez le type de travail, les personnes impliquées et l’endroit où le flux actuel ralentit."
+
+msgid "Keep campaign context beside text, image, audio and video production, then centralise review before publication."
+msgstr "Gardez le contexte de campagne près des productions texte, image, audio et vidéo, puis centralisez la revue avant publication."
+
+msgid "Keep objectives, references, sources and tasks in the same working context."
+msgstr "Conservez les objectifs, références, sources et tâches dans le même contexte de travail."
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Launch brief"
+msgstr "Brief de lancement"
+
+msgid "Launch campaign"
+msgstr "Campagne de lancement"
+
+msgid "Legal"
+msgstr "Informations légales"
+
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+msgid "Make the next action visible and carry useful learning into the next assignment."
+msgstr "Rendez la prochaine action visible et transmettez les apprentissages utiles à la mission suivante."
+
+msgid "Make the next delivery easier to follow"
+msgstr "Rendez la prochaine livraison plus facile à suivre"
+
+msgid "Marketing teams"
+msgstr "Équipes marketing"
+
+msgid "Move from context to approval without losing the thread."
+msgstr "Passez du contexte à la validation sans perdre le fil."
+
+msgid "Multimodal studio"
+msgstr "Studio multimodal"
+
+msgid "One flow for four media types"
+msgstr "Un flux pour quatre types de médias"
+
+msgid "One shared flow, adapted to the work at hand."
+msgstr "Un flux partagé, adapté au travail à réaliser."
+
+msgid "Open Avatawork"
+msgstr "Ouvrir Avatawork"
+
+msgid "Organise client work without scattering the brief, files and feedback across unrelated tools."
+msgstr "Organisez le travail client sans disperser le brief, les fichiers et les retours entre des outils sans lien."
+
+msgid "Prepare the conversation"
+msgstr "Préparer l’échange"
+
+msgid "Prepare the review"
+msgstr "Préparer la revue"
+
+msgid "Privacy policy"
+msgstr "Politique de confidentialité"
+
+msgid "Private drafts separated from shared material"
+msgstr "Des brouillons privés séparés des contenus partagés"
+
+msgid "Produce the formats"
+msgstr "Produire les formats"
+
+msgid "Product contact"
+msgstr "Contact produit"
+
+msgid "Product"
+msgstr "Produit"
+
+msgid "Production"
+msgstr "Production"
+
+msgid "Progression keeps direction visible"
+msgstr "Progression garde la direction visible"
+
+msgid "Progression that makes the next step explicit"
+msgstr "Progression rend la prochaine étape explicite"
+
+msgid "Progression"
+msgstr "Progression"
+
+msgid "PromptKit makes methods reusable"
+msgstr "PromptKit rend les méthodes réutilisables"
+
+msgid "Ready"
+msgstr "Prêt"
+
+msgid "Refund policy"
+msgstr "Politique de remboursement"
+
+msgid "Reusable production methods"
+msgstr "Des méthodes de production réutilisables"
+
+msgid "Reuse the method"
+msgstr "Réutiliser la méthode"
+
+msgid "Review and decide"
+msgstr "Relire et décider"
+
+msgid "Review"
+msgstr "Revue"
+
+msgid "See the workflow"
+msgstr "Voir le flux de travail"
+
+msgid "Share selected deliverables, collect comments and record decisions without exposing the whole workspace."
+msgstr "Partagez les livrables sélectionnés, recueillez les commentaires et consignez les décisions sans exposer tout l’espace de travail."
+
+msgid "Share with intent"
+msgstr "Partager avec intention"
+
+msgid "Shared only through an explicit public flow, with the intended content selected."
+msgstr "Partagé uniquement par un flux public explicite, après sélection du contenu prévu."
+
+msgid "Sharing scopes"
+msgstr "Portées de partage"
+
+msgid "Short video"
+msgstr "Vidéo courte"
+
+msgid "Show us the brief, review path or delivery process you want to improve."
+msgstr "Montrez-nous le brief, le parcours de revue ou le processus de livraison que vous souhaitez améliorer."
+
+msgid "Sign in"
+msgstr "Se connecter"
+
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+msgid "Skip to content"
+msgstr "Aller au contenu"
+
+msgid "Sources, tasks, memories and deliverables remain attached to a concrete piece of work."
+msgstr "Les sources, tâches, mémoires et livrables restent attachés à un travail concret."
+
+msgid "Start from your workflow"
+msgstr "Partir de votre flux de travail"
+
+msgid "Start with one brief. Keep every useful decision connected."
+msgstr "Commencez par un brief. Gardez chaque décision utile reliée au travail."
+
+msgid "Structure the brief"
+msgstr "Structurer le brief"
+
+msgid "Studios and service providers"
+msgstr "Studios et prestataires"
+
+msgid "Talk about your workflow"
+msgstr "Parler de votre flux de travail"
+
+msgid "Team working material"
+msgstr "Contenu de travail de l’équipe"
+
+msgid "Terms of service"
+msgstr "Conditions d’utilisation"
+
+msgid "Text · ready to review"
+msgstr "Texte · prêt pour la revue"
+
+msgid "Text, image, audio and video tools work beside the brief instead of becoming isolated destinations."
+msgstr "Les outils texte, image, audio et vidéo travaillent près du brief au lieu de devenir des destinations isolées."
+
+msgid "Text, image, audio and video"
+msgstr "Texte, image, audio et vidéo"
+
+msgid "The Avatawork system"
+msgstr "Le système Avatawork"
+
+msgid "The collaborative AI workspace"
+msgstr "L’espace de travail IA collaboratif"
+
+msgid "The right material, with the right people, at the right stage."
+msgstr "Le bon contenu, avec les bonnes personnes, à la bonne étape."
+
+msgid "Three of four stages complete"
+msgstr "Trois étapes sur quatre terminées"
+
+msgid "Tools that share the same work context."
+msgstr "Des outils qui partagent le même contexte de travail."
+
+msgid "Turn an idea into a structured brief, reuse a PromptKit method, produce the required formats and keep the next action visible."
+msgstr "Transformez une idée en brief structuré, réutilisez une méthode PromptKit, produisez les formats nécessaires et gardez la prochaine action visible."
+
+msgid "Turn repeatable ways of working into templates the team can apply again."
+msgstr "Transformez les méthodes de travail répétables en modèles que l’équipe peut réappliquer."
+
+msgid "Unable to sign out safely. Refresh the page and try again."
+msgstr "Impossible de vous déconnecter de manière sûre. Actualisez la page et réessayez."
+
+msgid "Use cases"
+msgstr "Cas d’usage"
+
+msgid "Use dark theme"
+msgstr "Utiliser le thème sombre"
+
+msgid "Use guided questions to clarify an objective, inspect a result and choose the next action."
+msgstr "Utilisez des questions guidées pour clarifier un objectif, examiner un résultat et choisir la prochaine action."
+
+msgid "Use light theme"
+msgstr "Utiliser le thème clair"
+
+msgid "Video · awaiting review"
+msgstr "Vidéo · en attente de revue"
+
+msgid "Visible only in the private context until you choose to share it."
+msgstr "Visible uniquement dans le contexte privé jusqu’à ce que vous choisissiez de le partager."
+
+msgid "Visual direction"
+msgstr "Direction visuelle"
+
+msgid "Voice draft"
+msgstr "Brouillon voix"
+
+msgid "We will use that context to focus the conversation on work folders, PromptKit, multimodal production, Progression and client presentations."
+msgstr "Nous utiliserons ce contexte pour centrer l’échange sur les dossiers de travail, PromptKit, la production multimodale, Progression et les présentations client."
+
+msgid "When an action sends content to an external AI provider, the product identifies that boundary before the request."
+msgstr "Lorsqu’une action envoie du contenu à un fournisseur d’IA externe, le produit signale cette frontière avant la requête."
+
+msgid "Work folder context"
+msgstr "Contexte du dossier de travail"
+
+msgid "Work folder"
+msgstr "Dossier de travail"
+
+msgid "Work folders keep context usable"
+msgstr "Les dossiers de travail gardent le contexte exploitable"
+
+msgid "Work folders"
+msgstr "Dossiers de travail"
+
+msgid "Work with text, image, audio and video while retaining the shared brief."
+msgstr "Travaillez le texte, l’image, l’audio et la vidéo tout en conservant le brief partagé."
+
+msgid "Work, AI and client reviews"
+msgstr "Travail, IA et validations client"
+
+msgid "Workflow"
+msgstr "Flux de travail"
+
+msgid "Workspace review with named decisions"
+msgstr "Une revue d’espace avec des décisions nommées"
+
+msgid "Your working draft"
+msgstr "Votre brouillon de travail"

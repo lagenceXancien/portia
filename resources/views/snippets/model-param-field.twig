@@ -1,0 +1,458 @@
+{# Renders a single model parameter field with its product control. #}
+{# Expects Alpine scope: `f` (field), `params`, and modelParamBindings() methods. #}
+<div class="flex flex-col gap-2" x-data="{ meta: paramMeta(f) }">
+  <label class="flex items-center gap-2">
+    <i class="text-xl ti" :class="meta.icon"></i>
+    <span x-text="meta.label"></span>
+  </label>
+
+  <template x-if="meta.help">
+    <p class="text-xs text-content-dimmed" x-text="meta.help"></p>
+  </template>
+
+  {# Product voice control for Kling audio generation #}
+  <template x-if="meta.control === 'voice'">
+    <div class="flex flex-col gap-2" role="radiogroup" aria-label="Voice source">
+      <template x-for="option in voiceOptions(f)" :key="option.value">
+        <div class="rounded-xl border transition-colors overflow-hidden" :class="(params.voice_mode || 'auto') === option.value ? 'border-button bg-intermediate' : 'border-line bg-transparent hover:border-line-dimmed hover:bg-intermediate'">
+          <button type="button" class="w-full flex items-start gap-3 p-3 text-start" role="radio" :aria-checked="(params.voice_mode || 'auto') === option.value" @click="typeof setVoiceMode === 'function' ? setVoiceMode(option.value) : (params.voice_mode = option.value, delete params.voice_source_id)">
+            <span class="flex items-center justify-center w-10 h-10 rounded-xl shrink-0" :class="(params.voice_mode || 'auto') === option.value ? 'bg-button text-button-content' : 'bg-line-dimmed text-content-dimmed'">
+              <i class="ti text-xl" :class="voiceModeIcon(option)"></i>
+            </span>
+
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold" x-text="voiceModeLabel(option)"></span>
+              <span class="block text-xs text-content-dimmed mt-0.5" x-text="voiceModeDescription(option)"></span>
+            </span>
+
+            <span class="mt-1 flex items-center justify-center w-5 h-5 rounded-full border shrink-0" :class="(params.voice_mode || 'auto') === option.value ? 'border-button bg-button text-button-content' : 'border-line text-transparent'">
+              <i class="ti ti-check text-xs"></i>
+            </span>
+          </button>
+
+          <template x-if="(params.voice_mode || 'auto') === option.value && option.value === 'avatawork'">
+            <div class="px-3 pb-3 ps-16">
+              <select class="input" :disabled="voiceControl.loadingVoices || voiceControl.preparing" :value="voiceControl.avataworkVoiceId" @focus="loadAvataworkVoices()" @change="prepareAvataworkVoice($event.target.value)">
+                <option value="" x-text="voiceControl.loadingVoices ? 'Chargement des voix...' : 'Choisir une voix Avatawork'"></option>
+                <template x-for="voice in (voiceControl.voices || [])" :key="voice.id">
+                  <option :value="voice.id" x-text="voice.name || 'Avatawork voice'"></option>
+                </template>
+              </select>
+            </div>
+          </template>
+
+          <template x-if="(params.voice_mode || 'auto') === option.value && option.value === 'record'">
+            <div class="px-3 pb-3 ps-16">
+              <div class="rounded-[1.375rem] border border-line bg-main p-2">
+                <template x-if="!voiceControl.recording && !voiceControl.recordedFile">
+                  <button type="button" class="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden py-2" @click="startVoiceRecording()" :disabled="voiceControl.preparing">
+                    <span class="flex items-center justify-center w-10 h-10 rounded-[0.875rem] bg-intermediate text-content-dimmed">
+                      <i class="text-2xl ti ti-microphone"></i>
+                    </span>
+
+                    <span>
+                      <span class="block font-semibold">{{ p__('button', 'Start recording') }}</span>
+                      <span class="block text-xs text-content-dimmed">{{ __('Capture a short voice sample from your microphone.') }}</span>
+                    </span>
+                  </button>
+                </template>
+
+                <template x-if="voiceControl.recording">
+                  <div class="flex gap-3 items-center w-full p-2">
+                    <span class="flex gap-2 items-center text-sm whitespace-nowrap">
+                      <i class="ti ti-circle-filled text-failure animate-pulse"></i>
+                      <span x-text="voiceControl.recordingTime" class="tabular-nums">00:00</span>
+                    </span>
+
+                    <div class="overflow-hidden grow h-1.5 rounded-full bg-line">
+                      <div class="h-full transition-all duration-100 bg-content" :style="`width: ${Math.round(voiceControl.recordingLevel * 100)}%`"></div>
+                    </div>
+
+                    <button type="button" class="text-content-dimmed hover:text-content" @click="voiceControl.recordingPaused ? resumeVoiceRecording() : pauseVoiceRecording()" x-tooltip.raw="{{ __('Pause / resume') }}">
+                      <i class="text-2xl ti" :class="voiceControl.recordingPaused ? 'ti-player-play-filled' : 'ti-player-pause-filled'"></i>
+                    </button>
+
+                    <button type="button" class="p-0 w-10 h-10 rounded-[0.875rem] button button-accent" @click="stopVoiceRecording()" x-tooltip.raw="{{ p__('button', 'Stop recording') }}">
+                      <i class="ti ti-player-stop-filled"></i>
+                    </button>
+                  </div>
+                </template>
+
+                <template x-if="voiceControl.recordedFile && !voiceControl.recording">
+                  <div class="flex flex-col gap-2">
+                    <div class="flex gap-2 items-center">
+                      <button type="button" class="relative p-0 w-10 h-10 button button-dimmed group shrink-0 rounded-[0.875rem]" @click="discardRecordedVoice()" x-tooltip.raw="{{ __('Remove recording') }}">
+                        <i class="text-2xl ti ti-music"></i>
+                        <span class="hidden absolute inset-0 justify-center items-center rounded-[0.875rem] bg-content/50 text-main group-hover:flex">
+                          <i class="text-base rounded-full ti ti-circle-x-filled bg-content"></i>
+                        </span>
+                      </button>
+
+                      <div class="grow">
+                        <x-wave :src="voiceControl.recordedUrl" class="flex gap-2 items-center group">
+                          <button type="button" play-pause class="text-content-dimmed">
+                            <i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
+                            <i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
+                            <i class="text-2xl ti ti-loader-2 animate-spin hidden group-[[state=loading]]:block group-[[state=loaded]]:block"></i>
+                          </button>
+
+                          <span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+                          <div class="h-10 grow" wave></div>
+                          <span duration class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+                        </x-wave>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 ps-12">
+                      <button type="button" class="button button-sm button-dimmed" @click="startVoiceRecording()" :disabled="voiceControl.preparing">
+                        <i class="ti ti-refresh"></i>
+                        {{ p__('button', 'Redo') }}
+                      </button>
+                      <button type="button" class="button button-sm" @click="prepareRecordedVoice()" :disabled="voiceControl.preparing || voiceControl.recordingSeconds < 5">
+                        <i class="ti ti-check"></i>
+                        {{ p__('button', 'Use recording') }}
+                      </button>
+                      <span class="self-center text-xs text-content-dimmed" x-show="voiceControl.recordingSeconds < 5">{{ __('Minimum 5 seconds') }}</span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <template x-if="(params.voice_mode || 'auto') === option.value && option.value === 'upload'">
+            <div class="px-3 pb-3 ps-16">
+              <input type="file" class="hidden" accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/m4a,audio/aac,audio/ogg,.mp3,.wav,.m4a,.aac,.ogg" :id="'kling-voice-upload-' + f.key" @change="prepareVoiceUpload($event, 'upload')">
+              <label :for="'kling-voice-upload-' + f.key" class="button button-outline cursor-pointer" :class="{ 'opacity-60 pointer-events-none': voiceControl.preparing }">
+                <i class="ti ti-upload"></i>
+                {{ p__('button', 'Choisir un audio') }}
+              </label>
+            </div>
+          </template>
+
+          <div class="px-3 pb-3 ps-16 flex items-center gap-2 text-sm" x-show="(params.voice_mode || 'auto') === option.value && option.value !== 'auto' && voiceStatusLabel()" :class="voiceControl.status === 'error' ? 'text-failure' : 'text-content-dimmed'">
+            <i class="ti" :class="voiceStatusIcon()"></i>
+            <span x-text="voiceStatusLabel()"></span>
+            <button type="button" class="button button-xs button-dimmed" x-show="voiceControl.status === 'error' && option.value === 'avatawork' && voiceControl.avataworkVoiceId" @click="prepareAvataworkVoice(voiceControl.avataworkVoiceId)">
+              {{ p__('button', 'Réessayer') }}
+            </button>
+            <span class="text-xs" x-show="voiceControl.error" x-text="voiceControl.error"></span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </template>
+
+  {# Segmented buttons (short enums) #}
+  <template x-if="meta.control === 'segmented'">
+    <div class="flex items-center flex-wrap gap-1">
+      <template x-for="option in f.options">
+        <button type="button" class="text-base flex items-center gap-2 px-3 py-1 rounded-lg" @click="toggleEnumParam(f, option.value)" :class="params[f.key] !== undefined && params[f.key] == option.value ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+          <span x-text="option.label"></span>
+        </button>
+      </template>
+    </div>
+  </template>
+
+  {# Aspect ratio cards #}
+  <template x-if="meta.control === 'ratio'">
+    <div class="flex items-center flex-wrap gap-1">
+      <template x-for="option in f.options">
+        <button type="button" class="flex flex-col items-center justify-end gap-1.5 min-w-14 px-3 py-2 rounded-lg" @click="toggleEnumParam(f, option.value)" :class="params[f.key] !== undefined && params[f.key] == option.value ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+          <template x-if="ratioStyle(option.value)">
+            <span class="border-2 border-current rounded-xs opacity-80" :style="ratioStyle(option.value)"></span>
+          </template>
+          <span class="text-xs" x-text="option.label"></span>
+        </button>
+      </template>
+    </div>
+  </template>
+
+  {# Size/format cards #}
+  <template x-if="meta.control === 'size'">
+    <div class="flex items-center flex-wrap gap-1">
+      <template x-for="option in f.options">
+        <button type="button" class="flex flex-col items-center justify-end gap-1.5 min-w-14 px-3 py-2 rounded-lg" @click="toggleEnumParam(f, option.value)" :class="params[f.key] !== undefined && params[f.key] == option.value ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+          <template x-if="ratioStyle(sizeMeta(option.value).ratio)">
+            <span class="border-2 border-current rounded-xs opacity-80" :style="ratioStyle(sizeMeta(option.value).ratio)"></span>
+          </template>
+          <template x-if="!ratioStyle(sizeMeta(option.value).ratio)">
+            <i class="ti ti-sparkles opacity-80"></i>
+          </template>
+          <span class="text-xs" x-text="sizeMeta(option.value).label || option.label"></span>
+        </button>
+      </template>
+    </div>
+  </template>
+
+  {# Long enums #}
+  <template x-if="meta.control === 'select'">
+    <select class="input" @change="$event.target.value === '' ? delete params[f.key] : params[f.key] = $event.target.value">
+      <option value="">{{ p__('label', 'Default') }}</option>
+      <template x-for="option in f.options">
+        <option :value="option.value" :selected="params[f.key] == option.value" x-text="option.label"></option>
+      </template>
+    </select>
+  </template>
+
+  {# Boolean switch #}
+  <template x-if="meta.control === 'toggle'">
+    <div class="flex items-center justify-between gap-3">
+      <span class="text-sm text-content-dimmed" x-text="f.description || meta.label"></span>
+      <button type="button" role="switch" :aria-checked="!!params[f.key]" @click="toggleBooleanParam(f)" class="relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors" :class="params[f.key] ? 'bg-button' : 'bg-line'">
+        <span class="absolute top-0.5 size-5 rounded-full bg-main transition-all" :class="params[f.key] ? 'start-[22px]' : 'start-0.5'"></span>
+      </button>
+    </div>
+  </template>
+
+  {# Bounded slider #}
+  <template x-if="meta.control === 'slider'">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-3">
+        <span class="range-control" :style="{ '--range-progress': rangeProgress(f, sliderValue(f)) }">
+          <span class="range-control-track"></span>
+          <span class="range-control-fill"></span>
+          <span class="range-control-thumb"></span>
+          <input type="range" class="range-input" :min="f.min" :max="f.max" :step="f.step || (f.type === 'integer' ? 1 : 'any')" :value="sliderValue(f)" @input="params[f.key] = f.type === 'integer' ? parseInt($event.target.value) : parseFloat($event.target.value)">
+        </span>
+        <span class="text-sm tabular-nums min-w-10 text-end" x-text="params[f.key] !== undefined && params[f.key] !== '' ? params[f.key] : (f.placeholder ?? '—')"></span>
+      </div>
+      <div class="flex justify-between text-xs text-content-dimmed">
+        <span x-text="meta.minLabel || f.min"></span>
+        <span x-text="meta.maxLabel || f.max"></span>
+      </div>
+    </div>
+  </template>
+
+  {# Small integer stepper #}
+  <template x-if="meta.control === 'stepper'">
+    <div class="flex items-center gap-2">
+      <button type="button" class="button button-outline size-8 p-0" @click="stepParam(f, -1)">
+        <i class="ti ti-minus text-base"></i>
+      </button>
+      <input type="number" class="input w-20 text-center" autocomplete="off" :placeholder="f.placeholder" :min="f.min" :max="f.max" x-model="params[f.key]">
+      <button type="button" class="button button-outline size-8 p-0" @click="stepParam(f, 1)">
+        <i class="ti ti-plus text-base"></i>
+      </button>
+    </div>
+  </template>
+
+  {# Seed with random + lock #}
+  <template x-if="meta.control === 'seed'">
+    <div class="flex items-center gap-2">
+      <input type="number" class="input" autocomplete="off" :placeholder="f.placeholder || '{{ p__('label', 'Random')|e('js') }}'" :min="f.min" :max="f.max" :disabled="seedLocks[f.key]" x-model="params[f.key]">
+      <button type="button" class="button button-outline size-10 shrink-0 p-0" :disabled="seedLocks[f.key]" @click="randomizeSeed(f)" x-tooltip.raw="{{ p__('button', 'Randomize') }}">
+        <i class="ti ti-dice-5 text-base"></i>
+      </button>
+      <button type="button" class="button size-10 shrink-0 p-0" :class="seedLocks[f.key] ? '' : 'button-outline'" @click="toggleSeedLock(f)" x-tooltip.raw="{{ p__('button', 'Lock seed') }}">
+        <i class="ti text-base" :class="seedLocks[f.key] ? 'ti-lock' : 'ti-lock-open'"></i>
+      </button>
+    </div>
+  </template>
+
+  {# Single color #}
+  <template x-if="meta.control === 'color'">
+    <div class="flex items-center gap-2">
+      <label class="color-control" :class="{ 'is-empty': params[f.key] === undefined }" :style="{ '--color-value': colorHex(f) }">
+        <span class="color-control-swatch"></span>
+        <input type="color" class="color-control-input" :value="colorHex(f)" @input="setColor(f, $event.target.value)" :aria-label="meta.label">
+      </label>
+      <span class="text-sm text-content-dimmed font-mono" x-text="params[f.key] ? colorHex(f) : '{{ p__('label', 'Default')|e('js') }}'"></span>
+      <template x-if="params[f.key] !== undefined">
+        <button type="button" class="button button-xs button-dimmed" @click="delete params[f.key]">
+          <i class="ti ti-x"></i>
+          {{ p__('button', 'Clear') }}
+        </button>
+      </template>
+    </div>
+  </template>
+
+  {# Color swatch list #}
+  <template x-if="meta.control === 'color-list'">
+    <div class="flex items-center flex-wrap gap-2">
+      <template x-for="(color, index) in jsonItems(f.key)" :key="index">
+        <div class="relative group">
+          <label class="color-control" :style="{ '--color-value': colorHex(f, index) }">
+            <span class="color-control-swatch"></span>
+            <input type="color" class="color-control-input" :value="colorHex(f, index)" @input="setColor(f, $event.target.value, index)" :aria-label="meta.label + ' ' + (index + 1)">
+          </label>
+          <button type="button" class="color-control-remove hidden group-hover:flex" @click="removeJsonItem(f, index)" :aria-label="'{{ p__('button', 'Remove color')|e('js') }} ' + (index + 1)">
+            <i class="ti ti-x text-xs"></i>
+          </button>
+        </div>
+      </template>
+      <button type="button" class="button button-outline color-control-add p-0" @click="addColor(f)">
+        <i class="ti ti-plus text-base"></i>
+      </button>
+    </div>
+  </template>
+
+  {# Custom width/height #}
+  <template x-if="meta.control === 'custom-size'">
+    <div class="flex items-center gap-2">
+      <input type="number" class="input" autocomplete="off" min="1" placeholder="{{ p__('label', 'Width') }}" :value="customSizeValue(f, 'width')" @input="setCustomSize(f, 'width', $event.target.value)">
+      <i class="ti ti-x text-content-dimmed"></i>
+      <input type="number" class="input" autocomplete="off" min="1" placeholder="{{ p__('label', 'Height') }}" :value="customSizeValue(f, 'height')" @input="setCustomSize(f, 'height', $event.target.value)">
+    </div>
+  </template>
+
+  {# LoRA builder #}
+  <template x-if="meta.control === 'loras'">
+    <div class="flex flex-col gap-2">
+      <template x-for="(lora, index) in jsonItems(f.key)" :key="index">
+        <div class="flex flex-col gap-2 p-3 rounded-lg border border-line">
+          <div class="flex items-center gap-2">
+            <div class="flex flex-1 min-w-0 items-center gap-3 rounded-lg border border-line bg-main px-3 py-2.5">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-intermediate text-intermediate-content">
+                <i class="ti ti-brush text-base"></i>
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-sm font-semibold" x-text="lora.path ? (String(lora.path).split('/').pop().split('?')[0] || '{{ p__('label', 'LoRA sélectionné') }}') : '{{ p__('label', 'Aucun LoRA sélectionné') }}'"></div>
+                <div class="truncate text-xs text-content-dimmed" x-text="lora.path ? '{{ p__('label', 'Hosted LoRA ready') }}' : '{{ p__('label', 'Use a hosted .safetensors, .pt, or .ckpt LoRA file') }}'"></div>
+              </div>
+            </div>
+            <button type="button" class="button button-outline size-10 shrink-0 p-0" @click="removeJsonItem(f, index)">
+              <i class="ti ti-trash text-base"></i>
+            </button>
+          </div>
+          <details class="group rounded-lg border border-line bg-line-dimmed/40 px-3 py-2">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium">
+              <span>{{ p__('label', 'Utiliser un LoRA hébergé') }}</span>
+              <i class="ti ti-chevron-down text-content-dimmed transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="mt-2 flex flex-col gap-1.5">
+              <input type="text" class="input" autocomplete="off" placeholder="{{ p__('label', 'Hosted .safetensors file link') }}" :value="lora.path || ''" @input="updateJsonItem(f, index, 'path', $event.target.value)">
+              <span class="text-xs text-content-dimmed">{{ p__('label', 'Use a public LoRA file link. Images, prompts and local computer paths will not work here.') }}</span>
+            </div>
+          </details>
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-content-dimmed">{{ p__('label', 'Influence') }}</span>
+            <span class="range-control" :style="{ '--range-progress': rangeProgress({ min: 0, max: 2 }, lora.scale ?? 0.8) }">
+              <span class="range-control-track"></span>
+              <span class="range-control-fill"></span>
+              <span class="range-control-thumb"></span>
+              <input type="range" class="range-input" min="0" max="2" step="0.05" :value="lora.scale ?? 0.8" @input="updateJsonItemNumber(f, index, 'scale', $event.target.value)">
+            </span>
+            <span class="text-sm tabular-nums min-w-10 text-end" x-text="lora.scale ?? 0.8"></span>
+          </div>
+        </div>
+      </template>
+      <button type="button" class="button button-xs button-outline self-start" @click="addLora(f)">
+        <i class="ti ti-plus"></i>
+        {{ p__('button', 'Add LoRA') }}
+      </button>
+    </div>
+  </template>
+
+  {# Chips list (styles, moodboards) #}
+  <template x-if="meta.control === 'chips'">
+    <div class="flex flex-col gap-2" x-data="{ draft: '' }">
+      <div class="flex items-center flex-wrap gap-1" x-show="jsonItems(f.key).length">
+        <template x-for="chip in jsonItems(f.key)" :key="chip">
+          <span class="badge h-auto min-h-6 py-1">
+            <span x-text="chip"></span>
+            <button type="button" class="button size-4 shrink-0 p-0 rounded-full text-xs" @click="removeChip(f, chip)">
+              <i class="ti ti-x text-xs"></i>
+            </button>
+          </span>
+        </template>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="text" class="input" autocomplete="off" :placeholder="meta.label" x-model="draft" @keydown.enter.prevent="addChip(f, draft); draft = '';">
+        <button type="button" class="button button-outline size-10 shrink-0 p-0" @click="addChip(f, draft); draft = '';">
+          <i class="ti ti-plus text-base"></i>
+        </button>
+      </div>
+    </div>
+  </template>
+
+  {# Storyboard timeline #}
+  <template x-if="meta.control === 'timeline'">
+    <div class="flex flex-col gap-2">
+      <template x-for="(segment, index) in jsonItems(f.key)" :key="index">
+        <div class="flex items-start gap-2">
+          <div class="flex items-center gap-1 shrink-0">
+            <i class="ti ti-clock text-content-dimmed"></i>
+            <input type="number" class="input w-18 text-center" min="0" :value="segment.timestamp ?? 0" @input="updateJsonItemNumber(f, index, 'timestamp', $event.target.value)">
+            <span class="text-xs text-content-dimmed">s</span>
+          </div>
+          <input type="text" class="input" autocomplete="off" placeholder="{{ p__('label', 'Describe this moment') }}" :value="segment.prompt || ''" @input="updateJsonItem(f, index, 'prompt', $event.target.value)">
+          <button type="button" class="button button-outline size-10 shrink-0 p-0" @click="removeJsonItem(f, index)">
+            <i class="ti ti-trash text-base"></i>
+          </button>
+        </div>
+      </template>
+      <button type="button" class="button button-xs button-outline self-start" @click="addTimelineSegment(f)">
+        <i class="ti ti-plus"></i>
+        {{ p__('button', 'Add moment') }}
+      </button>
+    </div>
+  </template>
+
+  {# Structured object list (elements and similar) #}
+  <template x-if="meta.control === 'elements'">
+    <div class="flex flex-col gap-2">
+      <template x-for="(item, index) in jsonItems(f.key)" :key="index">
+        <div class="flex flex-col gap-2 p-3 rounded-lg border border-line">
+          <template x-for="key in Object.keys(item)" :key="key">
+            <div class="flex flex-col gap-1">
+              <span class="text-xs text-content-dimmed" x-text="elementFieldLabel(key)"></span>
+
+              <template x-if="isElementMediaField(key)">
+                <div class="flex flex-col gap-2">
+                  <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" :id="elementUploadId(f, index, key)" :multiple="isElementMediaListField(key, item[key])" @change="uploadElementMedia($event, f, index, key)">
+
+                  <div class="flex flex-wrap gap-2">
+                    <template x-for="(url, mediaIndex) in elementMediaUrls(f, index, key)" :key="url + mediaIndex">
+                      <div class="relative w-24 h-28 overflow-hidden rounded-lg border border-line bg-line-dimmed group">
+                        <img :src="url" class="w-full h-full object-cover transition-all duration-700 group-hover:scale-105" alt="">
+                        <button type="button" class="hidden group-hover:flex absolute top-2 end-2 size-6 items-center justify-center rounded-full bg-button text-button-content" @click="removeElementMedia(f, index, key, mediaIndex)">
+                          <i class="ti ti-x"></i>
+                        </button>
+                      </div>
+                    </template>
+
+                    <label :for="elementUploadId(f, index, key)" class="w-24 h-28 flex flex-col justify-between text-start border-dashed items-start gap-2 border border-line hover:bg-intermediate hover:text-intermediate-content rounded-lg p-3 cursor-pointer">
+                      <i class="ti" :class="isElementMediaUploading(f, index, key) ? 'ti-loader animate-spin' : 'ti-photo-plus'"></i>
+                      <span class="text-xs font-medium uppercase" x-text="elementMediaButtonLabel(f, index, key)"></span>
+                    </label>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="!isElementMediaField(key) && Array.isArray(item[key])">
+                <textarea class="input min-h-16 text-sm" :placeholder="elementFieldPlaceholder(key, true)" :value="joinJsonItemList(f, index, key)" @input="updateJsonItemList(f, index, key, $event.target.value)"></textarea>
+              </template>
+              <template x-if="!isElementMediaField(key) && !Array.isArray(item[key])">
+                <input type="text" class="input" autocomplete="off" :placeholder="elementFieldPlaceholder(key, false)" :value="item[key] ?? ''" @input="updateJsonItem(f, index, key, $event.target.value)">
+              </template>
+            </div>
+          </template>
+          <button type="button" class="button button-xs button-dimmed self-start" @click="removeJsonItem(f, index)">
+            <i class="ti ti-trash"></i>
+            {{ p__('button', 'Remove') }}
+          </button>
+        </div>
+      </template>
+      <button type="button" class="button button-xs button-outline self-start" @click="addJsonItem(f)">
+        <i class="ti ti-plus"></i>
+        {{ p__('button', 'Add element') }}
+      </button>
+    </div>
+  </template>
+
+  {# Plain number (unbounded) #}
+  <template x-if="meta.control === 'number'">
+    <input type="number" class="input" autocomplete="off" :placeholder="f.placeholder || meta.label" :min="f.min" :max="f.max" :step="f.step || (f.type === 'integer' ? 1 : 'any')" x-model="params[f.key]">
+  </template>
+
+  {# Expert JSON fallback #}
+  <template x-if="meta.control === 'json'">
+    <textarea class="input min-h-28 font-mono text-sm" autocomplete="off" :placeholder="f.placeholder || '[]'" x-model="params[f.key]"></textarea>
+  </template>
+
+  {# Plain text/url #}
+  <template x-if="meta.control === 'text'">
+    <input type="text" class="input" autocomplete="off" :placeholder="f.placeholder || meta.label" x-model="params[f.key]">
+  </template>
+</div>

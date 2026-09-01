@@ -1,0 +1,395 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = active_menu|default('/app/work-folders') %}
+{% set main_container_class = 'w-full px-0 lg:px-0 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden lg:!pt-0' %}
+{% set mobile_head_button = { link: presentation.folder.href|trim('/') } %}
+
+{% set xdata %}
+clientPresentationView({{ presentation|json_encode|raw }})
+{% endset %}
+
+{% block title presentation.title %}
+
+{% block template %}
+  <div x-data="{{ xdata|e('html_attr') }}" class="avata-editor avata-client-presentation flex h-full min-h-0 flex-col overflow-hidden bg-main">
+    <section class="grow min-h-0 min-w-0 overflow-hidden bg-main">
+      <div class="avata-editor-document-scroll h-full min-h-0 overflow-x-hidden overflow-y-auto">
+        <div class="avata-editor-document-frame mx-auto max-w-4xl px-5 py-8 md:px-8 md:py-12">
+          <div class="relative">
+            <div class="mb-6 flex items-start gap-4">
+              <div class="min-w-0 grow">
+                <nav class="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs font-medium text-content-dimmed">
+                  <a href="/app/work-folders" class="hover:text-content">{{ p__('button', 'Dossiers') }}</a>
+                  <i class="ti ti-chevron-right text-sm"></i>
+                  <template x-if="presentation.folder.parent">
+                    <span class="inline-flex min-w-0 items-center gap-1">
+                      <a :href="presentation.folder.parent.href" class="max-w-44 truncate hover:text-content" x-text="presentation.folder.parent.name"></a>
+                      <i class="ti ti-chevron-right text-sm"></i>
+                    </span>
+                  </template>
+                  <a :href="presentation.folder.href" class="max-w-52 truncate hover:text-content" x-text="presentation.folder.name"></a>
+                  <i class="ti ti-chevron-right text-sm"></i>
+                  <span class="text-content">{{ __('Présentation') }}</span>
+                </nav>
+
+                <div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="title">
+                  <textarea placeholder="{{ __('Présentation sans titre') }}" autocomplete="off" x-model="title" rows="1" class="block w-full resize-none border-0 bg-transparent px-0 py-0 outline-none ring-0 transition-colors placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
+                </div>
+
+                <div class="mt-1">
+                  <x-uuid x-text="presentation.id"></x-uuid>
+                </div>
+              </div>
+
+              <div class="hidden shrink-0 items-center gap-2 md:flex">
+                <a :href="presentation.folder.href" class="text-content-dimmed transition-all hover:text-content" aria-label="{{ __('Retour au dossier') }}" x-tooltip.raw="{{ __('Retour au dossier') }}">
+                  <i class="text-2xl ti ti-folders"></i>
+                </a>
+
+                <div class="avata-editor-history-actions" aria-label="{{ __('Historique') }}">
+                  <button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Annuler') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Annuler') }}">
+                    <i class="ti ti-arrow-back-up text-xl"></i>
+                  </button>
+
+                  <button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Rétablir') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Rétablir') }}">
+                    <i class="ti ti-arrow-forward-up text-xl"></i>
+                  </button>
+                </div>
+
+                <button type="button" class="text-content-dimmed transition-all hover:text-content" aria-label="{{ __('Actualiser') }}" @click="loadAssets(); loadPresentation()" :disabled="assetsLoading || isLoading" x-tooltip.raw="{{ __('Actualiser') }}">
+                  <i class="text-2xl ti ti-refresh" :class="{ 'animate-spin': assetsLoading || isLoading }"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="avata-editor-topbar mb-8 flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 text-sm md:items-center">
+              <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2 md:flex-1">
+                <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-line-dimmed px-2.5 py-1 text-sm font-medium text-content" x-tooltip.raw="{{ __('Dossier présenté') }}">
+                  <i class="ti ti-building"></i>
+                  <span x-text="presentation.folder.name"></span>
+                </span>
+
+                <span
+                  class="hidden shrink-0 items-center gap-1 text-sm text-content-dimmed md:flex"
+                  :class="{ 'text-warning': isSaving, 'text-failure': saveLabel.includes('Erreur') }"
+                  x-tooltip="saveLabel">
+                  <i class="ti text-base" :class="isSaving ? 'ti-cloud-upload' : 'ti-cloud-check'"></i>
+                  <span x-text="saveLabel"></span>
+                </span>
+
+                <span class="hidden shrink-0 items-center gap-1 text-sm text-content-dimmed lg:flex" x-tooltip.raw="{{ __('État du lien public') }}">
+                  <i class="ti ti-link text-base"></i>
+                  <span x-text="statusLabel()"></span>
+                </span>
+
+                <span class="hidden shrink-0 items-center gap-1 text-sm text-content-dimmed lg:flex" x-tooltip.raw="{{ __('Validation client') }}">
+                  <i class="ti ti-circle-check text-base"></i>
+                  <span x-text="reviewStatusLabel()"></span>
+                </span>
+
+              </div>
+
+              <div class="avata-editor-topbar-actions ms-auto flex shrink-0 items-center justify-end gap-x-2 gap-y-2">
+                <div class="avata-editor-history-actions md:hidden" aria-label="{{ __('Historique') }}">
+                  <button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Annuler') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Annuler') }}">
+                    <i class="ti ti-arrow-back-up text-xl"></i>
+                  </button>
+
+                  <button type="button" class="avata-editor-icon-action avata-editor-history-action" aria-label="{{ __('Rétablir') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Rétablir') }}">
+                    <i class="ti ti-arrow-forward-up text-xl"></i>
+                  </button>
+                </div>
+
+                <div class="relative" x-data @click.outside="$refs.presentationBlockMenu.removeAttribute('data-open')">
+                  <button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" aria-label="{{ __('Ajouter un bloc') }}" @click="$refs.presentationBlockMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('Ajouter un bloc') }}">
+                    <i class="ti ti-square-rounded-plus text-xl"></i>
+                  </button>
+
+                  <div class="menu menu-bl w-[min(26rem,calc(100vw-2rem))] max-h-[72vh] whitespace-normal p-2" x-ref="presentationBlockMenu">
+                    <div class="mb-2 rounded-xl bg-intermediate p-2">
+                      <div class="flex items-center gap-2 rounded-lg border border-line-dimmed bg-main px-3 py-2">
+                        <i class="ti ti-search text-content-dimmed"></i>
+                        <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Filtrer les blocs du dossier') }}">
+                      </div>
+                    </div>
+
+                    <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Assets du dossier') }}</div>
+                    <div class="grid gap-1">
+                      <template x-for="asset in filteredAssets" :key="asset.id">
+                        <button type="button" class="menu-item items-start whitespace-normal" @click="insertAssetFromPicker(asset)">
+                          <span class="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-intermediate text-content-dimmed">
+                            <template x-if="asset.thumbnail_url">
+                              <img :src="asset.thumbnail_url" alt="" class="size-full object-cover">
+                            </template>
+                            <template x-if="!asset.thumbnail_url">
+                              <i class="ti text-lg" :class="assetIcon(asset)"></i>
+                            </template>
+                          </span>
+                          <span class="min-w-0">
+                            <span class="block truncate font-medium" x-text="asset.title"></span>
+                            <span class="mt-0.5 block truncate text-xs text-content-dimmed" x-text="assetTypeLabel(asset)"></span>
+                          </span>
+                        </button>
+                      </template>
+
+                      <div x-show="assetsLoading" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Chargement des assets...') }}</div>
+                      <div x-show="!assetsLoading && filteredAssets.length === 0" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Aucun asset disponible.') }}</div>
+                    </div>
+
+                    <div class="mt-3 border-t border-line-dimmed px-2 pb-2 pt-3 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Templates') }}</div>
+                    <div class="grid gap-1">
+                      <template x-for="template in templates" :key="template.key">
+                        <button type="button" class="menu-item items-start whitespace-normal" @click="applyTemplateFromPicker(template.key)" :disabled="isApplyingTemplate">
+                          <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-intermediate">
+                            <i class="ti text-lg" :class="`ti-${template.icon}`"></i>
+                          </span>
+                          <span class="min-w-0">
+                            <span class="block truncate font-medium" x-text="template.title"></span>
+                            <span class="mt-0.5 block line-clamp-2 text-xs text-content-dimmed" x-text="template.description"></span>
+                          </span>
+                        </button>
+                      </template>
+
+                      <div x-show="templatesLoading" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Chargement des templates...') }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content disabled:pointer-events-none disabled:opacity-40" aria-label="{{ __('Publier le lien') }}" @click="publish()" :disabled="isPublishing" x-tooltip.raw="{{ __('Publier le lien') }}">
+                  <i class="ti ti-link text-xl"></i>
+                </button>
+
+                <button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" aria-label="{{ __('Partager') }}" @click="openSharePanel()" x-tooltip.raw="{{ __('Partager') }}">
+                  <i class="ti ti-send text-xl"></i>
+                </button>
+
+                <div class="relative" x-data @click.outside="$refs.presentationCommentsMenu.removeAttribute('data-open')">
+                  <button
+                    type="button"
+                    class="avata-editor-icon-action relative text-content-dimmed hover:text-content"
+                    :aria-label="openComments > 0 ? '{{ __('Commentaires')|e('js') }} (' + openComments + ')' : '{{ __('Commentaires')|e('js') }}'"
+                    @click="$refs.presentationCommentsMenu.toggleAttribute('data-open')"
+                    x-tooltip.raw="{{ __('Commentaires') }}">
+                    <i class="ti ti-message-plus text-xl"></i>
+                    <span
+                      x-cloak
+                      x-show="openComments > 0"
+                      x-text="openComments > 99 ? '99+' : openComments"
+                      aria-hidden="true"
+                      class="absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-accent-content ring-2 ring-main">
+                    </span>
+                  </button>
+
+                  <div class="menu w-[min(28rem,calc(100vw-2rem))] max-h-[70vh] whitespace-normal p-3" x-ref="presentationCommentsMenu">
+                    <div class="mb-3 flex items-center justify-between gap-3">
+                      <div class="font-medium">{{ __('Commentaires') }}</div>
+                      <button type="button" class="text-content-dimmed hover:text-content" aria-label="{{ __('Actualiser les commentaires') }}" @click="loadPresentation()" :disabled="isLoading">
+                        <i class="ti ti-refresh" :class="{ 'animate-spin': isLoading }"></i>
+                      </button>
+                    </div>
+
+                    <div class="grid gap-2">
+                      <template x-for="comment in comments" :key="comment.id">
+                        <article class="rounded-xl border border-line-dimmed bg-intermediate p-3">
+                          <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                              <div class="truncate font-medium" x-text="comment.author_name"></div>
+                              <div class="truncate text-xs text-content-dimmed" x-text="comment.author_email"></div>
+                            </div>
+                            <span class="badge" x-text="comment.status === 'resolved' ? '{{ __('Résolu')|e('js') }}' : (comment.block_id ? '{{ __('Bloc')|e('js') }}' : '{{ __('Global')|e('js') }}')"></span>
+                          </div>
+                          <p class="mt-3 whitespace-pre-line text-sm text-content-dimmed" x-text="comment.message"></p>
+                          <div class="mt-3 flex gap-2">
+                            <button type="button" class="button button-xs button-outline" x-show="comment.status !== 'resolved'" @click="updateCommentStatus(comment, 'resolved')">
+                              <i class="ti ti-check"></i>
+                              {{ p__('button', 'Résoudre') }}
+                            </button>
+                            <button type="button" class="button button-xs button-outline" x-show="comment.status === 'resolved'" @click="updateCommentStatus(comment, 'open')">
+                              <i class="ti ti-arrow-back-up"></i>
+                              {{ p__('button', 'Rouvrir') }}
+                            </button>
+                          </div>
+                        </article>
+                      </template>
+
+                      <div x-show="comments.length === 0" class="rounded-xl border border-dashed border-line-dimmed p-4 text-sm text-content-dimmed">
+                        {{ __('Aucun retour client pour le moment.') }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="relative" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
+                  <button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" aria-label="{{ __('Historique') }}" @click="$refs.presentationHistoryMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('Historique') }}">
+                    <i class="ti ti-history text-xl"></i>
+                  </button>
+
+                  <div class="menu w-80 whitespace-normal" x-ref="presentationHistoryMenu">
+                    <div class="px-3 py-2 text-sm font-medium">{{ __('Historique') }}</div>
+                    <template x-for="version in history" :key="version.published_at">
+                      <button
+                        type="button"
+                        class="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-intermediate"
+                        :class="historyVersionIsRestorable(version) ? 'cursor-pointer' : 'cursor-help opacity-75'"
+                        @click="$refs.presentationHistoryMenu.removeAttribute('data-open'); restoreHistoryVersion(version)"
+                      >
+                        <div class="truncate font-medium" x-text="version.title"></div>
+                        <div class="mt-0.5 text-xs text-content-dimmed" x-text="`${version.blocks || 0} blocs · ${version.published_at || ''}`"></div>
+                      </button>
+                    </template>
+                    <p x-show="history.length === 0" class="px-3 py-2 text-sm text-content-dimmed">{{ __('Aucune version publiée pour le moment.') }}</p>
+                  </div>
+                </div>
+
+                <div class="relative shrink-0" x-data @click.outside="$refs.presentationActionsMenu.removeAttribute('data-open')">
+                  <button type="button" class="avata-editor-icon-action text-content-dimmed hover:text-content" aria-label="{{ __('Plus d’actions') }}" @click="$refs.presentationActionsMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('Plus d’actions') }}">
+                    <i class="ti ti-dots text-xl"></i>
+                  </button>
+
+                  <div class="menu w-64 whitespace-normal" x-ref="presentationActionsMenu">
+                    <ul>
+                      <li>
+                        <button type="button" class="menu-item" @click="$refs.presentationActionsMenu.removeAttribute('data-open'); exportPresentation('html')">
+                          <i class="ti ti-code"></i>
+                          <span>HTML</span>
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" class="menu-item" @click="$refs.presentationActionsMenu.removeAttribute('data-open'); exportPresentation('pdf')">
+                          <i class="ti ti-file-type-pdf"></i>
+                          <span>PDF</span>
+                        </button>
+                      </li>
+                      <li x-show="presentation.public_url && presentation.status === 'published'">
+                        <button type="button" class="menu-item" @click="$refs.presentationActionsMenu.removeAttribute('data-open'); disablePublicLink()">
+                          <i class="ti ti-link-off"></i>
+                          <span>{{ p__('button', 'Désactiver le lien') }}</span>
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" class="menu-item" @click="$refs.presentationActionsMenu.removeAttribute('data-open'); requestReview()">
+                          <i class="ti ti-send"></i>
+                          <span>{{ p__('button', 'Demander validation') }}</span>
+                        </button>
+                      </li>
+                      <li>
+                        <div class="px-4 py-2 text-sm text-content-dimmed">
+                          <div class="font-medium text-content">{{ __('Analytics') }}</div>
+                          <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+                            <span>{{ __('Ouvertures') }}: <strong x-text="analytics.link_opens || 0"></strong></span>
+                            <span>{{ __('Commentaires') }}: <strong x-text="analytics.comments || 0"></strong></span>
+                            <span>{{ __('Contacts') }}: <strong x-text="`${analytics.recipients_opened || 0}/${analytics.recipients_sent || 0}`"></strong></span>
+                            <span>{{ __('Exports') }}: <strong x-text="`${analytics.exports?.html || 0}/${analytics.exports?.pdf || 0}`"></strong></span>
+                          </div>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div x-ref="editorHolder" class="avata-editor-surface" @dragover.prevent @drop="dropAsset($event)"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <modal-element name="client-presentation-share-modal">
+      <form class="modal" @submit.prevent="sendShare()">
+        <div class="flex items-center justify-between">
+          <h2>{{ __('Partager la présentation') }}</h2>
+          <button type="button" class="modal-close" @click="window.modal.close()">
+            <i class="ti ti-x"></i>
+          </button>
+        </div>
+
+        <div class="mt-6 grid gap-4">
+          <div class="rounded-lg bg-intermediate p-3 text-sm">
+            <div class="text-xs font-medium uppercase text-content-dimmed">{{ __('Lien public') }}</div>
+            <div class="mt-2 flex gap-2">
+              <input type="text" class="input" readonly :value="absolutePublicUrl()" placeholder="{{ __('Publiez la présentation pour générer un lien') }}">
+              <button type="button" class="button button-outline" @click="copyPublicLink()">
+                <i class="ti ti-copy"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid gap-3">
+            <div>
+              <label class="block text-sm font-medium">{{ __('Expiration du lien') }}</label>
+              <x-datepicker
+                class="mt-2 block"
+                id="client-presentation-share-expires-at"
+                placeholder="{{ __('Aucune expiration') }}"
+                :data-value="share.expires_at || null"
+                @change="share.expires_at = $el.getValue() ? String($el.getValue()) : ''"
+              ></x-datepicker>
+            </div>
+            <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-line bg-main px-4 py-3 transition hover:border-content/30">
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-intermediate text-content-dimmed">
+                <i class="ti ti-lock"></i>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium leading-tight sm:whitespace-nowrap">{{ __('Protéger par mot de passe') }}</span>
+                <span class="mt-0.5 block text-sm leading-snug text-content-dimmed">{{ __('Demander un code avant consultation.') }}</span>
+              </span>
+              <span class="relative flex shrink-0">
+                <input type="checkbox" class="peer sr-only" x-model="share.password_enabled">
+                <span class="block h-6 w-10 rounded-3xl bg-line transition-all peer-checked:bg-success after:absolute after:left-0 after:top-0.5 after:ms-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:left-4"></span>
+              </span>
+            </label>
+          </div>
+
+          <div x-show="share.password_enabled">
+            <label class="block text-sm font-medium">{{ __('Mot de passe') }}</label>
+            <input type="password" class="mt-2 input" x-model="share.password" placeholder="{{ __('Laisser vide pour conserver le mot de passe actuel') }}">
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block text-sm font-medium">{{ __('Branding') }}</label>
+              <input class="mt-2 input" x-model="share.branding_title" placeholder="{{ __('Nom client ou projet') }}">
+            </div>
+            <div>
+              <label class="block text-sm font-medium">{{ __('Note de partage') }}</label>
+              <input class="mt-2 input" x-model="share.branding_note" placeholder="{{ __('Message affiché en haut du lien') }}">
+            </div>
+          </div>
+
+          <button type="button" class="button button-outline w-full" @click="saveShareOptions()">
+            <i class="ti ti-settings"></i>
+            {{ p__('button', 'Enregistrer les options') }}
+          </button>
+
+          <div>
+            <label class="block text-sm font-medium">{{ __('Contact client') }}</label>
+            <select class="mt-2 input" x-ref="shareContactInput" x-model="share.contact_id">
+              <option value="">{{ __('Saisir manuellement') }}</option>
+              <template x-for="contact in contactsWithEmail" :key="contact.id">
+                <option :value="contact.id" x-text="`${contact.name} — ${contact.email}`"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2" x-show="!share.contact_id">
+            <div>
+              <label class="block text-sm font-medium">{{ __('Nom') }}</label>
+              <input class="mt-2 input" x-ref="shareNameInput" x-model="share.name" placeholder="{{ __('Nom du contact à qui envoyer la présentation') }}">
+            </div>
+            <div>
+              <label class="block text-sm font-medium">{{ __('Email') }}</label>
+              <input type="email" class="mt-2 input" x-ref="shareEmailInput" x-model="share.email" placeholder="{{ __('email@client.com') }}">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="button mt-6 w-full" :disabled="isSending">
+          <i class="ti ti-send"></i>
+          {{ p__('button', 'Envoyer') }}
+        </button>
+      </form>
+    </modal-element>
+  </div>
+{% endblock %}

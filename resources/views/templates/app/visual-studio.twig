@@ -1,0 +1,38 @@
+{% extends "/layouts/main.twig" %}
+
+{% set mobile_head_button = { link: 'app/visual-studio' } %}
+{% set active_menu = '/app/visual-studio' %}
+{% set main_container_class = 'w-full px-4 md:px-6 min-h-0 overflow-hidden' %}
+{% set main_content_max_width = 'max-w-none min-h-0 overflow-hidden lg:!pt-4' %}
+
+{% set xdata %}
+visualStudio({
+  imageDefaultModel: {{ option.features.imagine.default_model|default(null)|json_encode|raw }},
+  videoDefaultModel: {{ option.features.video.default_model|default(null)|json_encode|raw }},
+  currentUser: {{ {
+    id: user.id|default(null),
+    first_name: user.first_name|default(''),
+    last_name: user.last_name|default(''),
+    name: user.name|default(''),
+    email: user.email|default(''),
+    avatar: user.avatar|default(''),
+    is_admin: user.role == 'admin'
+  }|json_encode|raw }},
+  capabilities: {{ capabilities|json_encode|raw }},
+  imageServices: {{ image_services|json_encode|raw }},
+  videoServices: {{ video_services|json_encode|raw }},
+  ttsServices: {{ tts_services|json_encode|raw }}
+})
+{% endset %}
+
+{% block title p__('title', 'Canva')|title %}
+
+{% block template %}
+  <div
+    x-ref="visualStudioMount"
+    class="h-[calc(100dvh-8.5rem)] min-h-0 shrink-0 overflow-hidden rounded-xl border border-line-dimmed bg-main lg:h-auto lg:grow lg:shrink">
+    <div x-ignore class="h-full min-h-0"></div>
+  </div>
+{% endblock %}
+
+{% block footer %}{% endblock %}

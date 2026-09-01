@@ -1,0 +1,19 @@
+<section class="aw-section aw-final-cta" aria-labelledby="final-cta-title">
+  <div class="aw-shell">
+    <div class="aw-final-cta__panel">
+      <div>
+        <p class="aw-eyebrow aw-eyebrow--light">{{ d__('theme', 'Make the next delivery easier to follow') }}</p>
+        <h2 id="final-cta-title">{{ d__('theme', 'Start with one brief. Keep every useful decision connected.') }}</h2>
+        <p>{{ d__('theme', 'Create the workspace, structure the work folder and invite collaborators when the context is ready.') }}</p>
+      </div>
+      <div class="aw-final-cta__actions">
+        {% if user is defined and user %}
+          <a class="aw-button aw-button--light" href="/app">{{ d__('theme', 'Continue in Avatawork') }}</a>
+        {% else %}
+          <a class="aw-button aw-button--light" href="{{ public_signup }}">{{ d__('theme', 'Create a workspace') }}</a>
+          <a class="aw-text-link aw-text-link--light" href="{{ public_login }}">{{ d__('theme', 'I already have an account') }}</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>

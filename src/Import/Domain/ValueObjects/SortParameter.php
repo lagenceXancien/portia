@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Import\Domain\ValueObjects;
+
+enum SortParameter: string
+{
+    case ID = 'id';
+    case CREATED_AT = 'created_at';
+    case UPDATED_AT = 'updated_at';
+    case STARTED_AT = 'started_at';
+    case TITLE = 'title';
+}

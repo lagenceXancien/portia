@@ -1,0 +1,118 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/blog' %}
+{% block title 'Abonnes du blog' %}
+
+{% set notice_messages = {
+  'status-updated': "Le statut de l'abonne a bien ete mis a jour.",
+  'missing-consent': "Confirme d'abord que tu as bien le consentement des contacts importes.",
+  'empty-import': "Aucun e-mail exploitable n'a ete trouve dans l'import."
+} %}
+
+{% block template %}
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h1>Abonnes</h1>
+      <p class="mt-2 text-content-dimmed">
+        Gere ta liste de diffusion, tes imports CSV et les statuts d'abonnement.
+      </p>
+    </div>
+
+    <a href="/admin/blog/subscribers/export" class="button button-outline">Exporter en CSV</a>
+  </div>
+
+  {% if notice and notice starts with 'imported-' %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ notice|split('-')|last }} abonnes ont ete importes.
+    </div>
+  {% elseif notice and notice_messages[notice] is defined %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ notice_messages[notice] }}
+    </div>
+  {% endif %}
+
+  <form method="get" action="/admin/blog/subscribers" class="box grid gap-4 md:grid-cols-4">
+    <div class="md:col-span-3">
+      <label for="q">Recherche</label>
+      <input id="q" type="text" name="q" value="{{ filters.q }}" class="input mt-2" placeholder="Rechercher par e-mail">
+    </div>
+
+    <div>
+      <label for="status">Statut</label>
+      <select id="status" name="status" class="input mt-2">
+        <option value="">Tous</option>
+        <option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>En attente</option>
+        <option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Actif</option>
+        <option value="unsubscribed" {{ filters.status == 'unsubscribed' ? 'selected' : '' }}>Desabonne</option>
+        <option value="bounced" {{ filters.status == 'bounced' ? 'selected' : '' }}>Bounce</option>
+        <option value="suppressed" {{ filters.status == 'suppressed' ? 'selected' : '' }}>Supprime</option>
+      </select>
+    </div>
+
+    <div class="md:col-span-4 flex justify-end gap-3">
+      <a href="/admin/blog/subscribers" class="button button-outline">Reinitialiser</a>
+      <button class="button button-accent" type="submit">Filtrer</button>
+    </div>
+  </form>
+
+  <form method="post" action="/admin/blog/subscribers/import" enctype="multipart/form-data" class="box grid gap-4">
+    <h2>Importer des abonnes</h2>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <div>
+        <label for="csv_file">Fichier CSV</label>
+        <input id="csv_file" type="file" name="csv_file" class="input mt-2" accept=".csv,text/csv">
+      </div>
+
+      <div>
+        <label for="csv_content">Ou coller une liste d'e-mails</label>
+        <textarea id="csv_content" name="csv_content" class="input mt-2 min-h-32" placeholder="email@example.com"></textarea>
+      </div>
+    </div>
+
+    <label class="flex items-start gap-3">
+      <input type="checkbox" name="consent_confirmed" value="1" class="mt-1">
+      <span class="text-sm text-content-dimmed">
+        Je confirme que ces contacts ont donne leur consentement pour recevoir les e-mails d'Avatawork.
+      </span>
+    </label>
+
+    <div class="flex justify-end">
+      <button type="submit" class="button button-accent">Importer</button>
+    </div>
+  </form>
+
+  <div class="flex flex-col gap-3">
+    {% for subscriber in subscribers %}
+      <article class="box flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div class="font-medium">{{ subscriber.email }}</div>
+          <div class="mt-1 text-sm text-content-dimmed">
+            {{ subscriber.status.value }} • {{ subscriber.source ?: 'manuel' }}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="active">
+            <button type="submit" class="button button-outline button-sm">Activer</button>
+          </form>
+
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="unsubscribed">
+            <button type="submit" class="button button-outline button-sm">Desabonner</button>
+          </form>
+
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="suppressed">
+            <button type="submit" class="button button-outline button-sm">Supprimer</button>
+          </form>
+        </div>
+      </article>
+    {% else %}
+      <div class="box text-content-dimmed">Aucun abonne trouve.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

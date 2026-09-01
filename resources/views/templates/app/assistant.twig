@@ -1,0 +1,615 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/assistants' %}
+
+{% set xdata %}
+assistant(
+	{{ (assistant is defined ? assistant : null)|json_encode|raw }},
+	{{ (recommended_model_keys|default([]))|json_encode|raw }},
+	{{ (unavailable_recommended_model|default(null))|json_encode|raw }}
+)
+{% endset %}
+
+{% block title (assistant is defined ? p__('title', 'Edit assistant') : p__('title', 'New assistant'))|title %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="submit">
+			<div class="flex flex-col items-start gap-2">
+				<a href="app/assistants" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center gap-1">
+					<span>{{ p__('button', 'Assistants') }}</span>
+					<i class="ti ti-chevron-right"></i>
+				</a>
+
+				<div class="flex flex-col gap-1">
+					<h1>
+						<span x-show="!assistant">{{ p__('heading', 'Créer un assistant') }}</span>
+						<span x-show="assistant">
+							{{ p__('heading', 'Edit assistant') }}:
+
+							<span class="font-normal text-intermediate-content" x-text="assistant?.name || ''"></span>
+						</span>
+					</h1>
+
+					<template x-if="assistant">
+						<x-uuid x-text="assistant.id"></x-uuid>
+					</template>
+				</div>
+			</div>
+
+
+			<div class="flex flex-col gap-2">
+				<template x-if="assistant && !isEditing">
+					<section class="flex flex-col gap-6 box" data-density="comfortable">
+						<div class="flex gap-6 justify-between items-center">
+							<div class="flex items-center gap-4">
+								<x-avatar icon="box" class="size-12" :src="avatarPreview()"></x-avatar>
+
+								<div>
+									<div class="flex gap-2 items-center">
+										<h2 x-text="assistant.name"></h2>
+										<span class="badge">
+											<template x-if="assistant.visibility == 0">
+												<span class="flex gap-1 items-center" x-tooltip.raw="{{ __('Accessible only by you') }}">
+													<i class="ti ti-lock"></i>
+													{{ p__('audience', 'Private') }}
+												</span>
+											</template>
+
+											<template x-if="assistant.visibility == 1">
+												<span class="flex gap-1 items-center" x-tooltip.raw="{{ __('Accessible by team members') }}">
+													<i class="ti ti-building"></i>
+													{{ p__('audience', 'Workspace') }}
+												</span>
+											</template>
+
+											<template x-if="assistant.visibility == 2">
+												<span class="flex gap-1 items-center" x-tooltip.raw="{{ __('Accessible by anyone') }}">
+													<i class="ti ti-world"></i>
+													{{ p__('audience', 'Public') }}
+												</span>
+											</template>
+										</span>
+									</div>
+
+									<p class="text-sm text-content-dimmed">
+										{{ __('Created on %s', '<x-time :datetime="assistant.created_at"></x-time>')|raw }}
+									</p>
+								</div>
+							</div>
+
+							<button type="button" class="button button-sm button-outline" @click="isEditing = true">
+								{{ p__('button', 'Modifier les détails') }}
+							</button>
+						</div>
+
+						<hr>
+
+						<div class="flex flex-wrap gap-y-6 gap-x-8 items-center">
+							<div class="min-w-min">
+								<div class="label">{{ p__('label', 'Expertise') }}</div>
+								<template x-if="assistant.expertise">
+									<div x-text="assistant.expertise"></div>
+								</template>
+								<template x-if="!assistant.expertise">
+									<div class="text-content-dimmed" x-text="`{{ __('Not set') }}`"></div>
+								</template>
+							</div>
+
+							<div class="min-w-min">
+								<div class="label">{{ p__('label', 'Model') }}</div>
+
+								<template x-if="assistant.model">
+									<div x-text="assistant.model"></div>
+								</template>
+								<template x-if="!assistant.model">
+									<div class="text-content-dimmed" x-text="`{{ __('Not set') }}`"></div>
+								</template>
+							</div>
+
+							<template x-if="assistant.description">
+								<div class="min-w-min">
+									<div class="label">{{ p__('label', 'Description') }}</div>
+									<div class="line-clamp-1" x-text="assistant.description"></div>
+								</div>
+							</template>
+						</div>
+
+						<hr>
+
+						<div>
+							<div class="flex flex-wrap gap-2">
+								<a :href="`app/chat/${assistant.id}`" class="button button-sm">
+									<i class="ti ti-message-2-filled"></i>
+									{{ p__('button', 'Démarrer une conversation') }}
+								</a>
+
+							</div>
+						</div>
+					</section>
+				</template>
+
+				<template x-if="!assistant || isEditing">
+					<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+						<h2 class="col-span-2">{{ p__('heading', 'Details') }}</h2>
+
+						<div class="relative col-span-2 p-6 mt-2 box" x-data="{file:null}">
+							<div class="flex relative z-10 flex-col gap-6 justify-between items-start sm:flex-row">
+								<div class="flex gap-2 items-center">
+									<x-avatar icon="box" :src="avatarPreview()"></x-avatar>
+
+									<div>
+										<div class="font-bold" x-text="model.name || assistant?.name || `{{ __('Nom de l’assistant') }}`"></div>
+
+										<div class="text-xs text-content-dimmed" x-text="model.expertise || assistant?.expertise || `{{ __('Expertise') }}`"></div>
+									</div>
+								</div>
+
+								<button type="button" class="w-full button button-sm button-dimmed sm:w-auto" @click="$refs.file.click()">{{ p__('button', 'Parcourir les fichiers') }}</button>
+							</div>
+
+							<input type="file" @change="setAvatarFile($refs.file.files[0]); $refs.file.value = ''" class="hidden" accept="image/jpeg,image/png,image/webp" x-ref="file">
+						</div>
+
+						<div>
+							<label for="name">{{ p__('label', 'Name') }}</label>
+							<input type="text" id="name" class="mt-2 input" autocomplete="off" :placeholder="assistant?.name || `{{ __('Mail Guru') }}`" required x-model="model.name" maxlength="64"/>
+						</div>
+
+						<div>
+							<label for="expertise">{{ p__('label', 'Expertise') }}</label>
+							<input type="text" id="expertise" class="mt-2 input" autocomplete="off" :placeholder="assistant?.expertise || `{{ __('Assistant e-mail') }}`" x-model="model.expertise" maxlength="128"/>
+						</div>
+
+						<div class="md:col-span-2">
+							<label for="description">{{ p__('label', 'Description') }}</label>
+							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Ajoutez une courte description du rôle de cet assistant') }}`" x-model="model.description" maxlength="255">
+
+							<ul class="info mt-2">
+								<li>
+									{{ __("The description will be visible to anyone who uses this assistant.") }}
+								</li>
+							</ul>
+						</div>
+
+						<div class="md:col-span-2">
+							<label for="instructions">{{ p__('label', 'Instructions') }}</label>
+
+							<textarea id="instructions" rows="5" class="mt-2 input" autocomplete="off" :placeholder="assistant?.instructions || `{{ __('Que fait cet assistant ? Comment doit-il se comporter ? Que doit-il éviter ?') }}`" x-model="model.instructions"></textarea>
+
+							<ul class="info mt-2">
+								<li>
+									{{ __("Provide clear instructions for the assistant. Describe what it does, how it behaves, and what it should avoid doing.") }}
+								</li>
+								<li>
+									<strong class="text-content">{{ __('Important') }}:</strong>
+									{{ __("Conversations with this assistant can potentially include part or all of the instructions you provide.") }}
+								</li>
+							</ul>
+						</div>
+
+						<div>
+							<label for="model">{{ p__('label', 'Visibility') }}</label>
+
+							<select class="mt-2 input" id="visibility" x-model="model.visibility">
+								<option value="2">{{ p__('input-value', 'Public') }}</option>
+								<option value="1">{{ p__('input-value', 'Workspace') }}</option>
+								<option value="0">{{ p__('input-value', 'Only me') }}</option>
+							</select>
+
+							<ul class="info mt-2">
+								<template x-if="model.visibility == 2">
+									<li>
+										{{ __("Anyone can use this assistant.") }}
+									</li>
+								</template>
+
+								<template x-if="model.visibility == 1">
+									<li>
+										{{ __("Anyone within the workspace can use this assistant.") }}
+									</li>
+								</template>
+
+								<template x-if="model.visibility == 0">
+									<li>
+										{{ __("Only you can use this assistant.") }}
+									</li>
+								</template>
+							</ul>
+						</div>
+
+						<div>
+							<label for="model">{{ p__('label', 'Recommended model') }}</label>
+
+							<select class="mt-2 input" id="model" x-model="model.model">
+								<option value="">
+									{{ p__('input-value', 'None') }}
+								</option>
+
+								{% for service in recommended_model_services|default([]) %}
+									{% for model in service.models %}
+										<option value="{{ model.key }}">
+											{{ model.name }}
+										</option>
+									{% endfor %}
+								{% endfor %}
+							</select>
+
+							<ul class="info mt-2">
+								<li x-cloak x-show="unavailableRecommendedModel" class="text-failure">
+									{{ __("Le modèle recommandé enregistré n'est plus disponible dans ce workspace.") }}
+									<span class="font-medium text-content" x-text="unavailableRecommendedModel"></span>
+								</li>
+								<li>
+									{{ __("The recommended model will be automatically used when users start a chat with the assistant, if their workspace has access to it.") }}
+								</li>
+								<li>
+									{{ __("If the recommended model is not accessible, an available model will be selected automatically.") }}
+								</li>
+								<li>
+									{{ __("Users can always switch to a different model through the chat settings.") }}
+								</li>
+							</ul>
+						</div>
+					</section>
+				</template>
+
+				<template x-if="!isEditing">
+					<section class="grid gap-6 box" data-density="comfortable" x-show="!isEditing">
+						<div class="flex items-center justify-between">
+							<h2>{{ p__('heading', 'Base de connaissances') }}</h2>
+
+							<template x-if="resources.length > 0 || (assistant?.dataset || []).length > 0">
+								<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
+									<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
+										<i class="ti ti-plus"></i>
+										{{ p__('button', 'Ajouter un document') }}
+									</button>
+
+									<div class="menu" x-ref="context">
+										<ul>
+											<li>
+												<button class="menu-item" @click.prevent="modal.open('select-source-modal')">
+													<i class="ti ti-hand-click"></i>
+													{{ __('Sélectionner des sources') }}
+												</button>
+											</li>
+
+											<li>
+												<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
+													<i class="ti ti-file-description"></i>
+													{{ __('Ajouter des fichiers') }}
+												</button>
+											</li>
+
+											<li>
+												<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
+													<i class="ti ti-link"></i>
+													{{ __('Ajouter des liens') }}
+												</button>
+											</li>
+										</ul>
+									</div>
+								</div>
+							</template>
+						</div>
+
+						<template x-if="resources.length == 0 && (assistant?.dataset || []).length == 0">
+							<div class="flex relative flex-col gap-4 items-center p-10 group bg-line-super-dimmed/50 border border-line-dimmed rounded-lg">
+								<div class="flex flex-col gap-1 items-center">
+									<h3>{{ p__('heading', 'Aucun document') }}</h3>
+									<p class="text-sm text-content-dimmed">
+										{{ p__('info', 'Cet assistant n’a pas encore de document attaché.') }}
+									</p>
+								</div>
+
+								<div>
+									<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
+										<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
+											<i class="ti ti-plus"></i>
+											{{ p__('button', 'Ajouter un document') }}
+										</button>
+
+										<div class="menu" x-ref="context">
+											<ul>
+												<li>
+													<button class="menu-item" @click.prevent="modal.open('select-source-modal')">
+														<i class="ti ti-hand-click"></i>
+														{{ __('Sélectionner des sources') }}
+													</button>
+												</li>
+
+												<li>
+													<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
+														<i class="ti ti-file-description"></i>
+														{{ __('Ajouter des fichiers') }}
+													</button>
+												</li>
+
+												<li>
+													<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
+														<i class="ti ti-link"></i>
+														{{ __('Ajouter des liens') }}
+													</button>
+												</li>
+											</ul>
+										</div>
+									</div>
+								</div>
+							</div>
+						</template>
+
+						<template x-if="resources.length > 0 || assistant?.dataset.length > 0">
+							<div class="grid grid-cols-1 gap-1">
+								<template x-for="unit in assistant?.dataset">
+									<div class="grid grid-cols-1 gap-1">
+										<template x-if="unit.object === 'file_unit'">
+											<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group" :key="unit.id" x-data>
+												<div class="flex justify-center items-center w-10 h-10 shrink-0">
+													<i class="text-2xl ti ti-file-description"></i>
+												</div>
+
+												<div class="min-w-0 grow">
+													<div class="text-sm font-bold truncate" x-text="unit.title"></div>
+
+													<div class="mt-0.5 text-xs truncate text-content-dimmed">
+														<span class="uppercase" x-text="unit.file.extension"></span>
+														·
+														<x-filesize :data-value="unit.file.size"></x-filesize>
+														·
+														{{ __('Prêt à utiliser') }}
+													</div>
+												</div>
+
+												<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
+													<button type="button" class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
+														<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+													</button>
+
+													<div class="menu" x-ref="context">
+														<ul>
+															<li>
+																<a :href="unit.file.url" download target="_blank" class="menu-item">
+																	{{ p__('button', 'Télécharger') }}
+																</a>
+															</li>
+
+															<li>
+																<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
+																	{{ p__('button', 'Detach') }}
+																</button>
+															</li>
+														</ul>
+													</div>
+												</div>
+											</div>
+										</template>
+
+										<template x-if="unit.object === 'link_unit'">
+											<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group" :key="unit.id" x-data>
+												<div class="flex justify-center items-center w-10 h-10 shrink-0">
+													<i class="text-2xl ti ti-link"></i>
+												</div>
+
+												<div class="min-w-0 grow">
+													<div class="text-sm font-bold truncate">
+														<a :href="unit.url" target="_blank" x-text="unit.title" class="hover:underline"></a>
+													</div>
+
+													<div class="mt-0.5 text-xs truncate text-content-dimmed">
+														<span>
+															{{ __('Date:')}}
+															<x-time :datetime="unit.created_at" data-type="date"></x-time>
+														</span>
+														·
+														{{ __('Prêt à utiliser') }}
+													</div>
+												</div>
+
+												<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
+													<button type="button" class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
+														<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
+													</button>
+
+													<div class="menu" x-ref="context">
+														<ul>
+															<li>
+																<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
+																	{{ p__('button', 'Supprimer') }}
+																</button>
+															</li>
+														</ul>
+													</div>
+												</div>
+											</div>
+										</template>
+									</div>
+								</template>
+
+								<template x-for="r in resources">
+									<div class="grid grid-cols-1 gap-1">
+						<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'retrying', 'failed'].includes(r.status) ? 'opacity-50 hover:opacity-100' : null" :key="r.id">
+											<div class="flex justify-center items-center w-10 h-10 shrink-0">
+												<i class="text-2xl ti ti-file-description" :class="r.object === 'file_unit' ? 'ti ti-file-description' : 'ti ti-link'"></i>
+											</div>
+
+											<div class="min-w-0 grow">
+												<div class="text-sm font-bold truncate" x-text="r.title"></div>
+
+												<div class="mt-0.5 text-xs truncate text-content-dimmed">
+													<template x-if="r.object === 'file_unit'">
+														<span class="uppercase" x-text="r.file.extension"></span>
+													</template>
+
+													<template x-if="r.object === 'link_unit'">
+														<span class="text-sm truncate" x-text="r.url"></span>
+													</template>
+													·
+													<template x-if="r.status == 'processing'">
+														<span class="text-content animate-pulse">{{ __('Traitement') }}</span>
+													</template>
+
+											<template x-if="r.status == 'pending'">
+												<span class="text-orange-500">{{ __('En attente') }}</span>
+											</template>
+
+											<template x-if="r.status == 'retrying'">
+												<span class="text-orange-500">{{ __('Nouvelle tentative...') }}</span>
+											</template>
+
+											<template x-if="r.status == 'failed'">
+														<span class="inline-flex gap-1 items-center text-failure">
+															{{ __('Erreur') }}
+															<i class="text-sm ti ti-alert-circle" x-tooltip="r.error"></i>
+														</span>
+													</template>
+												</div>
+											</div>
+
+											<div class="text-content-dimmed shrink-0">
+									<template x-if="r.status == 'failed'">
+										<button type="button" class="me-2" @click="retryResource(r)" aria-label="{{ __('Réessayer') }}">
+											<i class="text-xl ti ti-refresh" x-tooltip.raw="{{ __('Réessayer') }}"></i>
+										</button>
+									</template>
+
+									<template x-if="r.status != 'processing' && r.status != 'retrying'">
+										<button type="button" @click="removeResource(r)" aria-label="{{ __('Retirer') }}">
+														<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Retirer') }}"></i>
+													</button>
+												</template>
+
+									<template x-if="r.status == 'processing' || r.status == 'retrying'">
+													{% include "snippets/spinner.twig" %}
+												</template>
+											</div>
+										</div>
+									</div>
+								</template>
+							</div>
+						</template>
+					</section>
+				</template>
+
+				<template x-if="assistant && !isEditing">
+					<section class="flex flex-col gap-6 box" data-density="comfortable">
+						<h2>{{ p__('heading', 'Zone de danger') }}</h2>
+
+						<div class="flex justify-between items-center">
+							<div class="">
+								<label>{{ p__('label', 'Supprimer l’assistant') }}</label>
+								<div>
+									{{ __('Une fois l’assistant supprimé, il ne pourra pas être restauré.') }}
+								</div>
+							</div>
+
+							<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('delete-assistant-modal')">
+								{{ p__('button', 'Supprimer l’assistant') }}
+							</button>
+						</div>
+					</section>
+				</template>
+			</div>
+
+			<template x-if="assistant && isEditing">
+				<div class="flex flex-col gap-2 justify-end md:col-span-2">
+					<button type="submit" class="button w-full" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Enregistrer les modifications') }}
+					</button>
+
+					<button type="button" class="button button-outline w-full" @click="cancelEditing()">
+						{{ p__('button', 'Annuler') }}
+					</button>
+				</div>
+			</template>
+
+			<template x-if="!assistant">
+				<div>
+					<button type="submit" class="button w-full" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Créer l’assistant') }}
+					</button>
+				</div>
+			</template>
+		</form>
+	</x-form>
+
+	<template x-if="assistant">
+		<modal-element name="delete-assistant-modal">
+			<form class="modal" @submit.prevent="remove()">
+				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
+
+					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
+					</svg>
+
+					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
+						<i class="text-4xl ti ti-trash"></i>
+					</div>
+				</div>
+
+				<div class="mt-4 text-lg text-center"></div>
+
+				<div class="flex flex-col gap-2 items-center text-center">
+					<div class="text-lg text-center">
+						{{ __('Voulez-vous vraiment supprimer cet assistant ?') }}
+					</div>
+
+					<p class="text-sm text-content-dimmed">
+						{{ __("Cette action est définitive. Les conversations existantes avec cet assistant seront conservées.") }}
+					</p>
+				</div>
+
+				<div class="flex gap-4 justify-center items-center mt-10">
+					<button class="button button-outline" @click="modal.close()" type="button">
+						{{ p__('button', 'Annuler') }}
+					</button>
+
+					<button class="button button-failure" type="submit" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Supprimer l’assistant') }}
+					</button>
+				</div>
+			</form>
+		</modal-element>
+	</template>
+
+	{% include "snippets/add-source-modals.twig" %}
+
+	<modal-element name="delete-modal">
+		<template x-if="currentResource">
+			<form class="modal flex flex-col items-center gap-6" @submit.prevent="deleteResource(currentResource);">
+				<div class="relative flex items-center justify-center w-24 h-24 mx-auto rounded-full text-failure/25">
+					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
+					</svg>
+
+					<div class="flex items-center justify-center w-20 h-20 text-4xl transition-all rounded-full bg-failure/25 text-failure">
+						<i class="text-4xl ti ti-unlink"></i>
+					</div>
+				</div>
+
+				<div class="flex flex-col gap-2 items-center text-center">
+					<div class="text-lg text-center">
+						{{ __('Voulez-vous vraiment détacher ce fichier ?') }}
+					</div>
+				</div>
+
+				<div class="flex gap-4 justify-center items-center">
+					<button class="button button-outline" @click="modal.close()" type="button">
+						{{ p__('button', 'Non, annuler') }}
+					</button>
+
+					<button class="button button-failure" type="submit" :processing="isDeleting">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Oui, détacher') }}
+					</button>
+				</div>
+			</form>
+		</template>
+	</modal-element>
+
+{% endblock %}

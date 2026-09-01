@@ -1,0 +1,71 @@
+{% extends '@theme/layouts/theme.twig' %}
+
+{% block title %}{{ d__('theme', 'Use cases') }}{% endblock %}
+
+{% block template %}
+  <section class="aw-page-hero">
+    <div class="aw-shell aw-page-hero__inner">
+      <p class="aw-eyebrow">{{ d__('theme', 'Built around real delivery work') }}</p>
+      <h1>{{ d__('theme', 'A clear operating space for every production rhythm.') }}</h1>
+      <p>{{ d__('theme', 'Avatawork keeps the brief, production context, reviews and client decisions connected. Each team can shape that path around its own responsibilities.') }}</p>
+    </div>
+  </section>
+
+  <section class="aw-section" aria-labelledby="use-cases-title">
+    <div class="aw-shell">
+      <div class="aw-section-heading">
+        <p class="aw-eyebrow">{{ d__('theme', 'Use cases') }}</p>
+        <h2 id="use-cases-title">{{ d__('theme', 'One shared flow, adapted to the work at hand.') }}</h2>
+      </div>
+
+      <div class="aw-use-case-grid">
+        <article class="aw-use-case-card">
+          <span class="aw-card-index" aria-hidden="true">01</span>
+          <h3>{{ d__('theme', 'Entrepreneurs') }}</h3>
+          <p>{{ d__('theme', 'Turn an idea into a structured brief, reuse a PromptKit method, produce the required formats and keep the next action visible.') }}</p>
+          <ul class="aw-check-list">
+            <li>{{ d__('theme', 'A work folder for each initiative') }}</li>
+            <li>{{ d__('theme', 'Coach guidance linked to the context') }}</li>
+            <li>{{ d__('theme', 'Progression that makes the next step explicit') }}</li>
+          </ul>
+        </article>
+
+        <article class="aw-use-case-card">
+          <span class="aw-card-index" aria-hidden="true">02</span>
+          <h3>{{ d__('theme', 'Marketing teams') }}</h3>
+          <p>{{ d__('theme', 'Keep campaign context beside text, image, audio and video production, then centralise review before publication.') }}</p>
+          <ul class="aw-check-list">
+            <li>{{ d__('theme', 'Reusable production methods') }}</li>
+            <li>{{ d__('theme', 'Workspace review with named decisions') }}</li>
+            <li>{{ d__('theme', 'Private drafts separated from shared material') }}</li>
+          </ul>
+        </article>
+
+        <article class="aw-use-case-card">
+          <span class="aw-card-index" aria-hidden="true">03</span>
+          <h3>{{ d__('theme', 'Studios and service providers') }}</h3>
+          <p>{{ d__('theme', 'Organise client work without scattering the brief, files and feedback across unrelated tools.') }}</p>
+          <ul class="aw-check-list">
+            <li>{{ d__('theme', 'A dedicated work folder per assignment') }}</li>
+            <li>{{ d__('theme', 'Client presentations for focused review') }}</li>
+            <li>{{ d__('theme', 'Comments and decisions kept with the delivery') }}</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="aw-section aw-section--ink">
+    <div class="aw-shell aw-split-callout">
+      <div>
+        <p class="aw-eyebrow aw-eyebrow--light">{{ d__('theme', 'Start from your workflow') }}</p>
+        <h2>{{ d__('theme', 'Bring one real brief. Build the path around it.') }}</h2>
+      </div>
+      {% if user is defined and user %}
+        <a class="aw-button aw-button--light" href="/app">{{ d__('theme', 'Open Avatawork') }}</a>
+      {% else %}
+        <a class="aw-button aw-button--light" href="{{ public_signup }}">{{ d__('theme', 'Create a workspace') }}</a>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

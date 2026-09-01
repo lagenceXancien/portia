@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+use Affiliate\Infrastructure\AffiliateModuleBootstrapper;
+use Ai\Infrastructure\AiModuleBootstrapper;
+use Assistant\Infrastructure\AssistantModuleBootstrapper;
+use ClientPresentation\Infrastructure\ClientPresentationModuleBootstrapper;
+use Import\Infrastructure\ImportModuleBootstrapper;
+use Category\Infrastructure\CategoryModuleBootstrapper;
+use Billing\Infrastructure\BillingModuleBootstrapper;
+use Chatbot\Infrastructure\ChatbotModuleBootstrapper;
+use Dataset\Infrastructure\DatasetModuleBootstrapper;
+use File\Infrastructure\FileModuleBootstrapper;
+use Option\Infrastructure\OptionModuleBootstrapper;
+use Plugin\Infrastructure\PluginModuleBootstrapper;
+use Progression\Infrastructure\ProgressionModuleBootstrapper;
+use Preset\Infrastructure\PresetModuleBootstrapper;
+use Shared\Infrastructure\Bootstrappers\ConsoleBootstrapper;
+use Shared\Infrastructure\Bootstrappers\DoctrineBootstrapper;
+use Shared\Infrastructure\Bootstrappers\FileSystemBootstrapper;
+use Shared\Infrastructure\Bootstrappers\MailerBootstrapper;
+use Shared\Infrastructure\Bootstrappers\PreferencesBootstrapper;
+use Shared\Infrastructure\Bootstrappers\RoutingBootstrapper;
+use Stat\Infrastructure\StatModuleBootstrapper;
+use User\Infrastructure\UserModuleBootstrapper;
+use VisualStudio\Infrastructure\VisualStudioModuleBootstrapper;
+use Voice\Infrastructure\VoiceModuleBootstrapper;
+use WorkFolder\Infrastructure\WorkFolderModuleBootstrapper;
+use Workspace\Infrastructure\WorkspaceModuleBootstrapper;
+
+return [
+    FileSystemBootstrapper::class,
+    DoctrineBootstrapper::class,
+
+    WorkspaceModuleBootstrapper::class,
+    OptionModuleBootstrapper::class,
+    UserModuleBootstrapper::class,
+    DatasetModuleBootstrapper::class,
+    CategoryModuleBootstrapper::class,
+    PresetModuleBootstrapper::class,
+    BillingModuleBootstrapper::class,
+    VoiceModuleBootstrapper::class,
+    AiModuleBootstrapper::class,
+    ImportModuleBootstrapper::class,
+    StatModuleBootstrapper::class,
+    WorkFolderModuleBootstrapper::class,
+    ClientPresentationModuleBootstrapper::class,
+    ProgressionModuleBootstrapper::class,
+    VisualStudioModuleBootstrapper::class,
+    AssistantModuleBootstrapper::class,
+    AffiliateModuleBootstrapper::class,
+    FileModuleBootstrapper::class,
+    ChatbotModuleBootstrapper::class,
+
+    ConsoleBootstrapper::class,
+    RoutingBootstrapper::class,
+    MailerBootstrapper::class,
+
+    PluginModuleBootstrapper::class,
+    PreferencesBootstrapper::class,
+];

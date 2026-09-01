@@ -1,0 +1,13 @@
+{
+  "src/css/index.css": {
+    "file": "assets/avatawork-public.9f5409d8.css",
+    "src": "src/css/index.css",
+    "isEntry": true
+  },
+  "src/js/index.js": {
+    "file": "assets/avatawork-public.71ba96d4.js",
+    "name": "public-theme",
+    "src": "src/js/index.js",
+    "isEntry": true
+  }
+}

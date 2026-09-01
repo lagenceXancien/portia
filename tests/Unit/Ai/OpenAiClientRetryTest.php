@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Ai;
+
+use Ai\Domain\Exceptions\ApiException;
+use Ai\Infrastructure\Services\OpenAi\Client;
+use Ai\Infrastructure\Services\ProviderNetwork\AuthenticatedProviderRequestPolicy;
+use Laminas\Diactoros\RequestFactory;
+use Laminas\Diactoros\Response;
+use Laminas\Diactoros\StreamFactory;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\ClientInterface;
+
+final class OpenAiClientRetryTest extends TestCase
+{
+    public function testRateLimitRetriesAtMostThreeTimes(): void
+    {
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::exactly(4))
+            ->method('sendRequest')
+            ->willReturn($this->rateLimitedResponse());
+        $client = $this->client($http);
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('rate limit exceeded');
+
+        $client->sendRequest('POST', '/v1/responses', ['model' => 'test']);
+    }
+
+    public function testThirdRetryCanCompleteSuccessfully(): void
+    {
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::exactly(4))
+            ->method('sendRequest')
+            ->willReturnOnConsecutiveCalls(
+                $this->rateLimitedResponse(),
+                $this->rateLimitedResponse(),
+                $this->rateLimitedResponse(),
+                (new Response())->withStatus(200)
+            );
+
+        $response = $this->client($http)->sendRequest(
+            'POST',
+            '/v1/responses',
+            ['model' => 'test']
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function testRetryAfterAboveThirtySecondsIsRejectedWithoutSleeping(): void
+    {
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())
+            ->method('sendRequest')
+            ->willReturn(
+                (new Response())
+                    ->withStatus(429)
+                    ->withHeader('Retry-After', '31')
+            );
+
+        $this->expectException(ApiException::class);
+        $this->client($http)->sendRequest('GET', '/v1/models');
+    }
+
+    public function testMultipartFileDescriptorKeepsFilenameAndContentType(): void
+    {
+        $multipartBody = '';
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())
+            ->method('sendRequest')
+            ->with(self::callback(
+                static function ($request) use (&$multipartBody): bool {
+                    $multipartBody = (string) $request->getBody();
+
+                    return true;
+                }
+            ))
+            ->willReturn((new Response())->withStatus(200));
+
+        $this->client($http)->sendRequest(
+            'POST',
+            '/v1/audio/transcriptions',
+            [
+                'file' => [
+                    'resource' => (new StreamFactory())->createStream('audio-bytes'),
+                    'filename' => 'recording.webm',
+                    'headers' => ['Content-Type' => 'audio/webm'],
+                ],
+                'model' => 'whisper-1',
+            ],
+            headers: ['Content-Type' => 'multipart/form-data'],
+        );
+
+        self::assertStringContainsString(
+            'name="file"; filename="recording.webm"',
+            $multipartBody,
+        );
+        self::assertStringContainsString('Content-Type: audio/webm', $multipartBody);
+        self::assertStringContainsString('audio-bytes', $multipartBody);
+    }
+
+    private function client(ClientInterface $http): Client
+    {
+        return new Client(
+            $http,
+            new RequestFactory(),
+            new StreamFactory(),
+            new AuthenticatedProviderRequestPolicy(),
+            apiKey: 'test-key'
+        );
+    }
+
+    private function rateLimitedResponse(): Response
+    {
+        return (new Response())
+            ->withStatus(429)
+            ->withHeader('Retry-After', '0');
+    }
+}

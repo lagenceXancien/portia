@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace WorkFolder\Domain\Repositories;
+
+use DateTimeInterface;
+use Shared\Domain\Repositories\RepositoryInterface;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Domain\ValueObjects\SortDirection;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
+use WorkFolder\Domain\Exceptions\WorkFolderTaskNotFoundException;
+use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
+{
+    public function add(WorkFolderTaskEntity $task): static;
+
+    public function remove(WorkFolderTaskEntity $task): static;
+
+    /**
+     * @throws WorkFolderTaskNotFoundException
+     */
+    public function ofId(Id $id): WorkFolderTaskEntity;
+
+    public function filterByFolder(WorkFolderEntity $folder): static;
+
+    public function filterByWorkspace(WorkspaceEntity $workspace): static;
+
+    public function filterByStatus(WorkFolderTaskStatus $status): static;
+
+    public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static;
+
+    public function sortByCreated(SortDirection $dir): static;
+
+    public function open(): static;
+
+    public function dueFirst(): static;
+
+    public function manualOrder(): static;
+}

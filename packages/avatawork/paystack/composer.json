@@ -1,0 +1,35 @@
+{
+    "name": "avatawork/paystack",
+    "description": "Paystack integration for Avatawork",
+    "version": "3.0.2",
+    "type": "avatawork-plugin",
+    "homepage": "https://avatawork.com",
+    "time": "2025-03-31",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Avatawork",
+            "email": "support@avatawork.com",
+            "homepage": "https://avatawork.com",
+            "role": "Owner"
+        }
+    ],
+    "support": {
+        "docs": "https://docs.avatawork.com/",
+        "email": "support@avatawork.com"
+    },
+    "require": {
+        "avatawork/composer": "^1.0.0"
+    },
+    "extra": {
+        "entry-class": "Avatawork\\Paystack\\Plugin",
+        "title": "Paystack",
+        "description": "Modern online and offline payments for Africa.",
+        "status": "active"
+    },
+    "autoload": {
+        "psr-4": {
+            "Avatawork\\Paystack\\": "src/"
+        }
+    }
+}

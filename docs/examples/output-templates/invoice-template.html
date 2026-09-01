@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>${document_title}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            color: #111827;
+            margin: 40px;
+        }
+
+        h1, h2 {
+            margin: 0 0 12px;
+        }
+
+        .meta {
+            margin-bottom: 24px;
+        }
+
+        .meta div {
+            margin-bottom: 6px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 24px;
+        }
+
+        th, td {
+            border: 1px solid #d1d5db;
+            padding: 10px 12px;
+            text-align: left;
+        }
+
+        th {
+            background: #f3f4f6;
+        }
+
+        .document-body {
+            margin-top: 24px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>${document_title}</h1>
+
+    <div class="meta">
+        <div><strong>Client:</strong> ${client_name}</div>
+        <div><strong>Invoice number:</strong> ${invoice_number}</div>
+        <div><strong>Generated at:</strong> ${generated_at}</div>
+        <div><strong>Prepared by:</strong> ${user_name}</div>
+        <div><strong>Workspace:</strong> ${workspace_name}</div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Description</th>
+                <th>Quantite</th>
+                <th>Prix unitaire</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>${line_items.description}</td>
+                <td>${line_items.quantity}</td>
+                <td>${line_items.unit_price}</td>
+                <td>${line_items.line_total}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="document-body">${document_html}</div>
+</body>
+</html>

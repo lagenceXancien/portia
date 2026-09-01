@@ -1,0 +1,22 @@
+{% extends "/layouts/base.twig" %}
+
+{% block title %}{{ project.title|default('Canva partagé') }}{% endblock %}
+
+{% block styles %}
+  <link rel="stylesheet" href="{{ '/resources/assets/css/visual-studio-shared.css'|asset }}">
+{% endblock %}
+
+{% block layout %}
+  <main class="avs-shared-page">
+    <script id="visual-studio-shared-project" type="application/json">{{ project|json_encode|raw }}</script>
+
+    <div
+      id="visual-studio-shared-root"
+      class="avs-shared-root"
+      data-snapshot-url="{{ snapshot_url|e('html_attr') }}"></div>
+  </main>
+{% endblock %}
+
+{% block scripts %}
+  <script type="module" src="{{ '/resources/assets/js/visual-studio-shared.jsx'|asset }}"></script>
+{% endblock %}

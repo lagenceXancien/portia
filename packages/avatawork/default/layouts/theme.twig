@@ -1,0 +1,46 @@
+{% set site_name = 'Avatawork' %}
+{% set site_description = d__('theme', 'From brief to delivery, Avatawork brings work, AI and client reviews together in one space.') %}
+{% set page_title = block('title')|trim %}
+{% set public_home = '/' ~ (locale.code ?? 'fr-FR') %}
+{% set public_login = public_home ~ '/login' %}
+{% set public_signup = public_home ~ '/signup' %}
+<!doctype html>
+<html lang="{{ locale.code ?? 'fr-FR' }}" dir="{{ locale.dir ?? 'ltr' }}" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <meta name="color-scheme" content="light dark">
+    <meta name="application-name" content="{{ site_name }}">
+    <meta name="description" content="{{ site_description }}">
+    <meta name="avatawork-csrf-cookie" content="{{ (env.COOKIE_PREFIX|default('') ~ 'csrf')|e('html_attr') }}">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ site_name }}">
+    <meta property="og:title" content="{{ page_title is empty ? site_name : page_title ~ ' | ' ~ site_name }}">
+    <meta property="og:description" content="{{ site_description }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ page_title is empty ? site_name : page_title ~ ' | ' ~ site_name }}">
+    <meta name="twitter:description" content="{{ site_description }}">
+
+    <link rel="icon" href="/assets/favicon.f7d410b6.svg" type="image/svg+xml">
+    {% if option.pwa.is_enabled is not defined or option.pwa.is_enabled %}
+      <link rel="manifest" href="/app.webmanifest">
+    {% endif %}
+    <link rel="stylesheet" href="{{ '/src/css/index.css'|asset_url }}">
+    <script defer src="{{ '/src/js/index.js'|asset_url }}"></script>
+
+    <title>{{ page_title is empty ? site_name : page_title ~ ' | ' ~ site_name }}</title>
+  </head>
+  <body>
+    <a class="aw-skip-link" href="#main-content">{{ d__('theme', 'Skip to content') }}</a>
+    {% include '@theme/sections/header.twig' %}
+
+    <main id="main-content" tabindex="-1">
+      {% block template %}{% endblock %}
+    </main>
+
+    {% include '@theme/sections/footer.twig' %}
+    <p class="aw-sr-only" aria-live="polite" data-global-status></p>
+  </body>
+</html>

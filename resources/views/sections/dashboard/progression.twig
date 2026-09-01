@@ -1,0 +1,31 @@
+{% set coach_global_enabled = option.features.coach.is_enabled is defined ? option.features.coach.is_enabled : true %}
+{% set coach_plan_enabled = workspace.subscription.plan.config.coach.is_enabled is defined ? workspace.subscription.plan.config.coach.is_enabled : true %}
+{% set coach_enabled = coach_global_enabled and coach_plan_enabled %}
+
+{% if coach_enabled %}
+<section class="flex flex-col gap-4 box" data-density="comfortable">
+	<div class="flex items-center justify-between gap-3">
+		<div>
+			<h2>{{ p__('heading', 'Vos coachings') }}</h2>
+			<p class="text-sm text-content-dimmed">{{ __('Chaque programme garde ses séances séparées.') }}</p>
+		</div>
+
+		<a href="/app/coach" class="button button-sm button-outline">
+			<i class="ti ti-target-arrow"></i>
+			{{ p__('button', 'Ouvrir') }}
+		</a>
+	</div>
+
+	<div class="rounded-lg border border-line-dimmed p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+		<div class="grid gap-1">
+			<p class="font-medium">{{ __('Continue tes programmes Coach') }}</p>
+			<p class="text-sm text-content-dimmed">{{ __('Séances fiables, corrections validées et réflexes par programme.') }}</p>
+		</div>
+
+		<a href="/app/coach" class="button button-sm justify-center">
+			<i class="ti ti-arrow-right"></i>
+			{{ p__('button', 'Aller au Coach') }}
+		</a>
+	</div>
+</section>
+{% endif %}

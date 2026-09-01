@@ -1,0 +1,53 @@
+x-preview {
+  @apply fixed inset-0 z-60 opacity-0 invisible transition-opacity pointer-events-none;
+
+  &.open {
+    @apply visible opacity-100 pointer-events-auto;
+  }
+
+  .backdrop {
+    @apply fixed inset-0 flex flex-col items-center justify-center
+      bg-content/80 backdrop-blur-sm p-4 md:p-8;
+  }
+
+  .close {
+    @apply fixed top-4 end-4 z-10 size-10 flex items-center justify-center
+      text-main hover:text-content-dimmed transition-colors;
+  }
+
+  .content {
+    @apply flex flex-col items-center gap-4 max-w-[min(720px,90vw)];
+  }
+
+  .media {
+    @apply flex items-center justify-center max-w-[min(720px,90vw)]
+      max-h-[min(80dvh,calc(100dvh-12rem))];
+  }
+
+  .img,
+  .video {
+    @apply max-w-full max-h-[min(80dvh,calc(100dvh-12rem))]
+      w-auto h-auto object-contain rounded-2xl
+      shadow-xs;
+  }
+
+  .meta {
+    @apply flex flex-col items-start gap-1 w-full self-start;
+  }
+
+  .title {
+    @apply text-base font-bold text-main truncate max-w-full;
+  }
+
+  .size {
+    @apply text-sm text-content-dimmed;
+  }
+
+  .actions {
+    @apply flex items-center gap-3 mt-1;
+  }
+
+  .actions button {
+    @apply text-main hover:text-content-dimmed transition-colors text-xl;
+  }
+}

@@ -1,0 +1,40 @@
+{
+    "name": "avatawork/default",
+    "description": "Avatawork public product experience",
+    "version": "2.1.0",
+    "type": "avatawork-theme",
+    "homepage": "https://avatawork.com",
+    "time": "2026-07-15",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Avatawork",
+            "email": "support@avatawork.com",
+            "homepage": "https://avatawork.com",
+            "role": "Owner"
+        }
+    ],
+    "support": {
+        "email": "support@avatawork.com"
+    },
+    "require": {
+        "avatawork/composer": "^1.0.0"
+    },
+    "extra": {
+        "title": "Avatawork public theme",
+        "description": "Public workflow, product and client-review experience for Avatawork",
+        "public": [
+            {
+                "source": "assets/avatawork-public.9f5409d8.css",
+                "target": "assets/avatawork-public.9f5409d8.css"
+            },
+            {
+                "source": "assets/avatawork-public.71ba96d4.js",
+                "target": "assets/avatawork-public.71ba96d4.js"
+            },
+            ".vite"
+        ],
+        "status": "active"
+    },
+    "autoload": {}
+}

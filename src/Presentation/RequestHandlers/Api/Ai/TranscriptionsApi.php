@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Ai;
+
+use Ai\Application\Commands\GenerateTranscriptionCommand;
+use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Exceptions\ModelNotAccessibleException;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\Resources\Api\TranscriptionResource;
+use Presentation\Exceptions\HttpException;
+use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Uploads\UploadValidationException;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+#[Route(path: '/transcriptions', method: RequestMethod::POST)]
+class TranscriptionsApi extends AiServicesApi implements
+    RequestHandlerInterface
+{
+    public function __construct(
+        private Validator $validator,
+        private Dispatcher $dispatcher,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
+
+        /** @var WorkspaceEntity */
+        $ws = $request->getAttribute(WorkspaceEntity::class);
+
+        $this->validateRequest($request);
+
+        /** @var UploadedFileInterface */
+        $file = $request->getUploadedFiles()['file'];
+        $payload = (object) ($request->getParsedBody() ?: []);
+        $model = trim((string) ($payload->model ?? '')) ?: 'whisper-1';
+
+        $cmd = new GenerateTranscriptionCommand(
+            $ws,
+            $user,
+            $file,
+            $model,
+        );
+
+        try {
+            /** @var TranscriptionEntity */
+            $transcription = $this->dispatcher->dispatch($cmd);
+        } catch (InsufficientCreditsException $th) {
+            throw new HttpException(
+                'Insufficient credits',
+                StatusCode::FORBIDDEN
+            );
+        } catch (ModelNotAccessibleException $th) {
+            throw new HttpException(
+                $th->getMessage(),
+                StatusCode::FORBIDDEN,
+                previous: $th
+            );
+        } catch (UploadValidationException $th) {
+            throw new HttpException(
+                $th->getMessage(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                param: 'file',
+                previous: $th,
+            );
+        } catch (ApiException $th) {
+            throw new HttpException(
+                'The audio file could not be decoded or its format is not supported.',
+                StatusCode::UNPROCESSABLE_ENTITY,
+                param: 'file',
+                previous: $th,
+            );
+        }
+
+
+        return new JsonResponse(new TranscriptionResource(
+            $transcription
+        ), StatusCode::CREATED);
+    }
+
+    private function validateRequest(ServerRequestInterface $req): void
+    {
+        $this->validator->validateRequest($req, [
+            'file' => 'required|uploaded_file',
+            'model' => 'sometimes|nullable|string',
+        ]);
+    }
+}

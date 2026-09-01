@@ -1,0 +1,46 @@
+{% extends "/layouts/minimal.twig" %}
+
+{% block title "S'abonner - " ~ publication_site.title %}
+
+{% set notice_messages = {
+  pending: "Verifie ta boite mail pour confirmer ton inscription.",
+  confirmed: "Ton inscription est confirmee. Tu recevras les prochains contenus.",
+  unsubscribed: "Ta desinscription a bien ete prise en compte.",
+  'invalid-email': "Merci de saisir une adresse e-mail valide.",
+  'invalid-token': "Le lien utilise n'est plus valide.",
+  'already-subscribed': "Cette adresse e-mail est deja active sur la newsletter."
+} %}
+
+{% block template %}
+<div class="flex flex-col gap-8 py-6">
+  <div>
+    <a href="/blog" class="text-sm text-content-dimmed hover:text-content">Retour au blog</a>
+    <h1 class="mt-3 text-3xl font-semibold">S'abonner</h1>
+    <p class="mt-2 text-content-dimmed">
+      Recois les nouveaux articles, tutoriels et actualites d'Avatawork directement dans ta boite mail.
+    </p>
+  </div>
+
+  {% if notice and notice_messages[notice] is defined %}
+    <div class="rounded-3xl border border-success/20 bg-success/5 p-4 text-success">
+      {{ notice_messages[notice] }}
+    </div>
+  {% endif %}
+
+  <form method="post" action="/blog/subscribe" class="rounded-3xl border border-line bg-main p-6">
+    <div>
+      <label for="email">Votre adresse e-mail</label>
+      <input id="email" name="email" type="email" class="input mt-2" placeholder="vous@example.com" required>
+    </div>
+
+    <p class="mt-4 text-sm text-content-dimmed">
+      {{ publication_site.consentText ?: "En vous abonnant, vous acceptez de recevoir les contenus d'Avatawork par e-mail." }}
+    </p>
+
+    <div class="mt-5 flex flex-wrap gap-3">
+      <button type="submit" class="button button-accent">Confirmer mon inscription</button>
+      <a href="/blog/archive" class="button button-outline">Voir les archives</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

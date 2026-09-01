@@ -1,0 +1,27 @@
+{% extends "@emails/layout.twig" %}
+
+{% block content %}
+  <h1 style="margin:0 0 16px;">Confirmez votre inscription</h1>
+
+  <p style="margin:0 0 16px;">
+    Vous avez demande a rejoindre la newsletter de <strong>{{ site.title }}</strong>.
+  </p>
+
+  <p style="margin:0 0 24px;">
+    Cliquez sur le bouton ci-dessous pour confirmer votre adresse e-mail et recevoir les prochains articles, tutoriels et actualites.
+  </p>
+
+  <p style="margin:0 0 24px;">
+    <a href="{{ confirm_url }}" class="button">Confirmer mon inscription</a>
+  </p>
+
+  <p style="margin:0;">
+    Si vous n'etes pas a l'origine de cette demande, vous pouvez ignorer cet e-mail.
+  </p>
+
+  {% if site.footerText %}
+    <p style="margin:24px 0 0;color:#6B7280;font-size:14px;">
+      {{ site.footerText }}
+    </p>
+  {% endif %}
+{% endblock %}

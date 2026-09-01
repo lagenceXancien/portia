@@ -1,0 +1,19 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}
+{{ presentation.title }}
+{% endblock %}
+
+{% block content %}
+  <p>Bonjour {{ recipient.name }},</p>
+
+  <p>{{ sender.first_name.value|default('Avatawork') }} vous partage une présentation Avatawork liée au projet <strong>{{ presentation.folder.name }}</strong>.</p>
+
+  <p>
+    <a href="{{ public_url }}" class="button">Voir la présentation</a>
+  </p>
+
+  <p>Vous pourrez laisser vos retours directement sur la page de présentation.</p>
+
+  <p>Les actions d'approbation ou de demande de modifications sont liées à ce lien nominatif. Elles expirent au plus tard dans 7 jours et deviennent inutilisables après la première décision.</p>
+{% endblock %}

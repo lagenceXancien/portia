@@ -1,0 +1,21 @@
+{% extends "/layouts/base.twig" %}
+
+{% block title %}{{ presentation.title }}{% endblock %}
+
+{% block layout %}
+  <main class="min-h-screen bg-main text-content">
+    <script id="client-presentation-public-data" type="application/json">{{ {
+      presentation: presentation,
+      recipient: recipient
+    }|json_encode|raw }}</script>
+
+    <div id="client-presentation-public-root" class="mx-auto max-w-4xl px-5 py-10 md:px-8"></div>
+    <div id="client-presentation-captcha-source" class="hidden">
+      {% include "/snippets/captcha.twig" %}
+    </div>
+  </main>
+{% endblock %}
+
+{% block scripts %}
+  <script type="module" src="{{ '/resources/assets/js/client-presentation-public.js'|asset }}"></script>
+{% endblock %}

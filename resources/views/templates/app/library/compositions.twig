@@ -1,0 +1,179 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/app/library' %}
+
+{% set strings = {
+  delete_success: __("La musique a été supprimée.")
+} %}
+
+{% set xdata %}
+list("library/compositions",
+{{ strings|json_encode|raw }})
+{% endset %}
+
+{% block title p__('title', 'Bibliothèque musicale')|title %}
+
+{% block template %}
+	{# Header #}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/library" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ p__('button', 'Library') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<div class="flex flex-col gap-1">
+			<h1>{{ __('Musiques') }}</h1>
+
+			<template x-if="total !== null">
+				<div class="text-sm text-content-dimmed">
+					{{ __('Total :count musiques')|replace({':count': '<span x-text="total"></span>'})|raw }}
+				</div>
+			</template>
+		</div>
+	</div>
+
+	{# List #}
+	<div class="group/list" data-state="initial" :data-state="state">
+		<div class="hidden group-data-[state=empty]/list:block">
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('Aucune musique pour le moment.'), reset: __('Aucune musique ne correspond à votre recherche.') } %}
+		</div>
+
+		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
+			<div class="col-span-4">{{ p__('label', 'Musique') }}</div>
+			<div class="col-span-7">{{ p__('label', 'Audio') }}</div>
+			<div class="col-span-1"></div>
+		</div>
+
+		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-2">
+			{% for i in range(1,5) %}
+				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+					<div class="flex col-span-4 gap-3 items-center">
+						<div class="avatar loading"></div>
+						<div>
+							<div class="my-0.5 w-40 h-5 loading"></div>
+							<div class="my-0.5 w-24 h-4 loading"></div>
+						</div>
+					</div>
+
+					<div class="hidden md:block md:col-span-7 h-10 loading rounded-lg"></div>
+
+					<div class="justify-self-end md:col-span-1">
+						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
+					</div>
+				</li>
+			{% endfor %}
+
+			<template x-for="r in resources" :key="r.id">
+				<li class="box p-3 hover:border-line" x-data>
+					<div class="flex flex-col gap-3 md:grid md:grid-cols-12 md:items-center">
+						<div class="flex gap-3 items-center md:col-span-4 min-w-0">
+							<a :href="`app/composer/${r.id}`" class="relative flex justify-center items-center size-12 rounded-xl bg-intermediate text-intermediate-content overflow-hidden shrink-0">
+								<template x-if="r.cover_image">
+									<img :src="r.cover_image.url" :alt="r.title || ''" class="absolute inset-0 w-full h-full object-cover">
+								</template>
+								<i class="ti ti-music text-2xl" :class="r.cover_image ? 'relative z-10 text-white drop-shadow' : ''"></i>
+							</a>
+
+							<div class="min-w-0">
+								<a :href="`app/composer/${r.id}`" class="font-semibold line-clamp-1 hover:underline" x-text="r.title || `{{ __('Musique sans titre') }}`"></a>
+
+								<div class="flex flex-wrap gap-x-2 gap-y-1 items-center mt-1 text-xs text-content-dimmed">
+									<x-time :datetime="r.created_at" data-type="date"></x-time>
+
+									<template x-if="r.model">
+										<span class="line-clamp-1" x-text="publicModelName(r.model)"></span>
+									</template>
+
+									<template x-if="Number(r.cost || 0) > 0">
+										<span>{{ __(':count credits')|replace({':count': '<span x-text="r.cost"></span>'})|raw }}</span>
+									</template>
+								</div>
+							</div>
+						</div>
+
+						<div class="md:col-span-7 min-w-0">
+							<template x-if="r.output_file?.url">
+								<x-wave :src="r.output_file.url" class="flex gap-2 items-center group">
+									<button type="button" play-pause class="text-content-dimmed hover:text-content">
+										<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
+										<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
+										<i class="text-2xl ti ti-loader-2 animate-spin hidden group-[[state=loading]]:block group-[[state=loaded]]:block"></i>
+									</button>
+
+									<span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+									<div class="h-10 grow" wave></div>
+									<span duration class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+								</x-wave>
+							</template>
+
+							<template x-if="!r.output_file?.url">
+								<div class="flex items-center gap-2 h-10 text-content-dimmed">
+									<i class="ti ti-alert-circle"></i>
+									<span>{{ __('Fichier audio indisponible') }}</span>
+								</div>
+							</template>
+						</div>
+
+						<div class="flex justify-end md:col-span-1">
+							<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+								<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="flex justify-center items-center size-8 rounded-lg text-content-dimmed hover:text-content hover:bg-line-dimmed">
+									<i class="text-2xl ti ti-dots-vertical"></i>
+								</button>
+
+								<div class="z-10 menu" x-ref="context">
+									<ul>
+										<li>
+											<a :href="`app/composer/${r.id}`" class="menu-item">
+												<i class="ti ti-pencil"></i>
+												{{ __('Modifier') }}
+											</a>
+										</li>
+
+										<template x-if="r.output_file?.url">
+											<li>
+												<a :href="r.output_file.url" target="_blank" download class="menu-item">
+													<i class="ti ti-download"></i>
+													{{ p__('button', 'Download') }}
+												</a>
+											</li>
+										</template>
+
+										<li>
+											<button class="menu-item" @click.prevent="openWorkFolderLinkModal(r)">
+												<i class="ti ti-folder-symlink"></i>
+												{{ p__("button", "Lier à un dossier") }}
+											</button>
+										</li>
+
+										<li>
+											<button class="menu-item" @click.prevent="currentResource = r; modal.open('delete-modal')">
+												<i class="ti ti-trash"></i>
+												{{ __('Supprimer') }}
+											</button>
+										</li>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+
+			<template x-if="hasMore">
+				<li class="group-data-[state=initial]/list:hidden flex justify-center" :class="isLoading ? 'animate-pulse' : null">
+					<button type="button" @click="retrieveResources()" class="font-semibold hover:underline text-sm disabled:pointer-events-none disabled:opacity-50" :disabled="isLoading">
+						{{ p__('button', 'Load more') }}
+					</button>
+				</li>
+			</template>
+		</ul>
+	</div>
+
+	{% include "snippets/library/work-folder-link-modal.twig" %}
+
+	{% include "sections/delete-modal.twig" with {
+		message: __('Voulez-vous vraiment supprimer cette musique ?'),
+		title: 'currentResource.title',
+		details: __('Tous les contenus et fichiers associés seront supprimés définitivement. Cette action ne pourra pas être annulée.')
+	} %}
+{% endblock %}

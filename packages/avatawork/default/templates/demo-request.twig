@@ -1,0 +1,25 @@
+{% extends '@theme/layouts/theme.twig' %}
+
+{% block title %}{{ d__('theme', 'Talk about your workflow') }}{% endblock %}
+
+{% block template %}
+  <section class="aw-contact-page">
+    <div class="aw-shell aw-contact-page__inner">
+      <div>
+        <p class="aw-eyebrow">{{ d__('theme', 'A walkthrough grounded in your work') }}</p>
+        <h1>{{ d__('theme', 'Show us the brief, review path or delivery process you want to improve.') }}</h1>
+        <p>{{ d__('theme', 'We will use that context to focus the conversation on work folders, PromptKit, multimodal production, Progression and client presentations.') }}</p>
+      </div>
+
+      <aside class="aw-contact-card" aria-labelledby="contact-title">
+        <p class="aw-card-kicker">{{ d__('theme', 'Product contact') }}</p>
+        <h2 id="contact-title">{{ d__('theme', 'Prepare the conversation') }}</h2>
+        <p>{{ d__('theme', 'Include the type of work, the people involved and the point where the current flow slows down.') }}</p>
+        <a class="aw-button aw-button--primary" href="mailto:support@avatawork.com?subject=Avatawork%20demonstration">
+          {{ d__('theme', 'Contact Avatawork support') }}
+        </a>
+        <p class="aw-contact-card__note">support@avatawork.com</p>
+      </aside>
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/blog' %}
+{% block title 'Parametres du blog' %}
+
+{% block template %}
+<div class="flex flex-col gap-6">
+  <div>
+    <h1>Parametres du blog</h1>
+    <p class="mt-2 text-content-dimmed">
+      Configure le nom de ta publication, les informations d'envoi et les textes affiches aux abonnes.
+    </p>
+  </div>
+
+  {% if notice == 'saved' %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      Les parametres ont bien ete enregistres.
+    </div>
+  {% endif %}
+
+  <form method="post" action="/admin/blog/settings" class="flex flex-col gap-6">
+    <section class="box grid gap-4 md:grid-cols-2">
+      <div>
+        <label for="title">Nom de la publication</label>
+        <input id="title" name="title" type="text" class="input mt-2" value="{{ publication_site.title }}" required>
+      </div>
+
+      <div>
+        <label for="logo_url">URL du logo</label>
+        <input id="logo_url" name="logo_url" type="url" class="input mt-2" value="{{ publication_site.logoUrl }}">
+      </div>
+
+      <div class="md:col-span-2">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" class="input mt-2 min-h-24">{{ publication_site.description }}</textarea>
+      </div>
+    </section>
+
+    <section class="box grid gap-4 md:grid-cols-3">
+      <div>
+        <label for="sender_name">Nom de l'expediteur</label>
+        <input id="sender_name" name="sender_name" type="text" class="input mt-2" value="{{ publication_site.senderName }}">
+      </div>
+
+      <div>
+        <label for="sender_email">E-mail expediteur</label>
+        <input id="sender_email" name="sender_email" type="email" class="input mt-2" value="{{ publication_site.senderEmail }}">
+      </div>
+
+      <div>
+        <label for="reply_to_email">E-mail de reponse</label>
+        <input id="reply_to_email" name="reply_to_email" type="email" class="input mt-2" value="{{ publication_site.replyToEmail }}">
+      </div>
+
+      <div class="md:col-span-3">
+        <label for="footer_text">Pied de page de l'e-mail</label>
+        <textarea id="footer_text" name="footer_text" class="input mt-2 min-h-24">{{ publication_site.footerText }}</textarea>
+      </div>
+
+      <div class="md:col-span-3">
+        <label for="consent_text">Texte de consentement</label>
+        <textarea id="consent_text" name="consent_text" class="input mt-2 min-h-24">{{ publication_site.consentText }}</textarea>
+      </div>
+
+      <div class="md:col-span-3 rounded-2xl border border-line bg-intermediate/30 p-4 text-sm text-content-dimmed">
+        Le double opt-in reste actif en permanence dans cette V1 : chaque nouvelle inscription doit etre confirmee par e-mail avant tout envoi.
+      </div>
+    </section>
+
+    <div class="flex justify-end gap-3">
+      <a href="/admin/blog" class="button button-outline">Annuler</a>
+      <button type="submit" class="button button-accent">Enregistrer les changements</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

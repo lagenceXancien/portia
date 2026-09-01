@@ -1,0 +1,286 @@
+@import '@xyflow/react/dist/style.css';
+
+.avs-shared-page {
+    min-height: 100dvh;
+    background:
+        radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--color-line-super-dimmed) 72%, transparent), transparent 26rem),
+        var(--color-main);
+}
+
+.avs-shared-root {
+    min-height: 100dvh;
+}
+
+.avs-shared {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 100dvh;
+    color: var(--color-content);
+}
+
+.avs-shared-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--color-line-dimmed);
+    padding: 0.9rem 1.1rem;
+    background: color-mix(in srgb, var(--color-main) 92%, transparent);
+    backdrop-filter: blur(10px);
+}
+
+.avs-shared-title {
+    display: grid;
+    gap: 0.18rem;
+    min-width: 0;
+}
+
+.avs-shared-title span {
+    color: var(--color-content-dimmed);
+    font-size: 0.68rem;
+    font-weight: 500;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.avs-shared-title strong {
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.avs-shared-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.45rem;
+    align-items: center;
+}
+
+.avs-shared-pill,
+.avs-shared-actions a {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    justify-content: center;
+    min-height: 2rem;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    padding: 0 0.6rem;
+    color: var(--color-content-dimmed);
+    background: color-mix(in srgb, var(--color-line-super-dimmed) 52%, transparent);
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.avs-shared-actions a:hover {
+    color: var(--color-content);
+    background: var(--color-line-super-dimmed);
+}
+
+.avs-shared-canvas {
+    min-height: 0;
+}
+
+.avs-shared-canvas .react-flow {
+    background-color: var(--color-main);
+}
+
+.avs-shared-node {
+    width: 15rem;
+    overflow: hidden;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.55rem;
+    color: var(--color-content);
+    background: color-mix(in srgb, var(--color-main) 96%, transparent);
+    box-shadow: 0 14px 32px color-mix(in srgb, #000 16%, transparent);
+}
+
+.avs-shared-node-head {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-height: 2.55rem;
+    border-bottom: 1px solid var(--color-line-dimmed);
+    padding: 0.55rem 0.65rem;
+}
+
+.avs-shared-node-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 0.42rem;
+    color: var(--color-button-content);
+    background: var(--color-button);
+}
+
+.avs-shared-node-head strong {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.avs-shared-node-kind {
+    color: var(--color-content-dimmed);
+    font-size: 0.58rem;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.avs-shared-node-body {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem;
+}
+
+.avs-shared-node-body p {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-content-dimmed);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.avs-shared-review-comments {
+    display: grid;
+    gap: 0.35rem;
+    border-top: 1px solid var(--color-line-dimmed);
+    padding-top: 0.45rem;
+}
+
+.avs-shared-review-comments div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.15rem 0.4rem;
+    align-items: center;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.42rem;
+    padding: 0.4rem;
+    background: var(--color-line-super-dimmed);
+}
+
+.avs-shared-review-avatar {
+    display: inline-grid;
+    grid-row: 1 / 3;
+    place-items: center;
+    overflow: hidden;
+    width: 1.45rem;
+    height: 1.45rem;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 999rem;
+    color: var(--color-content);
+    background: var(--color-main);
+    font-size: 0.58rem;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.avs-shared-review-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avs-shared-review-comments strong,
+.avs-shared-review-comments p {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-content-dimmed);
+    font-size: 0.62rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+}
+
+.avs-shared-review-comments p {
+    display: -webkit-box;
+    margin: 0;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.avs-shared-media {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 0.45rem;
+    background: var(--color-line-super-dimmed);
+}
+
+.avs-shared-media img,
+.avs-shared-media video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avs-shared-media i {
+    color: var(--color-content-super-dimmed);
+    font-size: 1.4rem;
+}
+
+.avs-shared-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.avs-shared-meta span {
+    border: 1px solid var(--color-line-dimmed);
+    border-radius: 999px;
+    padding: 0.15rem 0.4rem;
+    color: var(--color-content-dimmed);
+    font-size: 0.58rem;
+    font-weight: 500;
+    line-height: 1.1;
+    text-transform: uppercase;
+}
+
+.avs-shared-empty {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: 2rem;
+    color: var(--color-content-dimmed);
+    text-align: center;
+}
+
+.avs-shared-empty strong {
+    color: var(--color-content);
+}
+
+@media (max-width: 768px) {
+    .avs-shared-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .avs-shared-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .avs-shared-node {
+        width: 13rem;
+    }
+}

@@ -1,0 +1,27 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}
+{% if status == 'approved' %}
+Validation reçue : {{ presentation.title }}
+{% else %}
+Demande de modifications reçue : {{ presentation.title }}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+  <p>Bonjour {{ actor_name }},</p>
+
+  {% if status == 'approved' %}
+    <p>Votre approbation de la présentation <strong>{{ presentation.title }}</strong> a bien été reçue.</p>
+  {% else %}
+    <p>Votre demande de modifications sur la présentation <strong>{{ presentation.title }}</strong> a bien été reçue.</p>
+  {% endif %}
+
+  {% if message is not empty %}
+    <p>{{ message|nl2br }}</p>
+  {% endif %}
+
+  <p>
+    <a href="{{ public_url }}" class="button">Revoir la présentation</a>
+  </p>
+{% endblock %}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+    buildTranscriptionExport,
+    transcriptionToSrt,
+    transcriptionToVtt,
+} from '../../resources/assets/js/app/transcription-export.js';
+
+const transcription = {
+    title: 'Client call',
+    content: {
+        text: 'First line. Second line.',
+        segments: [
+            { start: 0, end: 1.25, text: ' First line. ' },
+            { start: 90_061.5, end: 90_062.75, text: 'Second\r\nline.' },
+        ],
+    },
+};
+
+describe('transcription exports', () => {
+    it('builds plain text without treating unknown formats as text', () => {
+        expect(buildTranscriptionExport(transcription, 'text')).toEqual({
+            content: 'First line. Second line.',
+            extension: 'txt',
+            mimeType: 'text/plain',
+        });
+        expect(() => buildTranscriptionExport(transcription, 'word')).toThrow(
+            'Unsupported transcription export format',
+        );
+    });
+
+    it('builds valid WebVTT timestamps including durations over 24 hours', () => {
+        expect(transcriptionToVtt(transcription)).toBe([
+            'WEBVTT',
+            '',
+            '1',
+            '00:00:00.000 --> 00:00:01.250',
+            'First line.',
+            '',
+            '2',
+            '25:01:01.500 --> 25:01:02.750',
+            'Second\nline.',
+            '',
+        ].join('\n'));
+    });
+
+    it('builds SRT timestamps with comma millisecond separators', () => {
+        expect(transcriptionToSrt(transcription)).toContain(
+            '00:00:00,000 --> 00:00:01,250',
+        );
+        expect(transcriptionToSrt(transcription)).toContain(
+            '25:01:01,500 --> 25:01:02,750',
+        );
+        expect(buildTranscriptionExport(transcription, 'srt').mimeType)
+            .toBe('application/x-subrip');
+    });
+
+    it('gracefully exports a transcription without segments', () => {
+        expect(transcriptionToVtt({ content: {} })).toBe('WEBVTT\n\n');
+        expect(transcriptionToSrt({ content: {} })).toBe('');
+    });
+
+    it('does not trigger a second text download from the audio link', () => {
+        const template = readFileSync(
+            new URL('../../resources/views/templates/app/transcriber.twig', import.meta.url),
+            'utf8',
+        );
+
+        expect(template).not.toContain("download(preview, 'word')");
+        expect(template).toMatch(
+            /:href="preview\.input_file\.url"[^>]*\bdownload\b[^>]*class="menu-item"/,
+        );
+    });
+});

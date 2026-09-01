@@ -1,0 +1,171 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/admin/plugins' %}
+
+{% set xdata = 'settings' %}
+{% block title p__('title', 'Loops')|title %}
+
+{% block template %}
+	<div>
+		{% include "snippets/back.twig" with {link: 'admin/plugins/avatawork/loops', label: 'Overview'} %}
+
+		<h1 class="mt-4">{{ p__('heading', 'Configuration') }}
+		</h1>
+	</div>
+
+	<x-form>
+		<form is="x-form" @submit.prevent="submit" x-ref="form">
+			<div class="flex flex-col gap-8">
+				<div class="flex flex-col gap-2">
+					<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+						<h2>{{ p__('heading', 'General Settings') }}</h2>
+
+						<div class="flex items-center justify-between p-3 rounded-lg bg-intermediate">
+							{{ p__('label', 'Synchonize only if email is verified') }}
+
+							<label class="inline-flex items-center gap-2 cursor-pointer">
+								<input type="checkbox" name="loops[only_verified]" class="hidden peer" {{ option.loops.only_verified|default(false) ? 'checked' : '' }}>
+
+								<span class="h-6 w-10 rounded-3xl bg-line relative block peer-checked:bg-success transition-all after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ml-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+
+								<span class="text-content-dimmed peer-checked:hidden">
+									{{ __('No') }}
+								</span>
+
+								<span class="hidden text-success peer-checked:inline">
+									{{ __('Yes') }}
+								</span>
+							</label>
+						</div>
+					</section>
+
+					<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+						<h2>{{ p__('heading', 'User Properties Mapping') }}</h2>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label>{{ p__('label', 'First name') }}</label>
+								<input type="text" class="input" value="firstName" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" value="{{ '{{user.first_name}}' }}" disabled>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label>{{ p__('label', 'Last name') }}</label>
+								<input type="text" class="input" value="lastName" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" value="{{ '{{user.last_name}}' }}" disabled>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label>{{ p__('label', 'Email') }}</label>
+								<input type="text" class="input" value="email" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" value="{{ '{{user.email}}' }}" disabled>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label>{{ p__('label', 'User ID') }}</label>
+								<input type="text" class="input" value="userId" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" value="{{ '{{user.id}}' }}" disabled>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label>{{ p__('label', 'Created at') }}</label>
+								<input type="text" class="input" value="createdAt" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" value="{{ '{{user.created_at}}' }}" disabled>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label for="loops[properties][subscribed]">{{ p__('label', 'Subscribed') }}</label>
+								<input type="text" class="input" value="subscribed" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<select class="input" id="loops[properties][subscribed]" name="loops[properties][subscribed]">
+									<option value="0" {{ option.loops.properties.subscribed|default(false) ? '' : 'selected' }}>{{ __('No') }}</option>
+									<option value="1" {{ option.loops.properties.subscribed|default(false) ? 'selected' : '' }}>{{ __('Yes') }}</option>
+								</select>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label for="loops[properties][source]">{{ p__('label', 'Source') }}</label>
+								<input type="text" class="input" value="source" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" id="loops[properties][source]" name="loops[properties][source]" value="{{ option.loops.properties.source|default('Avatawork') }}">
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label for="loops[properties][userGroup]">{{ p__('label', 'User group') }}</label>
+								<input type="text" class="input" value="userGroup" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" id="loops[properties][userGroup]" name="loops[properties][userGroup]" value="{{ option.loops.properties.userGroup|default(null) }}">
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-6">
+							<div>
+								<label for="loops[properties][notes]">{{ p__('label', 'Notes') }}</label>
+								<input type="text" class="input" value="notes" disabled>
+							</div>
+
+							<div>
+								<label>&nbsp;</label>
+								<input type="text" class="input" id="loops[properties][notes]" name="loops[properties][notes]" value="{{ option.loops.properties.notes|default('') }}">
+							</div>
+						</div>
+					</section>
+				</div>
+
+				<div class="flex justify-end gap-4">
+					<a href="admin/settings" class="button button-outline">
+						{{ p__('button', 'Cancel') }}
+					</a>
+
+					<button type="submit" class="button button-accent" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+
+						{{ p__('button', 'Save changes') }}
+					</button>
+				</div>
+			</div>
+		</form>
+	</x-form>
+{% endblock %}
