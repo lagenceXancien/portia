@@ -1,0 +1,5695 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.73.0"
+  },
+  "ReportID": "01a05e37-3991-79a8-9575-9d2a314ceae8",
+  "CreatedAt": "2026-09-01T18:24:32.657638Z",
+  "ArtifactID": "sha256:fdc33913a6ce6c671d4d56e1b1e9ef561f375ac46ba4ebef31cf33e14f0c6356",
+  "ArtifactName": ".",
+  "ArtifactType": "repository",
+  "Metadata": {
+    "RepoURL": "https://github.com/Ben-infosoluce/Avatawork",
+    "Branch": "main",
+    "Commit": "e62d4434c1142bfc893074d867d1300fd192e9ba",
+    "CommitMsg": "Premier commit",
+    "Author": "Ben-infosoluce \u003cben.konate@infosoluces.ci\u003e",
+    "Committer": "Ben-infosoluce \u003cben.konate@infosoluces.ci\u003e"
+  },
+  "Results": [
+    {
+      "Target": "composer.lock",
+      "Class": "lang-pkgs",
+      "Type": "composer",
+      "Packages": [
+        {
+          "ID": "adbario/php-dot-notation@3.3.0",
+          "Name": "adbario/php-dot-notation",
+          "Identifier": {
+            "PURL": "pkg:composer/adbario/php-dot-notation@3.3.0",
+            "UID": "cdd8bd631b6a8c2b"
+          },
+          "Version": "3.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 9,
+              "EndLine": 62
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "avatawork/composer@1.2.0",
+          "Name": "avatawork/composer",
+          "Identifier": {
+            "PURL": "pkg:composer/avatawork/composer@1.2.0",
+            "UID": "376bf7125d0154c5"
+          },
+          "Version": "1.2.0",
+          "Licenses": [
+            "proprietary"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 63,
+              "EndLine": 98
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "avatawork/default@2.1.0",
+          "Name": "avatawork/default",
+          "Identifier": {
+            "PURL": "pkg:composer/avatawork/default@2.1.0",
+            "UID": "2de75d0c110dfc8e"
+          },
+          "Version": "2.1.0",
+          "Licenses": [
+            "proprietary"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "avatawork/composer@1.2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 99,
+              "EndLine": 148
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "avatawork/loops@1.0.0",
+          "Name": "avatawork/loops",
+          "Identifier": {
+            "PURL": "pkg:composer/avatawork/loops@1.0.0",
+            "UID": "2c55a0d176f8a911"
+          },
+          "Version": "1.0.0",
+          "Licenses": [
+            "proprietary"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "avatawork/composer@1.2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 149,
+              "EndLine": 195
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "avatawork/paystack@3.0.2",
+          "Name": "avatawork/paystack",
+          "Identifier": {
+            "PURL": "pkg:composer/avatawork/paystack@3.0.2",
+            "UID": "68f4f24521205454"
+          },
+          "Version": "3.0.2",
+          "Licenses": [
+            "proprietary"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "avatawork/composer@1.2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 196,
+              "EndLine": 241
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/composer@2.10.2",
+          "Name": "composer/composer",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/composer@2.10.2",
+            "UID": "3a760b80a1928df5"
+          },
+          "Version": "2.10.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "composer/ca-bundle@1.5.6",
+            "composer/class-map-generator@1.6.1",
+            "composer/metadata-minifier@1.0.0",
+            "composer/pcre@3.3.2",
+            "composer/semver@3.4.3",
+            "composer/spdx-licenses@1.5.9",
+            "composer/xdebug-handler@3.0.5",
+            "justinrainbow/json-schema@6.10.0",
+            "psr/log@3.0.2",
+            "react/promise@v3.3.0",
+            "seld/jsonlint@1.11.0",
+            "seld/phar-utils@1.2.1",
+            "seld/signal-handler@2.0.2",
+            "symfony/console@v7.2.6",
+            "symfony/filesystem@v7.2.0",
+            "symfony/finder@v7.2.2",
+            "symfony/polyfill-php73@v1.32.0",
+            "symfony/polyfill-php80@v1.32.0",
+            "symfony/polyfill-php81@v1.32.0",
+            "symfony/polyfill-php84@v1.32.0",
+            "symfony/process@v7.2.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 451,
+              "EndLine": 563
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/dbal@4.2.3",
+          "Name": "doctrine/dbal",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/dbal@4.2.3",
+            "UID": "fc78427afe10ac08"
+          },
+          "Version": "4.2.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "doctrine/deprecations@1.1.5",
+            "psr/cache@3.0.0",
+            "psr/log@3.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1100,
+              "EndLine": 1205
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/migrations@3.9.0",
+          "Name": "doctrine/migrations",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/migrations@3.9.0",
+            "UID": "8ba76d0068469ac5"
+          },
+          "Version": "3.9.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "doctrine/dbal@4.2.3",
+            "doctrine/deprecations@1.1.5",
+            "doctrine/event-manager@2.0.1",
+            "psr/log@3.0.2",
+            "symfony/console@v7.2.6",
+            "symfony/stopwatch@v7.2.4",
+            "symfony/var-exporter@v7.2.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1583,
+              "EndLine": 1685
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/orm@3.3.3",
+          "Name": "doctrine/orm",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/orm@3.3.3",
+            "UID": "84ce13708df4aa2d"
+          },
+          "Version": "3.3.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "doctrine/collections@2.3.0",
+            "doctrine/dbal@4.2.3",
+            "doctrine/deprecations@1.1.5",
+            "doctrine/event-manager@2.0.1",
+            "doctrine/inflector@2.0.10",
+            "doctrine/instantiator@2.0.0",
+            "doctrine/lexer@3.0.1",
+            "doctrine/persistence@4.0.0",
+            "psr/cache@3.0.0",
+            "symfony/console@v7.2.6",
+            "symfony/var-exporter@v7.2.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1686,
+              "EndLine": 1775
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "firebase/php-jwt@v7.1.0",
+          "Name": "firebase/php-jwt",
+          "Identifier": {
+            "PURL": "pkg:composer/firebase/php-jwt@v7.1.0",
+            "UID": "f06caee706b182a6"
+          },
+          "Version": "v7.1.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 1938,
+              "EndLine": 2003
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "gettext/gettext@v5.7.3",
+          "Name": "gettext/gettext",
+          "Identifier": {
+            "PURL": "pkg:composer/gettext/gettext@v5.7.3",
+            "UID": "1d876a4d6541502f"
+          },
+          "Version": "v5.7.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "gettext/languages@2.12.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2004,
+              "EndLine": 2077
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "gettext/php-scanner@v2.0.1",
+          "Name": "gettext/php-scanner",
+          "Identifier": {
+            "PURL": "pkg:composer/gettext/php-scanner@v2.0.1",
+            "UID": "9c66dbfd4a2e0bc1"
+          },
+          "Version": "v2.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "gettext/gettext@v5.7.3",
+            "nikic/php-parser@v5.4.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2153,
+              "EndLine": 2211
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "gettext/translator@v1.2.1",
+          "Name": "gettext/translator",
+          "Identifier": {
+            "PURL": "pkg:composer/gettext/translator@v1.2.1",
+            "UID": "dfc7c908cbfb8105"
+          },
+          "Version": "v1.2.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2212,
+              "EndLine": 2285
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "giggsey/libphonenumber-for-php-lite@9.0.5",
+          "Name": "giggsey/libphonenumber-for-php-lite",
+          "Identifier": {
+            "PURL": "pkg:composer/giggsey/libphonenumber-for-php-lite@9.0.5",
+            "UID": "bdcf4deed05047e2"
+          },
+          "Version": "9.0.5",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2286,
+              "EndLine": 2363
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "gioni06/gpt3-tokenizer@v1.2.0",
+          "Name": "gioni06/gpt3-tokenizer",
+          "Identifier": {
+            "PURL": "pkg:composer/gioni06/gpt3-tokenizer@v1.2.0",
+            "UID": "145b9395ce8d4566"
+          },
+          "Version": "v1.2.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2364,
+              "EndLine": 2416
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/cloud-text-to-speech@v1.12.2",
+          "Name": "google/cloud-text-to-speech",
+          "Identifier": {
+            "PURL": "pkg:composer/google/cloud-text-to-speech@v1.12.2",
+            "UID": "685785fc3b81a19d"
+          },
+          "Version": "v1.12.2",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "google/gax@v1.36.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2479,
+              "EndLine": 2529
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/autoloader@v1.0.0",
+          "Name": "iziphp/autoloader",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/autoloader@v1.0.0",
+            "UID": "3488c2409ca077c4"
+          },
+          "Version": "v1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3216,
+              "EndLine": 3265
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/container@v1.2.0",
+          "Name": "iziphp/container",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/container@v1.2.0",
+            "UID": "ba41ea58479d9393"
+          },
+          "Version": "v1.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/container@2.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3266,
+              "EndLine": 3316
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/emitter@v1.0.1",
+          "Name": "iziphp/emitter",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/emitter@v1.0.1",
+            "UID": "9221f0bab326407a"
+          },
+          "Version": "v1.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "iziphp/http-response-emitter@v1.0.1",
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3317,
+              "EndLine": 3369
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/event-dispatcher@v1.0.0",
+          "Name": "iziphp/event-dispatcher",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/event-dispatcher@v1.0.0",
+            "UID": "4592fc0aede46074"
+          },
+          "Version": "v1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/cache@3.0.0",
+            "psr/container@2.0.2",
+            "psr/event-dispatcher@1.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3370,
+              "EndLine": 3423
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/http-message-util@v1.0.0",
+          "Name": "iziphp/http-message-util",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/http-message-util@v1.0.0",
+            "UID": "91ae08de4be039c0"
+          },
+          "Version": "v1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3424,
+              "EndLine": 3473
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/http-response-emitter@v1.0.1",
+          "Name": "iziphp/http-response-emitter",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/http-response-emitter@v1.0.1",
+            "UID": "a7bf0aa5e3a28c4d"
+          },
+          "Version": "v1.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3474,
+              "EndLine": 3521
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/http-server-dispatcher@v1.0.1",
+          "Name": "iziphp/http-server-dispatcher",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/http-server-dispatcher@v1.0.1",
+            "UID": "61ee1d6da6b3fef6"
+          },
+          "Version": "v1.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0",
+            "psr/http-server-handler@1.0.2",
+            "psr/http-server-middleware@1.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3522,
+              "EndLine": 3571
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/http-server-handler@v1.0.0",
+          "Name": "iziphp/http-server-handler",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/http-server-handler@v1.0.0",
+            "UID": "a7ee6c682ca0167"
+          },
+          "Version": "v1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-server-handler@1.0.2",
+            "psr/http-server-middleware@1.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3572,
+              "EndLine": 3624
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/menv@v2.0.0",
+          "Name": "iziphp/menv",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/menv@v2.0.0",
+            "UID": "12672d3a3926f182"
+          },
+          "Version": "v2.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3625,
+              "EndLine": 3674
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "iziphp/router@v1.2.1",
+          "Name": "iziphp/router",
+          "Identifier": {
+            "PURL": "pkg:composer/iziphp/router@v1.2.1",
+            "UID": "e673a716000cc391"
+          },
+          "Version": "v1.2.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "iziphp/http-message-util@v1.0.0",
+            "iziphp/http-server-dispatcher@v1.0.1",
+            "nikic/php-parser@v5.4.0",
+            "psr/cache@3.0.0",
+            "psr/container@2.0.2",
+            "psr/http-message@2.0",
+            "psr/http-server-handler@1.0.2",
+            "psr/http-server-middleware@1.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3675,
+              "EndLine": 3732
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "kornrunner/blurhash@v1.2.2",
+          "Name": "kornrunner/blurhash",
+          "Identifier": {
+            "PURL": "pkg:composer/kornrunner/blurhash@v1.2.2",
+            "UID": "18ccf2b511e05fdb"
+          },
+          "Version": "v1.2.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3808,
+              "EndLine": 3855
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "laminas/laminas-diactoros@3.6.0",
+          "Name": "laminas/laminas-diactoros",
+          "Identifier": {
+            "PURL": "pkg:composer/laminas/laminas-diactoros@3.6.0",
+            "UID": "c4df73e2f4133740"
+          },
+          "Version": "3.6.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-factory@1.1.0",
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3856,
+              "EndLine": 3943
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "league/commonmark@2.8.2",
+          "Name": "league/commonmark",
+          "Identifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "Version": "2.8.2",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "league/config@v1.2.0",
+            "psr/event-dispatcher@1.0.0",
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-php80@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3944,
+              "EndLine": 4050
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "league/flysystem@3.29.1",
+          "Name": "league/flysystem",
+          "Identifier": {
+            "PURL": "pkg:composer/league/flysystem@3.29.1",
+            "UID": "17c08a14cb902c95"
+          },
+          "Version": "3.29.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "league/flysystem-local@3.29.0",
+            "league/mime-type-detection@1.16.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4133,
+              "EndLine": 4215
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "mattketmo/email-checker@v2.4.0",
+          "Name": "mattketmo/email-checker",
+          "Identifier": {
+            "PURL": "pkg:composer/mattketmo/email-checker@v2.4.0",
+            "UID": "f8fd1a6ddcb1a16c"
+          },
+          "Version": "v2.4.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 4579,
+              "EndLine": 4645
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "monolog/monolog@3.9.0",
+          "Name": "monolog/monolog",
+          "Identifier": {
+            "PURL": "pkg:composer/monolog/monolog@3.9.0",
+            "UID": "64043a254e1fca2b"
+          },
+          "Version": "3.9.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/log@3.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4646,
+              "EndLine": 4748
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "nette/php-generator@v4.1.8",
+          "Name": "nette/php-generator",
+          "Identifier": {
+            "PURL": "pkg:composer/nette/php-generator@v4.1.8",
+            "UID": "1fe92bee57d0f8e0"
+          },
+          "Version": "v4.1.8",
+          "Licenses": [
+            "BSD-3-Clause",
+            "GPL-2.0-only",
+            "GPL-3.0-only"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "nette/utils@v4.0.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4749,
+              "EndLine": 4817
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "php-http/multipart-stream-builder@1.4.2",
+          "Name": "php-http/multipart-stream-builder",
+          "Identifier": {
+            "PURL": "pkg:composer/php-http/multipart-stream-builder@1.4.2",
+            "UID": "9282b8b58999a66f"
+          },
+          "Version": "1.4.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "php-http/discovery@1.20.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5103,
+              "EndLine": 5158
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "phpoffice/phpspreadsheet@5.8.0",
+          "Name": "phpoffice/phpspreadsheet",
+          "Identifier": {
+            "PURL": "pkg:composer/phpoffice/phpspreadsheet@5.8.0",
+            "UID": "b0d65128359f802c"
+          },
+          "Version": "5.8.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "composer/pcre@3.3.2",
+            "maennchen/zipstream-php@3.1.2",
+            "markbaker/complex@3.0.2",
+            "markbaker/matrix@3.0.1",
+            "psr/simple-cache@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5211,
+              "EndLine": 5319
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "phpoffice/phpword@1.4.0",
+          "Name": "phpoffice/phpword",
+          "Identifier": {
+            "PURL": "pkg:composer/phpoffice/phpword@1.4.0",
+            "UID": "9ef6c51d59701843"
+          },
+          "Version": "1.4.0",
+          "Licenses": [
+            "LGPL-3.0-only"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "phpoffice/math@0.3.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5320,
+              "EndLine": 5427
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/cache@3.0.0",
+          "Name": "psr/cache",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/cache@3.0.0",
+            "UID": "723be3d458b8c12b"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5503,
+              "EndLine": 5551
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/container@2.0.2",
+          "Name": "psr/container",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/container@2.0.2",
+            "UID": "1fd0e910550f3ee3"
+          },
+          "Version": "2.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5552,
+              "EndLine": 5604
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/event-dispatcher@1.0.0",
+          "Name": "psr/event-dispatcher",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/event-dispatcher@1.0.0",
+            "UID": "d7f0e9567ad4b9a7"
+          },
+          "Version": "1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5605,
+              "EndLine": 5654
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/http-client@1.0.3",
+          "Name": "psr/http-client",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/http-client@1.0.3",
+            "UID": "7209074ec9555e95"
+          },
+          "Version": "1.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5655,
+              "EndLine": 5706
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/http-factory@1.1.0",
+          "Name": "psr/http-factory",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/http-factory@1.1.0",
+            "UID": "b05729e8ee64685b"
+          },
+          "Version": "1.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5707,
+              "EndLine": 5761
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/http-message@2.0",
+          "Name": "psr/http-message",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/http-message@2.0",
+            "UID": "7a3fda1407ccbb86"
+          },
+          "Version": "2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5762,
+              "EndLine": 5814
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/http-server-handler@1.0.2",
+          "Name": "psr/http-server-handler",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/http-server-handler@1.0.2",
+            "UID": "f7885f6da212e017"
+          },
+          "Version": "1.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5815,
+              "EndLine": 5870
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/http-server-middleware@1.0.2",
+          "Name": "psr/http-server-middleware",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/http-server-middleware@1.0.2",
+            "UID": "dc0a4ca7a5e921cc"
+          },
+          "Version": "1.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/http-message@2.0",
+            "psr/http-server-handler@1.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 5871,
+              "EndLine": 5927
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/log@3.0.2",
+          "Name": "psr/log",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/log@3.0.2",
+            "UID": "b277e47e35f661d6"
+          },
+          "Version": "3.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5928,
+              "EndLine": 5977
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "psr/simple-cache@3.0.0",
+          "Name": "psr/simple-cache",
+          "Identifier": {
+            "PURL": "pkg:composer/psr/simple-cache@3.0.0",
+            "UID": "f816371495978956"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 5978,
+              "EndLine": 6028
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "ramsey/uuid-doctrine@2.1.0",
+          "Name": "ramsey/uuid-doctrine",
+          "Identifier": {
+            "PURL": "pkg:composer/ramsey/uuid-doctrine@2.1.0",
+            "UID": "9ad031f1ae14071d"
+          },
+          "Version": "2.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "doctrine/dbal@4.2.3",
+            "ramsey/uuid@4.7.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6241,
+              "EndLine": 6324
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "smalot/pdfparser@v2.12.0",
+          "Name": "smalot/pdfparser",
+          "Identifier": {
+            "PURL": "pkg:composer/smalot/pdfparser@v2.12.0",
+            "UID": "7042ed0d3a2e8415"
+          },
+          "Version": "v2.12.0",
+          "Licenses": [
+            "LGPL-3.0-only"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6571,
+              "EndLine": 6621
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "somnambulist/validation@1.12.2",
+          "Name": "somnambulist/validation",
+          "Identifier": {
+            "PURL": "pkg:composer/somnambulist/validation@1.12.2",
+            "UID": "fdf6464044c00eed"
+          },
+          "Version": "1.12.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 6622,
+              "EndLine": 6673
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "stripe/stripe-php@v16.6.0",
+          "Name": "stripe/stripe-php",
+          "Identifier": {
+            "PURL": "pkg:composer/stripe/stripe-php@v16.6.0",
+            "UID": "dabe48db3ca3f64a"
+          },
+          "Version": "v16.6.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 6674,
+              "EndLine": 6732
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/cache@v7.4.14",
+          "Name": "symfony/cache",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/cache@v7.4.14",
+            "UID": "1f1c92be5d9e4c5d"
+          },
+          "Version": "v7.4.14",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/cache@3.0.0",
+            "psr/log@3.0.2",
+            "symfony/cache-contracts@v3.7.1",
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/service-contracts@v3.5.1",
+            "symfony/var-exporter@v7.2.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6733,
+              "EndLine": 6836
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/console@v7.2.6",
+          "Name": "symfony/console",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/console@v7.2.6",
+            "UID": "2338c10a21782d9a"
+          },
+          "Version": "v7.2.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/polyfill-mbstring@v1.32.0",
+            "symfony/service-contracts@v3.5.1",
+            "symfony/string@v7.2.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6917,
+              "EndLine": 7009
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/http-client@v7.2.4",
+          "Name": "symfony/http-client",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/http-client@v7.2.4",
+            "UID": "bd7b80397a21fbde"
+          },
+          "Version": "v7.2.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "psr/log@3.0.2",
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/http-client-contracts@v3.5.2",
+            "symfony/service-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7363,
+              "EndLine": 7457
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/intl@v7.2.6",
+          "Name": "symfony/intl",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/intl@v7.2.6",
+            "UID": "e63fb965fb6cb99b"
+          },
+          "Version": "v7.2.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7536,
+              "EndLine": 7621
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/mailer@v7.4.14",
+          "Name": "symfony/mailer",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/mailer@v7.4.14",
+            "UID": "f9a3ad2aa98fe041"
+          },
+          "Version": "v7.4.14",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "egulias/email-validator@4.0.4",
+            "psr/event-dispatcher@1.0.0",
+            "psr/log@3.0.2",
+            "symfony/event-dispatcher@v7.2.0",
+            "symfony/mime@v7.4.13",
+            "symfony/service-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7622,
+              "EndLine": 7705
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/yaml@v7.4.14",
+          "Name": "symfony/yaml",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/yaml@v7.4.14",
+            "UID": "f50d6e09d75331d"
+          },
+          "Version": "v7.4.14",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-ctype@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 8878,
+              "EndLine": 8953
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "twig/intl-extra@v3.26.0",
+          "Name": "twig/intl-extra",
+          "Identifier": {
+            "PURL": "pkg:composer/twig/intl-extra@v3.26.0",
+            "UID": "b775ea3d13650eda"
+          },
+          "Version": "v3.26.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/intl@v7.2.6",
+            "twig/twig@v3.28.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 8954,
+              "EndLine": 9017
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "twig/markdown-extra@v3.28.0",
+          "Name": "twig/markdown-extra",
+          "Identifier": {
+            "PURL": "pkg:composer/twig/markdown-extra@v3.28.0",
+            "UID": "d9b581848eb914d"
+          },
+          "Version": "v3.28.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1",
+            "twig/twig@v3.28.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 9018,
+              "EndLine": 9089
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "twig/twig@v3.28.0",
+          "Name": "twig/twig",
+          "Identifier": {
+            "PURL": "pkg:composer/twig/twig@v3.28.0",
+            "UID": "2ea64f76de298558"
+          },
+          "Version": "v3.28.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-ctype@v1.32.0",
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 9090,
+              "EndLine": 9169
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "vlucas/phpdotenv@v5.6.2",
+          "Name": "vlucas/phpdotenv",
+          "Identifier": {
+            "PURL": "pkg:composer/vlucas/phpdotenv@v5.6.2",
+            "UID": "f61137416ed1724f"
+          },
+          "Version": "v5.6.2",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "graham-campbell/result-type@v1.1.3",
+            "phpoption/phpoption@1.9.3",
+            "symfony/polyfill-ctype@v1.32.0",
+            "symfony/polyfill-mbstring@v1.32.0",
+            "symfony/polyfill-php80@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 9170,
+              "EndLine": 9253
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "brick/math@0.12.3",
+          "Name": "brick/math",
+          "Identifier": {
+            "PURL": "pkg:composer/brick/math@0.12.3",
+            "UID": "9845fb3be7062684"
+          },
+          "Version": "0.12.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 242,
+              "EndLine": 301
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/ca-bundle@1.5.6",
+          "Name": "composer/ca-bundle",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/ca-bundle@1.5.6",
+            "UID": "9e15dc541a69f73a"
+          },
+          "Version": "1.5.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 302,
+              "EndLine": 377
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/class-map-generator@1.6.1",
+          "Name": "composer/class-map-generator",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/class-map-generator@1.6.1",
+            "UID": "fbf64232ef8eb3b"
+          },
+          "Version": "1.6.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "composer/pcre@3.3.2",
+            "symfony/finder@v7.2.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 378,
+              "EndLine": 450
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/metadata-minifier@1.0.0",
+          "Name": "composer/metadata-minifier",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/metadata-minifier@1.0.0",
+            "UID": "d8808b47eebd21e2"
+          },
+          "Version": "1.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 564,
+              "EndLine": 632
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/pcre@3.3.2",
+          "Name": "composer/pcre",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/pcre@3.3.2",
+            "UID": "9d7d34aee2c50cc8"
+          },
+          "Version": "3.3.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 633,
+              "EndLine": 711
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/semver@3.4.3",
+          "Name": "composer/semver",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/semver@3.4.3",
+            "UID": "c489840bcffbc222"
+          },
+          "Version": "3.4.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 712,
+              "EndLine": 792
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/spdx-licenses@1.5.9",
+          "Name": "composer/spdx-licenses",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/spdx-licenses@1.5.9",
+            "UID": "3ce49271bfe5059f"
+          },
+          "Version": "1.5.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 793,
+              "EndLine": 872
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "composer/xdebug-handler@3.0.5",
+          "Name": "composer/xdebug-handler",
+          "Identifier": {
+            "PURL": "pkg:composer/composer/xdebug-handler@3.0.5",
+            "UID": "95f5dfe2b259c56c"
+          },
+          "Version": "3.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "composer/pcre@3.3.2",
+            "psr/log@3.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 873,
+              "EndLine": 938
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "dflydev/dot-access-data@v3.0.3",
+          "Name": "dflydev/dot-access-data",
+          "Identifier": {
+            "PURL": "pkg:composer/dflydev/dot-access-data@v3.0.3",
+            "UID": "5170e34df25fbf98"
+          },
+          "Version": "v3.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 939,
+              "EndLine": 1013
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/collections@2.3.0",
+          "Name": "doctrine/collections",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/collections@2.3.0",
+            "UID": "d7063e520bd66a46"
+          },
+          "Version": "2.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "doctrine/deprecations@1.1.5",
+            "symfony/polyfill-php84@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1014,
+              "EndLine": 1099
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/deprecations@1.1.5",
+          "Name": "doctrine/deprecations",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/deprecations@1.1.5",
+            "UID": "ee29faa5b191d302"
+          },
+          "Version": "1.1.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1206,
+              "EndLine": 1253
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/event-manager@2.0.1",
+          "Name": "doctrine/event-manager",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/event-manager@2.0.1",
+            "UID": "8d99836ff4186637"
+          },
+          "Version": "2.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1254,
+              "EndLine": 1344
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/inflector@2.0.10",
+          "Name": "doctrine/inflector",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/inflector@2.0.10",
+            "UID": "d2bd3d9344ff6ee5"
+          },
+          "Version": "2.0.10",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1345,
+              "EndLine": 1435
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/instantiator@2.0.0",
+          "Name": "doctrine/instantiator",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/instantiator@2.0.0",
+            "UID": "653ef2e523d258c6"
+          },
+          "Version": "2.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1436,
+              "EndLine": 1505
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/lexer@3.0.1",
+          "Name": "doctrine/lexer",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/lexer@3.0.1",
+            "UID": "e0a1947da85b99b"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1506,
+              "EndLine": 1582
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "doctrine/persistence@4.0.0",
+          "Name": "doctrine/persistence",
+          "Identifier": {
+            "PURL": "pkg:composer/doctrine/persistence@4.0.0",
+            "UID": "fd6b800105b5036d"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "doctrine/event-manager@2.0.1",
+            "psr/cache@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1776,
+              "EndLine": 1870
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "egulias/email-validator@4.0.4",
+          "Name": "egulias/email-validator",
+          "Identifier": {
+            "PURL": "pkg:composer/egulias/email-validator@4.0.4",
+            "UID": "c73537a62c7a81b6"
+          },
+          "Version": "4.0.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "doctrine/lexer@3.0.1",
+            "symfony/polyfill-intl-idn@v1.38.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1871,
+              "EndLine": 1937
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "gettext/languages@2.12.1",
+          "Name": "gettext/languages",
+          "Identifier": {
+            "PURL": "pkg:composer/gettext/languages@2.12.1",
+            "UID": "b8671399d4835b30"
+          },
+          "Version": "2.12.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2078,
+              "EndLine": 2152
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/auth@v1.52.0",
+          "Name": "google/auth",
+          "Identifier": {
+            "PURL": "pkg:composer/google/auth@v1.52.0",
+            "UID": "2990c47f7c4a351c"
+          },
+          "Version": "v1.52.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "firebase/php-jwt@v7.1.0",
+            "guzzlehttp/guzzle@7.14.0",
+            "guzzlehttp/psr7@2.12.4",
+            "psr/cache@3.0.0",
+            "psr/http-message@2.0",
+            "psr/log@3.0.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2417,
+              "EndLine": 2478
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/common-protos@4.12.0",
+          "Name": "google/common-protos",
+          "Identifier": {
+            "PURL": "pkg:composer/google/common-protos@4.12.0",
+            "UID": "7ead867ee758cb98"
+          },
+          "Version": "4.12.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "google/protobuf@v4.33.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2530,
+              "EndLine": 2588
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/gax@v1.36.0",
+          "Name": "google/gax",
+          "Identifier": {
+            "PURL": "pkg:composer/google/gax@v1.36.0",
+            "UID": "b188260204362cc0"
+          },
+          "Version": "v1.36.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "google/auth@v1.52.0",
+            "google/common-protos@4.12.0",
+            "google/grpc-gcp@v0.4.1",
+            "google/longrunning@0.4.7",
+            "google/protobuf@v4.33.6",
+            "grpc/grpc@1.57.0",
+            "guzzlehttp/promises@2.5.1",
+            "guzzlehttp/psr7@2.12.4",
+            "ramsey/uuid@4.7.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2589,
+              "EndLine": 2645
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/grpc-gcp@v0.4.1",
+          "Name": "google/grpc-gcp",
+          "Identifier": {
+            "PURL": "pkg:composer/google/grpc-gcp@v0.4.1",
+            "UID": "70e30a108622ad0f"
+          },
+          "Version": "v0.4.1",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "google/auth@v1.52.0",
+            "google/protobuf@v4.33.6",
+            "grpc/grpc@1.57.0",
+            "psr/cache@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2646,
+              "EndLine": 2690
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/longrunning@0.4.7",
+          "Name": "google/longrunning",
+          "Identifier": {
+            "PURL": "pkg:composer/google/longrunning@0.4.7",
+            "UID": "d4b0eecb1409d0ce"
+          },
+          "Version": "0.4.7",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2691,
+              "EndLine": 2734
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "google/protobuf@v4.33.6",
+          "Name": "google/protobuf",
+          "Identifier": {
+            "PURL": "pkg:composer/google/protobuf@v4.33.6",
+            "UID": "68de19072da57a0c"
+          },
+          "Version": "v4.33.6",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2735,
+              "EndLine": 2778
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "graham-campbell/result-type@v1.1.3",
+          "Name": "graham-campbell/result-type",
+          "Identifier": {
+            "PURL": "pkg:composer/graham-campbell/result-type@v1.1.3",
+            "UID": "7d0be3c4d7f8b819"
+          },
+          "Version": "v1.1.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "phpoption/phpoption@1.9.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2779,
+              "EndLine": 2840
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "grpc/grpc@1.57.0",
+          "Name": "grpc/grpc",
+          "Identifier": {
+            "PURL": "pkg:composer/grpc/grpc@1.57.0",
+            "UID": "b8f74685d1b3cca1"
+          },
+          "Version": "1.57.0",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2841,
+              "EndLine": 2884
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "guzzlehttp/guzzle@7.14.0",
+          "Name": "guzzlehttp/guzzle",
+          "Identifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "Version": "7.14.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "guzzlehttp/promises@2.5.1",
+            "guzzlehttp/psr7@2.12.4",
+            "psr/http-client@1.0.3",
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-php80@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2885,
+              "EndLine": 3012
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "guzzlehttp/promises@2.5.1",
+          "Name": "guzzlehttp/promises",
+          "Identifier": {
+            "PURL": "pkg:composer/guzzlehttp/promises@2.5.1",
+            "UID": "5a9de00eebdd06e"
+          },
+          "Version": "2.5.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3013,
+              "EndLine": 3096
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "guzzlehttp/psr7@2.12.4",
+          "Name": "guzzlehttp/psr7",
+          "Identifier": {
+            "PURL": "pkg:composer/guzzlehttp/psr7@2.12.4",
+            "UID": "8436a8437b038f6e"
+          },
+          "Version": "2.12.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "psr/http-factory@1.1.0",
+            "psr/http-message@2.0",
+            "ralouphie/getallheaders@3.0.3",
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-php80@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3097,
+              "EndLine": 3215
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "justinrainbow/json-schema@6.10.0",
+          "Name": "justinrainbow/json-schema",
+          "Identifier": {
+            "PURL": "pkg:composer/justinrainbow/json-schema@6.10.0",
+            "UID": "e65f5fd8c50339de"
+          },
+          "Version": "6.10.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "marc-mabe/php-enum@v4.7.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3733,
+              "EndLine": 3807
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "league/config@v1.2.0",
+          "Name": "league/config",
+          "Identifier": {
+            "PURL": "pkg:composer/league/config@v1.2.0",
+            "UID": "3385148655946794"
+          },
+          "Version": "v1.2.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "dflydev/dot-access-data@v3.0.3",
+            "nette/schema@v1.3.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4051,
+              "EndLine": 4132
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "league/flysystem-local@3.29.0",
+          "Name": "league/flysystem-local",
+          "Identifier": {
+            "PURL": "pkg:composer/league/flysystem-local@3.29.0",
+            "UID": "c30d8ad116befda4"
+          },
+          "Version": "3.29.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "league/flysystem@3.29.1",
+            "league/mime-type-detection@1.16.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4216,
+              "EndLine": 4264
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "league/mime-type-detection@1.16.0",
+          "Name": "league/mime-type-detection",
+          "Identifier": {
+            "PURL": "pkg:composer/league/mime-type-detection@1.16.0",
+            "UID": "7d6d0fba5508fb30"
+          },
+          "Version": "1.16.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4265,
+              "EndLine": 4320
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "maennchen/zipstream-php@3.1.2",
+          "Name": "maennchen/zipstream-php",
+          "Identifier": {
+            "PURL": "pkg:composer/maennchen/zipstream-php@3.1.2",
+            "UID": "9e6b08ec7e6933ef"
+          },
+          "Version": "3.1.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4321,
+              "EndLine": 4398
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "marc-mabe/php-enum@v4.7.1",
+          "Name": "marc-mabe/php-enum",
+          "Identifier": {
+            "PURL": "pkg:composer/marc-mabe/php-enum@v4.7.1",
+            "UID": "b191a4aa59b16708"
+          },
+          "Version": "v4.7.1",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4399,
+              "EndLine": 4471
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "markbaker/complex@3.0.2",
+          "Name": "markbaker/complex",
+          "Identifier": {
+            "PURL": "pkg:composer/markbaker/complex@3.0.2",
+            "UID": "8366b974ba09a533"
+          },
+          "Version": "3.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4472,
+              "EndLine": 4522
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "markbaker/matrix@3.0.1",
+          "Name": "markbaker/matrix",
+          "Identifier": {
+            "PURL": "pkg:composer/markbaker/matrix@3.0.1",
+            "UID": "242d4f99ab1d1654"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4523,
+              "EndLine": 4578
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "nette/schema@v1.3.2",
+          "Name": "nette/schema",
+          "Identifier": {
+            "PURL": "pkg:composer/nette/schema@v1.3.2",
+            "UID": "b2f41e9f1cabde38"
+          },
+          "Version": "v1.3.2",
+          "Licenses": [
+            "BSD-3-Clause",
+            "GPL-2.0-only",
+            "GPL-3.0-only"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "nette/utils@v4.0.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 4818,
+              "EndLine": 4879
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "nette/utils@v4.0.6",
+          "Name": "nette/utils",
+          "Identifier": {
+            "PURL": "pkg:composer/nette/utils@v4.0.6",
+            "UID": "fb5c2e9558a989ce"
+          },
+          "Version": "v4.0.6",
+          "Licenses": [
+            "BSD-3-Clause",
+            "GPL-2.0-only",
+            "GPL-3.0-only"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4880,
+              "EndLine": 4965
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "nikic/php-parser@v5.4.0",
+          "Name": "nikic/php-parser",
+          "Identifier": {
+            "PURL": "pkg:composer/nikic/php-parser@v5.4.0",
+            "UID": "f3c6bf9eea17634a"
+          },
+          "Version": "v5.4.0",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 4966,
+              "EndLine": 5023
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "php-http/discovery@1.20.0",
+          "Name": "php-http/discovery",
+          "Identifier": {
+            "PURL": "pkg:composer/php-http/discovery@1.20.0",
+            "UID": "8559ebdce96c2b45"
+          },
+          "Version": "1.20.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 5024,
+              "EndLine": 5102
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "phpoffice/math@0.3.0",
+          "Name": "phpoffice/math",
+          "Identifier": {
+            "PURL": "pkg:composer/phpoffice/math@0.3.0",
+            "UID": "8962be18f0e239d5"
+          },
+          "Version": "0.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 5159,
+              "EndLine": 5210
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "phpoption/phpoption@1.9.3",
+          "Name": "phpoption/phpoption",
+          "Identifier": {
+            "PURL": "pkg:composer/phpoption/phpoption@1.9.3",
+            "UID": "2b8e7e5ebaac14d5"
+          },
+          "Version": "1.9.3",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 5428,
+              "EndLine": 5502
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "ralouphie/getallheaders@3.0.3",
+          "Name": "ralouphie/getallheaders",
+          "Identifier": {
+            "PURL": "pkg:composer/ralouphie/getallheaders@3.0.3",
+            "UID": "9fbdd616237bd610"
+          },
+          "Version": "3.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6029,
+              "EndLine": 6072
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "ramsey/collection@2.1.1",
+          "Name": "ramsey/collection",
+          "Identifier": {
+            "PURL": "pkg:composer/ramsey/collection@2.1.1",
+            "UID": "82e8bd4a4bfbc191"
+          },
+          "Version": "2.1.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6073,
+              "EndLine": 6148
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "ramsey/uuid@4.7.6",
+          "Name": "ramsey/uuid",
+          "Identifier": {
+            "PURL": "pkg:composer/ramsey/uuid@4.7.6",
+            "UID": "8e7473939c0ef3db"
+          },
+          "Version": "4.7.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "brick/math@0.12.3",
+            "ramsey/collection@2.1.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6149,
+              "EndLine": 6240
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "react/promise@v3.3.0",
+          "Name": "react/promise",
+          "Identifier": {
+            "PURL": "pkg:composer/react/promise@v3.3.0",
+            "UID": "ab3db4a292bf7e8d"
+          },
+          "Version": "v3.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6325,
+              "EndLine": 6397
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "seld/jsonlint@1.11.0",
+          "Name": "seld/jsonlint",
+          "Identifier": {
+            "PURL": "pkg:composer/seld/jsonlint@1.11.0",
+            "UID": "7b79683e4312704b"
+          },
+          "Version": "1.11.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6398,
+              "EndLine": 6461
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "seld/phar-utils@1.2.1",
+          "Name": "seld/phar-utils",
+          "Identifier": {
+            "PURL": "pkg:composer/seld/phar-utils@1.2.1",
+            "UID": "648dbcd81e737af"
+          },
+          "Version": "1.2.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6462,
+              "EndLine": 6509
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "seld/signal-handler@2.0.2",
+          "Name": "seld/signal-handler",
+          "Identifier": {
+            "PURL": "pkg:composer/seld/signal-handler@2.0.2",
+            "UID": "ce872652f686df0e"
+          },
+          "Version": "2.0.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 6510,
+              "EndLine": 6570
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/cache-contracts@v3.7.1",
+          "Name": "symfony/cache-contracts",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/cache-contracts@v3.7.1",
+            "UID": "ee8c04eeee3a64fa"
+          },
+          "Version": "v3.7.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "psr/cache@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 6837,
+              "EndLine": 6916
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/deprecation-contracts@v3.5.1",
+          "Name": "symfony/deprecation-contracts",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/deprecation-contracts@v3.5.1",
+            "UID": "4ed5718001a4f78"
+          },
+          "Version": "v3.5.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 7010,
+              "EndLine": 7076
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/event-dispatcher@v7.2.0",
+          "Name": "symfony/event-dispatcher",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/event-dispatcher@v7.2.0",
+            "UID": "683ea029424f842c"
+          },
+          "Version": "v7.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/event-dispatcher-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7077,
+              "EndLine": 7156
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/event-dispatcher-contracts@v3.5.1",
+          "Name": "symfony/event-dispatcher-contracts",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/event-dispatcher-contracts@v3.5.1",
+            "UID": "82d9cb066c24412c"
+          },
+          "Version": "v3.5.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "psr/event-dispatcher@1.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7157,
+              "EndLine": 7232
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/filesystem@v7.2.0",
+          "Name": "symfony/filesystem",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/filesystem@v7.2.0",
+            "UID": "1dc2342d571463b2"
+          },
+          "Version": "v7.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/polyfill-ctype@v1.32.0",
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7233,
+              "EndLine": 7298
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/finder@v7.2.2",
+          "Name": "symfony/finder",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/finder@v7.2.2",
+            "UID": "7cd589f1e4b58ea0"
+          },
+          "Version": "v7.2.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 7299,
+              "EndLine": 7362
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/http-client-contracts@v3.5.2",
+          "Name": "symfony/http-client-contracts",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/http-client-contracts@v3.5.2",
+            "UID": "d87fd8b43a14987f"
+          },
+          "Version": "v3.5.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 7458,
+              "EndLine": 7535
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/mime@v7.4.13",
+          "Name": "symfony/mime",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/mime@v7.4.13",
+            "UID": "21a640cabb966921"
+          },
+          "Version": "v7.4.13",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/deprecation-contracts@v3.5.1",
+            "symfony/polyfill-intl-idn@v1.38.1",
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7706,
+              "EndLine": 7794
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-ctype@v1.32.0",
+          "Name": "symfony/polyfill-ctype",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-ctype@v1.32.0",
+            "UID": "f5530eae838b0e64"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 7795,
+              "EndLine": 7873
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-intl-grapheme@v1.32.0",
+          "Name": "symfony/polyfill-intl-grapheme",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-intl-grapheme@v1.32.0",
+            "UID": "f7ad7b7e1e7b1659"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 7874,
+              "EndLine": 7951
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-intl-idn@v1.38.1",
+          "Name": "symfony/polyfill-intl-idn",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-intl-idn@v1.38.1",
+            "UID": "401efa7bc8c9c2dc"
+          },
+          "Version": "v1.38.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/polyfill-intl-normalizer@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 7952,
+              "EndLine": 8038
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-intl-normalizer@v1.32.0",
+          "Name": "symfony/polyfill-intl-normalizer",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-intl-normalizer@v1.32.0",
+            "UID": "53895fc2b2d45be3"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8039,
+              "EndLine": 8119
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-mbstring@v1.32.0",
+          "Name": "symfony/polyfill-mbstring",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-mbstring@v1.32.0",
+            "UID": "90e12eb654f67451"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8120,
+              "EndLine": 8200
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-php73@v1.32.0",
+          "Name": "symfony/polyfill-php73",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-php73@v1.32.0",
+            "UID": "e29cca48f8530976"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8201,
+              "EndLine": 8276
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-php80@v1.32.0",
+          "Name": "symfony/polyfill-php80",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-php80@v1.32.0",
+            "UID": "e2d127015cd3f3b"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8277,
+              "EndLine": 8356
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-php81@v1.32.0",
+          "Name": "symfony/polyfill-php81",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-php81@v1.32.0",
+            "UID": "9f4b6ff6514e7f77"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8357,
+              "EndLine": 8432
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/polyfill-php84@v1.32.0",
+          "Name": "symfony/polyfill-php84",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/polyfill-php84@v1.32.0",
+            "UID": "b5881de8c808e45b"
+          },
+          "Version": "v1.32.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8433,
+              "EndLine": 8508
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/process@v7.2.5",
+          "Name": "symfony/process",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/process@v7.2.5",
+            "UID": "decc33c20dcd1bf0"
+          },
+          "Version": "v7.2.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8509,
+              "EndLine": 8569
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/service-contracts@v3.5.1",
+          "Name": "symfony/service-contracts",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/service-contracts@v3.5.1",
+            "UID": "10271cf4ff20cb5"
+          },
+          "Version": "v3.5.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "psr/container@2.0.2",
+            "symfony/deprecation-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 8570,
+              "EndLine": 8652
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/stopwatch@v7.2.4",
+          "Name": "symfony/stopwatch",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/stopwatch@v7.2.4",
+            "UID": "d588beefef1adc3d"
+          },
+          "Version": "v7.2.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/service-contracts@v3.5.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 8653,
+              "EndLine": 8714
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/string@v7.2.6",
+          "Name": "symfony/string",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/string@v7.2.6",
+            "UID": "f6e41510237f207e"
+          },
+          "Version": "v7.2.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "symfony/polyfill-ctype@v1.32.0",
+            "symfony/polyfill-intl-grapheme@v1.32.0",
+            "symfony/polyfill-intl-normalizer@v1.32.0",
+            "symfony/polyfill-mbstring@v1.32.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 8715,
+              "EndLine": 8801
+            }
+          ],
+          "AnalyzedBy": "composer"
+        },
+        {
+          "ID": "symfony/var-exporter@v7.2.6",
+          "Name": "symfony/var-exporter",
+          "Identifier": {
+            "PURL": "pkg:composer/symfony/var-exporter@v7.2.6",
+            "UID": "5a069fc07afc5f80"
+          },
+          "Version": "v7.2.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 8802,
+              "EndLine": 8877
+            }
+          ],
+          "AnalyzedBy": "composer"
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-69246",
+          "VendorIDs": [
+            "GHSA-v5mv-p594-2x33"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.15.2, 8.0.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-69246",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:673f1c93570e13bc7ab5d8b7b6e308db1e28a48380e380a5cca0e3c9e497673a",
+          "Title": "Guzzle is an extensible PHP HTTP client. Prior to 7.15.2 and 8.0.1, Gu ...",
+          "Description": "Guzzle is an extensible PHP HTTP client. Prior to 7.15.2 and 8.0.1, Guzzle gives a transport the request URI as text and supplies the Host header separately. The cURL handlers set CURLOPT_URL to the URI exactly as written and push that Host into CURLOPT_HTTPHEADER; StreamHandler does the same through fopen(). libcurl then parses the authority itself, percent-decoding it and, on an IDN-capable build, applying IDNA mapping, and uses the result to resolve, connect, name the TLS peer and address a proxy CONNECT, while the supplied Host suppresses the aligned one libcurl would have generated. For a URI host written as 127.0.0.%31, filter_var() rejects the host as an IP literal, yet libcurl decodes it to 127.0.0.1 and reaches loopback with no DNS lookup while the server receives Host: 127.0.0.%31. An attacker who influences a fetched URI can therefore reach a host the application's checks excluded and read whatever the host exposes of the response. The same divergence moves Guzzle's own decisions onto a spelling the transport does not use: no_proxy selects proxy routing from the literal host, and RedirectMiddleware decides from it whether to strip Authorization and Cookie. Exploitation requires the application to build a request URI from untrusted input and to make a host decision before handing it to Guzzle. This issue is fixed in versions 7.15.2 and 8.0.1.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-180",
+            "CWE-436",
+            "CWE-918",
+            "CWE-941"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
+              "V3Score": 7.2
+            }
+          },
+          "References": [
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/3aeea0406aab88cbbd86531313d7cebf8ae149a4",
+            "https://github.com/guzzle/guzzle/commit/744101956d78b7c1384d0cbf379db13e859167bf",
+            "https://github.com/guzzle/guzzle/pull/3907",
+            "https://github.com/guzzle/guzzle/pull/3908",
+            "https://github.com/guzzle/guzzle/releases/tag/7.15.2",
+            "https://github.com/guzzle/guzzle/releases/tag/8.0.1",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-v5mv-p594-2x33"
+          ],
+          "PublishedDate": "2026-08-03T21:16:42.563Z",
+          "LastModifiedDate": "2026-08-04T15:16:42.927Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-67339",
+          "VendorIDs": [
+            "GHSA-94pj-82f3-465w"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.14.2",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-67339",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:668dc971c4ab758d1e0c42418f91c96df08e710b6cdcb7c833b191b6aa4b590c",
+          "Title": "guzzlehttp/guzzle: guzzlehttp/guzzle: Proxy-Authorization header disclosure via improper isolation",
+          "Description": "guzzlehttp/guzzle versions before 7.14.2 fail to properly isolate Proxy-Authorization headers from origin servers in cURL handlers. Attackers can capture proxy credentials through origin server access logs when requests are redirected, bypassed, or sent through SOCKS proxies that Guzzle misclassifies as direct connections.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-200"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2,
+            "redhat": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+              "V3Score": 5.3
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+              "V3Score": 5.3
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-67339",
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/9e4580d4b9981e903dc6323fe37f50a96e85b05e",
+            "https://github.com/guzzle/guzzle/pull/3876",
+            "https://github.com/guzzle/guzzle/releases/tag/7.14.2",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-94pj-82f3-465w",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-67339",
+            "https://www.cve.org/CVERecord?id=CVE-2026-67339",
+            "https://www.vulncheck.com/advisories/guzzlehttp-guzzle-before-proxy-authorization-header-disclosure"
+          ],
+          "PublishedDate": "2026-08-01T13:17:04.99Z",
+          "LastModifiedDate": "2026-08-03T19:16:52.503Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-67353",
+          "VendorIDs": [
+            "GHSA-f283-ghqc-fg79"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.15.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-67353",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:fc49771a58bef1af542d36f60915ae7ed4afd8118045cd5ce9fd89abbd34b8fe",
+          "Title": "guzzlehttp/guzzle: guzzlehttp/guzzle: Denial of Service via unbounded cookie storage",
+          "Description": "guzzlehttp/guzzle versions before 7.15.1 contain a denial of service vulnerability in the CookieJar that accepts unlimited Set-Cookie header fields with no size restrictions. Attackers can return many large cookies from a malicious server, causing Guzzle to store excessive data in memory and generate oversized Cookie headers that fail in handlers or destination servers.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-770"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2,
+            "redhat": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "V3Score": 5.3
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "V3Score": 5.3
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-67353",
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/7b68220d6543f6f80fe62e633361fc9d4ead14d4",
+            "https://github.com/guzzle/guzzle/pull/3901",
+            "https://github.com/guzzle/guzzle/releases/tag/7.15.1",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-f283-ghqc-fg79",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-67353",
+            "https://www.cve.org/CVERecord?id=CVE-2026-67353",
+            "https://www.vulncheck.com/advisories/guzzlehttp-guzzle-before-unbounded-cookie-denial-of-service"
+          ],
+          "PublishedDate": "2026-08-01T13:17:06Z",
+          "LastModifiedDate": "2026-08-03T19:16:53.047Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-67354",
+          "VendorIDs": [
+            "GHSA-h95v-h523-3mw8"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.15.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-67354",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:e8369971dc380fbe70b48ccddc45a4df95a3428dd8d24fadf5f39e0ca0182a22",
+          "Title": "guzzlehttp/guzzle: guzzlehttp/guzzle: URI Fragment Disclosure in Referer Header",
+          "Description": "guzzlehttp/guzzle versions before 7.15.1 contain an information disclosure vulnerability in RedirectMiddleware. When the optional allow_redirects.referer setting is enabled, the middleware copies the URI fragment (the portion after '#') from the referring request into the generated Referer header when following a same-scheme redirect (e.g., HTTPS to HTTPS). An attacker who controls the redirect destination can read this fragment from the incoming Referer header, potentially disclosing one-time login secrets, access tokens, state values, or other sensitive client data to a server never meant to receive it. The referer setting is disabled by default. Fixed in 7.15.1, which strips the fragment before generating the Referer value.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-201"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2,
+            "redhat": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+              "V3Score": 5.9
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+              "V3Score": 5.9
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-67354",
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/7b68220d6543f6f80fe62e633361fc9d4ead14d4",
+            "https://github.com/guzzle/guzzle/pull/3901",
+            "https://github.com/guzzle/guzzle/releases/tag/7.15.1",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-h95v-h523-3mw8",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-67354",
+            "https://www.cve.org/CVERecord?id=CVE-2026-67354",
+            "https://www.vulncheck.com/advisories/guzzlehttp-guzzle-before-uri-fragment-disclosure-via-referer"
+          ],
+          "PublishedDate": "2026-08-01T13:17:06.143Z",
+          "LastModifiedDate": "2026-08-03T19:16:53.18Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-67355",
+          "VendorIDs": [
+            "GHSA-wm3w-8rrp-j577"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.15.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-67355",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:9166dbd992859ba8525ddd6c4550d8a30ed33667e48f3a31dac8bc4b641d23f6",
+          "Title": "guzzlehttp/guzzle: guzzlehttp/guzzle: Information disclosure from host-only cookie scope issue",
+          "Description": "guzzlehttp/guzzle versions before 7.15.1 fail to preserve host-only cookie scope, storing the request host in the Domain field instead of marking cookies as host-only. Attackers controlling child hosts can receive host-only cookies intended only for parent hosts, potentially disclosing session identifiers and authorization tokens when the same cookie jar is reused across trust boundaries.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-201"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2,
+            "redhat": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+              "V3Score": 5.9
+            },
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+              "V3Score": 5.9
+            }
+          },
+          "References": [
+            "https://access.redhat.com/security/cve/CVE-2026-67355",
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/7b68220d6543f6f80fe62e633361fc9d4ead14d4",
+            "https://github.com/guzzle/guzzle/pull/3901",
+            "https://github.com/guzzle/guzzle/releases/tag/7.15.1",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-wm3w-8rrp-j577",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-67355",
+            "https://www.cve.org/CVERecord?id=CVE-2026-67355",
+            "https://www.vulncheck.com/advisories/guzzlehttp-guzzle-before-host-only-cookie-scope"
+          ],
+          "PublishedDate": "2026-08-01T13:17:06.283Z",
+          "LastModifiedDate": "2026-08-03T20:17:27.7Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-69245",
+          "VendorIDs": [
+            "GHSA-f7vp-7xgx-4w4r"
+          ],
+          "PkgID": "guzzlehttp/guzzle@7.14.0",
+          "PkgName": "guzzlehttp/guzzle",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/guzzlehttp/guzzle@7.14.0",
+            "UID": "e3e5288cc778955d"
+          },
+          "InstalledVersion": "7.14.0",
+          "FixedVersion": "7.15.2, 8.0.1",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-69245",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:a48922ef5797cfa56dd361be28388a14fd8a784b91a8421c6ac9200263ce20b5",
+          "Title": "Guzzle is an extensible PHP HTTP client. Prior to 7.15.2 and 8.0.1, Se ...",
+          "Description": "Guzzle is an extensible PHP HTTP client. Prior to 7.15.2 and 8.0.1, SetCookie::matchesDomain() gives every subdomain of a cookie Domain that cookie unless SetCookie::matchesDomain() recognizes the Domain as an IP literal or a numeric host, and the decision comes from the domain's own text, so two spellings a transport reads as an address keep subdomain scope. Hexadecimal and mixed-base forms such as 0x7f000001 and 0177.0.0.0x1 go unrecognized while libcurl 8.21.0 reads both as 127.0.0.1. A percent-escaped Domain keeps that scope on both branches because percent-decoding sits above numeric parsing, so 192.168.0.%31 and 127.0.0.1%2e are registered names in the URI grammar rather than address literals, and no numeric rule in any base classifies them, while libcurl decodes the host before resolving and reads them as 192.168.0.1 and 127.0.0.1. A cookie stored for Domain=0x7f000001 is placed in the Cookie header of a request to evil.0x7f000001, disclosing a session identifier or token to a host that is not that address, and a response from evil.0x7f000001 setting Domain=0x7f000001 is accepted into the jar and replayed to the address, so a server answering for the look-alike name can fix a session or set application state. Exploitation requires the application to enable cookie support, address an origin by one of these spellings, and contact a host whose name ends in that spelling. This issue is fixed in versions 7.15.2 and 8.0.1.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-180",
+            "CWE-346",
+            "CWE-384"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+              "V3Score": 6.5
+            }
+          },
+          "References": [
+            "https://github.com/guzzle/guzzle",
+            "https://github.com/guzzle/guzzle/commit/3aeea0406aab88cbbd86531313d7cebf8ae149a4",
+            "https://github.com/guzzle/guzzle/commit/744101956d78b7c1384d0cbf379db13e859167bf",
+            "https://github.com/guzzle/guzzle/pull/3907",
+            "https://github.com/guzzle/guzzle/pull/3908",
+            "https://github.com/guzzle/guzzle/releases/tag/7.15.2",
+            "https://github.com/guzzle/guzzle/releases/tag/8.0.1",
+            "https://github.com/guzzle/guzzle/security/advisories/GHSA-f7vp-7xgx-4w4r"
+          ],
+          "PublishedDate": "2026-08-03T21:16:42.413Z",
+          "LastModifiedDate": "2026-08-04T16:16:28.62Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-71488",
+          "VendorIDs": [
+            "GHSA-2q4p-g7hv-5rgv"
+          ],
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-71488",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:6b3d6b35523788b57d4b7f854fec99c29c8411465b46966db9dac3a5ab54ade7",
+          "Title": "league/commonmark is a PHP library for parsing and rendering CommonMar ...",
+          "Description": "league/commonmark is a PHP library for parsing and rendering CommonMark Markdown. From 0.6.0 until 2.9.0, specially crafted Markdown lines can cause the parser to have quadratic time complexity when converting, because several parsing paths repeatedly rescan growing portions of a line to translate between character positions and byte positions, and the Autolink extension can also copy and validate the remaining line at every URL-like prefix, allowing an attacker who can submit Markdown for conversion to consume disproportionate CPU time with a comparatively small request. This issue is fixed in 2.9.0.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-407",
+            "CWE-1050"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/commit/a6ef6cdc308dfa39a34239c35818e75892a0e6a8",
+            "https://github.com/thephpleague/commonmark/commit/a70979ea0d7d3377bd7127536748454a922bf5eb",
+            "https://github.com/thephpleague/commonmark/commit/c97b02e5e652b992033b93ba5d6182f706343fc6",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-2q4p-g7hv-5rgv"
+          ],
+          "PublishedDate": "2026-08-06T22:18:31.893Z",
+          "LastModifiedDate": "2026-08-07T18:17:23.887Z"
+        },
+        {
+          "VulnerabilityID": "GHSA-g2gp-3wwq-f4ph",
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://github.com/advisories/GHSA-g2gp-3wwq-f4ph",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:193880d4af230cd2cc225b848a2add329460ce16319702534bd116658c20ec0b",
+          "Title": "league/commonmark: Denial of service via adjacent inline attribute blocks",
+          "Description": "### Impact\n\nWith the Attributes extension enabled, `AttributesListener::findTargetAndDirection()` resolves each attribute node's target by walking outward through its siblings. For a run of N adjacent inline attribute blocks placed at the start of a block (with nothing to their left), each node scans the **entire** sibling list to the far-right end before giving up and falling back to the parent. Each resolution is therefore Θ(N) and the whole run is **Θ(N²)**.\n\nReaching the path requires `AttributesExtension` (opt-in, but first-party: `League\\CommonMark\\Extension\\Attributes\\AttributesExtension`). No other configuration matters — the quadratic walk runs unconditionally during parsing and is **not** gated by the `attributes/allow` allow-list, the `on*` hardening added in 2.7.0, or `allow_unsafe_links`. An unauthenticated attacker can submit a **~32 KB** input (`{#a}` repeated 8,000 times) that takes **over 5 seconds** to convert, with time growing quadratically in input length — a cheap denial of service. Availability impact only. **The Attributes extension was introduced in 1.5.0 (May 2020) with this outward-walk resolver present from the first commit, so all releases from 1.5.0 onward (including every 2.x) are affected.**\n\n### Workarounds\n\nThere is no library-level configuration that gates the quadratic walk. Integrators who cannot upgrade can only reduce exposure indirectly:\n\n- **Disable the Attributes extension** for untrusted input, or\n- **Impose a strict maximum input length before conversion** — noting that because the cost is quadratic, even a modest cap must be small to meaningfully bound worst-case CPU.\n\nUpgrading to a release containing the fix is recommended.",
+          "Severity": "HIGH",
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/commit/2d4c0fafa62501be919262064cffa6d71687430b",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-g2gp-3wwq-f4ph"
+          ],
+          "PublishedDate": "2026-08-06T20:39:52Z",
+          "LastModifiedDate": "2026-08-06T20:39:52Z"
+        },
+        {
+          "VulnerabilityID": "GHSA-jfm3-95jq-q3rf",
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://github.com/advisories/GHSA-jfm3-95jq-q3rf",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:d2dd622bae180c97765513865e1ccaacc8e768d05076a63206438be8b74ee7dd",
+          "Title": "league/commonmark:  Denial of service via duplicate footnote definitions",
+          "Description": "### Impact\n\nThe Footnote extension records one backref per footnote *reference* and then appends the **entire** backref list for **every** footnote *definition* block in the document, without ever de-duplicating or removing repeated definitions of the same label (`GatherFootnotesListener`, populated by `NumberFootnotesListener`). A document that references a single label N times and also supplies N duplicate `[^a]:` definitions of that label therefore produces **N × N** `FootnoteBackref` nodes, so output size, parse time, and peak memory are all **O(N²)**.\n\nReaching the vulnerable path requires `FootnoteExtension` to be registered on the `Environment`. This is opt-in, but is a commonly enabled GFM-style feature; no other non-default configuration is required. An unauthenticated attacker can expand a **~10 KB** request into a **~62 MB** HTML response, **~3 s** of CPU, and **~440 MB** of peak memory — enough to OOM-kill a default 128 MB PHP worker and deny service. Availability impact only; no confidentiality or integrity effect. **The Footnote extension was introduced in 1.5.0 (May 2020) with this backref logic present from the first commit, so all releases from 1.5.0 onward (including every 2.x through 2.8.x) are affected.**\n\n### Workarounds\n\nThere is no library-level option to cap the number of footnotes, references, or definitions, so no configuration switch prevents the amplification. Integrators who cannot upgrade should:\n\n- **Disable the Footnote extension** for untrusted input, or\n- **Enforce a strict input-size limit before conversion** — but note this is a weak control here, since the ~10 KB payload that already triggers the 62 MB / ~440 MB blowup is well within typical request-body limits, so any cap must be aggressively small to help.\n\nUpgrading to the patched release is the recommended remediation.",
+          "Severity": "HIGH",
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/commit/66028124a17ba193da7b11cc3dfda92df21bfbf4",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-jfm3-95jq-q3rf"
+          ],
+          "PublishedDate": "2026-08-06T20:40:53Z",
+          "LastModifiedDate": "2026-08-06T20:42:11Z"
+        },
+        {
+          "VulnerabilityID": "GHSA-mh25-x5hq-wrqp",
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://github.com/advisories/GHSA-mh25-x5hq-wrqp",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:a62013db55f07e406a82e5e423a78d004bc699d6920eaac86a3ac57b46ab6e10",
+          "Title": "league/commonmark: Denial of service via colliding heading slugs",
+          "Description": "### Impact\n\n`UniqueSlugNormalizer::normalize()` makes each slug document-unique by searching for an unused numeric suffix, but **restarts that search from `1` on every collision**. The k-th heading that collapses to the same base slug performs k−1 array lookups, so K colliding slugs cost Σ(k−1) = **O(K²)**. An attacker can force every heading onto a single base slug trivially — many empty ATX headings, identical heading text, or punctuation-only headings that normalize to the empty string.\n\nThe path is reached whenever the shared slug normalizer runs over attacker-controlled text. That happens when `HeadingPermalinkExtension` is registered (its `HeadingPermalinkProcessor` normalizes every heading), independently through `FootnoteExtension` (its `AnonymousFootnoteRefParser` normalizes every `^[label]` reference), and on any `TableOfContentsExtension` site (which requires `HeadingPermalinkExtension` to be co-registered). The default `slug_normalizer/unique` setting (`UniqueSlugNormalizerInterface::PER_DOCUMENT`) accumulates collisions across the whole document. No authentication is required — a small document body turns into seconds of CPU and denies service. Availability impact only. **`UniqueSlugNormalizer` was introduced in 2.0.0 (first shipped in 2.0.0-beta1, May 2021); the 1.x heading-permalink slug generator performed no de-duplication and is not affected. All 2.x releases (including 2.8.x) are affected.**\n\n### Workarounds\n\nIntegrators who cannot upgrade immediately can:\n\n- **Set `slug_normalizer/unique` to `false` / `UniqueSlugNormalizerInterface::DISABLED`**, which stops the de-duplication scan entirely — at the cost of losing id uniqueness (colliding headings then share an anchor).\n- **Disable `HeadingPermalinkExtension`** (and `TableOfContentsExtension`, which depends on it), and `FootnoteExtension` where anonymous footnotes reach the same normalizer, for untrusted Markdown.\n- **Cap the accepted document size / heading count upstream** so K cannot reach the quadratic danger zone.\n\nEach of these trades off functionality or correctness; upgrading to the patched release (which removes the quadratic behavior while keeping unique ids and identical output) is the recommended remediation.",
+          "Severity": "HIGH",
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-mh25-x5hq-wrqp"
+          ],
+          "PublishedDate": "2026-08-06T20:41:45Z",
+          "LastModifiedDate": "2026-08-06T20:41:45Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-71478",
+          "VendorIDs": [
+            "GHSA-29pj-957v-52mc"
+          ],
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-71478",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:b2db0a66ae932756870b49ed631b8c405bb7a6375f55731c2ff3ae1a10cd9d07",
+          "Title": "league/commonmark is a PHP library for parsing and rendering CommonMar ...",
+          "Description": "league/commonmark is a PHP library for parsing and rendering CommonMark Markdown. From 1.5.0 until 2.9.0, the AttributesExtension's href and src unsafe-link filter can be bypassed by embedding control bytes, such as a tab, carriage return, line feed, or leading C0 control character, in a javascript: URL that browsers discard before parsing the scheme, causing the browser to still execute the script even when the unsafe-link filter is enabled. This issue is fixed in 2.9.0.",
+          "Severity": "MEDIUM",
+          "CweIDs": [
+            "CWE-79",
+            "CWE-86",
+            "CWE-692"
+          ],
+          "VendorSeverity": {
+            "ghsa": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+              "V3Score": 6.1
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/commit/493a5aa7d65754b73846006eaff9c2c4431a8e2c",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-29pj-957v-52mc"
+          ],
+          "PublishedDate": "2026-08-06T22:18:31.75Z",
+          "LastModifiedDate": "2026-08-07T18:17:23.77Z"
+        },
+        {
+          "VulnerabilityID": "GHSA-mj63-m3rc-8ppr",
+          "PkgID": "league/commonmark@2.8.2",
+          "PkgName": "league/commonmark",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/league/commonmark@2.8.2",
+            "UID": "e5e0720b15c2505b"
+          },
+          "InstalledVersion": "2.8.2",
+          "FixedVersion": "2.9.0",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://github.com/advisories/GHSA-mj63-m3rc-8ppr",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:8a9a419380deba3348a47625b93cad7a37bbbc71598cd9cfffc053b4e0c2d12c",
+          "Title": "league/commonmark: Denial of service via deeply nested XML output",
+          "Description": "### Impact\n\n`XmlRenderer` pretty-prints XML by emitting depth-proportional indentation whitespace for **every** opening and closing tag. For a tree of depth n, the indentation alone sums to **O(n²)** bytes of output (and corresponding memory), reachable through `MarkdownToXmlConverter` — e.g. `str_repeat('\u003e ', $depth) . \"x\\n\"`, a single line of nested blockquotes — or through a direct `XmlRenderer::renderDocument()` call on an attacker-influenced AST.\n\nThis affects applications that convert untrusted Markdown to XML, which is an **opt-in** output path. The parser's `max_nesting_level` bounds the depth of *parser-created* trees, but its default is high enough to reach damaging sizes, can be raised by the host application, and does not constrain custom or programmatically built ASTs handed straight to the renderer. The result is a memory / output-size amplification rather than a hard crash, which is why this issue is rated **Medium** rather than High. No confidentiality or integrity impact. XML rendering was introduced in 2.0.0 (first shipped in 2.0.0-beta1, June 2021) and has emitted depth-proportional indentation ever since, so all 2.x releases are affected (verified against 2.8.x, clean upstream `1902f60f`). 1.x has no XML renderer and is not affected.\n\n### Workarounds\n\nApplications converting untrusted Markdown to XML should:\n\n- **Lower `max_nesting_level`** to a conservative value appropriate to expected content, so the parser refuses to build extremely deep trees. This is the most direct lever for parser-produced ASTs, but does not protect trees built programmatically and passed straight to `XmlRenderer`.\n- **Cap input size before conversion**, since the amplification is driven by input-proportional depth.\n- **Constrain XML consumers** with memory / output-size limits (and streaming or size caps on any downstream XML parser or storage) so one request cannot allocate unbounded output.\n- **Prefer HTML rendering** for untrusted content where XML is not strictly required — the HTML renderer does not emit depth-proportional indentation and is not subject to this amplification.",
+          "Severity": "MEDIUM",
+          "VendorSeverity": {
+            "ghsa": 2
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+              "V3Score": 5.3
+            }
+          },
+          "References": [
+            "https://github.com/thephpleague/commonmark",
+            "https://github.com/thephpleague/commonmark/commit/b5ac8c3947ca81844e85a09c7e0a5b4148bde2e1",
+            "https://github.com/thephpleague/commonmark/releases/tag/2.9.0",
+            "https://github.com/thephpleague/commonmark/security/advisories/GHSA-mj63-m3rc-8ppr"
+          ],
+          "PublishedDate": "2026-08-06T20:42:54Z",
+          "LastModifiedDate": "2026-08-06T20:42:55Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-59931",
+          "VendorIDs": [
+            "GHSA-6hq5-7373-42rg"
+          ],
+          "PkgID": "phpoffice/phpspreadsheet@5.8.0",
+          "PkgName": "phpoffice/phpspreadsheet",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/phpoffice/phpspreadsheet@5.8.0",
+            "UID": "b0d65128359f802c"
+          },
+          "InstalledVersion": "5.8.0",
+          "FixedVersion": "5.8.1, 3.10.7, 2.4.7, 2.1.18, 1.30.6",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-59931",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:80e73d35266e88a53af4dfef05b494d467028e959de735dd64935ffac47f344d",
+          "Title": "PHPSpreadsheet: SSRF bypass via HTTP redirect in WEBSERVICE() domain whitelist",
+          "Description": "PhpSpreadsheet is a pure PHP library for reading and writing spreadsheet files. In versions 4.0.0 through 5.8.0, 3.3.0 through 3.10.6, 2.2.0 through 2.4.6, 2.0.0 through 2.1.17, and all releases up to and including 1.30.5, the WEBSERVICE() domain whitelist can be bypassed via an HTTP redirect (SSRF). In Calculation/Web/Service.php, the webService() method validates a URL's host against the whitelist set via Spreadsheet::setDomainWhiteList(), then fetches content with file_get_contents($url, false, $ctx); because PHP's HTTP stream wrapper follows 301/302 redirects automatically (up to 20 hops) and the redirect target is never re-validated, an attacker who can trigger a redirect from a whitelisted domain can reach arbitrary URLs, including internal addresses. An attacker able to upload XLSX files to an application that uses setDomainWhiteList() and getCalculatedValue() can achieve a full-read SSRF, returning up to 32,767 bytes of the response body as a cell's calculated value, which enables exfiltration of cloud metadata (AWS/GCP/Azure credentials via http://169.254.169.254/), access to internal-only services, and internal port scanning (the port is not validated). This issue has been fixed in versions 5.8.1, 3.10.7, 2.4.7, 2.1.18, and 1.30.6.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-918"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N",
+              "V3Score": 7.7
+            }
+          },
+          "References": [
+            "https://github.com/PHPOffice/PhpSpreadsheet",
+            "https://github.com/PHPOffice/PhpSpreadsheet/commit/7ef7b25e8548a6ded79dac74e2e2c7acdac38d8d",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/1.30.6",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.1.18",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.4.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/3.10.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/5.8.1",
+            "https://github.com/PHPOffice/PhpSpreadsheet/security/advisories/GHSA-6hq5-7373-42rg"
+          ],
+          "PublishedDate": "2026-07-28T18:17:22.873Z",
+          "LastModifiedDate": "2026-07-30T19:19:45.637Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-59932",
+          "VendorIDs": [
+            "GHSA-2mrg-gjxq-2gvr"
+          ],
+          "PkgID": "phpoffice/phpspreadsheet@5.8.0",
+          "PkgName": "phpoffice/phpspreadsheet",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/phpoffice/phpspreadsheet@5.8.0",
+            "UID": "b0d65128359f802c"
+          },
+          "InstalledVersion": "5.8.0",
+          "FixedVersion": "5.8.1, 3.10.7, 2.4.7, 2.1.18, 1.30.6",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-59932",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:abe7fed7b8e0c75b7a2b08e41574f0e81e94fd01bcb59e2eaae8a35b3bf2c4d3",
+          "Title": "PHPSpreadsheet: Gnumeric reader unbounded gzip expansion causes memory exhaustion",
+          "Description": "PhpSpreadsheet is a pure PHP library for reading and writing spreadsheet files. In versions 4.0.0 through 5.8.0, 3.3.0 through 3.10.6, 2.2.0 through 2.4.6, 2.0.0 through 2.1.17, and all releases up to and including 1.30.5, the Gnumeric reader reads attacker-supplied .gnumeric files into memory and, when the file starts with gzip magic bytes, calls gzdecode() on the full compressed contents without enforcing a decompressed-size limit. A very small compressed .gnumeric file can expand to data larger than the PHP memory limit and crash the process during Gnumeric::canRead() before the file is rejected or fully parsed. This is reachable through normal file-type detection and Gnumeric loading paths, so applications that accept attacker-controlled spreadsheet uploads can suffer denial of service. This issue has been fixed in versions 5.8.1, 3.10.7, 2.4.7, 2.1.18 and 1.30.6.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-400",
+            "CWE-409"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/PHPOffice/PhpSpreadsheet",
+            "https://github.com/PHPOffice/PhpSpreadsheet/commit/85f2556b0bf5269061bf45932ecda8a128d81750",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/1.30.6",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.1.18",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.4.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/3.10.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/5.8.1",
+            "https://github.com/PHPOffice/PhpSpreadsheet/security/advisories/GHSA-2mrg-gjxq-2gvr"
+          ],
+          "PublishedDate": "2026-07-28T19:17:39.59Z",
+          "LastModifiedDate": "2026-07-30T19:33:00.343Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-59933",
+          "VendorIDs": [
+            "GHSA-xh5m-36r6-47m3"
+          ],
+          "PkgID": "phpoffice/phpspreadsheet@5.8.0",
+          "PkgName": "phpoffice/phpspreadsheet",
+          "PkgIdentifier": {
+            "PURL": "pkg:composer/phpoffice/phpspreadsheet@5.8.0",
+            "UID": "b0d65128359f802c"
+          },
+          "InstalledVersion": "5.8.0",
+          "FixedVersion": "5.8.1, 3.10.7, 2.4.7, 2.1.18, 1.30.6",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-59933",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Composer",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Acomposer"
+          },
+          "Fingerprint": "sha256:7dc045aa0eeae3e6f529853cba9a5c12b1e2d81762701d45061e90bfcc809062",
+          "Title": "PHPSpreadsheet: XLS/OLE sector-chain self-loop causes memory exhaustion",
+          "Description": "PhpSpreadsheet is a pure PHP library for reading and writing spreadsheet files. In versions 4.0.0 through 5.8.0, 3.3.0 through 3.10.6, 2.2.0 through 2.4.6, 2.0.0 through 2.1.17, and all releases up to and including 1.30.5, the OLE reader follows sector chains from attacker-controlled XLS/OLE metadata without detecting cycles or enforcing a maximum chain length. A tiny malformed .xls/OLE file can set the small-block depot sector chain to point back to itself. During normal XLS detection, OLERead::read() appends the same sector data repeatedly until the PHP process exhausts memory. This is reachable from Reader\\Xls::canRead() and therefore from automatic spreadsheet type detection. Applications that accept attacker-controlled spreadsheet uploads can suffer denial of service from a very small file. This issue has been fixed in versions 5.8.1, 3.10.7, 2.4.7, 2.1.18 and 1.30.6.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-400",
+            "CWE-835"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
+          },
+          "References": [
+            "https://github.com/PHPOffice/PhpSpreadsheet",
+            "https://github.com/PHPOffice/PhpSpreadsheet/commit/85f2556b0bf5269061bf45932ecda8a128d81750",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/1.30.6",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.1.18",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/2.4.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/3.10.7",
+            "https://github.com/PHPOffice/PhpSpreadsheet/releases/tag/5.8.1",
+            "https://github.com/PHPOffice/PhpSpreadsheet/security/advisories/GHSA-xh5m-36r6-47m3"
+          ],
+          "PublishedDate": "2026-07-28T18:17:23.033Z",
+          "LastModifiedDate": "2026-07-30T19:19:45.637Z"
+        }
+      ]
+    },
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Packages": [
+        {
+          "ID": "@alpinejs/mask@3.15.12",
+          "Name": "@alpinejs/mask",
+          "Identifier": {
+            "PURL": "pkg:npm/%40alpinejs/mask@3.15.12",
+            "UID": "54f3e60fe2b0f608"
+          },
+          "Version": "3.15.12",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 56,
+              "EndLine": 61
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@alpinejs/sort@3.15.12",
+          "Name": "@alpinejs/sort",
+          "Identifier": {
+            "PURL": "pkg:npm/%40alpinejs/sort@3.15.12",
+            "UID": "d1b842a81a25cfdb"
+          },
+          "Version": "3.15.12",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "sortablejs@1.15.7"
+          ],
+          "Locations": [
+            {
+              "StartLine": 62,
+              "EndLine": 70
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/checklist@1.6.0",
+          "Name": "@editorjs/checklist",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/checklist@1.6.0",
+            "UID": "2739e18d0a5508fb"
+          },
+          "Version": "1.6.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 377,
+              "EndLine": 385
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/code@2.9.4",
+          "Name": "@editorjs/code",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/code@2.9.4",
+            "UID": "fbf7ba65c2ffe93b"
+          },
+          "Version": "2.9.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 386,
+              "EndLine": 394
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/editorjs@2.31.6",
+          "Name": "@editorjs/editorjs",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/editorjs@2.31.6",
+            "UID": "c67f752011d14a0b"
+          },
+          "Version": "2.31.6",
+          "Licenses": [
+            "Apache-2.0"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@editorjs/caret@1.1.0",
+            "codex-notifier@1.1.2",
+            "codex-tooltip@1.0.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 404,
+              "EndLine": 414
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/header@2.8.9",
+          "Name": "@editorjs/header",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/header@2.8.9",
+            "UID": "8dda6e64aad0a54b"
+          },
+          "Version": "2.8.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.0.5",
+            "@editorjs/editorjs@2.31.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 415,
+              "EndLine": 424
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/inline-code@1.5.2",
+          "Name": "@editorjs/inline-code",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/inline-code@1.5.2",
+            "UID": "18d45f06281d2f39"
+          },
+          "Version": "1.5.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 440,
+              "EndLine": 448
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/list@2.0.9",
+          "Name": "@editorjs/list",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/list@2.0.9",
+            "UID": "ca2da38e3c998f72"
+          },
+          "Version": "2.0.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 449,
+              "EndLine": 457
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/marker@1.4.0",
+          "Name": "@editorjs/marker",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/marker@1.4.0",
+            "UID": "74a102f0f54b7631"
+          },
+          "Version": "1.4.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.0.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 458,
+              "EndLine": 466
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/quote@2.7.6",
+          "Name": "@editorjs/quote",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/quote@2.7.6",
+            "UID": "17ff9d9b89b929dc"
+          },
+          "Version": "2.7.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3",
+            "@editorjs/dom@0.0.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 473,
+              "EndLine": 482
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/table@2.4.5",
+          "Name": "@editorjs/table",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/table@2.4.5",
+            "UID": "31a98c675857712b"
+          },
+          "Version": "2.4.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.0.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 498,
+              "EndLine": 506
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/underline@1.2.1",
+          "Name": "@editorjs/underline",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/underline@1.2.1",
+            "UID": "d02d64d9111dd5ae"
+          },
+          "Version": "1.2.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@codexteam/icons@0.3.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 513,
+              "EndLine": 521
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@ryangjchandler/alpine-tooltip@2.0.1",
+          "Name": "@ryangjchandler/alpine-tooltip",
+          "Identifier": {
+            "PURL": "pkg:npm/%40ryangjchandler/alpine-tooltip@2.0.1",
+            "UID": "bdafe8fd50c8e9a8"
+          },
+          "Version": "2.0.1",
+          "Relationship": "direct",
+          "DependsOn": [
+            "tippy.js@6.3.7"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1397,
+              "EndLine": 1404
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@xyflow/react@12.11.2",
+          "Name": "@xyflow/react",
+          "Identifier": {
+            "PURL": "pkg:npm/%40xyflow/react@12.11.2",
+            "UID": "159b7aa817ea63bb"
+          },
+          "Version": "12.11.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@xyflow/system@0.0.79",
+            "classcat@5.0.5",
+            "react-dom@18.3.1",
+            "react@18.3.1",
+            "zustand@4.5.7"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2029,
+              "EndLine": 2053
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "alpinejs@3.15.12",
+          "Name": "alpinejs",
+          "Identifier": {
+            "PURL": "pkg:npm/alpinejs@3.15.12",
+            "UID": "67605dd0b192cd9f"
+          },
+          "Version": "3.15.12",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@vue/reactivity@3.1.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2077,
+              "EndLine": 2085
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "apexcharts@4.7.0",
+          "Name": "apexcharts",
+          "Identifier": {
+            "PURL": "pkg:npm/apexcharts@4.7.0",
+            "UID": "ab78713378df675b"
+          },
+          "Version": "4.7.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@svgdotjs/svg.draggable.js@3.0.6",
+            "@svgdotjs/svg.filter.js@3.0.9",
+            "@svgdotjs/svg.js@3.2.5",
+            "@svgdotjs/svg.resize.js@2.0.5",
+            "@svgdotjs/svg.select.js@4.0.3",
+            "@yr/monotone-cubic-spline@1.0.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2086,
+              "EndLine": 2099
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "card-validator@10.0.4",
+          "Name": "card-validator",
+          "Identifier": {
+            "PURL": "pkg:npm/card-validator@10.0.4",
+            "UID": "4a1488603796d8cf"
+          },
+          "Version": "10.0.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "credit-card-type@10.3.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2206,
+              "EndLine": 2214
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "eventsource-parser@3.1.0",
+          "Name": "eventsource-parser",
+          "Identifier": {
+            "PURL": "pkg:npm/eventsource-parser@3.1.0",
+            "UID": "721d8ca40fb17778"
+          },
+          "Version": "3.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2534,
+              "EndLine": 2542
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "fast-blurhash@1.2.0",
+          "Name": "fast-blurhash",
+          "Identifier": {
+            "PURL": "pkg:npm/fast-blurhash@1.2.0",
+            "UID": "e34ab68d60e430e0"
+          },
+          "Version": "1.2.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2553,
+              "EndLine": 2558
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "filesize@10.1.6",
+          "Name": "filesize",
+          "Identifier": {
+            "PURL": "pkg:npm/filesize@10.1.6",
+            "UID": "99ed627f1d91dda0"
+          },
+          "Version": "10.1.6",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2577,
+              "EndLine": 2585
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "highlight.js@11.11.1",
+          "Name": "highlight.js",
+          "Identifier": {
+            "PURL": "pkg:npm/highlight.js@11.11.1",
+            "UID": "63c5a7251bc08fe4"
+          },
+          "Version": "11.11.1",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2618,
+              "EndLine": 2626
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "jwt-decode@4.0.0",
+          "Name": "jwt-decode",
+          "Identifier": {
+            "PURL": "pkg:npm/jwt-decode@4.0.0",
+            "UID": "ace5301846301570"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2669,
+              "EndLine": 2677
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "katex@0.16.47",
+          "Name": "katex",
+          "Identifier": {
+            "PURL": "pkg:npm/katex@0.16.47",
+            "UID": "331d40024890430d"
+          },
+          "Version": "0.16.47",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "commander@8.3.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2678,
+              "EndLine": 2693
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "libphonenumber-js@1.13.8",
+          "Name": "libphonenumber-js",
+          "Identifier": {
+            "PURL": "pkg:npm/libphonenumber-js@1.13.8",
+            "UID": "d264cb31b903d78d"
+          },
+          "Version": "1.13.8",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2694,
+              "EndLine": 2699
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "morphdom@2.7.8",
+          "Name": "morphdom",
+          "Identifier": {
+            "PURL": "pkg:npm/morphdom@2.7.8",
+            "UID": "80ebf50fc9124e5a"
+          },
+          "Version": "2.7.8",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3010,
+              "EndLine": 3015
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "react@18.3.1",
+          "Name": "react",
+          "Identifier": {
+            "PURL": "pkg:npm/react@18.3.1",
+            "UID": "3f696511a84e8f8"
+          },
+          "Version": "18.3.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "loose-envify@1.4.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3164,
+              "EndLine": 3175
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "react-dom@18.3.1",
+          "Name": "react-dom",
+          "Identifier": {
+            "PURL": "pkg:npm/react-dom@18.3.1",
+            "UID": "5738f98cac45a93f"
+          },
+          "Version": "18.3.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "loose-envify@1.4.0",
+            "react@18.3.1",
+            "scheduler@0.23.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3176,
+              "EndLine": 3188
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "remarkable@2.0.1",
+          "Name": "remarkable",
+          "Identifier": {
+            "PURL": "pkg:npm/remarkable@2.0.1",
+            "UID": "8a3a6f970920a943"
+          },
+          "Version": "2.0.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "argparse@1.0.10",
+            "autolinker@3.16.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3199,
+              "EndLine": 3214
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "restricted-input@4.2.0",
+          "Name": "restricted-input",
+          "Identifier": {
+            "PURL": "pkg:npm/restricted-input@4.2.0",
+            "UID": "8bd24e11a016864f"
+          },
+          "Version": "4.2.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "DependsOn": [
+            "@braintree/browser-detection@2.1.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3215,
+              "EndLine": 3223
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "unique-names-generator@4.7.1",
+          "Name": "unique-names-generator",
+          "Identifier": {
+            "PURL": "pkg:npm/unique-names-generator@4.7.1",
+            "UID": "5545f79d1a94f2d5"
+          },
+          "Version": "4.7.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3448,
+              "EndLine": 3456
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "wavesurfer.js@7.12.10",
+          "Name": "wavesurfer.js",
+          "Identifier": {
+            "PURL": "pkg:npm/wavesurfer.js@7.12.10",
+            "UID": "d0eda0133764b036"
+          },
+          "Version": "7.12.10",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 3714,
+              "EndLine": 3719
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@braintree/browser-detection@2.1.1",
+          "Name": "@braintree/browser-detection",
+          "Identifier": {
+            "PURL": "pkg:npm/%40braintree/browser-detection@2.1.1",
+            "UID": "487501d05045bac0"
+          },
+          "Version": "2.1.1",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "detectincognitojs@1.6.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 353,
+              "EndLine": 361
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@codexteam/icons@0.0.5",
+          "Name": "@codexteam/icons",
+          "Identifier": {
+            "PURL": "pkg:npm/%40codexteam/icons@0.0.5",
+            "UID": "359e668f48ad5f2c"
+          },
+          "Version": "0.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 425,
+              "EndLine": 430
+            },
+            {
+              "StartLine": 467,
+              "EndLine": 472
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@codexteam/icons@0.0.6",
+          "Name": "@codexteam/icons",
+          "Identifier": {
+            "PURL": "pkg:npm/%40codexteam/icons@0.0.6",
+            "UID": "113c19dbb5b4ae9a"
+          },
+          "Version": "0.0.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 507,
+              "EndLine": 512
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@codexteam/icons@0.3.3",
+          "Name": "@codexteam/icons",
+          "Identifier": {
+            "PURL": "pkg:npm/%40codexteam/icons@0.3.3",
+            "UID": "7f5908655f4b881c"
+          },
+          "Version": "0.3.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 362,
+              "EndLine": 367
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/caret@1.1.0",
+          "Name": "@editorjs/caret",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/caret@1.1.0",
+            "UID": "210bdd58bbb76d65"
+          },
+          "Version": "1.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@editorjs/dom@1.1.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 368,
+              "EndLine": 376
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/dom@0.0.5",
+          "Name": "@editorjs/dom",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/dom@0.0.5",
+            "UID": "ead085d9e37bc6bc"
+          },
+          "Version": "0.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@editorjs/helpers@0.0.4"
+          ],
+          "Locations": [
+            {
+              "StartLine": 483,
+              "EndLine": 491
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/dom@1.1.0",
+          "Name": "@editorjs/dom",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/dom@1.1.0",
+            "UID": "4fc7604261af845"
+          },
+          "Version": "1.1.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@editorjs/helpers@1.2.2"
+          ],
+          "Locations": [
+            {
+              "StartLine": 395,
+              "EndLine": 403
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/helpers@0.0.4",
+          "Name": "@editorjs/helpers",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/helpers@0.0.4",
+            "UID": "4a9a7e3e23fd2f54"
+          },
+          "Version": "0.0.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 492,
+              "EndLine": 497
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@editorjs/helpers@1.2.2",
+          "Name": "@editorjs/helpers",
+          "Identifier": {
+            "PURL": "pkg:npm/%40editorjs/helpers@1.2.2",
+            "UID": "e454152c2d06d57f"
+          },
+          "Version": "1.2.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "codex-tooltip@1.0.6"
+          ],
+          "Locations": [
+            {
+              "StartLine": 431,
+              "EndLine": 439
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@popperjs/core@2.11.8",
+          "Name": "@popperjs/core",
+          "Identifier": {
+            "PURL": "pkg:npm/%40popperjs/core@2.11.8",
+            "UID": "ead701371668d103"
+          },
+          "Version": "2.11.8",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1030,
+              "EndLine": 1039
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@svgdotjs/svg.draggable.js@3.0.6",
+          "Name": "@svgdotjs/svg.draggable.js",
+          "Identifier": {
+            "PURL": "pkg:npm/%40svgdotjs/svg.draggable.js@3.0.6",
+            "UID": "54ea59a3d8d5e668"
+          },
+          "Version": "3.0.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@svgdotjs/svg.js@3.2.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1405,
+              "EndLine": 1413
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@svgdotjs/svg.filter.js@3.0.9",
+          "Name": "@svgdotjs/svg.filter.js",
+          "Identifier": {
+            "PURL": "pkg:npm/%40svgdotjs/svg.filter.js@3.0.9",
+            "UID": "99546da79d71cf04"
+          },
+          "Version": "3.0.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@svgdotjs/svg.js@3.2.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1414,
+              "EndLine": 1425
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@svgdotjs/svg.js@3.2.5",
+          "Name": "@svgdotjs/svg.js",
+          "Identifier": {
+            "PURL": "pkg:npm/%40svgdotjs/svg.js@3.2.5",
+            "UID": "2948b083219c9663"
+          },
+          "Version": "3.2.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1426,
+              "EndLine": 1435
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@svgdotjs/svg.resize.js@2.0.5",
+          "Name": "@svgdotjs/svg.resize.js",
+          "Identifier": {
+            "PURL": "pkg:npm/%40svgdotjs/svg.resize.js@2.0.5",
+            "UID": "b4f5a0d544aa17b1"
+          },
+          "Version": "2.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@svgdotjs/svg.js@3.2.5",
+            "@svgdotjs/svg.select.js@4.0.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1436,
+              "EndLine": 1448
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@svgdotjs/svg.select.js@4.0.3",
+          "Name": "@svgdotjs/svg.select.js",
+          "Identifier": {
+            "PURL": "pkg:npm/%40svgdotjs/svg.select.js@4.0.3",
+            "UID": "16207979660d98dd"
+          },
+          "Version": "4.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@svgdotjs/svg.js@3.2.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1449,
+              "EndLine": 1460
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-color@3.1.3",
+          "Name": "@types/d3-color",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-color@3.1.3",
+            "UID": "37d841b44a3c0c4c"
+          },
+          "Version": "3.1.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1815,
+              "EndLine": 1820
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-drag@3.0.7",
+          "Name": "@types/d3-drag",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-drag@3.0.7",
+            "UID": "b4f9f241b0173c6e"
+          },
+          "Version": "3.0.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@types/d3-selection@3.0.11"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1821,
+              "EndLine": 1829
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-interpolate@3.0.4",
+          "Name": "@types/d3-interpolate",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-interpolate@3.0.4",
+            "UID": "1d4058570bb12a06"
+          },
+          "Version": "3.0.4",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@types/d3-color@3.1.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1830,
+              "EndLine": 1838
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-selection@3.0.11",
+          "Name": "@types/d3-selection",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-selection@3.0.11",
+            "UID": "aedc2ccab07d36a9"
+          },
+          "Version": "3.0.11",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 1839,
+              "EndLine": 1844
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-transition@3.0.9",
+          "Name": "@types/d3-transition",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-transition@3.0.9",
+            "UID": "ad0b6ffda4c80532"
+          },
+          "Version": "3.0.9",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@types/d3-selection@3.0.11"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1845,
+              "EndLine": 1853
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@types/d3-zoom@3.0.8",
+          "Name": "@types/d3-zoom",
+          "Identifier": {
+            "PURL": "pkg:npm/%40types/d3-zoom@3.0.8",
+            "UID": "7633a72a4f352525"
+          },
+          "Version": "3.0.8",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@types/d3-interpolate@3.0.4",
+            "@types/d3-selection@3.0.11"
+          ],
+          "Locations": [
+            {
+              "StartLine": 1854,
+              "EndLine": 1863
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@vue/reactivity@3.1.5",
+          "Name": "@vue/reactivity",
+          "Identifier": {
+            "PURL": "pkg:npm/%40vue/reactivity@3.1.5",
+            "UID": "ef9621bcf7838a1b"
+          },
+          "Version": "3.1.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@vue/shared@3.1.5"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2014,
+              "EndLine": 2022
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@vue/shared@3.1.5",
+          "Name": "@vue/shared",
+          "Identifier": {
+            "PURL": "pkg:npm/%40vue/shared@3.1.5",
+            "UID": "d5d23ec1ccb358fd"
+          },
+          "Version": "3.1.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2023,
+              "EndLine": 2028
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@xyflow/system@0.0.79",
+          "Name": "@xyflow/system",
+          "Identifier": {
+            "PURL": "pkg:npm/%40xyflow/system@0.0.79",
+            "UID": "9514f8e4026459b9"
+          },
+          "Version": "0.0.79",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@types/d3-drag@3.0.7",
+            "@types/d3-interpolate@3.0.4",
+            "@types/d3-selection@3.0.11",
+            "@types/d3-transition@3.0.9",
+            "@types/d3-zoom@3.0.8",
+            "d3-drag@3.0.0",
+            "d3-interpolate@3.0.1",
+            "d3-selection@3.0.0",
+            "d3-zoom@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2054,
+              "EndLine": 2070
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "@yr/monotone-cubic-spline@1.0.3",
+          "Name": "@yr/monotone-cubic-spline",
+          "Identifier": {
+            "PURL": "pkg:npm/%40yr/monotone-cubic-spline@1.0.3",
+            "UID": "3bc7a708f808b3e6"
+          },
+          "Version": "1.0.3",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2071,
+              "EndLine": 2076
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "argparse@1.0.10",
+          "Name": "argparse",
+          "Identifier": {
+            "PURL": "pkg:npm/argparse@1.0.10",
+            "UID": "8b283203bd97ad9d"
+          },
+          "Version": "1.0.10",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "sprintf-js@1.0.3"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2100,
+              "EndLine": 2108
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "autolinker@3.16.2",
+          "Name": "autolinker",
+          "Identifier": {
+            "PURL": "pkg:npm/autolinker@3.16.2",
+            "UID": "12895f37da29b340"
+          },
+          "Version": "3.16.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "tslib@2.8.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2119,
+              "EndLine": 2127
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "classcat@5.0.5",
+          "Name": "classcat",
+          "Identifier": {
+            "PURL": "pkg:npm/classcat@5.0.5",
+            "UID": "2f1597fc306c9b48"
+          },
+          "Version": "5.0.5",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2242,
+              "EndLine": 2247
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "codex-notifier@1.1.2",
+          "Name": "codex-notifier",
+          "Identifier": {
+            "PURL": "pkg:npm/codex-notifier@1.1.2",
+            "UID": "33f3cc928e58857c"
+          },
+          "Version": "1.1.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2248,
+              "EndLine": 2253
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "codex-tooltip@1.0.6",
+          "Name": "codex-tooltip",
+          "Identifier": {
+            "PURL": "pkg:npm/codex-tooltip@1.0.6",
+            "UID": "33f4d7b3325afa4f"
+          },
+          "Version": "1.0.6",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2254,
+              "EndLine": 2259
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "commander@8.3.0",
+          "Name": "commander",
+          "Identifier": {
+            "PURL": "pkg:npm/commander@8.3.0",
+            "UID": "62203636da8cfbf"
+          },
+          "Version": "8.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2260,
+              "EndLine": 2268
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "credit-card-type@10.3.0",
+          "Name": "credit-card-type",
+          "Identifier": {
+            "PURL": "pkg:npm/credit-card-type@10.3.0",
+            "UID": "dde8bfd8b9eed1d6"
+          },
+          "Version": "10.3.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2276,
+              "EndLine": 2281
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-color@3.1.0",
+          "Name": "d3-color",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-color@3.1.0",
+            "UID": "8ccc10e7bd96ab71"
+          },
+          "Version": "3.1.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2295,
+              "EndLine": 2303
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-dispatch@3.0.1",
+          "Name": "d3-dispatch",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-dispatch@3.0.1",
+            "UID": "2932c5b7aa6239d1"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2304,
+              "EndLine": 2312
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-drag@3.0.0",
+          "Name": "d3-drag",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-drag@3.0.0",
+            "UID": "313a7aaae976246d"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "d3-dispatch@3.0.1",
+            "d3-selection@3.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2313,
+              "EndLine": 2325
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-ease@3.0.1",
+          "Name": "d3-ease",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-ease@3.0.1",
+            "UID": "d5e9b6a67ac9337"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2326,
+              "EndLine": 2334
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-interpolate@3.0.1",
+          "Name": "d3-interpolate",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-interpolate@3.0.1",
+            "UID": "1c94537fae7576fc"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "d3-color@3.1.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2335,
+              "EndLine": 2346
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-selection@3.0.0",
+          "Name": "d3-selection",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-selection@3.0.0",
+            "UID": "314b69f8b315d50"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2347,
+              "EndLine": 2355
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-timer@3.0.1",
+          "Name": "d3-timer",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-timer@3.0.1",
+            "UID": "b7f9ea878e6c4028"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2356,
+              "EndLine": 2364
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-transition@3.0.1",
+          "Name": "d3-transition",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-transition@3.0.1",
+            "UID": "159930da4feea2a6"
+          },
+          "Version": "3.0.1",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "d3-color@3.1.0",
+            "d3-dispatch@3.0.1",
+            "d3-ease@3.0.1",
+            "d3-interpolate@3.0.1",
+            "d3-selection@3.0.0",
+            "d3-timer@3.0.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2365,
+              "EndLine": 2383
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "d3-zoom@3.0.0",
+          "Name": "d3-zoom",
+          "Identifier": {
+            "PURL": "pkg:npm/d3-zoom@3.0.0",
+            "UID": "ad29a5957d447e8d"
+          },
+          "Version": "3.0.0",
+          "Licenses": [
+            "ISC"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "d3-dispatch@3.0.1",
+            "d3-drag@3.0.0",
+            "d3-interpolate@3.0.1",
+            "d3-selection@3.0.0",
+            "d3-transition@3.0.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2384,
+              "EndLine": 2399
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "detectincognitojs@1.6.2",
+          "Name": "detectincognitojs",
+          "Identifier": {
+            "PURL": "pkg:npm/detectincognitojs@1.6.2",
+            "UID": "99a13731b6eddf24"
+          },
+          "Version": "1.6.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2438,
+              "EndLine": 2443
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "js-tokens@4.0.0",
+          "Name": "js-tokens",
+          "Identifier": {
+            "PURL": "pkg:npm/js-tokens@4.0.0",
+            "UID": "1571408dbc4572ab"
+          },
+          "Version": "4.0.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 2637,
+              "EndLine": 2642
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "loose-envify@1.4.0",
+          "Name": "loose-envify",
+          "Identifier": {
+            "PURL": "pkg:npm/loose-envify@1.4.0",
+            "UID": "59e216263bf0959c"
+          },
+          "Version": "1.4.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "js-tokens@4.0.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 2961,
+              "EndLine": 2972
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "scheduler@0.23.2",
+          "Name": "scheduler",
+          "Identifier": {
+            "PURL": "pkg:npm/scheduler@0.23.2",
+            "UID": "ddbdb97bcf114ba"
+          },
+          "Version": "0.23.2",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "loose-envify@1.4.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3269,
+              "EndLine": 3277
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "sortablejs@1.15.7",
+          "Name": "sortablejs",
+          "Identifier": {
+            "PURL": "pkg:npm/sortablejs@1.15.7",
+            "UID": "eb276b0b093415a5"
+          },
+          "Version": "1.15.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 3295,
+              "EndLine": 3300
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "sprintf-js@1.0.3",
+          "Name": "sprintf-js",
+          "Identifier": {
+            "PURL": "pkg:npm/sprintf-js@1.0.3",
+            "UID": "7039f0a7dfacf658"
+          },
+          "Version": "1.0.3",
+          "Licenses": [
+            "BSD-3-Clause"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 3311,
+              "EndLine": 3316
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "tippy.js@6.3.7",
+          "Name": "tippy.js",
+          "Identifier": {
+            "PURL": "pkg:npm/tippy.js@6.3.7",
+            "UID": "603fb4fb355124dd"
+          },
+          "Version": "6.3.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "@popperjs/core@2.11.8"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3433,
+              "EndLine": 3441
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "tslib@2.8.1",
+          "Name": "tslib",
+          "Identifier": {
+            "PURL": "pkg:npm/tslib@2.8.1",
+            "UID": "b31347dc1ca393fc"
+          },
+          "Version": "2.8.1",
+          "Licenses": [
+            "0BSD"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "Locations": [
+            {
+              "StartLine": 3442,
+              "EndLine": 3447
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "use-sync-external-store@1.6.0",
+          "Name": "use-sync-external-store",
+          "Identifier": {
+            "PURL": "pkg:npm/use-sync-external-store@1.6.0",
+            "UID": "4596dd639f4bbe97"
+          },
+          "Version": "1.6.0",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "react@18.3.1"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3488,
+              "EndLine": 3496
+            }
+          ],
+          "AnalyzedBy": "npm"
+        },
+        {
+          "ID": "zustand@4.5.7",
+          "Name": "zustand",
+          "Identifier": {
+            "PURL": "pkg:npm/zustand@4.5.7",
+            "UID": "7061c3a7a7caff9b"
+          },
+          "Version": "4.5.7",
+          "Licenses": [
+            "MIT"
+          ],
+          "Indirect": true,
+          "Relationship": "indirect",
+          "DependsOn": [
+            "react@18.3.1",
+            "use-sync-external-store@1.6.0"
+          ],
+          "Locations": [
+            {
+              "StartLine": 3744,
+              "EndLine": 3771
+            }
+          ],
+          "AnalyzedBy": "npm"
+        }
+      ]
+    }
+  ]
+}
