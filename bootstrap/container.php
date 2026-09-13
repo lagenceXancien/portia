@@ -106,9 +106,11 @@ $config->set('security', [
         (string) env('JWT_TOKEN', 'development-rate-limit-key')
     ),
     'csrf_cookie_name' => (string) env('COOKIE_PREFIX', '') . 'csrf',
-    'byok_kek_provider_class' => (string) env(
-        'BYOK_KEK_PROVIDER_CLASS',
-        EnvironmentKeyEncryptionKeyProvider::class
+    'byok_kek_provider_class' => str_replace(
+        '\\\\',
+        '\\',
+        getenv('BYOK_KEK_PROVIDER_CLASS')
+        ?: EnvironmentKeyEncryptionKeyProvider::class
     ),
     'byok_kek_keyring' => (string) env('BYOK_KEK_KEYRING', '{}'),
     'byok_kek_current_version' => (int) env(
@@ -152,8 +154,8 @@ $buildSha = strtolower(trim((string) env('BUILD_SHA', '')));
 $container->set(
     'build.sha',
     preg_match('/\A[0-9a-f]{40,64}\z/', $buildSha) === 1
-        ? $buildSha
-        : 'unknown'
+    ? $buildSha
+    : 'unknown'
 );
 
 return $container;
