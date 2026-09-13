@@ -65,3 +65,5 @@ pnpm-debug.log*
 
 # Generated registry
 config/registry/registry.json
+
+audit-results
