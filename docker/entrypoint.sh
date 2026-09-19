@@ -14,7 +14,9 @@ chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads
 # Execute migrations if RUN_MIGRATIONS=true
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Running database migrations..."
-    php /var/www/html/bin/console doctrine:migrations:migrate --no-interaction 
+    php /var/www/html/bin/console migrations:migrate --no-interaction || true
+    echo "Ensuring default admin account exists..."
+    php /var/www/html/scripts/create_admin.php || true
 fi
 
 # Execute main command (Supervisor)

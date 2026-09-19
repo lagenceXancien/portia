@@ -22,8 +22,14 @@ class UserCookie extends Cookie
      */
     public function __construct(string $value, DateTimeInterface $expiresAt)
     {
-        $secure = env('ENVIRONMENT', 'install') === 'prod'
-            || Application::make('option.site.is_secure', false);
+        $cookieSecureEnv = env('COOKIE_SECURE', null);
+        $secure = $cookieSecureEnv !== null
+            ? filter_var($cookieSecureEnv, FILTER_VALIDATE_BOOLEAN)
+            : (
+                (bool) Application::make('option.site.is_secure', false)
+                || (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+            );
         $domain = env('COOKIE_DOMAIN', '');
         $prefix = env('COOKIE_PREFIX', '');
 

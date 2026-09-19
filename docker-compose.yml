@@ -9,18 +9,24 @@ services:
     restart: always
     ports:
       - "8000:80"
+    env_file:
+      - .env
     environment:
-      ENVIRONMENT: "prod"
+      ENVIRONMENT: "${ENVIRONMENT:-prod}"
       DEBUG: "false"
       CACHE: "true"
       DB_DRIVER: "mysql"
       DB_HOST: "db"
       DB_PORT: "3306"
-      DB_NAME: "${DB_NAME:-avatawork}"
-      DB_USER: "${DB_USER:-avatawork}"
-      DB_PASSWORD: "${DB_PASSWORD:-secret_password}"
-      JWT_TOKEN: "${JWT_TOKEN:-change_this_to_a_random_32_char_secret}"
+      DB_NAME: "avatawork"
+      DB_USER: "avatawork"
+      DB_PASSWORD: "secret_password"
+      JWT_TOKEN: "${JWT_TOKEN:-44984cb9a7d05b689aab4a6e82c6cf82}"
       RUN_MIGRATIONS: "true"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-ben.konate@infosoluces.ci}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-password}"
+      ADMIN_FIRST_NAME: "${ADMIN_FIRST_NAME:-Ben}"
+      ADMIN_LAST_NAME: "${ADMIN_LAST_NAME:-konate}"
     volumes:
       - avatawork_var:/var/www/html/var
       - avatawork_uploads:/var/www/html/public/uploads
@@ -32,11 +38,12 @@ services:
     image: mysql:8.0
     container_name: avatawork_db
     restart: always
+    command: --log_bin_trust_function_creators=1
     environment:
-      MYSQL_DATABASE: "${DB_NAME:-avatawork}"
-      MYSQL_USER: "${DB_USER:-avatawork}"
-      MYSQL_PASSWORD: "${DB_PASSWORD:-secret_password}"
-      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root_secret}"
+      MYSQL_DATABASE: "avatawork"
+      MYSQL_USER: "avatawork"
+      MYSQL_PASSWORD: "secret_password"
+      MYSQL_ROOT_PASSWORD: "root_secret"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -44,6 +51,19 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: avatawork_phpmyadmin
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   avatawork_var:
