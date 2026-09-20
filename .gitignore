@@ -17,6 +17,9 @@ Desktop.ini
 .env*
 !.env.example
 PROD_CONNECTIONS.md
+env.md
+docker-compose.md
+cookies.txt
 
 # Logs
 *.log

@@ -17,6 +17,11 @@ if (!function_exists('env')) {
      */
     function env(string $name, $fallback = null)
     {
+        $val = getenv($name);
+        if ($val !== false && $val !== '') {
+            return $val;
+        }
+
         return array_key_exists($name, $_ENV) ? $_ENV[$name] : $fallback;
     }
 }
