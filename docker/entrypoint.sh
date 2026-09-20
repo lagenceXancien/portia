@@ -8,9 +8,6 @@ mkdir -p /var/www/html/var/cache \
          /var/www/html/var/private/embeddings \
          /var/www/html/public/uploads
 
-# Ensure proper permissions for web server user
-chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads
-
 # Execute migrations if RUN_MIGRATIONS=true
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Running database migrations..."
@@ -18,6 +15,10 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Ensuring default admin account exists..."
     php /var/www/html/scripts/create_admin.php || true
 fi
+
+# Ensure proper permissions for web server user (www-data)
+chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads
+chmod -R 775 /var/www/html/var /var/www/html/public/uploads
 
 # Execute main command (Supervisor)
 exec "$@"
