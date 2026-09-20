@@ -11,7 +11,7 @@ list("presets",
 {{ strings|json_encode|raw }},
 25,
 true,
-{{ list_options|json_encode|raw }})
+{{ (list_options ?? {})|json_encode|raw }})
 {% endset %}
 
 {% block title p__('title', 'Templates')|title %}
