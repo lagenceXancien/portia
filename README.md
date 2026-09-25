@@ -29,11 +29,20 @@ Cette procedure construit l'application complete (PHP-FPM, Nginx, MySQL 8,
 cron) et sert a verifier chaque correction sur une machine neuve. Elle est
 rejouable par un tiers sans autre outil que Docker.
 
+Deux fichiers Compose :
+
+| Fichier | Role | Commande |
+| --- | --- | --- |
+| `docker-compose.yml` | Base, prete pour la production : application + MySQL, aucun secret, aucun outil de dev. MySQL n'est jamais publie sur l'hote. | `docker compose -f docker-compose.yml up -d --build` |
+| `docker-compose.override.yml` | Complement de developpement et de recette, charge automatiquement : ajoute phpMyAdmin (version epinglee) sur `127.0.0.1:8080` uniquement. | `docker compose up -d --build` |
+
+En production, toujours passer `-f docker-compose.yml` pour ignorer l'override.
+
 ### Prerequis
 
 - Docker Desktop 4.30 ou plus (Windows, macOS) ou Docker Engine 24 avec le
   plugin Compose v2 (Linux). Verifier avec `docker compose version`.
-- Ports `8000` (application) et `8080` (phpMyAdmin) libres sur la machine.
+- Ports `8000` (application) et `8080` (phpMyAdmin, recette seulement) libres.
 - Environ 4 Go d'espace disque pour les images et la base.
 - Un acces reseau vers Docker Hub, Packagist et npm pendant la construction.
 
@@ -41,7 +50,8 @@ rejouable par un tiers sans autre outil que Docker.
 
 1. Copier le modele d'environnement :
    `cp .env.example .env` (PowerShell : `Copy-Item .env.example .env`).
-2. Generer les secrets et les ajouter au `.env` :
+2. Generer les secrets et les ajouter au `.env` (JWT, trousseaux d'audit et
+   BYOK, mots de passe MySQL) :
    `php scripts/generate-env-secrets.php >> .env`
    Sans PHP local :
    `docker run --rm -v "${PWD}:/app" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env`
@@ -50,15 +60,17 @@ rejouable par un tiers sans autre outil que Docker.
      production actifs) ;
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12 caracteres minimum en prod),
      `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`.
-4. Construire et demarrer :
+4. Construire et demarrer la recette :
    `docker compose up -d --build`
    La premiere construction prend 3 a 5 minutes. Le demarrage refuse de
-   continuer si un trousseau est vide ou si une migration echoue.
+   continuer si un secret obligatoire manque, si un trousseau est vide ou si
+   une migration echoue.
 5. Attendre que `docker compose ps` affiche `avatawork_app` en `healthy`
    (environ 1 minute apres la fin de la construction : les migrations
    s'executent au premier demarrage).
 6. Ouvrir http://localhost:8000 et se connecter avec `ADMIN_EMAIL` et
-   `ADMIN_PASSWORD`. phpMyAdmin est disponible sur http://localhost:8080.
+   `ADMIN_PASSWORD`. phpMyAdmin est disponible sur http://127.0.0.1:8080
+   (identifiants `DB_USER` / `DB_PASSWORD` du `.env`).
 
 ### Verification et exploitation
 
@@ -67,6 +79,12 @@ rejouable par un tiers sans autre outil que Docker.
 - Le compte administrateur est cree uniquement s'il n'existe pas. Un
   redemarrage (`docker compose restart app`) ne modifie jamais son mot de
   passe.
+- L'application n'ecoute que sur `127.0.0.1` par defaut. Pour la joindre
+  depuis une autre machine, definir `APP_BIND_ADDRESS=0.0.0.0` dans `.env`,
+  et en production placer un reverse proxy TLS devant.
+- Passer de la recette a la configuration de production sur la meme machine :
+  `docker compose -f docker-compose.yml up -d --remove-orphans`
+  (`--remove-orphans` retire phpMyAdmin).
 - Arreter : `docker compose down`. Repartir de zero (base et fichiers
   supprimes) : `docker compose down -v`.
 - Pour tester en HTTP simple depuis une autre machine que `localhost`,

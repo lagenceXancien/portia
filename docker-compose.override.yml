@@ -1,0 +1,18 @@
+# Development / recette override. Loaded automatically by "docker compose up"
+# together with docker-compose.yml. Never used in production, where the stack
+# is started with "docker compose -f docker-compose.yml up -d".
+
+services:
+  phpmyadmin:
+    image: phpmyadmin:5.2.3
+    container_name: avatawork_phpmyadmin
+    restart: unless-stopped
+    ports:
+      # Loopback only: reachable from this machine, never from the network.
+      - "127.0.0.1:${PHPMYADMIN_PORT:-8080}:80"
+    environment:
+      PMA_HOST: "db"
+      PMA_PORT: "3306"
+    depends_on:
+      db:
+        condition: service_healthy

@@ -1,7 +1,8 @@
 <?php
 
 /**
- * Prints freshly generated secrets in .env syntax.
+ * Prints freshly generated secrets in .env syntax: JWT, audit and BYOK
+ * keyrings, and the MySQL passwords used by docker-compose.
  *
  * Usage (append to your local .env, never commit the output):
  *   php scripts/generate-env-secrets.php >> .env
@@ -18,6 +19,8 @@ declare(strict_types=1);
 $jwt = bin2hex(random_bytes(32));
 $auditKey = base64_encode(random_bytes(32));
 $byokKey = base64_encode(random_bytes(32));
+$dbPassword = bin2hex(random_bytes(16));
+$rootPassword = bin2hex(random_bytes(16));
 $generatedAt = gmdate('Y-m-d H:i:s') . ' UTC';
 
 echo <<<ENV
@@ -28,5 +31,7 @@ AUDIT_LOG_HMAC_KEYS='{"1":"{$auditKey}"}'
 AUDIT_LOG_HMAC_CURRENT_VERSION=1
 BYOK_KEK_KEYRING='{"1":"{$byokKey}"}'
 BYOK_KEK_CURRENT_VERSION=1
+DB_PASSWORD={$dbPassword}
+MYSQL_ROOT_PASSWORD={$rootPassword}
 
 ENV;
