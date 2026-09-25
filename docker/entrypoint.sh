@@ -16,7 +16,7 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Running database migrations..."
     php /var/www/html/bin/console migrations:migrate --no-interaction || true
     echo "Ensuring default admin account exists..."
-    php /var/www/html/scripts/create_admin.php || true
+    php /var/www/html/scripts/create_admin.php
 fi
 
 # Execute main command (Supervisor)
