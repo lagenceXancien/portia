@@ -1,0 +1,38 @@
+Running database migrations...
+[notice] Migrating up to Migrations\MySql\Version44400
+[warning] Migration Migrations\MySql\Version31100 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40500 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40600 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40610 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40630 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40640 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40650 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40660 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40670 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40680 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40690 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40710 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40820 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version40830 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version41230 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version41500 was executed but did not result in any SQL statements.
+[warning] Migration Migrations\MySql\Version42501 was executed but did not result in any SQL statements.
+[notice] finished in 30133.7ms, used 100M memory, 91 migrations executed, 467 sql queries
+
+ [OK] Successfully migrated to version: Migrations\MySql\Version44400           
+
+
+Ensuring default admin account exists...
+Administrator recette@example.test created.
+2026-09-25 14:57:05,506 INFO Set uid to user 0 succeeded
+2026-09-25 14:57:05,508 INFO supervisord started with pid 1
+2026-09-25 14:57:06,513 INFO spawned: 'php-fpm' with pid 27
+2026-09-25 14:57:06,517 INFO spawned: 'nginx' with pid 28
+2026-09-25 14:57:06,519 INFO spawned: 'cron' with pid 29
+Starting Avatawork Cron Runner loop...
+[25-Sep-2026 14:57:06] NOTICE: fpm is running, pid 27
+[25-Sep-2026 14:57:06] NOTICE: ready to handle connections
+2026-09-25 14:57:07,543 INFO success: php-fpm entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-09-25 14:57:07,543 INFO success: nginx entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-09-25 14:57:07,543 INFO success: cron entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+127.0.0.1 -  25/Sep/2026:14:57:14 +0000 "GET /index.php" 200

@@ -23,6 +23,59 @@ Avatawork est la base de code locale de reference du projet.
 3. Copier `.env.example` vers `.env` et renseigner les secrets localement.
 4. Pointer le serveur web local vers `public/` si tu lances l'application en local.
 
+## Recette Docker (environnement de reference)
+
+Cette procedure construit l'application complete (PHP-FPM, Nginx, MySQL 8,
+cron) et sert a verifier chaque correction sur une machine neuve. Elle est
+rejouable par un tiers sans autre outil que Docker.
+
+### Prerequis
+
+- Docker Desktop 4.30 ou plus (Windows, macOS) ou Docker Engine 24 avec le
+  plugin Compose v2 (Linux). Verifier avec `docker compose version`.
+- Ports `8000` (application) et `8080` (phpMyAdmin) libres sur la machine.
+- Environ 4 Go d'espace disque pour les images et la base.
+- Un acces reseau vers Docker Hub, Packagist et npm pendant la construction.
+
+### Procedure
+
+1. Copier le modele d'environnement :
+   `cp .env.example .env` (PowerShell : `Copy-Item .env.example .env`).
+2. Generer les secrets et les ajouter au `.env` :
+   `php scripts/generate-env-secrets.php >> .env`
+   Sans PHP local :
+   `docker run --rm -v "${PWD}:/app" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env`
+3. Editer `.env` et renseigner :
+   - `ENVIRONMENT=prod` (mode de reference, cookies `Secure`, garde-fous de
+     production actifs) ;
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12 caracteres minimum en prod),
+     `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`.
+4. Construire et demarrer :
+   `docker compose up -d --build`
+   La premiere construction prend 3 a 5 minutes. Le demarrage refuse de
+   continuer si un trousseau est vide ou si une migration echoue.
+5. Attendre que `docker compose ps` affiche `avatawork_app` en `healthy`
+   (environ 1 minute apres la fin de la construction : les migrations
+   s'executent au premier demarrage).
+6. Ouvrir http://localhost:8000 et se connecter avec `ADMIN_EMAIL` et
+   `ADMIN_PASSWORD`. phpMyAdmin est disponible sur http://localhost:8080.
+
+### Verification et exploitation
+
+- Log de demarrage complet : `docker compose logs app`
+  (a archiver dans le dossier de preuve apres une recette).
+- Le compte administrateur est cree uniquement s'il n'existe pas. Un
+  redemarrage (`docker compose restart app`) ne modifie jamais son mot de
+  passe.
+- Arreter : `docker compose down`. Repartir de zero (base et fichiers
+  supprimes) : `docker compose down -v`.
+- Pour tester en HTTP simple depuis une autre machine que `localhost`,
+  utiliser `ENVIRONMENT=dev` et `COOKIE_SECURE=false` ; ces valeurs sont
+  ignorees en `prod`.
+
+Le fichier `.env` contient des secrets : il reste local et n'est jamais
+commite.
+
 ## Commandes utiles
 
 - `composer analyse`
