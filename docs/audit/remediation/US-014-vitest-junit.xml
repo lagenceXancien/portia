@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="81" failures="0" errors="0" time="0.277305317">
+    <testsuite name="tests/js/admin-model-configuration.test.js" timestamp="2026-09-25T17:16:57.693Z" hostname="YALJ" tests="2" failures="0" errors="0" skipped="0" time="0.00480961">
+        <testcase classname="tests/js/admin-model-configuration.test.js" name="admin model configuration submission &gt; turns blank optional specs into explicit null values" time="0.002173493">
+        </testcase>
+        <testcase classname="tests/js/admin-model-configuration.test.js" name="admin model configuration submission &gt; leaves missing specs and configured values unchanged" time="0.000846149">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/admin-model-reasoning.test.js" timestamp="2026-09-25T17:16:57.696Z" hostname="YALJ" tests="4" failures="0" errors="0" skipped="0" time="0.005071308">
+        <testcase classname="tests/js/admin-model-reasoning.test.js" name="admin model reasoning configuration &gt; maps legacy always-on reasoning to the intrinsic profile" time="0.002004999">
+        </testcase>
+        <testcase classname="tests/js/admin-model-reasoning.test.js" name="admin model reasoning configuration &gt; keeps an explicit null tombstone when reasoning is disabled" time="0.0008254">
+        </testcase>
+        <testcase classname="tests/js/admin-model-reasoning.test.js" name="admin model reasoning configuration &gt; requires an explicit mode after the capability is enabled" time="0.000228545">
+        </testcase>
+        <testcase classname="tests/js/admin-model-reasoning.test.js" name="admin model reasoning configuration &gt; applies Aikeedo effort defaults and keeps their canonical order" time="0.000556669">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/aikeedo-changelog-sync.test.js" timestamp="2026-09-25T17:16:57.698Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.025440756">
+        <testcase classname="tests/js/aikeedo-changelog-sync.test.js" name="Aikeedo changelog parity &gt; exposes the unified Seedream 5.0 Lite image model" time="0.006965845">
+        </testcase>
+        <testcase classname="tests/js/aikeedo-changelog-sync.test.js" name="Aikeedo changelog parity &gt; does not advertise the removed Grok Imagine Image Pro model" time="0.000974469">
+        </testcase>
+        <testcase classname="tests/js/aikeedo-changelog-sync.test.js" name="Aikeedo changelog parity &gt; renders the session limit and reset notice above the chat composer" time="0.001194969">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/api-utils.test.js" timestamp="2026-09-25T17:16:57.700Z" hostname="YALJ" tests="4" failures="0" errors="0" skipped="0" time="0.016846924">
+        <testcase classname="tests/js/api-utils.test.js" name="API headers &gt; adds request headers without losing authentication or workspace context" time="0.007681206">
+        </testcase>
+        <testcase classname="tests/js/api-utils.test.js" name="API headers &gt; overrides a default header case-insensitively" time="0.003059414">
+        </testcase>
+        <testcase classname="tests/js/api-utils.test.js" name="API origin boundary &gt; normalizes relative requests onto the application origin" time="0.000826354">
+        </testcase>
+        <testcase classname="tests/js/api-utils.test.js" name="API origin boundary &gt; rejects an absolute cross-origin target before headers are attached" time="0.002200743">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/chat-reasoning-slider-layout.test.js" timestamp="2026-09-25T17:16:57.702Z" hostname="YALJ" tests="2" failures="0" errors="0" skipped="0" time="0.006855665">
+        <testcase classname="tests/js/chat-reasoning-slider-layout.test.js" name="chat reasoning budget slider layout &gt; opens the reasoning menu toward the left edge of its trigger" time="0.001574917">
+        </testcase>
+        <testcase classname="tests/js/chat-reasoning-slider-layout.test.js" name="chat reasoning budget slider layout &gt; lets the native range own pointer drags from the active thumb" time="0.000720944">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/chat-utils.test.js" timestamp="2026-09-25T17:16:57.703Z" hostname="YALJ" tests="14" failures="0" errors="0" skipped="0" time="0.012684631">
+        <testcase classname="tests/js/chat-utils.test.js" name="chat pagination &gt; keeps the raw server cursor while deduplicating overlapping pages" time="0.002694402">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="conversation history merging &gt; keeps loaded messages when a streamed update only carries metadata" time="0.000491275">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="conversation history merging &gt; replaces messages when the incoming conversation is fully loaded" time="0.000268549">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat reasoning defaults &gt; enables only intrinsic and legacy always-on profiles by default" time="0.00040726">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat reasoning defaults &gt; serializes the selected reasoning control for every message flow" time="0.000564227">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat reasoning defaults &gt; maps configured effort tiers to stable slider stops without changing backend values" time="0.000756226">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat generation protocol &gt; normalizes only explicit terminal events" time="0.000381704">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat generation protocol &gt; uses a UUID as the idempotency key when available" time="0.001239391">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat generation protocol &gt; keeps the fallback compatible with the backend UUID validator" time="0.000680587">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="chat generation protocol &gt; recognizes both temporary resource fields" time="0.00034302">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="tool stream reducer &gt; correlates parallel calls only by backend id" time="0.001179026">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="browser capability and queue helpers &gt; selects the first supported recorder MIME type" time="0.00028857">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="browser capability and queue helpers &gt; uploads OpenAI-supported recorder formats without lossy browser transcoding" time="0.000254518">
+        </testcase>
+        <testcase classname="tests/js/chat-utils.test.js" name="browser capability and queue helpers &gt; bounds source retry backoff to three attempts" time="0.000195907">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/client-presentation-assets.test.js" timestamp="2026-09-25T17:16:57.705Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.005416204">
+        <testcase classname="tests/js/client-presentation-assets.test.js" name="client presentation folder assets &gt; turns every native_text asset into editable Editor.js blocks" time="0.00162697">
+        </testcase>
+        <testcase classname="tests/js/client-presentation-assets.test.js" name="client presentation folder assets &gt; keeps contacts and unknown linked types available as attachments" time="0.00045694">
+        </testcase>
+        <testcase classname="tests/js/client-presentation-assets.test.js" name="client presentation folder assets &gt; renders attachment blocks in the public presentation too" time="0.000292483">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/client-presentation-public-utils.test.js" timestamp="2026-09-25T17:16:57.705Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.004801665">
+        <testcase classname="tests/js/client-presentation-public-utils.test.js" name="public presentation requests &gt; sends the decoded CSRF cookie for a signed-in visitor" time="0.002065256">
+        </testcase>
+        <testcase classname="tests/js/client-presentation-public-utils.test.js" name="public presentation requests &gt; keeps anonymous public links free of a synthetic CSRF header" time="0.001037486">
+        </testcase>
+        <testcase classname="tests/js/client-presentation-public-utils.test.js" name="public presentation requests &gt; does not break a request when a legacy cookie is not URI encoded correctly" time="0.000240719">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/datepicker-utils.test.js" timestamp="2026-09-25T17:16:57.706Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.006605284">
+        <testcase classname="tests/js/datepicker-utils.test.js" name="datepicker values &gt; keeps date-only selections anchored to the chosen calendar day" time="0.003057378">
+        </testcase>
+        <testcase classname="tests/js/datepicker-utils.test.js" name="datepicker values &gt; combines the reminder date with the selected local time" time="0.000861958">
+        </testcase>
+        <testcase classname="tests/js/datepicker-utils.test.js" name="datepicker values &gt; rejects invalid times in favor of a safe default" time="0.000482593">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/editor-chat-parity.test.js" timestamp="2026-09-25T17:16:57.706Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.008036902">
+        <testcase classname="tests/js/editor-chat-parity.test.js" name="editor chat parity with the main chat &gt; uses the same reasoning control and translated effort labels" time="0.002171711">
+        </testcase>
+        <testcase classname="tests/js/editor-chat-parity.test.js" name="editor chat parity with the main chat &gt; keeps the shared composer enhancements in the embedded editor" time="0.000926321">
+        </testcase>
+        <testcase classname="tests/js/editor-chat-parity.test.js" name="editor chat parity with the main chat &gt; binds scroll state to the embedded message pane instead of the page shell" time="0.000315147">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/editor-history-controls.test.js" timestamp="2026-09-25T17:16:57.707Z" hostname="YALJ" tests="2" failures="0" errors="0" skipped="0" time="0.0134258">
+        <testcase classname="tests/js/editor-history-controls.test.js" name="document editor history controls &gt; renders undo and redo controls for desktop and mobile layouts" time="0.00457693">
+        </testcase>
+        <testcase classname="tests/js/editor-history-controls.test.js" name="document editor history controls &gt; routes toolbar actions through the same history step used by keyboard shortcuts" time="0.000523499">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/editor-history.test.js" timestamp="2026-09-25T17:16:57.707Z" hostname="YALJ" tests="4" failures="0" errors="0" skipped="0" time="0.009018835">
+        <testcase classname="tests/js/editor-history.test.js" name="editor undo history &gt; exposes whether undo and redo are currently available" time="0.002765717">
+        </testcase>
+        <testcase classname="tests/js/editor-history.test.js" name="editor undo history &gt; undoes and redoes editor snapshots" time="0.00204214">
+        </testcase>
+        <testcase classname="tests/js/editor-history.test.js" name="editor undo history &gt; drops the redo branch after a new edit and protects stored snapshots" time="0.000636745">
+        </testcase>
+        <testcase classname="tests/js/editor-history.test.js" name="editor undo history &gt; does not add an undo step for Editor.js timestamp-only changes" time="0.001493094">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/editor-inline-ai.test.js" timestamp="2026-09-25T17:16:57.707Z" hostname="YALJ" tests="3" failures="0" errors="0" skipped="0" time="0.00458457">
+        <testcase classname="tests/js/editor-inline-ai.test.js" name="editor inline AI stream protocol &gt; reads current structured text deltas" time="0.002045536">
+        </testcase>
+        <testcase classname="tests/js/editor-inline-ai.test.js" name="editor inline AI stream protocol &gt; remains compatible with legacy token events" time="0.000360326">
+        </testcase>
+        <testcase classname="tests/js/editor-inline-ai.test.js" name="editor inline AI stream protocol &gt; ignores unrelated or malformed events" time="0.000261055">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/static-debt-gate.test.js" timestamp="2026-09-25T17:16:57.708Z" hostname="YALJ" tests="12" failures="0" errors="0" skipped="0" time="0.018767025">
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; parses PHPStan violations and repository-normalizes paths" time="0.003373248">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; parses PHPCS error and warning severities without suppressing either" time="0.00142527">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; keeps PHPMD processing errors as first-class debt" time="0.005060236">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; removes ANSI, root differences and unstable whitespace from messages" time="0.000448748">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; produces the same root token for Windows analyzer paths" time="0.000562333">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report normalization &gt; ignores only PHPStan configuration chatter while retaining new stderr diagnostics" time="0.000865599">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis debt cap comparison &gt; allows findings to decrease or disappear" time="0.001648078">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis debt cap comparison &gt; fails when an acknowledged fingerprint count increases" time="0.000511164">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis debt cap comparison &gt; fails on a new rule/message fingerprint even when total count is unchanged" time="0.000660657">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis debt cap comparison &gt; fails if an additional PHPMD parser error appears" time="0.000602687">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis debt cap comparison &gt; migrates PHPMD numeric metrics without changing accepted finding counts" time="0.00050232">
+        </testcase>
+        <testcase classname="tests/js/static-debt-gate.test.js" name="static-analysis report rendering &gt; confirms complete PHPMD parser coverage after the error baseline is removed" time="0.000526385">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/supply-chain-sbom.test.js" timestamp="2026-09-25T17:16:57.711Z" hostname="YALJ" tests="7" failures="0" errors="0" skipped="0" time="0.114438206">
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="deterministic CycloneDX lockfile SBOM &gt; generates byte-for-byte identical output from unchanged lockfiles" time="0.046308829">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="deterministic CycloneDX lockfile SBOM &gt; contains one valid dependency graph node for every component and the root" time="0.00778834">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="deterministic CycloneDX lockfile SBOM &gt; represents both Composer and npm packages with package URLs and lock integrity" time="0.001007794">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="deterministic CycloneDX lockfile SBOM &gt; detects package.json and package-lock.json root drift" time="0.014500677">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="deterministic CycloneDX lockfile SBOM &gt; rejects nondeterministic SBOM metadata" time="0.008618254">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="GitHub Actions supply-chain policy &gt; accepts a reviewed full SHA with its exact version comment" time="0.000910192">
+        </testcase>
+        <testcase classname="tests/js/supply-chain-sbom.test.js" name="GitHub Actions supply-chain policy &gt; rejects mutable tags and missing version comments" time="0.000385108">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/transcriber-recording.test.js" timestamp="2026-09-25T17:16:57.714Z" hostname="YALJ" tests="2" failures="0" errors="0" skipped="0" time="0.005106941">
+        <testcase classname="tests/js/transcriber-recording.test.js" name="transcriber recording lifecycle &gt; waits for MediaRecorder onstop before releasing capture tracks" time="0.002479055">
+        </testcase>
+        <testcase classname="tests/js/transcriber-recording.test.js" name="transcriber recording lifecycle &gt; keeps the display track alive while tab audio is being recorded" time="0.000616549">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/transcription-export.test.js" timestamp="2026-09-25T17:16:57.715Z" hostname="YALJ" tests="5" failures="0" errors="0" skipped="0" time="0.006866553">
+        <testcase classname="tests/js/transcription-export.test.js" name="transcription exports &gt; builds plain text without treating unknown formats as text" time="0.003122511">
+        </testcase>
+        <testcase classname="tests/js/transcription-export.test.js" name="transcription exports &gt; builds valid WebVTT timestamps including durations over 24 hours" time="0.000648694">
+        </testcase>
+        <testcase classname="tests/js/transcription-export.test.js" name="transcription exports &gt; builds SRT timestamps with comma millisecond separators" time="0.000611215">
+        </testcase>
+        <testcase classname="tests/js/transcription-export.test.js" name="transcription exports &gt; gracefully exports a transcription without segments" time="0.000260704">
+        </testcase>
+        <testcase classname="tests/js/transcription-export.test.js" name="transcription exports &gt; does not trigger a second text download from the audio link" time="0.000563588">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/js/visual-studio-model-routing.test.js" timestamp="2026-09-25T17:16:57.717Z" hostname="YALJ" tests="5" failures="0" errors="0" skipped="0" time="0.008528438">
+        <testcase classname="tests/js/visual-studio-model-routing.test.js" name="Visual Studio video model routing &gt; keeps an explicitly selected compatible node model" time="0.003118883">
+        </testcase>
+        <testcase classname="tests/js/visual-studio-model-routing.test.js" name="Visual Studio video model routing &gt; does not silently replace an explicitly selected incompatible model" time="0.000727884">
+        </testcase>
+        <testcase classname="tests/js/visual-studio-model-routing.test.js" name="Visual Studio video model routing &gt; uses the configured default when the saved global model is incompatible" time="0.000453468">
+        </testcase>
+        <testcase classname="tests/js/visual-studio-model-routing.test.js" name="Visual Studio video model routing &gt; keeps a compatible global model ahead of the configured default" time="0.000397682">
+        </testcase>
+        <testcase classname="tests/js/visual-studio-model-routing.test.js" name="Visual Studio video model routing &gt; falls back only within compatible granted models" time="0.000687272">
+        </testcase>
+    </testsuite>
+</testsuites>

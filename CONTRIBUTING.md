@@ -50,6 +50,33 @@ Lancer les commandes adaptees au scope du changement:
 
 Si une verification ne peut pas etre lancee, il faut le dire clairement dans la PR.
 
+## Exceptions CVE
+
+La CI execute un scan Trivy bloquant (job `vulnerability-scan`) sur les
+dependances Composer et npm, les binaires installes et l'image Docker. Toute
+vulnerabilite CRITIQUE ou HAUTE avec correctif disponible fait echouer la CI.
+Le meme scan tourne chaque lundi, meme sans commit ; GitHub envoie un e-mail a
+l'auteur du workflow en cas d'echec.
+
+Une vulnerabilite qui ne peut pas etre corrigee tout de suite doit etre
+acceptee explicitement, jamais ignoree :
+
+1. Le developpeur ajoute une entree dans `.trivyignore.yaml` avec l'identifiant
+   (CVE ou GHSA), les chemins concernes, une justification (`statement`),
+   l'approbateur (`approver`) et une date d'expiration (`expired_at`) de
+   90 jours maximum.
+2. L'approbation est donnee par le manager (ou le responsable securite
+   designe dans CODEOWNERS) dans la revue de la Pull Request qui ajoute
+   l'entree. Personne n'approuve sa propre exception.
+3. A l'expiration, Trivy cesse d'appliquer l'entree et la CI echoue de
+   nouveau : l'exception est alors corrigee ou renouvelee consciemment, avec
+   une nouvelle justification.
+
+Les avis Debian sans correctif disponible dans l'image Docker sont exclus du
+gate (`ignore-unfixed`) car aucune action n'est possible ; ils restent
+visibles dans le rapport JSON archive par la CI. Le rapport de scan de chaque
+execution est disponible dans l'artefact `vulnerability-scan-<sha>`.
+
 ## Pull Requests
 
 - Pas de push direct sur `main`.

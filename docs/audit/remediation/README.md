@@ -8,6 +8,9 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | Story | Preuve | Contenu |
 | --- | --- | --- |
 | US-002 | [US-002-history-purge.md](US-002-history-purge.md) | Purge de l'historique Git : périmètre, empreintes des copies hors dépôt, résultat Gitleaks à zéro fuite, correspondance des commits. |
+| US-012 | [US-012-go-binary.md](US-012-go-binary.md) | Identification du binaire Go visé par GO-2026-4337 (esbuild), tentatives de mise à jour, décision et exception datée. |
+| US-014 | [US-014-tests.md](US-014-tests.md), [US-014-phpunit-junit.xml](US-014-phpunit-junit.xml), [US-014-vitest-junit.xml](US-014-vitest-junit.xml) | Rejeu complet des tests après mise à jour des dépendances : rapports JUnit PHPUnit (PHP 8.2) et Vitest. |
+| US-018 | [US-018-scan-report.md](US-018-scan-report.md) | Rapport de scan Trivy final (dépendances, binaires, image Docker) et empreintes SHA-256 des locks et du SBOM. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
 ## Comment reproduire une preuve
