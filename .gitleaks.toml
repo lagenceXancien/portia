@@ -32,3 +32,13 @@ regexTarget = "secret"
 regexes = [
   '''^sk_(?:live|test)_(?:replacement|current)$''',
 ]
+
+[[allowlists]]
+description = "Deterministic non-secret admin password fixture used by provisioning tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/]User[\\/]DefaultAdminProvisionerTest\.php$''']
+regexTarget = "secret"
+regexes = [
+  '''^Correct-Horse-Battery-42$''',
+]
