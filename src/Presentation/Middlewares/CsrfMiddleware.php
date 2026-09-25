@@ -45,13 +45,6 @@ final class CsrfMiddleware implements MiddlewareInterface
             || !$session->validatesCsrfToken($headerToken)
             || !$this->isSameOrigin($request)
         ) {
-            error_log(sprintf(
-                "CsrfMiddleware FAIL: session=%s, cookie=%s, headerToken=%s, sameOrigin=%d",
-                $session ? 'YES' : 'NULL',
-                $cookie ? $cookie->getValue() : 'NULL',
-                $headerToken,
-                $this->isSameOrigin($request) ? 1 : 0
-            ));
             return new JsonResponse(
                 ['message' => 'The request could not be verified.'],
                 StatusCode::FORBIDDEN,
