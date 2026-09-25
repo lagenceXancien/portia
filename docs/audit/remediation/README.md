@@ -7,6 +7,7 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 
 | Story | Preuve | Contenu |
 | --- | --- | --- |
+| US-002 | [US-002-history-purge.md](US-002-history-purge.md) | Purge de l'historique Git : périmètre, empreintes des copies hors dépôt, résultat Gitleaks à zéro fuite, correspondance des commits. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
 ## Comment reproduire une preuve
