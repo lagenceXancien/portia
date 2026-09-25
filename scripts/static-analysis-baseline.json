@@ -1267,7 +1267,7 @@
     },
     "phpcs": {
       "package": "squizlabs/php_codesniffer",
-      "version": "3.13.0",
+      "version": "3.13.6",
       "command": [
         "php",
         "vendor/bin/phpcs",
@@ -1275,8 +1275,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 2383,
-      "baselineFingerprintCount": 1133,
+      "baselineFindingCount": 2382,
+      "baselineFingerprintCount": 1132,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -7064,14 +7064,6 @@
           "maxCount": 2
         },
         {
-          "id": "a3b21b9286a2de763d01fda98aed0d7590a8151c11be411b1a133fcb4be15fc9",
-          "category": "violation:warning",
-          "file": "src/Presentation/RequestHandlers/App/DocView.php",
-          "rule": "Internal.NoCodeFound",
-          "message": "No PHP code was found in this file and short open tags are not allowed by this install of PHP. This file may be using short open tags but PHP does not allow them.",
-          "maxCount": 1
-        },
-        {
           "id": "a3bde10757a3adb671f88bde244874f8ac6fa0f3bfc63745f42189ad42bd989d",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Plans/CreatePlanRequestHandler.php",
@@ -10356,8 +10348,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 3328,
-      "baselineFingerprintCount": 3012,
+      "baselineFindingCount": 3326,
+      "baselineFingerprintCount": 3010,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -16017,14 +16009,6 @@
           "maxCount": 1
         },
         {
-          "id": "3a6ad3bda748186a65705c76192f837df17f0eb8d266d16ae101139e822aaad8",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/OAuthTransactionCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
-          "maxCount": 1
-        },
-        {
           "id": "3a7c1263b1f05eb9a330cc3f3f4450b5390de8db10fbdafcce1d7293129a7203",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/LegacyContentParser.php",
@@ -16054,6 +16038,14 @@
           "file": "src/Preset/Domain/Placeholder/ParserService.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $p. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "3ad9fd856608ba1e02edf1171ee70dc3067b8c27fd00865547c2d3a51188e07f",
+          "category": "violation",
+          "file": "src/Presentation/Cookies/CookieSecurityPolicy.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Application' in method 'isSecure'.",
           "maxCount": 1
         },
         {
@@ -20801,14 +20793,6 @@
           "maxCount": 1
         },
         {
-          "id": "6e3124cb7ef6d9987a7588e215ddcfcc7cc7ebed61a438c575e2a7e94e332507",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/UserCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
-          "maxCount": 1
-        },
-        {
           "id": "6e48318394caf6dedd431161c3cfd894834e89838764ded6b995e886fbd508f9",
           "category": "violation",
           "file": "src/WorkFolder/Infrastructure/Repositories/DoctrineOrm/WorkFolderItemRepository.php",
@@ -24327,14 +24311,6 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 4
-        },
-        {
-          "id": "956b483193a8faa1c08cb8a3d72fad25f0d5cfc21d5bdb740141b9c127ae6332",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/CsrfCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
-          "maxCount": 1
         },
         {
           "id": "95774b8e8dab6d71f591b1de1fdacc91468f7835af7eeb88f8162053551b44c1",
