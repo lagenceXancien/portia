@@ -9,7 +9,7 @@ import {
     validateBom,
     verifyNpmManifestLock,
 } from '../../scripts/generate-sbom.mjs';
-import { validateWorkflowPins } from '../../scripts/verify-supply-chain.mjs';
+import { validateImagePins, validateWorkflowPins } from '../../scripts/verify-supply-chain.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 
@@ -99,5 +99,35 @@ describe('GitHub Actions supply-chain policy', () => {
 
         expect(validateWorkflowPins(mutable, policy).errors[0]).toContain('not pinned');
         expect(validateWorkflowPins(undocumented, policy).errors[0]).toContain('version comment');
+    });
+});
+
+describe('container image supply-chain policy', () => {
+    const digest = 'sha256:' + 'a'.repeat(64);
+
+    it('accepts images pinned by precise tag and digest, ignoring build stages', () => {
+        const dockerfile = [
+            `FROM node:24.18.0-alpine@${digest} AS frontend-builder`,
+            `FROM php:8.2-fpm-bookworm@${digest}`,
+            `COPY --from=composer:2.10.3@${digest} /usr/bin/composer /usr/bin/composer`,
+            'COPY --from=frontend-builder /app/public /var/www/html/public',
+        ].join('\n');
+
+        const result = validateImagePins(dockerfile, 'Dockerfile');
+
+        expect(result.errors).toEqual([]);
+        expect(result.images).toEqual([
+            `composer:2.10.3@${digest}`,
+            `node:24.18.0-alpine@${digest}`,
+            `php:8.2-fpm-bookworm@${digest}`,
+        ]);
+    });
+
+    it('rejects floating tags, missing digests and latest', () => {
+        expect(validateImagePins('FROM node:20-alpine', 'Dockerfile').errors[0]).toContain('not pinned');
+        expect(validateImagePins('    image: mysql:8.0\n', 'docker-compose.yml').errors[0]).toContain('not pinned');
+        expect(validateImagePins(`    image: phpmyadmin:latest@${digest}\n`, 'docker-compose.yml').errors[0])
+            .toContain('latest');
+        expect(validateImagePins(`FROM php@${digest}`, 'Dockerfile').errors[0]).toContain('not pinned');
     });
 });

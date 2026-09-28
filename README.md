@@ -97,6 +97,16 @@ En production, toujours passer `-f docker-compose.yml` pour ignorer l'override.
 Le fichier `.env` contient des secrets : il reste local et n'est jamais
 commite.
 
+### Images Docker
+
+Toutes les images de base (`Dockerfile` et fichiers Compose) sont epinglees
+par tag precis et digest `sha256`, verifie par `npm run qa:supply-chain`.
+Dependabot (ecosysteme `docker`) propose les mises a jour du `Dockerfile`.
+Pour les images des fichiers Compose, ou pour une mise a jour manuelle,
+recuperer le digest multi-architecture du nouveau tag :
+`docker buildx imagetools inspect mysql:8.0.47` puis reporter
+`mysql:8.0.47@sha256:...` dans le fichier concerne.
+
 ## Commandes utiles
 
 - `composer analyse`

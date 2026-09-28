@@ -1,7 +1,8 @@
 # ==============================================================================
 # Stage 1: Build Frontend Assets (Vite)
 # ==============================================================================
-FROM node:20-alpine AS frontend-builder
+# Images are pinned by tag and digest (US-019); Dependabot (docker) proposes updates.
+FROM node:24.18.0-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS frontend-builder
 
 WORKDIR /app
 
@@ -17,7 +18,7 @@ RUN npm run build
 # ==============================================================================
 # Stage 2: Production PHP Application with Nginx & Supervisor
 # ==============================================================================
-FROM php:8.2-fpm-bookworm
+FROM php:8.2-fpm-bookworm@sha256:deaf4ad0247d3b1581432245a04b8cc601ff546e2676fac8ab8911cc11e0837d
 
 # Install system dependencies & Nginx & Supervisor
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -30,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PHP extensions helper
-COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=mlocati/php-extension-installer:2.12.0@sha256:1afade3e29cfc97362cf5885e5ac333bf2faab1146cb28ebbb59b17e68f87e88 /usr/bin/install-php-extensions /usr/local/bin/
 
 # Install required PHP extensions
 RUN install-php-extensions \
@@ -46,7 +47,7 @@ RUN install-php-extensions \
     exif
 
 # Install Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.10.3@sha256:9715c7f69044da2a212a5fbde29ee7da24e364d426560ae6367b060236f847d7 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 

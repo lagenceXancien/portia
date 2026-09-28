@@ -107,10 +107,52 @@ function validateNpmPackageIntegrity(npmLock) {
     return errors;
 }
 
+const PINNED_IMAGE = /^(?<name>[a-z0-9][a-z0-9._\/-]*):(?<tag>[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})@sha256:[a-f0-9]{64}$/;
+
+/**
+ * Every container image referenced by a Dockerfile (FROM, COPY --from) or a
+ * Compose file (image:) must carry a precise tag and a sha256 digest so that
+ * builds are reproducible and image scans stay meaningful (US-019).
+ *
+ * @param {string} text file content
+ * @param {string} sourceName repository-relative file name
+ * @returns {{errors: string[], images: string[]}}
+ */
+export function validateImagePins(text, sourceName) {
+    const errors = [];
+    const images = [];
+    const stages = new Set(
+        [...text.matchAll(/^\s*FROM\s+\S+\s+AS\s+(\S+)/gim)].map(match => match[1].toLowerCase()),
+    );
+    const references = [
+        ...[...text.matchAll(/^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)/gim)].map(match => match[1]),
+        ...[...text.matchAll(/^\s*COPY\s+(?:--[a-z]+=\S+\s+)*--from=(\S+)/gim)].map(match => match[1]),
+        ...[...text.matchAll(/^\s*image:\s*["']?([^\s"'#]+)/gm)].map(match => match[1]),
+    ];
+
+    for (const reference of references) {
+        if (stages.has(reference.toLowerCase())) {
+            continue;
+        }
+        const match = reference.match(PINNED_IMAGE);
+        if (!match) {
+            errors.push(`${sourceName}: image ${reference} is not pinned by a precise tag and a sha256 digest.`);
+            continue;
+        }
+        if (match.groups.tag === 'latest') {
+            errors.push(`${sourceName}: image ${reference} uses the floating "latest" tag.`);
+            continue;
+        }
+        images.push(reference);
+    }
+
+    return { errors, images: [...new Set(images)].sort(compareStrings) };
+}
+
 function validateDependabotConfiguration(dependabotText) {
     const observed = [...dependabotText.matchAll(/^\s*-\s+package-ecosystem:\s*([^\s#]+)\s*$/gm)]
         .map(match => match[1]);
-    const expected = ['composer', 'github-actions', 'npm'];
+    const expected = ['composer', 'docker', 'github-actions', 'npm'];
     const actual = [...new Set(observed)].sort(compareStrings);
 
     return JSON.stringify(actual) === JSON.stringify(expected)
@@ -195,6 +237,8 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         policy: path.join(rootDirectory, 'scripts', 'supply-chain-policy.json'),
         dependabot: path.join(rootDirectory, '.github', 'dependabot.yml'),
         workflows: path.join(rootDirectory, '.github', 'workflows'),
+        imageFiles: ['Dockerfile', 'docker-compose.yml', 'docker-compose.override.yml']
+            .map(name => ({ name, filePath: path.join(rootDirectory, name) })),
     };
     const [composerManifest, composerLock, npmManifest, npmLock, policy, dependabotText, workflowNames] = await Promise.all([
         readJson(locations.composerManifest),
@@ -214,6 +258,13 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         text: await readFile(path.join(locations.workflows, name), 'utf8'),
     })));
     const allWorkflowText = workflowEntries.map(entry => entry.text).join('\n');
+    const imagePins = { errors: [], images: [] };
+    for (const imageFile of locations.imageFiles) {
+        const result = validateImagePins(await readFile(imageFile.filePath, 'utf8'), imageFile.name);
+        imagePins.errors.push(...result.errors);
+        imagePins.images.push(...result.images);
+    }
+    imagePins.images = [...new Set(imagePins.images)].sort(compareStrings);
     const errors = [
         ...validatePolicy(policy),
         ...verifyComposerManifestLock(composerManifest, composerLock),
@@ -221,6 +272,7 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         ...validateNpmPackageIntegrity(npmLock),
         ...validateDependabotConfiguration(dependabotText),
         ...requireWorkflowEvidence(allWorkflowText, policy),
+        ...imagePins.errors,
     ];
     const observedActions = new Set();
 
@@ -245,7 +297,8 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
             npmPackages: Math.max(0, Object.keys(npmLock.packages ?? {}).length - 1),
             workflowFiles,
             pinnedActions: [...observedActions].sort(compareStrings),
-            dependabotEcosystems: ['composer', 'github-actions', 'npm'],
+            dependabotEcosystems: ['composer', 'docker', 'github-actions', 'npm'],
+            pinnedImages: imagePins.images,
         },
         errors: [...new Set(errors)].sort(compareStrings),
     };
