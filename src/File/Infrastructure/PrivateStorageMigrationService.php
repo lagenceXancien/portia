@@ -35,7 +35,10 @@ final class PrivateStorageMigrationService
             $types['after_id'] = ParameterType::BINARY;
         }
 
-        $queryLimit = $batchSize + 1;
+        // One extra row tells whether another batch remains. Bound as an
+        // integer parameter: nothing is interpolated into the statement.
+        $parameters['query_limit'] = $batchSize + 1;
+        $types['query_limit'] = ParameterType::INTEGER;
         $sql = <<<SQL
             SELECT f.id, f.storage, f.object_key, f.size
             FROM file f
@@ -49,9 +52,12 @@ final class PrivateStorageMigrationService
                 OR EXISTS (SELECT 1 FROM library_item li WHERE li.input_file_id = f.id)
               )
             ORDER BY f.id ASC
-            LIMIT {$queryLimit}
+            LIMIT :query_limit
             SQL;
 
+        // US-027: the only non-literal fragment is the internal cursor clause;
+        // every value, including the LIMIT, is a bound typed parameter.
+        // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
         $rows = $connection->executeQuery(
             $sql,
             $parameters,

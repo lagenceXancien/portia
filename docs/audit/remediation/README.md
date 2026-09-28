@@ -13,6 +13,9 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-018 | [US-018-scan-report.md](US-018-scan-report.md) | Rapport de scan Trivy final (dépendances, binaires, image Docker) et empreintes SHA-256 des locks et du SBOM. |
 | US-021 | [US-021-hidden-auth-review.md](US-021-hidden-auth-review.md) | Revue des portes d'authentification cachées : hashes en dur, secrets littéraux, conditions d'environnement, chemins d'authentification, attribution du rôle admin. |
 | US-023 à US-026 | [US-023-unlink-inventory.md](US-023-unlink-inventory.md) | Inventaire des 24 `unlink`, réconciliation des comptages, fonction de suppression unique, journalisation, tests et rapport Semgrep avant/après. |
+| US-027 à US-030 | [US-027-sql-review.md](US-027-sql-review.md) | Construction des requêtes SQL : les trois sites de l'audit corrigés ou prouvés, revue globale des concaténations, rapport Semgrep avant/après et gate CI. |
+| US-032 | [US-032-hsts-preload-decision.md](US-032-hsts-preload-decision.md) | Note de décision préparée pour l'acquéreur : inscription HSTS preload, préconditions, recommandation « plus tard ». |
+| US-033 | [US-033-certificate-pinning-decision.md](US-033-certificate-pinning-decision.md) | Note de décision préparée pour l'acquéreur : certificate pinning, analyse de risque, recommandation option 1. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
 ## Comment reproduire une preuve

@@ -167,6 +167,64 @@ final class PrivateStorageMigrationServiceTest extends TestCase
         self::assertSame(0, $second['failed']);
     }
 
+    /**
+     * US-027: the batch size is bounded and the LIMIT is a bound integer
+     * parameter, whatever the caller passes.
+     *
+     * @dataProvider batchSizes
+     */
+    public function testBatchSizeIsBoundedAndTheLimitIsBound(int $batchSize, int $processed, bool $remaining): void
+    {
+        foreach (['a', 'b', 'c'] as $suffix) {
+            $id = random_bytes(16);
+            $this->cdn->write('legacy/' . $suffix . '.txt', 'content ' . $suffix);
+            $this->insertFile($id, 'legacy/' . $suffix . '.txt', strlen('content ' . $suffix));
+            $this->connection->insert('data_unit', [
+                'id' => random_bytes(16),
+                'file_id' => $id,
+            ], ['id' => ParameterType::BINARY, 'file_id' => ParameterType::BINARY]);
+        }
+
+        $result = $this->service->migrateUploads($this->connection, batchSize: $batchSize);
+
+        self::assertSame($processed, $result['migrated'] + $result['failed']);
+        self::assertSame($remaining, $result['remaining']);
+    }
+
+    /**
+     * @return iterable<string, array{int, int, bool}>
+     */
+    public static function batchSizes(): iterable
+    {
+        yield 'normal' => [2, 2, true];
+        yield 'zero is clamped to one' => [0, 1, true];
+        yield 'negative is clamped to one' => [-5, 1, true];
+        yield 'huge is clamped to the maximum' => [PHP_INT_MAX, 3, false];
+    }
+
+    public function testHostileCursorIsBoundNotInterpolated(): void
+    {
+        $id = random_bytes(16);
+        $this->cdn->write('legacy/only.txt', 'only');
+        $this->insertFile($id, 'legacy/only.txt', 4);
+        $this->connection->insert('data_unit', [
+            'id' => random_bytes(16),
+            'file_id' => $id,
+        ], ['id' => ParameterType::BINARY, 'file_id' => ParameterType::BINARY]);
+
+        $result = $this->service->migrateUploads(
+            $this->connection,
+            afterId: "' OR 1=1 UNION SELECT NULL,NULL,NULL,NULL -- ",
+        );
+
+        self::assertIsInt($result['migrated']);
+        self::assertSame(
+            1,
+            (int) $this->connection->fetchOne('SELECT COUNT(*) FROM file'),
+            'nothing was altered by the cursor',
+        );
+    }
+
     private function insertFile(string $id, string $key, int $size): void
     {
         $this->connection->insert('file', [

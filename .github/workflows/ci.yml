@@ -402,6 +402,65 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  sast-semgrep:
+    name: Semgrep SAST (PHP security rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SEMGREP_IMAGE: semgrep/semgrep:1.172.0@sha256:65dcd4408adda7c183a6b4550cb1e9b19f7f627a6fbb7e0559bd466bedc44d7b
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Full PHP ruleset - evidence report
+        # Non-blocking inventory of every PHP rule; archived for the audit file.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --config r/php --json --output /out/semgrep-php-all.json src
+
+      - name: PHP security rules - blocking gate
+        # Doctrine DBAL query construction and php.lang.security (unlink,
+        # eval, etc.). A justified finding carries a "nosemgrep" annotation
+        # with its reason in the code; anything else fails the job.
+        # weak-crypto is excluded from the gate for now: its 11 findings are
+        # md5/sha1 used as non-secret fingerprints (Gravatar, ETag, cache
+        # keys), inventoried in the evidence report and to be reviewed as a
+        # separate story.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --error \
+              --config r/php.doctrine.security --config r/php.lang.security \
+              --exclude-rule php.lang.security.weak-crypto.weak-crypto \
+              --json --output /out/semgrep-php-security.json src
+
+      - name: Record SAST metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "semgrep=$SEMGREP_IMAGE"
+          } > var/reports/semgrep-metadata.txt
+
+      - name: Upload SAST evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sast-semgrep-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-24.04

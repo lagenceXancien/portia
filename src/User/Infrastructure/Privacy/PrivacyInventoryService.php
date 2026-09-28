@@ -165,8 +165,8 @@ final class PrivacyInventoryService
             foreach ($this->fileColumns($table->getForeignKeys()) as $column) {
                 $this->collectIds(
                     $ids,
-                    'SELECT ' . $column . ' FROM library_item WHERE '
-                    . $column . ' IS NOT NULL AND (workspace_id IN '
+                    'SELECT ' . $this->quote($column) . ' FROM library_item WHERE '
+                    . $this->quote($column) . ' IS NOT NULL AND (workspace_id IN '
                     . '(SELECT id FROM workspace WHERE owner_id = ?)'
                     . ' OR (user_id = ? AND visibility = 0))',
                     [$userId, $userId]

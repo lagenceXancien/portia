@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders;
 
+use InvalidArgumentException;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\ArrayParameterType;
@@ -253,16 +254,42 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             GROUP BY parent_id
         ");
 
-        foreach (['work_folder_task', 'work_folder_item', 'work_folder_link', 'work_folder_contact'] as $table) {
-            $this->mergeLastActivity($stats, $ids, sprintf("
-                SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at
-                FROM %s
-                WHERE folder_id IN (:ids)
-                GROUP BY folder_id
-            ", $table));
+        foreach (self::ACTIVITY_TABLES as $table) {
+            $this->mergeLastActivity($stats, $ids, self::lastActivitySql($table));
         }
 
         return $stats;
+    }
+
+    /**
+     * Tables carrying a folder_id whose most recent change counts as folder
+     * activity. The list is closed: no table name ever comes from a request.
+     */
+    private const ACTIVITY_TABLES = [
+        'work_folder_task',
+        'work_folder_item',
+        'work_folder_link',
+        'work_folder_contact',
+    ];
+
+    /**
+     * Literal statement for one allow-listed activity table (US-028).
+     *
+     * @throws InvalidArgumentException for any table outside the allow list
+     */
+    public static function lastActivitySql(string $table): string
+    {
+        return match ($table) {
+            'work_folder_task' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
+                . ' FROM work_folder_task WHERE folder_id IN (:ids) GROUP BY folder_id',
+            'work_folder_item' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
+                . ' FROM work_folder_item WHERE folder_id IN (:ids) GROUP BY folder_id',
+            'work_folder_link' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
+                . ' FROM work_folder_link WHERE folder_id IN (:ids) GROUP BY folder_id',
+            'work_folder_contact' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
+                . ' FROM work_folder_contact WHERE folder_id IN (:ids) GROUP BY folder_id',
+            default => throw new InvalidArgumentException('Unknown work folder activity table.'),
+        };
     }
 
     /**
@@ -306,6 +333,9 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
      */
     private function rows(string $sql, array $ids): array
     {
+        // US-028: every statement of this class is a literal composed in-class
+        // (see lastActivitySql); :ids is a bound binary array parameter.
+        // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
         return $this->connection
             ->executeQuery($sql, ['ids' => $ids], ['ids' => ArrayParameterType::BINARY])
             ->fetchAllAssociative();
