@@ -14,6 +14,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 #[Route(path: '/env', method: RequestMethod::POST)]
 class EnvApi extends InstallationApi implements
@@ -21,7 +23,8 @@ class EnvApi extends InstallationApi implements
 {
     public function __construct(
         #[Inject('config.dirs.root')]
-        private string $rootDir
+        private string $rootDir,
+        private SafeFileRemover $files,
     ) {
     }
 
@@ -30,11 +33,7 @@ class EnvApi extends InstallationApi implements
         try {
             $this->setupEnvironment($request->getParsedBody());
         } catch (Throwable $th) {
-            $path = $this->rootDir . '/.env';
-
-            if (file_exists($path)) {
-                unlink($path);
-            }
+            $this->files->removeFile($this->rootDir . '/.env', FileRemovalPurpose::INSTALLER);
 
             throw new UnprocessableEntityException($th->getMessage());
         }

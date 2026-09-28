@@ -6,9 +6,21 @@ namespace Shared\Infrastructure\Documents\Templates;
 
 use PhpOffice\PhpWord\TemplateProcessor;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 {
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
+
     public function render(
         string $templateContents,
         string $downloadName,
@@ -64,8 +76,8 @@ class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
             return new TemplateRenderResult($content, $downloadName . '.docx');
         } finally {
-            @unlink($inputPath);
-            @unlink($outputPath);
+            $this->files()->removeFile($inputPath, FileRemovalPurpose::TEMPORARY);
+            $this->files()->removeFile($outputPath, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -78,7 +90,7 @@ class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
         $target = $path . '.' . $extension;
         if (!@rename($path, $target)) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new RuntimeException('Unable to prepare a temporary DOCX path.');
         }
 

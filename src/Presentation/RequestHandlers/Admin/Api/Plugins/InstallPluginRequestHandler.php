@@ -18,6 +18,8 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 #[Route(path: '/', method: RequestMethod::POST)]
 class InstallPluginRequestHandler extends PluginsApi implements
@@ -26,13 +28,13 @@ class InstallPluginRequestHandler extends PluginsApi implements
     public function __construct(
         private Dispatcher $dispatcher,
         private PluginValidationService $service,
-
         #[Inject('config.dirs.artifacts')]
         private string $artifactsDir,
-
+        private SafeFileRemover $files,
         #[Inject('config.enable_debugging')]
         private bool $debug = false,
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -78,7 +80,7 @@ class InstallPluginRequestHandler extends PluginsApi implements
             );
             $this->dispatcher->dispatch($cmd);
         } catch (Throwable $th) {
-            unlink($baseDir . '/' . $filename);
+            $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT);
 
             throw new UnprocessableEntityException(
                 $th->getMessage() ?: 'Invalid plugin',
@@ -86,7 +88,7 @@ class InstallPluginRequestHandler extends PluginsApi implements
             );
         }
 
-        unlink($baseDir . '/' . $filename);
+        $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT);
         return new JsonResponse(new PluginResource($context));
     }
 }

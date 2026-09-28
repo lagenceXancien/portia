@@ -23,6 +23,8 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 #[Route(path: '/update', method: RequestMethod::POST)]
 class UpdateApi extends AdminApi implements
@@ -30,10 +32,11 @@ class UpdateApi extends AdminApi implements
 {
     public function __construct(
         private ContainerInterface $container,
-
+        private SafeFileRemover $files,
         #[Inject('config.enable_debugging')]
         private bool $debug = false,
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -83,7 +86,7 @@ class UpdateApi extends AdminApi implements
                 throw new Exception('Failed to update');
             }
         } catch (Throwable $th) {
-            unlink($filepath);
+            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT);
 
             throw new UnprocessableEntityException(
                 $th->getMessage() ?: 'Invalid update file',
@@ -91,7 +94,7 @@ class UpdateApi extends AdminApi implements
             );
         }
 
-        unlink($filepath);
+        $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT);
         return new EmptyResponse();
     }
 

@@ -32,6 +32,8 @@ use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
@@ -42,7 +44,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         private ModelRegistry $registry,
         private BillingService $billing,
         private EntityManagerInterface $em,
-
+        private SafeFileRemover $files,
         #[Inject('option.features.is_safety_enabled')]
         private bool $checkSafety = true
     ) {
@@ -97,6 +99,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         }
 
         $resources = [];
+        $temporaryPaths = [];
         if (
             isset($params['images'])
             && is_array($params['images'])
@@ -104,10 +107,16 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         ) {
             /** @var UploadedFileInterface $image */
             foreach ($params['images'] as $image) {
-                $filename = $image->getClientFilename();
-                $ext = pathinfo($filename, PATHINFO_EXTENSION);
-                $path = sys_get_temp_dir() . '/' . uniqid() . '.' . $ext;
+                $filename = (string) $image->getClientFilename();
+                $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                // The extension comes from the client: keep it out of the
+                // temporary path unless it is a plain short token.
+                if (preg_match('/\A[a-z0-9]{1,8}\z/', $ext) !== 1) {
+                    $ext = 'bin';
+                }
+                $path = sys_get_temp_dir() . '/' . uniqid('openai-input-', true) . '.' . $ext;
                 $image->moveTo($path);
+                $temporaryPaths[] = $path;
 
                 $resource = fopen($path, 'r');
                 $resources[] = $resource;
@@ -132,11 +141,12 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         foreach ($resources as $resource) {
             try {
                 fclose($resource);
-                unlink($path);
             } catch (Throwable $th) {
-                // Failed to close or delete resource,
-                // this is not a big deal, so we can ignore it
+                // Failed to close the resource; the file is removed below anyway.
             }
+        }
+        foreach ($temporaryPaths as $temporaryPath) {
+            $this->files->removeFile($temporaryPath, FileRemovalPurpose::TEMPORARY);
         }
 
         if (!isset($resp->data) || !is_array($resp->data) || count($resp->data) === 0) {

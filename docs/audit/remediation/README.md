@@ -12,6 +12,7 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-014 | [US-014-tests.md](US-014-tests.md), [US-014-phpunit-junit.xml](US-014-phpunit-junit.xml), [US-014-vitest-junit.xml](US-014-vitest-junit.xml) | Rejeu complet des tests après mise à jour des dépendances : rapports JUnit PHPUnit (PHP 8.2) et Vitest. |
 | US-018 | [US-018-scan-report.md](US-018-scan-report.md) | Rapport de scan Trivy final (dépendances, binaires, image Docker) et empreintes SHA-256 des locks et du SBOM. |
 | US-021 | [US-021-hidden-auth-review.md](US-021-hidden-auth-review.md) | Revue des portes d'authentification cachées : hashes en dur, secrets littéraux, conditions d'environnement, chemins d'authentification, attribution du rôle admin. |
+| US-023 à US-026 | [US-023-unlink-inventory.md](US-023-unlink-inventory.md) | Inventaire des 24 `unlink`, réconciliation des comptages, fonction de suppression unique, journalisation, tests et rapport Semgrep avant/après. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
 ## Comment reproduire une preuve

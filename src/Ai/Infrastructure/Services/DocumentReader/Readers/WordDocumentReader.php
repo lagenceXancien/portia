@@ -11,9 +11,21 @@ use PhpOffice\PhpWord\Element\AbstractElement;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\IOFactory;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class WordDocumentReader implements DocumentReaderInterface
 {
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
+
     private const SUPPORTED_IDENTIFIERS = [
         'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -52,7 +64,7 @@ class WordDocumentReader implements DocumentReaderInterface
                 previous: $th
             );
         } finally {
-            unlink($temporaryFile);
+            $this->files()->removeFile($temporaryFile, FileRemovalPurpose::TEMPORARY);
         }
 
         return is_null($max) ? $fullText : mb_substr($fullText, 0, $max);

@@ -14,6 +14,8 @@ use Plugin\Infrastructure\PluginHealthStore;
 use RuntimeException;
 use Shared\Infrastructure\CacheManager;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class UninstallPluginCommandHandler
 {
@@ -21,12 +23,11 @@ class UninstallPluginCommandHandler
         private PluginRepositoryInterface $repo,
         private ComposerHelper $helper,
         private CacheManager $cache,
+        private SafeFileRemover $files,
         private PluginHealthStore $hs,
         private PluginHookRunner $hooks,
-
         #[Inject('config.dirs.extensions')]
         private string $extDir,
-
         #[Inject('option.theme')]
         private string $theme = 'avatawork/default',
     ) {
@@ -56,7 +57,10 @@ class UninstallPluginCommandHandler
         }
 
         // Remove plugin from filesystem
-        $this->rrmdir($this->extDir . '/' . $context->name->value);
+        $this->files->removeDirectory(
+            $this->extDir . '/' . $context->name->value,
+            FileRemovalPurpose::EXTENSION,
+        );
 
         $this->repo->remove($pw);
 
@@ -65,22 +69,5 @@ class UninstallPluginCommandHandler
 
         // Clear cache
         $this->cache->clearCache();
-    }
-
-    private function rrmdir($dir)
-    {
-        if (is_dir($dir)) {
-            $objects = scandir($dir);
-            foreach ($objects as $object) {
-                if ($object != "." && $object != "..") {
-                    if (is_dir($dir . DIRECTORY_SEPARATOR . $object) && !is_link($dir . "/" . $object))
-                        $this->rrmdir($dir . DIRECTORY_SEPARATOR . $object);
-                    else
-                        unlink($dir . DIRECTORY_SEPARATOR . $object);
-                }
-            }
-
-            rmdir($dir);
-        }
     }
 }
