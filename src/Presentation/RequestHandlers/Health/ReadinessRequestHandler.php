@@ -18,16 +18,18 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
 
+/**
+ * Readiness: can this instance serve traffic right now? 503 tells a load
+ * balancer to take it out of the pool. Every component is a boolean.
+ */
 #[Middleware(SecurityHeadersMiddleware::class)]
 #[Route(path: '/health/ready', method: RequestMethod::GET)]
 final class ReadinessRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        #[Inject('config.dirs.private_uploads')]
-        private string $privateUploadsPath,
-        #[Inject('config.dirs.private_embeddings')]
-        private string $privateEmbeddingsPath,
+        private StorageProbe $storage,
+        private ConfigurationProbe $configuration,
         private ?LumaSweeperHeartbeat $lumaSweeperHeartbeat = null,
         #[Inject('config.security.provider_remote_assets_enabled')]
         private bool $providerRemoteAssetsEnabled = false,
@@ -40,22 +42,7 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $checks = [
-            'database' => $this->databaseIsReady(),
-            'private_uploads' => $this->directoryIsReady(
-                $this->privateUploadsPath
-            ),
-            'private_embeddings' => $this->directoryIsReady(
-                $this->privateEmbeddingsPath
-            ),
-        ];
-        if ($this->providerRemoteAssetsEnabled) {
-            $checks['luma_input_sweeper'] = $this->lumaSweeperEnabled
-                && $this->lumaSweeperHeartbeat !== null
-                && $this->lumaSweeperHeartbeat->isFresh(
-                    $this->lumaSweeperMaxStaleness
-                );
-        }
+        $checks = $this->checks();
         $ready = !in_array(false, $checks, true);
 
         return new JsonResponse(
@@ -71,6 +58,30 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         );
     }
 
+    /**
+     * One boolean per component, shared with the /health summary.
+     *
+     * @return array<string, bool>
+     */
+    public function checks(): array
+    {
+        $checks = [
+            'database' => $this->databaseIsReady(),
+            'configuration' => $this->configuration->isConfigured(),
+            ...$this->storage->checks(),
+        ];
+
+        if ($this->providerRemoteAssetsEnabled) {
+            $checks['luma_input_sweeper'] = $this->lumaSweeperEnabled
+                && $this->lumaSweeperHeartbeat !== null
+                && $this->lumaSweeperHeartbeat->isFresh(
+                    $this->lumaSweeperMaxStaleness
+                );
+        }
+
+        return $checks;
+    }
+
     private function databaseIsReady(): bool
     {
         try {
@@ -80,10 +91,5 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         } catch (Throwable) {
             return false;
         }
-    }
-
-    private function directoryIsReady(string $path): bool
-    {
-        return is_dir($path) && is_writable($path);
     }
 }

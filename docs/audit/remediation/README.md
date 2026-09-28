@@ -16,6 +16,7 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-027 à US-030 | [US-027-sql-review.md](US-027-sql-review.md) | Construction des requêtes SQL : les trois sites de l'audit corrigés ou prouvés, revue globale des concaténations, rapport Semgrep avant/après et gate CI. |
 | US-032 | [US-032-hsts-preload-decision.md](US-032-hsts-preload-decision.md) | Note de décision préparée pour l'acquéreur : inscription HSTS preload, préconditions, recommandation « plus tard ». |
 | US-033 | [US-033-certificate-pinning-decision.md](US-033-certificate-pinning-decision.md) | Note de décision préparée pour l'acquéreur : certificate pinning, analyse de risque, recommandation option 1. |
+| US-060, US-061 | [US-060-health-endpoints.md](US-060-health-endpoints.md) | Endpoints de santé complétés, version réservée aux administrateurs, HEALTHCHECK Docker, purge du cache au démarrage, preuves en recette. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
 ## Comment reproduire une preuve

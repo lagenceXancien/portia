@@ -78,8 +78,10 @@ RUN mkdir -p var/cache var/log var/private/uploads var/private/embeddings public
 EXPOSE 80
 
 # Configure health check for Coolify
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost/ || exit 1
+# Liveness probe (US-061): the process answers. Load balancers must use
+# /health/ready instead, which also checks the database, storage and secrets.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://localhost/health/live || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

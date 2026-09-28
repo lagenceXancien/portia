@@ -76,9 +76,18 @@ En production, toujours passer `-f docker-compose.yml` pour ignorer l'override.
 
 - Log de demarrage complet : `docker compose logs app`
   (a archiver dans le dossier de preuve apres une recette).
+- Sondes de sante : `GET /health/live` (le processus repond, utilise par le
+  `HEALTHCHECK` de l'image), `GET /health/ready` (base, stockage et secrets
+  disponibles : 200 ou 503, a utiliser par le load balancer),
+  `GET /health` ou `/healthz` (resume JSON par composant pour la
+  supervision). `GET /health/version` n'est visible que par un
+  administrateur connecte.
 - Le compte administrateur est cree uniquement s'il n'existe pas. Un
   redemarrage (`docker compose restart app`) ne modifie jamais son mot de
   passe.
+- Le cache applicatif (`var/cache`, volume persistant) est vide a chaque
+  demarrage du conteneur : une nouvelle version n'est jamais servie avec la
+  table des routes de la precedente.
 - L'application n'ecoute que sur `127.0.0.1` par defaut. Pour la joindre
   depuis une autre machine, definir `APP_BIND_ADDRESS=0.0.0.0` dans `.env`,
   et en production placer un reverse proxy TLS devant. Renseigner alors

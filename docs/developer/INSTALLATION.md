@@ -409,3 +409,34 @@ Le projet est exécutable sur Windows pour le développement, mais la production
 - utiliser le Planificateur de tâches pour `cron.php` si nécessaire.
 
 Le contrôle final doit être refait dans un environnement proche de la production, notamment pour permissions POSIX, casse des chemins, proxy, TLS et extensions PHP.
+
+## 15. Sondes de santé, load balancer et supervision
+
+L'application expose quatre routes de santé, servies par PHP derrière le
+serveur web, sans authentification sauf la dernière :
+
+| Route | Rôle | Codes | Consommateur attendu |
+| --- | --- | --- | --- |
+| `GET /health/live` | le processus répond (aucune dépendance externe) | 200 | orchestrateur ou superviseur de processus : `HEALTHCHECK` de l'image Docker, sonde *liveness* Kubernetes ; un échec répété justifie un redémarrage |
+| `GET /health/ready` | base de données joignable, répertoires `var/cache`, `var/private/*` et `public/uploads` accessibles en écriture, secrets obligatoires configurés (JWT, trousseaux d'audit et BYOK), balayeur Luma récent si les actifs distants sont activés | 200 prêt, 503 avec `Retry-After: 10` sinon | load balancer ou reverse proxy : une instance en 503 sort du pool sans être redémarrée |
+| `GET /health` (alias `/healthz`) | résumé : `live` plus chaque composant de readiness, une valeur booléenne par composant | 200 `healthy`, 503 `degraded` | supervision (Uptime Kuma, Zabbix, Grafana, etc.) et diagnostic humain |
+| `GET /health/version` | produit, version et SHA de build | 200 pour un administrateur actif, 404 pour tout autre appel | exploitation authentifiée uniquement : la version est une information de configuration |
+
+Exemple de réponse de `/health` :
+
+```json
+{"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+```
+
+Règles d'usage :
+
+- ne jamais brancher le load balancer sur `/health/live` : un processus vivant
+  dont la base est injoignable recevrait du trafic ;
+- ne jamais brancher un redémarrage automatique sur `/health/ready` : une base
+  indisponible ferait redémarrer toutes les instances en boucle ;
+- toutes les réponses portent `Cache-Control: no-store` ; aucune ne contient
+  de version, de chemin, d'hôte ni de message d'erreur brut ;
+- avec Docker Compose, `docker compose ps` affiche l'état `healthy` calculé
+  par le `HEALTHCHECK` (`/health/live`, toutes les 30 s, 30 s de délai au
+  démarrage, 3 échecs tolérés).
+

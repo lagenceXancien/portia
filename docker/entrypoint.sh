@@ -8,6 +8,11 @@ mkdir -p /var/www/html/var/cache \
          /var/www/html/var/private/embeddings \
          /var/www/html/public/uploads
 
+# The application cache (route map, compiled templates, options) lives in a
+# persistent volume: clear it at every start so a new release is never served
+# with the previous release's cached route table.
+find /var/www/html/var/cache -mindepth 1 -delete
+
 # Ensure proper permissions for web server user
 chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads
 
