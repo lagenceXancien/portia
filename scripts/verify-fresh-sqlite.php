@@ -7,6 +7,7 @@ use Doctrine\Migrations\Configuration\Migration\PhpFile;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Presentation\RequestHandlers\Installation\SchemeApi;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 $root = dirname(__DIR__);
 $directory = $root . '/var/backups';
@@ -41,7 +42,7 @@ $factory = DependencyFactory::fromEntityManager(
     new ExistingEntityManager($em)
 );
 
-$handler = new SchemeApi($em, $root);
+$handler = new SchemeApi($em, $root, $container->get(SafeFileRemover::class));
 $method = new ReflectionMethod($handler, 'createFreshSqliteSchema');
 $method->invoke($handler, $factory);
 
