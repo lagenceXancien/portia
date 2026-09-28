@@ -81,7 +81,10 @@ En production, toujours passer `-f docker-compose.yml` pour ignorer l'override.
   passe.
 - L'application n'ecoute que sur `127.0.0.1` par defaut. Pour la joindre
   depuis une autre machine, definir `APP_BIND_ADDRESS=0.0.0.0` dans `.env`,
-  et en production placer un reverse proxy TLS devant.
+  et en production placer un reverse proxy TLS devant. Renseigner alors
+  `TRUSTED_PROXY_IPS` avec l'adresse ou le reseau du proxy : c'est ce qui
+  permet a l'application de reconnaitre HTTPS (en-tete HSTS, adresse IP
+  reelle du client).
 - Passer de la recette a la configuration de production sur la meme machine :
   `docker compose -f docker-compose.yml up -d --remove-orphans`
   (`--remove-orphans` retire phpMyAdmin).

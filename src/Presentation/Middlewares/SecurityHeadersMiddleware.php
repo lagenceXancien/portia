@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Presentation\Security\TrustedProxies;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -11,6 +12,12 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class SecurityHeadersMiddleware implements MiddlewareInterface
 {
+    /**
+     * One year, subdomains included. No "preload" until the acquirer decides
+     * (US-032): preload is close to irreversible.
+     */
+    private const HSTS = 'max-age=31536000; includeSubDomains';
+
     private const CSP_ENFORCED = [
         "base-uri 'self'",
         "object-src 'none'",
@@ -36,11 +43,23 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         'report-to avatawork-csp',
     ];
 
+    public function __construct(
+        private ?TrustedProxies $proxies = null,
+    ) {
+    }
+
     public function process(
         ServerRequestInterface $request,
         RequestHandlerInterface $handler
     ): ResponseInterface {
         $response = $handler->handle($request);
+
+        // Browsers ignore HSTS received over plain HTTP, and sending it there
+        // would only advertise a misconfiguration: emit it on HTTPS only,
+        // as seen directly or through a trusted reverse proxy (US-031).
+        if ($this->isHttps($request)) {
+            $response = $response->withHeader('Strict-Transport-Security', self::HSTS);
+        }
 
         $response = $response
             ->withHeader('X-Content-Type-Options', 'nosniff')
@@ -73,5 +92,48 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * HTTPS as terminated here (HTTPS server variable) or by a proxy listed
+     * in TRUSTED_PROXY_IPS announcing it. The request URI scheme is not used:
+     * it may have been derived from forwarding headers under a looser policy.
+     */
+    private function isHttps(ServerRequestInterface $request): bool
+    {
+        $server = $request->getServerParams();
+        $https = strtolower((string) ($server['HTTPS'] ?? ''));
+        if ($https !== '' && $https !== 'off') {
+            return true;
+        }
+
+        $peer = (string) ($server['REMOTE_ADDR'] ?? '');
+        if ($peer === '' || !($this->proxies ??= new TrustedProxies())->trusts($peer)) {
+            return false;
+        }
+
+        return $this->forwardedProtocol($request) === 'https';
+    }
+
+    private function forwardedProtocol(ServerRequestInterface $request): ?string
+    {
+        $forwardedProto = trim($request->getHeaderLine('X-Forwarded-Proto'));
+        if ($forwardedProto !== '') {
+            return strtolower(trim(explode(',', $forwardedProto)[0]));
+        }
+
+        // RFC 7239: Forwarded: for=203.0.113.60;proto=https;by=203.0.113.43
+        $forwarded = strtolower(trim(explode(',', $request->getHeaderLine('Forwarded'))[0]));
+        if ($forwarded === '') {
+            return null;
+        }
+        foreach (explode(';', $forwarded) as $directive) {
+            [$name, $value] = array_pad(explode('=', trim($directive), 2), 2, '');
+            if ($name === 'proto') {
+                return trim($value, '"');
+            }
+        }
+
+        return null;
     }
 }

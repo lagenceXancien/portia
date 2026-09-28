@@ -227,13 +227,31 @@ Le `.htaccess` ajoute notamment :
 
 La CSP réellement appliquée verrouille certains axes de base (`base-uri`, objets, frames, cibles de formulaire). La politique plus large est actuellement en **Report-Only** et autorise encore `unsafe-inline`/`unsafe-eval` ainsi que des sources HTTPS larges pour compatibilité. Il ne faut donc pas présenter la CSP actuelle comme une défense XSS stricte.
 
-HSTS et la terminaison TLS relèvent de l'infrastructure, pas de l'application versionnée. En production :
+La terminaison TLS relève de l'infrastructure. L'en-tête HSTS est en revanche
+émis par l'application (`SecurityHeadersMiddleware`) sur toute réponse servie
+en HTTPS : `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+HTTPS est reconnu de deux façons seulement :
+
+- la variable serveur `HTTPS` (TLS terminé par le serveur web lui-même) ;
+- `X-Forwarded-Proto: https` ou `Forwarded: proto=https` envoyé par un pair
+  dont l'adresse figure dans `TRUSTED_PROXY_IPS`.
+
+Le schéma de l'URI de requête n'est pas utilisé pour cette décision. Derrière
+un reverse proxy TLS, `TRUSTED_PROXY_IPS` doit donc contenir l'adresse ou le
+réseau du proxy, sinon l'en-tête n'est pas envoyé (comportement fermé par
+défaut). En HTTP simple l'en-tête est absent, ce que les navigateurs exigent de
+toute façon. Le proxy ou le CDN peut aussi l'émettre avec la même valeur ; les
+deux ne se contredisent pas. La directive `preload` n'est pas ajoutée tant que
+l'acquéreur n'a pas tranché (US-032) : l'inscription en liste de préchargement
+est quasi irréversible et suppose que tous les sous-domaines soient en HTTPS.
+
+En production :
 
 - forcer HTTPS avant l'application ;
-- configurer HSTS au proxy après validation de tous les sous-domaines concernés ;
 - utiliser TLS moderne ;
 - rediriger HTTP vers HTTPS ;
-- protéger l'origine pour qu'elle ne soit pas accessible en contournant le proxy.
+- protéger l'origine pour qu'elle ne soit pas accessible en contournant le proxy ;
+- renseigner `TRUSTED_PROXY_IPS` avec le proxy réel.
 
 ## 11. Uploads et documents
 
@@ -388,7 +406,7 @@ Une rotation précipitée qui détruit l'ancienne clé peut aggraver l'incident 
 
 Le dépôt ne peut pas garantir à lui seul :
 
-- certificats TLS, HSTS et WAF ;
+- certificats TLS et WAF ;
 - patching OS/PHP/MySQL/Node ;
 - IAM du cloud, KMS et secret manager ;
 - chiffrement disque et sauvegardes ;
@@ -408,7 +426,7 @@ Ces responsabilités doivent être attribuées explicitement dans l'exploitation
 - [ ] `ext-sodium` chargée dans PHP-FPM et CLI.
 - [ ] Anciennes versions de clés sauvegardées et testées.
 - [ ] Base et stockage privé hors accès public.
-- [ ] TLS, redirect HTTPS, HSTS et firewall configurés à l'edge.
+- [ ] TLS, redirect HTTPS et firewall configurés à l'edge ; HSTS émis par l'application dès que HTTPS est reconnu.
 - [ ] `TRUSTED_PROXY_IPS` limité aux pairs réels.
 - [ ] Cron surveillé ; heartbeat Luma valide si activé.
 - [ ] Gardes sensibles désactivées sauf contrôle complet.
