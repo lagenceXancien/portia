@@ -17,6 +17,8 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-032 | [US-032-hsts-preload-decision.md](US-032-hsts-preload-decision.md) | Note de décision préparée pour l'acquéreur : inscription HSTS preload, préconditions, recommandation « plus tard ». |
 | US-033 | [US-033-certificate-pinning-decision.md](US-033-certificate-pinning-decision.md) | Note de décision préparée pour l'acquéreur : certificate pinning, analyse de risque, recommandation option 1. |
 | US-050 à US-052 | [US-050-runtime-environment.md](US-050-runtime-environment.md) | Environnement d'exécution documenté, conteneur sans processus root ni compilateur (comparaison avant/après, scan Trivy), gabarit `.env.example` complet et test de contrat. |
+| US-056 à US-058 | [US-056-mysql-production.md](US-056-mysql-production.md) | Refus de démarrage en production hors MySQL et exception tracée, connexion documentée à partir de valeurs mesurées, job CI MySQL et suite d'intégration, contrôles négatifs. |
+| US-059 | [US-059-schema-review.md](US-059-schema-review.md) | Note de vérification du schéma MySQL (index, contraintes, collations, écart avec le mapping Doctrine, transactions, performances), essai de migration SQLite vers MySQL, recommandations. |
 | US-060, US-061 | [US-060-health-endpoints.md](US-060-health-endpoints.md) | Endpoints de santé complétés, version réservée aux administrateurs, HEALTHCHECK Docker, purge du cache au démarrage, preuves en recette. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 

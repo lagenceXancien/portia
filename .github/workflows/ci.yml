@@ -132,6 +132,119 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  mysql-integration:
+    name: MySQL 8.0 migrations and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_NAME: avatawork_ci
+      DB_USER: avatawork_ci
+      DB_PASSWORD: ci-only-database-password
+      DB_CHARSET: utf8mb4
+      MYSQL_ROOT_PASSWORD: ci-only-root-password
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    services:
+      mysql:
+        # Same image and digest as docker-compose.yml: the tests run on the
+        # production database version (checked by npm run qa:supply-chain).
+        image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+        env:
+          MYSQL_DATABASE: avatawork_ci
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --protocol=tcp --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Create the application account with the documented privileges
+        # Same settings as production: binary logging with trusted trigger
+        # creators, and an account limited to its own database (never root).
+        shell: bash
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root --execute="
+            SET GLOBAL log_bin_trust_function_creators = 1;
+            CREATE USER '$DB_USER'@'%' IDENTIFIED BY '$DB_PASSWORD';
+            GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER
+              ON \`$DB_NAME\`.* TO '$DB_USER'@'%';
+            SELECT VERSION() AS mysql_version, @@log_bin AS binary_log, @@character_set_server AS server_charset;
+          " | tee var/reports/mysql-server.txt
+
+      - name: Run every migration from an empty database
+        shell: bash
+        run: |
+          set -o pipefail
+          php bin/console migrations:migrate --no-interaction 2>&1 | tee var/reports/mysql-migrations.txt
+
+      - name: Check that no migration is pending
+        shell: bash
+        run: |
+          set -o pipefail
+          php bin/console migrations:up-to-date 2>&1 | tee var/reports/mysql-migrations-status.txt
+
+      - name: Run the MySQL integration suite
+        run: >-
+          php vendor/bin/phpunit
+          --configuration phpunit.mysql.xml
+          --log-junit var/reports/phpunit-mysql.xml
+
+      - name: Upload MySQL evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mysql-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
   frontend-quality:
     name: Node 24 frontend quality gate
     runs-on: ubuntu-24.04

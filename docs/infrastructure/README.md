@@ -16,7 +16,7 @@ Docker, le [README](../../README.md).
 | Composer | 2.10.3 (image `composer:2.10.3`) | 2.10.3 | Composer 2 |
 | Node.js (build des assets uniquement) | 24.18.0 (`node:24.18.0-alpine`) | 24.18.0 | dépend du lockfile Vite |
 | npm | fourni avec Node 24 | `npm ci` | — |
-| MySQL | 8.0.46 (`mysql:8.0.46`) | tests sur SQLite en mémoire | MySQL 8.0 en production ; SQLite pour dev, tests et installation fraîche |
+| MySQL | 8.0.46 (`mysql:8.0.46`) | 8.0.46, même image (job `mysql-integration`) ; tests unitaires sur SQLite en mémoire | MySQL 8.0 en production ; SQLite pour dev, tests et installation fraîche |
 | Supervisor | 4.2.5 (Debian) | — | tout superviseur de processus |
 | phpMyAdmin (recette uniquement) | 5.2.3 | — | — |
 | Trivy (scan CVE) | 0.74.0 | 0.74.0 | — |
@@ -63,6 +63,8 @@ tests (`bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip`).
 | `opcache.enable` / `opcache.enable_cli` | 1 | production et commandes console |
 | `opcache.validate_timestamps` | 0 | le code ne change pas dans une image ; toute mise à jour est un nouveau conteneur |
 | `opcache.memory_consumption` | 128 Mo | environ 2 100 fichiers PHP applicatifs |
+| `expose_php` | Off | pas de version de PHP dans l'en-tête `X-Powered-By` |
+| `zend.exception_ignore_args` | On | les traces d'erreur n'affichent pas les arguments, donc pas de début de secret |
 
 ## 4. Topologie d'un conteneur
 
@@ -90,7 +92,9 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 - **Volumes** : `avatawork_var` (`var/` : cache, logs, fichiers privés,
   embeddings), `avatawork_uploads` (`public/uploads`), `mysql_data`.
 - **Démarrage** : purge de `var/cache`, permissions, refus si un trousseau
-  manque, migrations bloquantes, administrateur initial, puis supervisor.
+  manque, contrôle de la configuration (l'application est démarrée une fois
+  à blanc : `DEBUG`, `CACHE`, secret JWT, trousseaux, pilote de base de
+  données), migrations bloquantes, administrateur initial, puis supervisor.
 - **Arrêt** : `SIGTERM` est reçu par `supervisord` (PID 1), qui arrête
   proprement les trois programmes ; code de sortie 0.
 - **Sondes** : `HEALTHCHECK` sur `/health/live` ; load balancer sur
@@ -118,7 +122,8 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 
 - La production cible (hébergeur, reverse proxy, IaC) n'est pas encore
   arrêtée : US-054 et US-055.
-- Les tests CI tournent sur SQLite ; l'exécution des migrations et des tests
-  sur MySQL en CI est prévue par US-058.
+- Base de données : connexion, compte, tests MySQL et migration de données
+  sont décrits dans [DATABASE.md](DATABASE.md). La revue du schéma et ses
+  recommandations sont dans la note US-059 du dossier de preuve.
 - Le SHA de build (`BUILD_SHA`) n'est pas renseigné par la procédure Docker
   actuelle : à ajouter à la procédure de déploiement (US-053).

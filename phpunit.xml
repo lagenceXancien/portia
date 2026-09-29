@@ -25,6 +25,8 @@
   <testsuites>
     <testsuite name="Project Test Suite">
       <directory>./tests</directory>
+      <!-- Needs a migrated MySQL database: run with phpunit.mysql.xml (US-058). -->
+      <exclude>./tests/Integration</exclude>
     </testsuite>
   </testsuites>
 </phpunit>

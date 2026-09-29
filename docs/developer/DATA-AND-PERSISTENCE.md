@@ -156,7 +156,7 @@ Pour une nouvelle installation SQLite vide, l'installateur peut créer le schém
 6. Vérifier index, contraintes, nullabilité et valeurs par défaut.
 7. Éviter une migration qui réécrit une table volumineuse sans stratégie de fenêtre/rollback.
 
-Ne jamais utiliser `doctrine:schema:update --force` en production : l'historique de migrations est le contrat de déploiement.
+Ne jamais utiliser `orm:schema-tool:update --force` en production : l'historique de migrations est le contrat de déploiement. Douze tables sont gérées en SQL direct et ne sont pas connues du mapping Doctrine ; cet outil les supprimerait, journal d'audit compris. L'écart connu entre le mapping et le schéma est suivi par `tests/Integration/MySql/schema-drift-baseline.sql`.
 
 ## 5. Options et données de configuration
 

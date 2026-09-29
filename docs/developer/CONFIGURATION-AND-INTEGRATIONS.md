@@ -46,8 +46,11 @@ Une clé `X-Api-Key` créée par un utilisateur authentifie un client auprès d'
 | `DB_CHARSET` | `utf8mb4` | — |
 | `DB_UNIX_SOCKET` | Alternative à host/port | — |
 | `SQLITE_PATH` | — | Chemin absolu hors document root |
+| `PRODUCTION_SQLITE_EXCEPTION` | — | Exception datée et approuvée, seule façon d'utiliser SQLite avec `ENVIRONMENT=prod` |
 
 Le compte de production doit avoir les droits nécessaires aux migrations sur sa base, sans privilège global serveur.
+
+En production, l'application refuse de démarrer si `DB_DRIVER` n'est pas `mysql`. Le détail de la connexion, la liste minimale de privilèges et la procédure de migration SQLite vers MySQL sont dans [docs/infrastructure/DATABASE.md](../infrastructure/DATABASE.md).
 
 ### 2.3 Authentification et cookies
 

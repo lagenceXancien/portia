@@ -9,7 +9,11 @@ import {
     validateBom,
     verifyNpmManifestLock,
 } from '../../scripts/generate-sbom.mjs';
-import { validateImagePins, validateWorkflowPins } from '../../scripts/verify-supply-chain.mjs';
+import {
+    validateImagePins,
+    validateWorkflowPins,
+    validateWorkflowServiceImages,
+} from '../../scripts/verify-supply-chain.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 
@@ -129,5 +133,34 @@ describe('container image supply-chain policy', () => {
         expect(validateImagePins(`    image: phpmyadmin:latest@${digest}\n`, 'docker-compose.yml').errors[0])
             .toContain('latest');
         expect(validateImagePins(`FROM php@${digest}`, 'Dockerfile').errors[0]).toContain('not pinned');
+    });
+
+    it('requires workflow service containers to use the Compose database image', () => {
+        const production = [`mysql:8.0.46@${digest}`, `php:8.2-fpm-bookworm@${digest}`];
+        const workflow = image => [
+            'jobs:',
+            '  mysql-integration:',
+            '    services:',
+            '      mysql:',
+            `        image: ${image}`,
+            '    steps:',
+            '      - name: Scan',
+            '        with:',
+            '          image-ref: avatawork-ci:latest',
+        ].join('\n');
+
+        const same = validateWorkflowServiceImages(workflow(`mysql:8.0.46@${digest}`), 'ci.yml', production);
+        expect(same.errors).toEqual([]);
+        expect(same.images).toEqual([`mysql:8.0.46@${digest}`]);
+
+        const otherDigest = `sha256:${'b'.repeat(64)}`;
+        expect(validateWorkflowServiceImages(workflow(`mysql:8.0.47@${digest}`), 'ci.yml', production).errors[0])
+            .toContain('differs from');
+        expect(validateWorkflowServiceImages(workflow(`mysql:8.0.46@${otherDigest}`), 'ci.yml', production).errors[0])
+            .toContain('differs from');
+        expect(validateWorkflowServiceImages(workflow('mysql:8.0'), 'ci.yml', production).errors[0])
+            .toContain('not pinned');
+        expect(validateWorkflowServiceImages(workflow(`redis:7.4.1@${digest}`), 'ci.yml', production).errors)
+            .toEqual([]);
     });
 });

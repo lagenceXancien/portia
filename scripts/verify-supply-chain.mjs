@@ -149,6 +149,32 @@ export function validateImagePins(text, sourceName) {
     return { errors, images: [...new Set(images)].sort(compareStrings) };
 }
 
+/**
+ * Service containers of a workflow are pinned like any other image, and an
+ * image that also exists in the Dockerfile or the Compose files must be the
+ * very same one: the CI database is the production database (US-058).
+ *
+ * @param {string} workflowText workflow content
+ * @param {string} sourceName repository-relative file name
+ * @param {string[]} referenceImages pinned images of the Dockerfile and Compose files
+ * @returns {{errors: string[], images: string[]}}
+ */
+export function validateWorkflowServiceImages(workflowText, sourceName, referenceImages) {
+    const imageLines = [...workflowText.matchAll(/^\s*image:.*$/gm)].map(match => match[0]).join('\n');
+    const result = validateImagePins(imageLines, sourceName);
+    const errors = [...result.errors];
+    const imageName = reference => reference.slice(0, reference.indexOf(':'));
+
+    for (const image of result.images) {
+        const references = referenceImages.filter(reference => imageName(reference) === imageName(image));
+        if (references.length > 0 && !references.includes(image)) {
+            errors.push(`${sourceName}: image ${image} differs from ${references.join(', ')} used by the Dockerfile or Compose files.`);
+        }
+    }
+
+    return { errors, images: result.images };
+}
+
 function validateDependabotConfiguration(dependabotText) {
     const observed = [...dependabotText.matchAll(/^\s*-\s+package-ecosystem:\s*([^\s#]+)\s*$/gm)]
         .map(match => match[1]);
@@ -276,9 +302,23 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
     ];
     const observedActions = new Set();
 
+    const workflowImages = new Set();
+
     for (const workflow of workflowEntries) {
         const pinResult = validateWorkflowPins(workflow.text, policy, `.github/workflows/${workflow.name}`);
-        errors.push(...pinResult.errors, ...validateWorkflowSecurity(workflow.text, `.github/workflows/${workflow.name}`));
+        const serviceImages = validateWorkflowServiceImages(
+            workflow.text,
+            `.github/workflows/${workflow.name}`,
+            imagePins.images,
+        );
+        errors.push(
+            ...pinResult.errors,
+            ...validateWorkflowSecurity(workflow.text, `.github/workflows/${workflow.name}`),
+            ...serviceImages.errors,
+        );
+        for (const image of serviceImages.images) {
+            workflowImages.add(image);
+        }
         for (const actionName of pinResult.observedActions) {
             observedActions.add(actionName);
         }
@@ -299,6 +339,7 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
             pinnedActions: [...observedActions].sort(compareStrings),
             dependabotEcosystems: ['composer', 'docker', 'github-actions', 'npm'],
             pinnedImages: imagePins.images,
+            workflowServiceImages: [...workflowImages].sort(compareStrings),
         },
         errors: [...new Set(errors)].sort(compareStrings),
     };

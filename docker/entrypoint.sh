@@ -43,6 +43,17 @@ if keyring_missing "$AUDIT_LOG_HMAC_KEYS" "$AUDIT_LOG_HMAC_CURRENT_VERSION" \
     exit 1
 fi
 
+# Configuration preflight: boot the application once, so that every production
+# guard (DEBUG, CACHE, JWT secret, keyrings, database driver) stops the
+# container before it serves anything, whatever RUN_MIGRATIONS says.
+if ! preflight="$(as_www_data php /var/www/html/bin/console list 2>&1)"; then
+    echo "ERROR: the application refuses to start with this configuration:" >&2
+    echo "$preflight" >&2
+    exit 1
+fi
+# A tolerated exception (SQLite in production) is reported in the container log.
+printf '%s\n' "$preflight" | grep 'security.WARNING' >&2 || true
+
 # Execute migrations if RUN_MIGRATIONS=true
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Running database migrations..."
