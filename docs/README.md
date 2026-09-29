@@ -12,6 +12,7 @@ Le code reste la source de vérité. Les inventaires de routes, de modules et d'
 4. [Configuration et intégrations](developer/CONFIGURATION-AND-INTEGRATIONS.md) : variables d'environnement, clés API et fournisseurs externes.
 5. [Sécurité](developer/SECURITY.md) : modèle de menace, contrôles techniques, chiffrement, authentification, uploads et responsabilités d'exploitation.
 6. [Guide de développement](developer/DEVELOPMENT-GUIDE.md) : conventions, tests, qualité, CI, OpenAPI, extensions et méthode d'évolution.
+7. [Environnement d'exécution](infrastructure/README.md) : versions exactes des composants, extensions PHP, réglages, topologie et durcissement du conteneur.
 
 ## Références existantes conservées
 

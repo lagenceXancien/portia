@@ -20,7 +20,7 @@ services:
     ports:
       # Bound to the loopback interface by default: put a TLS reverse proxy in
       # front of it. Set APP_BIND_ADDRESS=0.0.0.0 in .env to expose it directly.
-      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8000}:80"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8000}:8080"
     env_file:
       - .env
     environment:

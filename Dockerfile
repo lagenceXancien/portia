@@ -20,13 +20,12 @@ RUN npm run build
 # ==============================================================================
 FROM php:8.2-fpm-bookworm@sha256:deaf4ad0247d3b1581432245a04b8cc601ff546e2676fac8ab8911cc11e0837d
 
-# Install system dependencies & Nginx & Supervisor
+# Runtime system packages only: no git, no build headers (US-051). unzip is
+# kept for Composer archive extraction; curl serves the HEALTHCHECK.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nginx \
     supervisor \
-    git \
     unzip \
-    libpq-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -46,6 +45,18 @@ RUN install-php-extensions \
     mbstring \
     exif
 
+# The base image keeps its compilation toolchain (PHPIZE_DEPS and what they
+# pull: gcc, g++, binutils, C headers, perl...) to build extensions. They are
+# built above, so the toolchain leaves the production filesystem (US-051).
+# Only installed packages are selected; gcc-*-base stays (runtime dependency
+# of libgcc).
+RUN toolchain="$(dpkg-query -W -f='${db:Status-Abbrev}${Package}\n' \
+        'binutils*' 'cpp*' 'gcc-[0-9]*' 'g++-[0-9]*' 'lib*-dev' libc-dev-bin linux-libc-dev \
+        m4 patch pkgconf pkgconf-bin libpkgconf3 perl 'perl-modules-*' 'libperl5*' libdpkg-perl \
+        2>/dev/null | sed -n 's/^ii //p' | grep -v -- '-base$' | sort -u)" \
+    && apt-get purge -y $PHPIZE_DEPS $toolchain \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install Composer
 COPY --from=composer:2.10.3@sha256:9715c7f69044da2a212a5fbde29ee7da24e364d426560ae6367b060236f847d7 /usr/bin/composer /usr/bin/composer
 
@@ -61,6 +72,7 @@ COPY --from=frontend-builder /app/public /var/www/html/public
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Copy configurations
+COPY docker/nginx-main.conf /etc/nginx/nginx.conf
 COPY docker/nginx.conf /etc/nginx/sites-available/default
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
@@ -70,18 +82,25 @@ COPY docker/cron-runner.sh /usr/local/bin/cron-runner.sh
 # Set executable permissions
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/cron-runner.sh
 
-# Ensure storage directories exist with correct permissions
-RUN mkdir -p var/cache var/log var/private/uploads var/private/embeddings public/uploads \
-    && chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads
+# php-fpm's master runs as www-data (US-051): the pool's user/group switch only
+# applies to a root master and would otherwise log a warning at every start.
+RUN sed -i -E 's/^(user|group) = www-data$/;\1 = www-data/' /usr/local/etc/php-fpm.d/www.conf
 
-# Expose HTTP port
-EXPOSE 80
+# Ensure storage directories exist with correct permissions, and give the
+# unprivileged web user its Nginx working directories.
+RUN mkdir -p var/cache var/log var/private/uploads var/private/embeddings public/uploads \
+    /var/lib/nginx /var/log/nginx \
+    && chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads \
+    /var/lib/nginx /var/log/nginx
+
+# Expose the unprivileged HTTP port (nginx runs as www-data)
+EXPOSE 8080
 
 # Configure health check for Coolify
 # Liveness probe (US-061): the process answers. Load balancers must use
 # /health/ready instead, which also checks the database, storage and secrets.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsS http://localhost/health/live || exit 1
+    CMD curl -fsS http://localhost:8080/health/live || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

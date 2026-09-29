@@ -116,6 +116,11 @@ recuperer le digest multi-architecture du nouveau tag :
 `docker buildx imagetools inspect mysql:8.0.47` puis reporter
 `mysql:8.0.47@sha256:...` dans le fichier concerne.
 
+Dans le conteneur applicatif, aucun processus ne tourne en root : `supervisord`,
+`nginx`, `php-fpm` et le cron s'executent sous `www-data`, et Nginx ecoute sur
+le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
+`git` ni compilateur. Details : [docs/infrastructure/README.md](docs/infrastructure/README.md).
+
 ## Commandes utiles
 
 - `composer analyse`
@@ -138,6 +143,7 @@ recuperer le digest multi-architecture du nouveau tag :
 - Point d'entree de la documentation technique: [docs/README.md](docs/README.md)
 - Architecture applicative: [docs/developer/ARCHITECTURE.md](docs/developer/ARCHITECTURE.md)
 - Installation et exploitation: [docs/developer/INSTALLATION.md](docs/developer/INSTALLATION.md)
+- Environnement d'execution (versions, conteneur): [docs/infrastructure/README.md](docs/infrastructure/README.md)
 - Workflow Git: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
 
 ## Production

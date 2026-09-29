@@ -27,7 +27,7 @@
     }
   },
   "runtimes": {
-    "composer": "2.10.2",
+    "composer": "2.10.3",
     "node": "24.18.0"
   },
   "verifiedArchives": {

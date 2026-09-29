@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Run a command as the unprivileged web user (setpriv replaces the process,
+# so the last call keeps supervisord as PID 1 with no extra root process).
+as_www_data() {
+    setpriv --reuid=www-data --regid=www-data --init-groups -- "$@"
+}
+
 # Ensure required directories exist
 mkdir -p /var/www/html/var/cache \
          /var/www/html/var/log \
@@ -40,10 +46,20 @@ fi
 # Execute migrations if RUN_MIGRATIONS=true
 if [ "$RUN_MIGRATIONS" = "true" ]; then
     echo "Running database migrations..."
-    php /var/www/html/bin/console migrations:migrate --no-interaction
+    as_www_data php /var/www/html/bin/console migrations:migrate --no-interaction
     echo "Ensuring default admin account exists..."
-    php /var/www/html/scripts/create_admin.php
+    as_www_data php /var/www/html/scripts/create_admin.php
 fi
 
-# Execute main command (Supervisor)
-exec "$@"
+# The container's stdout/stderr pipes are created by the runtime for root.
+# Hand them to the web user so that supervisord, nginx, php-fpm and the cron
+# runner can reopen /dev/stdout, /dev/stderr and /proc/self/fd/* (runc does
+# the same for images that declare a non-root USER). /proc/$$ is this shell:
+# its streams are the container's, whatever the redirections of this line.
+chown www-data:www-data /proc/$$/fd/1 /proc/$$/fd/2 \
+    || echo "WARNING: standard streams could not be handed to www-data; process logs may fail." >&2
+
+# Replace this shell by the main command running as the unprivileged web user:
+# supervisord (PID 1), nginx (port 8080), php-fpm (port 9000) and the cron
+# runner all run as www-data.
+exec setpriv --reuid=www-data --regid=www-data --init-groups -- "$@"

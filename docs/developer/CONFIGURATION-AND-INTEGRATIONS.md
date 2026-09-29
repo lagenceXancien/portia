@@ -21,7 +21,7 @@ Une clé `X-Api-Key` créée par un utilisateur authentifie un client auprès d'
 
 ## 2. Variables d'environnement
 
-`.env.example` est la liste de référence. `.env` est local et ne doit jamais être commité.
+`.env.example` est la liste de référence : chaque variable y est décrite et marquée `[REQUIRED]` ou `[optional]`. Un test de contrat (`tests/Unit/Shared/EnvironmentVariableContractTest.php`) fait échouer la CI si le code lit une variable qui n'y figure pas. `.env` est local et ne doit jamais être commité.
 
 ### 2.1 Runtime
 
@@ -67,7 +67,6 @@ Une modification de `JWT_TOKEN` invalide les tokens existants. Planifier la rota
 | `HMR` | Active la résolution d'assets de développement. |
 | `ASSETS_SERVER` | Serveur Vite/HMR principal. |
 | `THEME_ASSETS_SERVER` | Assets d'un thème développé séparément. |
-| `CHATBOT_ASSETS_SERVER` | Assets du chatbot en développement. |
 | `GOOGLE_TTS_SAMPLE_BASE_URL` | Base optionnelle des échantillons de voix Google. |
 
 Ne pas activer un serveur d'assets distant en production sans CSP, intégrité, disponibilité et contrôle de domaine adaptés.
