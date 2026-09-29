@@ -278,17 +278,31 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    location ~ \.php$ {
-        try_files $uri =404;
+    # Seul le contrôleur frontal est exécuté.
+    location = /index.php {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTP_AUTHORIZATION $http_authorization;
         fastcgi_pass unix:/run/php/php8.2-fpm.sock;
     }
 
+    location ~ \.php$ { return 404; }
+
+    # Les téléversements sont des données : ni code, ni contenu actif.
+    location ^~ /uploads/ {
+        location ~* \.(php[0-9]*|phps|phtml|phar|cgi|pl|py|sh|shtml|html?|xhtml|svgz?|xml|js|mjs|cjs)$ {
+            return 403;
+        }
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cross-Origin-Resource-Policy "same-site" always;
+        try_files $uri /index.php?$query_string;
+    }
+
     location ~ /\. { deny all; }
 }
 ```
+
+La règle `location ~ \.php$` habituelle exécute tout fichier PHP présent sous la racine web, y compris dans `public/uploads`. Ne pas l'utiliser. La configuration de référence est `docker/nginx.conf` ; sous Apache, `public/uploads/.htaccess` joue le même rôle.
 
 Ne jamais exposer la racine du dépôt : elle contient `.env`, dépendances, migrations, sources et données privées.
 
