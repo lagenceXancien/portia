@@ -37,6 +37,8 @@ Deux fichiers Compose :
 | `docker-compose.override.yml` | Complement de developpement et de recette, charge automatiquement : ajoute phpMyAdmin (version epinglee) sur `127.0.0.1:8080` uniquement. | `docker compose up -d --build` |
 
 En production, toujours passer `-f docker-compose.yml` pour ignorer l'override.
+La procedure de production complete (identite de version `BUILD_SHA`, mise a
+jour, retour arriere) est dans [docs/infrastructure/DEPLOYMENT.md](docs/infrastructure/DEPLOYMENT.md).
 
 ### Prerequis
 
@@ -144,6 +146,8 @@ le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
 - Architecture applicative: [docs/developer/ARCHITECTURE.md](docs/developer/ARCHITECTURE.md)
 - Installation et exploitation: [docs/developer/INSTALLATION.md](docs/developer/INSTALLATION.md)
 - Environnement d'execution (versions, conteneur): [docs/infrastructure/README.md](docs/infrastructure/README.md)
+- Deploiement, mise a jour et retour arriere: [docs/infrastructure/DEPLOYMENT.md](docs/infrastructure/DEPLOYMENT.md)
+- Base de donnees: [docs/infrastructure/DATABASE.md](docs/infrastructure/DATABASE.md)
 - Workflow Git: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
 
 ## Production

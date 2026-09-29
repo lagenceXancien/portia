@@ -93,6 +93,16 @@ RUN mkdir -p var/cache var/log var/private/uploads var/private/embeddings public
     && chown -R www-data:www-data /var/www/html/var /var/www/html/public/uploads \
     /var/lib/nginx /var/log/nginx
 
+# Identity of the release (US-053): the commit this image was built from.
+# Passed at build time, for example:
+#   docker compose build --build-arg BUILD_SHA="$(git rev-parse HEAD)"
+# The application reports it to administrators (/health/version) and stamps
+# it on every security audit event. Declared late: changing it never
+# invalidates the dependency layers above.
+ARG BUILD_SHA=unknown
+ENV BUILD_SHA=${BUILD_SHA}
+LABEL org.opencontainers.image.revision="${BUILD_SHA}"
+
 # Expose the unprivileged HTTP port (nginx runs as www-data)
 EXPOSE 8080
 

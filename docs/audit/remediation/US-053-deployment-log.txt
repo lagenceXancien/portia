@@ -1,0 +1,154 @@
+Dossier de preuve US-053 : journal du rejeu de la procédure de déploiement
+Procédure suivie : docs/infrastructure/DEPLOYMENT.md
+Arbre déployé : commit 9ec2277e48a7e07cdee3d2ce78806323fe1b55ef plus les fichiers de la story US-053
+Machine : Linux, Docker Desktop 29.7.2. Couches Docker déjà en cache : la construction à froid prend 3 à 5 minutes.
+Aucun secret dans ce fichier : les valeurs générées et le mot de passe administrateur ne sont pas journalisés.
+
+==============================================================================
+A. Déploiement avec Docker (chemin de référence)
+==============================================================================
+
+# Rejeu de la procédure de déploiement, 2026-09-29T11:52:28Z
+# Répertoire neuf, aucun volume existant, docker-compose.yml seul (configuration de production)
+# Docker version 29.7.2, build a7dcaa6 ; Docker Compose version v5.3.1
+
+$ cp .env.example .env
+$ docker run --rm -v "${PWD}:/app" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env
+  (image php:8.2-cli téléchargée, sortie de téléchargement retirée de cet extrait)
+  (7 valeurs générées et ajoutées à .env, non affichées)
+$ (édition de .env : ENVIRONMENT=prod, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_FIRST_NAME, ADMIN_LAST_NAME)
+
+$ BUILD_SHA=9ec2277e48a7e07cdee3d2ce78806323fe1b55ef docker compose -f docker-compose.yml build
+  code de sortie 0 ; construction en 32 s
+  ✓ built in 5.68s
+  #24 [frontend-builder 6/7] RUN npm ci
+  #25 [frontend-builder 7/7] RUN npm run build
+  #27 [stage-1 10/19] RUN composer install --no-dev --optimize-autoloader --no-interaction
+  #37 naming to docker.io/library/portia-replay-us053-app:latest done
+  Generating optimized autoload files
+
+$ docker compose -f docker-compose.yml up -d
+   Network portia-replay-us053_default Creating 
+   Network portia-replay-us053_default Created 
+   Volume portia-replay-us053_avatawork_var Creating 
+   Volume portia-replay-us053_avatawork_var Created 
+   Volume portia-replay-us053_avatawork_uploads Creating 
+   Volume portia-replay-us053_avatawork_uploads Created 
+   Volume portia-replay-us053_mysql_data Creating 
+   Volume portia-replay-us053_mysql_data Created 
+   Container avatawork_db Creating 
+   Container avatawork_db Created 
+   Container avatawork_app Creating 
+   Container avatawork_app Created 
+   Container avatawork_db Starting 
+   Container avatawork_db Started 
+   Container avatawork_db Waiting 
+   Container avatawork_db Healthy 
+   Container avatawork_app Starting 
+   Container avatawork_app Started 
+  application saine 74 s après la commande
+
+$ docker compose -f docker-compose.yml ps
+avatawork_app  Up About a minute (healthy)  127.0.0.1:8000->8080/tcp
+avatawork_db  Up About a minute (healthy)  3306/tcp, 33060/tcp
+
+# Durée totale depuis le répertoire neuf : 138 s
+
+# Vérification
+$ curl -s http://127.0.0.1:8000/health/live
+  HTTP 200 {"status":"alive"}
+$ curl -s http://127.0.0.1:8000/health/ready
+  HTTP 200 {"status":"ready","checks":{"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+$ curl -s http://127.0.0.1:8000/health
+  HTTP 200 {"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+$ curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/
+  HTTP 200
+$ (connexion de l'administrateur créé au démarrage, POST /api/auth/basic)
+  HTTP 200 {"authenticated":true,"is_admin":true}
+$ curl -s http://127.0.0.1:8000/health/version   (sans session, puis avec la session administrateur)
+  HTTP 404 {"message":"Not found."}
+  HTTP 200 {"product":"Avatawork","version":"4.1.1","sha":"9ec2277e48a7e07cdee3d2ce78806323fe1b55ef"}
+$ docker inspect avatawork_app (identité de l'image)
+  revision=9ec2277e48a7e07cdee3d2ce78806323fe1b55ef
+
+$ docker compose -f docker-compose.yml logs app
+  Running database migrations...
+  (17 avertissements « migration sans instruction SQL » retirés de cet extrait)
+  [notice] Migrating up to Migrations\MySql\Version44400
+  [notice] finished in 28419.9ms, used 100M memory, 91 migrations executed, 467 sql queries
+  
+   [OK] Successfully migrated to version: Migrations\MySql\Version44400           
+  
+  
+  Ensuring default admin account exists...
+  Administrator admin@example.test created.
+  2026-09-29 11:54:11,908 INFO Set uid to user 33 succeeded
+  2026-09-29 11:54:11,910 INFO supervisord started with pid 1
+  2026-09-29 11:54:12,912 INFO spawned: 'php-fpm' with pid 63
+  2026-09-29 11:54:12,916 INFO spawned: 'nginx' with pid 64
+  2026-09-29 11:54:12,918 INFO spawned: 'cron' with pid 65
+  Starting Avatawork Cron Runner loop...
+  [29-Sep-2026 11:54:12] NOTICE: fpm is running, pid 63
+  [29-Sep-2026 11:54:12] NOTICE: ready to handle connections
+  2026-09-29 11:54:13,956 INFO success: php-fpm entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+  2026-09-29 11:54:13,956 INFO success: nginx entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+  2026-09-29 11:54:13,956 INFO success: cron entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+
+# Mise à jour vers une nouvelle version (données conservées)
+$ BUILD_SHA=a822126168d8e63a769688184e56aedb12413234 docker compose -f docker-compose.yml up -d --build
+  code de sortie 0 ; 1 conteneur applicatif recréé ; base de données non touchée
+  santé: healthy ; /health/ready HTTP 200 ; connexion administrateur HTTP 200
+  version: {"product":"Avatawork","version":"4.1.1","sha":"a822126168d8e63a769688184e56aedb12413234"}
+   [OK] Already at the latest version ("Migrations\MySql\Version44400") ;Account admin@example.test already exists: left unchanged.;
+  durée: 16 s
+
+# Retour à la version précédente
+$ BUILD_SHA=9ec2277e48a7e07cdee3d2ce78806323fe1b55ef docker compose -f docker-compose.yml up -d --build
+  code de sortie 0
+  santé: healthy ; /health/ready HTTP 200 ; connexion administrateur HTTP 200
+  version: {"product":"Avatawork","version":"4.1.1","sha":"9ec2277e48a7e07cdee3d2ce78806323fe1b55ef"}
+   [OK] Already at the latest version ("Migrations\MySql\Version44400") ;Account admin@example.test already exists: left unchanged.;
+  durée: 13 s
+
+# Refus attendus
+$ DB_PASSWORD= docker compose -f docker-compose.yml config
+  error while interpolating services.app.environment.DB_PASSWORD: required variable DB_PASSWORD is missing a value: DB_PASSWORD must be set in .env
+$ docker run --rm --env-file <configuration> -e AUDIT_LOG_HMAC_KEYS='{}' <image>   (trousseau d'audit vide)
+  ERROR: AUDIT_LOG_HMAC_KEYS and BYOK_KEK_KEYRING must be configured (with their *_CURRENT_VERSION >= 1). ; code de sortie 1
+
+==============================================================================
+B. Déploiement sans Docker (mêmes étapes, exécutées une à une)
+==============================================================================
+
+# Rejeu du déploiement sans Docker, 2026-09-29T11:56:45Z
+# Répertoire neuf. PHP 8.2.34, Composer 2.10.3, Node 24.18.0, MySQL 8.0.46.
+
+$ composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+  code de sortie 0 ; 132 paquets installés ; 18 s
+$ npm ci
+  code de sortie 0 ; added 203 packages, and audited 204 packages in 5s ; 12 s
+$ npm run build
+  code de sortie 0 ; ✓ built in 6.24s ; manifest: public/.vite/manifest.json
+
+$ cp .env.example .env ; php scripts/generate-env-secrets.php >> .env
+$ (édition de .env : ENVIRONMENT=prod, DEBUG=false, CACHE=true, DB_DRIVER=mysql, DB_HOST, DB_PORT, DB_NAME, DB_USER, BUILD_SHA, ADMIN_*)
+$ mysql (compte root) : base vide, compte applicatif, réglage des déclencheurs  [docs/infrastructure/DATABASE.md §3]
+  code de sortie 0
+$ php bin/console migrations:migrate --no-interaction
+  [notice] finished in 31458.7ms, used 112M memory, 91 migrations executed, 467 sql queries
+  [OK] Successfully migrated to version: Migrations\MySql\Version44400           
+$ php scripts/create_admin.php
+  Administrator admin@example.test created.
+$ (démarrage du serveur d'application ; ici le serveur intégré de PHP, pour l'essai seulement)
+$ curl -s http://127.0.0.1:8011/health/live
+  HTTP 200 {"status":"alive"}
+$ curl -s http://127.0.0.1:8011/health/ready
+  HTTP 200 {"status":"ready","checks":{"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+$ curl -s http://127.0.0.1:8011/health
+  HTTP 200 {"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+$ (connexion de l'administrateur)
+  HTTP 200 {"authenticated":true,"is_admin":true}
+$ curl -s http://127.0.0.1:8011/health/version   (session administrateur)
+  {"product":"Avatawork","version":"4.1.1","sha":"9ec2277e48a7e07cdee3d2ce78806323fe1b55ef"}
+$ curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8011/
+  HTTP 200

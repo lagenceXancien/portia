@@ -15,6 +15,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # Commit being deployed: BUILD_SHA="$(git rev-parse HEAD)" docker compose ... up -d --build
+        BUILD_SHA: "${BUILD_SHA:-unknown}"
     container_name: avatawork_app
     restart: unless-stopped
     ports:

@@ -125,5 +125,6 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 - Base de données : connexion, compte, tests MySQL et migration de données
   sont décrits dans [DATABASE.md](DATABASE.md). La revue du schéma et ses
   recommandations sont dans la note US-059 du dossier de preuve.
-- Le SHA de build (`BUILD_SHA`) n'est pas renseigné par la procédure Docker
-  actuelle : à ajouter à la procédure de déploiement (US-053).
+- Déploiement, mise à jour et retour arrière : voir
+  [DEPLOYMENT.md](DEPLOYMENT.md). Le commit déployé est inscrit dans l'image
+  par l'argument de construction `BUILD_SHA`.

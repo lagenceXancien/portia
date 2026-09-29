@@ -358,6 +358,8 @@ npm run test:e2e
 
 ## 11. Déploiement recommandé
 
+La procédure pas à pas, rejouée et journalisée, est dans [docs/infrastructure/DEPLOYMENT.md](../infrastructure/DEPLOYMENT.md). Les principes ci-dessous restent la référence.
+
 1. Déployer un commit identifié, jamais un répertoire de production modifié à la main.
 2. Sauvegarder base, stockage privé et clés nécessaires à la restauration.
 3. Installer les dépendances avec les lockfiles.

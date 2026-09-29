@@ -460,7 +460,7 @@ jobs:
           exit-code: "1"
 
       - name: Build the production Docker image
-        run: docker build --tag "$IMAGE_REF" .
+        run: docker build --build-arg BUILD_SHA="$GITHUB_SHA" --tag "$IMAGE_REF" .
 
       - name: Scan the Docker image - evidence report
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
