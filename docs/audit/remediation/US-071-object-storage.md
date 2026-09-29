@@ -70,7 +70,7 @@ des sources sur demande, journal, sens inverse pour le retour arrière.
 
 | Suite | Tests | Où |
 | --- | --- | --- |
-| Stockage objet, sur serveur S3 réel | 38 | `tests/Integration/S3`, job CI `object-storage-integration` |
+| Stockage objet, sur serveur S3 réel | 39 | `tests/Integration/S3`, job CI `object-storage-integration` |
 | Requêtes de contrôle d'accès sur MySQL | 2 | `tests/Integration/MySql`, job CI `mysql-integration` |
 | Unitaires : configuration, signature, choix du stockage, route, réécriture d'URL, effacement | 38 | `tests/Unit`, job CI principal |
 
@@ -149,7 +149,7 @@ limites connues.
 | --- | --- |
 | PHPUnit, suite unitaire (PHP 8.2) | 1498 tests, OK |
 | PHPUnit, suite MySQL | 34 tests, OK |
-| PHPUnit, suite stockage objet | 38 tests, OK |
+| PHPUnit, suite stockage objet | 39 tests, OK |
 | Tests JavaScript | 85 tests, OK |
 | Gate de dette statique | aucune nouvelle dette |
 | Semgrep, règles bloquantes | 0 résultat |

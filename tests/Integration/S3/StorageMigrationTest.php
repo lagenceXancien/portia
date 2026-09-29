@@ -22,6 +22,10 @@ final class StorageMigrationTest extends ObjectStorageTestCase
 {
     private const URL = 'https://app.example.test/uploads/';
 
+    /** A one pixel PNG image. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGA'
+        . 'hKmMIQAAAABJRU5ErkJggg==';
+
     private string $root;
 
     protected function setUp(): void
@@ -55,8 +59,9 @@ final class StorageMigrationTest extends ObjectStorageTestCase
 
     public function testFileIsCopiedProvenAndItsRecordFollows(): void
     {
-        $contents = random_bytes(300 * 1024);
-        $key = $this->localUpload('video.mp4', $contents);
+        // A real image: its type is recognised from its content everywhere.
+        $contents = (string) base64_decode(self::PNG, true);
+        $key = $this->localUpload('image.png', $contents);
         $this->fileRecord($key);
 
         $journal = $this->migrate();
@@ -72,7 +77,22 @@ final class StorageMigrationTest extends ObjectStorageTestCase
         self::assertSame(strlen($contents), $line['size']);
         self::assertSame(1, $line['records']);
         self::assertFalse($line['source_deleted']);
-        self::assertSame('video/mp4', $line['mime_type']);
+        self::assertSame('image/png', $line['mime_type']);
+    }
+
+    public function testLargeBinaryFileKeepsItsContent(): void
+    {
+        // Fixed content: the same bytes on every run and on every machine.
+        $contents = str_repeat(hash('sha256', 'avatawork-storage-migration', true), 10_000);
+        $key = $this->localUpload('archive.bin', $contents);
+
+        $journal = $this->migrate();
+
+        $line = $this->journalLines($journal)[0];
+        self::assertSame(FileCopier::COPIED, $line['status']);
+        self::assertSame(320_000, $line['size']);
+        self::assertSame(hash('sha256', $contents), $line['sha256']);
+        self::assertSame(hash('sha256', $contents), hash('sha256', $this->cdn()->read($key)));
     }
 
     public function testMigrationCanBeReplayed(): void

@@ -40,7 +40,8 @@ final class PrivateBucketTest extends ObjectStorageTestCase
 
     public function testIntegrityIsTheSameInTheStorage(): void
     {
-        $key = $this->store('integrite.bin', random_bytes(64 * 1024));
+        // Fixed content: the same bytes on every run and on every machine.
+        $key = $this->store('integrite.bin', str_repeat(hash('sha256', 'avatawork-integrity', true), 2048));
         $original = $this->cdn()->read($key);
 
         $head = $this->client()->headObject([
@@ -48,7 +49,7 @@ final class PrivateBucketTest extends ObjectStorageTestCase
             'Key' => ObjectStorageConfiguration::PREFIX_UPLOADS . '/' . $key,
         ]);
 
-        self::assertSame(64 * 1024, (int) $head['ContentLength']);
+        self::assertSame(32 * 2048, (int) $head['ContentLength']);
         self::assertSame(md5($original), trim((string) $head['ETag'], '"'));
     }
 
