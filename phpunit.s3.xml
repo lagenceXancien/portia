@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Object storage integration suite (US-075). It needs an S3-compatible
+  server described by the STORAGE_DRIVER=s3 and S3_* environment variables;
+  the bucket is created when it does not exist. The database is SQLite in
+  memory, built from the entity mapping.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  bootstrap="tests/Integration/S3/bootstrap.php"
+  cacheResultFile="var/cache/phpunit/phpunit.s3.result.cache"
+  colors="true"
+  xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd">
+
+  <php>
+    <env name="ENVIRONMENT" value="test" force="true"/>
+    <env name="DEBUG" value="true" force="true" verbatim="true"/>
+    <env name="CACHE" value="false" force="true" verbatim="true"/>
+    <env name="DB_DRIVER" value="sqlite" force="true"/>
+    <env name="SQLITE_PATH" value=":memory:" force="true"/>
+    <env name="STORAGE_DRIVER" value="s3" force="true"/>
+    <env name="JWT_TOKEN" value="test-only-jwt-token-0123456789-0123456789" force="true"/>
+    <env name="BYOK_KEK_KEYRING" value="{&quot;1&quot;:&quot;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=&quot;}" force="true"/>
+    <env name="BYOK_KEK_CURRENT_VERSION" value="1" force="true"/>
+  </php>
+
+  <testsuites>
+    <testsuite name="Object storage integration">
+      <directory>./tests/Integration/S3</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

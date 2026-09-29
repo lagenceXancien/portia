@@ -122,7 +122,7 @@ class ImageService implements ImageServiceInterface
                     'visibility' => Visibility::PUBLIC,
                 ]);
 
-                $url = $this->cdn->getUrl($key);
+                $url = $this->cdn->getTemporaryUrl($key, 3600);
                 $body['modify_image_ref'] = [
                     'url' => $url,
                     'weight' => 1,

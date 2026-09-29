@@ -12,6 +12,7 @@ use Shared\Infrastructure\Config\ProviderWebhookConfigurationGuard;
 use Shared\Infrastructure\Config\ProviderRemoteAssetConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionDatabaseGuard;
+use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 
 $rootDir = dirname(__DIR__);
@@ -142,6 +143,35 @@ $config->set('security', [
         : 'disabled',
     'option_secret_legacy_read_enabled' => $optionSecretLegacyReadEnabled,
 ]);
+
+// Where user files are stored: local disk, or a private S3-compatible bucket
+// (US-071). An unusable configuration stops the startup.
+$storage = [
+    'driver' => strtolower(trim((string) env('STORAGE_DRIVER', 'local'))),
+    // Adapter every new file must go to; null leaves the choice to the
+    // administration setting (local disk or an adapter brought by a plugin).
+    'cdn_adapter' => strtolower(trim((string) env('STORAGE_DRIVER', 'local'))) === 's3' ? 's3' : null,
+    's3' => [
+        'bucket' => (string) env('S3_BUCKET', ''),
+        'region' => (string) env('S3_REGION', ''),
+        'endpoint' => (string) env('S3_ENDPOINT', ''),
+        'public_endpoint' => (string) env('S3_PUBLIC_ENDPOINT', ''),
+        'access_key_id' => (string) env('S3_ACCESS_KEY_ID', ''),
+        'secret_access_key' => (string) env('S3_SECRET_ACCESS_KEY', ''),
+        'path_style' => EnvironmentBoolean::read('S3_USE_PATH_STYLE_ENDPOINT'),
+        'server_side_encryption' => (string) env('S3_SERVER_SIDE_ENCRYPTION', ''),
+        'signed_url_ttl' => (int) env('S3_SIGNED_URL_TTL', 300),
+        'insecure_endpoint_allowed' => EnvironmentBoolean::read('S3_INSECURE_ENDPOINT_ALLOWED'),
+    ],
+    // Purpose-specific key: a signed file URL cannot be replayed elsewhere.
+    'url_signing_key' => hash_hmac(
+        'sha256',
+        'avatawork-stored-file-url-v1',
+        (string) env('JWT_TOKEN', 'development-stored-file-url-key')
+    ),
+];
+(new ObjectStorageConfiguration($storage))->assertUsable($environment);
+$config->set('storage', $storage);
 
 $lc = json_decode(file_get_contents($rootDir . '/locale/locale.json'), true);
 $config->set('locale', $lc);

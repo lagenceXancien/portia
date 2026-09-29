@@ -163,4 +163,24 @@ describe('container image supply-chain policy', () => {
         expect(validateWorkflowServiceImages(workflow(`redis:7.4.1@${digest}`), 'ci.yml', production).errors)
             .toEqual([]);
     });
+
+    it('checks the images that workflows start with docker run', () => {
+        const production = [`chrislusf/seaweedfs:4.48@${digest}`];
+        const workflow = image => [
+            'jobs:',
+            '  object-storage-integration:',
+            '    env:',
+            `      STORAGE_IMAGE: ${image}`,
+            '      IMAGE_REF: avatawork-ci:latest',
+        ].join('\n');
+
+        const same = validateWorkflowServiceImages(workflow(`chrislusf/seaweedfs:4.48@${digest}`), 'ci.yml', production);
+        expect(same.errors).toEqual([]);
+        expect(same.images).toEqual([`chrislusf/seaweedfs:4.48@${digest}`]);
+
+        expect(validateWorkflowServiceImages(workflow(`chrislusf/seaweedfs:4.49@${digest}`), 'ci.yml', production).errors[0])
+            .toContain('differs from');
+        expect(validateWorkflowServiceImages(workflow('chrislusf/seaweedfs:latest'), 'ci.yml', production).errors[0])
+            .toContain('not pinned');
+    });
 });

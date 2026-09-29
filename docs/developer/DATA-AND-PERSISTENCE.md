@@ -187,7 +187,7 @@ Les secrets nécessaires avant l'accès à la base — JWT, trousseaux de chiffr
 | `var/log/` | Journaux applicatifs. |
 | `var/reports/` | Rapports locaux, couverture et SBOM générés. |
 
-Le stockage local utilise Flysystem. Des plugins peuvent fournir un CDN ou un moteur vectoriel. La base conserve les métadonnées et références ; le backend de stockage conserve les octets.
+Le stockage utilise Flysystem. Par défaut il est local ; avec `STORAGE_DRIVER=s3`, les trois espaces de fichiers (`public/uploads`, `var/private/uploads`, `var/private/embeddings`) deviennent trois préfixes d'un bucket privé, voir [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md). Des plugins peuvent fournir un CDN ou un moteur vectoriel. La base conserve les métadonnées et références ; le backend de stockage conserve les octets.
 
 Les répertoires privés sont créés avec des permissions restrictives, typiquement `0700`, et les fichiers `0600` lorsque le système le permet. Les migrations de fichiers évitent de suivre les liens symboliques.
 

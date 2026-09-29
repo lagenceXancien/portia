@@ -19,6 +19,7 @@ Docker, le [README](../../README.md).
 | MySQL | 8.0.46 (`mysql:8.0.46`) | 8.0.46, même image (job `mysql-integration`) ; tests unitaires sur SQLite en mémoire | MySQL 8.0 en production ; SQLite pour dev, tests et installation fraîche |
 | Supervisor | 4.2.5 (Debian) | — | tout superviseur de processus |
 | phpMyAdmin (recette uniquement) | 5.2.3 | — | — |
+| Stockage S3 (recette et CI uniquement) | SeaweedFS 4.48, profil Compose `s3` | 4.48, même image | tout fournisseur compatible S3 en production |
 | Trivy (scan CVE) | 0.74.0 | 0.74.0 | — |
 | Semgrep (SAST) | 1.172.0 | 1.172.0 | — |
 | Gitleaks (secrets) | 8.30.1 | 8.30.1 | — |
@@ -97,6 +98,9 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
   données), migrations bloquantes, administrateur initial, puis supervisor.
 - **Arrêt** : `SIGTERM` est reçu par `supervisord` (PID 1), qui arrête
   proprement les trois programmes ; code de sortie 0.
+- **Web** : seul `/index.php` est exécuté par PHP ; tout autre fichier
+  `.php` répond 404. Sous `/uploads/`, le contenu actif (PHP, HTML, SVG,
+  JavaScript) répond 403.
 - **Sondes** : `HEALTHCHECK` sur `/health/live` ; load balancer sur
   `/health/ready` ; résumé `/health` (voir INSTALLATION.md §15). Les sondes
   doivent utiliser la méthode `GET`.
@@ -122,6 +126,9 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 
 - La production cible (hébergeur, reverse proxy, IaC) n'est pas encore
   arrêtée : US-054 et US-055.
+- Stockage des fichiers : disque local ou bucket S3 privé, voir
+  [STORAGE.md](STORAGE.md). Le fournisseur de production reste à choisir
+  (US-070) et la politique de rétention à décider (US-073).
 - Base de données : connexion, compte, tests MySQL et migration de données
   sont décrits dans [DATABASE.md](DATABASE.md). La revue du schéma et ses
   recommandations sont dans la note US-059 du dossier de preuve.

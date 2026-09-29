@@ -149,7 +149,7 @@ class VideoService implements VideoServiceInterface
 
                     $frame = [
                         'type' => 'image',
-                        'url' => $this->cdn->getUrl($key),
+                        'url' => $this->cdn->getTemporaryUrl($key, 3600),
                     ];
 
                     $body['keyframes']['frame' . $i] = $frame;

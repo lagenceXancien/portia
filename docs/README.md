@@ -15,6 +15,7 @@ Le code reste la source de vérité. Les inventaires de routes, de modules et d'
 7. [Environnement d'exécution](infrastructure/README.md) : versions exactes des composants, extensions PHP, réglages, topologie et durcissement du conteneur.
 8. [Déploiement](infrastructure/DEPLOYMENT.md) : première installation, vérification, mise à jour, retour arrière, avec et sans Docker.
 9. [Base de données](infrastructure/DATABASE.md) : connexion, compte applicatif, tests sur MySQL, migration de données depuis SQLite.
+10. [Stockage objet](infrastructure/STORAGE.md) : stockage S3 des fichiers, contrôle d'accès, migration et retour arrière.
 
 ## Références existantes conservées
 

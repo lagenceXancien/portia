@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\AccessControls;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
+
+/**
+ * Decides who may read a stored file from its object key (US-072).
+ *
+ * A file has no owner of its own: it belongs to the library items, messages,
+ * sources, presets or import jobs that reference it. It is readable by a
+ * user who may read one of them. An object without any file record is a
+ * site asset (logo, cover image, avatar): it is public by nature.
+ */
+class StoredFileAccessControl
+{
+    /**
+     * User content stored without a file record: never public, reachable
+     * with a signed URL only.
+     */
+    private const PROTECTED_PREFIXES = ['provider-input/', '.storage-check/'];
+
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private LibraryItemAccessControl $items,
+        private SourceAccessControl $sources,
+        private PresetAccessControl $presets,
+    ) {
+    }
+
+    public function canRead(?UserEntity $user, string $objectKey): bool
+    {
+        $files = $this->fileIds($objectKey);
+        if ($files === []) {
+            return !$this->isProtected($objectKey);
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->getRole() === Role::ADMIN) {
+            return true;
+        }
+
+        return $this->readsLibraryItem($user, $files)
+            || $this->readsSource($user, $files)
+            || $this->readsPreset($user, $files)
+            || $this->ownsImport($user, $files);
+    }
+
+    private function isProtected(string $objectKey): bool
+    {
+        $key = ltrim($objectKey, '/');
+        foreach (self::PROTECTED_PREFIXES as $prefix) {
+            if (str_starts_with($key, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string> Binary identifiers of the files stored under this key. */
+    private function fileIds(string $objectKey): array
+    {
+        $key = ltrim($objectKey, '/');
+
+        return array_map($this->bytes(...), $this->connection()->fetchFirstColumn(
+            'SELECT id FROM file WHERE object_key IN (:keys)',
+            ['keys' => [$key, '/' . $key]],
+            ['keys' => ArrayParameterType::STRING],
+        ));
+    }
+
+    /** @param list<string> $files */
+    private function readsLibraryItem(UserEntity $user, array $files): bool
+    {
+        $items = array_merge(
+            $this->references(
+                'SELECT id FROM library_item WHERE output_file_id IN (:files)'
+                . ' OR input_file_id IN (:files) OR cover_image_file_id IN (:files)',
+                $files,
+            ),
+            $this->references(
+                'SELECT conversation_id FROM message WHERE speech_file_id IN (:files)',
+                $files,
+            ),
+            $this->references(
+                'SELECT m.conversation_id FROM message_file mf'
+                . ' INNER JOIN message m ON m.id = mf.message_id WHERE mf.file_id IN (:files)',
+                $files,
+            ),
+        );
+
+        return $this->grantsOne(
+            $items,
+            fn (string $id): bool => $this->items->isGranted(Permission::LIBRARY_ITEM_READ, $user, $id),
+        );
+    }
+
+    /** @param list<string> $files */
+    private function readsSource(UserEntity $user, array $files): bool
+    {
+        return $this->grantsOne(
+            $this->references('SELECT id FROM data_unit WHERE file_id IN (:files)', $files),
+            fn (string $id): bool => $this->sources->isGranted(Permission::READ, $user, $id),
+        );
+    }
+
+    /** @param list<string> $files */
+    private function readsPreset(UserEntity $user, array $files): bool
+    {
+        return $this->grantsOne(
+            $this->references('SELECT preset_id FROM preset_output_template WHERE file_id IN (:files)', $files),
+            fn (string $id): bool => $this->presets->isGranted(Permission::PRESET_READ, $user, $id),
+        );
+    }
+
+    /** @param list<string> $files */
+    private function ownsImport(UserEntity $user, array $files): bool
+    {
+        $owners = $this->references('SELECT user_id FROM import_job WHERE file_id IN (:files)', $files);
+
+        return in_array((string) $user->getId()->getValue(), $owners, true);
+    }
+
+    /**
+     * @param list<string> $identifiers
+     * @param callable(string): bool $grants
+     */
+    private function grantsOne(array $identifiers, callable $grants): bool
+    {
+        foreach (array_unique($identifiers) as $identifier) {
+            try {
+                if ($grants($identifier)) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // A reference that cannot be loaded grants nothing.
+                continue;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string> $files
+     * @return list<string> Identifiers in their text form.
+     */
+    private function references(string $sql, array $files): array
+    {
+        $rows = $this->connection()->fetchFirstColumn(
+            $sql,
+            ['files' => $files],
+            ['files' => ArrayParameterType::BINARY],
+        );
+
+        $identifiers = [];
+        foreach ($rows as $row) {
+            $bytes = $this->bytes($row);
+            if (strlen($bytes) === 16) {
+                $identifiers[] = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+            }
+        }
+
+        return $identifiers;
+    }
+
+    private function bytes(mixed $value): string
+    {
+        if (is_resource($value)) {
+            return (string) stream_get_contents($value);
+        }
+
+        return (string) $value;
+    }
+
+    private function connection(): Connection
+    {
+        return $this->entityManager->getConnection();
+    }
+}

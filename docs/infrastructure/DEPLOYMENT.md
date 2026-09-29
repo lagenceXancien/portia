@@ -198,6 +198,8 @@ Le message apparaît dans `docker compose logs app`.
 | `DEBUG must be disabled`, `CACHE must be enabled` | réglage interdit en production | corriger `.env` |
 | `JWT_TOKEN must contain at least 32 characters` | secret trop court | relancer le script de secrets |
 | `DB_DRIVER must be "mysql"` | SQLite en production | voir [DATABASE.md](DATABASE.md), paragraphe 1 |
+| `STORAGE_DRIVER=s3 requires …` | configuration S3 incomplète | voir [STORAGE.md](STORAGE.md), paragraphe 2 |
+| `S3_ENDPOINT must use https` | adresse du stockage en clair en production | utiliser une adresse `https` |
 | erreur 1419 ou 1142 pendant les migrations | réglage ou privilège MySQL manquant | voir [DATABASE.md](DATABASE.md), paragraphe 3 |
 | `avatawork_app` reste `unhealthy` | l'application ne répond pas sur `/health/live` | lire `docker compose logs app` |
 

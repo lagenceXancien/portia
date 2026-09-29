@@ -282,6 +282,11 @@ final class TestCdn extends Filesystem implements CdnInterface
         return 'https://public.example/' . ltrim($path, '/');
     }
 
+    public function getTemporaryUrl(string $path, ?int $ttl = null): ?string
+    {
+        return $this->getUrl($path);
+    }
+
     public function getAdapterLookupKey(): string
     {
         return 'local';

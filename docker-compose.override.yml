@@ -16,3 +16,36 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # S3-compatible storage for the acceptance of the object storage (US-071).
+  # Started only on request: docker compose --profile s3 up -d --build
+  # The application uses it when .env says STORAGE_DRIVER=s3, with
+  # S3_ENDPOINT=http://storage:8333 and S3_PUBLIC_ENDPOINT=http://127.0.0.1:8333
+  # (see docs/infrastructure/STORAGE.md). Production uses the provider chosen
+  # by the acquirer, never this container.
+  storage:
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    profiles: ["s3"]
+    container_name: avatawork_storage
+    restart: unless-stopped
+    # Refuses to start without credentials and without an encryption key:
+    # an open or unencrypted storage is never the default.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        test -n "$$AWS_ACCESS_KEY_ID" && test -n "$$AWS_SECRET_ACCESS_KEY" && test -n "$$WEED_S3_SSE_KEK"
+        || { echo "ERROR: S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and STORAGE_ENCRYPTION_KEY must be set in .env" >&2; exit 1; };
+        exec /entrypoint.sh server -s3 -dir=/data -ip.bind=0.0.0.0
+    environment:
+      AWS_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+      WEED_S3_SSE_KEK: "${STORAGE_ENCRYPTION_KEY:-}"
+    ports:
+      # Loopback only. Browsers follow the signed URLs to this port.
+      - "127.0.0.1:${STORAGE_PORT:-8333}:8333"
+    volumes:
+      - storage_data:/data
+
+volumes:
+  storage_data:

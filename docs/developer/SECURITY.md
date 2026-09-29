@@ -271,6 +271,10 @@ Contrôles à préserver :
 
 Les répertoires privés visent `0700` et les fichiers `0600` lorsque la plateforme le supporte.
 
+Le serveur web n'exécute que le contrôleur frontal et refuse le contenu actif sous `/uploads/` : ces règles sont dans `docker/nginx.conf` pour Nginx et dans `public/uploads/.htaccess` pour Apache. Le type d'un modèle de sortie téléversé est prouvé par son contenu (`OutputTemplateUploadPolicy`).
+
+Avec `STORAGE_DRIVER=s3`, les fichiers sont dans un bucket privé et chiffré. Une demande `/uploads/<clé>` passe par un contrôle d'accès, puis par une URL du stockage signée pour une courte durée. Voir [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md).
+
 ## 12. SSRF et ressources distantes
 
 `WebResearchUrlGuard` limite les URLs de recherche :

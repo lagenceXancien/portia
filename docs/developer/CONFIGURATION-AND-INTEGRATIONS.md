@@ -62,7 +62,20 @@ En production, l'application refuse de démarrer si `DB_DRIVER` n'est pas `mysql
 
 Une modification de `JWT_TOKEN` invalide les tokens existants. Planifier la rotation comme une coupure de sessions, sauf mécanisme de double validation ajouté ultérieurement.
 
-### 2.4 Reverse proxy et assets
+### 2.4 Stockage des fichiers
+
+| Variable | Rôle |
+| --- | --- |
+| `STORAGE_DRIVER` | `local` (défaut) ou `s3`. |
+| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Obligatoires avec `s3`. |
+| `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_USE_PATH_STYLE_ENDPOINT` | Fournisseur compatible S3 autre qu'Amazon. |
+| `S3_SERVER_SIDE_ENCRYPTION` | Chiffrement au repos demandé pour chaque objet. |
+| `S3_SIGNED_URL_TTL` | Durée de validité d'une URL signée, en secondes. |
+| `S3_INSECURE_ENDPOINT_ALLOWED` | Accepte `http` en production ; recette locale seulement. |
+
+Détail, contrôle d'accès et migration : [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md).
+
+### 2.5 Reverse proxy et assets
 
 | Variable | Rôle |
 | --- | --- |
@@ -74,7 +87,7 @@ Une modification de `JWT_TOKEN` invalide les tokens existants. Planifier la rota
 
 Ne pas activer un serveur d'assets distant en production sans CSP, intégrité, disponibilité et contrôle de domaine adaptés.
 
-### 2.5 Gardes de sécurité
+### 2.6 Gardes de sécurité
 
 Ces capacités sont désactivées par défaut :
 
@@ -89,7 +102,7 @@ Ces capacités sont désactivées par défaut :
 
 L'activation d'assets distants Luma exige un sweep récent et réussi. Activer un garde ne remplace pas la validation de signature, MIME, URL et autorisation propre à la fonctionnalité.
 
-### 2.6 Audit HMAC
+### 2.7 Audit HMAC
 
 | Variable | Rôle |
 | --- | --- |
@@ -105,7 +118,7 @@ AUDIT_LOG_HMAC_CURRENT_VERSION=1
 
 Conserver les versions retirées aussi longtemps qu'une entrée historique ou une sauvegarde peut en dépendre.
 
-### 2.7 Chiffrement BYOK et secrets
+### 2.8 Chiffrement BYOK et secrets
 
 | Variable | Rôle |
 | --- | --- |
@@ -120,7 +133,7 @@ Le provider livré, basé sur l'environnement, convient au local/staging. En pro
 
 Les trois flags `LEGACY_READ` doivent revenir à `false` immédiatement après migration et vérification de l'absence de plaintext.
 
-### 2.8 Effacement de données personnelles
+### 2.9 Effacement de données personnelles
 
 | Variable | Rôle |
 | --- | --- |

@@ -74,7 +74,8 @@
         "avatawork/default": "^2.0",
         "avatawork/loops": "^1.0",
         "avatawork/paystack": "^3.0",
-        "phpoffice/phpspreadsheet": "^5.6"
+        "phpoffice/phpspreadsheet": "^5.6",
+        "league/flysystem-aws-s3-v3": "^3.29"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6",
@@ -86,6 +87,7 @@
         "symfony/var-dumper": "^6.4"
     },
     "scripts": {
+        "pre-autoload-dump": "Aws\\Script\\Composer\\Composer::removeUnusedServices",
         "phpstan": "@php vendor/bin/phpstan analyse",
         "phpcs": "@php vendor/bin/phpcs",
         "phpcbf": "@php vendor/bin/phpcbf -v",
@@ -138,6 +140,9 @@
     "extra": {
         "paths": {
             "extensions": "extra/extensions/"
-        }
+        },
+        "aws/aws-sdk-php": [
+            "S3"
+        ]
     }
 }

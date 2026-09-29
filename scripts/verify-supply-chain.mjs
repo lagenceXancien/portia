@@ -160,7 +160,12 @@ export function validateImagePins(text, sourceName) {
  * @returns {{errors: string[], images: string[]}}
  */
 export function validateWorkflowServiceImages(workflowText, sourceName, referenceImages) {
-    const imageLines = [...workflowText.matchAll(/^\s*image:.*$/gm)].map(match => match[0]).join('\n');
+    // "image:" of a service container, and "<NAME>_IMAGE:" variables used by
+    // "docker run" steps.
+    const imageLines = [
+        ...[...workflowText.matchAll(/^\s*image:.*$/gm)].map(match => match[0]),
+        ...[...workflowText.matchAll(/^\s*[A-Z][A-Z0-9_]*_IMAGE:\s*(.*)$/gm)].map(match => `image: ${match[1]}`),
+    ].join('\n');
     const result = validateImagePins(imageLines, sourceName);
     const errors = [...result.errors];
     const imageName = reference => reference.slice(0, reference.indexOf(':'));

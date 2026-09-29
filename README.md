@@ -148,6 +148,7 @@ le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
 - Environnement d'execution (versions, conteneur): [docs/infrastructure/README.md](docs/infrastructure/README.md)
 - Deploiement, mise a jour et retour arriere: [docs/infrastructure/DEPLOYMENT.md](docs/infrastructure/DEPLOYMENT.md)
 - Base de donnees: [docs/infrastructure/DATABASE.md](docs/infrastructure/DATABASE.md)
+- Stockage objet des fichiers: [docs/infrastructure/STORAGE.md](docs/infrastructure/STORAGE.md)
 - Workflow Git: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
 
 ## Production

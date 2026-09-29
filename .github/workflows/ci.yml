@@ -245,6 +245,113 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  object-storage-integration:
+    name: Object storage integration tests (S3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production-0123456789
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+      STORAGE_DRIVER: s3
+      S3_BUCKET: avatawork-ci
+      S3_REGION: us-east-1
+      S3_ENDPOINT: http://127.0.0.1:8333
+      S3_ACCESS_KEY_ID: ci-only-access-key
+      S3_SECRET_ACCESS_KEY: ci-only-secret-access-key
+      S3_USE_PATH_STYLE_ENDPOINT: "true"
+      S3_SERVER_SIDE_ENCRYPTION: AES256
+      # Same image and digest as docker-compose.override.yml (checked by
+      # npm run qa:supply-chain). Started with "docker run": a service
+      # container cannot receive the command the storage needs.
+      STORAGE_IMAGE: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Start the S3-compatible storage
+        # Credentials and an encryption key are mandatory, as in the
+        # acceptance environment: the storage is neither open nor in clear.
+        shell: bash
+        run: |
+          docker run --detach --name storage --publish 127.0.0.1:8333:8333 \
+            --env AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" \
+            --env AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
+            --env WEED_S3_SSE_KEK="$(openssl rand -hex 32)" \
+            "$STORAGE_IMAGE" server -s3 -dir=/data -ip.bind=0.0.0.0
+          for attempt in $(seq 1 30); do
+            if php bin/console app:storage:check --create-bucket > var/reports/storage-check.txt 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          cat var/reports/storage-check.txt
+          grep --quiet "OK *anonymous read" var/reports/storage-check.txt
+          grep --quiet "OK *encryption at rest" var/reports/storage-check.txt
+
+      - name: Run the object storage integration suite
+        run: >-
+          php vendor/bin/phpunit
+          --configuration phpunit.s3.xml
+          --log-junit var/reports/phpunit-s3.xml
+
+      - name: Record storage metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "storage_image=$STORAGE_IMAGE"
+          } > var/reports/storage-metadata.txt
+          docker logs storage > var/reports/storage-server.log 2>&1 || true
+
+      - name: Upload object storage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: object-storage-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
   frontend-quality:
     name: Node 24 frontend quality gate
     runs-on: ubuntu-24.04

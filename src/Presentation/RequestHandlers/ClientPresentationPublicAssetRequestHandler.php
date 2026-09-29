@@ -69,9 +69,10 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
         }
 
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getUrl($file->getObjectKey()->value);
+            $url = (string) $this->cdn->getTemporaryUrl($file->getObjectKey()->value);
             if ($this->publicAccess->isPublicRemoteUrl($url)) {
-                return new RedirectResponse($url, StatusCode::FOUND, ['Cache-Control' => 'private, max-age=300']);
+                // Shorter than the validity of a signed URL (US-072).
+                return new RedirectResponse($url, StatusCode::FOUND, ['Cache-Control' => 'private, max-age=20']);
             }
         }
 
