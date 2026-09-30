@@ -1,0 +1,264 @@
+# Test de restauration sur environnement vierge, 2026-09-30T10:14:16Z
+# Pile Docker de production (docker-compose.yml seul), MySQL 8.0.46, stockage local des fichiers
+# Sauvegardes chiffrées par clé publique, copie hors site dans un bucket S3 séparé de la pile
+# Outils de l'hôte : Docker version 29.7.2, gpg (GnuPG) 2.4.8, gzip 1.14
+
+## 1. Sauvegarde
+$ scripts/backup/backup.sh
+  backup 20260930T101416Z: database
+  backup 20260930T101416Z: the dump is loaded into a scratch database and measured
+  backup 20260930T101416Z: files (281)
+  backup 20260930T101416Z: written in <travail>/backups/20260930T101416Z (12M)
+  backup 20260930T101416Z: off-site copy
+  stored 20260930T101416Z/database.sql.gz.gpg 47223 bytes
+  stored 20260930T101416Z/files.tar.gz.gpg 12060963 bytes
+  stored 20260930T101416Z/integrity.tar.gz.gpg 14906 bytes
+  stored 20260930T101416Z/manifest.json 526 bytes
+  stored 20260930T101416Z/SHA256SUMS 256 bytes
+  backup 20260930T101416Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  backup 20260930T101416Z: done in 23 s
+  code de sortie 0, durée 23 s
+
+$ ls <jeu>
+  SHA256SUMS                      256 octets  -rw-------
+  database.sql.gz.gpg           47223 octets  -rw-------
+  files.tar.gz.gpg           12060963 octets  -rw-------
+  integrity.tar.gz.gpg          14906 octets  -rw-------
+  manifest.json                   526 octets  -rw-------
+
+$ cat <jeu>/manifest.json
+  {
+    "format": 1,
+    "created_at": "2026-09-30T10:14:34Z",
+    "application_version": "4.1.1",
+    "build_sha": "efdd97a333607062658b5f3046f01b05b59ed781",
+    "mysql_version": "8.0.46",
+    "storage_driver": "local",
+    "files_protection": "archive",
+    "encryption": "public-key",
+    "integrity_source": "dump",
+    "tables": 78,
+    "rows": 1056,
+    "files": 281,
+    "file_bytes": 12613757,
+    "duration_seconds": 18,
+    "artifacts": {
+      "database.sql.gz.gpg": 47223,
+      "files.tar.gz.gpg": 12060963,
+      "integrity.tar.gz.gpg": 14906
+    }
+  }
+
+texte en clair trouvé dans les artefacts : 0 fichier
+nature de l'artefact de base : PGP RSA encrypted session key - keyid: 2F3A84EA 636A5CF5 RSA
+base temporaire de vérification restante : 0
+dump en clair restant dans le conteneur  : 0
+
+$ scripts/backup/check.sh
+  check: latest backup 20260930T101416Z, 0 hours old, complete (12M)
+  code de sortie 0
+
+contenu du bucket hors site :
+  SHA256SUMS
+  database.sql.gz.gpg
+  files.tar.gz.gpg
+  integrity.tar.gz.gpg
+  manifest.json
+
+## 2. État de référence avant le sinistre
+comptages      : utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=37
+chaîne d'audit : Security audit chain verified: entries=37.
+fichier témoin : HTTP 200, 20070 octets, sha256 3bd1aa1bf7e26e5a…
+
+## 3. Sinistre
+$ docker compose -f docker-compose.yml down -v
+  Volume portia-replay-us084_avatawork_uploads Removed
+  Volume portia-replay-us084_mysql_data Removed
+  Volume portia-replay-us084_avatawork_var Removed
+  sauvegarde locale, fichier .env et image applicative supprimés
+  volumes restants : 0, jeux locaux restants : 0
+
+## 4. Reconstruction d'un environnement vierge
+fichier .env rétabli depuis le gestionnaire de secrets
+$ BUILD_SHA=… docker compose -f docker-compose.yml up -d --build
+  pile saine en 113 s
+  base avant restauration : utilisateurs=1 espaces=1 éléments=0 fichiers=0 audit=0
+
+## 5. Restauration depuis la copie hors site
+$ scripts/backup/restore.sh --offsite 20260930T101416Z --yes      (sans --replace-existing)
+  restore 20260930T101416Z: decrypting
+  ERROR: the database avatawork holds 78 table(s): use --replace-existing to empty it first
+  code de sortie 1
+
+$ scripts/backup/restore.sh --offsite 20260930T101416Z --yes --replace-existing
+  restore 20260930T101416Z: fetching the set from the off-site bucket
+  fetched 20260930T101416Z/SHA256SUMS 256 bytes
+  fetched 20260930T101416Z/database.sql.gz.gpg 47223 bytes
+  fetched 20260930T101416Z/files.tar.gz.gpg 12060963 bytes
+  fetched 20260930T101416Z/integrity.tar.gz.gpg 14906 bytes
+  fetched 20260930T101416Z/manifest.json 526 bytes
+  restore 20260930T101416Z: checking the artifacts
+  restore 20260930T101416Z: decrypting
+  restore 20260930T101416Z: stopping the application
+  restore 20260930T101416Z: emptying the database avatawork
+  restore 20260930T101416Z: database
+  restore 20260930T101416Z: files
+  restore 20260930T101416Z: comparing with the integrity data of the backup
+  restore 20260930T101416Z: starting the application
+  restore 20260930T101416Z: 78 tables, 1056 rows, 281 files, application healthy, 32 s
+  restore 20260930T101416Z: identical to the backup
+  code de sortie 0
+  durée 32 s
+
+## 6. Vérifications applicatives après restauration
+comptages      : utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=37, identiques à la référence
+chaîne d'audit : Security audit chain verified: entries=37.
+santé          : /health/live HTTP 200, /health/ready HTTP 200
+fichier témoin : HTTP 200, 20070 octets, sha256 3bd1aa1bf7e26e5a…, identique à la référence
+connexion      : POST /api/auth/basic avec user7@example.test HTTP 200, mauvais mot de passe HTTP 401
+session        : GET /api/library/images HTTP 200, 5 éléments rendus à l'utilisateur restauré
+
+## 7. Durées mesurées
+sauvegarde complète, vérification du dump et copie hors site comprises : 23 s
+reconstruction de la pile vierge, image comprise                       : 113 s
+restauration depuis la copie hors site                                 : 32 s
+du début de la reconstruction à l'application restaurée et saine       : 151 s
+volume : tables 78, lignes 1056, fichiers 281, octets de fichiers 12613757
+
+## 8. Cas d'échec et alertes
+parcours nominal (sections 1 à 6) : 0 alerte émise
+
+### 8.1 Artefact altéré : un octet modifié dans la base chiffrée
+$ scripts/backup/check.sh
+  database.sql.gz.gpg: FAILED
+  sha256sum: WARNING: 1 computed checksum did NOT match
+  ERROR: an artifact of the latest set 20260930T101416Z is missing or altered
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: an artifact of the latest set 20260930T101416Z is missing or altered
+$ scripts/backup/restore.sh --set 20260930T101416Z --yes --replace-existing
+  restore 20260930T101416Z: checking the artifacts
+  database.sql.gz.gpg: FAILED
+  sha256sum: WARNING: 1 computed checksum did NOT match
+  ERROR: an artifact of 20260930T101416Z is missing or altered
+  code de sortie 1
+  application après le refus : avatawork_app en service (healthy), utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=39
+
+### 8.2 Somme de contrôle réécrite par un attaquant : le déchiffrement refuse le fichier
+$ scripts/backup/restore.sh --set 20260930T101416Z --yes --replace-existing
+  restore 20260930T101416Z: checking the artifacts
+  restore 20260930T101416Z: decrypting
+  gpg: WARNING: encrypted message has been manipulated!
+  ERROR: database.sql.gz cannot be decrypted
+  code de sortie 1
+  données inchangées : utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=39
+
+### 8.3 Sauvegarde trop ancienne
+$ BACKUP_MAX_AGE_HOURS=26 scripts/backup/check.sh      (dernier jeu : 20260926T020000Z)
+  ERROR: the latest backup 20260926T020000Z is 104 hours old, the limit is 26 hours
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the latest backup 20260926T020000Z is 104 hours old, the limit is 26 hours
+
+### 8.4 Aucune sauvegarde
+$ scripts/backup/check.sh
+  ERROR: no backup set exists in <travail>/failures/none
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: no backup set exists in <travail>/failures/none
+
+### 8.5 Âge maximal non décidé
+$ BACKUP_MAX_AGE_HOURS= scripts/backup/check.sh
+  ERROR: BACKUP_MAX_AGE_HOURS is not set: it follows from the recovery point objective
+  code de sortie 2
+  alertes reçues : 1
+    Avatawork backup: BACKUP_MAX_AGE_HOURS is not set: it follows from the recovery point objective
+
+### 8.6 Aucun chiffrement configuré
+$ scripts/backup/backup.sh
+  ERROR: set BACKUP_GPG_PUBLIC_KEY_FILE or BACKUP_PASSPHRASE_FILE: a backup is never written in clear
+  code de sortie 2
+  alertes reçues : 1
+    Avatawork backup: set BACKUP_GPG_PUBLIC_KEY_FILE or BACKUP_PASSPHRASE_FILE: a backup is never written in clear
+  fichiers écrits : 0
+
+### 8.7 Configuration lisible par d'autres comptes
+$ chmod 644 backup.env ; scripts/backup/backup.sh
+  ERROR: <travail>/failures/open.env is readable by others (chmod 600)
+  code de sortie 2
+
+### 8.8 Base de données arrêtée pendant la sauvegarde
+$ docker compose stop db ; scripts/backup/backup.sh
+  service "db" is not running
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the backup started at 20260930T101723Z failed (exit code 1)
+  jeux ou fichiers partiels laissés sur le disque : 0
+
+### 8.9 Bucket hors site injoignable
+$ scripts/backup/backup.sh
+  ERROR: Error executing "PutObject" on "http://portia-vault:8333/avatawork-backups/20260930T101730Z/database.sql.gz.gpg"; AWS HTTP error:
+  cURL error 6: Could not resolve host: portia-vault (see https://curl.se/libcurl/c/libcurl-errors.html) for http://portia-vault:8333/avatawork-backups/20260930T101730Z/dat
+  ERROR: the off-site copy of database.sql.gz.gpg failed; the local set 20260930T101730Z is kept
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the off-site copy of database.sql.gz.gpg failed; the local set 20260930T101730Z is kept
+  jeu local conservé : 1, fichiers : 5
+
+### 8.10 Bucket hors site en HTTP clair, sans dérogation, en production
+$ BACKUP_S3_INSECURE_ENDPOINT_ALLOWED=false scripts/backup/backup.sh
+  ERROR: BACKUP_S3_ENDPOINT must use https in production (BACKUP_S3_INSECURE_ENDPOINT_ALLOWED=true accepts http for a local acceptance environment).
+  ERROR: the off-site copy of database.sql.gz.gpg failed; the local set 20260930T101749Z is kept
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the off-site copy of database.sql.gz.gpg failed; the local set 20260930T101749Z is kept
+
+### 8.11 Copie hors site incomplète
+$ (suppression de files.tar.gz.gpg dans le bucket) ; scripts/backup/check.sh
+  ERROR: the off-site copy of 20260930T101416Z differs from the local set (4 file(s) against 5)
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the off-site copy of 20260930T101416Z differs from the local set (4 file(s) against 5)
+
+### 8.12 Mauvaise clé privée
+$ BACKUP_GPG_PRIVATE_KEY_FILE=<autre clé> scripts/backup/restore.sh --latest --yes --replace-existing
+  restore 20260930T101416Z: decrypting
+  gpg: public key decryption failed: No secret key
+  gpg: decryption failed: No secret key
+  ERROR: database.sql.gz cannot be decrypted
+  code de sortie 1
+  données inchangées : utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=39
+
+## 9. Rétention
+jeux présents, âgés de 28, 9 et 4 jours : 20260902T020000Z 20260921T020000Z 20260926T020000Z 
+$ BACKUP_RETENTION_DAYS=7 scripts/backup/backup.sh
+  backup 20260930T101808Z: set 20260902T020000Z deleted, older than 7 days
+  backup 20260930T101808Z: set 20260921T020000Z deleted, older than 7 days
+  backup 20260930T101808Z: done in 17 s
+jeux restants : 20260926T020000Z 20260930T101808Z 
+alertes reçues : 0
+
+## 10. Variante : phrase secrète, intégrité lue sur la base vivante, restauration locale
+$ scripts/backup/backup.sh
+  backup 20260930T101825Z: database
+  backup 20260930T101825Z: integrity data read from the live database
+  backup 20260930T101825Z: files (281)
+  backup 20260930T101825Z: configuration (.env)
+  backup 20260930T101825Z: written in <travail>/failures/symmetric/20260930T101825Z (12M)
+  backup 20260930T101825Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260930T101825Z
+  backup 20260930T101825Z: done in 11 s
+  code de sortie 0
+  artefacts : SHA256SUMS configuration.tar.gz.gpg database.sql.gz.gpg files.tar.gz.gpg integrity.tar.gz.gpg manifest.json 
+  nature    : PGP symmetric key encrypted data - AES with 256-bit key salt
+  manifeste : "encryption":"passphrase", "integrity_source":"live"
+$ scripts/backup/restore.sh --latest --yes --replace-existing
+  restore 20260930T101825Z: starting the application
+  restore 20260930T101825Z: 78 tables, 1061 rows, 281 files, application healthy, 29 s
+  restore 20260930T101825Z: identical to the backup
+  code de sortie 0
+  comptages : utilisateurs=41 espaces=41 éléments=600 fichiers=200 audit=39, identiques
+  chaîne d'audit : Security audit chain verified: entries=39.
+  alertes reçues : 0
+
+# Fin de l'essai, 2026-09-30T10:19:06Z

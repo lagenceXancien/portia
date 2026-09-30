@@ -135,3 +135,6 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 - Déploiement, mise à jour et retour arrière : voir
   [DEPLOYMENT.md](DEPLOYMENT.md). Le commit déployé est inscrit dans l'image
   par l'argument de construction `BUILD_SHA`.
+- Sauvegarde et restauration : scripts, planification, alertes et procédure
+  en cas de sinistre dans [BACKUP.md](BACKUP.md). Les objectifs RPO et RTO
+  et la durée de rétention restent à décider (US-086).

@@ -1,0 +1,14 @@
+# Watch of the backups (US-082): alerts when the latest backup is missing,
+# too old, altered or not copied off site. It runs on its own schedule, so
+# it also sees the backup that never started.
+
+[Unit]
+Description=Avatawork backup check (a recent and complete backup exists)
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=BACKUP_CONFIG=/etc/avatawork/backup.env
+ExecStart=/srv/avatawork/scripts/backup/check.sh
+TimeoutStartSec=30min

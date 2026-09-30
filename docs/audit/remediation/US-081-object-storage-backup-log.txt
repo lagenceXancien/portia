@@ -1,0 +1,121 @@
+# Sauvegarde avec le stockage objet, 2026-09-29T17:58:18Z
+# Même pile que le test de restauration, passée à STORAGE_DRIVER=s3
+# Bucket de l'application : serveur S3 distinct du bucket des sauvegardes, identifiants distincts
+
+## 1. État après la bascule et la migration des fichiers
+$ php bin/console app:storage:check
+  OK       bucket               avatawork-files
+  OK       anonymous read       refused (HTTP 403)
+  OK       signed read          HTTP 200, browsers are sent to 127.0.0.1
+  OK       encryption at rest   AES256
+  OK       versioning           Disabled
+  OK       lifecycle rules      none (NoSuchLifecycleConfiguration)
+$ php bin/console app:storage:migrate      (simulation, après la migration)
+  Mode: simulation, nothing was written.
+fichiers restés sur le disque local : 0
+base : utilisateurs=41 éléments=600 fichiers=200 dont dans le bucket=200
+fichier témoin, lu par son propriétaire : HTTP 200, 100070 octets, sha256 454229ac55995164…
+
+## 2. Sauvegarde, versionnement du bucket désactivé
+$ scripts/backup/backup.sh
+  backup 20260929T175820Z: written in <travail>/backups/20260929T175820Z (64K)
+  backup 20260929T175820Z: off-site copy
+  stored 20260929T175820Z/database.sql.gz.gpg 47074 bytes
+  stored 20260929T175820Z/integrity.tar.gz.gpg 1303 bytes
+  stored 20260929T175820Z/manifest.json 475 bytes
+  stored 20260929T175820Z/SHA256SUMS 173 bytes
+  backup 20260929T175820Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260929T175820Z
+  ERROR: the database is saved in 20260929T175820Z, but the user files are in a bucket without versioning: nothing protects them
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the database is saved in 20260929T175820Z, but the user files are in a bucket without versioning: nothing protects them
+  artefacts : SHA256SUMS database.sql.gz.gpg integrity.tar.gz.gpg manifest.json 
+  manifeste : "storage_driver":"s3", "files_protection":"none"
+$ scripts/backup/check.sh
+  ERROR: the latest set 20260929T175820Z holds the database only: the user files are in a bucket without versioning
+  code de sortie 1
+  alertes reçues : 1
+    Avatawork backup: the latest set 20260929T175820Z holds the database only: the user files are in a bucket without versioning
+
+## 3. Versionnement activé
+$ aws s3api put-bucket-versioning --bucket avatawork-files --versioning-configuration Status=Enabled
+$ php bin/console app:storage:check | grep versioning
+  OK       versioning           Enabled
+$ scripts/backup/backup.sh
+  backup 20260929T175833Z: written in <travail>/backups/20260929T175833Z (64K)
+  backup 20260929T175833Z: off-site copy
+  stored 20260929T175833Z/database.sql.gz.gpg 47074 bytes
+  stored 20260929T175833Z/integrity.tar.gz.gpg 1298 bytes
+  stored 20260929T175833Z/manifest.json 488 bytes
+  stored 20260929T175833Z/SHA256SUMS 173 bytes
+  backup 20260929T175833Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260929T175833Z
+  backup 20260929T175833Z: done in 10 s
+  code de sortie 0
+  alertes reçues : 0
+  artefacts : SHA256SUMS database.sql.gz.gpg integrity.tar.gz.gpg manifest.json 
+  manifeste : "storage_driver":"s3", "files_protection":"bucket-versioning"
+$ scripts/backup/check.sh
+  check: latest backup 20260929T175833Z, 0 hours old, complete (64K)
+  code de sortie 0
+  alertes reçues : 0
+
+## 4. Ce que le versionnement protège
+fichier témoin avant l'incident         : HTTP 200, 100070 octets, sha256 454229ac55995164…
+$ aws s3api put-object --key <fichier> --body <contenu étranger>      (écrasement)
+fichier témoin après l'écrasement       : HTTP 200, 47 octets, sha256 ac48a5eb79c2c3d0…
+$ aws s3api delete-object --key <fichier>      (suppression)
+fichier témoin après la suppression     : HTTP 404, 27 octets, sha256 c9ccfb7abeb5933a…
+$ aws s3api list-object-versions --prefix <fichier>
+  version                  ancienne    100070 octets  id null…
+  version                  ancienne        47 octets  id 6726238a520e…
+  marqueur de suppression  courante           octets  id 6726238a18bd…
+$ aws s3api delete-object --version-id <marqueur> ; … --version-id <version écrasée>      (retour à la version d'origine)
+  version                  courante    100070 octets  id null…
+fichier témoin après le retour arrière  : HTTP 200, 100070 octets, sha256 454229ac55995164…, identique à la référence
+
+## 5. Restauration de la base, fichiers dans le bucket
+$ scripts/backup/restore.sh --latest --yes --replace-existing
+  restore 20260929T175833Z: checking the artifacts
+  restore 20260929T175833Z: decrypting
+  restore 20260929T175833Z: stopping the application
+  restore 20260929T175833Z: emptying the database avatawork
+  restore 20260929T175833Z: database
+  restore 20260929T175833Z: the set holds no file archive, the files are in the object storage
+  restore 20260929T175833Z: comparing with the integrity data of the backup
+  restore 20260929T175833Z: starting the application
+  restore 20260929T175833Z: 78 tables, 1058 rows, 0 files, application healthy, 20 s
+  restore 20260929T175833Z: identical to the backup
+  code de sortie 0
+  base : utilisateurs=41 éléments=600 fichiers=200 dont dans le bucket=200, identique
+  fichier témoin après la restauration : HTTP 200, 100070 octets, sha256 454229ac55995164…
+  santé : /health/ready HTTP 200
+  alertes reçues : 0
+
+## 6. Bucket protégé par un autre moyen, déclaré par l'exploitant
+$ aws s3api put-bucket-versioning --bucket avatawork-files --versioning-configuration Status=Suspended
+$ BACKUP_REQUIRE_BUCKET_VERSIONING=false scripts/backup/backup.sh
+  backup 20260929T175913Z: files are in the object storage, versioning of the bucket: Suspended
+  backup 20260929T175913Z: written in <travail>/failures-s3/external/20260929T175913Z (64K)
+  backup 20260929T175913Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260929T175913Z
+  backup 20260929T175913Z: done in 10 s
+  code de sortie 0
+  manifeste : "storage_driver":"s3", "files_protection":"external"
+  alertes reçues : 0
+
+## 7. Fichier resté sur le disque local après la bascule
+$ (un fichier écrit sur le disque, non migré) ; scripts/backup/backup.sh
+  backup 20260929T175924Z: files (1)
+  backup 20260929T175924Z: files are in the object storage, versioning of the bucket: Enabled
+  backup 20260929T175924Z: written in <travail>/failures-s3/hybrid/20260929T175924Z (72K)
+  backup 20260929T175924Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260929T175924Z
+  backup 20260929T175924Z: done in 11 s
+  code de sortie 0
+  artefacts : SHA256SUMS database.sql.gz.gpg files.tar.gz.gpg integrity.tar.gz.gpg manifest.json 
+  manifeste : "files_protection":"bucket-versioning", "files":1
+  alertes reçues : 0
+
+# Fin de l'essai, 2026-09-29T17:59:35Z

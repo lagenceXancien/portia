@@ -1,0 +1,20 @@
+# Backup of Avatawork (US-082). Install in /etc/systemd/system/ with its
+# timer, then: systemctl daemon-reload && systemctl enable --now avatawork-backup.timer
+#
+# The script reports its own failures with BACKUP_ALERT_COMMAND; the exit
+# code and the journal (journalctl -u avatawork-backup) keep the trace.
+
+[Unit]
+Description=Avatawork backup (database and user files)
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=BACKUP_CONFIG=/etc/avatawork/backup.env
+ExecStart=/srv/avatawork/scripts/backup/backup.sh
+# A backup that never ends is a failed backup.
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

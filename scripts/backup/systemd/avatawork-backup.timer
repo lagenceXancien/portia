@@ -1,0 +1,17 @@
+# When the backup runs (US-082).
+#
+# EXAMPLE VALUE: once a day at 02:15 UTC. The frequency follows from the
+# recovery point objective decided by the acquirer (US-086): a backup every
+# N hours loses at most N hours of data. Replace it before enabling.
+
+[Unit]
+Description=Schedule of the Avatawork backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+# A run missed because the server was off starts at the next boot.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

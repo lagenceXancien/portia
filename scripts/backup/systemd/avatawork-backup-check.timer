@@ -1,0 +1,14 @@
+# When the backups are checked (US-082).
+#
+# EXAMPLE VALUE: every hour. Keep it shorter than BACKUP_MAX_AGE_HOURS, so a
+# missing backup is reported soon after the limit is passed.
+
+[Unit]
+Description=Schedule of the Avatawork backup check
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

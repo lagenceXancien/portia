@@ -54,6 +54,7 @@ return [
     'app:security:encrypt-model-registry' => Commands\EncryptModelRegistrySecretsCommand::class,
     'app:security:sweep-luma-inputs' => Commands\SweepLumaTemporaryInputsCommand::class,
     'app:security:verify-audit-log' => Commands\VerifySecurityAuditCommand::class,
+    'app:backup:vault' => Commands\BackupVaultCommand::class,
     'app:storage:check' => Commands\CheckObjectStorageCommand::class,
     'app:storage:migrate' => Commands\MigrateObjectStorageCommand::class,
     'app:update' => Commands\UpdateCommand::class,

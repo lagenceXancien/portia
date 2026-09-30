@@ -35,6 +35,8 @@ jobs:
       JWT_TOKEN: ci-only-token-not-for-production
       BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
       BYOK_KEK_CURRENT_VERSION: "1"
+      # Pinned by digest, checked by npm run qa:supply-chain.
+      SHELLCHECK_IMAGE: koalaman/shellcheck:v0.10.0@sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -82,6 +84,13 @@ jobs:
 
       - name: Enforce static-analysis debt non-regression
         run: node scripts/static-debt-gate.mjs --check
+
+      - name: Lint the backup and restoration scripts
+        shell: bash
+        run: |
+          docker run --rm --volume "$PWD/scripts/backup:/mnt:ro" "$SHELLCHECK_IMAGE" \
+            --shell=bash --external-sources /mnt/lib.sh /mnt/backup.sh /mnt/restore.sh /mnt/check.sh
+          echo "status=pass" > var/reports/backup-scripts-shellcheck.txt
 
       - name: Verify OpenAPI route inventory is current
         shell: bash
