@@ -152,6 +152,7 @@ le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
 - Architecture cible et haute disponibilite: [docs/infrastructure/TARGET_ARCHITECTURE.md](docs/infrastructure/TARGET_ARCHITECTURE.md), [docs/infrastructure/HIGH_AVAILABILITY.md](docs/infrastructure/HIGH_AVAILABILITY.md)
 - Plan de reprise apres sinistre: [docs/infrastructure/DISASTER_RECOVERY.md](docs/infrastructure/DISASTER_RECOVERY.md)
 - Stockage objet des fichiers: [docs/infrastructure/STORAGE.md](docs/infrastructure/STORAGE.md)
+- Licences open source: [docs/legal/OPEN_SOURCE.md](docs/legal/OPEN_SOURCE.md), [inventaire](docs/legal/OPEN_SOURCE_INVENTORY.md)
 - Workflow Git: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
 
 ## Production

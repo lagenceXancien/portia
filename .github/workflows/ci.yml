@@ -542,6 +542,13 @@ jobs:
           sha256sum composer.lock package-lock.json var/reports/avatawork.cdx.json \
             > var/reports/supply-chain-sha256.txt
 
+      - name: Check the open source licence inventory
+        # Fails on a stale inventory, or on a dependency whose licence is
+        # neither permissive nor reviewed (docs/legal/OPEN_SOURCE.md).
+        shell: bash
+        run: |
+          node scripts/license-inventory.mjs --check | tee var/reports/license-inventory.txt
+
       - name: Audit every locked dependency scope
         shell: bash
         run: |
