@@ -8,7 +8,7 @@ deux éléments manquent :
 | Élément manquant | Story | Ce qu'il bloque |
 | --- | --- | --- |
 | Objectifs RTO et RPO | US-086, acquéreur | les délais à tenir pour chaque scénario |
-| Plan de continuité par service critique | US-132 | le repli en cas de panne d'un fournisseur IA ou de paiement |
+| Délais de remplacement par service | US-132, décisions de l'acquéreur | la partie technique est rédigée dans SERVICE_CONTINUITY.md ; les délais acceptables restent à fixer |
 
 Les colonnes « communication » et les noms des responsables sont à remplir
 par l'acquéreur : ni le canal, ni les délais d'information, ni les
@@ -126,7 +126,7 @@ La sécurité applicative et la conduite d'incident sont détaillées dans
 | --- | --- |
 | Signes | générations en échec ; erreurs du fournisseur dans les journaux |
 | Comportement actuel | la génération échoue ; les crédits réservés sont libérés par les tâches planifiées ; le reste de l'application fonctionne |
-| Repli | **à définir par US-132** : fournisseur de remplacement par fonction, délai de bascule |
+| Repli | [SERVICE_CONTINUITY.md](SERVICE_CONTINUITY.md), paragraphes 2 à 4 : réaffecter les modèles à un autre fournisseur ; délai acceptable à décider |
 | Restauration, redéploiement | aucun |
 | Communication | à définir |
 | Retour à la normale | au rétablissement du fournisseur ; aucune action sur les données |
@@ -136,8 +136,8 @@ La sécurité applicative et la conduite d'incident sont détaillées dans
 | | |
 | --- | --- |
 | Signes | paiements en échec ; webhooks absents |
-| Comportement actuel | les achats et les renouvellements payants échouent ; l'effet sur les abonnements en cours est à établir par US-132 |
-| Repli | **à définir par US-132** : second prestataire, délai de grâce pour les renouvellements |
+| Comportement actuel | les achats échouent ; les abonnements en cours restent actifs localement ; l'application n'est informée que des annulations |
+| Repli | [SERVICE_CONTINUITY.md](SERVICE_CONTINUITY.md), paragraphe 5 : activer une autre passerelle pour les nouveaux achats ; les abonnements existants ne migrent pas |
 | Restauration, redéploiement | aucun |
 | Après la panne | rapprocher les paiements avec le prestataire : l'application ne rejoue pas d'elle-même un webhook perdu |
 | Communication | à définir |
@@ -147,7 +147,7 @@ La sécurité applicative et la conduite d'incident sont détaillées dans
 | Action | Responsable |
 | --- | --- |
 | Fixer RTO, RPO et rétention | acquéreur, US-086 |
-| Définir le repli par service critique | développement et acquéreur, US-132 |
+| Fixer les délais de remplacement et les fournisseurs de secours | acquéreur, US-132 |
 | Désigner les titulaires des rôles | acquéreur |
 | Définir les messages et les canaux de communication | acquéreur |
 | Mettre les secrets et la clé privée de sauvegarde en lieu sûr | acquéreur et exploitation |

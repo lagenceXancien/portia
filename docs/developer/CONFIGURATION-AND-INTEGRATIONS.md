@@ -146,6 +146,8 @@ Laisser l'effacement désactivé tant que sauvegardes, logs et sous-traitants ne
 
 ## 3. Intégrations IA
 
+Le tableau complet des fournisseurs, vérifié contre le code, avec leur criticité et leur repli, est dans [EXTERNAL-SUPPLIERS.md](EXTERNAL-SUPPLIERS.md).
+
 Les noms de champs ci-dessous décrivent les credentials attendus par l'intégration. Ils sont saisis via l'administration/options ou comme BYOK lorsque cette possibilité existe. L'écran peut présenter une variante de libellé ; rechercher le bootstrap du provider concerné pour le namespace exact.
 
 | Fournisseur | Credentials / paramètres | Notes |

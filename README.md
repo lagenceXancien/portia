@@ -153,6 +153,7 @@ le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
 - Plan de reprise apres sinistre: [docs/infrastructure/DISASTER_RECOVERY.md](docs/infrastructure/DISASTER_RECOVERY.md)
 - Stockage objet des fichiers: [docs/infrastructure/STORAGE.md](docs/infrastructure/STORAGE.md)
 - Licences open source: [docs/legal/OPEN_SOURCE.md](docs/legal/OPEN_SOURCE.md), [inventaire](docs/legal/OPEN_SOURCE_INVENTORY.md)
+- Fournisseurs externes et continuite: [docs/developer/EXTERNAL-SUPPLIERS.md](docs/developer/EXTERNAL-SUPPLIERS.md), [docs/infrastructure/SERVICE_CONTINUITY.md](docs/infrastructure/SERVICE_CONTINUITY.md)
 - Workflow Git: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
 
 ## Production
