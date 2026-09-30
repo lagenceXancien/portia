@@ -55,18 +55,18 @@ versions correctives de PHP. Elle est inscrite dans la référence.
 
 | | Lignes couvertes | Lignes | Couverture |
 | --- | --- | --- | --- |
-| Rapport initial, avant US-103 et US-104 | 27034 | 68564 | 39,43 % |
-| Référence actuelle | 27487 | 68564 | 40,09 % |
+| Rapport initial, avant les tests d'EP-07 | 27034 | 68564 | 39,43 % |
+| Référence actuelle | 27882 | 68000 | 41 % |
 
 Zones prioritaires du plan de remédiation :
 
 | Zone | Lignes | Initial | Actuel |
 | --- | --- | --- | --- |
 | Billing | 4159 | 32,77 % | 40,61 % |
-| User | 3733 | 62,36 % | 65,12 % |
-| Ai | 18930 | 39,87 % | 39,87 % |
+| User | 3733 | 62,36 % | 65,31 % |
+| Ai | 18366 | 39,87 % | 41,72 % |
 | Workspace | 1047 | 58,17 % | 58,17 % |
-| Privacy | 2006 | 79,01 % | 79,01 % |
+| Privacy | 2006 | 79,01 % | 83,9 % |
 | Migration | 617 | 68,4 % | 68,4 % |
 
 `Privacy` et `Migration` ne sont pas des modules : ce sont les fichiers
@@ -76,12 +76,12 @@ Tous les modules, du plus gros au plus petit :
 
 | Module | Lignes | Initial | Actuel |
 | --- | --- | --- | --- |
-| Presentation | 20353 | 27,33 % | 27,44 % |
-| Ai | 18930 | 39,87 % | 39,87 % |
+| Presentation | 20353 | 27,33 % | 28,54 % |
+| Ai | 18366 | 39,87 % | 41,72 % |
 | Progression | 5149 | 70,56 % | 70,56 % |
 | Shared | 4350 | 44,83 % | 44,83 % |
 | Billing | 4159 | 32,77 % | 40,61 % |
-| User | 3733 | 62,36 % | 65,12 % |
+| User | 3733 | 62,36 % | 65,31 % |
 | WorkFolder | 2151 | 73,83 % | 73,83 % |
 | Preset | 1177 | 28,38 % | 28,38 % |
 | Workspace | 1047 | 58,17 % | 58,17 % |
@@ -90,12 +90,12 @@ Tous les modules, du plus gros au plus petit :
 | Plugin | 727 | 35,9 % | 35,9 % |
 | Publication | 705 | 2,13 % | 2,13 % |
 | Chatbot | 647 | 2,01 % | 2,01 % |
-| Voice | 610 | 6,89 % | 6,89 % |
+| Voice | 610 | 6,89 % | 13,11 % |
 | Dataset | 530 | 8,49 % | 8,49 % |
 | Assistant | 490 | 22,65 % | 22,65 % |
 | Cron | 438 | 22,15 % | 22,15 % |
 | Affiliate | 398 | 8,54 % | 8,54 % |
-| File | 377 | 53,85 % | 53,85 % |
+| File | 377 | 53,85 % | 57,03 % |
 | Stat | 302 | 7,28 % | 7,28 % |
 | Import | 226 | 3,98 % | 3,98 % |
 | Category | 132 | 3,79 % | 3,79 % |
@@ -106,17 +106,17 @@ Tous les modules, du plus gros au plus petit :
 
 Objectif recommandé par le plan de remédiation : 50 % en douze mois.
 
-**Paliers proposés, à valider par l'acquéreur.** Ils répartissent l'écart
-en quatre trimestres égaux. Chaque palier atteint devient la nouvelle
+**Paliers proposés, à valider par l'acquéreur.** Un palier par trimestre,
+de 2,5 points chacun. Chaque palier atteint devient la nouvelle
 référence.
 
 | Échéance | Couverture des lignes | Lignes à couvrir en plus, à volume de code constant |
 | --- | --- | --- |
-| 30/09/2026, départ | 40,09 % | |
-| 31/12/2026 | 42,5 % | environ 1653 |
-| 31/03/2027 | 45 % | environ 3367 |
-| 30/06/2027 | 47,5 % | environ 5081 |
-| 30/09/2027 | 50 % | environ 6795 |
+| 30/09/2026, départ | 41 % | |
+| 31/12/2026 | 42,5 % | environ 1018 |
+| 31/03/2027 | 45 % | environ 2718 |
+| 30/06/2027 | 47,5 % | environ 4418 |
+| 30/09/2027 | 50 % | environ 6118 |
 
 Ordre de priorité, celui du plan : Billing, User, Ai, Workspace, Privacy,
 Migration.

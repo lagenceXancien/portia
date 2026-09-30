@@ -2,9 +2,9 @@
     "schemaVersion": 1,
     "tolerance": 0.05,
     "total": {
-        "lines": 68564,
-        "covered": 27487,
-        "percent": 40.09
+        "lines": 68000,
+        "covered": 27882,
+        "percent": 41
     },
     "modules": {
         "(root)": {
@@ -18,9 +18,9 @@
             "percent": 8.54
         },
         "Ai": {
-            "lines": 18930,
-            "covered": 7548,
-            "percent": 39.87
+            "lines": 18366,
+            "covered": 7663,
+            "percent": 41.72
         },
         "Assistant": {
             "lines": 490,
@@ -59,8 +59,8 @@
         },
         "File": {
             "lines": 377,
-            "covered": 203,
-            "percent": 53.85
+            "covered": 215,
+            "percent": 57.03
         },
         "Import": {
             "lines": 226,
@@ -79,8 +79,8 @@
         },
         "Presentation": {
             "lines": 20353,
-            "covered": 5585,
-            "percent": 27.44
+            "covered": 5808,
+            "percent": 28.54
         },
         "Preset": {
             "lines": 1177,
@@ -109,8 +109,8 @@
         },
         "User": {
             "lines": 3733,
-            "covered": 2431,
-            "percent": 65.12
+            "covered": 2438,
+            "percent": 65.31
         },
         "VisualStudio": {
             "lines": 59,
@@ -119,8 +119,8 @@
         },
         "Voice": {
             "lines": 610,
-            "covered": 42,
-            "percent": 6.89
+            "covered": 80,
+            "percent": 13.11
         },
         "WorkFolder": {
             "lines": 2151,
@@ -136,8 +136,8 @@
     "topics": {
         "Privacy": {
             "lines": 2006,
-            "covered": 1585,
-            "percent": 79.01
+            "covered": 1683,
+            "percent": 83.9
         },
         "Migration": {
             "lines": 617,
