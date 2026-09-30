@@ -100,12 +100,12 @@ jobs:
 
       - name: Run security and Avatawork contracts
         run: >-
-          php vendor/bin/phpunit
+          php vendor/bin/phpunit --no-coverage
           --filter 'Security|AvataworkBrandContract'
           --log-junit var/reports/security-contracts.xml
 
       - name: Run complete PHPUnit suite
-        run: php vendor/bin/phpunit --log-junit var/reports/phpunit.xml
+        run: php vendor/bin/phpunit --no-coverage --log-junit var/reports/phpunit.xml
 
       - name: Audit persisted upload references
         shell: bash
@@ -138,6 +138,86 @@ jobs:
         with:
           name: php-evidence-${{ github.sha }}
           path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  php-coverage:
+    name: PHP code coverage (PCOV) and non-regression gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP with the PCOV coverage driver
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS, pcov.directory=src, memory_limit=2G
+          coverage: pcov
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Set up Node.js for the coverage gate
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Measure coverage on every file of src/
+        # Reports are declared in phpunit.xml: Clover, HTML and a text summary.
+        run: php vendor/bin/phpunit
+
+      - name: Enforce coverage non-regression
+        shell: bash
+        run: |
+          node scripts/coverage-gate.mjs --check
+          cat var/reports/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack the HTML report
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          if [ -d var/reports/coverage/html ]; then
+            tar -czf var/reports/coverage/coverage-html.tar.gz -C var/reports/coverage html
+            rm -rf var/reports/coverage/html
+          fi
+
+      - name: Upload coverage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: php-coverage-${{ github.sha }}
+          path: var/reports/coverage/
           if-no-files-found: warn
           retention-days: 14
 

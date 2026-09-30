@@ -95,7 +95,7 @@
         "unit-test": "@php vendor/bin/phpunit",
         "qa:uploads": "@php scripts/audit-upload-references.php",
         "qa:sqlite": "@php scripts/verify-fresh-sqlite.php",
-        "code-coverage": "@php vendor/bin/phpunit --coverage-html coverage",
+        "code-coverage": "@php -d pcov.enabled=1 -d pcov.directory=src vendor/bin/phpunit",
         "analyse": [
             "@phpstan",
             "@phpcs",
