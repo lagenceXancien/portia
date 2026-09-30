@@ -87,22 +87,63 @@ execution est disponible dans l'artefact `vulnerability-scan-<sha>`.
   - comment cela a ete verifie
   - les risques eventuels
 
-## Revue de code
+## Politique de revue
 
-- Chaque PR est revue et approuvee par une personne autre que son auteur
-  avant fusion. Personne n'approuve sa propre PR.
-- La revue des responsables de la zone touchee est demandee : ils sont
-  listes par zone dans `.github/CODEOWNERS`.
-- Un changement sur une zone critique (securite, paiements, authentification,
-  IA, stockage, privacy, infrastructure, migrations) demande la revue d'un
-  responsable de cette zone.
-- La CI doit etre verte avant la demande de revue.
-- Le relecteur suit la grille de `docs/developer/DEVELOPMENT-GUIDE.md`,
-  paragraphe 17.
-- Un nouveau commit apres approbation demande une nouvelle revue.
-- Tant que la protection de branche n'est pas disponible sur le plan GitHub
-  actif, cette regle n'est pas imposee par l'outil : elle repose sur
-  l'equipe. Voir `docs/audit/remediation/US-150-code-owners-decision.md`.
+Cette politique dit qui valide quoi. Les noms des personnes sont dans
+`.github/CODEOWNERS` ; tant qu'une zone n'a qu'un responsable, la regle des
+deux approbations ne peut pas y etre tenue (voir
+`docs/audit/remediation/US-150-code-owners-decision.md`).
+
+### Roles
+
+| Role | Qui | Ce qu'il fait |
+| --- | --- | --- |
+| Auteur | la personne qui ouvre la PR | decrit le changement, fournit les preuves, repond a la revue ; n'approuve jamais sa propre PR |
+| Relecteur | toute personne ayant acces au depot, autre que l'auteur | relit selon la grille de `docs/developer/DEVELOPMENT-GUIDE.md`, paragraphe 17 |
+| Responsable de zone | les comptes listes pour la zone dans `.github/CODEOWNERS` | approuve tout changement qui touche sa zone |
+| Responsable securite | les responsables de la zone Securite de `.github/CODEOWNERS` | approuve les changements de securite et les exceptions CVE |
+| Manager | a designer par l'acquereur | approuve les exceptions CVE, arbitre un desaccord de revue |
+| Administrateur GitHub | le proprietaire du depot | regle la protection de branche ; ne fusionne pas sans les approbations requises |
+
+### Nombre d'approbations
+
+| Changement | Approbations requises avant fusion |
+| --- | --- |
+| Tout changement | 1, d'une autre personne que l'auteur |
+| Changement dans une zone de `.github/CODEOWNERS` | 1 d'un responsable de cette zone ; elle compte pour l'approbation ci-dessus |
+| Risque critique : securite, paiements, authentification, privacy, migrations de schema ou de donnees | 2 : un responsable de la zone, et une seconde revue independante |
+| Changement de la CI, du Dockerfile ou de `.github/CODEOWNERS` | 1 d'un responsable de la zone Infrastructure |
+| Mise a jour de dependances proposee par Dependabot | 1 ; l'inventaire des licences est regenere dans la meme PR |
+| Documentation seule | 1 |
+
+Les zones sont : infrastructure, migrations, intelligence artificielle,
+paiements, authentification, privacy, stockage, securite. Un changement qui
+touche plusieurs zones demande l'approbation d'un responsable de chacune.
+
+### Regles
+
+- La CI doit etre verte avant la demande de revue ; aucun controle n'est
+  contourne pour fusionner.
+- Un nouveau commit apres approbation annule l'approbation.
+- Un desaccord entre l'auteur et le relecteur est tranche par le manager.
+- Pas de push direct ni de push force sur `main`. Seule exception : une
+  reecriture d'historique planifiee et annoncee, comme la purge US-002.
+- Une PR trop grande pour etre relue est decoupee.
+
+### Qui approuve une exception CVE
+
+Le manager, ou un responsable securite de `.github/CODEOWNERS`, dans la
+revue de la PR qui ajoute l'entree a `.trivyignore.yaml`. L'auteur de
+l'entree ne l'approuve jamais lui-meme. L'exception porte une justification,
+le nom de l'approbateur et une date d'expiration de 90 jours au plus :
+voir « Exceptions CVE » plus haut.
+
+### Etat de l'application de cette politique
+
+Tant que la protection de branche n'est pas disponible sur le plan GitHub
+actif, ces regles ne sont pas imposees par l'outil : elles reposent sur
+l'equipe. Les reglages a appliquer des qu'elle le sera sont dans
+`docs/audit/remediation/US-151-branch-protection.md`.
 
 ## Secrets et production
 

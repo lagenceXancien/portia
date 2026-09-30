@@ -1,0 +1,43 @@
+{
+  "name": "main-protection",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main"],
+      "exclude": []
+    }
+  },
+  "bypass_actors": [],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
+        "required_review_thread_resolution": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "PHP 8.2 tests and installation gate" },
+          { "context": "PHP code coverage (PCOV) and non-regression gate" },
+          { "context": "MySQL 8.0 migrations and integration tests" },
+          { "context": "Object storage integration tests (S3)" },
+          { "context": "Node 24 frontend quality gate" },
+          { "context": "Locked dependency and SBOM audit" },
+          { "context": "Trivy CVE gate (dependencies, binaries, Docker image)" },
+          { "context": "Semgrep SAST (PHP security rules)" },
+          { "context": "Secret scan" }
+        ]
+      }
+    }
+  ]
+}
