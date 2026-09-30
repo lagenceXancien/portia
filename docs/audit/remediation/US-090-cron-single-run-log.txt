@@ -1,0 +1,21 @@
+# Tâches planifiées avec trois instances applicatives, 2026-09-30T11:11:46Z
+# MySQL 8.0.46, trois conteneurs PHP 8.2 sur la même base, chacun avec sa boucle d'une minute
+# Boucles décalées de 20 s, trois tours chacune ; une exécution est comptée par valeur distincte de option.cron.last_run
+
+## 1. Avant : cron.php du commit dfaeee7
+  exécution à t+1 s
+  exécution à t+21 s
+  exécution à t+41 s
+  exécution à t+61 s
+  exécution à t+81 s
+  exécution à t+101 s
+  exécution à t+121 s
+  exécution à t+141 s
+  exécution à t+161 s
+  total : 9 exécutions des tâches planifiées en 175 s
+
+## 2. Après : cron.php avec le verrou de la base
+  exécution à t+0 s
+  exécution à t+60 s
+  exécution à t+121 s
+  total : 3 exécutions des tâches planifiées en 175 s

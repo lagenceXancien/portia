@@ -106,10 +106,8 @@ Les sondes s'interrogent avec la méthode `GET`.
 ## 4. Mise à jour
 
 ```bash
-# 1. Sauvegarder la base (et les volumes de fichiers selon la politique de sauvegarde)
-docker compose -f docker-compose.yml exec -T db sh -c \
-  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump --user=root --single-transaction --routines --triggers --no-tablespaces "$MYSQL_DATABASE"' \
-  > "sauvegarde-$(date +%F-%H%M).sql"
+# 1. Sauvegarder la base et les fichiers : jeu chiffré, copié hors site (BACKUP.md)
+BACKUP_CONFIG=/etc/avatawork/backup.env scripts/backup/backup.sh
 
 # 2. Passer au nouveau commit
 git fetch && git checkout <nouveau commit ou tag>
