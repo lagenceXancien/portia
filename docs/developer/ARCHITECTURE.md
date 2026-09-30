@@ -131,6 +131,8 @@ La règle pratique est : Presentation appelle Application/Domain ; Infrastructur
 
 ## 5. Carte détaillée des modules
 
+Le détail des onze modules majeurs, flux, dépendances, données et points de vigilance, est dans [MODULES.md](MODULES.md).
+
 | Module | Responsabilités principales |
 | --- | --- |
 | `Shared` | Primitives transverses, base d'entités, utilitaires, stockage, sécurité et contrats communs. |
@@ -144,13 +146,13 @@ La règle pratique est : Presentation appelle Application/Domain ; Infrastructur
 | `ClientPresentation` | Éditeur Presenter, documents, partage, destinataires, commentaires et revue. |
 | `Progression` | Coaching, objectifs, activités, mémoires, maîtrise et feedback. |
 | `Billing` | Plans, snapshots, abonnements, commandes, coupons, crédits et passerelles de paiement. |
-| `Publication` | Sites, publications, abonnés, envois et destinataires. |
+| `Publication` | Sites, publications, abonnés, envois et destinataires. **Non activé** : module absent de `config/bootstrappers.php`. |
 | `Preset` | Modèles de prompts et contrats de sortie réutilisables. |
-| `Chatbot` | Chatbots embarqués, sociétés, contacts et conversations dédiées. |
+| `Chatbot` | Chatbots embarqués, sociétés, contacts et conversations dédiées. Modèle de données seulement : aucune route. |
 | `Affiliate` | Affiliés, parrainages et paiements associés. |
 | `Voice` | Voix et paramètres vocaux. |
 | `Category` | Taxonomie partagée. |
-| `Import` | Travaux d'import asynchrones et suivi d'état. |
+| `Import` | Travaux d'import asynchrones et suivi d'état. Aucun adaptateur d'import dans le dépôt. |
 | `Option` | Options persistées et résolution de configuration administrable. |
 | `Plugin` | Découverte, chargement, navigation et options des extensions. |
 | `Stat` | Statistiques agrégées. |

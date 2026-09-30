@@ -87,6 +87,23 @@ execution est disponible dans l'artefact `vulnerability-scan-<sha>`.
   - comment cela a ete verifie
   - les risques eventuels
 
+## Revue de code
+
+- Chaque PR est revue et approuvee par une personne autre que son auteur
+  avant fusion. Personne n'approuve sa propre PR.
+- La revue des responsables de la zone touchee est demandee : ils sont
+  listes par zone dans `.github/CODEOWNERS`.
+- Un changement sur une zone critique (securite, paiements, authentification,
+  IA, stockage, privacy, infrastructure, migrations) demande la revue d'un
+  responsable de cette zone.
+- La CI doit etre verte avant la demande de revue.
+- Le relecteur suit la grille de `docs/developer/DEVELOPMENT-GUIDE.md`,
+  paragraphe 17.
+- Un nouveau commit apres approbation demande une nouvelle revue.
+- Tant que la protection de branche n'est pas disponible sur le plan GitHub
+  actif, cette regle n'est pas imposee par l'outil : elle repose sur
+  l'equipe. Voir `docs/audit/remediation/US-150-code-owners-decision.md`.
+
 ## Secrets et production
 
 - `.env` reste local.

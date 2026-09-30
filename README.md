@@ -144,6 +144,8 @@ le port interne 8080 (publie sur `127.0.0.1:8000`). L'image ne contient ni
 - Documentation editeur: https://docs.avatawork.com
 - Point d'entree de la documentation technique: [docs/README.md](docs/README.md)
 - Architecture applicative: [docs/developer/ARCHITECTURE.md](docs/developer/ARCHITECTURE.md)
+- Runbook operationnel, a ouvrir en premier: [docs/RUNBOOK.md](docs/RUNBOOK.md)
+- Modules majeurs: [docs/developer/MODULES.md](docs/developer/MODULES.md)
 - Installation et exploitation: [docs/developer/INSTALLATION.md](docs/developer/INSTALLATION.md)
 - Environnement d'execution (versions, conteneur): [docs/infrastructure/README.md](docs/infrastructure/README.md)
 - Deploiement, mise a jour et retour arriere: [docs/infrastructure/DEPLOYMENT.md](docs/infrastructure/DEPLOYMENT.md)

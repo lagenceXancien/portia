@@ -4,6 +4,10 @@ Cette documentation décrit le dépôt Avatawork **4.1.1** tel qu'il a été aud
 
 Le code reste la source de vérité. Les inventaires de routes, de modules et d'intégrations sont des instantanés de la version documentée ; ils doivent évoluer avec le produit.
 
+## Pour exploiter le produit
+
+Ouvrir d'abord le [runbook opérationnel](RUNBOOK.md) : installation, tests, déploiement, sauvegarde, diagnostic d'incident, redémarrage, rotation des secrets, supervision.
+
 ## Parcours de lecture recommandé
 
 1. [Installation](developer/INSTALLATION.md) : prérequis, configuration locale, base de données, serveur web et production.
@@ -16,6 +20,10 @@ Le code reste la source de vérité. Les inventaires de routes, de modules et d'
 8. [Déploiement](infrastructure/DEPLOYMENT.md) : première installation, vérification, mise à jour, retour arrière, avec et sans Docker.
 9. [Base de données](infrastructure/DATABASE.md) : connexion, compte applicatif, tests sur MySQL, migration de données depuis SQLite.
 10. [Stockage objet](infrastructure/STORAGE.md) : stockage S3 des fichiers, contrôle d'accès, migration et retour arrière.
+11. [Modules majeurs](developer/MODULES.md) : rôle, flux, dépendances, données et points de vigilance des onze modules.
+12. [Fournisseurs externes](developer/EXTERNAL-SUPPLIERS.md) et [continuité par service](infrastructure/SERVICE_CONTINUITY.md).
+13. [Sauvegardes](infrastructure/BACKUP.md), [plan de reprise](infrastructure/DISASTER_RECOVERY.md), [architecture cible](infrastructure/TARGET_ARCHITECTURE.md), [haute disponibilité](infrastructure/HIGH_AVAILABILITY.md).
+14. [Couverture de code](developer/COVERAGE.md) et [licences open source](legal/OPEN_SOURCE.md).
 
 ## Références existantes conservées
 
