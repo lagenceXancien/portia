@@ -138,6 +138,7 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 - Sauvegarde et restauration : scripts, planification, alertes et procédure
   en cas de sinistre dans [BACKUP.md](BACKUP.md). Les objectifs RPO et RTO
   et la durée de rétention restent à décider (US-086).
+- Transfert du nom de domaine à l'acquéreur : [DOMAIN_TRANSFER.md](DOMAIN_TRANSFER.md).
 - Architecture cible et prérequis pour plusieurs instances :
   [TARGET_ARCHITECTURE.md](TARGET_ARCHITECTURE.md). Comportement en cas de
   panne : [HIGH_AVAILABILITY.md](HIGH_AVAILABILITY.md). Plan de reprise, en
