@@ -62,6 +62,23 @@ final class DocumentationLinksTest extends TestCase
         }
     }
 
+    public function testEveryPointOfTheFinalChecklistHasAStateAndAProof(): void
+    {
+        $checklist = (string) file_get_contents($this->root() . '/docs/audit/remediation/CHECKLIST.md');
+        preg_match_all('/^\| (\d+) \| [^|]+ \| ([^|]+) \| ([^|]+) \|$/m', $checklist, $rows, PREG_SET_ORDER);
+
+        self::assertCount(44, $rows);
+        self::assertSame(range(1, 44), array_map(static fn (array $row): int => (int) $row[1], $rows));
+        foreach ($rows as $row) {
+            self::assertMatchesRegularExpression(
+                "/^(Fait|Attend le vendeur|Attend l'acquéreur|Hors périmètre du développement)/u",
+                trim($row[2]),
+                'Point ' . $row[1],
+            );
+            self::assertMatchesRegularExpression('/\]\(|`/', $row[3], 'Point ' . $row[1] . ' has no proof link');
+        }
+    }
+
     /** @return list<string> */
     private function documents(): array
     {

@@ -5,6 +5,8 @@ remédiation (une entrée par story, référencée par son identifiant `US-xxx`)
 Il ne contient jamais de secret, de donnée client ni de dump de production :
 les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 
+**Entrée par point de la checklist finale** : [CHECKLIST.md](CHECKLIST.md). **Procès-verbal de recette** : [US-182-acceptance-report.md](US-182-acceptance-report.md).
+
 | Story | Preuve | Contenu |
 | --- | --- | --- |
 | US-002 | [US-002-history-purge.md](US-002-history-purge.md) | Purge de l'historique Git : périmètre, empreintes des copies hors dépôt, résultat Gitleaks à zéro fuite, correspondance des commits. |
@@ -37,6 +39,8 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-166 à US-168 | [US-166-domain-transfer-request.md](US-166-domain-transfer-request.md) | Transfert du nom de domaine : constats DNS publics, procédure détaillée dans `docs/infrastructure/DOMAIN_TRANSFER.md`, pièces à fournir par le vendeur, suivi. |
 | US-170 à US-172 | [US-170-delivery-package.md](US-170-delivery-package.md) | Exclusions du package de livraison dans `.gitattributes`, script d'archives et d'empreintes SHA-256 reproductibles, commit de référence à décider, recoupement avec les empreintes de l'audit. |
 | US-173, US-174 | [US-173-traceability-note.md](US-173-traceability-note.md), [US-173-tree-diff-afe753f-2e6f0e4.txt](US-173-tree-diff-afe753f-2e6f0e4.txt), [US-172-SHA256SUMS-2e6f0e4.txt](US-172-SHA256SUMS-2e6f0e4.txt), [US-174-reference-version-decision.md](US-174-reference-version-decision.md) | Note de traçabilité à contresigner par le vendeur, diff d'arborescence exhaustif entre l'arbre importé et le dernier commit, empreintes complètes, clause contractuelle à décider. |
+| US-180 | [US-180-pentest-scope.md](US-180-pentest-scope.md) | Cadrage du test d'intrusion pour le prestataire de l'acquéreur : périmètre, corrections à contre-tester, constats connus à inclure, conditions, livrables. Aucun test réalisé. |
+| US-181, US-182 | [CHECKLIST.md](CHECKLIST.md), [US-182-acceptance-report.md](US-182-acceptance-report.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) | Dossier de preuve indexé par point de checklist, recette finale exécutée sur la pile Docker au commit courant, procès-verbal à signer par l'acquéreur. |
 | US-060, US-061 | [US-060-health-endpoints.md](US-060-health-endpoints.md) | Endpoints de santé complétés, version réservée aux administrateurs, HEALTHCHECK Docker, purge du cache au démarrage, preuves en recette. |
 | US-005 | [US-005-docker-startup.txt](US-005-docker-startup.txt) | Log complet du premier démarrage `docker compose up -d --build` sur volumes vides : migrations MySQL, création de l'administrateur, services démarrés. |
 
