@@ -79,6 +79,8 @@ choisi.
 | Sauvegarde en échec ou manquante | `backup.sh`, `check.sh` | livrée ; canal à choisir (`BACKUP_ALERT_COMMAND`) |
 | Instance indisponible | `/health/ready` en échec | à brancher sur la supervision |
 | Tâches planifiées arrêtées | `cron.last_run` ancien | à brancher |
+| Tâche planifiée en échec | entrée `cron_listener_failed` de niveau critique dans `var/log/error-*.log` ; les tâches suivantes continuent (C2-36) ; `cron.php` sort en code 1 | à brancher |
+| Courriel non remis | entrée `email_delivery_failed` de niveau critique dans `var/log/error-*.log` (C2-37) | à brancher |
 | Erreurs applicatives | `var/log/error-*.log` | à brancher |
 | Espace disque, charge, mémoire | système | à brancher |
 | Expiration du certificat TLS | répartiteur | à brancher |

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Cron\Domain\Events\CronEvent;
 use Cron\Infrastructure\CronRunGuard;
+use Cron\Infrastructure\CronRunner;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use Psr\EventDispatcher\EventDispatcherInterface;
 
 // Application start timestamp
 define('APP_START', microtime(true));
@@ -31,9 +31,13 @@ if ($guard !== null && !$guard->acquire(time())) {
     exit(0);
 }
 
+$failed = [];
 try {
-    $dispatcher = $container->get(EventDispatcherInterface::class);
-    $dispatcher->dispatch(new CronEvent());
+    // Each task runs in its own try/catch (C2-36): a failing task is logged
+    // as an alert and does not stop the tasks after it.
+    /** @var CronRunner $runner */
+    $runner = $container->get(CronRunner::class);
+    $failed = $runner->run(new CronEvent());
 
     try {
         // Persist data
@@ -46,3 +50,5 @@ try {
 } finally {
     $guard?->release();
 }
+
+exit($failed === [] ? 0 : 1);
