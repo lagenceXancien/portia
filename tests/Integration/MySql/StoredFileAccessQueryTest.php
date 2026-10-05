@@ -61,6 +61,39 @@ final class StoredFileAccessQueryTest extends MySqlTestCase
         self::assertTrue($access->canRead($this->reloaded($administrator), self::KEY), 'administrator');
     }
 
+    /** C2-32: a public presentation serves only the files of its own workspace. */
+    public function testFileBelongsToTheWorkspaceOfTheItemThatReferencesIt(): void
+    {
+        [$owner] = Fixtures::userAndWorkspace();
+        $image = Fixtures::image($owner->getCurrentWorkspace(), $owner, 'Image publiée');
+        $file = new ImageFileEntity(
+            new Storage('s3'),
+            new ObjectKey(self::KEY),
+            new Url('https://app.example.test/uploads/' . self::KEY),
+            new Size(70),
+            new Width(1),
+            new Height(1),
+            new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        );
+        $image->setOutputFile($file);
+        $stranger = new UserEntity(new Email('stranger@example.test'), new FirstName('Other'), new LastName('User'));
+
+        $entityManager = $this->entityManager();
+        foreach ([$owner, $stranger, $file, $image] as $entity) {
+            $entityManager->persist($entity);
+        }
+        $entityManager->flush();
+
+        $access = $this->service(StoredFileAccessControl::class);
+        $own = $owner->getCurrentWorkspace()->getId();
+        $other = $stranger->getCurrentWorkspace()->getId();
+
+        self::assertTrue($access->isOwnedByWorkspace($own, self::KEY), 'own workspace');
+        self::assertTrue($access->isOwnedByWorkspace($own, '/' . self::KEY), 'leading slash');
+        self::assertFalse($access->isOwnedByWorkspace($other, self::KEY), 'other workspace');
+        self::assertFalse($access->isOwnedByWorkspace($own, 'logo-du-site.png'), 'no record');
+    }
+
     public function testObjectWithoutFileRecordIsASiteAssetUnlessItIsAProviderInput(): void
     {
         $access = $this->service(StoredFileAccessControl::class);

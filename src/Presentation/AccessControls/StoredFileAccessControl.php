@@ -7,6 +7,7 @@ namespace Presentation\AccessControls;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Shared\Domain\ValueObjects\Id;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
@@ -54,6 +55,37 @@ class StoredFileAccessControl
             || $this->readsSource($user, $files)
             || $this->readsPreset($user, $files)
             || $this->ownsImport($user, $files);
+    }
+
+    /**
+     * Whether the file is one of the workspace's own: a library item or a
+     * source of this workspace references it (C2-32). A public presentation
+     * may only serve the files of the workspace that published it.
+     */
+    public function isOwnedByWorkspace(Id $workspace, string $objectKey): bool
+    {
+        $files = $this->fileIds($objectKey);
+        if ($files === []) {
+            return false;
+        }
+
+        $parameters = ['workspace' => $workspace->getValue()->getBytes(), 'files' => $files];
+        $types = ['files' => ArrayParameterType::BINARY];
+        $connection = $this->connection();
+
+        $items = (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM library_item WHERE workspace_id = :workspace'
+            . ' AND (output_file_id IN (:files) OR input_file_id IN (:files) OR cover_image_file_id IN (:files))',
+            $parameters,
+            $types,
+        );
+        $sources = (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM data_unit WHERE workspace_id = :workspace AND file_id IN (:files)',
+            $parameters,
+            $types,
+        );
+
+        return $items + $sources > 0;
     }
 
     private function isProtected(string $objectKey): bool
