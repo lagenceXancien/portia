@@ -10,6 +10,7 @@ use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Infrastructure\Payments\PaymentModeSelector;
+use Billing\Infrastructure\Payments\SubscriptionPaymentRecorder;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
@@ -26,7 +27,28 @@ class WebhookRequestHandler implements WebhookHandlerInterface
 {
     private const MAX_PAYLOAD_BYTES = 1_048_576;
 
+    /**
+     * Invoice events that tell whether the subscription period is paid
+     * (C2-30): a failed charge suspends the credit renewals, a paid invoice
+     * resumes them.
+     */
+    private const INVOICE_OUTCOMES = [
+        Event::INVOICE_PAID => SubscriptionPaymentRecorder::PAID,
+        Event::INVOICE_PAYMENT_SUCCEEDED => SubscriptionPaymentRecorder::PAID,
+        Event::INVOICE_PAYMENT_FAILED => SubscriptionPaymentRecorder::FAILED,
+    ];
+
+    /** Subscription statuses that tell whether the current period is paid (C2-30). */
+    private const STATUS_OUTCOMES = [
+        Subscription::STATUS_ACTIVE => SubscriptionPaymentRecorder::PAID,
+        Subscription::STATUS_TRIALING => SubscriptionPaymentRecorder::PAID,
+        Subscription::STATUS_PAST_DUE => SubscriptionPaymentRecorder::FAILED,
+        Subscription::STATUS_UNPAID => SubscriptionPaymentRecorder::FAILED,
+    ];
+
     private ?string $secret;
+
+    private SubscriptionPaymentRecorder $payments;
 
     /**
      * @param Dispatcher $dispatcher
@@ -54,6 +76,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             ],
             'test'
         );
+        $this->payments = new SubscriptionPaymentRecorder($dispatcher);
     }
 
     public function handle(ServerRequestInterface $request): void
@@ -85,24 +108,21 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         $type = $event->type;
         $object = $event->data->offsetGet('object');
 
-        switch ($type) {
-            case Event::INVOICE_CREATED:
-            case Event::INVOICE_UPDATED:
-            case Event::INVOICE_FINALIZED:
-            case Event::INVOICE_MARKED_UNCOLLECTIBLE:
-            case Event::INVOICE_PAYMENT_SUCCEEDED:
-                $this->saveInvoice($object);
-                break;
+        if (isset(self::INVOICE_OUTCOMES[$type])) {
+            $reference = $object->offsetGet('subscription');
+            $this->payments->record(
+                'stripe',
+                $reference instanceof StripeObject ? $reference->offsetGet('id') : $reference,
+                self::INVOICE_OUTCOMES[$type]
+            );
+            return;
+        }
 
-            case Event::INVOICE_DELETED:
-            case Event::INVOICE_VOIDED:
-                $this->deleteInvoice($object);
-                break;
-
-            case Event::CUSTOMER_SUBSCRIPTION_UPDATED:
-            case Event::CUSTOMER_SUBSCRIPTION_DELETED:
-                $this->updateSubscription($object);
-                break;
+        if (
+            $type === Event::CUSTOMER_SUBSCRIPTION_UPDATED
+            || $type === Event::CUSTOMER_SUBSCRIPTION_DELETED
+        ) {
+            $this->updateSubscription($object);
         }
     }
 
@@ -187,18 +207,6 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         return $payload;
     }
 
-    private function saveInvoice(StripeObject $invoice)
-    {
-        if (!$invoice->offsetGet('subscription')) {
-            // This is not a subscription invoice
-            return;
-        }
-    }
-
-    private function deleteInvoice(StripeObject $invoice)
-    {
-    }
-
     /**
      * @param Subscription $object
      * @return void
@@ -206,10 +214,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
      */
     private function updateSubscription(Subscription $object)
     {
-        $cmd = ReadSubscriptionCommand::createByExternalId(
-            'stripe',
-            $object->id
-        );
+        $cmd = new ReadSubscriptionCommand('stripe', $object->id);
 
         try {
             $sub = $this->readSubscription($cmd);
@@ -225,6 +230,10 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         ) {
             $this->cancelSubscription($sub);
             return;
+        }
+
+        if (isset(self::STATUS_OUTCOMES[$object->status])) {
+            $this->payments->recordFor($sub, self::STATUS_OUTCOMES[$object->status]);
         }
     }
 

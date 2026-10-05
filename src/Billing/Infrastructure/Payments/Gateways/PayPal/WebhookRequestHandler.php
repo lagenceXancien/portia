@@ -10,6 +10,7 @@ use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Infrastructure\Payments\PaymentModeSelector;
+use Billing\Infrastructure\Payments\SubscriptionPaymentRecorder;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\ServerRequestInterface;
@@ -17,7 +18,21 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 
 class WebhookRequestHandler implements WebhookHandlerInterface
 {
+    /**
+     * Subscription events that tell whether the current period is paid
+     * (C2-30): a failed or suspended subscription earns no credits until
+     * PayPal reports it active again.
+     */
+    private const SUBSCRIPTION_OUTCOMES = [
+        'BILLING.SUBSCRIPTION.ACTIVATED' => SubscriptionPaymentRecorder::PAID,
+        'BILLING.SUBSCRIPTION.RE-ACTIVATED' => SubscriptionPaymentRecorder::PAID,
+        'BILLING.SUBSCRIPTION.PAYMENT.FAILED' => SubscriptionPaymentRecorder::FAILED,
+        'BILLING.SUBSCRIPTION.SUSPENDED' => SubscriptionPaymentRecorder::FAILED,
+    ];
+
     private PayPalWebhookRequestValidator $validator;
+
+    private SubscriptionPaymentRecorder $payments;
 
     public function __construct(
         private Dispatcher $dispatcher,
@@ -46,6 +61,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             $webhookId,
             $errorMessage,
         );
+        $this->payments = new SubscriptionPaymentRecorder($dispatcher);
     }
 
     public function handle(ServerRequestInterface $request): void
@@ -70,6 +86,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
                 break;
 
             default:
+                $this->recordPayment($type, $resource);
                 break;
         }
     }
@@ -78,12 +95,27 @@ class WebhookRequestHandler implements WebhookHandlerInterface
     {
     }
 
+    /** The events that say whether a subscription charge was paid (C2-30). */
+    private function recordPayment(string $type, object $resource): void
+    {
+        if ($type === 'PAYMENT.SALE.COMPLETED') {
+            // A recurring charge: the sale carries the subscription id.
+            $this->payments->record(
+                'paypal',
+                $resource->billing_agreement_id ?? null,
+                SubscriptionPaymentRecorder::PAID
+            );
+            return;
+        }
+
+        if (isset(self::SUBSCRIPTION_OUTCOMES[$type])) {
+            $this->payments->record('paypal', $resource->id ?? null, self::SUBSCRIPTION_OUTCOMES[$type]);
+        }
+    }
+
     private function cancelSubscription(object $resource)
     {
-        $cmd = ReadSubscriptionCommand::createByExternalId(
-            'paypal',
-            $resource->id
-        );
+        $cmd = new ReadSubscriptionCommand('paypal', (string) ($resource->id ?? ''));
 
         try {
             $sub = $this->readSubscription($cmd);

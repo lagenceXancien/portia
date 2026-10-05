@@ -9,6 +9,7 @@ use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\Events\SubscriptionUsageResetEvent;
 use Billing\Domain\Exceptions\NotDueException;
 use Billing\Domain\Exceptions\SubscriptionNotFoundException;
+use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\Repositories\SubscriptionRepositoryInterface;
 use Billing\Domain\Services\WorkspaceCreditLedger;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -39,6 +40,9 @@ class RenewSubscriptionCommandHandler
             $this->dispatcher->dispatch($event);
         } catch (NotDueException $th) {
             // Subscription is not due for renewal
+        } catch (UnpaidSubscriptionException $th) {
+            // The provider reported a failed charge (C2-30): no credits
+            // until it reports a payment, the next run retries.
         }
 
         return $sub;
