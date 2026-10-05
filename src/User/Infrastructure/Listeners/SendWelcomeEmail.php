@@ -6,6 +6,7 @@ namespace User\Infrastructure\Listeners;
 
 use Easy\Container\Attributes\Inject;
 use Presentation\Resources\Api\UserResource;
+use Shared\Infrastructure\Email\EmailDeliveryException;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Events\EmailVerifiedEvent;
 use User\Domain\Events\UserCreatedEvent;
@@ -60,10 +61,15 @@ class SendWelcomeEmail
             'locale' => $user->getLanguage()->value,
         ];
 
-        $this->service->sendTemplate(
-            $user->getEmail()->value,
-            '@emails/welcome.twig',
-            $data
-        );
+        try {
+            $this->service->sendTemplate(
+                $user->getEmail()->value,
+                '@emails/welcome.twig',
+                $data
+            );
+        } catch (EmailDeliveryException) {
+            // A welcome message is not worth failing the sign-up for: the
+            // service has already raised the alert (C2-37).
+        }
     }
 }

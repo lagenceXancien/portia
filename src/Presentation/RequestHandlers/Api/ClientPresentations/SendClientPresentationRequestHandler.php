@@ -77,11 +77,13 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         }
 
         $recipient = new ClientPresentationRecipientEntity($presentation, $name ?: $email, $email, $contact);
-        $recipient->markSent();
         $recipientToken = $recipient->getIssuedToken() ?? $recipient->issueToken();
         $reviewTokens = $recipient->issueReviewTokens();
-        $this->recipients->add($recipient)->flush();
+        $this->recipients->add($recipient);
 
+        // The recipient is recorded as sent only once the transport took
+        // the message: a delivery failure fails the request and records
+        // nothing (C2-37).
         $this->email->sendTemplate(
             $recipient->getEmail(),
             '@emails/client-presentation-share.twig',
@@ -92,6 +94,8 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
                 'public_url' => $this->reviewUrl($request, $presentation, $recipientToken, $reviewTokens),
             ]
         );
+        $recipient->markSent();
+        $this->recipients->flush();
 
         return new JsonResponse($this->resource($presentation, $this->comments, $this->recipients));
     }

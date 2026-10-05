@@ -89,8 +89,8 @@ Dépendances sans repli, toutes chez OpenAI :
 | | |
 | --- | --- |
 | Rôle | réinitialisation de mot de passe, vérification d'adresse, invitations, exports |
-| Comportement si le serveur SMTP tombe | **l'envoi échoue en silence** : l'erreur est journalisée, l'utilisateur n'est pas prévenu, rien n'est relancé ni mis en file |
-| Conséquence | un utilisateur qui a perdu son mot de passe ne peut plus entrer ; avec la vérification stricte des adresses, les nouveaux inscrits sont bloqués |
+| Comportement si le serveur SMTP tombe | l'envoi est retenté trois fois, puis **échoue explicitement** (C2-37) : l'opération qui dépend du courriel est refusée à l'utilisateur, une alerte `email_delivery_failed` de niveau critique est journalisée dans `var/log/error-*.log` ; rien n'est mis en file |
+| Conséquence | un utilisateur qui a perdu son mot de passe voit sa demande échouer et peut réessayer ; avec la vérification stricte des adresses, les nouveaux inscrits sont bloqués ; le message de bienvenue, non critique, est abandonné sans bloquer l'inscription |
 | Piège de configuration | sans transport `smtp` configuré, les courriels sont **abandonnés sans erreur** |
 | Repli | niveau A : saisir un autre serveur SMTP dans l'administration ; l'enregistrement teste la connexion |
 | Limite | les courriels perdus pendant la panne ne sont pas renvoyés |
@@ -142,7 +142,7 @@ Constatés à la lecture du code, non corrigés.
 
 | Défaut | Effet |
 | --- | --- |
-| Courriel en échec silencieux, sans relance | une panne SMTP passe inaperçue jusqu'à la plainte d'un utilisateur |
+| Courriel perdu pendant la panne, sans file d'attente | l'utilisateur doit refaire sa demande une fois le serveur rétabli ; l'alerte `email_delivery_failed` reste à brancher sur la supervision |
 | Délai d'attente de 600 secondes | un fournisseur muet occupe un processus dix minutes |
 | Pas de repli automatique entre fournisseurs | chaque panne demande une intervention |
 | Captcha fermé en cas de panne de Google | une panne d'un tiers bloque l'entrée dans le produit |
