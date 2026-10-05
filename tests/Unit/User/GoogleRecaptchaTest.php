@@ -27,7 +27,7 @@ final class GoogleRecaptchaTest extends TestCase
 
     public function testTokenAndSecretAreSentToTheProvider(): void
     {
-        $this->captcha(new JsonResponse(['success' => true]))->verifyToken('token-of-the-browser');
+        $this->captcha($this->success())->verifyToken('token-of-the-browser');
 
         self::assertNotNull($this->sent);
         self::assertSame('POST', $this->sent->getMethod());
@@ -50,9 +50,63 @@ final class GoogleRecaptchaTest extends TestCase
     public static function refusals(): iterable
     {
         yield 'provider says no' => [new JsonResponse(['success' => false, 'error-codes' => ['invalid-input-response']])];
-        yield 'provider error' => [new JsonResponse(['success' => true], 500)];
+        yield 'provider error' => [
+            new JsonResponse(['success' => true, 'hostname' => 'app.example.test'], 500),
+        ];
         yield 'unreadable answer' => [new Response\HtmlResponse('<html>gateway</html>')];
-        yield 'answer without verdict' => [new JsonResponse(['hostname' => 'example.test'])];
+        yield 'answer without verdict' => [new JsonResponse(['hostname' => 'app.example.test'])];
+        yield 'answer that is a list' => [new JsonResponse([true])];
+    }
+
+    /**
+     * C2-40: a token solved on another site is refused. Before this
+     * correction the hostname answered by the provider was never compared
+     * with the site's domain.
+     *
+     * @dataProvider answersFromAnotherSite
+     */
+    public function testATokenSolvedOnAnotherSiteIsRefused(array $answer): void
+    {
+        $this->expectException(VerificationFailedException::class);
+
+        $this->captcha(new JsonResponse($answer))->verifyToken('token-of-the-browser');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function answersFromAnotherSite(): iterable
+    {
+        yield 'another domain' => [['success' => true, 'hostname' => 'attacker.example']];
+        yield 'a subdomain' => [['success' => true, 'hostname' => 'evil.app.example.test']];
+        yield 'a parent domain' => [['success' => true, 'hostname' => 'example.test']];
+        yield 'no hostname' => [['success' => true]];
+        yield 'empty hostname' => [['success' => true, 'hostname' => '']];
+    }
+
+    /** @dataProvider configuredDomains */
+    public function testTheAnswerIsComparedWithTheHostOfTheConfiguredDomain(string $domain, string $hostname): void
+    {
+        $captcha = $this->captcha(new JsonResponse(['success' => true, 'hostname' => $hostname]), $domain);
+
+        $captcha->verifyToken('token-of-the-browser');
+
+        self::assertNotNull($this->sent);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function configuredDomains(): iterable
+    {
+        yield 'plain domain' => ['app.example.test', 'app.example.test'];
+        yield 'domain with a port' => ['app.example.test:8080', 'app.example.test'];
+        yield 'domain in capitals' => ['App.Example.Test', 'app.example.test'];
+        yield 'hostname in capitals' => ['app.example.test', 'APP.EXAMPLE.TEST'];
+    }
+
+    public function testWithoutAConfiguredDomainNothingIsAccepted(): void
+    {
+        $this->expectException(VerificationFailedException::class);
+
+        $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'app.example.test']), '')
+            ->verifyToken('token-of-the-browser');
     }
 
     public function testRefusalOfTheProviderIsReportedAsAFailedVerification(): void
@@ -74,10 +128,16 @@ final class GoogleRecaptchaTest extends TestCase
 
         $this->expectException(ClientExceptionInterface::class);
 
-        (new GoogleRecaptcha($client, new RequestFactory(), 'test-only-captcha-secret'))->verifyToken('token');
+        (new GoogleRecaptcha($client, new RequestFactory(), 'test-only-captcha-secret', 'app.example.test'))
+            ->verifyToken('token');
     }
 
-    private function captcha(ResponseInterface $response): GoogleRecaptcha
+    private function success(): JsonResponse
+    {
+        return new JsonResponse(['success' => true, 'hostname' => 'app.example.test']);
+    }
+
+    private function captcha(ResponseInterface $response, string $domain = 'app.example.test'): GoogleRecaptcha
     {
         $client = $this->createMock(ClientInterface::class);
         $client->method('sendRequest')->willReturnCallback(function (RequestInterface $request) use ($response) {
@@ -86,6 +146,6 @@ final class GoogleRecaptchaTest extends TestCase
             return $response;
         });
 
-        return new GoogleRecaptcha($client, new RequestFactory(), 'test-only-captcha-secret');
+        return new GoogleRecaptcha($client, new RequestFactory(), 'test-only-captcha-secret', $domain);
     }
 }
