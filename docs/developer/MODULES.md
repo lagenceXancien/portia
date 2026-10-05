@@ -25,7 +25,7 @@ Code présent mais jamais branché :
 
 | Élément | État |
 | --- | --- |
-| Module `Publication` | non inscrit : ses 22 routes répondent en erreur 500, vérifié sur la recette pour `/blog` |
+| Module `Publication` | non inscrit ; ses 22 routes `/blog` et `/admin/blog` répondaient en erreur 500, elles sont retirées (C2-38, décision du 04/10/2026) |
 | `MigrateEmbeddings`, `ReconcileWorkspaceAllocations` | écouteurs inscrits nulle part ; le second effacerait des réservations de crédits s'il était rebranché, probable |
 | Commande `app:sync:writer-preset-catalog` | absente de `config/commands.php` |
 | Routes `/api/__removed_progression/...` | anciennes routes du coach, toujours joignables par un utilisateur connecté, non utilisées par l'interface |
@@ -236,7 +236,7 @@ double confirmation, envois par courriel.
 | --- | --- |
 | Taille | 36 fichiers, plus 24 gestionnaires de requête |
 | Données | `publication_site`, `publication_post`, `publication_subscriber`, `publication_send`, `publication_send_recipient`, créées par les migrations MySQL |
-| Conséquence | les 22 routes `/blog/...` et `/admin/blog/...` existent et répondent en erreur 500 ; les deux tâches planifiées ne tournent pas |
+| Conséquence | les 22 routes `/blog/...` et `/admin/blog/...` répondaient en erreur 500 : leurs gestionnaires et gabarits sont retirés (C2-38), `BlogRoutesRemovedTest` vérifie qu'elles ne sont plus déclarées ; les deux tâches planifiées ne tournent pas |
 | Tests | 2 tests ; couverture 2,1 % |
 
 À savoir avant une activation :
@@ -409,6 +409,6 @@ Points de vigilance :
 | Un écouteur en échec arrête toutes les tâches planifiées suivantes | tous | renouvellements et nettoyages silencieusement arrêtés |
 | Les fichiers d'une présentation partagée ignorent le mot de passe ; le mot de passe peut être essayé sans limite | ClientPresentation | fuite de documents de clients |
 | L'effacement purge toute table qui porte `workspace_id` | Privacy | suppression non voulue après l'ajout d'une table |
-| Les routes du blog répondent en erreur 500 | Publication | code exposé et non fonctionnel |
+| Les routes du blog répondaient en erreur 500, retirées par C2-38 | Publication | code exposé et non fonctionnel |
 | Les tâches du coach ignorent tout objectif au-delà des 25 plus anciens | Progression | fonction vendue non servie |
 | L'ordre alphabétique des migrations MySQL | Migration | migration jouée au mauvais moment |
