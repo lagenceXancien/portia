@@ -36,6 +36,7 @@ use Shared\Infrastructure\Uploads\UploadKind;
 use Shared\Infrastructure\Uploads\UploadPolicy;
 use Throwable;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 class DataUnitService
 {
@@ -53,6 +54,7 @@ class DataUnitService
         private bool $chargeForDataUnits = true,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -173,7 +175,7 @@ class DataUnitService
             return;
         }
 
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->debit($workspace, $cost);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
     }
 
@@ -185,5 +187,19 @@ class DataUnitService
         $name = trim($name);
 
         return mb_convert_case($name, MB_CASE_TITLE, 'UTF-8');
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        if ($this->ledger === null) {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

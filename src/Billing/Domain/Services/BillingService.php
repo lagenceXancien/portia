@@ -23,6 +23,9 @@ class BillingService
         private string $usageMode = 'unpaced',
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $allowNegative = false,
+        // Locks the workspace row around every change (C2-31). Absent only
+        // in unit tests that work on entities never written to a database.
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -66,14 +69,17 @@ class BillingService
             return;
         }
 
-        if (
-            !$workspace->hasSufficientCredit($estimate)
-            || !$this->hasSufficientSessionCredit($workspace, $estimate)
-        ) {
-            throw new InsufficientCreditsException();
-        }
+        // The check and the allocation run on the same locked balance.
+        $this->guarded($workspace, function () use ($workspace, $estimate): void {
+            if (
+                !$workspace->hasSufficientCredit($estimate)
+                || !$this->hasSufficientSessionCredit($workspace, $estimate)
+            ) {
+                throw new InsufficientCreditsException();
+            }
 
-        $workspace->allocate($estimate);
+            $workspace->allocate($estimate);
+        });
     }
 
     public function release(
@@ -89,7 +95,9 @@ class BillingService
             return;
         }
 
-        $workspace->unallocate($estimate);
+        $this->guarded($workspace, static function () use ($workspace, $estimate): void {
+            $workspace->unallocate($estimate);
+        });
     }
 
     public function consume(
@@ -105,33 +113,54 @@ class BillingService
             return;
         }
 
-        if ($this->usageMode !== 'session') {
-            $workspace->deductCredit($cost, $this->allowNegative);
-        } else {
-            $this->usageWindow->ensureSessionForConsumption($workspace);
-
-            $includedValue = $this->includedCreditAvailable($workspace);
-            $costValue = (float) $cost->value;
-            $includedCost = $includedValue === null
-                ? $costValue
-                : min($costValue, $includedValue);
-
-            if ($includedCost > 0) {
-                $included = new CreditCount($includedCost);
-                $workspace->deductCredit($included, $this->allowNegative);
-                $workspace->addUsageSessionCredits($included);
-            }
-
-            $addonCost = $costValue - $includedCost;
-            if ($addonCost > 0) {
-                $workspace->deductAddonCredit(
-                    new CreditCount($addonCost),
-                    $this->allowNegative
-                );
-            }
-        }
+        $this->guarded($workspace, function () use ($workspace, $cost): void {
+            $this->deduct($workspace, $cost);
+        });
 
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
+    }
+
+    /** Runs a change of the balance under the row lock when a ledger is set. */
+    private function guarded(WorkspaceEntity $workspace, callable $mutation): void
+    {
+        if ($this->ledger === null) {
+            $mutation();
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, $mutation);
+    }
+
+    private function deduct(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        if ($this->usageMode !== 'session') {
+            $workspace->deductCredit($cost, $this->allowNegative);
+
+            return;
+        }
+
+        $this->usageWindow->ensureSessionForConsumption($workspace);
+
+        $includedValue = $this->includedCreditAvailable($workspace);
+        $costValue = (float) $cost->value;
+        $includedCost = $includedValue === null
+            ? $costValue
+            : min($costValue, $includedValue);
+
+        if ($includedCost > 0) {
+            $included = new CreditCount($includedCost);
+            $workspace->deductCredit($included, $this->allowNegative);
+            $workspace->addUsageSessionCredits($included);
+        }
+
+        $addonCost = $costValue - $includedCost;
+        if ($addonCost > 0) {
+            $workspace->deductAddonCredit(
+                new CreditCount($addonCost),
+                $this->allowNegative
+            );
+        }
     }
 
     private function assertHasBillableCredits(WorkspaceEntity $workspace): void

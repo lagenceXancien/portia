@@ -10,7 +10,9 @@ use Ai\Domain\ValueObjects\Chunk;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Token;
 use Billing\Domain\Events\CreditUsageEvent;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 use Billing\Domain\ValueObjects\CreditCount;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Preset\Application\Services\PromptKitPromptAssistantService;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -53,10 +55,15 @@ final class PromptKitPromptAssistantServiceTest extends TestCase
                     && (float) $event->count->value === 2.0
             ));
 
+        // A workspace never written to a database: the ledger applies the
+        // debit directly, there is no row to lock.
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('contains')->willReturn(false);
         $service = new PromptKitPromptAssistantService(
             $factory,
             $modelAccess,
-            $dispatcher
+            $dispatcher,
+            new WorkspaceCreditLedger($entityManager)
         );
 
         $draft = $service->generateDraftFromIdea(

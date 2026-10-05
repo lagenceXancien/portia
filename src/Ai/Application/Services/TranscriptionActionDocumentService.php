@@ -31,6 +31,7 @@ use Easy\Container\Attributes\Inject;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 final class TranscriptionActionDocumentService
 {
@@ -49,6 +50,7 @@ final class TranscriptionActionDocumentService
         ?EditorDocumentFormatter $formatter = null,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -113,7 +115,7 @@ final class TranscriptionActionDocumentService
             ->addMeta('transcription_action', $action->value);
 
         $this->documents->add($document);
-        $workspace->deductCredit($content['cost'], $this->negativeBalance);
+        $this->debit($workspace, $content['cost']);
         $this->events->dispatch(new CreditUsageEvent($workspace, $content['cost']));
         $this->em->flush();
 
@@ -310,5 +312,19 @@ final class TranscriptionActionDocumentService
         $title = trim((string) ($transcription->getTitle()->value ?? 'Untitled transcription'));
 
         return sprintf('%s - %s', $action->label(), $title);
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        if ($this->ledger === null) {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

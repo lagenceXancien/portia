@@ -163,6 +163,12 @@ class SubscriptionEntity
         return $this->usageCount;
     }
 
+    /** Reserved to the credit ledger (C2-31): the value just read from the locked row. */
+    public function reloadUsageCount(CreditCount $usageCount): void
+    {
+        $this->usageCount = $usageCount;
+    }
+
     public function getPaymentGateway(): PaymentGateway
     {
         return $this->paymentGateway;
