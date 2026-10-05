@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace Billing\Infrastructure\Payments\Gateways\PayPal;
 
-use Billing\Application\Commands\CancelSubscriptionCommand;
-use Billing\Application\Commands\ReadSubscriptionCommand;
-use Billing\Domain\Entities\SubscriptionEntity;
-use Billing\Domain\Exceptions\PlanNotFoundException;
-use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Infrastructure\Payments\PaymentModeSelector;
-use Billing\Infrastructure\Payments\SubscriptionPaymentRecorder;
+use Billing\Infrastructure\Payments\SubscriptionWebhookActions;
+use Billing\Infrastructure\Payments\WebhookEventRegistry;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\ServerRequestInterface;
@@ -24,18 +20,18 @@ class WebhookRequestHandler implements WebhookHandlerInterface
      * PayPal reports it active again.
      */
     private const SUBSCRIPTION_OUTCOMES = [
-        'BILLING.SUBSCRIPTION.ACTIVATED' => SubscriptionPaymentRecorder::PAID,
-        'BILLING.SUBSCRIPTION.RE-ACTIVATED' => SubscriptionPaymentRecorder::PAID,
-        'BILLING.SUBSCRIPTION.PAYMENT.FAILED' => SubscriptionPaymentRecorder::FAILED,
-        'BILLING.SUBSCRIPTION.SUSPENDED' => SubscriptionPaymentRecorder::FAILED,
+        'BILLING.SUBSCRIPTION.ACTIVATED' => SubscriptionWebhookActions::PAID,
+        'BILLING.SUBSCRIPTION.RE-ACTIVATED' => SubscriptionWebhookActions::PAID,
+        'BILLING.SUBSCRIPTION.PAYMENT.FAILED' => SubscriptionWebhookActions::FAILED,
+        'BILLING.SUBSCRIPTION.SUSPENDED' => SubscriptionWebhookActions::FAILED,
     ];
 
     private PayPalWebhookRequestValidator $validator;
 
-    private SubscriptionPaymentRecorder $payments;
+    private SubscriptionWebhookActions $subscriptions;
 
     public function __construct(
-        private Dispatcher $dispatcher,
+        Dispatcher $dispatcher,
         Client $client,
         PaymentModeSelector $modeSelector,
         #[Inject('option.paypal.is_enabled')]
@@ -46,6 +42,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         ?string $sandboxWebhookId = null,
         #[Inject('option.paypal.live.webhook_id')]
         ?string $liveWebhookId = null,
+        private ?WebhookEventRegistry $events = null,
     ) {
         $webhookId = $modeSelector->select(
             $mode,
@@ -61,12 +58,16 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             $webhookId,
             $errorMessage,
         );
-        $this->payments = new SubscriptionPaymentRecorder($dispatcher);
+        $this->subscriptions = new SubscriptionWebhookActions($dispatcher);
     }
 
     public function handle(ServerRequestInterface $request): void
     {
         $event = $this->validator->validate($request);
+
+        if ($this->isRepeated($event)) {
+            return;
+        }
 
         $resource = $event->resource;
         $type = $event->event_type;
@@ -91,6 +92,15 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         }
     }
 
+    /**
+     * A delivery PayPal repeats is acknowledged without acting again
+     * (C2-34). Without a registry (tests), every delivery is new.
+     */
+    private function isRepeated(object $event): bool
+    {
+        return $this->events !== null && !$this->events->isNew('paypal', (string) $event->id);
+    }
+
     private function saveInvoice(object $resoource)
     {
     }
@@ -100,44 +110,21 @@ class WebhookRequestHandler implements WebhookHandlerInterface
     {
         if ($type === 'PAYMENT.SALE.COMPLETED') {
             // A recurring charge: the sale carries the subscription id.
-            $this->payments->record(
+            $this->subscriptions->record(
                 'paypal',
                 $resource->billing_agreement_id ?? null,
-                SubscriptionPaymentRecorder::PAID
+                SubscriptionWebhookActions::PAID
             );
             return;
         }
 
         if (isset(self::SUBSCRIPTION_OUTCOMES[$type])) {
-            $this->payments->record('paypal', $resource->id ?? null, self::SUBSCRIPTION_OUTCOMES[$type]);
+            $this->subscriptions->record('paypal', $resource->id ?? null, self::SUBSCRIPTION_OUTCOMES[$type]);
         }
     }
 
     private function cancelSubscription(object $resource)
     {
-        $cmd = new ReadSubscriptionCommand('paypal', (string) ($resource->id ?? ''));
-
-        try {
-            $sub = $this->readSubscription($cmd);
-        } catch (SubscriptionNotFoundException $th) {
-            return;
-        }
-
-        try {
-            $cmd = new CancelSubscriptionCommand($sub);
-            $this->dispatcher->dispatch($cmd);
-        } catch (PlanNotFoundException $th) {
-            //throw $th;
-        }
-    }
-
-    /** @throws SubscriptionNotFoundException */
-    private function readSubscription(
-        ReadSubscriptionCommand $command
-    ): SubscriptionEntity {
-        /** @var SubscriptionEntity $subscription */
-        $subscription = $this->dispatcher->dispatch($command);
-
-        return $subscription;
+        $this->subscriptions->cancel('paypal', $resource->id ?? null);
     }
 }

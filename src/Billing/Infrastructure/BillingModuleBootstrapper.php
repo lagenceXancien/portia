@@ -8,6 +8,7 @@ use Application;
 use Billing\Domain\Repositories\CouponRepositoryInterface;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
 use Billing\Domain\Repositories\OrderRepositoryInterface;
+use Billing\Domain\Repositories\PaymentWebhookEventRepositoryInterface;
 use Billing\Domain\Repositories\PlanRepositoryInterface;
 use Billing\Domain\Repositories\PlanSnapshotRepositoryInterface;
 use Billing\Domain\Repositories\SubscriptionRepositoryInterface;
@@ -24,6 +25,7 @@ use Billing\Infrastructure\Payments\Gateways\Stripe\Stripe;
 use Billing\Infrastructure\Payments\PaymentGatewayFactory;
 use Billing\Infrastructure\Repositories\DoctrineOrm\CouponRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\OrderRepository;
+use Billing\Infrastructure\Repositories\DoctrineOrm\PaymentWebhookEventRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\PlanRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\PlanSnapshotRepository;
 use Billing\Infrastructure\Repositories\DoctrineOrm\SubscriptionRepository;
@@ -71,6 +73,10 @@ class BillingModuleBootstrapper implements BootstrapperInterface
             ->set(
                 CouponRepositoryInterface::class,
                 CouponRepository::class
+            )
+            ->set(
+                PaymentWebhookEventRepositoryInterface::class,
+                PaymentWebhookEventRepository::class
             );
 
         // Register payment gateway implementations

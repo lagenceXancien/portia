@@ -4,20 +4,15 @@ declare(strict_types=1);
 
 namespace Billing\Infrastructure\Payments\Gateways\Stripe;
 
-use Billing\Application\Commands\CancelSubscriptionCommand;
-use Billing\Application\Commands\ReadSubscriptionCommand;
-use Billing\Domain\Entities\SubscriptionEntity;
-use Billing\Domain\Exceptions\PlanNotFoundException;
-use Billing\Domain\Exceptions\SubscriptionNotFoundException;
 use Billing\Infrastructure\Payments\PaymentModeSelector;
-use Billing\Infrastructure\Payments\SubscriptionPaymentRecorder;
+use Billing\Infrastructure\Payments\SubscriptionWebhookActions;
+use Billing\Infrastructure\Payments\WebhookEventRegistry;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
 use Presentation\Exceptions\HttpException;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
-use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Stripe\Event;
 use Stripe\StripeObject;
 use Stripe\Subscription;
@@ -33,22 +28,22 @@ class WebhookRequestHandler implements WebhookHandlerInterface
      * resumes them.
      */
     private const INVOICE_OUTCOMES = [
-        Event::INVOICE_PAID => SubscriptionPaymentRecorder::PAID,
-        Event::INVOICE_PAYMENT_SUCCEEDED => SubscriptionPaymentRecorder::PAID,
-        Event::INVOICE_PAYMENT_FAILED => SubscriptionPaymentRecorder::FAILED,
+        Event::INVOICE_PAID => SubscriptionWebhookActions::PAID,
+        Event::INVOICE_PAYMENT_SUCCEEDED => SubscriptionWebhookActions::PAID,
+        Event::INVOICE_PAYMENT_FAILED => SubscriptionWebhookActions::FAILED,
     ];
 
     /** Subscription statuses that tell whether the current period is paid (C2-30). */
     private const STATUS_OUTCOMES = [
-        Subscription::STATUS_ACTIVE => SubscriptionPaymentRecorder::PAID,
-        Subscription::STATUS_TRIALING => SubscriptionPaymentRecorder::PAID,
-        Subscription::STATUS_PAST_DUE => SubscriptionPaymentRecorder::FAILED,
-        Subscription::STATUS_UNPAID => SubscriptionPaymentRecorder::FAILED,
+        Subscription::STATUS_ACTIVE => SubscriptionWebhookActions::PAID,
+        Subscription::STATUS_TRIALING => SubscriptionWebhookActions::PAID,
+        Subscription::STATUS_PAST_DUE => SubscriptionWebhookActions::FAILED,
+        Subscription::STATUS_UNPAID => SubscriptionWebhookActions::FAILED,
     ];
 
     private ?string $secret;
 
-    private SubscriptionPaymentRecorder $payments;
+    private SubscriptionWebhookActions $subscriptions;
 
     /**
      * @param Dispatcher $dispatcher
@@ -59,7 +54,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
      * @return void
      */
     public function __construct(
-        private Dispatcher $dispatcher,
+        Dispatcher $dispatcher,
         PaymentModeSelector $modeSelector,
         #[Inject('option.stripe.mode')]
         ?string $mode = 'test',
@@ -67,6 +62,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         ?string $testSecret = null,
         #[Inject('option.stripe.live.webhook_secret')]
         ?string $liveSecret = null,
+        private ?WebhookEventRegistry $events = null,
     ) {
         $this->secret = $modeSelector->select(
             $mode,
@@ -76,7 +72,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             ],
             'test'
         );
-        $this->payments = new SubscriptionPaymentRecorder($dispatcher);
+        $this->subscriptions = new SubscriptionWebhookActions($dispatcher);
     }
 
     public function handle(ServerRequestInterface $request): void
@@ -105,12 +101,18 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             );
         }
 
+        // A delivery Stripe repeats is acknowledged without acting again
+        // (C2-34). Without a registry (tests), every delivery is new.
+        if ($this->events !== null && !$this->events->isNew('stripe', (string) $event->id)) {
+            return;
+        }
+
         $type = $event->type;
         $object = $event->data->offsetGet('object');
 
         if (isset(self::INVOICE_OUTCOMES[$type])) {
             $reference = $object->offsetGet('subscription');
-            $this->payments->record(
+            $this->subscriptions->record(
                 'stripe',
                 $reference instanceof StripeObject ? $reference->offsetGet('id') : $reference,
                 self::INVOICE_OUTCOMES[$type]
@@ -210,15 +212,11 @@ class WebhookRequestHandler implements WebhookHandlerInterface
     /**
      * @param Subscription $object
      * @return void
-     * @throws NoHandlerFoundException
      */
     private function updateSubscription(Subscription $object)
     {
-        $cmd = new ReadSubscriptionCommand('stripe', $object->id);
-
-        try {
-            $sub = $this->readSubscription($cmd);
-        } catch (SubscriptionNotFoundException $th) {
+        $sub = $this->subscriptions->find('stripe', $object->id);
+        if ($sub === null) {
             return;
         }
 
@@ -228,40 +226,12 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             Subscription::STATUS_INCOMPLETE_EXPIRED
             ])
         ) {
-            $this->cancelSubscription($sub);
+            $this->subscriptions->cancelFor($sub);
             return;
         }
 
         if (isset(self::STATUS_OUTCOMES[$object->status])) {
-            $this->payments->recordFor($sub, self::STATUS_OUTCOMES[$object->status]);
+            $this->subscriptions->recordFor($sub, self::STATUS_OUTCOMES[$object->status]);
         }
-    }
-
-    /**
-     * @param SubscriptionEntity $sub
-     * @return void
-     * @throws NoHandlerFoundException
-     */
-    private function cancelSubscription(SubscriptionEntity $sub)
-    {
-        try {
-            $cmd = new CancelSubscriptionCommand($sub);
-            $this->dispatcher->dispatch($cmd);
-        } catch (PlanNotFoundException $th) {
-            //throw $th;
-        }
-    }
-
-    /**
-     * @throws SubscriptionNotFoundException
-     * @throws NoHandlerFoundException
-     */
-    private function readSubscription(
-        ReadSubscriptionCommand $command
-    ): SubscriptionEntity {
-        /** @var SubscriptionEntity $subscription */
-        $subscription = $this->dispatcher->dispatch($command);
-
-        return $subscription;
     }
 }

@@ -14,7 +14,10 @@ use Billing\Domain\ValueObjects\SubscriptionPaymentOutcome;
 use Billing\Infrastructure\Payments\Gateways\PayPal\Client as PayPalClient;
 use Billing\Infrastructure\Payments\Gateways\PayPal\WebhookRequestHandler as PayPalWebhook;
 use Billing\Infrastructure\Payments\Gateways\Stripe\WebhookRequestHandler as StripeWebhook;
+use Billing\Domain\Entities\PaymentWebhookEventEntity;
+use Billing\Domain\Repositories\PaymentWebhookEventRepositoryInterface;
 use Billing\Infrastructure\Payments\PaymentModeSelector;
+use Billing\Infrastructure\Payments\WebhookEventRegistry;
 use Easy\Http\Message\StatusCode;
 use Laminas\Diactoros\Response\JsonResponse;
 use Laminas\Diactoros\ServerRequest;
@@ -48,19 +51,93 @@ final class PaymentWebhookEventsTest extends TestCase
         self::assertInstanceOf(CancelSubscriptionCommand::class, $this->commands[1]);
     }
 
-    public function testStripeEventDeliveredTwiceAsksTheSameCancellationTwice(): void
+    /**
+     * C2-34: Stripe retries a delivery it believes lost. The event id is
+     * remembered, so the second delivery is acknowledged without acting.
+     * Before this correction the handler kept no state and acted twice.
+     */
+    public function testStripeEventDeliveredTwiceIsAppliedOnce(): void
     {
-        // Stripe retries a delivery it believes lost. The handler keeps no
-        // state: the cancellation command itself is replay-safe
-        // (CancelSubscriptionSafetyTest).
         $payload = $this->stripeEvent('customer.subscription.deleted', 'canceled');
-        $handler = $this->stripe();
+        $handler = $this->stripe(registry: $this->registry());
 
         $handler->handle($this->stripeRequest($payload));
         $handler->handle($this->stripeRequest($payload));
 
-        $cancellations = array_filter($this->commands, static fn (object $c): bool => $c instanceof CancelSubscriptionCommand);
-        self::assertCount(2, $cancellations);
+        self::assertCount(1, $this->cancellations());
+    }
+
+    public function testTwoDifferentStripeEventsAreBothApplied(): void
+    {
+        $handler = $this->stripe(registry: $this->registry());
+
+        foreach (['evt_1', 'evt_2'] as $eventId) {
+            $handler->handle(
+                $this->stripeRequest($this->stripeEvent('customer.subscription.deleted', 'canceled', $eventId)),
+            );
+        }
+
+        self::assertCount(2, $this->cancellations());
+    }
+
+    public function testTheSameEventIdOfAnotherGatewayIsNotADuplicate(): void
+    {
+        $registry = $this->registry();
+        $registry->isNew('paypal', 'evt_test');
+
+        $this->stripe(registry: $registry)
+            ->handle($this->stripeRequest($this->stripeEvent('customer.subscription.deleted', 'canceled')));
+
+        self::assertCount(1, $this->cancellations());
+    }
+
+    public function testAForgedStripeDeliveryIsNotRememberedAsProcessed(): void
+    {
+        $registry = $this->registry();
+        $payload = $this->stripeEvent('customer.subscription.deleted', 'canceled');
+        $handler = $this->stripe(registry: $registry);
+
+        try {
+            $forged = self::stripeSignature($payload, time(), 'whsec_attacker');
+            $handler->handle($this->stripeRequest($payload, $forged));
+        } catch (HttpException) {
+        }
+        $handler->handle($this->stripeRequest($payload));
+
+        self::assertCount(1, $this->cancellations(), 'the genuine delivery after a forged one must be applied');
+    }
+
+    public function testPayPalEventDeliveredTwiceIsAppliedOnce(): void
+    {
+        $sent = null;
+        $verified = new JsonResponse(['verification_status' => 'SUCCESS']);
+        $handler = $this->payPal($verified, $sent, registry: $this->registry());
+        $payload = $this->payPalEvent('BILLING.SUBSCRIPTION.CANCELLED');
+
+        $handler->handle($this->payPalRequest($payload));
+        $handler->handle($this->payPalRequest($payload));
+
+        self::assertCount(1, $this->cancellations());
+    }
+
+    public function testAPayPalEventWithoutAnIdIsRefused(): void
+    {
+        $client = $this->createMock(PayPalClient::class);
+        $client->expects(self::never())->method('sendRequest');
+        $handler = new PayPalWebhook(
+            $this->dispatcher(true),
+            $client,
+            new PaymentModeSelector(),
+            true,
+            sandboxWebhookId: 'WH-test',
+        );
+
+        $this->expectException(HttpException::class);
+
+        $handler->handle($this->payPalRequest(json_encode([
+            'event_type' => 'BILLING.SUBSCRIPTION.CANCELLED',
+            'resource' => ['id' => 'I-SUBSCRIPTION123'],
+        ], JSON_THROW_ON_ERROR)));
     }
 
     /**
@@ -471,14 +548,53 @@ final class PaymentWebhookEventsTest extends TestCase
         self::assertInstanceOf(SubscriptionEntity::class, $command->subscription);
     }
 
-    private function stripe(bool $known = true): StripeWebhook
+    /** @return list<CancelSubscriptionCommand> */
+    private function cancellations(): array
     {
-        return new StripeWebhook($this->dispatcher($known), new PaymentModeSelector(), testSecret: self::STRIPE_SECRET);
+        return array_values(array_filter(
+            $this->commands,
+            static fn (object $command): bool => $command instanceof CancelSubscriptionCommand,
+        ));
+    }
+
+    /** A registry over an in-memory repository: what the database does, without it. */
+    private function registry(): WebhookEventRegistry
+    {
+        $repository = $this->createMock(PaymentWebhookEventRepositoryInterface::class);
+        $seen = [];
+        $repository->method('has')->willReturnCallback(
+            static function (string $gateway, string $eventId) use (&$seen): bool {
+                return isset($seen[$gateway . "\0" . $eventId]);
+            },
+        );
+        $repository->method('add')->willReturnCallback(
+            static function (PaymentWebhookEventEntity $event) use (&$seen, $repository) {
+                $seen[$event->getGateway() . "\0" . $event->getEventId()] = true;
+
+                return $repository;
+            },
+        );
+
+        return new WebhookEventRegistry($repository);
+    }
+
+    private function stripe(bool $known = true, ?WebhookEventRegistry $registry = null): StripeWebhook
+    {
+        return new StripeWebhook(
+            $this->dispatcher($known),
+            new PaymentModeSelector(),
+            testSecret: self::STRIPE_SECRET,
+            events: $registry,
+        );
     }
 
     /** @param array<string, mixed>|null $verification Body sent to the provider, by reference. */
-    private function payPal(ResponseInterface $answer, ?array &$verification, bool $known = true): PayPalWebhook
-    {
+    private function payPal(
+        ResponseInterface $answer,
+        ?array &$verification,
+        bool $known = true,
+        ?WebhookEventRegistry $registry = null,
+    ): PayPalWebhook {
         $client = $this->createMock(PayPalClient::class);
         $client->method('sendRequest')->willReturnCallback(
             static function (string $method, string $path, array $body) use ($answer, &$verification): ResponseInterface {
@@ -491,7 +607,14 @@ final class PaymentWebhookEventsTest extends TestCase
             },
         );
 
-        return new PayPalWebhook($this->dispatcher($known), $client, new PaymentModeSelector(), true, sandboxWebhookId: 'WH-test');
+        return new PayPalWebhook(
+            $this->dispatcher($known),
+            $client,
+            new PaymentModeSelector(),
+            true,
+            sandboxWebhookId: 'WH-test',
+            events: $registry,
+        );
     }
 
     private function dispatcher(bool $known): Dispatcher
@@ -524,10 +647,10 @@ final class PaymentWebhookEventsTest extends TestCase
         return 't=' . $timestamp . ',v1=' . hash_hmac('sha256', $timestamp . '.' . $payload, $secret);
     }
 
-    private static function stripeEvent(string $type, string $status): string
+    private static function stripeEvent(string $type, string $status, string $eventId = 'evt_test'): string
     {
         return json_encode([
-            'id' => 'evt_test',
+            'id' => $eventId,
             'object' => 'event',
             'type' => $type,
             'data' => ['object' => ['id' => self::SUBSCRIPTION, 'object' => 'subscription', 'status' => $status]],

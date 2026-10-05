@@ -31,6 +31,7 @@ ALTER TABLE learning_mastery_snapshots RENAME INDEX fk_learning_mastery_user TO 
 ALTER TABLE learning_memory_cards RENAME INDEX fk_learning_memory_user TO IDX_472653C6A76ED395
 ALTER TABLE learning_memory_cards RENAME INDEX idx_learning_memory_source_activity TO IDX_472653C6BDBF3036
 ALTER TABLE oauth_transaction RENAME INDEX idx_oauth_transaction_link_user TO IDX_2E16A97ADA088960
+ALTER TABLE payment_webhook_event CHANGE event_id event_id VARCHAR(255) NOT NULL
 ALTER TABLE privacy_erasure_asset DROP FOREIGN KEY FK_PRIVACY_ERASURE_ASSET_REQUEST
 ALTER TABLE privacy_erasure_outbox DROP FOREIGN KEY FK_PRIVACY_ERASURE_OUTBOX_REQUEST
 ALTER TABLE visual_studio_project CHANGE schema_version schema_version INT NOT NULL, CHANGE status status VARCHAR(32) NOT NULL
