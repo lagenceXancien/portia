@@ -22,7 +22,11 @@ FROM php:8.2-fpm-bookworm@sha256:deaf4ad0247d3b1581432245a04b8cc601ff546e2676fac
 
 # Runtime system packages only: no git, no build headers (US-051). unzip is
 # kept for Composer archive extraction; curl serves the HEALTHCHECK.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The base image is pinned by digest, so its Debian packages age between two
+# digest bumps: apply the Debian security updates at build time, otherwise
+# the Trivy image gate fails on every CVE fixed since the pinned digest.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     nginx \
     supervisor \
     unzip \
