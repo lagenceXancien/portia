@@ -97,6 +97,53 @@ final class AuthorizationMiddlewareTest extends TestCase
         self::assertSame(2, $this->handled);
     }
 
+    /**
+     * C2-35: the guard recognises exact prefixes, not substrings. Before
+     * this correction "/auth/" anywhere in the path opened the route to
+     * anonymous visitors, and "/admin" anywhere closed it to users.
+     *
+     * @dataProvider pathsThatOnlyLookLikeTheAuthenticationApi
+     */
+    public function testAPathThatOnlyContainsAuthIsNotOpenToAnonymousVisitors(string $path): void
+    {
+        $this->assertRefused($path, null);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function pathsThatOnlyLookLikeTheAuthenticationApi(): iterable
+    {
+        yield 'auth in the middle of an api path' => ['/api/library/auth/items'];
+        yield 'auth in the middle of an app path' => ['/app/auth/settings'];
+        yield 'auth as a query-like segment' => ['/api/users/auth/'];
+        yield 'auth in the administration' => ['/admin/auth/users'];
+        yield 'prefix of a longer segment' => ['/api/authors'];
+    }
+
+    /** @dataProvider pathsThatOnlyLookLikeTheAdministration */
+    public function testAPathThatOnlyContainsAdminIsNotReservedToAdministrators(string $path): void
+    {
+        $this->process($path, $this->user(Role::USER, Status::ACTIVE));
+
+        self::assertSame(1, $this->handled);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function pathsThatOnlyLookLikeTheAdministration(): iterable
+    {
+        yield 'admin in the middle of an app path' => ['/app/workspaces/admin/members'];
+        yield 'admin in the middle of an api path' => ['/api/presets/admin'];
+        yield 'prefix of a longer segment' => ['/app/administration'];
+    }
+
+    public function testTheAdministrationGuardCoversTheExactPrefixOnly(): void
+    {
+        $this->assertRefused('/admin', $this->user(Role::USER, Status::ACTIVE));
+        $this->assertRefused('/admin/', $this->user(Role::USER, Status::ACTIVE));
+        $this->process('/administrators', $this->user(Role::USER, Status::ACTIVE));
+
+        self::assertSame(1, $this->handled);
+    }
+
     public function testRoleIsAUserByDefault(): void
     {
         $user = new UserEntity(new Email('new@example.test'), new FirstName('New'), new LastName('User'));

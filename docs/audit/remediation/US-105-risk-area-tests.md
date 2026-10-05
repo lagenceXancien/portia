@@ -65,12 +65,14 @@ Le dossier `data/` est copié dans l'image Docker comme le reste du dépôt.
 | `PresetAccessControl.php` | 0 % | 86 % |
 | `VoiceAccessControl.php` | 0 % | 87 % |
 
-Constat, non corrigé : la garde reconnaît les routes d'authentification et
-d'administration par la présence de `/auth/` ou de `/admin` n'importe où
-dans le chemin. Aujourd'hui seules les routes d'authentification
-contiennent `/auth/`. Une future route applicative dont le chemin
-contiendrait `/auth/` serait ouverte aux visiteurs anonymes. À remplacer
-par une comparaison sur le début du chemin.
+Constat corrigé, correction C2-35 du lot 2 : la garde
+reconnaissait les routes d'authentification et d'administration par la
+présence de `/auth/` ou de `/admin` n'importe où dans le chemin. Elle
+compare désormais le début du chemin à une liste exacte de préfixes,
+`/api/auth` et `/admin`, segment entier compris. `AuthorizationMiddlewareTest`
+vérifie qu'un chemin contenant `/auth/` au milieu reste fermé aux visiteurs
+anonymes et qu'un chemin contenant `/admin` au milieu, ou `/administration`,
+n'est pas réservé aux administrateurs.
 
 ## US-106 — Stockage de fichiers
 
