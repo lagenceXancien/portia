@@ -107,8 +107,12 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 - **Image** : Debian bookworm, sans `git`, sans compilateur ni en-têtes C
   (la chaîne de compilation de l'image de base est retirée après la
   construction des extensions). Restent `unzip` et Composer, utilisés à
-  l'exécution par l'installateur d'extensions de l'application, et `curl`
-  pour la sonde de santé.
+  l'exécution par l'installateur d'extensions de l'administration, et `curl`
+  pour la sonde de santé. Cet installateur écrit dans le système de fichiers
+  de l'instance qui l'exécute : il n'est utilisable qu'en instance unique,
+  et la cible à plusieurs instances intègre les extensions à l'image au
+  moment de la construction
+  ([TARGET_ARCHITECTURE.md](TARGET_ARCHITECTURE.md), paragraphe 5).
 
 ## 5. Réseau et sécurité d'exécution
 
@@ -124,8 +128,10 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 
 ## 6. Écarts connus et suites
 
-- La production cible (hébergeur, reverse proxy, IaC) n'est pas encore
-  arrêtée : US-054 et US-055.
+- La production cible n'est pas encore arrêtée : l'hébergeur est Scaleway
+  (US-070), l'outil d'infrastructure as code attend la décision préparée
+  dans [US-054-iac-decision.md](../audit/remediation/US-054-iac-decision.md),
+  la description de la production (US-055) suit cette décision.
 - Stockage des fichiers : disque local ou bucket S3 privé, voir
   [STORAGE.md](STORAGE.md). Le fournisseur de production reste à choisir
   (US-070) et la politique de rétention à décider (US-073).

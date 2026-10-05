@@ -8,7 +8,7 @@ Date : 2026-09-28. Outils : `grep`, Semgrep 1.172.0 (règle
 
 | Source | Comptage | Explication |
 | --- | --- | --- |
-| Plan de remédiation (audit) | 23 dans 13 fichiers | approximation du rapport Semgrep ci-dessous |
+| Plan de remédiation (audit) | 23 dans 13 fichiers | ordre de grandeur repris du rapport Semgrep ci-dessous : même nombre d'appels, un fichier de moins ; le rapport Semgrep, joint à l'audit, fait foi et sert de point de départ |
 | Rapport Semgrep de l'audit (24/07/2026) | **24 dans 15 fichiers** | 23 dans `src/` (14 fichiers) + 1 dans `migrations/update/Version30200.php` |
 | `grep "unlink("` dans `src/` (24/09/2026) | 25 dans 16 fichiers | 23 vrais `unlink()` + 2 faux positifs : la méthode métier `PlanSnapshotEntity::unlink()` et son appel dans `CheckoutRequestHandler`, qui ne touchent pas au système de fichiers |
 | Semgrep sur le dépôt avant correction (28/09/2026) | 24 dans 15 fichiers | identique au rapport d'audit |
@@ -110,6 +110,11 @@ SQLite) et audit défaillant.
 
 L'alerte restante est `migrations/update/Version30200.php` : script de mise à
 jour historique, hors `src/`, qui supprime un fichier source à chemin constant ;
-justifiée, non migrée. Les deux `unlink()` de `SafeFileRemover` portent une
-annotation `nosemgrep` motivée (puits contrôlé). La suite PHPUnit complète et
-le gate de dette statique passent sans ajout de dette.
+justifiée, non migrée. Le code de `src/` porte quatre annotations
+`nosemgrep`, chacune motivée par le commentaire qui la précède : une pour la
+règle `unlink-use`, sur l'appel `unlink()` de `SafeFileRemover` (puits
+contrôlé), et trois pour la règle `doctrine-dbal-dangerous-query`, sur des
+requêtes assemblées à partir de fragments littéraux avec valeurs liées, dans
+`PrivacyDataExporter`, `ListWorkFoldersRequestHandler` et
+`PrivateStorageMigrationService` (US-027). La suite PHPUnit complète et le
+gate de dette statique passent sans ajout de dette.

@@ -67,7 +67,7 @@ fichier Compose, fichiers sur le disque du serveur.
 | Journaux applicatifs | avec état | `var/log` de chaque instance | **non** |
 | Tâches planifiées | sans état propre | boucle dans chaque conteneur, verrou en base | oui depuis US-090 |
 | Registre des modèles IA | avec état | `config/registry/registry.json` dans l'image | **non** |
-| Extensions et thèmes installés | avec état | `extra/`, `vendor/`, `composer.json` dans l'image | **non** |
+| Extensions et thèmes installés | avec état | `extra/`, `vendor/`, `composer.json` dans l'image ; l'installateur de l'administration, qui garde `unzip` et Composer dans l'image, n'écrit que sur l'instance qui l'exécute | **non** |
 | Secrets | avec état | `.env` aujourd'hui | à centraliser |
 
 ## 3. Ce qui fonctionne déjà avec plusieurs instances

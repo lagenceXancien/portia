@@ -29,11 +29,12 @@ les fichiers `.htaccess` et `.gitkeep` conservés.
 `DeliveryPackageContractTest`, 4 tests, vérifie les règles et l'absence de
 ces fichiers dans l'index git.
 
-Les règles s'appliquent au commit archivé, pas à la copie de travail. Essai
-du 01/10/2026 dans un clone de travail où les règles étaient commitées :
-l'archive compte 4 101 entrées, sans `.env`, sans `empreinte_output/`,
-avec `.env.example` et les deux `.htaccess`. Sur le commit courant, qui
-ne contient pas encore les règles, le script refuse l'archive à cause de
+Les règles s'appliquent au commit archivé, pas à la copie de travail. Elles
+sont commitées depuis `2e6f0e4` (01/10/2026) : depuis ce commit, le script
+construit l'archive de tout commit du dépôt. Essai du 01/10/2026 sur le
+commit qui les introduit : l'archive compte 4 101 entrées, sans `.env`,
+sans `empreinte_output/`, avec `.env.example` et les deux `.htaccess`. Sur
+un commit antérieur aux règles, le script refuse l'archive à cause de
 `empreinte_output/` : c'est le comportement attendu.
 
 ## US-171 — Commit de référence
@@ -74,9 +75,12 @@ Méthode, lisible dans `scripts/release-archive.sh` :
 Tout vient des objets git du commit, jamais du disque : un tiers qui a le
 dépôt obtient les mêmes valeurs.
 
-Empreintes du périmètre pour le commit `71660543a1b0604503a2bf6b70bd92e8b936c71d`, le dernier poussé.
-Elles ne dépendent pas des règles d'exclusion. Celles des archives sont à
-produire sur le commit de référence, une fois décidé :
+Empreintes du périmètre calculées le 01/10/2026 sur le commit
+`71660543a1b0604503a2bf6b70bd92e8b936c71d`, à titre d'exemple de la méthode.
+Elles ne dépendent pas des règles d'exclusion. Les valeurs qui font foi sont
+celles du commit final du lot 2, régénérées avec le rapport de scan et le
+SBOM (C2-50) et consignées dans [US-018-scan-report.md](US-018-scan-report.md)
+avec le SHA de ce commit ; celles des archives sont produites au même moment :
 
 | Périmètre | SHA-256 |
 | --- | --- |

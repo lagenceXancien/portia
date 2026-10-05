@@ -50,7 +50,7 @@ et bornés.
 
 | Jeu de règles | Avant | Après |
 | --- | ---: | ---: |
-| `doctrine-dbal-dangerous-query` | 3 | 1 |
+| `doctrine-dbal-dangerous-query` | 3 | **0** : les trois appels restants, requêtes assemblées à partir de fragments littéraux avec valeurs liées, portent une annotation `nosemgrep` motivée (`PrivacyDataExporter`, `ListWorkFoldersRequestHandler`, `PrivateStorageMigrationService`) |
 | `weak-crypto` | 11 | 11 |
 | Gate CI (`r/php.doctrine.security` + `r/php.lang.security` hors `weak-crypto`) | — | **0 alerte** |
 

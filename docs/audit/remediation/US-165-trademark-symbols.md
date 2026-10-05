@@ -43,9 +43,9 @@ Base de la recette : aucun modèle enregistré ne contient `™` ni `®`.
 Point à soumettre au juridique avec US-163 : les trois noms portant `™`
 sont des noms de fonctions, « PromptKit », « PromptMaster » et « Calendrier
 Social Pro ». Leur disponibilité n'a pas été vérifiée. Si l'acquéreur ne
-souhaite revendiquer aucun signe, le `™` se retire en modifiant les cinq
-lignes des fichiers ci-dessus et les titres des modèles déjà importés en
-base.
+souhaite revendiquer aucun signe, le `™` se retire en modifiant les
+quatorze lignes des quatre fichiers ci-dessus et les titres des modèles déjà
+importés en base.
 
 ## Garde-fou
 

@@ -8,7 +8,7 @@ Date : 2026-09-30. Documentation :
 | Story | Sujet | État |
 | --- | --- | --- |
 | US-100 | PCOV et rapports PHPUnit | fait |
-| US-101 | Job CI de couverture, rapport initial | fait ; **le job n'a pas encore tourné sur GitHub** |
+| US-101 | Job CI de couverture, rapport initial | fait ; le job `PHP code coverage (PCOV) and non-regression gate` tourne sur GitHub à chaque pull request, vert sur la PR #11 le 05/10/2026 |
 | US-102 | Seuil et plan d'augmentation | seuil de non-régression en place ; paliers proposés, **validation de l'acquéreur attendue** |
 | US-103 | Tests de la zone paiement | fait |
 | US-104 | Tests de la zone authentification | fait |
