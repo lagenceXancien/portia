@@ -45,7 +45,7 @@ Lecture des états :
 | --- | --- | --- | --- |
 | 15 | Stockage objet migré vers S3, ou plan validé | Fait, décision attendue : code, migration et tests livrés ; fournisseur et rétention à décider | [US-071-object-storage.md](US-071-object-storage.md), [US-070-object-storage-provider-decision.md](US-070-object-storage-provider-decision.md), [US-073-storage-retention-decision.md](US-073-storage-retention-decision.md) |
 | 16 | MySQL configuré pour la production | Fait : refus de démarrage hors MySQL, CI sur MySQL 8.0.46, recette sur MySQL | [US-056-mysql-production.md](US-056-mysql-production.md), [US-059-schema-review.md](US-059-schema-review.md) |
-| 17 | Documentation IaC produite | Attend l'acquéreur : outil et hébergeur non choisis, US-054 et US-055 | [../../infrastructure/TARGET_ARCHITECTURE.md](../../infrastructure/TARGET_ARCHITECTURE.md) |
+| 17 | Documentation IaC produite | Attend l'acquéreur : fiche de décision rédigée (C2-53), outil à choisir ; l'hébergeur est Scaleway depuis le 04/10/2026 ; US-055 suit la décision | [US-054-iac-decision.md](US-054-iac-decision.md), [../../infrastructure/TARGET_ARCHITECTURE.md](../../infrastructure/TARGET_ARCHITECTURE.md) |
 | 18 | Dockerfile et Compose disponibles | Fait : image épinglée, sans root, démarrage vérifié | [US-050-runtime-environment.md](US-050-runtime-environment.md), [US-005-docker-startup.txt](US-005-docker-startup.txt) |
 | 19 | Documentation HA produite | Fait, décision attendue : palier de disponibilité à choisir | [US-090-multi-instance.md](US-090-multi-instance.md), [US-092-high-availability-decision.md](US-092-high-availability-decision.md) |
 
