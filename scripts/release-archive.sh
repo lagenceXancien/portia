@@ -18,7 +18,8 @@ COMMIT="$(git rev-parse --verify "${1:-HEAD}^{commit}")"
 SHORT="$(git rev-parse --short=12 "$COMMIT")"
 OUT="${2:-dist}"
 NAME="avatawork-$(git show "$COMMIT:VERSION" | tr -d '[:space:]')-$SHORT"
-FORBIDDEN='^[^/]+/(\.env($|\.(?!example))|vendor/|node_modules/|var/.+|public/uploads/.+|empreinte_output/|.*(^|/)\._|.*\.DS_Store)'
+# C2-24: "(.*/)?\._" also catches a "._*" file at the root of the archive.
+FORBIDDEN='^[^/]+/(\.env($|\.(?!example))|vendor/|node_modules/|var/.+|public/uploads/.+|empreinte_output/|(.*/)?\._|.*\.DS_Store)'
 
 mkdir -p "$OUT"
 
