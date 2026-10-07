@@ -7,9 +7,10 @@
 # 20260929T181500Z, that holds:
 #   database.sql.gz.gpg    consistent dump of the database
 #   files.tar.gz.gpg       public uploads and private files of the local
-#                          disk. With the object storage, the versioning of
-#                          the bucket protects the files and is checked
-#                          here; files not migrated yet are still archived
+#                          disk. With the object storage, the files are
+#                          mirrored into the off-site bucket (C2-07) and the
+#                          set lists them in files.index; files not migrated
+#                          yet are still archived
 #   integrity.tar.gz.gpg   row count and checksum of every table, SHA-256 of
 #                          every file: what a restoration is compared with
 #   configuration.tar.gz.gpg  the .env file, only on request
@@ -34,7 +35,6 @@ WORK="$SET.partial"
 STARTED="$(date +%s)"
 
 INTEGRITY=""
-DUMP=""
 SCRATCH=""
 
 cleanup() {
@@ -43,8 +43,6 @@ cleanup() {
     [ -z "$INTEGRITY" ] || rm -rf "$INTEGRITY"
     if [ "$status" -ne 0 ]; then
         rm -rf "$WORK"
-        # Nothing of a failed backup stays in the database container.
-        [ -z "$DUMP" ] || compose exec -T -e DUMP="$DUMP" db sh -c 'rm -f "$DUMP"' < /dev/null || true
         [ -z "$SCRATCH" ] || database_admin "" "DROP DATABASE IF EXISTS \`$SCRATCH\`" || true
         [ -n "${BACKUP_ALERTED:-}" ] \
             || alert "Avatawork backup: the backup started at $STAMP failed (exit code $status)"
@@ -60,32 +58,34 @@ container_value() {
 }
 
 DATABASE="$(database_name)"
-DUMP="/tmp/avatawork-backup-$STAMP.sql"
 SCRATCH="backup_verify_$(printf '%s' "$STAMP" | tr '[:upper:]' '[:lower:]')"
 INTEGRITY="$(mktemp -d)"
 
 log "backup $STAMP: database"
 # One consistent snapshot, taken without locking the tables (InnoDB). The
-# dump is written inside the database container, where the data already is
-# in clear, and leaves it compressed and encrypted.
-compose exec -T -e DUMP="$DUMP" db sh -c \
-    'umask 077; MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root \
+# dump streams from the database container straight into gzip and GnuPG:
+# no file in clear is written anywhere, not even in the container (C2-08).
+# The last line of the stream tells whether mysqldump finished.
+compose exec -T db sh -c \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root \
         --single-transaction --quick --routines --triggers --events --hex-blob \
         --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 \
-        --result-file="$DUMP" "$MYSQL_DATABASE"' < /dev/null
-compose exec -T -e DUMP="$DUMP" db sh -c 'tail -n 1 "$DUMP" | grep -q "^-- Dump completed"' < /dev/null \
-    || fail "the dump of the database is incomplete"
-compose exec -T -e DUMP="$DUMP" db sh -c 'cat "$DUMP"' < /dev/null \
+        "$MYSQL_DATABASE"' < /dev/null \
+    | tee >(tail -n 1 > "$INTEGRITY/dump.last") \
     | gzip -6 | encrypt > "$WORK/database.sql.gz.gpg"
+grep -q "^-- Dump completed" "$INTEGRITY/dump.last" \
+    || fail "the dump of the database is incomplete"
 
 if [ "${BACKUP_VERIFY_DUMP:-true}" = "true" ]; then
-    log "backup $STAMP: the dump is loaded into a scratch database and measured"
-    # Proof that this dump can be restored, and exact values to compare a
-    # restoration with: they describe the dump, not the live database.
+    log "backup $STAMP: the encrypted dump is loaded into a scratch database and measured"
+    # Proof that this artifact, as written, can be restored, and exact values
+    # to compare a restoration with: they describe the dump, not the live
+    # database. The data is decrypted in memory, on its way to the server.
     database_admin "" "DROP DATABASE IF EXISTS \`$SCRATCH\`; CREATE DATABASE \`$SCRATCH\`"
-    compose exec -T -e DUMP="$DUMP" -e SCRATCH="$SCRATCH" db sh -c \
-        'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --default-character-set=utf8mb4 "$SCRATCH" < "$DUMP"' \
-        < /dev/null || fail "the dump cannot be loaded: this backup is not restorable"
+    decrypt < "$WORK/database.sql.gz.gpg" | gzip --decompress --stdout \
+        | compose exec -T -e SCRATCH="$SCRATCH" db sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --default-character-set=utf8mb4 "$SCRATCH"' \
+        || fail "the dump cannot be loaded: this backup is not restorable"
     table_integrity "$SCRATCH" > "$INTEGRITY/tables.tsv"
     printf 'dump\n' > "$INTEGRITY/source"
     database_admin "" "DROP DATABASE \`$SCRATCH\`"
@@ -94,14 +94,13 @@ else
     table_integrity "$DATABASE" > "$INTEGRITY/tables.tsv"
     printf 'live\n' > "$INTEGRITY/source"
 fi
-compose exec -T -e DUMP="$DUMP" db sh -c 'rm -f "$DUMP"' < /dev/null
 
 STORAGE_DRIVER_VALUE="$(container_value app STORAGE_DRIVER)"
 STORAGE_DRIVER_VALUE="${STORAGE_DRIVER_VALUE:-local}"
 FILE_COUNT=0
 FILE_BYTES=0
-# What protects the user files: archive (this set), bucket-versioning,
-# external (declared by the operator) or none.
+# What protects the user files: archive (this set), offsite-mirror (the
+# bucket files copied into the off-site bucket, C2-07) or none.
 FILES_PROTECTION="archive"
 
 # Files of the local disk: all of them with the local storage, those not
@@ -129,19 +128,16 @@ if [ "$STORAGE_DRIVER_VALUE" = "local" ] || [ "$FILE_COUNT" -gt 0 ]; then
 fi
 
 if [ "$STORAGE_DRIVER_VALUE" != "local" ]; then
-    # The files live in the bucket of the application. They are not copied
-    # here: the versioning of the bucket keeps every version of every file,
-    # and this script reads whether it is enabled.
-    VERSIONING="$(compose exec -T -u www-data app php bin/console app:storage:check < /dev/null 2>/dev/null \
-        | awk '$2 == "versioning" { print $3 }' | tr -d '\r' || true)"
-    VERSIONING="${VERSIONING:-unknown}"
-    log "backup $STAMP: files are in the object storage, versioning of the bucket: $VERSIONING"
-    if [ "$VERSIONING" = "Enabled" ]; then
-        FILES_PROTECTION="bucket-versioning"
-    elif [ "${BACKUP_REQUIRE_BUCKET_VERSIONING:-true}" = "true" ]; then
-        FILES_PROTECTION="none"
-    else
-        FILES_PROTECTION="external"
+    # The files live in the bucket of the application: they are copied into
+    # the off-site bucket, another bucket with other credentials, whether or
+    # not the application bucket is versioned (decision of 2026-10-04, C2-07).
+    # Without an off-site bucket nothing protects them, and the backup says so.
+    FILES_PROTECTION="none"
+    if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
+        log "backup $STAMP: files are in the object storage, mirroring them off site"
+        vault mirror-files "$STAMP" < /dev/null \
+            || fail "the mirror of the user files into the off-site bucket failed"
+        FILES_PROTECTION="offsite-mirror"
     fi
 fi
 
@@ -199,22 +195,25 @@ if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
     done
 fi
 
-if [ -n "${BACKUP_RETENTION_DAYS:-}" ]; then
-    limit="$(( $(date +%s) - BACKUP_RETENTION_DAYS * 86400 ))"
-    for stamp in $(backup_sets); do
-        if [ "$stamp" != "$STAMP" ] && [ "$(stamp_epoch "$stamp")" -lt "$limit" ]; then
-            rm -rf "${BACKUP_DIR:?}/$stamp"
-            log "backup $STAMP: set $stamp deleted, older than $BACKUP_RETENTION_DAYS days"
-        fi
-    done
-else
-    log "backup $STAMP: BACKUP_RETENTION_DAYS is not set, no old set is deleted"
+# Retention (C2-08): the local sets older than BACKUP_RETENTION_DAYS are
+# deleted; the off-site sets too, when the credentials allow a deletion,
+# otherwise the lifecycle rule of the bucket does it (BACKUP.md).
+limit="$(( $(date +%s) - BACKUP_RETENTION_DAYS * 86400 ))"
+for stamp in $(backup_sets); do
+    if [ "$stamp" != "$STAMP" ] && [ "$(stamp_epoch "$stamp")" -lt "$limit" ]; then
+        rm -rf "${BACKUP_DIR:?}/$stamp"
+        log "backup $STAMP: set $stamp deleted, older than $BACKUP_RETENTION_DAYS days"
+    fi
+done
+if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
+    vault prune "$BACKUP_RETENTION_DAYS" < /dev/null \
+        || log "backup $STAMP: WARNING: the off-site sets could not be pruned; a lifecycle rule of the bucket must do it"
 fi
 
 printf '%s\n' "$STAMP"
 
 # The database is saved; the operator still has to know that the files are not.
 [ "$FILES_PROTECTION" != "none" ] \
-    || fail "the database is saved in $STAMP, but the user files are in a bucket without versioning: nothing protects them"
+    || fail "the database is saved in $STAMP, but the user files are in a bucket and no off-site bucket (BACKUP_S3_BUCKET) mirrors them"
 
 log "backup $STAMP: done in $(( $(date +%s) - STARTED )) s"

@@ -57,10 +57,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A restoration that stops half way, application stopped and database
+# partly loaded, must reach someone at once (C2-08).
+on_failure() {
+    local status=$?
+    alert "Avatawork restore: the restoration of $STAMP failed (exit code $status) at: $BASH_COMMAND"
+    exit "$status"
+}
+trap on_failure ERR
+
 if [ "$OFFSITE" -eq 1 ]; then
     log "restore $STAMP: fetching the set from the off-site bucket"
     mkdir -p "$SET"
-    mapfile -t NAMES < <(vault list < /dev/null | cut -f1 | grep -E "^$STAMP/" || true)
+    mapfile -t NAMES < <(vault list "$STAMP/" < /dev/null | cut -f1 | grep -E "^$STAMP/" | grep -v '/files.index$' || true)
     [ "${#NAMES[@]}" -gt 0 ] || { log "ERROR: the off-site bucket holds no set $STAMP"; exit 1; }
     for name in "${NAMES[@]}"; do
         vault fetch "$name" < /dev/null > "$SET/$(basename "$name")"
@@ -95,6 +104,9 @@ compose stop app >/dev/null
 if [ "$EXISTING" -gt 0 ]; then
     log "restore $STAMP: emptying the database $DATABASE"
     database_admin "" "DROP DATABASE \`$DATABASE\`; CREATE DATABASE \`$DATABASE\`"
+else
+    # After a disaster the database itself may be gone (C2-09).
+    database_admin "" "CREATE DATABASE IF NOT EXISTS \`$DATABASE\`"
 fi
 
 log "restore $STAMP: database"
@@ -120,6 +132,15 @@ if [ -f "$PLAIN/files.tar.gz" ]; then
     ' sh "$REPLACE" < "$PLAIN/files.tar.gz"
 else
     log "restore $STAMP: the set holds no file archive, the files are in the object storage"
+fi
+
+if [ -n "${BACKUP_S3_BUCKET:-}" ] && grep -q '"files_protection": "offsite-mirror"' "$SET/manifest.json"; then
+    log "restore $STAMP: user files, from the off-site mirror into the application bucket"
+    if [ "$REPLACE" -eq 1 ]; then
+        vault restore-files "$STAMP" --replace-existing < /dev/null
+    else
+        vault restore-files "$STAMP" < /dev/null
+    fi
 fi
 
 log "restore $STAMP: comparing with the integrity data of the backup"

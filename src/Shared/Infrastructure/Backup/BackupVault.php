@@ -19,6 +19,8 @@ final class BackupVault
 {
     private const NAME = '#\A[0-9]{8}T[0-9]{6}Z/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\z#';
 
+    private const STAMP = '#\A[0-9]{8}T[0-9]{6}Z\z#';
+
     private S3ClientInterface $client;
 
     public function __construct(
@@ -32,6 +34,72 @@ final class BackupVault
 
         $this->assertUsable($environment);
         $this->client = $clients->internal($configuration);
+    }
+
+    /**
+     * Deletes the backup sets older than the retention, when the
+     * credentials allow it (C2-08). The mirror of the files is kept: it
+     * belongs to no set. Returns the stamps deleted.
+     *
+     * @return list<string>
+     */
+    public function prune(int $retentionDays, ?int $now = null): array
+    {
+        if ($retentionDays < 1) {
+            throw new InvalidArgumentException('The retention must be at least one day.');
+        }
+
+        $limit = ($now ?? time()) - $retentionDays * 86_400;
+        $deleted = [];
+        foreach ($this->sets() as $stamp) {
+            if (self::epoch($stamp) >= $limit) {
+                continue;
+            }
+            $names = array_keys($this->list($stamp . '/'));
+            foreach (array_chunk($names, 1000) as $chunk) {
+                $this->client->deleteObjects([
+                    'Bucket' => $this->configuration->bucket,
+                    'Delete' => ['Objects' => array_map(static fn (string $name): array => ['Key' => $name], $chunk)],
+                ]);
+            }
+            $deleted[] = $stamp;
+        }
+
+        return $deleted;
+    }
+
+    /** @return list<string> The stamps of the sets stored off site, oldest first. */
+    public function sets(): array
+    {
+        $stamps = [];
+        $pages = $this->client->getPaginator(
+            'ListObjectsV2',
+            ['Bucket' => $this->configuration->bucket, 'Delimiter' => '/'],
+        );
+        foreach ($pages as $page) {
+            foreach ($page['CommonPrefixes'] ?? [] as $prefix) {
+                $stamp = rtrim((string) $prefix['Prefix'], '/');
+                if (preg_match(self::STAMP, $stamp) === 1) {
+                    $stamps[] = $stamp;
+                }
+            }
+        }
+        sort($stamps);
+
+        return $stamps;
+    }
+
+    /** The UTC time a stamp names. */
+    public static function epoch(string $stamp): int
+    {
+        return (int) gmmktime(
+            (int) substr($stamp, 9, 2),
+            (int) substr($stamp, 11, 2),
+            (int) substr($stamp, 13, 2),
+            (int) substr($stamp, 4, 2),
+            (int) substr($stamp, 6, 2),
+            (int) substr($stamp, 0, 4),
+        );
     }
 
     private function assertUsable(string $environment): void
@@ -86,7 +154,7 @@ final class BackupVault
      * @param resource $stream
      * @return resource
      */
-    private function seekable($stream)
+    public function seekable($stream)
     {
         $buffer = fopen('php://temp/maxmemory:8388608', 'w+b');
         if ($buffer === false || stream_copy_to_stream($stream, $buffer) === false) {
@@ -95,6 +163,22 @@ final class BackupVault
         rewind($buffer);
 
         return $buffer;
+    }
+
+    /** The bucket of the backups, for the mirror of the files (C2-07). */
+    public function bucket(): string
+    {
+        return $this->configuration->bucket;
+    }
+
+    public function client(): S3ClientInterface
+    {
+        return $this->client;
+    }
+
+    public function encryption(): string
+    {
+        return $this->configuration->serverSideEncryption;
     }
 
     /** @param resource $stream */
@@ -114,11 +198,17 @@ final class BackupVault
         return $written;
     }
 
-    /** @return array<string, int> Size in bytes of each stored object, by name. */
-    public function list(): array
+    /**
+     * @param string $prefix A set ("<stamp>/") to list one set only; the mirror of the files is under files/
+     * @return array<string, int> Size in bytes of each stored object, by name.
+     */
+    public function list(string $prefix = ''): array
     {
         $objects = [];
-        $pages = $this->client->getPaginator('ListObjectsV2', ['Bucket' => $this->configuration->bucket]);
+        $pages = $this->client->getPaginator(
+            'ListObjectsV2',
+            ['Bucket' => $this->configuration->bucket, 'Prefix' => $prefix],
+        );
         foreach ($pages as $page) {
             foreach ($page['Contents'] ?? [] as $object) {
                 $objects[(string) $object['Key']] = (int) $object['Size'];

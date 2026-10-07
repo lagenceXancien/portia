@@ -37,7 +37,7 @@ Ce que les valeurs commandent une fois décidées :
 | --- | --- | --- |
 | Base MySQL | volume `mysql_data` | dump cohérent, chiffré |
 | Fichiers, stockage local | volumes `avatawork_uploads` et `avatawork_var` (`var/private`) | archive chiffrée |
-| Fichiers, stockage objet | bucket de l'application | versionnement du bucket, vérifié à chaque sauvegarde |
+| Fichiers, stockage objet | bucket de l'application | copiés dans le bucket hors site sous `files/`, autre bucket et autres identifiants (C2-07) ; le jeu liste ce que contenait le bucket dans `files.index` |
 | Secrets de `.env` | gestionnaire de secrets | hors sauvegarde par défaut, voir ci-dessous |
 
 Ce qui n'est pas sauvegardé, parce que reconstruit : l'image applicative
@@ -123,7 +123,7 @@ Règles pour le bucket hors site :
 | Identifiants qui écrivent et lisent, sans droit de suppression | un attaquant sur le serveur ne peut pas détruire les sauvegardes |
 | Autre fournisseur ou autre région que la production | une panne du fournisseur n'emporte pas les deux |
 | `https` obligatoire en production | refus sinon, sauf dérogation `BACKUP_S3_INSECURE_ENDPOINT_ALLOWED` pour une recette locale |
-| Purge par règle de cycle de vie du bucket | le script ne supprime jamais rien hors site |
+| Purge par règle de cycle de vie du bucket, ou par `app:backup:vault prune` quand les identifiants peuvent supprimer | le script tente la purge hors site après chaque sauvegarde et avertit s'il ne le peut pas (C2-08) |
 
 Les variables `BACKUP_S3_*` sont dans la configuration des scripts. Elles
 sont transmises à la seule commande `app:backup:vault`, jamais à
@@ -182,7 +182,8 @@ l'outil d'alerte. Le canal d'alerte reste à choisir avec la supervision.
 | --- | --- | --- |
 | La sauvegarde échoue, quelle que soit l'étape | `backup.sh` | oui |
 | La copie hors site échoue ; le jeu local est gardé | `backup.sh` | oui |
-| Fichiers dans un bucket sans versionnement | `backup.sh`, puis `check.sh` | oui |
+| Fichiers dans un bucket sans copie hors site (`BACKUP_S3_BUCKET` absent) | `backup.sh`, puis `check.sh` | oui |
+| Restauration interrompue en cours d'import | `restore.sh` | oui, depuis C2-08 |
 | Configuration inutilisable : pas de chiffrement, outil absent | `backup.sh` | oui |
 | Aucune sauvegarde, ou dernière sauvegarde trop ancienne | `check.sh` | oui |
 | Artefact manquant ou altéré | `check.sh` | oui |
@@ -224,19 +225,26 @@ nouveau sur des données réelles avant de les comparer au RTO.
 
 ### Fichiers dans le stockage objet
 
-Avec `STORAGE_DRIVER=s3`, les fichiers ne sont pas copiés dans le jeu. Le
-versionnement du bucket garde chaque version de chaque fichier ; la
-sauvegarde vérifie qu'il est activé et échoue, base sauvegardée, s'il ne
-l'est pas. Un fichier resté sur le disque local est toujours archivé.
+Avec `STORAGE_DRIVER=s3`, les fichiers ne sont pas copiés dans le jeu
+local : chaque sauvegarde les copie du bucket de l'application vers le
+bucket hors site, sous `files/`, par `app:backup:vault mirror-files`
+(C2-07). Seuls les objets nouveaux ou modifiés sont transférés ; rien n'est
+supprimé du miroir par l'application. Le jeu enregistre dans `files.index`
+la liste des objets, avec leur taille et leur empreinte, telle que le
+bucket la présentait à ce moment. La décision du 04/10/2026 retient un
+bucket d'application **sans versionnement** : la copie hors site est ce qui
+protège les fichiers. Un fichier resté sur le disque local est toujours
+archivé.
 
 | Cas | Conduite |
 | --- | --- |
-| Fichier écrasé ou supprimé | supprimer le marqueur de suppression ou la version fautive : la version précédente redevient courante |
-| Base restaurée à une date antérieure | les fichiers supprimés depuis cette date sont à rétablir depuis leurs versions ; `php bin/console app:storage:migrate` en simulation liste les enregistrements sans fichier |
-| Bucket protégé autrement, par réplication | `BACKUP_REQUIRE_BUCKET_VERSIONING=false`, sous la responsabilité de l'exploitant |
+| Fichier écrasé ou supprimé | `restore.sh <jeu>` remet les fichiers listés par ce jeu depuis le miroir (`app:backup:vault restore-files`), sans toucher aux objets déjà présents ; `--replace-existing` les écrase |
+| Base restaurée à une date antérieure | restaurer le même jeu pour les fichiers : la liste `files.index` correspond à la base de ce jeu ; `php bin/console app:storage:migrate` en simulation liste ensuite les enregistrements sans fichier |
+| Pas de bucket hors site | la sauvegarde échoue, base sauvegardée : rien ne protège les fichiers |
 
-Le versionnement prolonge la durée de vie d'une donnée effacée : la purge
-des anciennes versions relève de la décision US-073.
+Le miroir garde les anciennes versions des fichiers effacés tant que le
+bucket hors site les conserve : la purge relève de la règle de cycle de vie
+de ce bucket et de la décision US-073.
 
 ## 9. Procédure en cas de sinistre
 
@@ -273,6 +281,17 @@ est celle du paragraphe 9, sur un environnement qui n'est pas la production :
 
 La fréquence de ce test et son responsable sont à fixer par l'acquéreur
 (US-088).
+
+En plus de ce test manuel, le job `docker-stack` de la CI exécute à chaque
+PR `backup.sh` puis `restore.sh --latest --yes --replace-existing` sur une
+pile jetable (image construite depuis le commit, MySQL, fichiers sur le
+disque local) après avoir détruit la base et un fichier témoin : le job
+échoue si la restauration n'est pas « identical to the backup », si le
+fichier témoin ne revient pas identique, si l'administrateur ne peut plus se
+connecter ou si une alerte a été émise (C2-09). La copie des fichiers d'un
+bucket vers le bucket hors site est couverte par la suite S3
+(`tests/Integration/S3/BackupFileMirrorTest.php`). Les journaux sont dans
+l'artefact `docker-stack-<sha>`.
 
 ## 11. Limites connues
 

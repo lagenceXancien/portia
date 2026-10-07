@@ -86,7 +86,10 @@ Elle ne porte pas sur les durées.
 
 - **Versionnement** : l'option A est la plus simple à concilier avec le
   droit à l'effacement. L'option B n'est acceptable qu'avec un délai de
-  purge court et documenté.
+  purge court et documenté. Décision du 04/10/2026 : option A, bucket sans
+  versionnement ; les fichiers sont protégés par leur copie dans le bucket
+  hors site des sauvegardes, avec des identifiants séparés (C2-07,
+  BACKUP.md, paragraphe 8). `backup.sh` n'exige plus le versionnement.
 - **Cycle de vie** : le limiter aux entrées temporaires de fournisseur et
   aux versions non courantes. Laisser à l'application la suppression des
   contenus rattachés à un compte.
@@ -97,7 +100,7 @@ Elle ne porte pas sur les durées.
 
 - Identifiant de la politique (`PRIVACY_RETENTION_POLICY_VERSION`) :
 - Durées par catégorie : voir tableau complété en annexe
-- Versionnement : ☐ désactivé ☐ activé, purge des versions après :
+- Versionnement : ☒ désactivé (04/10/2026) ☐ activé, purge des versions après :
 - Cycle de vie des entrées temporaires :
 - Conservation du journal de migration :
 - Nom et fonction (délégué à la protection des données) :

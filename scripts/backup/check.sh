@@ -28,7 +28,7 @@ AGE_HOURS="$(( ( $(date +%s) - $(stamp_epoch "$STAMP") ) / 3600 ))"
 [ -f "$SET/database.sql.gz.gpg" ] || fail "the latest set $STAMP has no database dump"
 verify_artifacts "$SET" || fail "an artifact of the latest set $STAMP is missing or altered"
 ! grep -q '"files_protection": "none"' "$SET/manifest.json" \
-    || fail "the latest set $STAMP holds the database only: the user files are in a bucket without versioning"
+    || fail "the latest set $STAMP holds the database only: the user files of the bucket are not mirrored off site"
 
 [ "$AGE_HOURS" -lt "$BACKUP_MAX_AGE_HOURS" ] \
     || fail "the latest backup $STAMP is $AGE_HOURS hours old, the limit is $BACKUP_MAX_AGE_HOURS hours"
@@ -36,7 +36,8 @@ verify_artifacts "$SET" || fail "an artifact of the latest set $STAMP is missing
 if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
     require_tools docker
     # Name and size of every file, on both sides.
-    REMOTE="$(vault list < /dev/null | grep -E "^$STAMP/" | cut -d/ -f2- | LC_ALL=C sort || true)"
+    # files.index exists off site only: it lists the mirrored user files.
+    REMOTE="$(vault list "$STAMP/" < /dev/null | grep -E "^$STAMP/" | cut -d/ -f2- | grep -v '^files.index' | LC_ALL=C sort || true)"
     LOCAL="$(find "$SET" -maxdepth 1 -type f -printf '%f\t%s\n' | LC_ALL=C sort)"
     [ "$REMOTE" = "$LOCAL" ] \
         || fail "the off-site copy of $STAMP differs from the local set ($(printf '%s' "$REMOTE" | grep -c . || true) file(s) against $(printf '%s' "$LOCAL" | grep -c . || true))"

@@ -60,6 +60,14 @@ load_configuration() {
     BACKUP_COMPOSE_ARGS="${BACKUP_COMPOSE_ARGS:--f docker-compose.yml}"
     [ -f "$BACKUP_PROJECT_DIR/docker-compose.yml" ] \
         || { log "ERROR: no docker-compose.yml in $BACKUP_PROJECT_DIR"; exit 2; }
+
+    # A backup nobody hears about and sets that pile up for ever are two
+    # ways of losing data (C2-08): both settings are required, in every
+    # environment. "true" is an acceptable alert command for a rehearsal.
+    [ -n "${BACKUP_ALERT_COMMAND:-}" ] \
+        || { log "ERROR: BACKUP_ALERT_COMMAND is required: a failed backup must reach someone"; exit 2; }
+    [[ "${BACKUP_RETENTION_DAYS:-}" =~ ^[1-9][0-9]*$ ]] \
+        || { log "ERROR: BACKUP_RETENTION_DAYS is required: a number of days, decided with the RPO (US-086)"; exit 2; }
 }
 
 require_tools() {
