@@ -9,7 +9,8 @@ Journaux des essais :
 | --- | --- |
 | [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt) | sauvegarde, sinistre, restauration sur environnement vierge, douze cas d'échec, rétention, variante par phrase secrète |
 | [US-082-schedule-log.txt](US-082-schedule-log.txt) | déclenchement par systemd, échec planifié, sauvegarde manquante |
-| [US-081-object-storage-backup-log.txt](US-081-object-storage-backup-log.txt) | sauvegarde avec les fichiers dans un bucket, versionnement |
+| [US-081-object-storage-backup-log.txt](US-081-object-storage-backup-log.txt) | sauvegarde avec les fichiers dans un bucket, versionnement (antérieur à C2-07 : depuis, les fichiers sont copiés dans le bucket hors site, que le versionnement soit actif ou non) |
+| artefact CI `docker-stack-<sha>` (`backup.log`, `restore.log`, `backup-manifest.json`) | C2-09 : à chaque PR, sauvegarde puis restauration réelles sur une pile jetable, base détruite entre les deux, comparaison tables et empreintes de fichiers par `restore.sh`, fichier témoin et connexion administrateur revérifiés |
 
 Environnement d'essai : copie isolée du dépôt, pile Docker de production
 (`docker-compose.yml` seul, `ENVIRONMENT=prod`), MySQL 8.0.46, deux serveurs

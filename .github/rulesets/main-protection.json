@@ -35,7 +35,8 @@
           { "context": "Locked dependency and SBOM audit" },
           { "context": "Trivy CVE gate (dependencies, binaries, Docker image)" },
           { "context": "Semgrep SAST (PHP security rules)" },
-          { "context": "Secret scan" }
+          { "context": "Secret scan" },
+          { "context": "Docker first start, backup and restore (production compose file)" }
         ]
       }
     }

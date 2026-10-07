@@ -50,29 +50,41 @@ jour, retour arriere) est dans [docs/infrastructure/DEPLOYMENT.md](docs/infrastr
 
 ### Procedure
 
-1. Copier le modele d'environnement :
-   `cp .env.example .env` (PowerShell : `Copy-Item .env.example .env`).
-2. Generer les secrets et les ajouter au `.env` (JWT, trousseaux d'audit et
-   BYOK, mots de passe MySQL) :
-   `php scripts/generate-env-secrets.php >> .env`
-   Sans PHP local :
-   `docker run --rm -v "${PWD}:/app" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env`
-3. Editer `.env` et renseigner :
-   - `ENVIRONMENT=prod` (mode de reference, cookies `Secure`, garde-fous de
-     production actifs) ;
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12 caracteres minimum en prod),
-     `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`.
-4. Construire et demarrer la recette :
-   `docker compose up -d --build`
-   La premiere construction prend 3 a 5 minutes. Le demarrage refuse de
-   continuer si un secret obligatoire manque, si un trousseau est vide ou si
-   une migration echoue.
-5. Attendre que `docker compose ps` affiche `avatawork_app` en `healthy`
-   (environ 1 minute apres la fin de la construction : les migrations
-   s'executent au premier demarrage).
-6. Ouvrir http://localhost:8000 et se connecter avec `ADMIN_EMAIL` et
-   `ADMIN_PASSWORD`. phpMyAdmin est disponible sur http://127.0.0.1:8080
-   (identifiants `DB_USER` / `DB_PASSWORD` du `.env`).
+Une seule commande prepare et demarre la recette (C2-21) :
+
+```
+scripts/first-start.sh
+```
+
+Elle cree `.env` depuis `.env.example` s'il n'existe pas, genere une seule
+fois les secrets (JWT, trousseaux d'audit et BYOK, mots de passe MySQL) et
+les ajoute au `.env` sans jamais remplacer un secret existant, puis construit
+l'image et demarre la pile. Elle s'arrete (code 2) tant que `ADMIN_EMAIL` et
+`ADMIN_PASSWORD` sont vides dans `.env` : renseigner alors
+`ADMIN_EMAIL`, `ADMIN_PASSWORD` (12 caracteres minimum en prod),
+`ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`, et pour une recette de reference
+`ENVIRONMENT=prod` (cookies `Secure`, garde-fous de production actifs), puis
+relancer la commande. En production : `scripts/first-start.sh --production`
+(fichier `docker-compose.yml` seul, sans phpMyAdmin).
+
+La premiere construction prend 3 a 5 minutes. La commande attend que
+`avatawork_app` soit `healthy` (les migrations s'executent au premier
+demarrage) et affiche le journal de l'application si le demarrage echoue :
+secret obligatoire manquant, trousseau vide ou migration en echec arretent le
+conteneur avant qu'il ne serve quoi que ce soit. Ouvrir ensuite
+http://localhost:8000 et se connecter avec `ADMIN_EMAIL` et `ADMIN_PASSWORD`.
+phpMyAdmin est disponible sur http://127.0.0.1:8080 (identifiants `DB_USER` /
+`DB_PASSWORD` du `.env`).
+
+Sans PHP local, le script genere les secrets avec `docker run php:8.2-cli` ;
+la procedure manuelle reste possible : `cp .env.example .env`, puis
+`php scripts/generate-env-secrets.php >> .env`, puis
+`docker compose up -d --build`.
+
+Le job `docker-stack` de la CI rejoue ce demarrage sur une pile jetable a
+chaque PR : premier demarrage, connexion de l'administrateur, migration en
+echec qui arrete le conteneur, puis sauvegarde et restauration (artefact
+`docker-stack-<sha>`).
 
 ### Verification et exploitation
 
