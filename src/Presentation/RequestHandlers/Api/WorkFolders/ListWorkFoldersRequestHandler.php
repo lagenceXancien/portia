@@ -209,53 +209,15 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             ];
         }
 
-        $this->mergeCount($stats, $ids, 'children_count', "
-            SELECT parent_id AS folder_id, COUNT(*) AS total
-            FROM work_folder
-            WHERE parent_id IN (:ids)
-            GROUP BY parent_id
-        ");
-
-        $this->mergeCount($stats, $ids, 'open_tasks_count', "
-            SELECT folder_id, COUNT(*) AS total
-            FROM work_folder_task
-            WHERE folder_id IN (:ids)
-            AND status NOT IN ('done', 'cancelled')
-            GROUP BY folder_id
-        ");
-
-        $this->mergeCount($stats, $ids, 'memory_count', "
-            SELECT folder_id, COUNT(*) AS total
-            FROM work_folder_item
-            WHERE folder_id IN (:ids)
-            AND type IN ('note', 'artifact')
-            GROUP BY folder_id
-        ");
-
-        $this->mergeCount($stats, $ids, 'links_count', "
-            SELECT folder_id, COUNT(*) AS total
-            FROM work_folder_link
-            WHERE folder_id IN (:ids)
-            AND task_id IS NULL
-            GROUP BY folder_id
-        ");
-
-        $this->mergeCount($stats, $ids, 'contacts_count', "
-            SELECT folder_id, COUNT(*) AS total
-            FROM work_folder_contact
-            WHERE folder_id IN (:ids)
-            GROUP BY folder_id
-        ");
-
-        $this->mergeLastActivity($stats, $ids, "
-            SELECT parent_id AS folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at
-            FROM work_folder
-            WHERE parent_id IN (:ids)
-            GROUP BY parent_id
-        ");
+        $this->mergeCount($stats, $this->childrenCounts($ids), 'children_count');
+        $this->mergeCount($stats, $this->openTaskCounts($ids), 'open_tasks_count');
+        $this->mergeCount($stats, $this->memoryCounts($ids), 'memory_count');
+        $this->mergeCount($stats, $this->linkCounts($ids), 'links_count');
+        $this->mergeCount($stats, $this->contactCounts($ids), 'contacts_count');
+        $this->mergeLastActivity($stats, $this->childFolderActivity($ids));
 
         foreach (self::ACTIVITY_TABLES as $table) {
-            $this->mergeLastActivity($stats, $ids, self::lastActivitySql($table));
+            $this->mergeLastActivity($stats, $this->activityOf($table, $ids));
         }
 
         return $stats;
@@ -294,11 +256,11 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
 
     /**
      * @param array<string,array<string,mixed>> $stats
-     * @param array<string> $ids
+     * @param array<int,array<string,mixed>> $rows
      */
-    private function mergeCount(array &$stats, array $ids, string $key, string $sql): void
+    private function mergeCount(array &$stats, array $rows, string $key): void
     {
-        foreach ($this->rows($sql, $ids) as $row) {
+        foreach ($rows as $row) {
             $id = $this->idFromBytes($row['folder_id'] ?? null);
             if ($id && isset($stats[$id])) {
                 $stats[$id][$key] = (int) $row['total'];
@@ -308,11 +270,11 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
 
     /**
      * @param array<string,array<string,mixed>> $stats
-     * @param array<string> $ids
+     * @param array<int,array<string,mixed>> $rows
      */
-    private function mergeLastActivity(array &$stats, array $ids, string $sql): void
+    private function mergeLastActivity(array &$stats, array $rows): void
     {
-        foreach ($this->rows($sql, $ids) as $row) {
+        foreach ($rows as $row) {
             $id = $this->idFromBytes($row['folder_id'] ?? null);
             $activity = $this->dateFrom($row['last_activity_at'] ?? null);
 
@@ -327,18 +289,87 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         }
     }
 
-    /**
-     * @param array<string> $ids
-     * @return array<int,array<string,mixed>>
-     */
-    private function rows(string $sql, array $ids): array
+    // Each statement below is a literal passed straight to executeQuery, so
+    // the SQL review (US-028, C2-16) reads the query at the call that runs
+    // it; :ids is always a bound binary array parameter.
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function childrenCounts(array $ids): array
     {
-        // US-028: every statement of this class is a literal composed in-class
-        // (see lastActivitySql); :ids is a bound binary array parameter.
+        return $this->connection->executeQuery(
+            'SELECT parent_id AS folder_id, COUNT(*) AS total FROM work_folder'
+            . ' WHERE parent_id IN (:ids) GROUP BY parent_id',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function openTaskCounts(array $ids): array
+    {
+        return $this->connection->executeQuery(
+            'SELECT folder_id, COUNT(*) AS total FROM work_folder_task'
+            . " WHERE folder_id IN (:ids) AND status NOT IN ('done', 'cancelled') GROUP BY folder_id",
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function memoryCounts(array $ids): array
+    {
+        return $this->connection->executeQuery(
+            'SELECT folder_id, COUNT(*) AS total FROM work_folder_item'
+            . " WHERE folder_id IN (:ids) AND type IN ('note', 'artifact') GROUP BY folder_id",
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function linkCounts(array $ids): array
+    {
+        return $this->connection->executeQuery(
+            'SELECT folder_id, COUNT(*) AS total FROM work_folder_link'
+            . ' WHERE folder_id IN (:ids) AND task_id IS NULL GROUP BY folder_id',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function contactCounts(array $ids): array
+    {
+        return $this->connection->executeQuery(
+            'SELECT folder_id, COUNT(*) AS total FROM work_folder_contact'
+            . ' WHERE folder_id IN (:ids) GROUP BY folder_id',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function childFolderActivity(array $ids): array
+    {
+        return $this->connection->executeQuery(
+            'SELECT parent_id AS folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
+            . ' FROM work_folder WHERE parent_id IN (:ids) GROUP BY parent_id',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
+    }
+
+    /** @param array<string> $ids @return array<int,array<string,mixed>> */
+    private function activityOf(string $table, array $ids): array
+    {
+        // The statement is one of the literals of lastActivitySql(), chosen
+        // by a match on the table name; :ids is a bound binary array.
         // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
-        return $this->connection
-            ->executeQuery($sql, ['ids' => $ids], ['ids' => ArrayParameterType::BINARY])
-            ->fetchAllAssociative();
+        return $this->connection->executeQuery(
+            self::lastActivitySql($table),
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::BINARY],
+        )->fetchAllAssociative();
     }
 
     private function idFromBytes(mixed $bytes): ?string

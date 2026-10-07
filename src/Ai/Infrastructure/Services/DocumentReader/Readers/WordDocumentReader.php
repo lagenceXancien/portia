@@ -49,7 +49,7 @@ class WordDocumentReader implements DocumentReaderInterface
     #[Override]
     public function read(string $contents, ?int $max = null): string
     {
-        $temporaryFile = tempnam(sys_get_temp_dir(), 'PHPWord');
+        $temporaryFile = $this->files()->temporaryFile('PHPWord');
         file_put_contents($temporaryFile, $contents);
 
         try {

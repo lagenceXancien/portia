@@ -288,16 +288,30 @@ final class SafeFileRemoverTest extends TestCase
         self::assertSame('error', end($this->logs)['level']);
     }
 
-    public function testDefaultConstructionOnlyAllowsTheSystemTemporaryDirectory(): void
+    /**
+     * C2-16: the "temporary" area is a directory of the application under
+     * the system one, not the whole of /tmp. Before this correction any
+     * file under sys_get_temp_dir() could be removed as "temporary".
+     */
+    public function testDefaultConstructionOnlyAllowsTheApplicationTemporaryDirectory(): void
     {
         $remover = new SafeFileRemover();
-        $temporary = tempnam(sys_get_temp_dir(), 'portia-');
+        $temporary = $remover->temporaryFile('portia-');
+        $elsewhere = tempnam(sys_get_temp_dir(), 'portia-');
         $victim = $this->touch($this->outside . '/victim.txt');
 
+        self::assertStringStartsWith(rtrim(sys_get_temp_dir(), '/') . '/avatawork-', $remover->temporaryDirectory());
+        self::assertStringStartsWith($remover->temporaryDirectory() . '/', (string) $temporary);
         self::assertSame(
             FileRemovalOutcome::REMOVED,
             $remover->removeFile((string) $temporary, FileRemovalPurpose::TEMPORARY),
         );
+        self::assertSame(
+            FileRemovalOutcome::REFUSED_OUTSIDE_ROOT,
+            $remover->removeFile((string) $elsewhere, FileRemovalPurpose::TEMPORARY),
+            'a file written directly under the system temporary directory is not ours to remove',
+        );
+        @unlink((string) $elsewhere);
         // The sandbox lives under the system temporary directory too, so an
         // explicit root is what keeps other areas out of reach.
         self::assertSame(

@@ -49,7 +49,7 @@ class DocxGenerator
             throw new RuntimeException('ZipArchive extension is required to generate DOCX files.');
         }
 
-        $path = tempnam(sys_get_temp_dir(), $prefix);
+        $path = $this->files()->temporaryFile($prefix);
         if ($path === false) {
             throw new RuntimeException('Unable to prepare the DOCX archive.');
         }

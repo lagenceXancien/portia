@@ -7,6 +7,7 @@ namespace Shared\Infrastructure\FileSystem;
 use Easy\Container\Attributes\Inject;
 use FilesystemIterator;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -37,6 +38,8 @@ final class SafeFileRemover
 
     private FileRemovalPathResolver $resolver;
 
+    private string $temporaryDir;
+
     public function __construct(
         #[Inject('config.dirs.root')]
         ?string $projectDir = null,
@@ -51,13 +54,44 @@ final class SafeFileRemover
         ?string $temporaryDir = null,
     ) {
         $this->resolver = new FileRemovalPathResolver();
-        $this->resolver->addRoot('temporary', $temporaryDir ?? sys_get_temp_dir());
+        $this->temporaryDir = $temporaryDir ?? $this->applicationTemporaryDirectory();
+        $this->resolver->addRoot('temporary', $this->temporaryDir);
         $this->resolver->addRoot('cache', $cacheDir);
         $this->resolver->addRoot('extensions', $extensionsDir);
         $this->resolver->addRoot('artifacts', $artifactsDir);
         // The project directory is not a deletion area: only the installer
         // may remove the .env it just generated, directly under the root.
         $this->resolver->addRoot('project', $projectDir, ['.env']);
+    }
+
+    /**
+     * The directory where the application writes its temporary files: a
+     * sub-directory of the system one, private to the process owner, so
+     * the "temporary" deletion area covers the application's files only
+     * (C2-16), not everything under /tmp.
+     */
+    public function temporaryDirectory(): string
+    {
+        return $this->temporaryDir;
+    }
+
+    /**
+     * Creates a temporary file in the application directory, as tempnam()
+     * does in the system one. Callers hand the path back to removeFile().
+     */
+    public function temporaryFile(string $prefix): string|false
+    {
+        return tempnam($this->temporaryDir, $prefix);
+    }
+
+    private function applicationTemporaryDirectory(): string
+    {
+        $directory = rtrim(sys_get_temp_dir(), '/\\') . '/avatawork-' . getmyuid();
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new RuntimeException('Cannot create the temporary directory ' . $directory);
+        }
+
+        return $directory;
     }
 
     /**

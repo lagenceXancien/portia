@@ -33,7 +33,15 @@ final class FileRemovalPathResolver
             return;
         }
 
-        $this->roots[] = ['label' => $label, 'path' => rtrim($real, '/\\'), 'names' => $names];
+        // A deletion area is a directory of the application, never the
+        // root of the file system or of a drive: such a root would make
+        // every absolute path "inside" it (C2-16).
+        $root = rtrim($real, '/\\');
+        if ($root === '' || preg_match('/\A[A-Za-z]:\z/', $root) === 1) {
+            return;
+        }
+
+        $this->roots[] = ['label' => $label, 'path' => $root, 'names' => $names];
         usort(
             $this->roots,
             static fn (array $left, array $right): int => strlen($right['path']) <=> strlen($left['path']),

@@ -246,7 +246,7 @@ final class UploadPolicy
             return false;
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'avata-upload-');
+        $tmp = $this->files()->temporaryFile('avata-upload-');
         if ($tmp === false) {
             return false;
         }

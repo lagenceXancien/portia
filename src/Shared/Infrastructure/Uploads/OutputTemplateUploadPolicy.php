@@ -102,7 +102,7 @@ final class OutputTemplateUploadPolicy
             return false;
         }
 
-        $path = tempnam(sys_get_temp_dir(), 'avata-template-');
+        $path = $this->remover()->temporaryFile('avata-template-');
         if ($path === false) {
             return false;
         }
