@@ -12,6 +12,7 @@ import {
 import {
     validateImagePins,
     validateWorkflowPins,
+    validateWorkflowSecurity,
     validateWorkflowServiceImages,
 } from '../../scripts/verify-supply-chain.mjs';
 
@@ -97,6 +98,22 @@ describe('GitHub Actions supply-chain policy', () => {
         expect(validateWorkflowPins(workflow, policy).errors).toEqual([]);
     });
 
+    it('allows a write permission only when the policy lists it for that workflow (C2-12)', () => {
+        const workflow = [
+            'permissions:',
+            '  contents: read',
+            'jobs:',
+            '  alert:',
+            '    permissions:',
+            '      issues: write',
+        ].join('\n');
+
+        expect(validateWorkflowSecurity(workflow, 'alert.yml')[0]).toContain('"issues" requires an explicit policy review');
+        expect(validateWorkflowSecurity(workflow, 'alert.yml', ['issues'])).toEqual([]);
+        expect(validateWorkflowSecurity(workflow.replace('issues', 'contents'), 'alert.yml', ['issues'])[0])
+            .toContain('"contents" requires');
+    });
+
     it('rejects mutable tags and missing version comments', () => {
         const mutable = '    uses: actions/checkout@v4\n';
         const undocumented = '    uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0\n';
@@ -162,6 +179,19 @@ describe('container image supply-chain policy', () => {
             .toContain('not pinned');
         expect(validateWorkflowServiceImages(workflow(`redis:7.4.1@${digest}`), 'ci.yml', production).errors)
             .toEqual([]);
+    });
+
+    it('pins every image of the CI workflow in docker/ci/Dockerfile so that Dependabot follows it (C2-13)', async () => {
+        const workflow = await readFile(path.join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+        const tracked = validateImagePins(await readFile(path.join(repositoryRoot, 'docker/ci/Dockerfile'), 'utf8'), 'docker/ci/Dockerfile');
+        const used = validateWorkflowServiceImages(workflow, 'ci.yml', tracked.images);
+
+        expect(tracked.errors).toEqual([]);
+        expect(used.errors).toEqual([]);
+        expect(used.images.length).toBeGreaterThanOrEqual(4);
+        for (const image of used.images) {
+            expect(tracked.images).toContain(image);
+        }
     });
 
     it('checks the images that workflows start with docker run', () => {

@@ -61,7 +61,16 @@ export function validateWorkflowPins(workflowText, policy, sourceName = 'workflo
     return { errors, observedActions };
 }
 
-function validateWorkflowSecurity(workflowText, sourceName) {
+/**
+ * A workflow never writes to the repository or its issues unless the policy
+ * lists the file with the scopes reviewed for it (C2-12: the scheduled scan
+ * alert opens an issue, nothing else).
+ *
+ * @param {string} workflowText
+ * @param {string} sourceName
+ * @param {string[]} reviewedWrites write scopes reviewed for this workflow in the policy
+ */
+export function validateWorkflowSecurity(workflowText, sourceName, reviewedWrites = []) {
     const errors = [];
     if (/^\s*pull_request_target\s*:/m.test(workflowText)) {
         errors.push(`${sourceName}: pull_request_target is forbidden for the repository CI workflow.`);
@@ -69,8 +78,11 @@ function validateWorkflowSecurity(workflowText, sourceName) {
     if (/^\s*permissions\s*:\s*write-all\s*$/m.test(workflowText)) {
         errors.push(`${sourceName}: permissions: write-all is forbidden.`);
     }
-    if (/^\s*(?:contents|actions|checks|deployments|id-token|issues|packages|pull-requests|security-events|statuses)\s*:\s*write\s*$/m.test(workflowText)) {
-        errors.push(`${sourceName}: write permissions require an explicit policy review.`);
+    const writePattern = /^\s*(contents|actions|checks|deployments|id-token|issues|packages|pull-requests|security-events|statuses)\s*:\s*write\s*$/gm;
+    for (const [, scope] of workflowText.matchAll(writePattern)) {
+        if (!reviewedWrites.includes(scope)) {
+            errors.push(`${sourceName}: write permission "${scope}" requires an explicit policy review.`);
+        }
     }
     if (!/^permissions:\s*\r?\n\s+contents:\s*read\s*$/m.test(workflowText)) {
         errors.push(`${sourceName}: top-level permissions must be limited to contents: read.`);
@@ -183,7 +195,7 @@ export function validateWorkflowServiceImages(workflowText, sourceName, referenc
 function validateDependabotConfiguration(dependabotText) {
     const observed = [...dependabotText.matchAll(/^\s*-\s+package-ecosystem:\s*([^\s#]+)\s*$/gm)]
         .map(match => match[1]);
-    const expected = ['composer', 'docker', 'github-actions', 'npm'];
+    const expected = ['composer', 'docker', 'docker-compose', 'github-actions', 'npm'];
     const actual = [...new Set(observed)].sort(compareStrings);
 
     return JSON.stringify(actual) === JSON.stringify(expected)
@@ -268,7 +280,8 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         policy: path.join(rootDirectory, 'scripts', 'supply-chain-policy.json'),
         dependabot: path.join(rootDirectory, '.github', 'dependabot.yml'),
         workflows: path.join(rootDirectory, '.github', 'workflows'),
-        imageFiles: ['Dockerfile', 'docker-compose.yml', 'docker-compose.override.yml']
+        // docker/ci/Dockerfile pins the images the CI uses alone (C2-13).
+        imageFiles: ['Dockerfile', 'docker-compose.yml', 'docker-compose.override.yml', 'docker/ci/Dockerfile']
             .map(name => ({ name, filePath: path.join(rootDirectory, name) })),
     };
     const [composerManifest, composerLock, npmManifest, npmLock, policy, dependabotText, workflowNames] = await Promise.all([
@@ -318,7 +331,11 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         );
         errors.push(
             ...pinResult.errors,
-            ...validateWorkflowSecurity(workflow.text, `.github/workflows/${workflow.name}`),
+            ...validateWorkflowSecurity(
+                workflow.text,
+                `.github/workflows/${workflow.name}`,
+                policy.reviewedWritePermissions?.[workflow.name] ?? [],
+            ),
             ...serviceImages.errors,
         );
         for (const image of serviceImages.images) {
@@ -342,7 +359,7 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
             npmPackages: Math.max(0, Object.keys(npmLock.packages ?? {}).length - 1),
             workflowFiles,
             pinnedActions: [...observedActions].sort(compareStrings),
-            dependabotEcosystems: ['composer', 'docker', 'github-actions', 'npm'],
+            dependabotEcosystems: ['composer', 'docker', 'docker-compose', 'github-actions', 'npm'],
             pinnedImages: imagePins.images,
             workflowServiceImages: [...workflowImages].sort(compareStrings),
         },
