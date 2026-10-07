@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\ElevenLabs;
 
+use Ai\Domain\Exceptions\ApiException;
 use Easy\Container\Attributes\Inject;
 use Http\Message\MultipartStream\MultipartStreamBuilder;
 use InvalidArgumentException;
@@ -77,6 +78,39 @@ class Client
             $req = $req->withBody($stream);
         }
 
-        return $this->client->sendRequest($req);
+        return self::assertSucceeded($this->client->sendRequest($req));
+    }
+
+    /**
+     * A refusal, a quota or a provider failure is reported instead of
+     * being handed on as if it were audio or a voice list (C2-23).
+     */
+    private static function assertSucceeded(ResponseInterface $resp): ResponseInterface
+    {
+        $code = $resp->getStatusCode();
+        if ($code === 401) {
+            throw new ApiException('Incorrect ElevenLabs API key provided. Please contact your workspace owner.');
+        }
+
+        if ($code < 200 || $code >= 300) {
+            throw new ApiException(self::errorMessage($code, (string) $resp->getBody()));
+        }
+
+        return $resp;
+    }
+
+    /** The provider's explanation, bounded, without any header or key. */
+    private static function errorMessage(int $code, string $contents): string
+    {
+        $body = json_decode(substr($contents, 0, 4_096));
+        $detail = $body->detail ?? null;
+        $message = is_object($detail) ? ($detail->message ?? null) : $detail;
+        $message = is_string($message) && trim($message) !== '' ? trim($message) : null;
+
+        $detail = $message ? ' // ' . $message : '';
+
+        return $code === 429
+            ? 'ElevenLabs quota exceeded or rate limit reached' . $detail . ' // ' . $code
+            : 'Unexpected error occurred while communicating with ElevenLabs API' . $detail . ' // ' . $code;
     }
 }

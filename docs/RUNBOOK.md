@@ -182,7 +182,7 @@ dc exec app sh -c 'tail -n 50 "$(ls -t var/log/error-*.log | head -1)"'   # dern
 | Courriels non reçus | transport non configuré, serveur SMTP | `grep "Failed to send email" var/log/error-*.log` | réglages SMTP de l'administration ; l'application ne renvoie rien d'elle-même |
 | Paiement refusé | prestataire, clés, mode test ou réel | journal ; tableau de bord du prestataire | SERVICE_CONTINUITY.md, paragraphe 5 |
 | Clés de fournisseurs illisibles | trousseau `BYOK_KEK_KEYRING` changé ou perdu | `dc logs app` au démarrage | remettre la version de clé d'origine |
-| Lenteur générale | base, disque, fournisseur qui ne répond pas | `docker stats` ; requêtes en cours : `SHOW FULL PROCESSLIST` dans MySQL | un appel sortant peut attendre jusqu'à 600 secondes |
+| Lenteur générale | base, disque, fournisseur qui ne répond pas | `docker stats` ; requêtes en cours : `SHOW FULL PROCESSLIST` dans MySQL | un appel sortant est abandonné après 120 s de silence du fournisseur et dure 600 s au plus, `OUTBOUND_HTTP_IDLE_TIMEOUT` et `OUTBOUND_HTTP_MAX_DURATION` (C2-23) |
 | Sauvegarde en alerte | voir le message | `journalctl -u avatawork-backup` | BACKUP.md, paragraphe 7 |
 | Soupçon d'intrusion | | `dc exec -u www-data app php bin/console app:security:verify-audit-log` | DISASTER_RECOVERY.md, paragraphe 4.4 ; ne rien effacer |
 

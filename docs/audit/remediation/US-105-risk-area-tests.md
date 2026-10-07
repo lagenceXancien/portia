@@ -113,9 +113,12 @@ Cohere, Speechify.
 Limites : il n'existe pas de repli automatique d'un fournisseur vers un
 autre dans l'application ; le seul repli est celui des clés. Les clients
 Ollama, ElevenLabs, Custom, StabilityAi et Aimlapi ne sont pas couverts par
-ces tests. Le client ElevenLabs ne contrôle pas le code de réponse du
-fournisseur : l'erreur est traitée par l'appelant, à vérifier à part. Le
-délai d'attente du client HTTP est de 600 secondes.
+ces tests. Depuis la correction C2-23 du lot 2 : les six clients
+restants, ElevenLabs, Ollama, Stability AI, AI/ML API, Luma et xAI, sont
+couverts par `AiProviderCoverageTest` (clé refusée, quota, 5xx, délai) ;
+ElevenLabs et AI/ML API contrôlent le code de réponse du fournisseur ; le
+délai d'inactivité du client HTTP est de 120 secondes, la durée totale de
+600 secondes au plus.
 
 ## US-108 — Suppression de données
 
