@@ -35,8 +35,9 @@ final class PasswordResetRequestGuard
     public function validatedPassword(ServerRequestInterface $request): string
     {
         $this->validator->validateRequest($request, [
+            // Not a common password: the shared policy (C2-03).
             'password' => 'required|string|min:8|max:128'
-                . '|regex:/\A[^\x00]*\z/D',
+                . '|regex:/\A[^\x00]*\z/D|uncommon_password',
         ]);
 
         $payload = (object) $request->getParsedBody();

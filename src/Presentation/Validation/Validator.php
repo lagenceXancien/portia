@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Validation;
 
+use Presentation\Validation\Rules\UncommonPassword;
 use Psr\Http\Message\ServerRequestInterface;
 use Somnambulist\Components\Validation\Factory;
 
@@ -16,6 +17,8 @@ class Validator
     public function __construct(
         private Factory $factory
     ) {
+        // The shared password policy, usable as `uncommon_password` in any rule (C2-03).
+        $this->factory->addRule('uncommon_password', new UncommonPassword());
     }
 
     /**

@@ -104,8 +104,10 @@ final class DefaultAdminProvisionerTest extends TestCase
         ?string $firstName,
         ?string $lastName,
     ): void {
+        // The account does not exist: the configuration is checked before
+        // it is created (C2-03), and nothing is created.
         $users = $this->createMock(UserRepositoryInterface::class);
-        $users->expects(self::never())->method('ofEmail');
+        $users->method('ofEmail')->willThrowException(new UserNotFoundException(new Email(self::EMAIL)));
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->expects(self::never())->method('dispatch');
 
@@ -113,6 +115,65 @@ final class DefaultAdminProvisionerTest extends TestCase
 
         (new DefaultAdminProvisioner($users, $dispatcher))
             ->provision('prod', self::EMAIL, $password, $firstName, $lastName);
+    }
+
+    /**
+     * C2-03: once the account exists, ADMIN_PASSWORD is not needed any more.
+     * Before this correction, removing it from the environment, or leaving a
+     * value that no longer passes the rules, stopped the application.
+     *
+     * @dataProvider configurationsIgnoredForAnExistingAccount
+     */
+    public function testAnExistingAccountNeverNeedsThePasswordAgain(?string $password, ?string $firstName): void
+    {
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->expects(self::once())->method('ofEmail')->willReturn($this->createStub(UserEntity::class));
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $outcome = (new DefaultAdminProvisioner($users, $dispatcher))
+            ->provision('prod', self::EMAIL, $password, $firstName, 'Admin');
+
+        self::assertSame(DefaultAdminProvisioningOutcome::ALREADY_EXISTS, $outcome);
+    }
+
+    /** @return iterable<string, array{?string, ?string}> */
+    public static function configurationsIgnoredForAnExistingAccount(): iterable
+    {
+        yield 'password removed' => [null, 'Initial'];
+        yield 'password emptied' => ['', 'Initial'];
+        yield 'password now too weak' => ['password', 'Initial'];
+        yield 'first name removed' => [self::STRONG_PASSWORD, null];
+    }
+
+    /**
+     * C2-03: a password that tops the leaked-password lists is refused even
+     * when it is long enough, outside production too.
+     *
+     * @dataProvider commonPasswords
+     */
+    public function testACommonPasswordIsRefusedAtCreation(string $password): void
+    {
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('ofEmail')->willThrowException(new UserNotFoundException(new Email(self::EMAIL)));
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->expectException(DefaultAdminConfigurationException::class);
+
+        (new DefaultAdminProvisioner($users, $dispatcher))
+            ->provision('dev', self::EMAIL, $password, 'Initial', 'Admin');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function commonPasswords(): iterable
+    {
+        yield 'password1234' => ['password1234'];
+        yield 'Password2026!' => ['Password2026!'];
+        yield 'motdepasse' => ['motdepasse'];
+        yield 'azertyuiop' => ['azertyuiop'];
+        yield 'digits only' => ['123456789012'];
+        yield 'admin with digits' => ['admin12345'];
     }
 
     /**
@@ -159,6 +220,7 @@ final class DefaultAdminProvisionerTest extends TestCase
     public function testNonProductionStillRejectsTooShortPasswords(): void
     {
         $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('ofEmail')->willThrowException(new UserNotFoundException(new Email(self::EMAIL)));
         $dispatcher = $this->createMock(Dispatcher::class);
 
         $this->expectException(DefaultAdminConfigurationException::class);
@@ -170,6 +232,7 @@ final class DefaultAdminProvisionerTest extends TestCase
     public function testErrorMessagesNeverContainThePassword(): void
     {
         $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('ofEmail')->willThrowException(new UserNotFoundException(new Email(self::EMAIL)));
         $dispatcher = $this->createMock(Dispatcher::class);
         $secret = 'Tiny-9';
 

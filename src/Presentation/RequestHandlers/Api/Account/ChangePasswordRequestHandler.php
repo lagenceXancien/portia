@@ -11,7 +11,6 @@ use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
 use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Response\Api\Auth\AuthResponse;
-use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -88,8 +87,9 @@ class ChangePasswordRequestHandler extends AccountApi implements
         $this->validator->validateRequest($req, [
             'current_password' => 'required|string|max:128'
                 . '|regex:/\A[^\x00]*\z/D',
+            // Not a common password: the shared policy (C2-03).
             'password' => 'required|string|min:8|max:128'
-                . '|regex:/\A[^\x00]*\z/D'
+                . '|regex:/\A[^\x00]*\z/D|uncommon_password'
         ]);
     }
 }

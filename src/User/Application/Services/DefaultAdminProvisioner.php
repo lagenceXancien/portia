@@ -9,6 +9,7 @@ use Throwable;
 use User\Application\Commands\CreateUserCommand;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\Services\PasswordPolicy;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
@@ -21,12 +22,13 @@ use User\Domain\ValueObjects\Status;
  */
 final class DefaultAdminProvisioner
 {
-    public const MIN_PASSWORD_LENGTH = 8;
-    public const PRODUCTION_MIN_PASSWORD_LENGTH = 12;
+    public const MIN_PASSWORD_LENGTH = PasswordPolicy::MIN_LENGTH;
+    public const PRODUCTION_MIN_PASSWORD_LENGTH = PasswordPolicy::PRODUCTION_MIN_LENGTH;
 
     public function __construct(
         private UserRepositoryInterface $users,
         private Dispatcher $dispatcher,
+        private PasswordPolicy $policy = new PasswordPolicy(),
     ) {
     }
 
@@ -46,14 +48,6 @@ final class DefaultAdminProvisioner
             return DefaultAdminProvisioningOutcome::SKIPPED;
         }
 
-        $this->assertValidConfiguration(
-            $environment,
-            $email,
-            (string) $password,
-            trim((string) $firstName),
-            trim((string) $lastName),
-        );
-
         try {
             $emailValue = new Email($email);
         } catch (Throwable) {
@@ -62,6 +56,9 @@ final class DefaultAdminProvisioner
             );
         }
 
+        // The account is looked up first (C2-03): once it exists, the
+        // password is no longer needed, so removing ADMIN_PASSWORD from the
+        // environment must not stop the application from starting.
         try {
             $this->users->ofEmail($emailValue);
 
@@ -69,6 +66,14 @@ final class DefaultAdminProvisioner
         } catch (UserNotFoundException) {
             // The account does not exist yet: create it below.
         }
+
+        $this->assertValidConfiguration(
+            $environment,
+            $email,
+            (string) $password,
+            trim((string) $firstName),
+            trim((string) $lastName),
+        );
 
         $command = new CreateUserCommand(
             $email,
@@ -107,26 +112,17 @@ final class DefaultAdminProvisioner
             );
         }
 
+        // The same rules as every other password of the application
+        // (C2-03): length by environment, not the e-mail, not a common
+        // password. The message never repeats the password.
         $isProduction = $environment === 'prod';
-        $minLength = $isProduction
-            ? self::PRODUCTION_MIN_PASSWORD_LENGTH
-            : self::MIN_PASSWORD_LENGTH;
-
-        if (mb_strlen($password) < $minLength) {
-            throw new DefaultAdminConfigurationException(sprintf(
-                'ADMIN_PASSWORD must contain at least %d characters.',
-                $minLength
-            ));
-        }
-
-        if (!$isProduction) {
-            return;
-        }
-
-        if (mb_strtolower($password) === mb_strtolower($email)) {
-            throw new DefaultAdminConfigurationException(
-                'ADMIN_PASSWORD is too weak for a production environment.'
-            );
+        $violation = $this->policy->violation(
+            $password,
+            $isProduction ? $email : null,
+            $isProduction ? PasswordPolicy::PRODUCTION_MIN_LENGTH : PasswordPolicy::MIN_LENGTH,
+        );
+        if ($violation !== null) {
+            throw new DefaultAdminConfigurationException('ADMIN_PASSWORD is refused: ' . $violation);
         }
     }
 }

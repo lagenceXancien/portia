@@ -113,8 +113,9 @@ class SignupRequestHandler extends AuthApi implements
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
             'email' => 'required|email',
+            // Not the e-mail, not a common password: the shared policy (C2-03).
             'password' => 'required|string|min:8|max:128'
-                . '|regex:/\A[^\x00]*\z/D',
+                . '|regex:/\A[^\x00]*\z/D|different:email|uncommon_password',
             'locale' => 'string|max:5',
             'ref' => 'string'
         ];
