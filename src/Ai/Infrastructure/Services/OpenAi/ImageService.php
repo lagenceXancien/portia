@@ -114,7 +114,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
                 if (preg_match('/\A[a-z0-9]{1,8}\z/', $ext) !== 1) {
                     $ext = 'bin';
                 }
-                $path = sys_get_temp_dir() . '/' . uniqid('openai-input-', true) . '.' . $ext;
+                $path = $this->files->temporaryDirectory() . '/' . uniqid('openai-input-', true) . '.' . $ext;
                 $image->moveTo($path);
                 $temporaryPaths[] = $path;
 
@@ -146,7 +146,12 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
             }
         }
         foreach ($temporaryPaths as $temporaryPath) {
-            $this->files->removeFile($temporaryPath, FileRemovalPurpose::TEMPORARY);
+            $this->files->removeFile(
+                $temporaryPath,
+                FileRemovalPurpose::TEMPORARY,
+                (string) $user->getId()->getValue(),
+                (string) $workspace->getId()->getValue(),
+            );
         }
 
         if (!isset($resp->data) || !is_array($resp->data) || count($resp->data) === 0) {

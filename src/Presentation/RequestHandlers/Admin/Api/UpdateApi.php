@@ -25,6 +25,7 @@ use Throwable;
 use ZipArchive;
 use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
 use Shared\Infrastructure\FileSystem\SafeFileRemover;
+use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/update', method: RequestMethod::POST)]
 class UpdateApi extends AdminApi implements
@@ -56,7 +57,7 @@ class UpdateApi extends AdminApi implements
         }
 
         $filename = uniqid() . '.zip';
-        $filepath = sys_get_temp_dir() . '/' . $filename;
+        $filepath = $this->files->temporaryDirectory() . '/' . $filename;
 
         try {
             $file->moveTo($filepath);
@@ -86,7 +87,7 @@ class UpdateApi extends AdminApi implements
                 throw new Exception('Failed to update');
             }
         } catch (Throwable $th) {
-            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT);
+            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
 
             throw new UnprocessableEntityException(
                 $th->getMessage() ?: 'Invalid update file',
@@ -94,8 +95,16 @@ class UpdateApi extends AdminApi implements
             );
         }
 
-        $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT);
+        $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         return new EmptyResponse();
+    }
+
+    /** The administrator who uploaded the archive, for the deletion log (C2-15). */
+    private function actorId(ServerRequestInterface $request): ?string
+    {
+        $user = $request->getAttribute(UserEntity::class);
+
+        return $user instanceof UserEntity ? (string) $user->getId()->getValue() : null;
     }
 
     public function validateZipFile(string $path): void

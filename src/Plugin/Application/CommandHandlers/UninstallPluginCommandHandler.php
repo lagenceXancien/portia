@@ -60,6 +60,7 @@ class UninstallPluginCommandHandler
         $this->files->removeDirectory(
             $this->extDir . '/' . $context->name->value,
             FileRemovalPurpose::EXTENSION,
+            $cmd->actorId,
         );
 
         $this->repo->remove($pw);
