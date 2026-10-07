@@ -134,7 +134,7 @@ Mesure avec trois instances sur la même base, 175 s :
 | Journaux dans `var/log` | dispersés par instance | sortie standard, ou collecte des fichiers |
 | Registre des modèles dans l'image | un réglage fait sur une instance est inconnu des autres, et perdu au redéploiement | le porter en base ou dans le stockage partagé |
 | Extensions, thèmes et mise à jour installés depuis l'administration | écrits dans l'image d'une seule instance, perdus au redéploiement | les intégrer à l'image au moment de la construction |
-| Témoin du balayage Luma dans `var/private` | seule l'instance qui exécute les tâches le rafraîchit : le contrôle de santé des autres échoue quand les ressources distantes des fournisseurs sont activées | porter le témoin en base |
+| Témoin du balayage Luma | avec le stockage objet, le témoin est écrit dans le bucket sous `.storage-check/` : toutes les instances lisent celui de l'instance qui exécute les tâches (C2-20) ; avec le disque local il reste dans `var/private`, ce qui suppose une seule instance | fait pour le stockage objet |
 | Migrations au démarrage sans verrou | deux démarrages simultanés appliquent la même migration | migrations lancées par le déploiement, voir ci-dessus |
 | Création du premier administrateur au démarrage | le second conteneur échoue une fois puis redémarre | sans conséquence ; à lancer une seule fois avec les migrations |
 | Sauvegarde des fichiers locaux | `backup.sh` lit le disque d'une seule instance | sans objet avec `STORAGE_DRIVER=s3` |

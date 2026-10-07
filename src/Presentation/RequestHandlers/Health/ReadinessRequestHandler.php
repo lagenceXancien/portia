@@ -16,6 +16,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
 /**
@@ -26,6 +27,15 @@ use Throwable;
 #[Route(path: '/health/ready', method: RequestMethod::GET)]
 final class ReadinessRequestHandler implements RequestHandlerInterface
 {
+    /**
+     * The probes cost one query and one storage request: their result is
+     * kept for a few seconds, so a flood of health requests, public and
+     * unauthenticated, cannot multiply them (C2-20).
+     */
+    public const CACHE_SECONDS = 5;
+
+    private const CACHE_KEY = 'health.readiness.checks';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private StorageProbe $storage,
@@ -37,6 +47,7 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         private bool $lumaSweeperEnabled = false,
         #[Inject('config.security.luma_temp_input_sweeper_max_staleness')]
         private int $lumaSweeperMaxStaleness = 7_200,
+        private ?CacheInterface $cache = null,
     ) {
     }
 
@@ -65,6 +76,20 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
      */
     public function checks(): array
     {
+        $cached = $this->cachedChecks();
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $checks = $this->probe();
+        $this->remember($checks);
+
+        return $checks;
+    }
+
+    /** @return array<string, bool> */
+    private function probe(): array
+    {
         $checks = [
             'database' => $this->databaseIsReady(),
             'configuration' => $this->configuration->isConfigured(),
@@ -80,6 +105,32 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         }
 
         return $checks;
+    }
+
+    /** @return array<string, bool>|null */
+    private function cachedChecks(): ?array
+    {
+        if ($this->cache === null) {
+            return null;
+        }
+
+        try {
+            $cached = $this->cache->get(self::CACHE_KEY);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($cached) ? $cached : null;
+    }
+
+    /** @param array<string, bool> $checks */
+    private function remember(array $checks): void
+    {
+        try {
+            $this->cache?->set(self::CACHE_KEY, $checks, self::CACHE_SECONDS);
+        } catch (Throwable) {
+            // A cache that cannot be written only costs the next probe.
+        }
     }
 
     private function databaseIsReady(): bool

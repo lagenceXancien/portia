@@ -9,6 +9,12 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\ServerRequestFactory;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Psr16Cache;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
+use Shared\Infrastructure\FileSystem\CdnInterface;
+use RuntimeException;
+use Psr\SimpleCache\CacheInterface;
 use Presentation\RequestHandlers\Health\ConfigurationProbe;
 use Presentation\RequestHandlers\Health\HealthRequestHandler;
 use Presentation\RequestHandlers\Health\LivenessRequestHandler;
@@ -186,6 +192,89 @@ final class HealthRequestHandlersTest extends TestCase
         $ready = $handler->handle(ServerRequestFactory::fromGlobals());
         self::assertSame(200, $ready->getStatusCode());
         self::assertTrue($this->payload($ready)['checks']['luma_input_sweeper']);
+    }
+
+    /**
+     * C2-20: the probes run once every few seconds, whatever the number of
+     * health requests. Before this correction every request cost one SQL
+     * query and one storage request.
+     */
+    public function testTheProbesRunOnceWithinTheCacheWindow(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchOne')->with('SELECT 1')->willReturn(1);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        $cache = new Psr16Cache(new ArrayAdapter());
+        $handler = new ReadinessRequestHandler(
+            $entityManager,
+            $this->storage(),
+            new ConfigurationProbe(1, self::KEYRING),
+            cache: $cache,
+        );
+
+        $first = $handler->handle(ServerRequestFactory::fromGlobals());
+        $second = $handler->handle(ServerRequestFactory::fromGlobals());
+        $summary = (new HealthRequestHandler($handler))->handle(ServerRequestFactory::fromGlobals());
+
+        self::assertSame(200, $first->getStatusCode());
+        self::assertSame($this->payload($first)['checks'], $this->payload($second)['checks']);
+        self::assertSame(200, $summary->getStatusCode());
+        self::assertSame('no-store', $second->getHeaderLine('Cache-Control'), 'the HTTP answer itself is not cached');
+    }
+
+    public function testACacheFailureOnlyCostsTheProbe(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willThrowException(new RuntimeException('cache down'));
+        $cache->method('set')->willThrowException(new RuntimeException('cache down'));
+
+        $response = (new ReadinessRequestHandler(
+            $this->entityManager(true),
+            $this->storage(),
+            new ConfigurationProbe(1, self::KEYRING),
+            cache: $cache,
+        ))->handle(ServerRequestFactory::fromGlobals());
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    /** C2-20: with object storage the witness lives in the bucket, shared by every instance. */
+    public function testTheLumaWitnessIsSharedThroughTheObjectStorage(): void
+    {
+        $objects = [];
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('write')->willReturnCallback(
+            static function (string $path, string $contents) use (&$objects): void {
+                $objects[$path] = $contents;
+            },
+        );
+        $cdn->method('fileExists')->willReturnCallback(static function (string $path) use (&$objects): bool {
+            return isset($objects[$path]);
+        });
+        $cdn->method('read')->willReturnCallback(static function (string $path) use (&$objects): string {
+            return $objects[$path];
+        });
+        $storage = new ObjectStorageConfiguration([
+            'driver' => 's3',
+            's3' => [
+                'bucket' => 'avatawork',
+                'region' => 'fr-par',
+                'endpoint' => 'https://s3.example.test',
+                'access_key_id' => 'k',
+                'secret_access_key' => 's',
+                'server_side_encryption' => 'AES256',
+            ],
+        ]);
+        $writer = new LumaSweeperHeartbeat($this->writableDirectory, $cdn, $storage);
+        $otherInstance = new LumaSweeperHeartbeat('/nonexistent/private', $cdn, $storage);
+
+        self::assertFalse($otherInstance->isFresh(3_600));
+        self::assertTrue($writer->recordSuccess(3));
+
+        self::assertTrue($otherInstance->isFresh(3_600), 'another instance reads the witness from the bucket');
+        self::assertSame(['.storage-check/luma-input-sweeper-heartbeat.json'], array_keys($objects));
+        self::assertFileDoesNotExist($this->writableDirectory . '/luma-input-sweeper-heartbeat.json');
     }
 
     public function testHealthSummaryAggregatesLivenessAndReadiness(): void
