@@ -81,7 +81,7 @@ class XlsxGenerator
         }
 
         return $rows === [] ? [] : [[
-            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', []),
+            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
             'rows' => $rows,
         ]];
     }
@@ -133,7 +133,7 @@ class XlsxGenerator
         if ($this->isList($decoded)) {
             $rows = $this->rowsFromValue($decoded);
             return $rows === [] ? [] : [[
-                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', []),
+                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
                 'rows' => $rows,
             ]];
         }
@@ -361,7 +361,7 @@ XML;
             throw new RuntimeException('ZipArchive extension is required to generate XLSX files.');
         }
 
-        $path = tempnam(sys_get_temp_dir(), $prefix);
+        $path = $this->files()->temporaryFile($prefix);
         if ($path === false) {
             throw new RuntimeException('Unable to prepare the XLSX archive.');
         }
@@ -399,6 +399,17 @@ XML;
             return trim($m[1]);
         }
         return $content;
+    }
+
+    /**
+     * A fresh, writable list for a single-sheet workbook: a literal cannot
+     * be passed by reference, which crashed every textual export (C2-22).
+     *
+     * @return array<int,string>
+     */
+    private function noSheetNames(): array
+    {
+        return [];
     }
 
     private function uniqueSheetName(string $name, array &$used): string

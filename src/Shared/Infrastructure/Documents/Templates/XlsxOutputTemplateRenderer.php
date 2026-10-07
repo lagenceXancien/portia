@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Shared\Infrastructure\Documents\Templates;
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use RuntimeException;
@@ -91,8 +93,9 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
                 foreach ($templateValues as $columnIndex => $value) {
                     $coordinate = Coordinate::stringFromColumnIndex($columnIndex) . $targetRow;
-                    $sheet->setCellValue(
-                        $coordinate,
+                    $this->writeRendered(
+                        $sheet->getCell($coordinate),
+                        $value,
                         $this->replaceCollectionTokens(
                             $this->replaceScalarTokens($value, $scalars),
                             $collectionName,
@@ -162,8 +165,25 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
                 continue;
             }
 
-            $cell->setValue($this->replaceScalarTokens((string) $value, $scalars));
+            $this->writeRendered($cell, (string) $value, $this->replaceScalarTokens((string) $value, $scalars));
         }
+    }
+
+    /**
+     * A cell that received data through a token is written as text: data
+     * that starts with "=" would otherwise become a formula evaluated by
+     * the reader's spreadsheet (C2-22). A cell without token is written as
+     * the template author wrote it, formulas included.
+     */
+    private function writeRendered(Cell $cell, string $template, string $rendered): void
+    {
+        if ($rendered === $template) {
+            $cell->setValue($rendered);
+
+            return;
+        }
+
+        $cell->setValueExplicit($rendered, DataType::TYPE_STRING);
     }
 
     /**
@@ -211,7 +231,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
     private function createTempPath(string $extension): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-output-');
+        $path = $this->files()->temporaryFile('preset-output-');
         if ($path === false) {
             throw new RuntimeException('Unable to create a temporary XLSX file.');
         }
