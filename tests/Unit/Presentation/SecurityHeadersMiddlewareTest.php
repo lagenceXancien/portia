@@ -164,6 +164,38 @@ final class SecurityHeadersMiddlewareTest extends TestCase
         );
     }
 
+    /**
+     * C2-17: the trusted proxy appends its token, so the rightmost one is
+     * read. Before this correction the leftmost token, which the client can
+     * write, decided.
+     */
+    public function testTheProtocolOfTheTrustedProxyIsTheRightmostToken(): void
+    {
+        $trusted = new TrustedProxies(['10.0.0.0/8']);
+        $peer = ['REMOTE_ADDR' => '10.1.2.3'];
+
+        self::assertFalse(
+            $this->respond($peer, ['X-Forwarded-Proto' => 'https, http'], $trusted)
+                ->hasHeader('Strict-Transport-Security'),
+            'a client claiming https ahead of the proxy gains nothing',
+        );
+        self::assertSame(
+            self::HSTS,
+            $this->respond($peer, ['X-Forwarded-Proto' => 'http, https'], $trusted)
+                ->getHeaderLine('Strict-Transport-Security'),
+        );
+        self::assertSame(
+            self::HSTS,
+            $this->respond($peer, ['X-Forwarded-Proto' => 'HTTP , HTTPS '], $trusted)
+                ->getHeaderLine('Strict-Transport-Security'),
+        );
+        self::assertFalse(
+            $this->respond($peer, ['Forwarded' => 'proto=https;for=198.51.100.17, proto=http;by=10.1.2.3'], $trusted)
+                ->hasHeader('Strict-Transport-Security'),
+            'the same rule applies to the RFC 7239 header',
+        );
+    }
+
     public function testRfc7239ForwardedHeaderIsHonouredFromATrustedProxy(): void
     {
         $trusted = new TrustedProxies(['10.0.0.0/8']);
@@ -172,7 +204,7 @@ final class SecurityHeadersMiddlewareTest extends TestCase
             self::HSTS,
             $this->respond(
                 ['REMOTE_ADDR' => '10.1.2.3'],
-                ['Forwarded' => 'for=203.0.113.60;proto=https;by=10.1.2.3, for=198.51.100.17'],
+                ['Forwarded' => 'for=198.51.100.17, for=203.0.113.60;proto=https;by=10.1.2.3'],
                 $trusted,
             )->getHeaderLine('Strict-Transport-Security'),
         );

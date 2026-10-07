@@ -115,15 +115,23 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         return $this->forwardedProtocol($request) === 'https';
     }
 
+    /**
+     * The protocol as the trusted proxy saw it. Each proxy appends its own
+     * token, so the trusted proxy's is the rightmost one; the leftmost may
+     * have been written by the client (C2-17).
+     */
     private function forwardedProtocol(ServerRequestInterface $request): ?string
     {
         $forwardedProto = trim($request->getHeaderLine('X-Forwarded-Proto'));
         if ($forwardedProto !== '') {
-            return strtolower(trim(explode(',', $forwardedProto)[0]));
+            $tokens = explode(',', $forwardedProto);
+
+            return strtolower(trim((string) end($tokens)));
         }
 
         // RFC 7239: Forwarded: for=203.0.113.60;proto=https;by=203.0.113.43
-        $forwarded = strtolower(trim(explode(',', $request->getHeaderLine('Forwarded'))[0]));
+        $elements = explode(',', $request->getHeaderLine('Forwarded'));
+        $forwarded = strtolower(trim((string) end($elements)));
         if ($forwarded === '') {
             return null;
         }

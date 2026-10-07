@@ -234,7 +234,14 @@ HTTPS est reconnu de deux façons seulement :
 
 - la variable serveur `HTTPS` (TLS terminé par le serveur web lui-même) ;
 - `X-Forwarded-Proto: https` ou `Forwarded: proto=https` envoyé par un pair
-  dont l'adresse figure dans `TRUSTED_PROXY_IPS`.
+  dont l'adresse figure dans `TRUSTED_PROXY_IPS` ; c'est le jeton le plus à
+  droite qui est lu, celui que le proxy ajoute, jamais celui que le client
+  a pu écrire en tête (C2-17).
+
+Les fichiers statiques et les téléversements ne passent pas par
+l'application : nginx émet lui-même l'en-tête HSTS, avec la même valeur,
+quand le proxy annonce HTTPS dans `X-Forwarded-Proto` (`docker/nginx-main.conf`,
+C2-17). Il reste absent en HTTP simple.
 
 Le schéma de l'URI de requête n'est pas utilisé pour cette décision. Derrière
 un reverse proxy TLS, `TRUSTED_PROXY_IPS` doit donc contenir l'adresse ou le
@@ -343,7 +350,18 @@ Contrôles versionnés :
 - génération/validation déterministe d'un SBOM CycloneDX ;
 - vérificateur de supply chain et actions CI épinglées ;
 - scan Gitleaks sur l'historique complet ;
-- allowlist Gitleaks limitée à des fixtures déterministes.
+- allowlist Gitleaks limitée à des fixtures déterministes ;
+- images des fichiers Compose et images utilisées par la CI seule
+  (`docker/ci/Dockerfile`) suivies par Dependabot, tag PHP avec version de
+  patch (C2-13).
+
+La CI est aussi exécutée chaque lundi sans commit (`schedule`), car de
+nouvelles CVE apparaissent sans que le code change. En cas d'échec de cette
+exécution planifiée, le workflow `scheduled-scan-alert.yml` ouvre une issue GitHub
+étiquetée `security-scan`, ou commente celle encore ouverte, et l'assigne aux
+identifiants de la variable de dépôt `SCAN_ALERT_ASSIGNEES` (à renseigner avec
+l'identifiant GitHub du propriétaire ; à défaut, le propriétaire du dépôt).
+L'issue est fermée à la main une fois la cause traitée (C2-12).
 
 Avant une extension tierce : examiner code, hooks de bootstrap, routes, accès au conteneur, migrations, network calls, assets, politique de mise à jour et licence.
 
