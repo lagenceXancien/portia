@@ -30,6 +30,9 @@
     "composer": "2.10.3",
     "node": "24.18.0"
   },
+  "reviewedWritePermissions": {
+    "scheduled-scan-alert.yml": ["issues"]
+  },
   "verifiedArchives": {
     "gitleaks-linux-x64": {
       "version": "8.30.1",

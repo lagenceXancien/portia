@@ -14,14 +14,78 @@ final class BranchProtectionContractTest extends TestCase
 {
     public function testPreparedProtectionRequiresEveryJobOfTheCi(): void
     {
-        preg_match_all('/^    name: (.+)$/m', $this->read('.github/workflows/ci.yml'), $jobs);
+        $jobs = $this->pullRequestJobs();
         $required = array_column($this->rule('required_status_checks')['required_status_checks'], 'context');
 
-        sort($jobs[1]);
+        sort($jobs);
         sort($required);
 
         self::assertGreaterThanOrEqual(9, count($required));
-        self::assertSame($jobs[1], $required, 'A CI job was added or renamed: update .github/rulesets/main-protection.json');
+        self::assertSame(
+            $jobs,
+            $required,
+            'A CI job was added or renamed: update .github/rulesets/main-protection.json',
+        );
+    }
+
+    /** C2-12 / US-016: a failed weekly scan opens an issue for the owner instead of an e-mail to the last author. */
+    public function testAFailedScheduledScanOpensAnIssueAssignedToTheOwner(): void
+    {
+        $workflow = $this->read('.github/workflows/scheduled-scan-alert.yml');
+
+        self::assertStringContainsString("workflows: [CI]", $workflow);
+        self::assertStringContainsString("github.event.workflow_run.event == 'schedule'", $workflow);
+        self::assertStringContainsString("github.event.workflow_run.conclusion == 'failure'", $workflow);
+        self::assertStringContainsString('issues: write', $workflow);
+        self::assertStringContainsString('gh issue create', $workflow);
+        self::assertStringContainsString('gh issue comment', $workflow);
+        self::assertStringContainsString('--assignee "$ASSIGNEES"', $workflow);
+        self::assertStringContainsString('vars.SCAN_ALERT_ASSIGNEES', $workflow);
+        self::assertStringNotContainsString('scheduled-scan-alert', $this->read('.github/workflows/ci.yml'));
+        self::assertCount(10, $this->pullRequestJobs(), 'the alert is not a job of the CI workflow');
+    }
+
+    /**
+     * Names of the jobs that report on a pull request: a job that runs on
+     * the weekly schedule only (C2-12) can never be a required check.
+     *
+     * @return list<string>
+     */
+    private function pullRequestJobs(): array
+    {
+        $names = [];
+        foreach ($this->jobs() as $block) {
+            if (preg_match('/^    if: .*github\\.event_name == \'schedule\'/m', $block) === 1) {
+                continue;
+            }
+            if (preg_match('/^    name: (.+)$/m', $block, $match) === 1) {
+                $names[] = $match[1];
+            }
+        }
+
+        return $names;
+    }
+
+    private function job(string $id): string
+    {
+        foreach ($this->jobs() as $block) {
+            if (str_starts_with($block, '  ' . $id . ":\n")) {
+                return $block;
+            }
+        }
+        self::fail('The job ' . $id . ' is not in ci.yml');
+    }
+
+    /** @return list<string> The text of every job of ci.yml, from its id. */
+    private function jobs(): array
+    {
+        $workflow = $this->read('.github/workflows/ci.yml');
+        $jobs = substr($workflow, (int) strpos($workflow, "\njobs:\n") + 7);
+
+        return array_values(array_filter(
+            preg_split('/^(?=  [a-z-]+:\n)/m', $jobs) ?: [],
+            static fn (string $block): bool => preg_match('/^  [a-z-]+:\n/', $block) === 1,
+        ));
     }
 
     public function testPreparedProtectionMatchesTheAuditPlan(): void
