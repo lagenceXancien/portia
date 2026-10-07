@@ -94,13 +94,19 @@ final class StoredFileAccessQueryTest extends MySqlTestCase
         self::assertFalse($access->isOwnedByWorkspace($own, 'logo-du-site.png'), 'no record');
     }
 
-    public function testObjectWithoutFileRecordIsASiteAssetUnlessItIsAProviderInput(): void
+    /** C2-05: without a file record, only a site asset at the root of the storage is public. */
+    public function testObjectWithoutFileRecordIsRefusedUnlessItIsASiteAsset(): void
     {
         $access = $this->service(StoredFileAccessControl::class);
+        [$owner] = Fixtures::userAndWorkspace();
 
         self::assertTrue($access->canRead(null, 'logo-du-site.png'));
+        self::assertTrue($access->canRead(null, '/0192f3a4-7c1e-7b8a-9d2e-5f6a7b8c9d0e.webp'));
         self::assertFalse($access->canRead(null, 'provider-input/luma/entree.png'));
         self::assertFalse($access->canRead(null, '/provider-input/luma/entree.png'));
+        self::assertFalse($access->canRead(null, 'espace/orphelin.pdf'), 'orphan in a directory');
+        self::assertFalse($access->canRead(null, 'orphelin.pdf'), 'orphan at the root, not an image');
+        self::assertFalse($access->canRead($owner, 'espace/orphelin.png'), 'orphan for a logged-in user');
     }
 
     /** The access control works with the entities of the application. */

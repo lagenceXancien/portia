@@ -17,16 +17,21 @@ use User\Domain\ValueObjects\Role;
  *
  * A file has no owner of its own: it belongs to the library items, messages,
  * sources, presets or import jobs that reference it. It is readable by a
- * user who may read one of them. An object without any file record is a
- * site asset (logo, cover image, avatar): it is public by nature.
+ * user who may read one of them. An object without any file record is
+ * refused by default (C2-05); the only exception is a site asset, an image
+ * written at the root of the storage by the administration (logo, cover
+ * image, avatar), which is public by nature.
  */
 class StoredFileAccessControl
 {
     /**
-     * User content stored without a file record: never public, reachable
-     * with a signed URL only.
+     * The site assets: an image at the root of the storage, named by the
+     * application (uuid and extension), without any directory. Everything
+     * else without a file record (provider inputs under provider-input/,
+     * storage probes under .storage-check/, forgotten uploads) stays
+     * reachable with a signed URL only.
      */
-    private const PROTECTED_PREFIXES = ['provider-input/', '.storage-check/'];
+    private const SITE_ASSET = '/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(png|jpe?g|gif|webp|avif|ico|svg)\z/i';
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -40,7 +45,7 @@ class StoredFileAccessControl
     {
         $files = $this->fileIds($objectKey);
         if ($files === []) {
-            return !$this->isProtected($objectKey);
+            return $this->isSiteAsset($objectKey);
         }
 
         if ($user === null) {
@@ -88,16 +93,10 @@ class StoredFileAccessControl
         return $items + $sources > 0;
     }
 
-    private function isProtected(string $objectKey): bool
+    /** Whether an object without a file record is a public site asset (C2-05). */
+    public function isSiteAsset(string $objectKey): bool
     {
-        $key = ltrim($objectKey, '/');
-        foreach (self::PROTECTED_PREFIXES as $prefix) {
-            if (str_starts_with($key, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
+        return preg_match(self::SITE_ASSET, ltrim($objectKey, '/')) === 1;
     }
 
     /** @return list<string> Binary identifiers of the files stored under this key. */

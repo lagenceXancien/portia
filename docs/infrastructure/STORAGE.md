@@ -34,7 +34,7 @@ installation sur une seule machine. La production vise `s3`.
 | `S3_ENDPOINT` | adresse du fournisseur ; vide pour Amazon S3 |
 | `S3_PUBLIC_ENDPOINT` | adresse vue par les navigateurs, si elle diffère |
 | `S3_USE_PATH_STYLE_ENDPOINT` | `true` pour un fournisseur qui adresse le bucket par chemin |
-| `S3_SERVER_SIDE_ENCRYPTION` | `AES256`, `aws:kms`, ou vide si le fournisseur chiffre tout par défaut |
+| `S3_SERVER_SIDE_ENCRYPTION` | `AES256` ou `aws:kms`, obligatoire en production (C2-06) ; vide toléré hors production si le fournisseur chiffre tout par défaut |
 | `S3_SIGNED_URL_TTL` | durée de validité d'une URL signée, 30 à 3600 secondes, 300 par défaut |
 | `S3_INSECURE_ENDPOINT_ALLOWED` | accepte `http` en production ; recette locale seulement |
 
@@ -95,7 +95,8 @@ donnent la même réponse.
 | Fichier | Lecture autorisée |
 | --- | --- |
 | Rattaché à un élément de bibliothèque, à un message, à une source, à un modèle ou à un import | utilisateur qui a le droit de lire cet élément ; administrateur |
-| Sans enregistrement en base : logo, image de couverture, avatar | tout le monde : ce sont des ressources du site |
+| Sans enregistrement en base, image à la racine du stockage : logo, image de couverture, avatar | tout le monde : ce sont des ressources du site |
+| Sans enregistrement en base, tout autre objet | personne sans adresse signée (C2-05) |
 | Entrée temporaire envoyée à un fournisseur d'IA (`provider-input/`) | porteur d'une URL signée uniquement |
 | Zones privées `private/` | jamais par URL ; lecture par l'application seulement |
 
@@ -243,9 +244,11 @@ variables `S3_*`. La CI l'exécute dans le job
 
 - **Avant suppression des sources**, les fichiers migrés restent servis par
   le serveur web sans contrôle.
-- **Objets sans enregistrement en base** : ils sont publics. Un objet dont
-  l'enregistrement a été supprimé sans que l'objet le soit devient donc
-  lisible par qui connaît sa clé. Les clés sont des identifiants aléatoires.
+- **Objets sans enregistrement en base** : refusés par défaut (C2-05). Seule
+  une image à la racine du stockage, nommée par l'application, est servie
+  sans enregistrement : ce sont les ressources du site (logo, couverture,
+  avatar). Un objet dont l'enregistrement a été supprimé sans que l'objet le
+  soit ne devient donc pas lisible par qui connaît sa clé.
 - **Fichiers privés** : ils sont lus par l'application et transmis au
   navigateur par elle, en mémoire. Un fichier très volumineux coûte de la
   mémoire et du temps.

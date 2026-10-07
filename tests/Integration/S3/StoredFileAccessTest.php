@@ -118,14 +118,19 @@ final class StoredFileAccessTest extends ObjectStorageTestCase
         self::assertIsString($this->delivery()->storageUrl($key, $valid, null));
     }
 
+    /** C2-05: a site asset is an image at the root of the uploads; the same orphan in a directory is refused. */
     public function testSiteAssetWithoutFileRecordIsPublic(): void
     {
-        $key = $this->store('logo.png', 'logo');
+        $asset = 'logo-' . $this->prefix . '.png';
+        $this->cdn()->write($asset, 'logo');
+        $this->forget($asset);
+        $orphan = $this->store('logo.png', 'orphan');
 
-        $url = $this->delivery()->storageUrl($key, [], null);
+        $url = $this->delivery()->storageUrl($asset, [], null);
 
         self::assertIsString($url);
         self::assertSame('logo', $this->fetch($url)['body']);
+        self::assertNull($this->delivery()->storageUrl($orphan, [], null), 'an orphan in a directory is not an asset');
     }
 
     public function testProviderInputIsNeverPublic(): void
