@@ -6,6 +6,7 @@ namespace Tests\Unit\Shared;
 
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\ObjectStorage\BucketInspector;
 use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
 
 /**
@@ -53,6 +54,28 @@ final class ObjectStorageConfigurationTest extends TestCase
         (new ObjectStorageConfiguration($values))->assertUsable($environment);
     }
 
+    /** C2-06: outside production the storage may encrypt by default; in production the application must ask. */
+    public function testEncryptionMayBeLeftToTheProviderOutsideProductionOnly(): void
+    {
+        $configuration = new ObjectStorageConfiguration($this->storage(['server_side_encryption' => '']));
+
+        $configuration->assertUsable('test');
+        self::assertSame('', $configuration->serverSideEncryption);
+
+        foreach (['AES256', 'aws:kms'] as $algorithm) {
+            (new ObjectStorageConfiguration($this->storage(['server_side_encryption' => $algorithm])))
+                ->assertUsable('prod');
+        }
+    }
+
+    public function testTheStorageCheckFailsWhenTheRequestedEncryptionIsNotConfirmed(): void
+    {
+        self::assertSame(BucketInspector::FAILED, BucketInspector::encryptionStatus('', 'AES256'));
+        self::assertSame(BucketInspector::WARNING, BucketInspector::encryptionStatus('', ''));
+        self::assertSame(BucketInspector::OK, BucketInspector::encryptionStatus('AES256', 'AES256'));
+        self::assertSame(BucketInspector::OK, BucketInspector::encryptionStatus('aws:kms', ''));
+    }
+
     public function testHttpEndpointIsAcceptedOutsideProduction(): void
     {
         $configuration = new ObjectStorageConfiguration($this->storage(['endpoint' => 'http://storage:8333']));
@@ -97,6 +120,17 @@ final class ObjectStorageConfigurationTest extends TestCase
             'requires S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY',
         ];
         yield 'validity too short' => [self::storage(['signed_url_ttl' => 5]), 'dev', 'S3_SIGNED_URL_TTL'];
+        // C2-06: encryption at rest is mandatory in production.
+        yield 'no encryption in production' => [
+            self::storage(['server_side_encryption' => '']),
+            'prod',
+            'S3_SERVER_SIDE_ENCRYPTION must be "AES256" or "aws:kms" when ENVIRONMENT=prod',
+        ];
+        yield 'no encryption in production, spaces only' => [
+            self::storage(['server_side_encryption' => '  ']),
+            'PROD',
+            'S3_SERVER_SIDE_ENCRYPTION must be "AES256" or "aws:kms" when ENVIRONMENT=prod',
+        ];
         yield 'validity too long' => [self::storage(['signed_url_ttl' => 86400]), 'dev', 'S3_SIGNED_URL_TTL'];
         yield 'unknown encryption' => [
             self::storage(['server_side_encryption' => 'rot13']),

@@ -111,9 +111,23 @@ final class BucketInspector
 
         return $this->line(
             'encryption at rest',
-            $algorithm !== '' ? self::OK : self::WARNING,
+            self::encryptionStatus($algorithm, $this->configuration->serverSideEncryption),
             $algorithm !== '' ? $algorithm : 'not reported by the storage: confirm with the provider',
         );
+    }
+
+    /**
+     * The storage must confirm the encryption the application asked for
+     * (C2-06): a missing confirmation fails the check instead of warning.
+     * Without a requested algorithm (outside production) it is a warning.
+     */
+    public static function encryptionStatus(string $reported, string $requested): string
+    {
+        if ($reported !== '') {
+            return self::OK;
+        }
+
+        return $requested !== '' ? self::FAILED : self::WARNING;
     }
 
     /** @return array{check: string, status: string, detail: string} */

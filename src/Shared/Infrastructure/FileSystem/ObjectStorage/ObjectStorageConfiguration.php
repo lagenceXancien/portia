@@ -93,9 +93,22 @@ final class ObjectStorageConfiguration
         $this->assertComplete();
         $this->assertBounded();
 
-        if (strtolower(trim($environment)) === 'prod' && !$this->insecureEndpoint) {
+        if (strtolower(trim($environment)) !== 'prod') {
+            return;
+        }
+
+        if (!$this->insecureEndpoint) {
             $this->assertEncryptedTransport($this->endpoint, 'S3_ENDPOINT');
             $this->assertEncryptedTransport($this->publicEndpoint, 'S3_PUBLIC_ENDPOINT');
+        }
+
+        // Encryption at rest is not optional in production (C2-06): the
+        // application asks the storage for it on every write.
+        if ($this->serverSideEncryption === '') {
+            throw new RuntimeException(
+                'Unsafe production configuration: S3_SERVER_SIDE_ENCRYPTION must be "AES256" or "aws:kms"'
+                . ' when ENVIRONMENT=prod.'
+            );
         }
     }
 
