@@ -13,7 +13,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | composer | production | 136 |
 | composer | développement | 35 |
 | npm | production | 83 |
-| npm | développement | 195 |
+| npm | développement | 179 |
 
 | Licence déclarée | Production | Développement |
 | --- | --- | --- |
@@ -22,11 +22,11 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | BSD-3-Clause | 15 | 29 |
 | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | 3 | 0 |
 | CC-BY-4.0 | 0 | 1 |
-| ISC | 9 | 7 |
+| ISC | 9 | 6 |
 | LGPL-3.0 | 1 | 0 |
 | LGPL-3.0-only | 1 | 0 |
 | LGPL-3.0-or-later | 0 | 1 |
-| MIT | 173 | 173 |
+| MIT | 173 | 158 |
 | MPL-2.0 | 0 | 12 |
 | proprietary | 4 | 0 |
 
@@ -320,7 +320,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @jridgewell/gen-mapping | 0.3.13 | développement | MIT |
 | @jridgewell/remapping | 2.3.5 | développement | MIT |
 | @jridgewell/resolve-uri | 3.1.2 | développement | MIT |
-| @jridgewell/sourcemap-codec | 1.5.5 | développement | MIT |
+| @jridgewell/sourcemap-codec | 1.6.0 | développement | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | développement | MIT |
 | @napi-rs/wasm-runtime | 1.1.4 | développement | MIT |
 | @playwright/test | 1.61.1 | développement | Apache-2.0 |
@@ -389,13 +389,8 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @types/deep-eql | 4.0.2 | développement | MIT |
 | @types/estree | 1.0.9 | développement | MIT |
 | @vitejs/plugin-react | 5.2.0 | développement | MIT |
-| @vitest/expect | 3.2.7 | développement | MIT |
-| @vitest/mocker | 3.2.7 | développement | MIT |
-| @vitest/pretty-format | 3.2.7 | développement | MIT |
-| @vitest/runner | 3.2.7 | développement | MIT |
-| @vitest/snapshot | 3.2.7 | développement | MIT |
-| @vitest/spy | 3.2.7 | développement | MIT |
-| @vitest/utils | 3.2.7 | développement | MIT |
+| @vitest/mocker | 5.0.3 | développement | MIT |
+| @vitest/spy | 5.0.3 | développement | MIT |
 | @vue/reactivity | 3.1.5 | production | MIT |
 | @vue/shared | 3.1.5 | production | MIT |
 | @xyflow/react | 12.11.2 | production | MIT |
@@ -408,11 +403,9 @@ multi-licences, licences de données, paquets internes, licence absente.
 | autolinker | 3.16.2 | production | MIT |
 | baseline-browser-mapping | 2.11.26 | développement | Apache-2.0 |
 | browserslist | 4.29.1 | développement | MIT |
-| cac | 6.7.14 | développement | MIT |
 | caniuse-lite | 1.0.30001812 | développement | CC-BY-4.0 |
 | card-validator | 10.0.4 | production | MIT |
-| chai | 5.3.3 | développement | MIT |
-| check-error | 2.1.3 | développement | MIT |
+| chai | 6.3.0 | développement | MIT |
 | classcat | 5.0.5 | production | MIT |
 | codex-notifier | 1.1.2 | production | MIT |
 | codex-tooltip | 1.0.6 | production | MIT |
@@ -430,12 +423,11 @@ multi-licences, licences de données, paquets internes, licence absente.
 | d3-transition | 3.0.1 | production | ISC |
 | d3-zoom | 3.0.0 | production | ISC |
 | debug | 4.4.3 | développement | MIT |
-| deep-eql | 5.0.2 | développement | MIT |
 | detect-libc | 2.1.2 | développement | Apache-2.0 |
 | detectincognitojs | 1.6.2 | production | MIT |
 | electron-to-chromium | 1.5.439 | développement | ISC |
 | enhanced-resolve | 5.21.6 | développement | MIT |
-| es-module-lexer | 1.7.0 | développement | MIT |
+| es-module-lexer | 2.3.2 | développement | MIT |
 | esbuild | 0.25.12 | développement | MIT |
 | escalade | 3.2.0 | développement | MIT |
 | estree-walker | 3.0.3 | développement | MIT |
@@ -451,7 +443,6 @@ multi-licences, licences de données, paquets internes, licence absente.
 | highlight.js | 11.11.1 | production | BSD-3-Clause |
 | jiti | 2.7.0 | développement | MIT |
 | js-tokens | 4.0.0 | production | MIT |
-| js-tokens | 9.0.1 | développement | MIT |
 | jsesc | 3.1.0 | développement | MIT |
 | json5 | 2.2.3 | développement | MIT |
 | jwt-decode | 4.0.0 | production | MIT |
@@ -470,19 +461,19 @@ multi-licences, licences de données, paquets internes, licence absente.
 | lightningcss-win32-arm64-msvc | 1.32.0 | développement | MPL-2.0 |
 | lightningcss-win32-x64-msvc | 1.32.0 | développement | MPL-2.0 |
 | loose-envify | 1.4.0 | production | MIT |
-| loupe | 3.2.1 | développement | MIT |
 | lru-cache | 5.1.1 | développement | ISC |
 | magic-string | 0.30.21 | développement | MIT |
+| magic-string | 1.4.3 | développement | MIT |
+| magic-string | 1.4.3 | développement | MIT |
 | mini-svg-data-uri | 1.4.4 | développement | MIT |
 | morphdom | 2.7.8 | production | MIT |
 | ms | 2.1.3 | développement | MIT |
 | nanoid | 3.3.19 | développement | MIT |
 | node-releases | 2.0.57 | développement | MIT |
-| pathe | 2.0.3 | développement | MIT |
-| pathval | 2.0.1 | développement | MIT |
+| obug | 2.2.1 | développement | MIT |
 | picocolors | 1.1.1 | développement | ISC |
 | picomatch | 2.3.2 | développement | MIT |
-| picomatch | 4.0.5 | développement | MIT |
+| picomatch | 4.0.7 | développement | MIT |
 | playwright | 1.61.1 | développement | Apache-2.0 |
 | playwright-core | 1.61.1 | développement | Apache-2.0 |
 | postcss | 8.5.28 | développement | MIT |
@@ -495,21 +486,15 @@ multi-licences, licences de données, paquets internes, licence absente.
 | rollup | 4.62.2 | développement | MIT |
 | scheduler | 0.23.2 | production | MIT |
 | semver | 6.3.1 | développement | ISC |
-| siginfo | 2.0.0 | développement | ISC |
 | sortablejs | 1.15.7 | production | MIT |
-| source-map-js | 1.2.1 | développement | BSD-3-Clause |
+| source-map-js | 1.2.2 | développement | BSD-3-Clause |
 | sprintf-js | 1.0.3 | production | BSD-3-Clause |
-| stackback | 0.0.2 | développement | MIT |
-| std-env | 3.10.0 | développement | MIT |
-| strip-literal | 3.1.0 | développement | MIT |
+| std-env | 4.3.0 | développement | MIT |
 | tailwindcss | 4.3.2 | développement | MIT |
 | tapable | 2.3.3 | développement | MIT |
-| tinybench | 2.9.0 | développement | MIT |
-| tinyexec | 0.3.2 | développement | MIT |
+| tinybench | 6.2.1 | développement | MIT |
+| tinyexec | 1.3.1 | développement | MIT |
 | tinyglobby | 0.2.17 | développement | MIT |
-| tinypool | 1.1.1 | développement | MIT |
-| tinyrainbow | 2.0.0 | développement | MIT |
-| tinyspy | 4.0.4 | développement | MIT |
 | tippy.js | 6.3.7 | production | MIT |
 | tslib | 2.8.1 | développement | 0BSD |
 | tslib | 2.8.1 | production | 0BSD |
@@ -518,10 +503,9 @@ multi-licences, licences de données, paquets internes, licence absente.
 | use-sync-external-store | 1.6.0 | production | MIT |
 | util-deprecate | 1.0.2 | développement | MIT |
 | vite | 6.4.3 | développement | MIT |
-| vite-node | 3.2.4 | développement | MIT |
 | vite-plugin-full-reload | 1.2.0 | développement | MIT |
-| vitest | 3.2.7 | développement | MIT |
+| vitest | 5.0.3 | développement | MIT |
 | wavesurfer.js | 7.12.10 | production | BSD-3-Clause |
-| why-is-node-running | 2.3.0 | développement | MIT |
+| why-is-node-running | 3.2.1 | développement | MIT |
 | yallist | 3.1.1 | développement | ISC |
 | zustand | 4.5.7 | production | MIT |
