@@ -1,8 +1,8 @@
 # Checklist finale : une ligne, un état, une preuve
 
 Les 44 points de l'onglet « Checklist finale » du plan de remédiation
-(US-181), avec l'état constaté le 01/10/2026 sur le commit déployé en
-recette et le lien vers la preuve. Le procès-verbal de recette est dans
+(US-181), avec l'état constaté le 08/10/2026 sur le commit final du lot 2 déployé
+en recette (`50c6c30`) et le lien vers la preuve. Le procès-verbal de recette est dans
 [US-182-acceptance-report.md](US-182-acceptance-report.md).
 
 Lecture des états :
@@ -19,8 +19,8 @@ Lecture des états :
 
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
-| 1 | Scan Trivy sans CVE critique ou haute non corrigée | Fait : job CI bloquant, hebdomadaire, exceptions datées | [US-018-scan-report.md](US-018-scan-report.md), job « Trivy CVE gate » de la CI |
-| 2 | Scan Gitleaks propre | Fait : historique complet, 40 Mo, aucune fuite le 01/10 | [US-002-history-purge.md](US-002-history-purge.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §7 |
+| 1 | Scan Trivy sans CVE critique ou haute non corrigée | Fait : job CI bloquant, hebdomadaire avec issue au propriétaire en cas d'échec (C2-12), exceptions datées ; rapport régénéré sur le commit final le 08/10 ; avis Debian sans correctif : décision attendue (C2-11) | [US-018-scan-report.md](US-018-scan-report.md), [US-018-unfixed-cve-decision.md](US-018-unfixed-cve-decision.md), job « Trivy CVE gate » de la CI |
+| 2 | Scan Gitleaks propre | Fait : historique complet, 41 Mo, aucune fuite le 08/10 | [US-002-history-purge.md](US-002-history-purge.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §7 |
 | 3 | Semgrep sans erreur critique non justifiée | Fait : règles de sécurité PHP bloquantes en CI | [US-027-sql-review.md](US-027-sql-review.md), [US-023-unlink-inventory.md](US-023-unlink-inventory.md) |
 | 4 | Hash bcrypt codé en dur supprimé | Fait : revue des portes cachées, test `NoHardcodedPasswordHashTest` | [US-021-hidden-auth-review.md](US-021-hidden-auth-review.md) |
 | 5 | Concaténations SQL corrigées | Fait : trois sites corrigés ou prouvés, revue globale | [US-027-sql-review.md](US-027-sql-review.md) |
@@ -33,11 +33,11 @@ Lecture des états :
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
 | 9 | `composer.lock` mis à jour | Fait : aucun avis de sécurité, audit bloquant en CI | [US-014-tests.md](US-014-tests.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §7 |
-| 10 | `package-lock.json` mis à jour | Fait : aucun avis élevé ; exception datée pour esbuild | [US-012-go-binary.md](US-012-go-binary.md) |
-| 11 | SBOM CycloneDX régénéré | Fait : généré, valide, reproductible, à chaque exécution de la CI | [US-018-scan-report.md](US-018-scan-report.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §7 |
+| 10 | `package-lock.json` mis à jour | Fait : aucun avis élevé (vitest 5.0.3 le 08/10) ; exceptions datées pour esbuild | [US-012-go-binary.md](US-012-go-binary.md) |
+| 11 | SBOM CycloneDX régénéré | Fait : généré, valide, reproductible, à chaque exécution de la CI ; régénéré sur le commit final le 08/10 | [US-018-scan-report.md](US-018-scan-report.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §7 |
 | 12 | Choix BSD-3-Clause pour Nette documenté | Fait ; confirmation écrite du vendeur attendue | [US-120-open-source-licences.md](US-120-open-source-licences.md), [US-124-licence-confirmation-request.md](US-124-licence-confirmation-request.md) |
 | 13 | Note LGPL pour phpword et pdfparser | Fait : aucune modification, usage par autoload | [US-120-open-source-licences.md](US-120-open-source-licences.md), [US-121-vendor-comparison-log.txt](US-121-vendor-comparison-log.txt) |
-| 14 | Inventaire des licences à jour | Fait : 449 paquets, contrôlé en CI | [../../legal/OPEN_SOURCE_INVENTORY.md](../../legal/OPEN_SOURCE_INVENTORY.md) |
+| 14 | Inventaire des licences à jour | Fait : 433 paquets, contrôlé en CI | [../../legal/OPEN_SOURCE_INVENTORY.md](../../legal/OPEN_SOURCE_INVENTORY.md) |
 
 ## Architecture
 
@@ -53,9 +53,9 @@ Lecture des états :
 
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
-| 20 | Scripts de sauvegarde créés | Fait : exécuté sur la recette le 01/10 | [US-084-restoration-test.md](US-084-restoration-test.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §6 |
+| 20 | Scripts de sauvegarde créés | Fait : exécuté sur la recette le 08/10 et à chaque PR par le job CI `docker-stack` (C2-09) | [US-084-restoration-test.md](US-084-restoration-test.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §6 |
 | 21 | Scripts de restauration créés | Fait | [US-084-restoration-test.md](US-084-restoration-test.md) |
-| 22 | Test de restauration documenté | Fait : environnement vierge, identique à la sauvegarde | [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt) |
+| 22 | Test de restauration documenté | Fait : environnement vierge le 30/09, et à chaque PR sur une pile jetable, « identical to the backup » (C2-09) | [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt), [US-084-restoration-test.md](US-084-restoration-test.md) |
 | 23 | DRP, RTO, RPO documentés | Fait, décision attendue : RTO et RPO à fixer, DRP en version de travail | [US-086-rto-rpo-decision.md](US-086-rto-rpo-decision.md), [../../infrastructure/DISASTER_RECOVERY.md](../../infrastructure/DISASTER_RECOVERY.md) |
 | 24 | Endpoint `/health` fonctionnel | Fait : HTTP 200 sur la recette | [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §2 |
 | 25 | Procédure de déploiement testée | Fait : rejouée depuis un répertoire neuf, puis à chaque recette ; rejeu par un tiers à faire | [US-053-deployment.md](US-053-deployment.md) |
@@ -65,7 +65,7 @@ Lecture des états :
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
 | 26 | Couverture de code instrumentée | Fait : PCOV, rapports Clover et HTML | [US-100-coverage.md](US-100-coverage.md) |
-| 27 | Rapport de couverture produit | Fait : job CI, artefact à chaque exécution ; 41 % des lignes | [US-100-coverage.md](US-100-coverage.md) |
+| 27 | Rapport de couverture produit | Fait : job CI, artefact à chaque exécution ; 42 % des lignes | [US-100-coverage.md](US-100-coverage.md) |
 | 28 | Plan de montée en couverture défini | Fait, décision attendue : paliers proposés à valider | [../../developer/COVERAGE.md](../../developer/COVERAGE.md) |
 | 29 | Tests ajoutés sur les zones critiques | Fait : paiement, authentification, autorisation, stockage, IA, effacement, export | [US-100-coverage.md](US-100-coverage.md), [US-105-risk-area-tests.md](US-105-risk-area-tests.md) |
 | 30 | CODEOWNERS mis à jour | Fait, décision attendue : huit zones définies, un seul responsable, noms à fournir | [US-150-code-owners-decision.md](US-150-code-owners-decision.md) |
@@ -75,8 +75,8 @@ Lecture des états :
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
 | 31 | Archive propre depuis le commit de référence | Fait, décision attendue : script et exclusions livrés ; commit de référence à décider | [US-170-delivery-package.md](US-170-delivery-package.md) |
-| 32 | Empreintes SHA-256 recalculées | Fait : reproductibles ; à refaire sur le commit retenu | [US-172-SHA256SUMS-2e6f0e4.txt](US-172-SHA256SUMS-2e6f0e4.txt) |
-| 33 | Diff d'arborescence contresigné | Attend le vendeur : diff produit, signature manquante | [US-173-tree-diff-afe753f-2e6f0e4.txt](US-173-tree-diff-afe753f-2e6f0e4.txt) |
+| 32 | Empreintes SHA-256 recalculées | Fait : reproductibles, recalculées sur le commit final du lot 2 le 08/10 ; à refaire sur le commit de référence une fois retenu | [US-172-SHA256SUMS-50c6c30.txt](US-172-SHA256SUMS-50c6c30.txt) |
+| 33 | Diff d'arborescence contresigné | Attend le vendeur : diff refait sur le commit final le 08/10, signature manquante | [US-173-tree-diff-afe753f-50c6c30.txt](US-173-tree-diff-afe753f-50c6c30.txt) |
 | 34 | Note de traçabilité signée | Attend le vendeur | [US-173-traceability-note.md](US-173-traceability-note.md) |
 | 35 | Documentation fournisseur remise | Fait : 40 fournisseurs ; contrats, coûts et DPA à obtenir du vendeur | [US-130-external-suppliers.md](US-130-external-suppliers.md), [US-133-supplier-contracts-request.md](US-133-supplier-contracts-request.md) |
 | 36 | Documentation infrastructure remise | Fait, sauf la production cible, US-054 et US-055 | [../../infrastructure/README.md](../../infrastructure/README.md) |
