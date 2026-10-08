@@ -72,8 +72,24 @@ final class CronRunGuardTest extends MySqlTestCase
 
         // The container is killed: its database session ends without release.
         $dying->close();
+        $this->waitUntilTheLockIsFreed();
 
         self::assertTrue((new CronRunGuard($this->connection()))->acquire(self::NOW));
+    }
+
+    /**
+     * The server frees the lock when it processes the end of the session, a
+     * moment after the client closed it. The next instance asks a minute
+     * later; the test asks at once, so it waits for the server, 5 s at most.
+     */
+    private function waitUntilTheLockIsFreed(): void
+    {
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            if ((int) $this->connection()->fetchOne('SELECT IS_FREE_LOCK(?)', [CronRunGuard::LOCK]) === 1) {
+                return;
+            }
+            usleep(100_000);
+        }
     }
 
     public function testReleaseWithoutRunIsHarmless(): void
