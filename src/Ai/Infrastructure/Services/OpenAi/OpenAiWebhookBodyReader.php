@@ -56,6 +56,10 @@ final class OpenAiWebhookBodyReader
 
             $chunk = $stream->read(min(8192, $remaining));
             if ($chunk === '') {
+                // php://input only reports EOF after an empty read.
+                if ($stream->eof()) {
+                    break;
+                }
                 $this->reject($request, 'body_read', StatusCode::BAD_REQUEST);
             }
             $contents .= $chunk;

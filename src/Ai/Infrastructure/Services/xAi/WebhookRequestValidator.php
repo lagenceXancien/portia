@@ -202,6 +202,10 @@ final class WebhookRequestValidator
 
             $chunk = $stream->read(min(8192, $remaining));
             if ($chunk === '') {
+                // php://input only reports EOF after an empty read.
+                if ($stream->eof()) {
+                    break;
+                }
                 $this->logRejection($request, 'body_read');
                 throw new HttpException(
                     'Invalid request',
