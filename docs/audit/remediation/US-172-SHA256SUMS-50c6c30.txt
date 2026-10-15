@@ -1,0 +1,23 @@
+# Avatawork delivery package, commit 50c6c308b1ccf86a0f8ff1305023fea42839c911, built with git 2.53.0
+# Archives
+25ef2a225bb62452c5ea36cad3903d1a162e88cc73551a618033a16867e8f005  avatawork-4.1.1-50c6c308b1cc.tar.gz
+459da3a3f3af38390d70f8651de928057b769fcab0eabe32fbdf5d907dedffde  avatawork-4.1.1-50c6c308b1cc.zip
+# Core perimeter: every tracked file under the path, content hashed, sorted, hashed
+b0c166fda95f096bc6b9be7583e9c2e0658665de4bb37697bd9e4f9702fe7ee8  perimeter:src/ (2154 files)
+91b29b5dc54b8cfa86c4a5d3b745a74467d42190e3d5819dc81ddf9ad1884055  perimeter:config/ (7 files)
+efb07c42dd86c9830fbc193110bc788280696763471e3cb0c4ffe0a30c940fb8  perimeter:migrations/ (157 files)
+fbd5e3db6ce39142bc2beb2fb5f6966ad88a688ab6a5a7d169c1be1753c9bc7d  perimeter:tests/ (360 files)
+61e822fff03d0f0250825fc84e9833d4b031973a8fa4c25ae67c2a33cb6a7111  perimeter:core (src config migrations tests)
+# Key files, content of the blob
+c834b6001db46fb1c664d70e3fd5e5c60e819b11c4e48435549ca9c8dbe97e7c  composer.json
+1ece617ee68972c35826d15ffdd3df9f0db008b3aae33a9035428556df7c4fcb  composer.lock
+ad46fa573eae86a1c5d6a4bc53cfaf356cd4326d03a63fb730f092115e54bc1f  package.json
+5980297caad8835b1e7db5b40177a124a455d96bdbe1a31182bc8a101ff8144c  package-lock.json
+9737915fce5e934ea348658fccb82a4c532157d2161bb032a240c2837b8f66cb  VERSION
+611c33b69c07db68c1e8e3e90628b0e2572e240b421c2f064adbcb7eb12cba46  README.md
+5702ed984c292602338476adf5f31d3738b630d8aeeb1e9931e32339aca4f3c1  LICENSE
+a275bdef18ca743c1e187c92c3853ae8931300530efdf838325c3ed8c982a31d  CHANGELOG.md
+d89f02a9d3b618013ec8c3f3282f6655a39c5aac559b82a59f30e37a534346fa  .env.example
+0afd1d257ac4a29fd7df1fd0a42cfbf115b1889751653e3e2c664eb2e50257d5  cron.php
+37d3fcaddd9a18b7ff519a5dfd90e76c3a42242b900ea4f36d8e220ad9cc2d7f  Dockerfile
+7d950edcc1e17d68f8a462ecebfc0d0f6cb501ebd107fd9096123fa8a2bebfc6  docker-compose.yml

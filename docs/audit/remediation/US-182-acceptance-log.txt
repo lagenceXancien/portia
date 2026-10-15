@@ -1,0 +1,133 @@
+# Recette finale sur la pile Docker de référence, 2026-10-01T11:57:20Z
+# Commit déployé : b76100f915f832eeab89d3f68082133192d7529b
+
+## 1. Reconstruction de la pile au commit courant
+$ BUILD_SHA=$(git rev-parse HEAD) docker compose up -d --build
+  code de sortie 0
+  pile saine en 79 s
+avatawork_app Up 9 seconds (healthy)
+avatawork_db Up 2 hours (healthy)
+avatawork_phpmyadmin Up 2 hours
+  BUILD_SHA dans le conteneur : b76100f915f832eeab89d3f68082133192d7529b
+  ENVIRONMENT=prod, DB_DRIVER=mysql
+  processus 1 : Name:	supervisord Uid:	33	33	33	33 
+
+## 2. Santé
+  GET /health/live -> HTTP 200 {"status":"alive"}
+  GET /health/ready -> HTTP 200 {"status":"ready","checks":{"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+  GET /health -> HTTP 200 {"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":tr
+  GET /health/version sans session -> HTTP 404 (attendu 404)
+
+## 3. En-têtes de sécurité
+  Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'
+  Permissions-Policy: camera=(self), display-capture=(self), geolocation=(), microphone=(self), payment=(self), usb=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security : émis seulement en HTTPS, direct ou derrière un proxy de confiance ; la recette est en HTTP : vérifié par SecurityHeadersMiddlewareTest
+
+## 4. Fichiers téléversés : pas d'exécution
+  GET /uploads/recette-test.php -> HTTP 403 (attendu 403)
+  GET /uploads/recette-test.svg -> HTTP 403 (attendu 403)
+
+## 5. Base de données
+  MySQL 8.0.46, jeu de caracteres utf8mb4, 78 tables
+  migrations : [OK] Up-to-date! No migrations to execute.
+  chaîne d'audit : Security audit verification failed; no event data was emitted.
+  tâches planifiées, dernière exécution il y a : 48 s
+  Note : la vérification de la chaîne d'audit échoue sur cette recette. Cause probable, relevée le 30/09 : le trousseau d'audit de la recette a été régénéré le 28/09 sous le même numéro de version, après la première ligne du journal du 25/09. Le même contrôle réussit sur une pile neuve (test de restauration du 30/09, 37 entrées vérifiées). À rejouer sur l'environnement de recette de l'acquéreur.
+
+## 6. Sauvegarde sur la recette
+  configuration temporaire : chiffrement par phrase secrète, sans copie hors site
+  backup 20261001T115600Z : base chargée dans une base temporaire et mesurée, 78 tables, 129 lignes, 0 fichier, terminé en 12 s
+  check : latest backup 20261001T115600Z, 0 hours old, complete (40K)
+  artefacts : SHA256SUMS database.sql.gz.gpg files.tar.gz.gpg integrity.tar.gz.gpg manifest.json
+  jeu supprimé après la vérification
+
+## 7. Dépendances, secrets et licences, exécutés sur le poste au même commit
+  gitleaks git --log-opts="--all" : scanned ~40 MB, no leaks found
+  SBOM CycloneDX 1.7 : généré, valide, reproduit à l'identique ; sha256 9c9a5e96a2c5eb6fe5cd3a2d4d073ea23e2aa1fcb178b7564052cb88bf6b52ab
+  composer.lock sha256 1ece617ee68972c35826d15ffdd3df9f0db008b3aae33a9035428556df7c4fcb
+  package-lock.json sha256 db5a165ddfe4c05e8704fac55502c83760e11141b94d2016fa7399cd6cff3673
+  license-inventory --check : inventaire à jour, 449 paquets, aucun non examiné
+  verify-supply-chain : pass
+
+## 8. Intégration continue du commit déployé
+  https://github.com/lagenceX/portia/actions/runs/36856176066
+  9 jobs réussis : PHP 8.2 tests and installation gate ; PHP code coverage (PCOV) and non-regression gate ; MySQL 8.0 migrations and integration tests ; Object storage integration tests (S3) ; Node 24 frontend quality gate ; Locked dependency and SBOM audit ; Trivy CVE gate (dependencies, binaries, Docker image) ; Semgrep SAST (PHP security rules) ; Secret scan
+  couverture des lignes de src/ : 41 %, référence 41 %
+  suite unitaire : 1 808 tests
+
+# Fin de la recette, 2026-10-01T12:00:05Z
+
+##############################################################################
+# Rejeu de la recette sur le commit final du lot 2 (C2-51)
+##############################################################################
+
+# Recette finale sur la pile Docker de référence, 2026-10-08T11:24:01Z
+# Commit déployé : 50c6c308b1ccf86a0f8ff1305023fea42839c911
+
+## 1. Reconstruction de la pile au commit courant
+$ BUILD_SHA=$(git rev-parse HEAD) docker compose up -d --build
+  code de sortie 0
+  pile saine en 26 s
+avatawork_app Up 15 seconds (healthy)
+avatawork_db Up 25 hours (healthy)
+avatawork_phpmyadmin Up 25 hours
+  BUILD_SHA dans le conteneur : 50c6c308b1ccf86a0f8ff1305023fea42839c911
+  ENVIRONMENT=prod, DB_DRIVER=mysql
+  processus 1 : Name:	supervisord Uid:	33	33	33	33 
+
+## 2. Santé
+  GET /health/live -> HTTP 200 {"status":"alive"}
+  GET /health/ready -> HTTP 200 {"status":"ready","checks":{"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+  GET /health -> HTTP 200 {"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+  GET /health/version sans session -> HTTP 404 (attendu 404)
+
+## 3. En-têtes de sécurité
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(self), display-capture=(self), geolocation=(), microphone=(self), payment=(self), usb=()
+  Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' blob: https: wss:; media-src 'self' data: blob: https:; worker-src 'self' blob:; frame-src 'self' https:; report-uri /security/csp-report; report-to avatawork-csp
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security : émis par nginx seulement en HTTPS, direct ou derrière le proxy déclaré (C2-17, PublicUploadHardeningTest) ; la recette est en HTTP
+
+## 4. Fichiers téléversés : pas d'exécution
+  GET /uploads/recette-test.php -> HTTP 403 (attendu 403)
+  GET /uploads/recette-test.svg -> HTTP 403 (attendu 403)
+
+## 5. Base de données
+  MySQL 8.0.46, jeu de caractères utf8mb4, 79 tables
+  migrations : [OK] Up-to-date! No migrations to execute.
+  chaîne d'audit : Security audit verification failed; no event data was emitted.
+  Note : même réserve que le 01/10 sur cette pile de recette, dont le trousseau d'audit a été régénéré le 28/09 sous le même numéro de version ; le contrôle réussit sur une pile neuve (job CI docker-stack du commit, pile créée avec un trousseau unique). À rejouer sur l'environnement de l'acquéreur.
+  tâches planifiées, dernière exécution il y a : 81 s
+
+## 6. Sauvegarde sur la recette
+  configuration temporaire : chiffrement par phrase secrète, alerte et rétention renseignées (obligatoires depuis C2-08), sans copie hors site
+  backup 20261008T112520Z : dump chiffré à la volée, rechargé depuis l'artefact chiffré dans une base temporaire et mesuré (79 tables, 165 lignes, 0 fichier(s), protection des fichiers « archive », source d'intégrité « dump »), terminé en 21 s
+  check : latest backup 20261008T112520Z, 0 hours old, complete (40K)
+  artefacts : SHA256SUMS database.sql.gz.gpg files.tar.gz.gpg integrity.tar.gz.gpg manifest.json
+  aucune alerte émise ; jeu supprimé après la vérification
+
+## 7. Dépendances, secrets et licences, exécutés sur le poste au même commit
+  gitleaks 8.30.1 git --log-opts="--all" : scanned ~41 MB, no leaks found
+  SBOM CycloneDX 1.7 : généré, valide, reproduit à l'identique ; sha256 bb66390662f275929b25b8041d6333f29d05e8f693ed9fb87a2cbb2cac3403ea
+  composer.lock sha256 1ece617ee68972c35826d15ffdd3df9f0db008b3aae33a9035428556df7c4fcb
+  package-lock.json sha256 5980297caad8835b1e7db5b40177a124a455d96bdbe1a31182bc8a101ff8144c
+  license-inventory --check : inventaire à jour, 433 paquets, aucun non examiné
+  verify-supply-chain : pass
+  Trivy 0.74.0 : lockfiles 0 critique / 0 haute ; node_modules 0 hors exceptions datées (esbuild) ; image construite depuis le commit : 0 corrigeable, 4 critiques et 105 hautes Debian sans correctif (voir US-018)
+
+## 8. Intégration continue du commit déployé
+  https://github.com/lagenceX/portia/actions/runs/37763876809
+  10 jobs réussis : PHP 8.2 tests and installation gate ; PHP code coverage (PCOV) and non-regression gate ; MySQL 8.0 migrations and integration tests ; Object storage integration tests (S3) ; Node 24 frontend quality gate ; Locked dependency and SBOM audit ; Trivy CVE gate (dependencies, binaries, Docker image) ; Semgrep SAST (PHP security rules) ; Secret scan ; Docker first start, backup and restore (production compose file)
+  couverture des lignes de src/ : 42,39 %, référence 41 %
+  suite unitaire : 2 120 tests
+  job docker-stack : premier démarrage en une commande, connexion administrateur, migration cassée qui arrête le conteneur, sauvegarde puis restauration « identical to the backup » sur une pile jetable (C2-09, C2-21)
+
+# Fin de la recette, 2026-10-08T11:26:16Z

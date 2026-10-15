@@ -28,6 +28,7 @@ use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 final class WebIngestionService
 {
@@ -48,6 +49,7 @@ final class WebIngestionService
 
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {}
 
     /**
@@ -416,7 +418,21 @@ final class WebIngestionService
             return;
         }
 
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->debit($workspace, $cost);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        if ($this->ledger === null) {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

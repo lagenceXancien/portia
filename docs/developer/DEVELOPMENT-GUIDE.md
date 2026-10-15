@@ -207,6 +207,15 @@ composer qa:uploads
 composer qa:sqlite
 ```
 
+Tests d'intégration sur MySQL (base vide et migrée, variables `DB_*` renseignées) :
+
+```bash
+php bin/console migrations:migrate --no-interaction
+php vendor/bin/phpunit --configuration phpunit.mysql.xml
+```
+
+Ces tests ne font pas partie de `composer unit-test`. La CI les exécute dans le job `mysql-integration`, sur la même image MySQL que la production. Voir [docs/infrastructure/DATABASE.md](../infrastructure/DATABASE.md).
+
 ### JavaScript
 
 ```bash

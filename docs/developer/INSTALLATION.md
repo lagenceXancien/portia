@@ -278,17 +278,31 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    location ~ \.php$ {
-        try_files $uri =404;
+    # Seul le contrôleur frontal est exécuté.
+    location = /index.php {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTP_AUTHORIZATION $http_authorization;
         fastcgi_pass unix:/run/php/php8.2-fpm.sock;
     }
 
+    location ~ \.php$ { return 404; }
+
+    # Les téléversements sont des données : ni code, ni contenu actif.
+    location ^~ /uploads/ {
+        location ~* \.(php[0-9]*|phps|phtml|phar|cgi|pl|py|sh|shtml|html?|xhtml|svgz?|xml|js|mjs|cjs)$ {
+            return 403;
+        }
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cross-Origin-Resource-Policy "same-site" always;
+        try_files $uri /index.php?$query_string;
+    }
+
     location ~ /\. { deny all; }
 }
 ```
+
+La règle `location ~ \.php$` habituelle exécute tout fichier PHP présent sous la racine web, y compris dans `public/uploads`. Ne pas l'utiliser. La configuration de référence est `docker/nginx.conf` ; sous Apache, `public/uploads/.htaccess` joue le même rôle.
 
 Ne jamais exposer la racine du dépôt : elle contient `.env`, dépendances, migrations, sources et données privées.
 
@@ -358,6 +372,8 @@ npm run test:e2e
 
 ## 11. Déploiement recommandé
 
+La procédure pas à pas, rejouée et journalisée, est dans [docs/infrastructure/DEPLOYMENT.md](../infrastructure/DEPLOYMENT.md). Les principes ci-dessous restent la référence.
+
 1. Déployer un commit identifié, jamais un répertoire de production modifié à la main.
 2. Sauvegarder base, stockage privé et clés nécessaires à la restauration.
 3. Installer les dépendances avec les lockfiles.
@@ -409,3 +425,34 @@ Le projet est exécutable sur Windows pour le développement, mais la production
 - utiliser le Planificateur de tâches pour `cron.php` si nécessaire.
 
 Le contrôle final doit être refait dans un environnement proche de la production, notamment pour permissions POSIX, casse des chemins, proxy, TLS et extensions PHP.
+
+## 15. Sondes de santé, load balancer et supervision
+
+L'application expose quatre routes de santé, servies par PHP derrière le
+serveur web, sans authentification sauf la dernière :
+
+| Route | Rôle | Codes | Consommateur attendu |
+| --- | --- | --- | --- |
+| `GET /health/live` | le processus répond (aucune dépendance externe) | 200 | orchestrateur ou superviseur de processus : `HEALTHCHECK` de l'image Docker, sonde *liveness* Kubernetes ; un échec répété justifie un redémarrage |
+| `GET /health/ready` | base de données joignable, répertoires `var/cache`, `var/private/*` et `public/uploads` accessibles en écriture, secrets obligatoires configurés (JWT, trousseaux d'audit et BYOK), balayeur Luma récent si les actifs distants sont activés | 200 prêt, 503 avec `Retry-After: 10` sinon | load balancer ou reverse proxy : une instance en 503 sort du pool sans être redémarrée |
+| `GET /health` (alias `/healthz`) | résumé : `live` plus chaque composant de readiness, une valeur booléenne par composant | 200 `healthy`, 503 `degraded` | supervision (Uptime Kuma, Zabbix, Grafana, etc.) et diagnostic humain |
+| `GET /health/version` | produit, version et SHA de build | 200 pour un administrateur actif, 404 pour tout autre appel | exploitation authentifiée uniquement : la version est une information de configuration |
+
+Exemple de réponse de `/health` :
+
+```json
+{"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+```
+
+Règles d'usage :
+
+- ne jamais brancher le load balancer sur `/health/live` : un processus vivant
+  dont la base est injoignable recevrait du trafic ;
+- ne jamais brancher un redémarrage automatique sur `/health/ready` : une base
+  indisponible ferait redémarrer toutes les instances en boucle ;
+- toutes les réponses portent `Cache-Control: no-store` ; aucune ne contient
+  de version, de chemin, d'hôte ni de message d'erreur brut ;
+- avec Docker Compose, `docker compose ps` affiche l'état `healthy` calculé
+  par le `HEALTHCHECK` (`/health/live`, toutes les 30 s, 30 s de délai au
+  démarrage, 3 échecs tolérés).
+

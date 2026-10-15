@@ -27,6 +27,7 @@ use WorkFolder\Domain\Entities\WorkFolderItemEntity;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderItemType;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 final class TranscriptionWorkFolderMemoryService
 {
@@ -41,6 +42,7 @@ final class TranscriptionWorkFolderMemoryService
         private LibraryItemReadPolicy $libraryReadPolicy,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -83,7 +85,7 @@ final class TranscriptionWorkFolderMemoryService
             ]);
 
         $this->items->add($item);
-        $workspace->deductCredit($content['cost'], $this->negativeBalance);
+        $this->debit($workspace, $content['cost']);
         $this->events->dispatch(new CreditUsageEvent($workspace, $content['cost']));
         $this->items->flush();
 
@@ -237,5 +239,19 @@ final class TranscriptionWorkFolderMemoryService
             'Synthese - %s',
             trim((string) ($transcription->getTitle()->value ?? 'Transcription'))
         );
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        if ($this->ledger === null) {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

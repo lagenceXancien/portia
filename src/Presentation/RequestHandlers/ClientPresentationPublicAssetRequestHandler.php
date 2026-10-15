@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers;
 
 use ClientPresentation\Application\Services\ClientPresentationPublicAccess;
+use ClientPresentation\Application\Services\ClientPresentationUnlockToken;
 use ClientPresentation\Domain\Exceptions\ClientPresentationNotFoundException;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
@@ -15,6 +16,7 @@ use File\Domain\Exceptions\FileNotFoundException;
 use File\Domain\Repositories\FileRepositoryInterface;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\Stream;
+use Presentation\AccessControls\StoredFileAccessControl;
 use Presentation\Response\JsonResponse;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\Response;
@@ -32,8 +34,11 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
         private ClientPresentationPublicAccess $publicAccess,
         private FileRepositoryInterface $files,
         private FileService $fileService,
-        private CdnInterface $cdn
+        private CdnInterface $cdn,
+        private StoredFileAccessControl $access,
+        private ?ClientPresentationUnlockToken $unlockTokens = null,
     ) {
+        $this->unlockTokens ??= new ClientPresentationUnlockToken();
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -46,6 +51,17 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
 
         if (!$presentation->isPubliclyReadable()) {
             return new JsonResponse(['error' => 'Presentation link is not active.'], StatusCode::FORBIDDEN, ['Cache-Control' => 'no-store']);
+        }
+
+        // A protected presentation serves its files only with the proof
+        // that the password was given (C2-33).
+        $unlockToken = $request->getQueryParams()['u'] ?? null;
+        if (!$this->unlockTokens->accepts($presentation, is_string($unlockToken) ? $unlockToken : null)) {
+            return new JsonResponse(
+                ['error' => 'Presentation is locked.'],
+                StatusCode::FORBIDDEN,
+                ['Cache-Control' => 'no-store']
+            );
         }
 
         $blockId = (string) $request->getAttribute('block_id');
@@ -68,10 +84,18 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
             return $this->notFound();
         }
 
+        // The content is saved as the editor sent it: a file id placed in
+        // a block must be a file of the workspace that published (C2-32).
+        $workspace = $presentation->getWorkspace()->getId();
+        if (!$this->access->isOwnedByWorkspace($workspace, $file->getObjectKey()->value)) {
+            return $this->notFound();
+        }
+
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getUrl($file->getObjectKey()->value);
+            $url = (string) $this->cdn->getTemporaryUrl($file->getObjectKey()->value);
             if ($this->publicAccess->isPublicRemoteUrl($url)) {
-                return new RedirectResponse($url, StatusCode::FOUND, ['Cache-Control' => 'private, max-age=300']);
+                // Shorter than the validity of a signed URL (US-072).
+                return new RedirectResponse($url, StatusCode::FOUND, ['Cache-Control' => 'private, max-age=20']);
             }
         }
 

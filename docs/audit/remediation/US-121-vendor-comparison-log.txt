@@ -1,0 +1,44 @@
+# Comparaison de vendor/ avec les archives officielles, 2026-09-30T14:45:57Z
+# Archive de chaque paquet : adresse et commit inscrits dans composer.lock
+
+## nette/php-generator v4.1.8
+commit verrouillé  : 42806049a7774a2bd316c958f5dcf01c6b5c56fa
+commit installé    : 42806049a7774a2bd316c958f5dcf01c6b5c56fa (identique)
+archive officielle : 44 fichiers, sha256 5a0149ff16ba01f253a523e2f2b72c158dab28b1ff8b746a48edf3fee9440e1f
+vendor/nette/php-generator : 44 fichiers
+différences        : 0
+
+## nette/schema v1.3.6
+commit verrouillé  : c54350438cd6914616f790a49cb424605f421562
+commit installé    : c54350438cd6914616f790a49cb424605f421562 (identique)
+archive officielle : 15 fichiers, sha256 f60c335a520096793ca03d2ea2fb2baa3bd722d0b55d50f218987ee6f5d42732
+vendor/nette/schema : 15 fichiers
+différences        : 0
+
+## nette/utils v4.1.5
+commit verrouillé  : b043439dbdf954e6c28b5ea7e34b0100f83165e0
+commit installé    : b043439dbdf954e6c28b5ea7e34b0100f83165e0 (identique)
+archive officielle : 39 fichiers, sha256 cd6ada1b928633b667634ed2b84c2ebec1d0da1ae77e6eb5ec63805e3dce3a7d
+vendor/nette/utils : 39 fichiers
+différences        : 0
+
+## phpoffice/phpword 1.4.0
+commit verrouillé  : 6d75328229bc93790b37e93741adf70646cea958
+commit installé    : 6d75328229bc93790b37e93741adf70646cea958 (identique)
+archive officielle : 337 fichiers, sha256 4d93d09ad259d82cb58886cdf582f6ed8d10fdcc757a1b4cbd344beaa52fec9e
+vendor/phpoffice/phpword : 337 fichiers
+différences        : 0
+
+## smalot/pdfparser v2.12.0
+commit verrouillé  : 8440edbf58c8596074e78ada38dcb0bd041a5948
+commit installé    : 8440edbf58c8596074e78ada38dcb0bd041a5948 (identique)
+archive officielle : 62 fichiers, sha256 caaf93bab55b96f511c3e49c572d39496e6276f40923f66eb5ce2ab5a59bb4b6
+vendor/smalot/pdfparser : 62 fichiers
+différences        : 0
+
+## Mécanismes de modification
+extra.patches dans composer.json : 0
+greffon de patchs (cweagans, vaimo, symplify) dans composer.lock : 0
+fichiers .patch ou .diff suivis par git : 0
+vendor/ suivi par git : 0 fichier
+scripts Composer qui écrivent dans vendor/ : "Aws\\Script\\Composer\\Composer::removeUnusedServices"

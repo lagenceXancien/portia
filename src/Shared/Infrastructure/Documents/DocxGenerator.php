@@ -6,9 +6,21 @@ namespace Shared\Infrastructure\Documents;
 
 use RuntimeException;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class DocxGenerator
 {
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
+
     public function generate(string $title, string $content): string
     {
         $content = trim(str_replace(["\r\n", "\r"], "\n", $content));
@@ -37,14 +49,14 @@ class DocxGenerator
             throw new RuntimeException('ZipArchive extension is required to generate DOCX files.');
         }
 
-        $path = tempnam(sys_get_temp_dir(), $prefix);
+        $path = $this->files()->temporaryFile($prefix);
         if ($path === false) {
             throw new RuntimeException('Unable to prepare the DOCX archive.');
         }
 
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new RuntimeException('Unable to open the DOCX archive for writing.');
         }
 
@@ -66,7 +78,7 @@ class DocxGenerator
             if ($isOpen) {
                 @$zip->close();
             }
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 

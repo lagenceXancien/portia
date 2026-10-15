@@ -63,7 +63,11 @@ class UserEntity
     #[ORM\Embedded(class: Email::class, columnPrefix: false)]
     private Email $email;
 
+    /** Not mapped: the per-process decoy of verifyPassword() (C2-19). */
+    private static ?string $decoyHash = null;
+
     /** Password hash of the user */
+
     #[ORM\Embedded(class: PasswordHash::class, columnPrefix: false)]
     private PasswordHash $passwordHash;
 
@@ -543,13 +547,20 @@ class UserEntity
      */
     public function verifyPassword(Password $password): bool
     {
-        if (
-            !$this->passwordHash->value
-            || !password_verify(
-                $password->value,
-                $this->passwordHash->value
-            )
-        ) {
+        if (!$this->passwordHash->value) {
+            // An account without a password (identity provider only) pays
+            // the same comparison as any other, so the answer time does not
+            // tell which accounts have one (C2-19).
+            password_verify((string) $password->value, self::decoyHash());
+
+            throw new InvalidPasswordException(
+                $this,
+                $password,
+                InvalidPasswordException::TYPE_INCORRECT
+            );
+        }
+
+        if (!password_verify((string) $password->value, $this->passwordHash->value)) {
             throw new InvalidPasswordException(
                 $this,
                 $password,
@@ -558,6 +569,15 @@ class UserEntity
         }
 
         return true;
+    }
+
+    /**
+     * A hash of a random value, computed once per process with the same
+     * algorithm and cost as setPassword(): never stored, never matched.
+     */
+    private static function decoyHash(): string
+    {
+        return self::$decoyHash ??= password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
     }
 
     public function hasPassword(): bool

@@ -41,8 +41,10 @@ class LoginViewRequestHandler extends AbstractRequestHandler implements
         }
 
         $data = [
-            'demo_account_email' => env('DEMO_ACCOUNT_EMAIL'),
-            'demo_account_password' => env('DEMO_ACCOUNT_PASSWORD'),
+            // The demonstration account reaches the page in ENVIRONMENT=demo
+            // only: anywhere else the values stay in the process (C2-18).
+            'demo_account_email' => $this->isDemo() ? env('DEMO_ACCOUNT_EMAIL') : null,
+            'demo_account_password' => $this->isDemo() ? env('DEMO_ACCOUNT_PASSWORD') : null,
             'identity_providers' => $this->factory->listAll(),
             'sso_error' => ($request->getQueryParams()['error'] ?? null) === 'sso',
         ];
@@ -51,5 +53,10 @@ class LoginViewRequestHandler extends AbstractRequestHandler implements
             '/templates/auth/login.twig',
             $data
         );
+    }
+
+    private function isDemo(): bool
+    {
+        return strtolower(trim((string) env('ENVIRONMENT', 'install'))) === 'demo';
     }
 }

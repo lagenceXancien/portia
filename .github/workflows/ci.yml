@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly run even without any commit: new CVEs appear while the code
+    # does not change. GitHub e-mails the workflow author when it fails.
+    - cron: "30 6 * * 1"
 
 permissions:
   contents: read
@@ -31,6 +35,8 @@ jobs:
       JWT_TOKEN: ci-only-token-not-for-production
       BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
       BYOK_KEK_CURRENT_VERSION: "1"
+      # Pinned by digest, checked by npm run qa:supply-chain.
+      SHELLCHECK_IMAGE: koalaman/shellcheck:v0.10.0@sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -45,7 +51,7 @@ jobs:
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
           ini-values: variables_order=EGPCS
           coverage: none
-          tools: composer:2.10.2
+          tools: composer:2.10.3
         env:
           fail-fast: "true"
 
@@ -79,6 +85,13 @@ jobs:
       - name: Enforce static-analysis debt non-regression
         run: node scripts/static-debt-gate.mjs --check
 
+      - name: Lint the backup and restoration scripts
+        shell: bash
+        run: |
+          docker run --rm --volume "$PWD/scripts/backup:/mnt:ro" "$SHELLCHECK_IMAGE" \
+            --shell=bash --external-sources /mnt/lib.sh /mnt/backup.sh /mnt/restore.sh /mnt/check.sh
+          echo "status=pass" > var/reports/backup-scripts-shellcheck.txt
+
       - name: Verify OpenAPI route inventory is current
         shell: bash
         run: |
@@ -87,12 +100,12 @@ jobs:
 
       - name: Run security and Avatawork contracts
         run: >-
-          php vendor/bin/phpunit
+          php vendor/bin/phpunit --no-coverage
           --filter 'Security|AvataworkBrandContract'
           --log-junit var/reports/security-contracts.xml
 
       - name: Run complete PHPUnit suite
-        run: php vendor/bin/phpunit --log-junit var/reports/phpunit.xml
+        run: php vendor/bin/phpunit --no-coverage --log-junit var/reports/phpunit.xml
 
       - name: Audit persisted upload references
         shell: bash
@@ -124,6 +137,306 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: php-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  php-coverage:
+    name: PHP code coverage (PCOV) and non-regression gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP with the PCOV coverage driver
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS, pcov.directory=src, memory_limit=2G
+          coverage: pcov
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Set up Node.js for the coverage gate
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Measure coverage on every file of src/
+        # Reports are declared in phpunit.xml: Clover, HTML and a text summary.
+        run: php vendor/bin/phpunit
+
+      - name: Enforce coverage non-regression
+        shell: bash
+        run: |
+          node scripts/coverage-gate.mjs --check
+          cat var/reports/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack the HTML report
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          if [ -d var/reports/coverage/html ]; then
+            tar -czf var/reports/coverage/coverage-html.tar.gz -C var/reports/coverage html
+            rm -rf var/reports/coverage/html
+          fi
+
+      - name: Upload coverage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: php-coverage-${{ github.sha }}
+          path: var/reports/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  mysql-integration:
+    name: MySQL 8.0 migrations and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_NAME: avatawork_ci
+      DB_USER: avatawork_ci
+      DB_PASSWORD: ci-only-database-password
+      DB_CHARSET: utf8mb4
+      MYSQL_ROOT_PASSWORD: ci-only-root-password
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    services:
+      mysql:
+        # Same image and digest as docker-compose.yml: the tests run on the
+        # production database version (checked by npm run qa:supply-chain).
+        image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+        env:
+          MYSQL_DATABASE: avatawork_ci
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --protocol=tcp --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Create the application account with the documented privileges
+        # Same settings as production: binary logging with trusted trigger
+        # creators, and an account limited to its own database (never root).
+        shell: bash
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root --execute="
+            SET GLOBAL log_bin_trust_function_creators = 1;
+            CREATE USER '$DB_USER'@'%' IDENTIFIED BY '$DB_PASSWORD';
+            GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER
+              ON \`$DB_NAME\`.* TO '$DB_USER'@'%';
+            SELECT VERSION() AS mysql_version, @@log_bin AS binary_log, @@character_set_server AS server_charset;
+          " | tee var/reports/mysql-server.txt
+
+      - name: Run every migration from an empty database
+        shell: bash
+        run: |
+          set -o pipefail
+          php bin/console migrations:migrate --no-interaction 2>&1 | tee var/reports/mysql-migrations.txt
+
+      - name: Check that no migration is pending
+        shell: bash
+        run: |
+          set -o pipefail
+          php bin/console migrations:up-to-date 2>&1 | tee var/reports/mysql-migrations-status.txt
+
+      - name: Run the MySQL integration suite
+        run: >-
+          php vendor/bin/phpunit
+          --configuration phpunit.mysql.xml
+          --log-junit var/reports/phpunit-mysql.xml
+
+      - name: Upload MySQL evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mysql-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  object-storage-integration:
+    name: Object storage integration tests (S3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production-0123456789
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+      STORAGE_DRIVER: s3
+      S3_BUCKET: avatawork-ci
+      S3_REGION: us-east-1
+      S3_ENDPOINT: http://127.0.0.1:8333
+      S3_ACCESS_KEY_ID: ci-only-access-key
+      S3_SECRET_ACCESS_KEY: ci-only-secret-access-key
+      S3_USE_PATH_STYLE_ENDPOINT: "true"
+      S3_SERVER_SIDE_ENCRYPTION: AES256
+      # Same image and digest as docker-compose.override.yml (checked by
+      # npm run qa:supply-chain). Started with "docker run": a service
+      # container cannot receive the command the storage needs.
+      STORAGE_IMAGE: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Start the S3-compatible storage
+        # Credentials and an encryption key are mandatory, as in the
+        # acceptance environment: the storage is neither open nor in clear.
+        shell: bash
+        run: |
+          docker run --detach --name storage --publish 127.0.0.1:8333:8333 \
+            --env AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" \
+            --env AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
+            --env WEED_S3_SSE_KEK="$(openssl rand -hex 32)" \
+            "$STORAGE_IMAGE" server -s3 -dir=/data -ip.bind=0.0.0.0
+          for attempt in $(seq 1 30); do
+            if php bin/console app:storage:check --create-bucket > var/reports/storage-check.txt 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          cat var/reports/storage-check.txt
+          grep --quiet "OK *anonymous read" var/reports/storage-check.txt
+          grep --quiet "OK *encryption at rest" var/reports/storage-check.txt
+
+      - name: Run the object storage integration suite
+        run: >-
+          php vendor/bin/phpunit
+          --configuration phpunit.s3.xml
+          --log-junit var/reports/phpunit-s3.xml
+
+      - name: Record storage metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "storage_image=$STORAGE_IMAGE"
+          } > var/reports/storage-metadata.txt
+          docker logs storage > var/reports/storage-server.log 2>&1 || true
+
+      - name: Upload object storage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: object-storage-evidence-${{ github.sha }}
           path: var/reports/
           if-no-files-found: warn
           retention-days: 14
@@ -203,7 +516,7 @@ jobs:
         with:
           php-version: "8.2"
           coverage: none
-          tools: composer:2.10.2
+          tools: composer:2.10.3
         env:
           fail-fast: "true"
 
@@ -228,6 +541,13 @@ jobs:
           cmp --silent var/reports/avatawork.cdx.json /tmp/avatawork-repeat.cdx.json
           sha256sum composer.lock package-lock.json var/reports/avatawork.cdx.json \
             > var/reports/supply-chain-sha256.txt
+
+      - name: Check the open source licence inventory
+        # Fails on a stale inventory, or on a dependency whose licence is
+        # neither permissive nor reviewed (docs/legal/OPEN_SOURCE.md).
+        shell: bash
+        run: |
+          node scripts/license-inventory.mjs --check | tee var/reports/license-inventory.txt
 
       - name: Audit every locked dependency scope
         shell: bash
@@ -260,6 +580,199 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: dependency-audit-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  vulnerability-scan:
+    name: Trivy CVE gate (dependencies, binaries, Docker image)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TRIVY_VERSION: v0.74.0
+      IMAGE_REF: avatawork-ci:${{ github.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked frontend dependencies (binaries to scan)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Scan the repository (Composer, npm, Go binaries) - evidence report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-filesystem.json
+          exit-code: "0"
+
+      - name: Scan the repository (Composer, npm, Go binaries) - blocking gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
+      - name: Scan installed binaries and packages under node_modules - evidence report
+        # "fs" only reads lockfiles; "rootfs" inspects the installed tree,
+        # including Go binaries such as esbuild.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: rootfs
+          scan-ref: node_modules
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-node-modules.json
+          exit-code: "0"
+
+      - name: Scan installed binaries and packages under node_modules - blocking gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: rootfs
+          scan-ref: node_modules
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
+      - name: Build the production Docker image
+        run: docker build --build-arg BUILD_SHA="$GITHUB_SHA" --tag "$IMAGE_REF" .
+
+      - name: Scan the Docker image - evidence report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-image.json
+          exit-code: "0"
+
+      - name: Scan the Docker image - blocking gate
+        # Unfixed OS advisories (no patched Debian package yet) cannot be
+        # acted upon and are excluded here; they stay visible in the JSON
+        # evidence report above. Everything fixable must be fixed or listed
+        # in .trivyignore.yaml with a justification and an expiry date.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
+      - name: Record scan metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "event=$GITHUB_EVENT_NAME"
+            echo "trivy=$TRIVY_VERSION"
+            echo "image=$IMAGE_REF"
+            echo "exceptions_file=.trivyignore.yaml"
+          } > var/reports/trivy-scan-metadata.txt
+
+      - name: Upload vulnerability scan evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: vulnerability-scan-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  sast-semgrep:
+    name: Semgrep SAST (PHP security rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SEMGREP_IMAGE: semgrep/semgrep:1.172.0@sha256:65dcd4408adda7c183a6b4550cb1e9b19f7f627a6fbb7e0559bd466bedc44d7b
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Full PHP ruleset - evidence report
+        # Non-blocking inventory of every PHP rule; archived for the audit file.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --config r/php --json --output /out/semgrep-php-all.json src
+
+      - name: PHP security rules - blocking gate
+        # Doctrine DBAL query construction and php.lang.security (unlink,
+        # eval, etc.). A justified finding carries a "nosemgrep" annotation
+        # with its reason in the code; anything else fails the job.
+        # weak-crypto is excluded from the gate for now: its 11 findings are
+        # md5/sha1 used as non-secret fingerprints (Gravatar, ETag, cache
+        # keys), inventoried in the evidence report and to be reviewed as a
+        # separate story.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --error \
+              --config r/php.doctrine.security --config r/php.lang.security \
+              --exclude-rule php.lang.security.weak-crypto.weak-crypto \
+              --json --output /out/semgrep-php-security.json src
+
+      - name: Record SAST metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "semgrep=$SEMGREP_IMAGE"
+          } > var/reports/semgrep-metadata.txt
+
+      - name: Upload SAST evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sast-semgrep-${{ github.sha }}
           path: var/reports/
           if-no-files-found: warn
           retention-days: 14
@@ -319,6 +832,146 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: secret-scan-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  docker-stack:
+    name: Docker first start, backup and restore (production compose file)
+    # C2-21 (US-005): the stack starts in one command from the template,
+    # the administrator can log in, and a failing migration stops the
+    # container. C2-09 (US-084): backup.sh then restore.sh really run on
+    # this throwaway stack and the restoration is compared with the backup
+    # (tables, rows, checksums and file digests). The user files are on the
+    # local disk here; the copy of a bucket into the off-site bucket is
+    # covered by tests/Integration/S3/BackupFileMirrorTest.php.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSE_FILE: docker-compose.yml
+      ADMIN_EMAIL: ci-admin@example.test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: First start in one command
+        shell: bash
+        run: |
+          cp .env.example .env
+          chmod 600 .env
+          password="$(openssl rand -base64 18)"
+          printf '%s' "$password" > "$RUNNER_TEMP/admin-password"
+          sed -i "s/^ENVIRONMENT=.*/ENVIRONMENT=prod/" .env
+          sed -i "s/^ADMIN_EMAIL=.*/ADMIN_EMAIL=$ADMIN_EMAIL/" .env
+          sed -i "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$password|" .env
+          sed -i "s/^ADMIN_FIRST_NAME=.*/ADMIN_FIRST_NAME=Continuous/" .env
+          sed -i "s/^ADMIN_LAST_NAME=.*/ADMIN_LAST_NAME=Integration/" .env
+          scripts/first-start.sh --production 2>&1 | tee var/reports/first-start.log
+          docker compose logs --no-color app > var/reports/docker-startup.txt 2>&1
+          grep -q "Running database migrations" var/reports/docker-startup.txt
+          grep -q "Ensuring default admin account exists" var/reports/docker-startup.txt
+
+      - name: Prove the administrator can log in
+        # The answer holds a session token: only the status and the keys of
+        # the answer are kept as evidence.
+        shell: bash
+        run: |
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/login.json" --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' \
+            --data "$(jq -n --arg email "$ADMIN_EMAIL" --rawfile password "$RUNNER_TEMP/admin-password" \
+              '{email: $email, password: $password}')" \
+            http://127.0.0.1:8000/api/auth/basic)"
+          {
+            echo "POST /api/auth/basic as $ADMIN_EMAIL: HTTP $status"
+            echo "answer keys: $(jq -c 'keys' "$RUNNER_TEMP/login.json")"
+          } | tee var/reports/admin-login.txt
+          [ "$status" = "200" ]
+
+      - name: Prove that a failing migration stops the container
+        # A broken migration is mounted into a throwaway container of the
+        # same image: the entrypoint must stop before the command runs. The
+        # running stack and its database are not touched.
+        shell: bash
+        run: |
+          set +e
+          docker compose run --rm -T \
+            -v "$PWD/docker/ci/broken-migration/Version99991231235959.php:/var/www/html/migrations/mysql/Version99991231235959.php:ro" \
+            app sh -c 'echo "the container started although a migration failed"' \
+            > var/reports/broken-migration.txt 2>&1
+          status=$?
+          set -e
+          echo "exit code of the container: $status" | tee -a var/reports/broken-migration.txt
+          [ "$status" -ne 0 ]
+          ! grep -q "although a migration failed" var/reports/broken-migration.txt
+          grep -q "Version99991231235959 failed" var/reports/broken-migration.txt
+          [ "$(docker inspect "$(docker compose ps -q app)" --format '{{.State.Health.Status}}')" = "healthy" ]
+
+      - name: Back up the running stack
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/backups"
+          openssl rand -base64 32 > "$RUNNER_TEMP/backup-passphrase"
+          docker compose exec -T -u www-data app sh -c \
+            'printf "proof written before the backup at %s\n" "$(date -u +%s)" > /var/www/html/public/uploads/ci-proof.txt'
+          docker compose exec -T -u www-data app cat /var/www/html/public/uploads/ci-proof.txt > "$RUNNER_TEMP/ci-proof.txt"
+          cat > "$RUNNER_TEMP/backup.env" <<CONFIGURATION
+          BACKUP_PROJECT_DIR=$PWD
+          BACKUP_COMPOSE_ARGS=-f docker-compose.yml
+          BACKUP_DIR=$RUNNER_TEMP/backups
+          BACKUP_PASSPHRASE_FILE=$RUNNER_TEMP/backup-passphrase
+          BACKUP_RETENTION_DAYS=7
+          BACKUP_MAX_AGE_HOURS=24
+          BACKUP_ALERT_COMMAND='cat >> $RUNNER_TEMP/alerts.log'
+          CONFIGURATION
+          chmod 600 "$RUNNER_TEMP/backup.env"
+          export BACKUP_CONFIG="$RUNNER_TEMP/backup.env"
+          scripts/backup/backup.sh 2>&1 | tee var/reports/backup.log
+          scripts/backup/check.sh 2>&1 | tee -a var/reports/backup.log
+          cp "$RUNNER_TEMP"/backups/*/manifest.json var/reports/backup-manifest.json
+
+      - name: Destroy the data, then restore the latest set
+        shell: bash
+        run: |
+          docker compose exec -T -u www-data app rm -f /var/www/html/public/uploads/ci-proof.txt
+          docker compose exec -T db sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --execute="DROP DATABASE \`$MYSQL_DATABASE\`"'
+          export BACKUP_CONFIG="$RUNNER_TEMP/backup.env"
+          scripts/backup/restore.sh --latest --yes --replace-existing 2>&1 | tee var/reports/restore.log
+          grep -q "identical to the backup" var/reports/restore.log
+          docker compose exec -T -u www-data app cat /var/www/html/public/uploads/ci-proof.txt | cmp - "$RUNNER_TEMP/ci-proof.txt"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' \
+            --data "$(jq -n --arg email "$ADMIN_EMAIL" --rawfile password "$RUNNER_TEMP/admin-password" \
+              '{email: $email, password: $password}')" \
+            http://127.0.0.1:8000/api/auth/basic)"
+          echo "after the restoration, POST /api/auth/basic as $ADMIN_EMAIL: HTTP $status" | tee -a var/reports/admin-login.txt
+          [ "$status" = "200" ]
+          [ ! -s "$RUNNER_TEMP/alerts.log" ] || { echo "an alert was sent:"; cat "$RUNNER_TEMP/alerts.log"; exit 1; }
+
+      - name: Record stack metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "compose_file=$COMPOSE_FILE"
+            echo "environment=prod"
+            echo "storage_driver=local"
+          } > var/reports/docker-stack-metadata.txt
+          docker compose logs --no-color app > var/reports/docker-app-final.log 2>&1 || true
+          docker compose down --volumes --remove-orphans || true
+
+      - name: Upload Docker stack evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docker-stack-${{ github.sha }}
           path: var/reports/
           if-no-files-found: warn
           retention-days: 14

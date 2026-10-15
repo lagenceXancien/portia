@@ -18,6 +18,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 class PromptKitPromptAssistantService
 {
@@ -25,6 +26,7 @@ class PromptKitPromptAssistantService
         private AiServiceFactoryInterface $factory,
         private WorkspaceModelAccessService $modelAccess,
         private EventDispatcherInterface $dispatcher,
+        private WorkspaceCreditLedger $ledger,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
     ) {
@@ -77,7 +79,7 @@ class PromptKitPromptAssistantService
 
         /** @var CreditCount $cost */
         $cost = $generator->getReturn();
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->debit($workspace, $cost);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
 
         return $this->parseDraft($content, $idea, $guidedContext);
@@ -365,5 +367,13 @@ PROMPT;
 
         $fallback = preg_replace('/\s+/', ' ', $fallback) ?? $fallback;
         return mb_substr(trim($fallback), 0, 160);
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

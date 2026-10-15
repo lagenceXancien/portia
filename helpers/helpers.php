@@ -1,7 +1,7 @@
 <?php
 
 /**
- * This file will be autoloaded by Composer. 
+ * This file will be autoloaded by Composer.
  * @see composer.json > autoload > files
  */
 
@@ -17,12 +17,21 @@ if (!function_exists('env')) {
      */
     function env(string $name, $fallback = null)
     {
+        // $_ENV holds the values loaded from .env plus runtime overrides.
+        // Dotenv is immutable: a variable already present in the process
+        // environment (Docker, CI, shell) is never replaced by the file value.
+        if (array_key_exists($name, $_ENV)) {
+            return $_ENV[$name];
+        }
+
+        // The process environment is missing from $_ENV when variables_order
+        // excludes "E" (php.ini-production default); getenv() still sees it.
         $val = getenv($name);
-        if ($val !== false && $val !== '') {
+        if ($val !== false) {
             return $val;
         }
 
-        return array_key_exists($name, $_ENV) ? $_ENV[$name] : $fallback;
+        return $fallback;
     }
 }
 

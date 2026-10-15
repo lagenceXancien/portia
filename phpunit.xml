@@ -5,10 +5,19 @@
   colors="true"
   xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd">
 
-  <coverage>
+  <!--
+    Coverage (US-100): measured on every file of src/, tested or not. It needs
+    a driver (PCOV in CI); without one, run with "no-coverage" option.
+  -->
+  <coverage processUncoveredFiles="true">
     <include>
       <directory suffix=".php">src/</directory>
     </include>
+    <report>
+      <clover outputFile="var/reports/coverage/clover.xml"/>
+      <html outputDirectory="var/reports/coverage/html"/>
+      <text outputFile="var/reports/coverage/summary.txt" showOnlySummary="true"/>
+    </report>
   </coverage>
 
   <php>
@@ -25,6 +34,8 @@
   <testsuites>
     <testsuite name="Project Test Suite">
       <directory>./tests</directory>
+      <!-- Needs a migrated MySQL database: run with phpunit.mysql.xml (US-058). -->
+      <exclude>./tests/Integration</exclude>
     </testsuite>
   </testsuites>
 </phpunit>

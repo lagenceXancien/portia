@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Cookies;
 
-use Application;
 use DateTime;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -22,14 +21,7 @@ class UserCookie extends Cookie
      */
     public function __construct(string $value, DateTimeInterface $expiresAt)
     {
-        $cookieSecureEnv = env('COOKIE_SECURE', null);
-        $secure = $cookieSecureEnv !== null
-            ? filter_var($cookieSecureEnv, FILTER_VALIDATE_BOOLEAN)
-            : (
-                (bool) Application::make('option.site.is_secure', false)
-                || (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
-            );
+        $secure = (new CookieSecurityPolicy())->isSecure();
         $domain = env('COOKIE_DOMAIN', '');
         $prefix = env('COOKIE_PREFIX', '');
 
@@ -39,7 +31,7 @@ class UserCookie extends Cookie
             $expiresAt,
             '/',
             $domain,
-            secure: (bool) $secure,
+            secure: $secure,
             httpOnly: true,
             sameSite: 'lax',
         );

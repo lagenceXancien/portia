@@ -25,6 +25,8 @@ use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 #[Route(path: '/database/scheme', method: RequestMethod::POST)]
 class SchemeApi extends InstallationApi implements
@@ -34,6 +36,7 @@ class SchemeApi extends InstallationApi implements
         private EntityManagerInterface $em,
         #[Inject('config.dirs.root')]
         private string $rootDir,
+        private SafeFileRemover $files,
     ) {
     }
 
@@ -42,11 +45,7 @@ class SchemeApi extends InstallationApi implements
         try {
             $this->migrateScheme($request);
         } catch (Throwable $th) {
-            $path = $this->rootDir . '/.env';
-
-            if (file_exists($path)) {
-                unlink($path);
-            }
+            $this->files->removeFile($this->rootDir . '/.env', FileRemovalPurpose::INSTALLER);
 
             throw new UnprocessableEntityException($th->getMessage());
         }

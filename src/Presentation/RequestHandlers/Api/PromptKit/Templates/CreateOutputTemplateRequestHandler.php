@@ -22,6 +22,7 @@ use Presentation\Validation\Validator;
 use Preset\Application\Commands\ReadPresetCommand;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Entities\PresetOutputTemplateEntity;
+use Presentation\Validation\ValidationException;
 use Preset\Domain\Exceptions\PresetNotFoundException;
 use Preset\Domain\Repositories\PresetOutputTemplateRepositoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -30,6 +31,8 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Uploads\OutputTemplateUploadPolicy;
+use Shared\Infrastructure\Uploads\UploadValidationException;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -44,6 +47,7 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
         private PresetOutputTemplateRepositoryInterface $repo,
         private EntityManagerInterface $em,
         private CdnInterface $cdn,
+        private OutputTemplateUploadPolicy $uploads,
     ) {
     }
 
@@ -63,11 +67,17 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
         /** @var UploadedFileInterface $uploadedFile */
         $uploadedFile = $request->getUploadedFiles()['file'];
 
-        $extension = strtolower(pathinfo((string) $uploadedFile->getClientFilename(), PATHINFO_EXTENSION));
+        // The type is proven by the content: the client decides neither the
+        // stored extension nor the media type.
+        try {
+            $upload = $this->uploads->validate($uploadedFile);
+        } catch (UploadValidationException $exception) {
+            throw new ValidationException($exception->getMessage(), 'file', previous: $exception);
+        }
+
+        $extension = $upload->extension;
+        $contents = $upload->contents;
         $objectKey = ltrim($this->cdn->generatePath($extension, $workspace, $user), '/');
-        $stream = $uploadedFile->getStream();
-        $stream->rewind();
-        $contents = (string) $stream->getContents();
         $cdnPath = '/' . $objectKey;
         $this->cdn->write($cdnPath, $contents);
 
@@ -75,7 +85,7 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
             new Storage($this->cdn->getAdapterLookupKey()),
             new ObjectKey($objectKey),
             new Url($this->cdn->getUrl($objectKey)),
-            new Size($uploadedFile->getSize() ?: strlen($contents))
+            new Size($upload->size)
         );
 
         $payload = (array) $request->getParsedBody();

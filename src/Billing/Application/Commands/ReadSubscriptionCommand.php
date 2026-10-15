@@ -17,9 +17,17 @@ class ReadSubscriptionCommand
     public ?PaymentGateway $gateway = null;
     public ?ExternalId $externalId = null;
 
-    /** @return void  */
-    private function __construct()
+    /**
+     * Without arguments the command is empty: use the named constructors.
+     * With a gateway and an external id it reads the subscription the
+     * provider refers to.
+     */
+    public function __construct(?string $gateway = null, ?string $externalId = null)
     {
+        if ($gateway !== null && $externalId !== null) {
+            $this->gateway = new PaymentGateway($gateway);
+            $this->externalId = new ExternalId($externalId);
+        }
     }
 
     /**

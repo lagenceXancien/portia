@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\User;
 
+use League\Flysystem\FilesystemOperator;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Billing\Domain\Repositories\SubscriptionRepositoryInterface;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
@@ -19,6 +20,7 @@ use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\StorageResolver;
 use User\Application\Privacy\PrivacyErasureStatus;
 use User\Application\Privacy\PrivacyErasureStep;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
@@ -629,6 +631,57 @@ final class PrivacyErasureWorkflowTest extends TestCase
         );
     }
 
+    public function testFileWrittenBeforeAChangeOfStorageIsErasedWhereItIs(): void
+    {
+        $plan = new PrivacyAssetPlan(
+            [[
+                'id' => Uuid::fromBytes($this->exclusiveFileId)->toString(),
+                'storage' => 'local',
+                'object_key' => 'users/private-output.png',
+            ]],
+            [Uuid::fromBytes($this->exclusiveFileId)->toString()],
+            1
+        );
+        $receipt = $this->store->createOrLoad(
+            $this->user,
+            $this->hasher->forUser($this->user),
+            $this->inventory->preview($this->user),
+            $plan,
+            $this->governance->decision($this->hasher->forUser($this->user))
+        );
+
+        // New files now go to the object storage; this one is still on the disk.
+        $objectStorage = $this->createMock(CdnInterface::class);
+        $objectStorage->method('getAdapterLookupKey')->willReturn('s3');
+        $objectStorage->expects(self::never())->method('fileExists');
+        $objectStorage->expects(self::never())->method('delete');
+        $disk = $this->createMock(FilesystemOperator::class);
+        $disk->expects(self::once())
+            ->method('fileExists')
+            ->with('users/private-output.png')
+            ->willReturn(true);
+        $disk->expects(self::once())
+            ->method('delete')
+            ->with('users/private-output.png');
+        $storages = $this->createMock(StorageResolver::class);
+        $storages->expects(self::once())
+            ->method('forKey')
+            ->with('local')
+            ->willReturn($disk);
+
+        $deleted = (new PrivacyStorageEraser(
+            $this->store,
+            $this->assets,
+            $this->revalidator,
+            $this->createMock(VectorStoreInterface::class),
+            $objectStorage,
+            $this->createMock(PrivateStorageInterface::class),
+            $storages,
+        ))->deleteFiles($receipt->receiptId);
+
+        self::assertSame(1, $deleted);
+    }
+
     public function testPartialFileFailureCanResumeWithoutDoubleDelete(): void
     {
         $plan = new PrivacyAssetPlan(
@@ -824,6 +877,126 @@ final class PrivacyErasureWorkflowTest extends TestCase
                 $category['sha256']
             );
         }
+    }
+
+    public function testExportHoldsEveryDeclaredCategoryAndAManifestThatMatchesIt(): void
+    {
+        $export = $this->export($this->user);
+        $declared = array_keys(
+            (new ReflectionClass(PrivacyDataExporter::class))->getConstant('CATEGORIES')
+        );
+
+        // US-109: nothing declared is left out, nothing undeclared comes in.
+        self::assertSame($declared, array_keys($export['data']));
+        self::assertSame($declared, array_column($export['manifest']['categories'], 'category'));
+        self::assertGreaterThanOrEqual(25, count($declared));
+
+        foreach ($export['manifest']['categories'] as $category) {
+            self::assertCount(
+                $category['records'],
+                $export['data'][$category['category']],
+                $category['category']
+            );
+        }
+        self::assertContains('other_users_and_tenants', $export['manifest']['excluded_by_design']);
+        self::assertContains('password_and_session_material', $export['manifest']['excluded_by_design']);
+        self::assertContains('api_and_byok_secrets', $export['manifest']['excluded_by_design']);
+    }
+
+    public function testExportIsTheSameWhenAskedTwice(): void
+    {
+        $first = $this->export($this->user);
+        $second = $this->export($this->user);
+
+        self::assertSame($first['data'], $second['data']);
+        self::assertSame($first['manifest']['categories'], $second['manifest']['categories']);
+    }
+
+    public function testExportHoldsTheProfileOfTheSubjectWithoutCredentials(): void
+    {
+        $export = $this->export($this->user);
+        $profile = $export['data']['profile'][0];
+
+        self::assertSame('person@example.test', $profile['email']);
+        foreach (array_keys($profile) as $column) {
+            self::assertDoesNotMatchRegularExpression(
+                '/password|token|secret|api_key|session|recovery/i',
+                (string) $column
+            );
+        }
+    }
+
+    public function testExportOfAnotherAccountHoldsNothingOfTheSubject(): void
+    {
+        $otherUserId = $this->connection->fetchOne(
+            'SELECT id FROM user WHERE email = ?',
+            ['other@example.test']
+        );
+        self::assertIsString($otherUserId);
+        $other = $this->createStub(UserEntity::class);
+        $other->method('getId')->willReturn(
+            new \Shared\Domain\ValueObjects\Id(Uuid::fromBytes($otherUserId)->toString())
+        );
+
+        $stream = new Stream('php://temp/maxmemory:1024', 'w+b');
+        (new PrivacyDataExporter($this->em))->writeJson($other, $stream);
+        $stream->rewind();
+        $json = $stream->getContents();
+        $export = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertCount(1, $export['data']['profile']);
+        self::assertSame('other@example.test', $export['data']['profile'][0]['email']);
+        self::assertStringNotContainsString('person@example.test', $json);
+        // The subject's own workspace and what it holds stay out of reach.
+        foreach ($export['data']['owned_workspaces'] as $workspace) {
+            self::assertNotSame('Personal', $workspace['name'] ?? null);
+        }
+    }
+
+    public function testExportEndpointServesOnlyTheCallerAsAPrivateDownload(): void
+    {
+        $audit = $this->securityAudit();
+        $handler = new \Presentation\RequestHandlers\Api\Account\ExportAccountDataRequestHandler(
+            new PrivacyDataExporter($this->em),
+            $audit,
+        );
+
+        $response = $handler->handle(
+            (new \Laminas\Diactoros\ServerRequest())->withAttribute(UserEntity::class, $this->user)
+        );
+        $body = (string) $response->getBody();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('no-store, private', $response->getHeaderLine('Cache-Control'));
+        self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
+        self::assertStringStartsWith('attachment;', $response->getHeaderLine('Content-Disposition'));
+        self::assertStringContainsString('person@example.test', $body);
+        self::assertStringNotContainsString('other@example.test', $body);
+        self::assertStringNotContainsString('other tenant', strtolower($body));
+
+        // The audit trail keeps counts and pseudonyms, never the export.
+        $row = $this->connection->fetchAssociative(
+            'SELECT event_type, actor_ref, subject_ref, metadata FROM security_audit_log'
+        );
+        self::assertNotFalse($row);
+        self::assertSame('privacy.export', $row['event_type']);
+        self::assertSame(
+            ['category_count', 'record_count'],
+            array_keys(json_decode((string) $row['metadata'], true, flags: JSON_THROW_ON_ERROR))
+        );
+        $persisted = json_encode($row, JSON_THROW_ON_ERROR);
+        self::assertStringNotContainsString('person@example.test', $persisted);
+        self::assertStringNotContainsString((string) $this->user->getId(), $persisted);
+    }
+
+    /** @return array<string, mixed> */
+    private function export(UserEntity $user): array
+    {
+        $stream = new Stream('php://temp/maxmemory:1024', 'w+b');
+        (new PrivacyDataExporter($this->em))->writeJson($user, $stream);
+        $stream->rewind();
+
+        return json_decode($stream->getContents(), true, flags: JSON_THROW_ON_ERROR);
     }
 
     private function seedFixture(): void

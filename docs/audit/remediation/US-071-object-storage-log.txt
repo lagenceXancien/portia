@@ -1,0 +1,99 @@
+Dossier de preuve US-071 à US-076 : journal de la recette du stockage objet
+Documentation : docs/infrastructure/STORAGE.md
+Arbre testé : commit 59e8c04 plus les fichiers de l'epic EP-05
+Aucun secret dans ce fichier : identifiants, mots de passe et signatures ne sont pas journalisés.
+
+# Recette du stockage objet, 2026-09-29T15:56:18Z
+# Pile isolée : application (ENVIRONMENT=prod), MySQL 8.0.46, stockage S3 local SeaweedFS 4.48
+# Clé de l'image privée : <espace>/<utilisateur>/image-privee.png
+
+## A. Avant : pilote local
+GET /uploads/<image privée>, sans session        : HTTP 200  (70 octets, servi par Nginx depuis le disque)
+
+## B. Bascule : STORAGE_DRIVER=s3
+conteneur applicatif : healthy
+$ php bin/console app:storage:check --create-bucket
+  Bucket avatawork created.
+  OK       bucket               avatawork
+  OK       anonymous read       refused (HTTP 403)
+  OK       signed read          HTTP 200, browsers are sent to 127.0.0.1
+  OK       encryption at rest   AES256
+  OK       versioning           Disabled
+  OK       lifecycle rules      none (NoSuchLifecycleConfiguration)
+GET /health/ready                                : HTTP 200  {"status":"ready","checks":{"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
+GET /uploads/<image privée>, sans session        : HTTP 200  (fichier pas encore migré, toujours sur le disque)
+
+## C. Migration
+$ php bin/console app:storage:migrate                       (simulation)
+  planned    5 file(s)
+  Mode: simulation, nothing was written.
+  Journal: /var/www/html/var/log/storage-migration-20260929-155634.jsonl
+$ php bin/console app:storage:migrate --execute
+  copied     5 file(s)
+  Mode: execution.
+  Journal: /var/www/html/var/log/storage-migration-20260929-155635.jsonl
+$ php bin/console app:storage:migrate --execute             (rejeu)
+  verified   5 file(s)
+  Mode: execution.
+  Journal: /var/www/html/var/log/storage-migration-20260929-155636.jsonl
+enregistrements de fichiers par stockage : s3=1 
+$ php bin/console app:storage:migrate --execute --delete-source
+  verified   5 file(s)
+  Mode: execution.
+  Journal: /var/www/html/var/log/storage-migration-20260929-155637.jsonl
+fichiers utilisateur restant sur le disque : 0
+extrait du journal de l'exécution (storage-migration-20260929-155635.jsonl) :
+  {"time":"2026-09-29T15:56:35+00:00","status":"copied","area":"uploads","path":"<espace>/<utilisateur>/image-privee.png","size":70,"sha256":"c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77","mime_type":"image/png","detail":"copied and read back","records":1,"source_deleted":false}
+  {"time":"2026-09-29T15:56:35+00:00","status":"copied","area":"uploads","path":"logo-du-site.png","size":70,"sha256":"c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77","mime_type":"image/png","detail":"copied and read back","records":0,"source_deleted":false}
+  droits du journal : 600 www-data
+
+## D. Après migration : accès au niveau HTTP
+sessions ouvertes : propriétaire oui, autre utilisateur oui, administrateur oui
+GET /uploads/<image privée>, sans session        : HTTP 404  {"error":"File not found."}
+GET /uploads/<image privée>, autre utilisateur   : HTTP 404  {"error":"File not found."}
+GET /uploads/<image privée>, propriétaire        : HTTP 302
+  redirection : http://127.0.0.1:8333/avatawork/uploads/<espace>/<utilisateur>/image-privee.png?…(signature)
+  cache       : Cache-Control: private, max-age=270
+  suivi de la redirection, sans session          : HTTP 200  Content-Type: image/png, 70 octets, sha256 c414cd0e204de974…
+GET /uploads/<image privée>, administrateur      : HTTP 302
+URL remise par l'API au propriétaire             : http://127.0.0.1:8000/uploads/<espace>/<utilisateur>/image-privee.png?expires=1790697729&signature=…
+  cette URL, sans session                        : HTTP 302
+  même URL, date d'expiration repoussée          : HTTP 404
+  même URL, signature d'un autre fichier         : HTTP 404
+GET /uploads/logo-du-site.png, sans session      : HTTP 302  (ressource du site, publique)
+  suivi de la redirection                        : HTTP 200  70 octets
+GET /uploads/provider-input/luma/entree.png      : HTTP 404  (entrée de fournisseur, jamais publique)
+GET /uploads/../private/uploads/…                : HTTP 404
+GET /uploads/%2e%2e/private/uploads/…            : HTTP 404
+GET /uploads/shell.php                           : HTTP 403  (refusé par Nginx)
+accès direct au bucket, sans signature           : HTTP 403
+accès direct au bucket, zone privée              : HTTP 403
+objet chiffré dans le bucket                     : 5 objets chiffrés AES256 sur 5
+
+## E. Panne du stockage
+GET /health/ready, stockage en service           : HTTP 200 en 0.132150 s
+stockage arrêté
+GET /health/live                                 : HTTP 200 en 0.077273 s
+GET /health/ready                                : HTTP 503 en 0.662156 s
+  {"status":"not_ready","checks":{"database":true,"configuration":true,"private_uploads":false,"private_embeddings":false,"cache":true,"public_uploads":false}}
+GET /                                            : HTTP 200 en 0.552097 s  (l'application reste disponible)
+stockage redémarré
+GET /health/ready                                : HTTP 200, 15 s après le redémarrage du stockage
+
+## F. Retour arrière
+$ php bin/console app:storage:migrate --direction=to-local --execute
+  copied     5 file(s)
+  Mode: execution.
+  Journal: /var/www/html/var/log/storage-migration-20260929-155759.jsonl
+enregistrements de fichiers par stockage : local=1 
+fichiers utilisateur revenus sur le disque : 5
+STORAGE_DRIVER=local, conteneur applicatif : healthy
+GET /uploads/<image privée>, sans session        : HTTP 200  (70 octets, sha256 c414cd0e204de974…, de nouveau servi depuis le disque)
+GET /health/ready                                : HTTP 200
+
+## G. Refus de démarrage
+STORAGE_DRIVER=s3 sans S3_BUCKET ni identifiants :
+  ERROR: the application refuses to start with this configuration:
+  Fatal error: Uncaught RuntimeException: Unsafe storage configuration: STORAGE_DRIVER=s3 requires S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.
+S3_ENDPOINT en http avec ENVIRONMENT=prod :
+  Unsafe production configuration: S3_ENDPOINT must use https (S3_INSECURE_ENDPOINT_ALLOWED=true accepts http for a local acceptance environment).

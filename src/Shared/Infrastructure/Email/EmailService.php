@@ -11,12 +11,16 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Twig\Environment;
 use Shared\Infrastructure\Email\Attachment;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
 use Twig\Loader\FilesystemLoader;
 
 class EmailService
 {
+    /** Attempts to hand an e-mail to the transport before giving up (C2-37). */
+    public const DELIVERY_ATTEMPTS = 3;
+
     public function __construct(
         private TransportInterface $transport,
         private FilesystemLoader $loader,
@@ -35,6 +39,13 @@ class EmailService
         private ?string $fromName = null,
     ) {}
 
+    /**
+     * Renders the template and hands the e-mail to the transport. A transport
+     * failure is retried, then reported: the error is never swallowed, so a
+     * caller for whom the e-mail matters can fail its own operation (C2-37).
+     *
+     * @throws EmailDeliveryException
+     */
     public function sendTemplate(
         string|array $to,
         ?string $template = null,
@@ -88,17 +99,56 @@ class EmailService
                     $attachment->contentType
                 );
             }
-
-            $this->transport->send($email);
         } catch (Throwable $th) {
-            if ($this->logger) {
-                $this->logger->error('Failed to send email', [
-                    'exception' => $th,
+            // A template or address error does not improve by retrying.
+            $this->alert($template, 1, $th);
+            throw new EmailDeliveryException($template, 1, $th);
+        }
+
+        $this->deliver($email, $template);
+    }
+
+    /** @throws EmailDeliveryException */
+    private function deliver(Email $email, ?string $template): void
+    {
+        for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
+            try {
+                $this->transport->send($email);
+                return;
+            } catch (TransportExceptionInterface $th) {
+                if ($attempt === self::DELIVERY_ATTEMPTS) {
+                    $this->alert($template, $attempt, $th);
+                    throw new EmailDeliveryException($template, $attempt, $th);
+                }
+
+                $this->logger?->warning('E-mail transport failed, retrying.', [
+                    'event' => 'email_delivery_retry',
                     'template' => $template,
-                    'to' => $to
+                    'attempt' => $attempt,
+                    'exception' => $th,
                 ]);
+                $this->pauseBeforeRetry($attempt);
+            } catch (Throwable $th) {
+                $this->alert($template, $attempt, $th);
+                throw new EmailDeliveryException($template, $attempt, $th);
             }
         }
+    }
+
+    /** The alert the operators watch for (HIGH_AVAILABILITY.md, section 6): no address, no content. */
+    private function alert(?string $template, int $attempts, Throwable $error): void
+    {
+        $this->logger?->critical('E-mail delivery failed.', [
+            'event' => 'email_delivery_failed',
+            'template' => $template,
+            'attempts' => $attempts,
+            'exception' => $error,
+        ]);
+    }
+
+    protected function pauseBeforeRetry(int $attempt): void
+    {
+        usleep(250_000 * $attempt);
     }
 
     private function createEmail(): Email

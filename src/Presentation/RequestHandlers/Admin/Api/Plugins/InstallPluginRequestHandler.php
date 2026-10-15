@@ -18,6 +18,9 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
+use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/', method: RequestMethod::POST)]
 class InstallPluginRequestHandler extends PluginsApi implements
@@ -26,13 +29,13 @@ class InstallPluginRequestHandler extends PluginsApi implements
     public function __construct(
         private Dispatcher $dispatcher,
         private PluginValidationService $service,
-
         #[Inject('config.dirs.artifacts')]
         private string $artifactsDir,
-
+        private SafeFileRemover $files,
         #[Inject('config.enable_debugging')]
         private bool $debug = false,
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -78,7 +81,11 @@ class InstallPluginRequestHandler extends PluginsApi implements
             );
             $this->dispatcher->dispatch($cmd);
         } catch (Throwable $th) {
-            unlink($baseDir . '/' . $filename);
+            $this->files->removeFile(
+                $baseDir . '/' . $filename,
+                FileRemovalPurpose::UPLOAD_ARTIFACT,
+                $this->actorId($request)
+            );
 
             throw new UnprocessableEntityException(
                 $th->getMessage() ?: 'Invalid plugin',
@@ -86,7 +93,19 @@ class InstallPluginRequestHandler extends PluginsApi implements
             );
         }
 
-        unlink($baseDir . '/' . $filename);
+        $this->files->removeFile(
+            $baseDir . '/' . $filename,
+            FileRemovalPurpose::UPLOAD_ARTIFACT,
+            $this->actorId($request)
+        );
         return new JsonResponse(new PluginResource($context));
+    }
+
+    /** The administrator who uploaded the archive, for the deletion log (C2-15). */
+    private function actorId(ServerRequestInterface $request): ?string
+    {
+        $user = $request->getAttribute(UserEntity::class);
+
+        return $user instanceof UserEntity ? (string) $user->getId()->getValue() : null;
     }
 }

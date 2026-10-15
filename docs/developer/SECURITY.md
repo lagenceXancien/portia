@@ -227,13 +227,38 @@ Le `.htaccess` ajoute notamment :
 
 La CSP réellement appliquée verrouille certains axes de base (`base-uri`, objets, frames, cibles de formulaire). La politique plus large est actuellement en **Report-Only** et autorise encore `unsafe-inline`/`unsafe-eval` ainsi que des sources HTTPS larges pour compatibilité. Il ne faut donc pas présenter la CSP actuelle comme une défense XSS stricte.
 
-HSTS et la terminaison TLS relèvent de l'infrastructure, pas de l'application versionnée. En production :
+La terminaison TLS relève de l'infrastructure. L'en-tête HSTS est en revanche
+émis par l'application (`SecurityHeadersMiddleware`) sur toute réponse servie
+en HTTPS : `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+HTTPS est reconnu de deux façons seulement :
+
+- la variable serveur `HTTPS` (TLS terminé par le serveur web lui-même) ;
+- `X-Forwarded-Proto: https` ou `Forwarded: proto=https` envoyé par un pair
+  dont l'adresse figure dans `TRUSTED_PROXY_IPS` ; c'est le jeton le plus à
+  droite qui est lu, celui que le proxy ajoute, jamais celui que le client
+  a pu écrire en tête (C2-17).
+
+Les fichiers statiques et les téléversements ne passent pas par
+l'application : nginx émet lui-même l'en-tête HSTS, avec la même valeur,
+quand le proxy annonce HTTPS dans `X-Forwarded-Proto` (`docker/nginx-main.conf`,
+C2-17). Il reste absent en HTTP simple.
+
+Le schéma de l'URI de requête n'est pas utilisé pour cette décision. Derrière
+un reverse proxy TLS, `TRUSTED_PROXY_IPS` doit donc contenir l'adresse ou le
+réseau du proxy, sinon l'en-tête n'est pas envoyé (comportement fermé par
+défaut). En HTTP simple l'en-tête est absent, ce que les navigateurs exigent de
+toute façon. Le proxy ou le CDN peut aussi l'émettre avec la même valeur ; les
+deux ne se contredisent pas. La directive `preload` n'est pas ajoutée tant que
+l'acquéreur n'a pas tranché (US-032) : l'inscription en liste de préchargement
+est quasi irréversible et suppose que tous les sous-domaines soient en HTTPS.
+
+En production :
 
 - forcer HTTPS avant l'application ;
-- configurer HSTS au proxy après validation de tous les sous-domaines concernés ;
 - utiliser TLS moderne ;
 - rediriger HTTP vers HTTPS ;
-- protéger l'origine pour qu'elle ne soit pas accessible en contournant le proxy.
+- protéger l'origine pour qu'elle ne soit pas accessible en contournant le proxy ;
+- renseigner `TRUSTED_PROXY_IPS` avec le proxy réel.
 
 ## 11. Uploads et documents
 
@@ -252,6 +277,10 @@ Contrôles à préserver :
 - suppression cohérente entre base et stockage.
 
 Les répertoires privés visent `0700` et les fichiers `0600` lorsque la plateforme le supporte.
+
+Le serveur web n'exécute que le contrôleur frontal et refuse le contenu actif sous `/uploads/` : ces règles sont dans `docker/nginx.conf` pour Nginx et dans `public/uploads/.htaccess` pour Apache. Le type d'un modèle de sortie téléversé est prouvé par son contenu (`OutputTemplateUploadPolicy`).
+
+Avec `STORAGE_DRIVER=s3`, les fichiers sont dans un bucket privé et chiffré. Une demande `/uploads/<clé>` passe par un contrôle d'accès, puis par une URL du stockage signée pour une courte durée. Voir [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md).
 
 ## 12. SSRF et ressources distantes
 
@@ -321,7 +350,18 @@ Contrôles versionnés :
 - génération/validation déterministe d'un SBOM CycloneDX ;
 - vérificateur de supply chain et actions CI épinglées ;
 - scan Gitleaks sur l'historique complet ;
-- allowlist Gitleaks limitée à des fixtures déterministes.
+- allowlist Gitleaks limitée à des fixtures déterministes ;
+- images des fichiers Compose et images utilisées par la CI seule
+  (`docker/ci/Dockerfile`) suivies par Dependabot, tag PHP avec version de
+  patch (C2-13).
+
+La CI est aussi exécutée chaque lundi sans commit (`schedule`), car de
+nouvelles CVE apparaissent sans que le code change. En cas d'échec de cette
+exécution planifiée, le workflow `scheduled-scan-alert.yml` ouvre une issue GitHub
+étiquetée `security-scan`, ou commente celle encore ouverte, et l'assigne aux
+identifiants de la variable de dépôt `SCAN_ALERT_ASSIGNEES` (à renseigner avec
+l'identifiant GitHub du propriétaire ; à défaut, le propriétaire du dépôt).
+L'issue est fermée à la main une fois la cause traitée (C2-12).
 
 Avant une extension tierce : examiner code, hooks de bootstrap, routes, accès au conteneur, migrations, network calls, assets, politique de mise à jour et licence.
 
@@ -388,7 +428,7 @@ Une rotation précipitée qui détruit l'ancienne clé peut aggraver l'incident 
 
 Le dépôt ne peut pas garantir à lui seul :
 
-- certificats TLS, HSTS et WAF ;
+- certificats TLS et WAF ;
 - patching OS/PHP/MySQL/Node ;
 - IAM du cloud, KMS et secret manager ;
 - chiffrement disque et sauvegardes ;
@@ -408,7 +448,7 @@ Ces responsabilités doivent être attribuées explicitement dans l'exploitation
 - [ ] `ext-sodium` chargée dans PHP-FPM et CLI.
 - [ ] Anciennes versions de clés sauvegardées et testées.
 - [ ] Base et stockage privé hors accès public.
-- [ ] TLS, redirect HTTPS, HSTS et firewall configurés à l'edge.
+- [ ] TLS, redirect HTTPS et firewall configurés à l'edge ; HSTS émis par l'application dès que HTTPS est reconnu.
 - [ ] `TRUSTED_PROXY_IPS` limité aux pairs réels.
 - [ ] Cron surveillé ; heartbeat Luma valide si activé.
 - [ ] Gardes sensibles désactivées sauf contrôle complet.

@@ -18,6 +18,8 @@
     "qa:falai:audit": "node scripts/audit-falai-models.js --report",
     "qa:visual-studio:models": "node scripts/audit-visual-studio-model-routing.js",
     "qa:static-debt": "node scripts/static-debt-gate.mjs --check",
+    "qa:coverage": "node scripts/coverage-gate.mjs --check",
+    "qa:licenses": "node scripts/license-inventory.mjs --check",
     "qa:supply-chain": "node scripts/verify-supply-chain.mjs",
     "sbom:generate": "node scripts/generate-sbom.mjs --output var/reports/avatawork.cdx.json",
     "sbom:validate": "node scripts/generate-sbom.mjs --validate var/reports/avatawork.cdx.json",
@@ -38,7 +40,7 @@
     "tailwindcss": "^4.1.6",
     "vite": "^6.4.2",
     "vite-plugin-full-reload": "^1.2.0",
-    "vitest": "^3.2.7"
+    "vitest": "^5.0.3"
   },
   "dependencies": {
     "@alpinejs/mask": "^3.14.8",

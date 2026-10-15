@@ -1,0 +1,57 @@
+name: Scheduled scan alert
+
+# C2-12 (US-016): a failure of the weekly run of the CI (its "schedule"
+# trigger) reaches the acquirer, not only the last author through the
+# implicit e-mail of GitHub. This workflow runs when the CI workflow
+# completes; it opens an issue, or comments the one still open, and assigns
+# it to the logins of the repository variable SCAN_ALERT_ASSIGNEES (set it
+# to the login of the owner; without it, the owner of the repository).
+# It never runs for a pull request, so it is not a required check.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  scheduled-scan-alert:
+    name: Scheduled scan alert (issue for the owner)
+    if: >-
+      github.event.workflow_run.event == 'schedule'
+      && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ASSIGNEES: ${{ vars.SCAN_ALERT_ASSIGNEES || github.repository_owner }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      LABEL: security-scan
+      TITLE: "Weekly security scan failed"
+    steps:
+      - name: Open or update the issue assigned to the owner
+        shell: bash
+        run: |
+          failed="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs \
+            --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name')"
+          body="$(printf 'The scheduled security run of %s failed on %s.\n\nFailed jobs:\n%s\n\nRun: %s\n\nOpened by the workflow scheduled-scan-alert.yml: every failed weekly run adds a comment here. Close it once the cause is fixed.' \
+            "$(date -u +%Y-%m-%d)" "$BRANCH" "${failed:-- (see the run)}" "$RUN_URL")"
+          gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --force \
+            --description "Failure of the scheduled security scan" --color B60205
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$LABEL" --state open \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --add-assignee "$ASSIGNEES"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label "$LABEL" \
+              --assignee "$ASSIGNEES" --body "$body"
+          fi

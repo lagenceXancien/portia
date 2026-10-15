@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api;
 
 use ClientPresentation\Application\Services\ClientPresentationPublicAccess;
+use ClientPresentation\Application\Services\ClientPresentationUnlockToken;
 use ClientPresentation\Application\Services\ClientPresentationReviewAudit;
 use ClientPresentation\Domain\Entities\ClientPresentationCommentEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
@@ -44,8 +45,10 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         private ClientPresentationReviewAudit $reviewAudit,
         private EmailService $email,
         ?CanonicalPublicUrl $publicUrls = null,
+        private ?ClientPresentationUnlockToken $unlockTokens = null,
     ) {
         $this->publicUrls = $publicUrls ?? new CanonicalPublicUrl();
+        $this->unlockTokens ??= new ClientPresentationUnlockToken();
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -138,7 +141,10 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
             $commentResources[] = (new ClientPresentationCommentResource($comment))->jsonSerialize();
         }
 
-        return new JsonResponse($this->publicAccess->resource($presentation, $commentResources));
+        // The password was just verified: the answer keeps the files reachable (C2-33).
+        $unlockToken = $this->unlockTokens->issue($presentation);
+
+        return new JsonResponse($this->publicAccess->resource($presentation, $commentResources, $unlockToken));
     }
 
     private function recipientForReviewToken(

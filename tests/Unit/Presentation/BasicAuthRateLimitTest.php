@@ -11,7 +11,9 @@ use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\Api\Auth\BasicAuthRequestHandler;
 use Presentation\Validation\Validator;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use User\Application\Services\AuthenticationRateLimiter;
+use User\Application\Services\PasswordVerificationDecoy;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\Email;
 
@@ -33,6 +35,7 @@ final class BasicAuthRateLimitTest extends TestCase
             $validator,
             $dispatcher,
             $limiter,
+            new PasswordVerificationDecoy(new ArrayAdapter()),
         ))->handle($this->request());
 
         self::assertSame(
@@ -61,6 +64,7 @@ final class BasicAuthRateLimitTest extends TestCase
             $validator,
             $dispatcher,
             $limiter,
+            new PasswordVerificationDecoy(new ArrayAdapter()),
         ))->handle($this->request());
 
         self::assertSame(

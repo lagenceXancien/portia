@@ -6,6 +6,7 @@ namespace Billing\Domain\Entities;
 
 use Billing\Domain\Exceptions\NotDueException;
 use Billing\Domain\Exceptions\NotSubscriptionPlanException;
+use Billing\Domain\Exceptions\UnpaidSubscriptionException;
 use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\ExternalId;
@@ -75,6 +76,13 @@ class SubscriptionEntity
      */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'renew_at', nullable: true)]
     private ?DateTimeInterface $renewAt = null;
+
+    /**
+     * When the payment provider last reported a failed charge, until it
+     * reports a successful one (C2-30). While set, renew() gives no credit.
+     */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_failed_at', nullable: true)]
+    private ?DateTimeInterface $paymentFailedAt = null;
 
     #[ORM\OneToOne(targetEntity: OrderEntity::class, inversedBy: 'subscription')]
     private ?OrderEntity $order = null;
@@ -163,6 +171,12 @@ class SubscriptionEntity
         return $this->usageCount;
     }
 
+    /** Reserved to the credit ledger (C2-31): the value just read from the locked row. */
+    public function reloadUsageCount(CreditCount $usageCount): void
+    {
+        $this->usageCount = $usageCount;
+    }
+
     public function getPaymentGateway(): PaymentGateway
     {
         return $this->paymentGateway;
@@ -203,6 +217,30 @@ class SubscriptionEntity
     public function getRenewAt(): ?DateTimeInterface
     {
         return $this->renewAt;
+    }
+
+    public function getPaymentFailedAt(): ?DateTimeInterface
+    {
+        return $this->paymentFailedAt;
+    }
+
+    /** The provider reported a failed charge: credit renewals stop until it reports a payment (C2-30). */
+    public function recordPaymentFailure(): void
+    {
+        if ($this->paymentFailedAt === null) {
+            $this->paymentFailedAt = new DateTime();
+        }
+    }
+
+    /** The provider reported a successful charge: credit renewals resume (C2-30). */
+    public function recordPayment(): void
+    {
+        $this->paymentFailedAt = null;
+    }
+
+    public function isUnpaid(): bool
+    {
+        return $this->paymentFailedAt !== null;
     }
 
     /**
@@ -401,7 +439,11 @@ class SubscriptionEntity
         $this->updatedAt = new DateTime();
     }
 
-    /** @return SubscriptionEntity  */
+    /**
+     * @return SubscriptionEntity
+     * @throws NotDueException
+     * @throws UnpaidSubscriptionException
+     */
     public function renew(): self
     {
         if (
@@ -409,6 +451,10 @@ class SubscriptionEntity
             || $this->renewAt > new DateTime()
         ) {
             throw new NotDueException($this);
+        }
+
+        if ($this->paymentFailedAt !== null) {
+            throw new UnpaidSubscriptionException($this);
         }
 
         $ws = $this->getWorkspace();
@@ -436,10 +482,15 @@ class SubscriptionEntity
             $ws->addCredits($this->usageCount);
         }
 
-        // Set next reset date
-        $this->renewAt = new DateTime(
-            $this->renewAt->format('Y-m-d H:i:s') . " +30 days"
-        );
+        // Set next reset date. A renewal held back (unpaid period, cron
+        // outage) catches up in one step: the usage is reset once, not once
+        // per missed period.
+        $now = new DateTime();
+        $next = new DateTime($this->renewAt->format('Y-m-d H:i:s'));
+        do {
+            $next->modify('+30 days');
+        } while ($next <= $now);
+        $this->renewAt = $next;
 
         return $this;
     }

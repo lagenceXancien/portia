@@ -19,6 +19,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\FileSystem\Adapters\LocalCdnAdapter;
+use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Helpers\ImageUploadHelper;
@@ -36,6 +38,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         #[Inject('config.dirs.root')]
         private string $rootDir,
         ?ImageUploadHelper $helper = null,
+        private ?CdnInterface $cdn = null,
     ) {
         $this->helper = $helper;
     }
@@ -275,6 +278,14 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
 
         $id = new Id();
         $filename = $id->getValue()->toString() . '.' . $type['ext'];
+
+        // With an object storage, site assets follow the other files: the
+        // local disk of one container is not a place to keep them (US-071).
+        if ($this->cdn !== null && $this->cdn->getAdapterLookupKey() !== LocalCdnAdapter::LOOKUP_KEY) {
+            $this->cdn->write($filename, (string) $file->getStream());
+
+            return '/uploads/' . $filename;
+        }
 
         $path = $this->uploadDir . DIRECTORY_SEPARATOR . $filename;
         $file->moveTo($path);

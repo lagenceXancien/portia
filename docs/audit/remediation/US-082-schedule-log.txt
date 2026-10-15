@@ -1,0 +1,68 @@
+# Planification par systemd, 2026-09-29T17:53:48Z
+# Unités du dépôt (scripts/backup/systemd/), chemins adaptés à l'environnement d'essai, gestionnaire systemd de l'utilisateur
+
+## 1. Sauvegarde déclenchée par le minuteur
+$ systemctl start avatawork-backup.timer      (OnCalendar=2026-09-29 17:54:12 UTC)
+  NEXT                        LEFT LAST PASSED UNIT                   ACTIVATES
+  Tue 2026-09-29 17:54:12 GMT  23s -         - avatawork-backup.timer avatawork-backup.service
+$ systemctl show avatawork-backup.service
+  ActiveState=inactive
+  Result=success
+  ExecMainStartTimestamp=Tue 2026-09-29 17:54:12 GMT
+  ExecMainExitTimestamp=Tue 2026-09-29 17:54:24 GMT
+  ExecMainStatus=0
+$ journalctl -u avatawork-backup.service
+  Starting avatawork-backup.service - Avatawork backup (database and user files)...
+  2026-09-29T17:54:12Z backup 20260929T175412Z: database
+  2026-09-29T17:54:13Z backup 20260929T175412Z: the dump is loaded into a scratch database and measured
+  2026-09-29T17:54:20Z backup 20260929T175412Z: files (281)
+  2026-09-29T17:54:21Z backup 20260929T175412Z: written in <travail>/backups/20260929T175412Z (12M)
+  2026-09-29T17:54:21Z backup 20260929T175412Z: off-site copy
+  stored 20260929T175412Z/database.sql.gz.gpg 46886 bytes
+  stored 20260929T175412Z/files.tar.gz.gpg 12060318 bytes
+  stored 20260929T175412Z/integrity.tar.gz.gpg 14914 bytes
+  stored 20260929T175412Z/manifest.json 525 bytes
+  stored 20260929T175412Z/SHA256SUMS 256 bytes
+  2026-09-29T17:54:24Z backup 20260929T175412Z: BACKUP_RETENTION_DAYS is not set, no old set is deleted
+  20260929T175412Z
+  2026-09-29T17:54:24Z backup 20260929T175412Z: done in 12 s
+  Finished avatawork-backup.service - Avatawork backup (database and user files).
+  avatawork-backup.service: Consumed 3.138s CPU time over 11.898s wall clock time, 43.4M memory peak.
+jeux présents : 20260929T175412Z 
+alertes reçues : 0
+
+## 2. Vérification déclenchée par systemd, sauvegarde récente
+$ systemctl start avatawork-backup-check.service
+  ActiveState=inactive Result=success ExecMainStatus=0 
+  Starting avatawork-backup-check.service - Avatawork backup check (a recent and complete backup exists)...
+  2026-09-29T17:54:42Z check: latest backup 20260929T175412Z, 0 hours old, complete (12M)
+  Finished avatawork-backup-check.service - Avatawork backup check (a recent and complete backup exists).
+  alertes reçues : 0
+
+## 3. Échec de la sauvegarde planifiée : base arrêtée
+$ docker compose stop db ; systemctl start avatawork-backup.service
+  Job for avatawork-backup.service failed because the control process exited with error code.
+  ActiveState=failed Result=exit-code ExecMainStatus=1 
+  Starting avatawork-backup.service - Avatawork backup (database and user files)...
+  service "db" is not running
+  avatawork-backup.service: Main process exited, code=exited, status=1/FAILURE
+  avatawork-backup.service: Failed with result 'exit-code'.
+  Failed to start avatawork-backup.service - Avatawork backup (database and user files).
+$ systemctl is-failed avatawork-backup.service : failed
+  alertes reçues : 1
+    Avatawork backup: the backup started at 20260929T175444Z failed (exit code 1)
+
+## 4. Sauvegarde manquante : le dernier jeu dépasse l'âge maximal
+$ (dernier jeu : 20260926T021500Z, BACKUP_MAX_AGE_HOURS=24) ; systemctl start avatawork-backup-check.service
+  Job for avatawork-backup-check.service failed because the control process exited with error code.
+  ActiveState=failed Result=exit-code ExecMainStatus=1 
+  Starting avatawork-backup-check.service - Avatawork backup check (a recent and complete backup exists)...
+  2026-09-29T17:54:51Z ERROR: the latest backup 20260926T021500Z is 87 hours old, the limit is 24 hours
+  avatawork-backup-check.service: Main process exited, code=exited, status=1/FAILURE
+  avatawork-backup-check.service: Failed with result 'exit-code'.
+  Failed to start avatawork-backup-check.service - Avatawork backup check (a recent and complete backup exists).
+  alertes reçues : 1
+    Avatawork backup: the latest backup 20260926T021500Z is 87 hours old, the limit is 24 hours
+
+## 5. Retrait des unités d'essai
+unités restantes : 0

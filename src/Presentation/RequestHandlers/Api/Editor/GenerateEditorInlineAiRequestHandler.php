@@ -28,6 +28,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Billing\Domain\Services\WorkspaceCreditLedger;
 
 #[Route(path: '/[uuid:id]/inline-ai', method: RequestMethod::POST)]
 class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestHandlerInterface
@@ -127,7 +128,7 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
         $cost = yield from $generator;
 
         if ($cost instanceof CreditCount) {
-            $workspace->deductCredit($cost, $this->negativeBalance);
+            $this->debit($workspace, $cost);
             $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
             $this->em->flush();
         }
@@ -173,5 +174,13 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
             'continue' => 'Continue writing after the target text. Do not repeat the target text.',
             default => 'Follow the custom instruction for the target text.',
         };
+    }
+
+    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
+    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        (new WorkspaceCreditLedger($this->em))->apply($workspace, function () use ($workspace, $cost): void {
+            $workspace->deductCredit($cost, $this->negativeBalance);
+        });
     }
 }

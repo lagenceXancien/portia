@@ -109,7 +109,7 @@ class CreateUserRequestHandler extends UserApi implements
             'first_name' => 'required|string|max:50',
             'last_name' => 'required|string|max:50',
             'password' => 'required|string|min:8|max:128'
-                . '|regex:/\A[^\x00]*\z/D',
+                . '|regex:/\A[^\x00]*\z/D|uncommon_password',
             'phone_number' => 'string|max:30',
             'workspace_cap' => 'integer|min:0',
             'status' => 'integer|in:' . implode(",", array_map(

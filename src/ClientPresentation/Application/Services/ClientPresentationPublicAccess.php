@@ -12,10 +12,14 @@ final class ClientPresentationPublicAccess
     private const ASSET_KINDS = ['preview', 'thumbnail', 'download'];
     private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', 'lvh.me', 'avatawork.localhost'];
 
-    public function resource(ClientPresentationEntity $presentation, array $comments = []): array
-    {
+    /** @param string|null $unlockToken Proof of the password, carried by the asset URLs (C2-33). */
+    public function resource(
+        ClientPresentationEntity $presentation,
+        array $comments = [],
+        ?string $unlockToken = null
+    ): array {
         $resource = (new ClientPresentationResource($presentation, $comments))->jsonSerialize();
-        $resource['content'] = $this->publicContent($presentation);
+        $resource['content'] = $this->publicContent($presentation, $unlockToken);
         $resource['comments'] = array_map(
             fn (array $comment): array => $this->publicComment($comment),
             array_filter($resource['comments'] ?? [], 'is_array')
@@ -40,20 +44,23 @@ final class ClientPresentationPublicAccess
         return $resource;
     }
 
-    public function publicContent(ClientPresentationEntity $presentation): array
+    public function publicContent(ClientPresentationEntity $presentation, ?string $unlockToken = null): array
     {
         $content = $presentation->getContent();
         $blocks = is_array($content['blocks'] ?? null) ? $content['blocks'] : [];
         $content['blocks'] = array_values(array_map(
-            fn (array $block): array => $this->publicBlock($presentation, $block),
+            fn (array $block): array => $this->publicBlock($presentation, $block, $unlockToken),
             array_filter($blocks, 'is_array')
         ));
 
         return $content;
     }
 
-    public function publicBlock(ClientPresentationEntity $presentation, array $block): array
-    {
+    public function publicBlock(
+        ClientPresentationEntity $presentation,
+        array $block,
+        ?string $unlockToken = null
+    ): array {
         if (($block['type'] ?? null) !== 'avataworkAsset') {
             return $block;
         }
@@ -63,7 +70,7 @@ final class ClientPresentationPublicAccess
         $blockId = $this->blockId($block);
 
         foreach (self::ASSET_KINDS as $kind) {
-            $url = $this->signedAssetUrl($presentation, $data, $blockId, $kind);
+            $url = $this->signedAssetUrl($presentation, $data, $blockId, $kind, $unlockToken);
             if ($kind === 'download') {
                 $data['download_url'] = $url;
                 continue;
@@ -236,8 +243,13 @@ final class ClientPresentationPublicAccess
         return $comment;
     }
 
-    private function signedAssetUrl(ClientPresentationEntity $presentation, array $data, string $blockId, string $kind): ?string
-    {
+    private function signedAssetUrl(
+        ClientPresentationEntity $presentation,
+        array $data,
+        string $blockId,
+        string $kind,
+        ?string $unlockToken
+    ): ?string {
         if (!$presentation->getPublicToken() || $blockId === '') {
             return null;
         }
@@ -247,12 +259,14 @@ final class ClientPresentationPublicAccess
             return null;
         }
 
-        return sprintf(
+        $url = sprintf(
             '/p/%s/assets/%s/%s?s=%s',
             rawurlencode((string) $presentation->getPublicToken()),
             rawurlencode($blockId),
             rawurlencode($kind),
             rawurlencode($this->signature($presentation, $blockId, $kind, $fileId))
         );
+
+        return $unlockToken === null ? $url : $url . '&u=' . rawurlencode($unlockToken);
     }
 }

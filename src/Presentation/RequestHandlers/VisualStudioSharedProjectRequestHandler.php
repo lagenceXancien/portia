@@ -10,6 +10,7 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ViewMiddleware;
 use Presentation\Resources\Api\VisualStudioSharedProjectResource;
+use Presentation\Services\StoredFileUrlRewriter;
 use Presentation\Response\JsonResponse;
 use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -25,7 +26,8 @@ use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
 class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects
+        private VisualStudioProjectRepositoryInterface $projects,
+        private ?StoredFileUrlRewriter $urls = null,
     ) {
     }
 
@@ -52,7 +54,7 @@ class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler imp
             return $this->notFound();
         }
 
-        $resource = new VisualStudioSharedProjectResource($project);
+        $resource = new VisualStudioSharedProjectResource($project, $this->urls);
         $params = $request->getQueryParams();
 
         if (($params['format'] ?? '') === 'json') {
