@@ -1,0 +1,936 @@
+{
+  "id": "bibliotheque",
+  "title": "Bibliothèque",
+  "intro": "La Bibliothèque est le rangement de tout ce que votre agence produit avec l'IA. Dans une agence, rien ne se fait une seule fois. Le visuel validé la semaine dernière sert à nouveau pour une déclinaison, la conversation avec l'IA contient le brief reformulé qu'un collègue veut relire, le document est repris par quelqu'un d'autre. La Bibliothèque sert à retrouver ces éléments, à les rouvrir dans le bon outil, à les réutiliser plutôt que de relancer une génération qui consomme des crédits (les crédits sont l'unité dans laquelle Avatawork compte le coût d'une génération), et à les partager avec vos collègues. Ce cahier est à la fois un test et un tutoriel. Vous y parcourez les listes, retrouvez un élément, agissez dessus, le réutilisez dans le Chat et les Studios, puis le partagez. À la fin, vous saurez à quoi sert chaque rubrique et pourquoi chaque clic existe, ce qui vous permettra de former vos collègues à votre tour. Comptez 75 minutes pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com. La Bibliothèque ne contient que ce que vous avez créé, alors préparez d'abord quelques éléments à bas coût. Faites 4 ou 5 conversations courtes dans le Chat (une question d'une ligne suffit). Créez 4 ou 5 images dans le Studio Image avec le modèle le moins cher proposé : l'estimation de crédits s'affiche avant l'envoi. Créez un document en cliquant sur « Ouvrir dans l'éditeur » sous une réponse du Chat. Une vidéo ou une musique est un plus, pas une obligation, car elles coûtent davantage de crédits. Pour tester « Lier à un dossier » à l'étape 3.2, il faut qu'un dossier de travail existe déjà (page « Dossiers de travail »). Pour la phase 5, il faut un deuxième testeur dans le même espace de travail. L'espace de travail est l'espace commun à vous et à vos collègues dans Avatawork, celui dans lequel on peut partager ce que l'on crée.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Découvrir et parcourir",
+      "lead": "On ouvre la Bibliothèque, on regarde chaque liste, on regarde aussi ce qui est vide.",
+      "why": "Vous ouvrez la Bibliothèque quand vous cherchez quelque chose que vous avez déjà fait, sans savoir dans quel outil. Par exemple, un client rappelle pour une affiche vue en réunion il y a dix jours. Cette rubrique vous apprend à lire l'écran, c'est-à-dire où se trouve chaque type de création, à quoi ressemble chaque liste, et ce que veut dire une liste vide.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir la Bibliothèque",
+          "why": "Le client rappelle pour le visuel validé la semaine dernière, et vous ne savez plus si vous l'aviez fait dans le Studio Image ou ailleurs. La Bibliothèque est la page qui répond à cette question. Elle range ce que vous avez créé avec l'IA, que l'on appelle ici des créations (une conversation, une image, une vidéo, un document, une musique...), avec une carte par type de création. Elle va plus loin que l'historique du Chat, qui se résume à une courte liste « Récents » dans le menu de gauche, avec un lien « Voir tout » vers la liste complète. La Bibliothèque est une page de cartes parce que chaque type de création se regarde différemment. Une image se juge à l'œil, une musique s'écoute, une conversation se retrouve par son titre, donc chaque carte ouvre une liste faite pour son type.",
+          "what": "Que la page d'accueil de la Bibliothèque soit claire et que chaque carte mène au bon endroit.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, cliquez sur « Bibliothèque ».",
+              "why": "C'est l'entrée unique vers tout ce que vous avez créé, quel que soit l'outil qui l'a produit."
+            },
+            {
+              "do": "Lisez les cartes sans cliquer : Conversations, Documents, Artefacts, Images, Vidéos, Réunions, Voix off, Voix isolées, Classifications, Musiques. Certaines peuvent manquer. Notez lesquelles.",
+              "why": "Chaque carte porte une phrase qui dit ce qu'elle contient, et la lire évite d'hésiter plus tard. Une carte absente veut dire que l'outil correspondant n'est pas activé dans votre version d'Avatawork."
+            },
+            {
+              "do": "Cliquez sur la carte « Images », puis sur le lien « Bibliothèque » en haut à gauche de la page pour revenir.",
+              "why": "Ce lien, placé au-dessus du titre de chaque liste, ramène à l'accueil sans repasser par le menu de gauche."
+            },
+            {
+              "do": "Ouvrez deux autres cartes de votre choix et revenez chaque fois par le même lien.",
+              "why": "Vous constatez que les pages n'ont pas toutes la même forme (grille d'images, lignes de texte, lecteur audio), ce qui prépare les étapes suivantes."
+            }
+          ],
+          "tip": "Chaque carte porte une phrase qui dit ce qu'elle contient, par exemple « Documents générés ou édités avec PromptKit et l'éditeur » (PromptKit est l'outil de modèles de rédaction d'Avatawork) pour Documents, et « Documents que l'assistant a écrits dans le panneau Canvas en chat » pour Artefacts. Dans quels cas préférer l'un à l'autre est à préciser avec l'équipe produit. Si vous hésitez entre deux cartes, notez laquelle vous avez ouverte en premier et pourquoi.",
+          "say": "Quand vous cherchez une création, ouvrez la Bibliothèque et choisissez la carte de son type.",
+          "more": [
+            "Rechargez la page avec F5 sur une liste ouverte : revenez-vous au même endroit ?",
+            "Sans lire les phrases des cartes, devinez où se trouve un compte rendu de réunion et où se trouve un texte écrit dans le Canvas du Chat. Notez vos hésitations.",
+            "« Documents » et « Artefacts » : la différence vous paraît-elle évidente ?",
+            "Si vous voyez une carte « Voix clonées », elle ouvre la liste de vos voix dans l'outil Voix off, pas une liste de la Bibliothèque. Est-ce clair pour vous ?"
+          ],
+          "expect": "Une page « Bibliothèque » avec une carte par type de création, aucun message d'erreur, et un retour fiable depuis chaque liste.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Parcourir les Images",
+          "why": "Vous cherchez un visuel parmi des dizaines de créations. Une image se reconnaît d'un coup d'œil, c'est pourquoi la liste est une grille de vignettes plutôt qu'une liste de titres (les images n'affichent d'ailleurs pas leur titre dans la grille). Le total sous le titre vous dit combien d'images vous possédez, ce qui permet de vérifier qu'aucune n'a disparu. Une image encore en cours de création figure aussi dans la grille, avec un indicateur de progression, pour que vous ne la croyiez pas perdue.",
+          "what": "Que la grille d'images se charge sans accroc et que le total affiché soit juste.",
+          "how": [
+            {
+              "do": "Ouvrez la carte « Images ».",
+              "why": "Cette page rassemble les visuels créés, modifiés ou améliorés avec le Studio Image."
+            },
+            {
+              "do": "Pendant le chargement, repérez les cases grises. Puis lisez la ligne « Total de N images » sous le titre et comptez les images affichées.",
+              "why": "Les cases grises montrent que la page est en train de charger. Le total sert de repère pour vérifier que la liste est complète."
+            },
+            {
+              "do": "Passez la souris sur une image : un voile sombre apparaît, avec un petit rond en haut à gauche. Les trois points en haut à droite restent visibles en permanence.",
+              "why": "Le voile montre que la vignette se clique. Le rond sert à choisir l'image pour un montage (étape 4.3) et les trois points ouvrent le menu des actions (étape 3.2)."
+            },
+            {
+              "do": "Descendez jusqu'en bas de la page. Si vous avez plus de 25 images, d'autres arrivent d'elles-mêmes, et un bouton « Charger plus » peut apparaître.",
+              "why": "La page charge les images par paquets de 25 pour rester rapide. La suite arrive toute seule quand vous approchez du bas, et le bouton « Charger plus » sert de solution de secours."
+            }
+          ],
+          "tip": "Les images se rangent en colonnes de hauteurs différentes, sur 3 colonnes en grand écran et 2 sur petit écran. Le petit rond n'apparaît que si le Studio Vidéo est ouvert à votre compte et que l'image est terminée.",
+          "say": "Quand vous cherchez un visuel, parcourez la grille d'images et vérifiez le total pour être sûr de ne rien manquer.",
+          "more": [
+            "Une image encore en cours de création montre un indicateur de progression. Une image en échec montre une icône d'image barrée. Notez ce que vous en comprenez.",
+            "Comparez le total affiché au nombre d'images réellement visibles après avoir tout fait défiler.",
+            "Une création de plusieurs images porte une pastille « N images ». Cliquez dessus."
+          ],
+          "expect": "Les images apparaissent, le total correspond à la liste, rien ne saute ni ne se double pendant le chargement.",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Les listes de conversations, documents, musiques et voix",
+          "why": "Pour une conversation, un document ou une voix, une vignette ne dirait rien. On reconnaît l'élément à son titre et à sa date, d'où des lignes plutôt qu'une grille. La liste des musiques ajoute un lecteur, parce qu'une musique se juge à l'écoute, et elle affiche le coût en crédits de la génération, ce qui aide à décider s'il vaut mieux réutiliser ce morceau que d'en regénérer un. Une ligne de conversation, elle, mène à l'échange complet dans le Chat, que vous pouvez reprendre.",
+          "what": "Que les listes de texte et d'audio se lisent d'un coup d'œil et que l'on sache ce que contient chaque ligne.",
+          "how": [
+            {
+              "do": "Ouvrez « Conversations » : chaque ligne porte un titre et une date. Une conversation avec un Agent porte en plus la pastille « Agent ».",
+              "why": "Un Agent est l'assistant IA qui peut réaliser un travail pour vous (par exemple préparer un montage). La pastille permet de le distinguer d'un simple échange de questions et réponses."
+            },
+            {
+              "do": "Ouvrez « Documents » : chaque ligne porte un titre et une date.",
+              "why": "Un document est un texte rédigé ou retravaillé avec l'IA. Quand il est parti d'un modèle, l'icône de gauche reprend celle de ce modèle."
+            },
+            {
+              "do": "Ouvrez « Musiques » : repérez la vignette, la date, le nom du modèle, le nombre de crédits et le lecteur avec sa forme d'onde. Cliquez sur le bouton lecture.",
+              "why": "Le nom du modèle indique quel moteur d'IA a produit la musique, et les crédits indiquent ce que la génération a consommé. Le lecteur permet d'écouter sans quitter la liste."
+            },
+            {
+              "do": "Ouvrez « Voix off » : repérez le titre et la date de chaque ligne.",
+              "why": "Une voix off est un texte lu par une voix de synthèse. Cette liste n'a pas de lecteur, on l'écoute en ouvrant la ligne dans l'outil Voix off."
+            }
+          ],
+          "tip": "Une ligne sans titre s'appelle « Ressource sans titre », et « Musique sans titre » pour une musique. Notez combien vous en voyez. Dans « Conversations », la date affichée est celle de la création, alors que la liste est rangée par dernière activité.",
+          "say": "Quand vous cherchez un texte ou un son, lisez le titre et la date de la ligne, et écoutez les musiques directement dans la liste.",
+          "more": [
+            "Lancez deux musiques à la suite : la première s'arrête-t-elle quand la seconde démarre ?",
+            "Si un fichier audio est introuvable, la ligne dit « Fichier audio indisponible ». L'avez-vous croisé ?",
+            "Sur « Voix off », la colonne et le message de liste vide parlent de « discours », et le total parle de « transcriptions ». Les mots sont-ils justes pour une voix off ? Notez ceux qui vous surprennent."
+          ],
+          "expect": "Chaque liste affiche ses éléments avec titre et date, la musique se lance et se met en pause.",
+          "shot": null
+        },
+        {
+          "id": "1.4",
+          "title": "Quand il n'y a encore rien",
+          "why": "Un nouveau collègue, ou quelqu'un qui n'a encore jamais utilisé un outil, tombe sur des listes vides. Il faut qu'il comprenne que c'est normal et que ce n'est pas une panne. Le même titre s'affiche aussi quand une recherche ne trouve rien (étape 2.1). Dans ce cas une phrase de plus propose de réinitialiser les filtres.",
+          "what": "Que l'écran vide se comprenne et ne ressemble pas à une panne.",
+          "how": [
+            {
+              "do": "Ouvrez une carte dont vous n'avez encore rien créé, par exemple « Voix isolées » ou « Classifications ».",
+              "why": "C'est le moyen le plus simple de voir un écran vide sans rien supprimer. Les voix isolées sont des voix nettoyées du bruit de fond, et les classifications sont des rapports produits par l'outil Classificateur."
+            },
+            {
+              "do": "Lisez le titre « Ensemble de résultats vide » et la phrase dessous, du type « Il n'y a pas encore de voix. ».",
+              "why": "Le titre est le même dans toutes les listes, et la phrase dit de quel type de création il s'agit. C'est elle qui vous confirme que la liste est vide parce que vous n'avez rien créé."
+            },
+            {
+              "do": "Cherchez sur l'écran comment créer le premier élément.",
+              "why": "Cela révèle si le produit vous guide vers l'étape suivante. D'après le code, l'écran vide n'a pas de bouton de création, il faut donc penser à aller dans l'outil concerné."
+            }
+          ],
+          "tip": "Ce titre est le même dans toutes les listes. Dites s'il vous paraît clair ou trop technique.",
+          "say": "Quand une liste est vide, c'est que rien n'a été créé de ce type, et on le crée depuis l'outil correspondant.",
+          "more": [
+            "L'écran vide propose-t-il un bouton pour créer quelque chose ? Sinon, que faites-vous ensuite ?",
+            "Faites la même chose avec un compte neuf, si un collègue en a un : le message est-il identique ?",
+            "Après avoir supprimé le dernier élément d'une liste (étape 3.5), l'écran vide revient-il ?"
+          ],
+          "expect": "Un message vide lisible, sans erreur ni écran blanc, et une liste qui ne reste pas grise indéfiniment.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Retrouver un élément",
+      "lead": "Rechercher, trier, aller au bout d'une longue liste, isoler les montages.",
+      "why": "Au bout de quelques mois, une agence compte des centaines de créations. Retrouver vite la bonne est la raison d'être de la Bibliothèque. Cette rubrique vous donne les quatre outils pour y arriver : la recherche quand vous vous souvenez d'un mot, le tri quand vous vous souvenez d'une période ou d'un ordre, le chargement par paquets quand la liste est longue, et l'onglet Montages quand vous cherchez un film assemblé.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Rechercher",
+          "why": "Vous vous souvenez d'un mot du titre, par exemple « lancement », mais pas de la date. La recherche réduit la liste aux éléments qui contiennent ce mot. D'après le code, elle regarde le titre. Dans « Documents », elle regarde aussi le texte du document. Pour une image, une vidéo ou un son, elle regarde aussi la demande écrite à l'IA (le prompt). Les pages Images, Vidéos et Musiques n'ont pas de champ de recherche, alors on utilise celui de l'onglet « Créations » d'un Studio (étape 4.5) pour retrouver un visuel par ce qu'on avait demandé.",
+          "what": "Que la recherche retrouve un élément par un mot dont on se souvient, et que l'absence de résultat soit bien expliquée.",
+          "how": [
+            {
+              "do": "Sur un ordinateur, ouvrez « Conversations ».",
+              "why": "La barre de recherche n'apparaît que sur un écran de la largeur d'une tablette ou plus. Sur téléphone, elle est masquée (étape 6.2)."
+            },
+            {
+              "do": "Cliquez sur la loupe en haut à gauche de la barre : le champ « Rechercher... » s'ouvre.",
+              "why": "Le champ reste replié pour laisser de la place aux autres commandes de la barre, et s'ouvre dès que vous cliquez dessus."
+            },
+            {
+              "do": "Tapez un mot présent dans le titre d'une de vos conversations. La liste se réduit après un court instant.",
+              "why": "La recherche attend une fraction de seconde après votre dernière frappe avant de lancer la requête. Elle ne recharge pas la page à chaque lettre."
+            },
+            {
+              "do": "Tapez un mot qui n'existe nulle part. Lisez « Aucune conversation ne correspond à votre recherche. » puis cliquez sur « Réinitialiser les filtres ».",
+              "why": "Ce message vous confirme que la recherche a bien tourné et n'a rien trouvé, au lieu de vous laisser devant une page vide. Le bouton vous ramène à la liste complète en un clic."
+            },
+            {
+              "do": "Quand un mot est saisi, repérez la petite croix à droite de la barre (info-bulle « Réinitialiser ») et cliquez dessus.",
+              "why": "C'est l'autre moyen de vider la recherche et de retrouver toute la liste, même quand la recherche avait donné des résultats."
+            }
+          ],
+          "tip": "Le mot cherché s'inscrit dans l'adresse de la page. Rechargez : la recherche doit revenir.",
+          "say": "Quand vous vous souvenez d'un mot du titre, tapez-le dans la loupe, et réinitialisez les filtres pour revenir à la liste complète.",
+          "more": [
+            "Cherchez avec une majuscule, sans accent, avec une faute.",
+            "Cherchez un mot qui se trouve dans un échange mais pas dans le titre. D'après le code, le contenu des messages n'est pas lu par la recherche : la conversation ressort-elle ? Notez ce que vous voyez.",
+            "Dans « Documents », cherchez une phrase qui est dans le texte d'un document et pas dans son titre.",
+            "Il n'y a pas de champ de recherche sur « Images », « Vidéos » ni « Musiques ». Est-ce un manque pour vous ?"
+          ],
+          "expect": "La liste se réduit aux éléments qui contiennent le mot. Quand rien ne correspond, le message propose de réinitialiser les filtres, et la liste complète revient.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Trier",
+          "why": "Parfois on ne se rappelle aucun mot, seulement que l'élément était récent, ou on veut parcourir toute la liste dans l'ordre alphabétique. Le tri sert à cela. Il met la liste dans l'ordre de la date ou du titre, dans un sens ou dans l'autre. Il est utile quand vous préparez un bilan et que vous voulez revoir les créations les plus anciennes comme les plus récentes.",
+          "what": "Que le tri par date et par titre ordonne vraiment la liste, dans les deux sens.",
+          "how": [
+            {
+              "do": "Dans « Conversations », cliquez sur « Trier par : » à droite de la barre.",
+              "why": "Cela ouvre la liste des critères de tri disponibles. Sur « Conversations », ce sont « Date » et « Titre »."
+            },
+            {
+              "do": "Choisissez « Date », puis rouvrez le menu et choisissez « Date » une seconde fois : l'ordre s'inverse et une flèche change de sens.",
+              "why": "Chaque clic sur le même critère bascule entre croissant et décroissant, et la flèche à côté du libellé indique le sens du moment. Il n'y a pas d'interrupteur séparé pour le sens."
+            },
+            {
+              "do": "Choisissez « Titre » : les titres se rangent-ils de A à Z, puis de Z à A au second clic ? Notez ce que vous voyez.",
+              "why": "Le tri par titre sert à parcourir la liste dans l'ordre alphabétique. D'après le code, le sens peut dépendre du clic précédent sur « Date », donc notez le sens obtenu au premier clic."
+            },
+            {
+              "do": "Cherchez comment revenir à l'ordre « Par défaut ».",
+              "why": "Le menu ne propose pas « Par défaut » comme choix à cliquer (il est masqué dans la liste). C'est un point à constater et à noter si vous ne trouvez pas de moyen."
+            }
+          ],
+          "tip": "Épinglez une conversation avant ce test (étape 3.6) et regardez où elle se place quand vous triez. D'après le code, la liste des conversations est toujours remise en ordre « épinglées d'abord, puis activité la plus récente » une fois chargée. Si le tri par titre ne change rien à l'écran sur « Conversations », c'est une anomalie à noter.",
+          "say": "Quand vous voulez parcourir toute une liste dans un ordre précis, triez par date ou par titre, et cliquez deux fois pour inverser.",
+          "more": [
+            "Refaites le test dans « Documents », avec « Date » puis « Titre ».",
+            "Triez, puis cherchez un mot : le tri est-il conservé ?",
+            "Rechargez la page : l'ordre choisi est-il gardé ?"
+          ],
+          "expect": "L'ordre de la liste suit le critère et le sens choisis. Si ce n'est pas le cas, notez la liste concernée et faites une capture.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Beaucoup d'éléments",
+          "why": "Quand une liste compte des centaines d'éléments, tout afficher d'un coup ralentirait la page. Elle n'en charge donc que 25 à la fois et ajoute la suite quand vous descendez. Ce test vérifie deux choses, qu'on atteint bien tous les éléments et que le total affiché est juste. Un total faux ferait croire qu'une création a disparu.",
+          "what": "Que la liste reste complète et fluide quand il y en a plus de 25.",
+          "how": [
+            {
+              "do": "Choisissez la liste où vous avez le plus d'éléments. Si besoin, créez une dizaine de conversations d'un mot dans le Chat.",
+              "why": "Il faut plus de 25 éléments pour déclencher le chargement par paquets. Les conversations d'un mot sont le moyen le moins cher d'en fabriquer beaucoup."
+            },
+            {
+              "do": "Faites défiler la page jusqu'en bas : la liste se prolonge par paquets de 25.",
+              "why": "La suite se charge toute seule quand vous approchez du bas de la page. Vous n'avez rien à cliquer dans le cas normal."
+            },
+            {
+              "do": "Quand il apparaît, cliquez sur « Charger plus ».",
+              "why": "Ce bouton est la solution de secours quand le défilement ne suffit pas à déclencher le chargement, par exemple si le premier paquet tient sans dépasser de l'écran."
+            },
+            {
+              "do": "Comparez le total affiché au nombre de lignes que vous avez pu atteindre.",
+              "why": "Le total vient d'un calcul séparé de la liste. S'il diffère du nombre de lignes atteintes, c'est qu'il y a un défaut à noter."
+            }
+          ],
+          "tip": "Notez le temps d'attente ressenti à chaque nouveau paquet.",
+          "say": "Quand une liste est longue, descendez jusqu'en bas pour faire apparaître la suite, et fiez-vous au total pour savoir combien il y en a.",
+          "more": [
+            "Si une liste compte exactement 25 ou 50 éléments, descendez jusqu'en bas : elle doit rester affichée.",
+            "Supprimez trois éléments au milieu de la liste : le total et l'ordre restent-ils justes ?",
+            "Donnez à un élément un titre de 200 caractères sans espace : la ligne déborde-t-elle ?"
+          ],
+          "expect": "Tous les éléments finissent par apparaître, sans doublon ni saut, et le total correspond.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Vidéos : Toutes et Montages",
+          "why": "Vous cherchez un film assemblé pour un client et non une des vidéos générées une par une. Un montage assemble plusieurs images ou vidéos, dans l'ordre choisi, en un seul film, dans l'éditeur de montage. Rendre le montage, c'est produire le film final. L'onglet « Montages » ne garde que ces films assemblés. Au-dessus d'eux, la zone « Brouillons » liste les montages commencés qu'il reste à terminer, pour ne pas les perdre de vue.",
+          "what": "Que l'on sépare facilement les vidéos générées des films issus d'un montage.",
+          "how": [
+            {
+              "do": "Ouvrez « Vidéos ».",
+              "why": "Cette page regroupe les vidéos créées, modifiées ou améliorées avec le Studio Vidéo, ainsi que les films rendus depuis un montage."
+            },
+            {
+              "do": "Sous le titre, repérez les deux onglets « Toutes » et « Montages ».",
+              "why": "Ces onglets filtrent la même liste de vidéos. Ils ne mènent pas vers une autre page."
+            },
+            {
+              "do": "Cliquez sur « Montages » : seuls les films rendus depuis un montage restent, et le total sous le titre disparaît.",
+              "why": "Vous isolez ainsi les films assemblés. Le total sous le titre n'est pas affiché sur cet onglet."
+            },
+            {
+              "do": "Si vous avez des montages inachevés, une zone « Brouillons » s'affiche au-dessus des films.",
+              "why": "Un brouillon est un montage jamais rendu, ou un montage rendu dont les dernières modifications n'ont pas été rendues. Cette zone vous permet de les reprendre (étape 4.4)."
+            },
+            {
+              "do": "Revenez sur « Toutes ».",
+              "why": "Cela vérifie que le filtre se retire et que la liste complète revient."
+            }
+          ],
+          "tip": "Sans montage rendu, l'onglet « Montages » est vide. Lisez le message et notez-le. Vous créerez un montage à l'étape 4.3.",
+          "say": "Quand vous cherchez un film assemblé, passez sur l'onglet Montages, et regardez la zone Brouillons pour les montages à terminer.",
+          "more": [
+            "Rechargez la page quand l'onglet « Montages » est ouvert : y reste-t-on ?",
+            "Cliquez deux fois de suite sur le même onglet.",
+            "Le menu d'un film de montage propose-t-il « Reprendre le montage » ?"
+          ],
+          "expect": "L'onglet « Montages » ne montre que les films de montage, « Toutes » les montre tous, sans erreur.",
+          "shot": "2.4"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Agir sur un élément",
+      "lead": "Ouvrir, télécharger, renommer, supprimer, épingler.",
+      "why": "Une fois l'élément trouvé, il faut en faire quelque chose. On l'ouvre pour le retravailler, on le télécharge pour l'envoyer au client, on le renomme pour le retrouver plus tard, on le supprime pour garder une Bibliothèque propre. Cette rubrique vous montre les gestes de base, et en particulier le menu des trois points qui regroupe presque toutes les actions.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Ouvrir un élément",
+          "why": "Vous voulez retravailler une image, relire une conversation ou continuer un document. Un clic sur la ligne ou la vignette ouvre l'élément dans l'outil qui l'a créé. Il n'existe pas de grande fenêtre d'aperçu dans la Bibliothèque, car l'outil d'origine sert déjà d'aperçu. L'avantage est de repartir de l'élément original. L'inconvénient est qu'il n'y a pas de coup d'œil rapide, sauf pour les vidéos, qui se lisent en silence quand on les survole.",
+          "what": "Que chaque clic mène à l'élément attendu, dans le bon outil.",
+          "how": [
+            {
+              "do": "Dans « Images », cliquez sur une image : elle s'ouvre dans le Studio Image.",
+              "why": "Un Studio est l'écran où l'on crée un type de contenu (Image, Vidéo, Musique, Voix off). On y retrouve l'image pour la retravailler ou la décliner."
+            },
+            {
+              "do": "Revenez en arrière avec la flèche du navigateur.",
+              "why": "La liste est une page à part entière. Le retour arrière doit vous ramener là où vous étiez, sans tout recommencer."
+            },
+            {
+              "do": "Dans « Vidéos », passez la souris sur une vidéo sans cliquer : elle se lit sans le son. Cliquez pour l'ouvrir dans le Studio Vidéo.",
+              "why": "La lecture au survol sert d'aperçu rapide sans quitter la liste. Elle se joue sans le son."
+            },
+            {
+              "do": "Dans « Conversations », cliquez sur une ligne : la conversation s'ouvre dans le Chat. Dans « Documents », la ligne ouvre l'éditeur.",
+              "why": "Ainsi vous reprenez l'échange ou le texte exactement où vous l'aviez laissé, avec l'outil qui sait le modifier."
+            }
+          ],
+          "tip": "Il n'y a pas de grande fenêtre d'aperçu dans la Bibliothèque : l'aperçu se fait dans l'outil de l'élément. Dites si cela vous convient.",
+          "say": "Quand vous cliquez sur un élément, il s'ouvre dans l'outil qui l'a créé, prêt à être retravaillé.",
+          "more": [
+            "Cliquez sur un élément encore en cours de création : que se passe-t-il ?",
+            "Faites un clic droit, ou Ctrl + clic, sur une ligne : la page s'ouvre-t-elle dans un nouvel onglet ?",
+            "Combien de temps passe entre votre clic et l'élément affiché ?"
+          ],
+          "expect": "Chaque élément s'ouvre dans l'outil qui l'a créé, avec son contenu, et le retour arrière ramène à la liste.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Le menu Actions d'une image",
+          "why": "Le menu des trois points est la porte d'entrée de presque toutes les actions sur un élément : le rouvrir, le renommer, le télécharger, le réutiliser, le ranger, le partager, le supprimer. Il s'adapte à l'élément et à vos droits. Par exemple, on n'y propose pas « Supprimer » à quelqu'un qui n'a pas le droit de supprimer. Une entrée qui manque s'explique donc souvent par un droit ou par le type d'élément.",
+          "what": "Que le menu propose les bons gestes, lisibles, et qu'il se manie à la souris comme au clavier.",
+          "how": [
+            {
+              "do": "Dans « Images », cliquez sur les trois points en haut à droite d'une image.",
+              "why": "Les trois points restent visibles même sans survol, il n'y a donc pas à les chercher."
+            },
+            {
+              "do": "Lisez les entrées de travail : « Ouvrir dans le studio », « Animer en vidéo », « Monter en vidéo ». Selon l'élément, un bloc « Dans N montages » peut s'ajouter. Il liste, trois au plus, les montages où cette création est déjà utilisée.",
+              "why": "« Ouvrir dans le studio » rouvre l'image dans le Studio Image. « Animer en vidéo » ouvre le Studio Vidéo avec cette image comme point de départ. « Monter en vidéo » crée un montage qui contient cette image. « Animer en vidéo » et « Monter en vidéo » n'existent que si le Studio Vidéo est ouvert à votre compte. Sur un film issu d'un montage, « Reprendre le montage » rouvre ce montage."
+            },
+            {
+              "do": "Lisez les entrées de gestion : « Renommer », « Télécharger », « Copier l'image ».",
+              "why": "Elles servent à donner un titre clair, à récupérer le fichier et à coller l'image dans un mail ou une présentation (étapes 3.3 et 3.4)."
+            },
+            {
+              "do": "Lisez les entrées d'organisation : « Lier à un dossier », « Partager », « Marquer comme non lu », « Ouvrir dans un nouvel onglet ».",
+              "why": "Un dossier de travail regroupe, pour un client ou un projet, les éléments liés, les notes et les productions de l'IA. Lier une création à un dossier permet de l'ouvrir vite depuis ce dossier, et donne du contexte à l'IA. « Partager » ouvre le partage avec vos collègues (phase 5). « Marquer comme non lu » remet l'élément en non lu, comme un pense-bête, ce qui se voit dans la liste « Récents » de l'outil. Son usage réel en agence est à préciser avec l'équipe produit. « Ouvrir dans un nouvel onglet » évite de quitter la liste."
+            },
+            {
+              "do": "Lisez la dernière entrée, « Supprimer », sans cliquer.",
+              "why": "Elle est écrite en rouge pour qu'on ne la confonde pas avec les autres. Vous la testerez à l'étape 3.5."
+            },
+            {
+              "do": "Parcourez le menu avec les flèches haut et bas du clavier, puis fermez-le avec Échap.",
+              "why": "Le menu doit se manier sans souris, pour les personnes qui préfèrent le clavier ou qui ont besoin d'une aide à la navigation. Échap le ferme et vous ramène sur les trois points."
+            },
+            {
+              "do": "Ouvrez le menu d'une vidéo, puis d'une musique, et comparez les entrées.",
+              "why": "Chaque type a ses propres entrées. Une vidéo ou une musique peut proposer « Télécharger l'image de couverture », et seule une image propose « Animer en vidéo » et « Copier l'image »."
+            }
+          ],
+          "tip": "Le menu change selon l'élément et selon vos droits. Une entrée manquante peut venir de là. Notez-la quand même. Le menu se ferme tout seul si vous faites défiler la page ou si vous cliquez à côté.",
+          "say": "Quand vous voulez agir sur un élément, cliquez sur ses trois points, et lisez le menu : il ne propose que ce qui est possible.",
+          "more": [
+            "Faites défiler la page avec le menu ouvert : se ferme-t-il ?",
+            "Ouvrez le menu sur une image tout en bas ou tout à droite de la page : est-il coupé ?",
+            "Choisissez « Lier à un dossier » : la fenêtre propose-t-elle vos dossiers, avec une recherche « Rechercher un dossier » ? Liez l'image, puis retrouvez-la dans le dossier. Si aucun dossier n'existe, la fenêtre dit « Crée un dossier avant de lier cet objet. »"
+          ],
+          "expect": "Un menu complet qui s'ouvre près de l'image, se ferme avec Échap ou un clic à côté, et dont les entrées dépendent du type d'élément.",
+          "shot": "3.2"
+        },
+        {
+          "id": "3.3",
+          "title": "Télécharger et copier",
+          "why": "Vous devez envoyer le visuel au client ou le glisser dans une présentation. « Télécharger » donne le fichier, nommé d'après le titre de l'image. « Copier l'image » la place dans le presse-papiers (la mémoire temporaire de l'ordinateur), prête à être collée dans un mail ou un document. L'image copiée est toujours au format PNG, même si le fichier d'origine est d'un autre format. Le téléchargement est préférable quand vous voulez garder le fichier d'origine.",
+          "what": "Que le fichier téléchargé soit le bon et que la copie dans le presse-papiers marche.",
+          "how": [
+            {
+              "do": "Menu d'une image terminée › « Télécharger » : le fichier s'enregistre ou s'ouvre dans un nouvel onglet.",
+              "why": "Selon votre navigateur, le fichier est enregistré directement ou ouvert dans un onglet d'où vous pouvez l'enregistrer. Une image encore en création n'a pas de fichier à télécharger."
+            },
+            {
+              "do": "Ouvrez le fichier : est-ce bien l'image attendue ? Regardez son nom.",
+              "why": "Le nom du fichier reprend le titre de l'image, ce qui évite de recevoir des fichiers nommés avec des chiffres. Les caractères interdits dans un nom de fichier sont remplacés par un tiret."
+            },
+            {
+              "do": "Menu › « Copier l'image », puis collez dans un document ou un mail. La notification « Image copiée dans le presse-papiers ! » doit apparaître.",
+              "why": "Cela évite de passer par un fichier quand on veut juste coller l'image quelque part."
+            },
+            {
+              "do": "Sur une création de plusieurs images, ouvrez « Télécharger une image du lot » et choisissez la deuxième.",
+              "why": "Une génération peut produire plusieurs images à la fois (un lot). Le menu vous laisse choisir laquelle récupérer, au lieu de les prendre toutes."
+            },
+            {
+              "do": "Téléchargez aussi une musique ou une vidéo et ouvrez le fichier.",
+              "why": "Cela vérifie que le même geste marche pour les autres types de création, avec le bon format de fichier."
+            }
+          ],
+          "tip": "Si votre navigateur refuse la copie, la phrase « Impossible de copier cette image. Vous pouvez la télécharger. » s'affiche.",
+          "say": "Quand vous devez envoyer un visuel, téléchargez-le pour garder le fichier, ou copiez-le pour le coller directement.",
+          "more": [
+            "Donnez à une image un titre avec des caractères comme / ou ? puis téléchargez-la : le nom du fichier est-il correct ?",
+            "Téléchargez deux fois la même image.",
+            "Sur une image encore en création, « Télécharger » est-il proposé ? Devrait-il l'être ?"
+          ],
+          "expect": "Le fichier téléchargé est la bonne image, nommé d'après son titre. La copie colle bien l'image.",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Renommer",
+          "why": "Un titre vide ou généré automatiquement ne vous aide pas à retrouver un élément. Renommer une création avec un titre clair, par exemple « Campagne été, bannière 1 », rend la recherche et le téléchargement plus parlants, puisque le titre sert aussi de nom de fichier. Cette entrée n'existe que dans les listes d'images, de vidéos, de musiques, de voix off et de voix isolées. Pour une conversation, l'entrée « Modifier » ouvre la conversation dans le Chat.",
+          "what": "Que le renommage soit immédiat, limité à un titre raisonnable et sans perte en cas d'erreur.",
+          "how": [
+            {
+              "do": "Dans « Musiques » ou « Voix off », ouvrez le menu d'un élément › « Renommer ».",
+              "why": "Les musiques et les voix off affichent leur titre dans la liste, ce qui permet de voir l'effet du renommage tout de suite."
+            },
+            {
+              "do": "Dans la fenêtre « Renommer », champ « Titre », écrivez « Essai recette » et cliquez sur « Enregistrer ».",
+              "why": "Le titre est limité à 255 caractères. La fenêtre se ferme sans notification, c'est la liste qui vous montre le résultat."
+            },
+            {
+              "do": "Vérifiez que le nouveau titre apparaît tout de suite dans la liste.",
+              "why": "Le titre se met à jour sans recharger la page. S'il ne change pas, le renommage a échoué."
+            },
+            {
+              "do": "Faites la même chose sur une image, téléchargez-la : le nom du fichier reprend-il le nouveau titre ?",
+              "why": "Les images n'affichent pas leur titre dans la grille, le nom du fichier téléchargé est donc la façon de vérifier."
+            },
+            {
+              "do": "Rouvrez « Renommer » et videz le champ : « Enregistrer » est-il grisé ?",
+              "why": "Un titre vide est refusé, pour éviter de perdre le nom d'un élément par erreur."
+            }
+          ],
+          "tip": "Les images n'affichent pas leur titre dans la grille. Pour voir l'effet d'un renommage, partez d'une musique ou d'une voix off.",
+          "say": "Quand un élément n'a pas de titre parlant, renommez-le tout de suite, ce sera plus simple à retrouver et à envoyer.",
+          "more": [
+            "Collez un titre de plus de 255 caractères : que fait le champ ?",
+            "Renommez puis rechargez la page : le titre est-il gardé ?",
+            "Renommez un élément partagé par un collègue (phase 5) : est-ce permis ?"
+          ],
+          "expect": "Le titre change dans la liste dès l'enregistrement et reste après rechargement.",
+          "shot": null
+        },
+        {
+          "id": "3.5",
+          "title": "Supprimer",
+          "why": "Au fil des essais, la Bibliothèque se remplit de versions ratées. Supprimer permet de ne garder que ce qui compte, et d'éviter qu'un collègue reprenne la mauvaise version. Comme le geste est lourd, une fenêtre de confirmation s'ouvre d'abord. Elle annonce ce qui se passera, et le bouton « Annuler » vous laisse revenir en arrière. Selon la configuration de l'espace, une suppression peut aller dans une corbeille (étape 3.6) ou être définitive, et la fenêtre vous le dit pour les documents.",
+          "what": "Que la suppression demande confirmation, annonce ses conséquences et fasse ce qu'elle dit.",
+          "how": [
+            {
+              "do": "Choisissez une image jetable. Menu › « Supprimer ».",
+              "why": "Utiliser une image de test évite de perdre un vrai travail. L'entrée n'est proposée que si vous avez le droit de supprimer l'élément."
+            },
+            {
+              "do": "Lisez la fenêtre « Supprimer l'image » : l'avertissement sur la suppression définitive, puis la question « Voulez-vous vraiment supprimer l'image ? ». Cliquez sur « Annuler » : rien ne doit changer.",
+              "why": "L'avertissement passe avant la question pour que vous le lisiez avant de décider. « Annuler » vérifie que fermer la fenêtre n'a aucun effet."
+            },
+            {
+              "do": "Recommencez et cliquez sur « Supprimer ». La notification « L'image a été supprimée avec succès. » apparaît, l'image disparaît et le total baisse de 1.",
+              "why": "La notification confirme que la suppression a eu lieu. Le total qui baisse de 1 vérifie que le compteur suit la liste."
+            },
+            {
+              "do": "Rechargez la page : l'image est-elle toujours absente ?",
+              "why": "Cela confirme que la suppression a été enregistrée par le serveur et pas seulement masquée à l'écran."
+            }
+          ],
+          "tip": "Utilisez une image de test. Ne supprimez pas un vrai travail. La fenêtre annonce une suppression définitive : notez si vous retrouvez malgré tout l'image quelque part.",
+          "say": "Quand vous supprimez, lisez l'avertissement de la fenêtre avant de confirmer, car le geste peut être définitif.",
+          "more": [
+            "Supprimez toutes les images d'une liste : l'écran vide revient-il ?",
+            "Cliquez deux fois très vite sur « Supprimer » dans la fenêtre.",
+            "L'image supprimée reste-t-elle visible dans le Studio Image (onglet « Créations »), dans « Récents » ou dans une conversation où vous l'aviez jointe ?"
+          ],
+          "expect": "Confirmation demandée, suppression effective, total mis à jour, aucune trace de l'image ailleurs.",
+          "shot": "3.5"
+        },
+        {
+          "id": "3.6",
+          "title": "Conversations et documents : épingler, supprimer, corbeille",
+          "why": "Certaines conversations servent chaque jour, par exemple celle où vous avez posé le brief d'un client en cours. Épingler une conversation la garde tout en haut de la liste, quelle que soit sa date. Les documents, eux, ont une corbeille quand elle est activée. La corbeille est une zone où un élément supprimé reste récupérable pendant 30 jours. Elle évite qu'une erreur de clic coûte un document.",
+          "what": "Que les menus des listes de texte soient complets et que l'épingle et la corbeille fonctionnent.",
+          "how": [
+            {
+              "do": "Dans « Conversations », ouvrez les trois points d'une ligne : « Modifier », « Épingler », « Lier à un dossier », « Supprimer ».",
+              "why": "D'après le code, « Modifier » ouvre simplement la conversation dans le Chat, comme un clic sur la ligne. Elle n'a pas de renommage dans cette liste. Notez ce que vous constatez."
+            },
+            {
+              "do": "Cliquez sur « Épingler » : la ligne reçoit une épingle et un fond coloré, et monte en haut de la liste. Cliquez ensuite sur « Désépingler ».",
+              "why": "L'épingle et le fond coloré permettent de repérer la conversation d'un coup d'œil. « Désépingler » la remet à sa place normale."
+            },
+            {
+              "do": "Supprimez une conversation de test : lisez « Supprimer la conversation » et la question, confirmez. La notification « La conversation a été supprimée avec succès. » apparaît.",
+              "why": "Comme pour les images, la fenêtre prévient avant d'effacer. La fenêtre annonce que tout le contenu et les fichiers associés seront supprimés définitivement."
+            },
+            {
+              "do": "Dans « Documents », ouvrez le menu d'une ligne : « Ouvrir dans l'éditeur », « Lier à un dossier », « Supprimer ». Si un onglet « Corbeille » est visible à côté de « Documents », supprimez un document puis restaurez-le avec « Restaurer ».",
+              "why": "L'onglet « Corbeille » n'apparaît que quand la corbeille est activée dans votre version d'Avatawork. Dans ce cas, la fenêtre de suppression dit que le document part à la corbeille, restaurable 30 jours. « Restaurer » le remet dans la liste normale."
+            },
+            {
+              "do": "Dans la Corbeille, ouvrez le menu d'un document et lisez « Supprimer définitivement ».",
+              "why": "C'est le seul moyen d'effacer un document pour de bon avant les 30 jours. Une fenêtre de confirmation s'ouvre d'abord, car ce geste n'a pas de retour possible."
+            }
+          ],
+          "tip": "L'onglet « Corbeille » n'existe pas partout. Sans lui, la suppression est définitive et la fenêtre le dit. Notez ce que vous voyez. L'épinglage ne se trouve que sur les conversations, pas sur les documents.",
+          "say": "Quand une conversation vous sert tous les jours, épinglez-la. Quand vous supprimez un document, vérifiez s'il existe une corbeille.",
+          "more": [
+            "Dans la Corbeille, « Supprimer définitivement » demande-t-il une confirmation ?",
+            "Épinglez deux conversations puis triez par « Titre » : l'ordre est-il logique ?",
+            "Ouvrez une conversation dans un onglet et supprimez-la dans un autre. Que voit le premier ?"
+          ],
+          "expect": "L'épingle se voit tout de suite, la suppression demande confirmation, et la Corbeille restitue un document supprimé quand elle existe.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Réutiliser dans le Chat et les Studios",
+      "lead": "Ce que l'on a créé sert de point de départ : on le joint, on l'anime, on le monte.",
+      "why": "La Bibliothèque est un stock de matière première pour vos prochains projets. Un visuel validé sert à illustrer une question au Chat, à devenir le point de départ d'une vidéo, ou à entrer dans un montage. Réutiliser évite de relancer une génération qui coûte des crédits et du temps. Cette rubrique montre les quatre passerelles entre la Bibliothèque et le reste d'Avatawork.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Joindre depuis la Bibliothèque au Chat",
+          "why": "Vous voulez demander à l'IA de décrire, de comparer ou de critiquer des visuels que vous avez déjà produits. Plutôt que de les télécharger puis de les téléverser depuis votre ordinateur, vous les joignez directement depuis la Bibliothèque. Une pièce jointe est un élément ajouté à votre message pour que l'IA le lise. Le serveur relit lui-même l'image, aucun fichier ne repart de votre ordinateur.",
+          "what": "Que l'on retrouve et joigne une création à un message sans quitter le Chat.",
+          "how": [
+            {
+              "do": "Ouvrez le Chat et choisissez un modèle marqué « Vision IA activée ».",
+              "why": "Seul un modèle capable de lire les images peut décrire celles que vous joignez. Dans la liste des modèles, il porte une petite icône d'image dont l'info-bulle dit « Vision IA activée »."
+            },
+            {
+              "do": "Cliquez sur « + » puis « Joindre depuis la Bibliothèque ».",
+              "why": "Le « + » regroupe les façons d'ajouter du contenu à un message. Cette entrée puise dans ce que vous avez déjà créé, à la différence de « Ajouter des fichiers » qui prend des fichiers de votre ordinateur."
+            },
+            {
+              "do": "Dans la fenêtre « Votre Bibliothèque », lisez la phrase du haut, puis passez d'un onglet à l'autre : Images, Vidéos, Musiques, Voix.",
+              "why": "La phrase du haut rappelle où va chaque type. Les images vont au Chat et à l'Agent, les vidéos et les sons vont à l'Agent seulement. Elle précise aussi le nombre maximum de pièces que vous pouvez encore ajouter."
+            },
+            {
+              "do": "Revenez sur « Images », cochez deux images puis cliquez sur « Joindre ».",
+              "why": "Vous pouvez en cocher plusieurs d'un coup. La fenêtre ne liste que des éléments terminés, une image encore en création n'y figure pas. « Joindre » les ajoute à votre message sous forme de petites vignettes, que vous pouvez retirer."
+            },
+            {
+              "do": "Écrivez « Décris ces images en une phrase chacune. » et envoyez.",
+              "why": "La réponse de l'IA prouve qu'elle a bien reçu et lu vos images."
+            }
+          ],
+          "tip": "Les images vont au Chat et à l'Agent. Les vidéos et les sons ne vont qu'à l'Agent. Une liste vide affiche « Rien de ce type dans votre Bibliothèque pour le moment. ».",
+          "say": "Quand vous voulez faire commenter un visuel existant, joignez-le depuis la Bibliothèque plutôt que de le téléverser de nouveau.",
+          "more": [
+            "Le nombre maximum de pièces est indiqué en haut de la fenêtre. Essayez d'en cocher davantage.",
+            "Joignez une image que vous venez de supprimer dans un autre onglet.",
+            "Avec 25 images ou plus, cherchez le bouton « Charger plus » dans la fenêtre.",
+            "Combien de clics pour joindre votre dernière image créée ?"
+          ],
+          "expect": "Les images cochées apparaissent comme pièces jointes, l'IA les décrit correctement, et une image supprimée ne peut plus être jointe.",
+          "shot": "4.1"
+        },
+        {
+          "id": "4.2",
+          "title": "Animer une image, ouvrir dans un Studio",
+          "why": "Une image validée peut devenir le premier plan d'une vidéo, ou servir de référence pour en créer une nouvelle. Au lieu de la chercher dans vos fichiers, vous partez directement de la Bibliothèque. Ces passerelles permettent de rouvrir une création dans son Studio pour la prolonger, ou de la faire entrer dans un autre Studio comme point de départ.",
+          "what": "Que chaque création rouvre le bon Studio avec son contenu.",
+          "how": [
+            {
+              "do": "Dans « Images », menu d'une image › « Animer en vidéo » : le Studio Vidéo s'ouvre avec cette image.",
+              "why": "Le Studio Vidéo reçoit l'image comme image de départ de la vidéo à créer, sans que vous la téléversiez."
+            },
+            {
+              "do": "Revenez en arrière, puis menu › « Ouvrir dans le studio » : l'image s'ouvre dans le Studio Image.",
+              "why": "C'est le chemin pour reprendre une création là où elle a été faite et la décliner."
+            },
+            {
+              "do": "Dans « Musiques », menu › « Ouvrir dans le studio » : le Studio Musique s'ouvre sur cette musique.",
+              "why": "Chaque type de création a son propre Studio, et l'entrée renvoie toujours au bon."
+            },
+            {
+              "do": "Dans le Studio Image, cliquez sur « + » près du champ de saisie. Si un menu s'ouvre, choisissez l'entrée marquée « Bibliothèque » à droite, cochez une image puis cliquez sur « Utiliser cette image ».",
+              "why": "Une image existante peut servir de référence pour guider une nouvelle génération. Le menu indique, à droite de chaque entrée, si elle vient de la Bibliothèque ou de votre ordinateur."
+            }
+          ],
+          "tip": "« Animer en vidéo » n'existe que si le Studio Vidéo est ouvert à votre compte. Notez s'il manque.",
+          "say": "Quand vous voulez prolonger une création, ouvrez-la dans son Studio, ou utilisez-la comme référence depuis la Bibliothèque.",
+          "more": [
+            "Animez une image puis supprimez-la de la Bibliothèque : la vidéo en cours est-elle touchée ?",
+            "Ouvrez la fenêtre « Vos images générées » sans aucune image créée : lisez le message.",
+            "Dans un Studio, retrouvez une création faite il y a plusieurs jours : combien de temps cela prend-il ?"
+          ],
+          "expect": "Chaque entrée du menu ouvre le bon Studio avec la bonne création, et la création choisie via « Bibliothèque » devient la référence.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Monter en vidéo avec une sélection",
+          "why": "Vous avez trois visuels validés et vous voulez en faire une courte vidéo, par exemple un teaser pour un réseau social. Plutôt que de les importer un par un dans l'éditeur de montage, vous les cochez ici. L'ordre de vos clics devient l'ordre des plans, un plan étant un morceau d'image ou de vidéo dans le film. On peut choisir au plus 30 créations pour un même montage.",
+          "what": "Que l'on puisse choisir plusieurs créations dans l'ordre de ses clics et en faire un montage.",
+          "how": [
+            {
+              "do": "Dans « Images », passez la souris sur une image et cliquez sur le petit rond en haut à gauche (info-bulle « Choisir pour un montage »). Il se numérote 1.",
+              "why": "Le rond sert à choisir l'image, sans l'ouvrir. Son numéro indique sa place dans le futur film."
+            },
+            {
+              "do": "Choisissez deux autres images : elles reçoivent 2 et 3, dans l'ordre de vos clics.",
+              "why": "L'ordre compte, car il devient l'ordre des plans. Dès qu'une création est choisie, les ronds restent affichés sur toutes les vignettes et un clic sur une vignette la coche au lieu de l'ouvrir."
+            },
+            {
+              "do": "En bas de la page, lisez la barre « 3 créations choisies » avec le bouton « Monter en vidéo » et la croix « Vider la sélection ».",
+              "why": "La barre confirme combien de créations sont choisies. La croix efface toute la sélection pour repartir de zéro."
+            },
+            {
+              "do": "Cliquez sur « Monter en vidéo ». La notification « Préparation du montage… » apparaît, puis l'éditeur de montage s'ouvre avec vos 3 images dans l'ordre.",
+              "why": "Le montage est créé à partir de votre sélection, puis ouvert dans l'éditeur où vous poursuivez le montage puis rendez le film. Si vous quittez l'éditeur sans rendre, le montage reste en brouillon (étape 4.4)."
+            }
+          ],
+          "tip": "La sélection se garde tant que l'onglet reste ouvert. Vous pouvez choisir des images sur la page Images, puis des vidéos sur la page Vidéos. Le montage est limité à 30 créations, un message l'indique si vous en choisissez davantage.",
+          "say": "Quand vous voulez assembler plusieurs visuels, cochez-les dans l'ordre voulu puis cliquez sur Monter en vidéo.",
+          "more": [
+            "Quand la sélection est active, cliquez sur une image : elle se coche au lieu de s'ouvrir. Est-ce clair ?",
+            "Videz la sélection avec la croix, puis rechargez la page.",
+            "Le rond est-il proposé sur une image encore en création ou en échec ?",
+            "Pour un seul élément, utilisez « Monter en vidéo » dans son menu."
+          ],
+          "expect": "Les numéros suivent l'ordre des clics, la barre annonce le bon nombre, et l'éditeur de montage s'ouvre avec les créations choisies.",
+          "shot": "4.3"
+        },
+        {
+          "id": "4.4",
+          "title": "Retrouver un montage inachevé",
+          "why": "Un montage prend du temps, et on est souvent interrompu. La zone « Brouillons » garde la trace des montages non terminés pour que vous les repreniez sans repartir de zéro. Ce sont les montages jamais rendus, ou ceux dont les dernières modifications n'ont pas été rendues. Vous pouvez aussi les abandonner quand ils ne servent plus, pour ne pas laisser traîner de montages que plus personne ne finira.",
+          "what": "Que les montages non terminés restent retrouvables et que l'on puisse les abandonner sans risque.",
+          "how": [
+            {
+              "do": "Après l'étape 4.3, quittez l'éditeur de montage sans rendre le film.",
+              "why": "Cela crée volontairement un montage inachevé, qu'il s'agit ensuite de retrouver."
+            },
+            {
+              "do": "Ouvrez Bibliothèque › Vidéos › « Montages ».",
+              "why": "La zone « Brouillons » ne s'affiche que sur cet onglet, au-dessus des films."
+            },
+            {
+              "do": "Dans la zone « Brouillons », lisez la ligne de votre montage : son nom, « Jamais rendu », le nombre de plans (par exemple « 3 plans ») et « Enregistré le » suivi d'une date.",
+              "why": "Ces informations vous permettent de reconnaître le bon montage entre plusieurs : son état, sa taille et le moment de sa dernière sauvegarde."
+            },
+            {
+              "do": "Cliquez sur la ligne : le montage se rouvre. Revenez, puis cliquez sur la corbeille de la ligne.",
+              "why": "Cliquer sur la ligne reprend le travail où vous l'aviez laissé. La petite corbeille à droite sert à abandonner le brouillon."
+            },
+            {
+              "do": "Lisez la fenêtre « Supprimer ce montage », cliquez sur « Annuler », puis recommencez et confirmez. La notification « Montage supprimé. » apparaît.",
+              "why": "La fenêtre explique ce qui va disparaître avant que vous confirmiez, et ajoute que le geste est irréversible. « Annuler » vérifie que rien n'est perdu si vous changez d'avis."
+            }
+          ],
+          "tip": "Un montage déjà rendu, puis modifié sans nouveau rendu, affiche « Modifications non rendues » et propose « Abandonner les modifications ». Le film rendu reste tel quel.",
+          "say": "Quand vous avez laissé un montage en cours, retrouvez-le dans Brouillons, sur l'onglet Montages de la page Vidéos.",
+          "more": [
+            "Laissez deux montages inachevés : le plus récent est-il en premier ?",
+            "Certains brouillons préparés par un Agent n'ont pas de corbeille. En avez-vous croisé un ?",
+            "Une fois le brouillon supprimé, la zone « Brouillons » disparaît-elle quand elle est vide ?"
+          ],
+          "expect": "Le brouillon apparaît avec son état et sa date, se rouvre au clic, et disparaît après confirmation.",
+          "shot": null
+        },
+        {
+          "id": "4.5",
+          "title": "Du Studio à la Bibliothèque et retour",
+          "why": "Dans un Studio, l'onglet « Créations » montre vos productions sous forme de fil, avec d'abord le texte de la demande, puis le modèle, le format et la date. Il convient bien pour retrouver ce que vous aviez demandé. L'onglet « Bibliothèque » vous emmène vers la page de gestion avec la grille, le total, le menu des actions, la sélection pour un montage et le partage. Ce sont deux regards sur les mêmes créations, l'un pour travailler dans le Studio, l'autre pour les gérer.",
+          "what": "Que l'on passe d'un Studio à sa liste de créations sans se perdre.",
+          "how": [
+            {
+              "do": "Ouvrez le Studio Image. En haut, au centre, repérez la bande avec « Créations » et « Bibliothèque ».",
+              "why": "Cette bande est le sélecteur de vue du Studio. Elle est toujours visible, pour que vous puissiez passer d'une vue à l'autre sans repasser par le menu de gauche."
+            },
+            {
+              "do": "Cliquez sur « Bibliothèque » : vous arrivez sur la liste des images.",
+              "why": "« Bibliothèque » est un lien qui quitte le Studio pour la page de gestion des images."
+            },
+            {
+              "do": "Faites la même chose depuis le Studio Vidéo et le Studio Musique : vous arrivez sur les vidéos et les musiques.",
+              "why": "Chaque Studio renvoie vers la liste de son propre type de création."
+            },
+            {
+              "do": "Créez une image dans le Studio Image, puis ouvrez « Bibliothèque » : retrouvez-la et notez sa place dans la grille.",
+              "why": "Cela vérifie que ce que vous venez de produire arrive bien dans la Bibliothèque."
+            }
+          ],
+          "tip": "Dans un Studio, « Créations » montre vos créations en fil et possède son propre champ de recherche. « Bibliothèque » les montre dans la liste de gestion. Dites si la différence vous parle.",
+          "say": "Quand vous voulez retrouver ce que vous aviez demandé, cherchez dans Créations. Pour gérer vos créations, passez par Bibliothèque.",
+          "more": [
+            "Selon le Studio, des onglets « Modèles » et « Communauté » apparaissent aussi. Notez ce que vous voyez.",
+            "Dans le Chat, le lien « Bibliothèque » de la bande mène-t-il aux conversations ?",
+            "Une création encore en cours apparaît-elle dans la Bibliothèque ?"
+          ],
+          "expect": "Chaque Studio renvoie vers sa propre liste, et la nouvelle création y est présente.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Droits et partage entre collègues",
+      "lead": "À faire à deux, dans le même espace de travail. Le testeur A crée et partage, le testeur B regarde.",
+      "why": "Dans une agence, on travaille à plusieurs sur le même client. Le partage permet à un collègue de reprendre un visuel sans que vous lui envoyiez un fichier par mail, tout en gardant la main sur qui y a accès. Cette rubrique se fait à deux : un testeur partage, l'autre vérifie ce qu'il voit et ce qu'il peut faire.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Partager avec l'espace de travail",
+          "why": "Vous venez de produire un visuel et votre collègue doit le reprendre. Partager, c'est décider qui a accès à l'élément et à quel niveau. Il y a trois situations. « Vous seul » laisse l'élément privé. « Les personnes que vous invitez » donne accès à des collègues choisis un par un. « Tout l'espace de travail » ouvre l'élément à tous vos collègues. Le niveau d'accès précise ensuite ce qu'ils peuvent faire.",
+          "what": "Que les niveaux de partage soient compréhensibles et qu'un partage soit visible chez le collègue.",
+          "how": [
+            {
+              "do": "Testeur A : dans « Images », menu d'une image › « Partager ».",
+              "why": "Cela ouvre la fenêtre de partage. L'entrée n'est proposée que si vous avez le droit de gérer l'accès à cet élément."
+            },
+            {
+              "do": "Dans la fenêtre « Qui a accès », lisez les trois choix : « Vous seul », « Les personnes que vous invitez », « Tout l'espace de travail ».",
+              "why": "Chaque choix porte une phrase d'explication. Par exemple « Personne d'autre n'y a accès, même dans votre espace de travail. » pour « Vous seul »."
+            },
+            {
+              "do": "Passez la souris sur « Tout l'espace de travail » et cliquez sur « Sélectionner ». Le bouton devient « Sélectionné ».",
+              "why": "Le bouton n'apparaît qu'au survol. Le choix s'applique tout de suite, sans bouton d'enregistrement, et la notification « Accès mis à jour. » le confirme."
+            },
+            {
+              "do": "Choisissez le niveau d'accès proposé sous ce choix, puis fermez la fenêtre.",
+              "why": "Le niveau dit ce que vos collègues peuvent faire, par exemple lire seulement, ou modifier. Le changement s'applique lui aussi tout de suite."
+            },
+            {
+              "do": "Testeur B : ouvrez Bibliothèque › Images. L'image de A est-elle là ?",
+              "why": "C'est la preuve que le partage fonctionne du point de vue de celui qui le reçoit."
+            }
+          ],
+          "tip": "En bas de la fenêtre, la phrase « Votre accès : » dit ce que la personne qui regarde peut faire. B la lit aussi quand il ouvre la fenêtre.",
+          "say": "Quand un collègue doit reprendre un visuel, partagez-le avec l'espace de travail ou invitez-le, et choisissez le niveau d'accès.",
+          "more": [
+            "Choisissez « Les personnes que vous invitez » : sélectionnez B dans « Sélectionner un membre », cliquez sur « Ajouter ». Un troisième collègue voit-il l'image ? Une petite corbeille à droite du nom permet de retirer l'accès de B.",
+            "Quels niveaux d'accès sont proposés ? Voyez-vous « Lire », « Commenter », « Modifier » ?",
+            "Partagez une conversation (en haut de la conversation, « Partager ») : apparaît-elle dans « Conversations » chez B ?"
+          ],
+          "expect": "L'image apparaît chez B peu après, avec le niveau d'accès choisi par A.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Ce que le collègue peut faire",
+          "why": "On n'ose partager que si l'on est sûr qu'un collègue en lecture ne pourra pas supprimer le visuel validé. Ce test vérifie que les droits suivent le niveau choisi. D'après le code, lire donne le droit de voir, télécharger, copier et animer. Renommer demande le niveau de modification. Partager et supprimer demandent le niveau de gestion. Le menu ne propose pas les gestes interdits.",
+          "what": "Que les droits du collègue correspondent au niveau choisi, sans geste trompeur.",
+          "how": [
+            {
+              "do": "Testeur B : ouvrez le menu de l'image de A et notez les entrées proposées.",
+              "why": "Le menu s'adapte aux droits de B. La liste des entrées montre donc, sans rien tenter, ce qu'on lui autorise."
+            },
+            {
+              "do": "Essayez « Télécharger », « Copier l'image » et « Animer en vidéo ».",
+              "why": "Ces gestes ne modifient pas l'image de A. Ils sont permis à celui qui a seulement le droit de lire, et vous vérifiez qu'ils marchent."
+            },
+            {
+              "do": "Essayez « Renommer » et « Supprimer » s'ils sont proposés. Sinon, notez leur absence.",
+              "why": "Ce sont les gestes à risque, car ils changent ce que A retrouvera. Ils ne devraient apparaître qu'avec le niveau de droits correspondant."
+            },
+            {
+              "do": "Testeur A : vérifiez que l'image est toujours là, avec son titre.",
+              "why": "C'est la contre-épreuve. Rien de ce que B a pu faire ne doit avoir abîmé l'original de A."
+            }
+          ],
+          "tip": "Refaites le test pour chaque niveau d'accès que A peut choisir, et notez ce que B peut faire à chaque fois. D'après le code, le niveau « Gérer » n'existe que pour une personne invitée, pas pour tout l'espace de travail.",
+          "say": "Quand vous partagez, choisissez le niveau le plus bas qui suffit à votre collègue, car chaque niveau ouvre plus de gestes.",
+          "more": [
+            "B ouvre l'image dans le Studio Image : peut-il relancer une création à partir d'elle ?",
+            "A supprime l'image pendant que B regarde la liste. Que voit B s'il clique dessus ?",
+            "B joint l'image de A à un message du Chat avec « Joindre depuis la Bibliothèque »."
+          ],
+          "expect": "B ne peut faire que ce que son niveau autorise, et un geste refusé affiche un message clair ou n'est pas proposé.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Reprendre le partage",
+          "why": "Un partage doit pouvoir se retirer. Si un freelance quitte le projet ou si un visuel est finalement confidentiel, vous repassez en « Vous seul » et l'accès disparaît chez les autres. La fenêtre prévient avant, par exemple en annonçant « 1 personne invitée perdra son accès. ». Ce test vérifie que le retrait est immédiat et qu'il ne reste aucune porte ouverte, y compris l'ancienne adresse de l'image.",
+          "what": "Que repasser en privé retire immédiatement l'accès, sans reste visible.",
+          "how": [
+            {
+              "do": "Testeur B : copiez l'adresse de l'image de A, ouverte dans le Studio Image.",
+              "why": "Cette adresse sert à vérifier qu'elle ne marche plus quand le partage est retiré. Sans elle, le dernier point ne peut pas se tester."
+            },
+            {
+              "do": "Testeur A : rouvrez « Partager » et sélectionnez « Vous seul ». Si des personnes avaient été invitées, lisez l'avertissement « 1 personne invitée perdra son accès. »",
+              "why": "Repasser en privé retire aussi l'accès des personnes invitées. L'avertissement vous le dit avant le clic pour que personne ne perde l'accès par surprise."
+            },
+            {
+              "do": "Testeur B : rechargez Bibliothèque › Images. L'image a-t-elle disparu ?",
+              "why": "C'est la preuve que le retrait est effectif pour celui qui l'avait reçu."
+            },
+            {
+              "do": "Testeur B : collez l'adresse copiée. Que voyez-vous ?",
+              "why": "Un lien retiré ne doit pas continuer à ouvrir l'image. Notez le message affiché, qui doit être compréhensible."
+            }
+          ],
+          "tip": "B garde l'adresse avant que A reprenne le partage. Sans elle, le dernier point ne peut pas se tester.",
+          "say": "Quand un partage n'a plus lieu d'être, repassez l'élément en Vous seul : l'accès est retiré pour tous.",
+          "more": [
+            "Si l'interrupteur « Lien public » est présent, activez-le puis ouvrez le lien dans une fenêtre de navigation privée. Il permet à toute personne disposant du lien de consulter l'élément sans compte. Désactivez-le ensuite.",
+            "Si « Partager avec la communauté » est présent, ne l'activez que sur une image sans donnée personnelle, puis retirez-la. Elle devient visible de tout le monde dans le fil de la communauté.",
+            "Ne testez « Transférer la propriété » que sur une image de test. Le nouveau propriétaire pourra tout faire, y compris vous retirer l'accès."
+          ],
+          "expect": "Après le retour en « Vous seul », B ne voit plus l'image et son ancienne adresse est refusée avec un message compréhensible.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Cas limites, mobile et langue",
+      "lead": "Les conditions réelles : un onglet de trop, une coupure, un téléphone, une autre langue.",
+      "why": "Un outil se juge aussi dans les mauvais jours. Dans la vraie vie, vous aurez deux onglets ouverts, un collègue qui supprime pendant que vous regardez, une connexion qui saute, un téléphone entre deux rendez-vous, ou un collègue qui travaille dans une autre langue. Cette rubrique vérifie que la Bibliothèque reste compréhensible dans ces situations, et vous apprend ce qui est normal ou non.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Quand ça se passe mal",
+          "why": "On ne travaille jamais dans des conditions idéales. Vous laissez des onglets ouverts, un collègue supprime ce que vous regardiez, la connexion se coupe. Ce test vous apprend à reconnaître un comportement normal, par exemple un message clair, et un vrai défaut, par exemple une liste figée sans explication. Cela vous servira pour répondre aux collègues qui disent « ça ne marche pas ».",
+          "what": "Que la Bibliothèque reste compréhensible quand on la bouscule.",
+          "how": [
+            {
+              "do": "Ouvrez Bibliothèque › Images dans deux onglets. Supprimez une image dans le premier, puis cliquez sur cette même image dans le second.",
+              "why": "Le second onglet ne sait pas que l'image a disparu. Cela montre comment l'écran réagit quand un collègue supprime un élément que vous regardiez."
+            },
+            {
+              "do": "Dans un onglet, renommez une musique. Dans l'autre, rechargez la liste et vérifiez le titre.",
+              "why": "Cela vérifie que le renommage est bien enregistré par le serveur et pas seulement affiché dans l'onglet où vous l'avez fait."
+            },
+            {
+              "do": "Dans l'adresse d'une image ouverte dans le Studio, changez un caractère et validez.",
+              "why": "Cela simule un lien cassé ou mal copié, qui arrive souvent avec les adresses envoyées par message."
+            },
+            {
+              "do": "Coupez la connexion (F12, onglet Réseau, « Hors connexion »), ouvrez « Conversations » et regardez ce que la page affiche. Rétablissez la connexion et rechargez.",
+              "why": "Cela simule une coupure Wi-Fi. Le point à observer est de savoir si l'écran vous le dit ou s'il reste gris sans explication."
+            }
+          ],
+          "tip": "Prenez une capture à chaque fois que l'écran reste figé, vide ou gris sans explication.",
+          "say": "Quand quelque chose semble figé, vérifiez d'abord la connexion et rechargez la page, puis signalez ce que vous avez vu avec une capture.",
+          "more": [
+            "Tapez /app/library/inconnu dans la barre d'adresse : que voit-on ?",
+            "Cliquez très vite plusieurs fois sur « Charger plus ».",
+            "Déconnectez-vous dans un onglet, puis agissez dans l'autre (renommer, supprimer)."
+          ],
+          "expect": "Un message clair ou une page d'erreur compréhensible. Jamais une liste figée sans rien dire ni un élément qui réapparaît après suppression.",
+          "shot": null
+        },
+        {
+          "id": "6.2",
+          "title": "Sur téléphone",
+          "why": "On consulte souvent la Bibliothèque depuis un téléphone, entre deux rendez-vous, pour montrer un visuel à un client ou à un collègue. L'écran étroit change la mise en page : la grille d'images passe sur 2 colonnes et la barre de recherche et de tri disparaît. Ce test vérifie que tout se touche au doigt, sans zoom ni débordement.",
+          "what": "Que la Bibliothèque soit utilisable au pouce, sans zoom ni débordement.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur votre téléphone, connectez-vous, puis ouvrez le menu et « Bibliothèque ».",
+              "why": "Cela vérifie que l'on retrouve la Bibliothèque depuis le menu sans effort."
+            },
+            {
+              "do": "Parcourez « Images » en 2 colonnes et ouvrez le menu d'une image avec les trois points.",
+              "why": "Les trois points doivent être assez grands pour le doigt, et le menu doit rester entièrement visible sur un petit écran."
+            },
+            {
+              "do": "Ouvrez « Conversations » et cherchez la barre « Rechercher... » et le tri « Trier par ».",
+              "why": "D'après le code, cette barre est masquée sur les écrans plus étroits qu'une tablette. Vous constatez si vous en avez eu besoin et notez ce qu'il vous manque."
+            },
+            {
+              "do": "Essayez de choisir une image pour un montage (petit rond en haut à gauche) et d'ouvrir « Qui a accès » depuis « Partager ».",
+              "why": "Le rond n'apparaît normalement qu'au survol de la souris, et le bouton « Sélectionner » aussi. Cela vérifie que ces commandes restent atteignables sur un écran tactile."
+            },
+            {
+              "do": "Lisez une musique depuis « Musiques ».",
+              "why": "Cela vérifie que le lecteur audio fonctionne au doigt, avec le son du téléphone."
+            }
+          ],
+          "tip": "Sur un grand écran, la barre de recherche et de tri apparaît à partir d'une largeur de tablette. Dites si vous en avez eu besoin sur téléphone.",
+          "say": "Quand vous êtes sur téléphone, parcourez les grilles en deux colonnes. La recherche et le tri sont réservés aux écrans plus larges.",
+          "more": [
+            "Tournez le téléphone en paysage : rien ne se chevauche-t-il ?",
+            "Dans « Qui a accès », le bouton « Sélectionner » s'affiche au survol sur ordinateur. Est-il atteignable au doigt ?",
+            "Faites défiler une longue liste : la page reste-t-elle fluide ?"
+          ],
+          "expect": "Tout se touche du doigt, rien ne déborde, les menus restent entièrement visibles.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Changer de langue",
+          "why": "Tous les collègues de l'agence ne travaillent pas dans la même langue, et une interface qui mélange le français et l'anglais donne une impression de produit inachevé. Ce test vérifie que la Bibliothèque entière suit la langue choisie dans les réglages, sans mélange de textes.",
+          "what": "Que la Bibliothèque entière suive la langue choisie, sans mélange.",
+          "how": [
+            {
+              "do": "Ouvrez Réglages › Général, champ « Langue », et passez en anglais.",
+              "why": "C'est l'endroit où chaque personne choisit la langue de son interface."
+            },
+            {
+              "do": "Parcourez la Bibliothèque : page d'accueil, chaque liste, le menu des trois points, les fenêtres de suppression, de renommage et de partage. Cherchez les textes restés en français.",
+              "why": "Les textes oubliés se cachent plutôt dans les petites fenêtres et les notifications que sur les pages principales, d'où la consigne de tout parcourir."
+            },
+            {
+              "do": "Revenez en français et cherchez cette fois les textes restés en anglais.",
+              "why": "Le contrôle doit se faire dans les deux sens, car un texte peut être traduit dans une langue et pas dans l'autre."
+            },
+            {
+              "do": "En français, regardez aussi « Télécharger une image du lot » et la pastille « N images ».",
+              "why": "Ces deux textes sont assemblés par le programme à partir d'un nombre. Vérifiez qu'ils sont bien écrits dans la langue choisie."
+            }
+          ],
+          "tip": "Prenez une capture de chaque texte mélangé et collez-la dans votre retour.",
+          "say": "Quand vous voyez un mélange de langues, prenez une capture et notez l'écran, car c'est un défaut de traduction à corriger.",
+          "more": [
+            "Sur « Voix off », la page parle de « discours » et le total de « transcriptions ». Le mot est-il juste ?",
+            "Dans la fenêtre « Lier à un dossier », la phrase « Crée un dossier avant de lier cet objet. » est écrite avec « tu », alors que le reste de l'écran vouvoie. Vous semble-t-elle cohérente ?",
+            "Les dates s'affichent-elles dans la langue choisie ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects, vocabulaire homogène d'une liste à l'autre.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    { "id": "x1", "title": "Cassez-la en 5 minutes", "text": "Essayez de mettre la Bibliothèque en difficulté : titres énormes, clics répétés, retours arrière, deux onglets ouverts, suppressions enchaînées. Notez tout ce qui bloque, se fige ou affiche une erreur." },
+    { "id": "x2", "title": "Le lundi matin", "text": "Sans ce cahier, retrouvez une image créée il y a plusieurs jours, une conversation dont vous ne vous rappelez que le sujet, et un document. Chronométrez-vous et notez ce qui vous a ralenti." },
+    { "id": "x3", "title": "Le test du débutant", "text": "Montrez la Bibliothèque à quelqu'un qui ne l'a jamais vue, sans l'aider. Demandez-lui de retrouver une création et de la télécharger. Notez où il hésite." },
+    { "id": "x4", "title": "Comparez à ce que vous connaissez", "text": "Comparez avec Google Drive, Dropbox ou la galerie de votre téléphone. Qu'est-ce qui manque ici ? Qu'est-ce qui est mieux ?" },
+    { "id": "x5", "title": "Le grand rangement à deux", "text": "À deux, dans le même espace de travail, partagez, renommez, supprimez et réutilisez des éléments en même temps. Notez les conflits, les éléments qui disparaissent ou réapparaissent, et les surprises." }
+  ]
+}

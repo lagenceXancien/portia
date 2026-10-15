@@ -10,6 +10,7 @@ use Plugin\Domain\Context;
 use Plugin\Domain\PluginWrapper;
 use Plugin\Domain\Repositories\PluginRepositoryInterface;
 use Plugin\Infrastructure\Repositories\InMemory\PluginRepository;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\Twig\ThemeExtension;
@@ -27,6 +28,7 @@ class PluginModuleBootstrapper implements BootstrapperInterface
         private ThemeExtension $themeExtension,
         private PluginHealthStore $healthStore,
         private ThemePreviewResolver $themePreviewResolver,
+        private CacheItemPoolInterface $cache,
         #[Inject('config.dirs.extensions')]
         private string $extDir,
         #[Inject('option.theme')]
@@ -51,7 +53,7 @@ class PluginModuleBootstrapper implements BootstrapperInterface
 
     public function loadPlugins(): void
     {
-        $finder = new PluginFinder();
+        $finder = new PluginFinder($this->cache);
         $plugins = $finder->findPlugins($this->extDir);
 
         /** @var PluginLoader */

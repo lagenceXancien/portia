@@ -19,6 +19,9 @@ use Easy\Container\Attributes\Inject;
 use Override;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Billing\Domain\Services\BillingService;
 
 final class WebMonitor extends AbstractTool implements ToolInterface
 {
@@ -30,10 +33,11 @@ final class WebMonitor extends AbstractTool implements ToolInterface
         private WebResearchUrlGuard $urlGuard,
         private CostCalculator $calc,
         private WebMonitorRepositoryInterface $monitors,
-
         #[Inject('option.features.tools.web_monitor.is_enabled')]
         private ?bool $isEnabled = null,
-    ) {}
+        private ?BillingService $billing = null,
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -74,6 +78,18 @@ final class WebMonitor extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        // Provider first, cost afterwards was the rule here: a workspace at
+        // zero credit could drive twenty rounds of paid calls. Check first,
+        // and hand the model a result instead of failing the whole answer.
+        try {
+            $this->billing?->assertCanConsume($workspace, new Model('web_research'));
+        } catch (InsufficientCreditsException | UsageLimitException $error) {
+            throw new CallException(
+                'Not enough credit for web monitoring. Answer without it and tell the user.',
+                previous: $error
+            );
+        }
+
         $action = trim((string) ($params['action'] ?? 'check'));
         if ($action === 'create') {
             return $this->createMonitor($workspace, $user, $params ?? []);

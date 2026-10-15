@@ -56,6 +56,11 @@ interface DataUnitRepositoryInterface extends RepositoryInterface
      */
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
 
+    /** @param Id|list<Id> $ids */
+    public function filterById(Id|array $ids): static;
+
+    public function excludeOwnedBy(Id|UserEntity $user): static;
+
     /**
      * Filters entities accssible to user within workspace.
      *

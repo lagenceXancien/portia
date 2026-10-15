@@ -6,26 +6,16 @@ namespace Shared\Infrastructure\Uploads;
 
 use Psr\Http\Message\UploadedFileInterface;
 use ZipArchive;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 final class UploadPolicy
 {
-    public function __construct(
-        private ?SafeFileRemover $files = null,
-    ) {
-    }
-
-    private function files(): SafeFileRemover
-    {
-        return $this->files ??= new SafeFileRemover();
-    }
-
     public const CHAT_MAX_BYTES = 25 * 1024 * 1024;
     public const CHAT_MAX_FILES = 10;
     public const CHAT_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
     public const SOURCE_MAX_BYTES = 25 * 1024 * 1024;
     public const AUDIO_MAX_BYTES = 25 * 1024 * 1024;
+    /** About 1 h 30 of MP3 at 128 kb/s with room to spare; the server's upload limit is 200 MB. */
+    public const MEETING_MAX_BYTES = 190 * 1024 * 1024;
     public const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
     public const MAX_IMAGE_PIXELS = 25_000_000;
     public const MAX_AVATAR_DIMENSION = 1024;
@@ -64,6 +54,7 @@ final class UploadPolicy
             UploadKind::CHAT => self::CHAT_MAX_BYTES,
             UploadKind::SOURCE => self::SOURCE_MAX_BYTES,
             UploadKind::AUDIO => self::AUDIO_MAX_BYTES,
+            UploadKind::MEETING => self::MEETING_MAX_BYTES,
             UploadKind::AVATAR => self::AVATAR_MAX_BYTES,
         };
 
@@ -193,7 +184,7 @@ final class UploadPolicy
         $allowed = match ($kind) {
             UploadKind::CHAT => $documents + $image,
             UploadKind::SOURCE => $documents,
-            UploadKind::AUDIO => $audio,
+            UploadKind::AUDIO, UploadKind::MEETING => $audio,
             UploadKind::AVATAR => $image,
         };
 
@@ -246,7 +237,7 @@ final class UploadPolicy
             return false;
         }
 
-        $tmp = $this->files()->temporaryFile('avata-upload-');
+        $tmp = tempnam(sys_get_temp_dir(), 'avata-upload-');
         if ($tmp === false) {
             return false;
         }
@@ -285,7 +276,7 @@ final class UploadPolicy
                 $zip->close();
             }
         } finally {
-            $this->files()->removeFile($tmp, FileRemovalPurpose::TEMPORARY);
+            @unlink($tmp);
         }
     }
 }

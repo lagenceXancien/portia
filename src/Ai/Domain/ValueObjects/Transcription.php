@@ -32,7 +32,8 @@ class Transcription implements JsonSerializable
             fn (array $segment): array => $this->createSegment(
                 $segment['text'],
                 $segment['start'],
-                $segment['end']
+                $segment['end'],
+                $segment['speaker'] ?? null
             ),
             $segments
         );
@@ -59,12 +60,13 @@ class Transcription implements JsonSerializable
         ];
     }
 
-    private function createSegment(string $text, float $start, float $end): array
+    /** The speaker (A, B…) when the model tells them apart. */
+    private function createSegment(string $text, float $start, float $end, ?string $speaker = null): array
     {
         return [
             'text' => $text,
             'start' => $start,
             'end' => $end,
-        ];
+        ] + ($speaker !== null && $speaker !== '' ? ['speaker' => $speaker] : []);
     }
 }

@@ -19,51 +19,82 @@ class AssistantResource implements JsonSerializable
     public function __construct(
         private AssistantEntity $assistant,
         private array $extend = [],
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function jsonSerialize(): array
     {
-        $res = $this->assistant;
+        return [
+            'object' => 'assistant',
+            'id' => $this->assistant->getId(),
+            'name' => $this->assistant->getName(),
+            'expertise' => $this->assistant->getExpertise(),
+            'description' => $this->assistant->getDescription(),
+            'instructions' => $this->assistant->getInstructions(),
+            'avatar' => $this->assistant->getAvatar(),
+            'model' => $this->assistant->getModel(),
+            'category' => $this->category(),
+            'status' => $this->assistant->getStatus(),
+            'created_at' => new DateTimeResource(
+                $this->assistant->getCreatedAt()
+            ),
+            'updated_at' => new DateTimeResource(
+                $this->assistant->getUpdatedAt()
+            ),
+            'dataset' => $this->dataset(),
+            'user' => $this->user(),
+            'workspace' => $this->workspace(),
+            'visibility' => $this->assistant->getVisibility(),
+        ];
+    }
+
+    private function category(): ?CategoryResource
+    {
+        $category = $this->assistant->getCategory();
+        return $category ? new CategoryResource($category) : null;
+    }
+
+    /** @return list<FileUnitResource|LinkUnitResource> */
+    private function dataset(): array
+    {
+        if (!in_array('dataset', $this->extend, true)) {
+            return [];
+        }
 
         $dataset = [];
-
-        if (in_array('dataset', $this->extend)) {
-            foreach ($res->getDataset() as $unit) {
-                match (true) {
-                    $unit instanceof FileUnitEntity => $dataset[] = new FileUnitResource($unit),
-                    $unit instanceof LinkUnitEntity => $dataset[] = new LinkUnitResource($unit),
-                    default => $dataset = [],
-                };
+        foreach ($this->assistant->getDataset() as $unit) {
+            if ($unit instanceof FileUnitEntity) {
+                $dataset[] = new FileUnitResource($unit);
+            } elseif ($unit instanceof LinkUnitEntity) {
+                $dataset[] = new LinkUnitResource($unit);
             }
         }
 
-        $data = [
-            'object' => 'assistant',
-            'id' => $res->getId(),
-            'name' => $res->getName(),
-            'expertise' => $res->getExpertise(),
-            'description' => $res->getDescription(),
-            'instructions' => $res->getInstructions(),
-            'avatar' => $res->getAvatar(),
-            'model' => $res->getModel(),
-            'status' => $res->getStatus(),
-            'created_at' => new DateTimeResource($res->getCreatedAt()),
-            'updated_at' => new DateTimeResource($res->getUpdatedAt()),
-            'dataset' => $dataset,
-            'user' => $res->getUser() ? $res->getUser()->getId() : null,
-            'workspace' => $res->getWorkspace() ? $res->getWorkspace()->getId() : null,
-            'visibility' => $res->getVisibility(),
-        ];
+        return $dataset;
+    }
 
-        if (in_array('user', $this->extend) && $res->getUser()) {
-            $data['user'] = new UserResource($res->getUser());
+    private function user(): mixed
+    {
+        $user = $this->assistant->getUser();
+        if (!$user) {
+            return null;
         }
 
-        if (in_array('workspace', $this->extend) && $res->getWorkspace()) {
-            $data['workspace'] = new WorkspaceResource($res->getWorkspace());
+        return in_array('user', $this->extend, true)
+            ? new UserResource($user)
+            : $user->getId();
+    }
+
+    private function workspace(): mixed
+    {
+        $workspace = $this->assistant->getWorkspace();
+        if (!$workspace) {
+            return null;
         }
 
-        return $data;
+        return in_array('workspace', $this->extend, true)
+            ? new WorkspaceResource($workspace)
+            : $workspace->getId();
     }
 }

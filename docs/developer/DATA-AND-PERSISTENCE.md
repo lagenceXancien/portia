@@ -156,7 +156,7 @@ Pour une nouvelle installation SQLite vide, l'installateur peut créer le schém
 6. Vérifier index, contraintes, nullabilité et valeurs par défaut.
 7. Éviter une migration qui réécrit une table volumineuse sans stratégie de fenêtre/rollback.
 
-Ne jamais utiliser `orm:schema-tool:update --force` en production : l'historique de migrations est le contrat de déploiement. Douze tables sont gérées en SQL direct et ne sont pas connues du mapping Doctrine ; cet outil les supprimerait, journal d'audit compris. L'écart connu entre le mapping et le schéma est suivi par `tests/Integration/MySql/schema-drift-baseline.sql`.
+Ne jamais utiliser `doctrine:schema:update --force` en production : l'historique de migrations est le contrat de déploiement.
 
 ## 5. Options et données de configuration
 
@@ -187,7 +187,7 @@ Les secrets nécessaires avant l'accès à la base — JWT, trousseaux de chiffr
 | `var/log/` | Journaux applicatifs. |
 | `var/reports/` | Rapports locaux, couverture et SBOM générés. |
 
-Le stockage utilise Flysystem. Par défaut il est local ; avec `STORAGE_DRIVER=s3`, les trois espaces de fichiers (`public/uploads`, `var/private/uploads`, `var/private/embeddings`) deviennent trois préfixes d'un bucket privé, voir [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md). Des plugins peuvent fournir un CDN ou un moteur vectoriel. La base conserve les métadonnées et références ; le backend de stockage conserve les octets.
+Le stockage local utilise Flysystem. Des plugins peuvent fournir un CDN ou un moteur vectoriel. La base conserve les métadonnées et références ; le backend de stockage conserve les octets.
 
 Les répertoires privés sont créés avec des permissions restrictives, typiquement `0700`, et les fichiers `0600` lorsque le système le permet. Les migrations de fichiers évitent de suivre les liens symboliques.
 

@@ -103,10 +103,6 @@
                                                         "is_enabled": true,
                                                         "model": "command-r-plus"
                                                     },
-                                                    "coder": {
-                                                        "is_enabled": true,
-                                                        "model": "command-r-plus"
-                                                    },
                                                     "imagine": {
                                                         "is_enabled": true
                                                     },
@@ -145,10 +141,6 @@
                                             },
                                             "config": {
                                                 "writer": {
-                                                    "is_enabled": true,
-                                                    "model": "command-r-plus"
-                                                },
-                                                "coder": {
                                                     "is_enabled": true,
                                                     "model": "command-r-plus"
                                                 },
@@ -935,6 +927,9 @@
                                     "color": {
                                         "$ref": "#/components/schemas/Color"
                                     },
+                                    "model": {
+                                        "$ref": "#/components/schemas/Model"
+                                    },
                                     "category": {
                                         "type": "string",
                                         "format": "uuid"
@@ -962,6 +957,7 @@
                                     "description",
                                     "image",
                                     "color",
+                                    "model",
                                     "category",
                                     "type",
                                     "is_locked",
@@ -1289,10 +1285,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -1331,10 +1323,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "command-r-plus"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "command-r-plus"
                                                             },
@@ -1429,10 +1417,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -1471,10 +1455,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
@@ -1562,10 +1542,6 @@
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
-                                                                    "coder": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
                                                                     "imagine": {
                                                                         "is_enabled": true
                                                                     },
@@ -1604,10 +1580,6 @@
                                                             },
                                                             "config": {
                                                                 "writer": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
-                                                                "coder": {
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
@@ -1693,10 +1665,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "gpt-4-turbo-preview"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "gpt-4-turbo-preview"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -1735,10 +1703,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "gpt-4-turbo-preview"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "gpt-4-turbo-preview"
                                                             },
@@ -1833,10 +1797,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -1875,10 +1835,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
@@ -2032,10 +1988,6 @@
                                                             "is_enabled": true,
                                                             "model": "gpt-4-turbo-preview"
                                                         },
-                                                        "coder": {
-                                                            "is_enabled": true,
-                                                            "model": "gpt-4-turbo-preview"
-                                                        },
                                                         "imagine": {
                                                             "is_enabled": true
                                                         },
@@ -2074,10 +2026,6 @@
                                                 },
                                                 "config": {
                                                     "writer": {
-                                                        "is_enabled": true,
-                                                        "model": "gpt-4-turbo-preview"
-                                                    },
-                                                    "coder": {
                                                         "is_enabled": true,
                                                         "model": "gpt-4-turbo-preview"
                                                     },
@@ -2172,10 +2120,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "gpt-4-turbo-preview"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "gpt-4-turbo-preview"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -2214,10 +2158,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "gpt-4-turbo-preview"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "gpt-4-turbo-preview"
                                                             },
@@ -2485,10 +2425,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "gpt-4-turbo-preview"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "gpt-4-turbo-preview"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -2527,10 +2463,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "gpt-4-turbo-preview"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "gpt-4-turbo-preview"
                                                                     },
@@ -2641,10 +2573,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "gpt-4"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "gpt-4"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -2683,10 +2611,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "gpt-4"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "gpt-4"
                                                                     },
@@ -2884,10 +2808,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "gpt-4"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "gpt-4"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -2926,10 +2846,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "gpt-4"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "gpt-4"
                                                             },
@@ -4794,10 +4710,6 @@
                                                             "is_enabled": true,
                                                             "model": "gpt-4"
                                                         },
-                                                        "coder": {
-                                                            "is_enabled": true,
-                                                            "model": "gpt-4"
-                                                        },
                                                         "imagine": {
                                                             "is_enabled": true
                                                         },
@@ -4850,10 +4762,6 @@
                                                     "updated_at": 1719581995,
                                                     "config": {
                                                         "writer": {
-                                                            "is_enabled": false,
-                                                            "model": "gpt-4"
-                                                        },
-                                                        "coder": {
                                                             "is_enabled": false,
                                                             "model": "gpt-4"
                                                         },
@@ -4976,22 +4884,6 @@
                                         ],
                                         "properties": {
                                             "writer": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "is_enabled": {
-                                                        "type": "boolean"
-                                                    },
-                                                    "model": {
-                                                        "$ref": "#/components/schemas/Model"
-                                                    }
-                                                },
-                                                "x-apidog-orders": [
-                                                    "is_enabled",
-                                                    "model"
-                                                ],
-                                                "x-apidog-ignore-properties": []
-                                            },
-                                            "coder": {
                                                 "type": "object",
                                                 "properties": {
                                                     "is_enabled": {
@@ -5161,7 +5053,6 @@
                                         },
                                         "x-apidog-ignore-properties": [
                                             "writer",
-                                            "coder",
                                             "imagine",
                                             "transcriber",
                                             "voiceover",
@@ -5202,10 +5093,6 @@
                                     "writer": {
                                         "is_enabled": false,
                                         "model": "gpt-4"
-                                    },
-                                    "coder": {
-                                        "is_enabled": true,
-                                        "model": "gpt-4o"
                                     },
                                     "imagine": {
                                         "is_enabled": true
@@ -5275,10 +5162,6 @@
                                                 "writer": {
                                                     "is_enabled": false,
                                                     "model": "gpt-4"
-                                                },
-                                                "coder": {
-                                                    "is_enabled": true,
-                                                    "model": "gpt-4o"
                                                 },
                                                 "imagine": {
                                                     "is_enabled": true
@@ -5542,10 +5425,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -5584,10 +5463,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "command-r-plus"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "command-r-plus"
                                                             },
@@ -5680,10 +5555,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -5722,10 +5593,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
@@ -5834,10 +5701,6 @@
                                                                                     "is_enabled": true,
                                                                                     "model": "command-r-plus"
                                                                                 },
-                                                                                "coder": {
-                                                                                    "is_enabled": true,
-                                                                                    "model": "command-r-plus"
-                                                                                },
                                                                                 "imagine": {
                                                                                     "is_enabled": true
                                                                                 },
@@ -5876,10 +5739,6 @@
                                                                         },
                                                                         "config": {
                                                                             "writer": {
-                                                                                "is_enabled": true,
-                                                                                "model": "command-r-plus"
-                                                                            },
-                                                                            "coder": {
                                                                                 "is_enabled": true,
                                                                                 "model": "command-r-plus"
                                                                             },
@@ -5991,10 +5850,6 @@
                                                                                         "is_enabled": true,
                                                                                         "model": "command-r-plus"
                                                                                     },
-                                                                                    "coder": {
-                                                                                        "is_enabled": true,
-                                                                                        "model": "command-r-plus"
-                                                                                    },
                                                                                     "imagine": {
                                                                                         "is_enabled": true
                                                                                     },
@@ -6033,10 +5888,6 @@
                                                                             },
                                                                             "config": {
                                                                                 "writer": {
-                                                                                    "is_enabled": true,
-                                                                                    "model": "command-r-plus"
-                                                                                },
-                                                                                "coder": {
                                                                                     "is_enabled": true,
                                                                                     "model": "command-r-plus"
                                                                                 },
@@ -6128,10 +5979,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -6170,10 +6017,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "command-r-plus"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "command-r-plus"
                                                             },
@@ -6266,10 +6109,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -6308,10 +6147,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
@@ -6420,10 +6255,6 @@
                                                                                     "is_enabled": true,
                                                                                     "model": "command-r-plus"
                                                                                 },
-                                                                                "coder": {
-                                                                                    "is_enabled": true,
-                                                                                    "model": "command-r-plus"
-                                                                                },
                                                                                 "imagine": {
                                                                                     "is_enabled": true
                                                                                 },
@@ -6462,10 +6293,6 @@
                                                                         },
                                                                         "config": {
                                                                             "writer": {
-                                                                                "is_enabled": true,
-                                                                                "model": "command-r-plus"
-                                                                            },
-                                                                            "coder": {
                                                                                 "is_enabled": true,
                                                                                 "model": "command-r-plus"
                                                                             },
@@ -6577,10 +6404,6 @@
                                                                                         "is_enabled": true,
                                                                                         "model": "command-r-plus"
                                                                                     },
-                                                                                    "coder": {
-                                                                                        "is_enabled": true,
-                                                                                        "model": "command-r-plus"
-                                                                                    },
                                                                                     "imagine": {
                                                                                         "is_enabled": true
                                                                                     },
@@ -6619,10 +6442,6 @@
                                                                             },
                                                                             "config": {
                                                                                 "writer": {
-                                                                                    "is_enabled": true,
-                                                                                    "model": "command-r-plus"
-                                                                                },
-                                                                                "coder": {
                                                                                     "is_enabled": true,
                                                                                     "model": "command-r-plus"
                                                                                 },
@@ -6864,10 +6683,6 @@
                                                                         "is_enabled": true,
                                                                         "model": "gpt-4"
                                                                     },
-                                                                    "coder": {
-                                                                        "is_enabled": true,
-                                                                        "model": "gpt-4"
-                                                                    },
                                                                     "imagine": {
                                                                         "is_enabled": true
                                                                     },
@@ -6906,10 +6721,6 @@
                                                             },
                                                             "config": {
                                                                 "writer": {
-                                                                    "is_enabled": true,
-                                                                    "model": "gpt-4"
-                                                                },
-                                                                "coder": {
                                                                     "is_enabled": true,
                                                                     "model": "gpt-4"
                                                                 },
@@ -7018,10 +6829,6 @@
                                                                                 "is_enabled": true,
                                                                                 "model": "command-r-plus"
                                                                             },
-                                                                            "coder": {
-                                                                                "is_enabled": true,
-                                                                                "model": "command-r-plus"
-                                                                            },
                                                                             "imagine": {
                                                                                 "is_enabled": true
                                                                             },
@@ -7060,10 +6867,6 @@
                                                                     },
                                                                     "config": {
                                                                         "writer": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
-                                                                        "coder": {
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
@@ -7163,10 +6966,6 @@
                                                                         "is_enabled": true,
                                                                         "model": "gpt-4-turbo"
                                                                     },
-                                                                    "coder": {
-                                                                        "is_enabled": true,
-                                                                        "model": "gpt-4-turbo"
-                                                                    },
                                                                     "imagine": {
                                                                         "is_enabled": true
                                                                     },
@@ -7205,10 +7004,6 @@
                                                             },
                                                             "config": {
                                                                 "writer": {
-                                                                    "is_enabled": true,
-                                                                    "model": "gpt-4-turbo"
-                                                                },
-                                                                "coder": {
                                                                     "is_enabled": true,
                                                                     "model": "gpt-4-turbo"
                                                                 },
@@ -7317,10 +7112,6 @@
                                                                                 "is_enabled": true,
                                                                                 "model": "command-r-plus"
                                                                             },
-                                                                            "coder": {
-                                                                                "is_enabled": true,
-                                                                                "model": "command-r-plus"
-                                                                            },
                                                                             "imagine": {
                                                                                 "is_enabled": true
                                                                             },
@@ -7359,10 +7150,6 @@
                                                                     },
                                                                     "config": {
                                                                         "writer": {
-                                                                            "is_enabled": true,
-                                                                            "model": "command-r-plus"
-                                                                        },
-                                                                        "coder": {
                                                                             "is_enabled": true,
                                                                             "model": "command-r-plus"
                                                                         },
@@ -9843,6 +9630,9 @@
                                     "color": {
                                         "$ref": "#/components/schemas/Color"
                                     },
+                                    "model": {
+                                        "$ref": "#/components/schemas/Model"
+                                    },
                                     "category": {
                                         "type": "string",
                                         "format": "uuid"
@@ -9869,6 +9659,7 @@
                                     "description",
                                     "image",
                                     "color",
+                                    "model",
                                     "category",
                                     "type",
                                     "is_locked",
@@ -10486,10 +10277,6 @@
                                                     "is_enabled": true,
                                                     "model": "command-r-plus"
                                                 },
-                                                "coder": {
-                                                    "is_enabled": true,
-                                                    "model": "command-r-plus"
-                                                },
                                                 "imagine": {
                                                     "is_enabled": true
                                                 },
@@ -10671,22 +10458,6 @@
                                                 ],
                                                 "x-apidog-ignore-properties": []
                                             },
-                                            "coder": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "is_enabled": {
-                                                        "type": "boolean"
-                                                    },
-                                                    "model": {
-                                                        "$ref": "#/components/schemas/Model"
-                                                    }
-                                                },
-                                                "x-apidog-orders": [
-                                                    "is_enabled",
-                                                    "model"
-                                                ],
-                                                "x-apidog-ignore-properties": []
-                                            },
                                             "imagine": {
                                                 "type": "object",
                                                 "properties": {
@@ -10841,7 +10612,6 @@
                                         },
                                         "x-apidog-ignore-properties": [
                                             "writer",
-                                            "coder",
                                             "imagine",
                                             "transcriber",
                                             "voiceover",
@@ -10877,10 +10647,6 @@
                                     "writer": {
                                         "is_enabled": false,
                                         "model": "gpt-4"
-                                    },
-                                    "coder": {
-                                        "is_enabled": true,
-                                        "model": "gpt-4o"
                                     },
                                     "imagine": {
                                         "is_enabled": true
@@ -10950,10 +10716,6 @@
                                                 "writer": {
                                                     "is_enabled": false,
                                                     "model": "gpt-4"
-                                                },
-                                                "coder": {
-                                                    "is_enabled": true,
-                                                    "model": "gpt-4o"
                                                 },
                                                 "imagine": {
                                                     "is_enabled": true
@@ -11610,10 +11372,6 @@
                                                                 "is_enabled": true,
                                                                 "model": "gpt-4"
                                                             },
-                                                            "coder": {
-                                                                "is_enabled": true,
-                                                                "model": "gpt-4"
-                                                            },
                                                             "imagine": {
                                                                 "is_enabled": true
                                                             },
@@ -11652,10 +11410,6 @@
                                                     },
                                                     "config": {
                                                         "writer": {
-                                                            "is_enabled": true,
-                                                            "model": "gpt-4"
-                                                        },
-                                                        "coder": {
                                                             "is_enabled": true,
                                                             "model": "gpt-4"
                                                         },
@@ -11764,10 +11518,6 @@
                                                                         "is_enabled": true,
                                                                         "model": "command-r-plus"
                                                                     },
-                                                                    "coder": {
-                                                                        "is_enabled": true,
-                                                                        "model": "command-r-plus"
-                                                                    },
                                                                     "imagine": {
                                                                         "is_enabled": true
                                                                     },
@@ -11806,10 +11556,6 @@
                                                             },
                                                             "config": {
                                                                 "writer": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
-                                                                "coder": {
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
@@ -12215,10 +11961,6 @@
                                                             "is_enabled": true,
                                                             "model": "command-r-plus"
                                                         },
-                                                        "coder": {
-                                                            "is_enabled": true,
-                                                            "model": "command-r-plus"
-                                                        },
                                                         "imagine": {
                                                             "is_enabled": true
                                                         },
@@ -12257,10 +11999,6 @@
                                                 },
                                                 "config": {
                                                     "writer": {
-                                                        "is_enabled": true,
-                                                        "model": "command-r-plus"
-                                                    },
-                                                    "coder": {
                                                         "is_enabled": true,
                                                         "model": "command-r-plus"
                                                     },
@@ -12355,10 +12093,6 @@
                                                                     "is_enabled": true,
                                                                     "model": "command-r-plus"
                                                                 },
-                                                                "coder": {
-                                                                    "is_enabled": true,
-                                                                    "model": "command-r-plus"
-                                                                },
                                                                 "imagine": {
                                                                     "is_enabled": true
                                                                 },
@@ -12397,10 +12131,6 @@
                                                         },
                                                         "config": {
                                                             "writer": {
-                                                                "is_enabled": true,
-                                                                "model": "command-r-plus"
-                                                            },
-                                                            "coder": {
                                                                 "is_enabled": true,
                                                                 "model": "command-r-plus"
                                                             },
@@ -12509,10 +12239,6 @@
                                                                             "is_enabled": true,
                                                                             "model": "gpt-4-turbo-preview"
                                                                         },
-                                                                        "coder": {
-                                                                            "is_enabled": true,
-                                                                            "model": "gpt-4-turbo-preview"
-                                                                        },
                                                                         "imagine": {
                                                                             "is_enabled": true
                                                                         },
@@ -12551,10 +12277,6 @@
                                                                 },
                                                                 "config": {
                                                                     "writer": {
-                                                                        "is_enabled": true,
-                                                                        "model": "gpt-4-turbo-preview"
-                                                                    },
-                                                                    "coder": {
                                                                         "is_enabled": true,
                                                                         "model": "gpt-4-turbo-preview"
                                                                     },
@@ -12645,10 +12367,6 @@
                                                                 "is_enabled": true,
                                                                 "model": "command-r-plus"
                                                             },
-                                                            "coder": {
-                                                                "is_enabled": true,
-                                                                "model": "command-r-plus"
-                                                            },
                                                             "imagine": {
                                                                 "is_enabled": true
                                                             },
@@ -12687,10 +12405,6 @@
                                                     },
                                                     "config": {
                                                         "writer": {
-                                                            "is_enabled": true,
-                                                            "model": "command-r-plus"
-                                                        },
-                                                        "coder": {
                                                             "is_enabled": true,
                                                             "model": "command-r-plus"
                                                         },
@@ -14758,6 +14472,1898 @@
                     }
                 }
             }
+        },
+        "/watch/failed-runs": {
+            "get": {
+                "summary": "Failed Watch Runs",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6e98632c79e0e222",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\FailedWatchRunsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/watch/failed-runs/{run_id}/retry": {
+            "post": {
+                "summary": "Failed Watch Runs",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-732d82fc73b524ae",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\FailedWatchRunsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "run_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/watch/diagnostics": {
+            "get": {
+                "summary": "Watch Diagnostics",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-99b823f84d3b1ba5",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\WatchDiagnosticsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{id}/knowledge": {
+            "patch": {
+                "summary": "Update Workspace Knowledge",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6d81fd9308e9e31f",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Workspaces\\UpdateWorkspaceKnowledgeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/options/pinecone": {
+            "post": {
+                "summary": "Save Pinecone Options",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-bdd3d921a496fa0e",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Options\\SavePineconeOptionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/reports/product-events": {
+            "get": {
+                "summary": "Product Events Dataset Api",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-20097941d4befb19",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Reports\\ProductEventsDatasetApi",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/generation-feedback": {
+            "get": {
+                "summary": "List Generation Feedback",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-56a99dccd2e04395",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\GenerationFeedback\\ListGenerationFeedbackRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/generation-feedback/{id}": {
+            "patch": {
+                "summary": "Update Generation Feedback",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8503ac6f3b7fe602",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\GenerationFeedback\\UpdateGenerationFeedbackRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Update Generation Feedback",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-73cada01c8ad4833",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\GenerationFeedback\\UpdateGenerationFeedbackRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/options/composio": {
+            "post": {
+                "summary": "Save Composio Options",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-53ea10cbd7b5193f",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Options\\SaveComposioOptionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions": {
+            "get": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-57775f5f8d0f34f7",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/{action}": {
+            "post": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-e2f345089bf03ffb",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "action",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/{missionId}": {
+            "get": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9cf6d4f5da732fde",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "missionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/privacy": {
+            "get": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-826afcf77ff66d2d",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/retention": {
+            "get": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-5781ffd7c68b4a0d",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/options/locale": {
+            "post": {
+                "summary": "Save Locale Options",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-2a58315cd2fb60c5",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Options\\SaveLocaleOptionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/seeds/import": {
+            "post": {
+                "summary": "Import Seeds",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-334b736ed4ca0a61",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Seeds\\ImportSeedsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/settings": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a389066a47de452e",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ce09b6f40b36b0be",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/profiles/{profileId}": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-0b21678def4bc7a3",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "profileId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/resources": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-54328465f9323372",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-cfcee3c5e229fb18",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/resources/{resourceId}": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-b1d62d86cd0e6f1c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resourceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ac7e42a8415739c2",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resourceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "delete": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-0e0e19bd685725fa",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resourceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/resource-definition": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3123614f57dbbea1",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/model-definition": {
+            "get": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-15de206bd57d209b",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-22fbae0031b1e0b0",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9472175d1f87f309",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/count": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-2733cec79e8476db",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/catalogue": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-f6f87e51befd3741",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/{id}": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8204c36a6be0c245",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-dd5c9f81e396a3ac",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "delete": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d6f196c6af8109f4",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/claude": {
+            "post": {
+                "summary": "Mission Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-fb158c061eead3bb",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\MissionAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/import": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ed4b9c8fd0d5588e",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/routine-templates": {
+            "get": {
+                "summary": "Routine Templates",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-694dd3dafb482c3c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\RoutineTemplatesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Routine Templates",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-1f1c40340eaaed69",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\RoutineTemplatesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/routine-templates/{id}": {
+            "post": {
+                "summary": "Routine Templates",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-cfc16b9779691665",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\RoutineTemplatesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/routine-templates/{id}/archive": {
+            "post": {
+                "summary": "Routine Templates",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6c53b97805295e79",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\RoutineTemplatesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/{id}/tests": {
+            "get": {
+                "summary": "Agent Tests",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-f7eb7ebac2c01d66",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentTestsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Agent Tests",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-198e75c605e84d8c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentTestsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/{id}/tests/estimate": {
+            "post": {
+                "summary": "Agent Tests",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-773480f198a6ca4e",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentTestsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/composio/catalogue": {
+            "get": {
+                "summary": "Composio Catalogue",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-38ad929bc0acaec6",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\ComposioCatalogueRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/composio/catalogue/{slug}/auth-configs": {
+            "get": {
+                "summary": "Composio Catalogue",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ba7ba9e139da9093",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\ComposioCatalogueRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Composio Catalogue",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8e31bd51e017bb75",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\ComposioCatalogueRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/skills/upload": {
+            "post": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3409d27187ffc56e",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/skills/anthropic": {
+            "post": {
+                "summary": "Agent Builder Administration",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-80ec61b47d66d1e9",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentBuilderAdministrationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/provider-alerts/{provider}": {
+            "delete": {
+                "summary": "Provider Alerts",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6340bbc2b81c411b",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\ProviderAlertsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "provider",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{id}/knowledge/verify": {
+            "post": {
+                "summary": "Verify Workspace Knowledge",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-545d536b67477755",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Workspaces\\VerifyWorkspaceKnowledgeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/connectors/count": {
+            "get": {
+                "summary": "Count Connectors",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a0764c58375db7d0",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\CountConnectorsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/connectors": {
+            "post": {
+                "summary": "Create Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3c7152a3c6bc7424",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\CreateConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "get": {
+                "summary": "List Connectors",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-2a2712d96c9c04e0",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\ListConnectorsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/connectors/{id}": {
+            "delete": {
+                "summary": "Delete Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-66b27be341083214",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\DeleteConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "get": {
+                "summary": "Read Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ebf1450058bcd7e4",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\ReadConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Update Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a1355834096a89a0",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\UpdateConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Update Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-17abffd7fed53adb",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\UpdateConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/connectors/probe": {
+            "post": {
+                "summary": "Probe Connector",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-7dad9b053b802381",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\ProbeConnectorRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/connectors/{id}/tool-preview": {
+            "post": {
+                "summary": "Refresh Tool Preview",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-890b59e654bb595d",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Connectors\\RefreshToolPreviewRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -15317,26 +16923,6 @@
                         ],
                         "x-apidog-ignore-properties": []
                     },
-                    "coder": {
-                        "type": "object",
-                        "properties": {
-                            "is_enabled": {
-                                "type": "boolean"
-                            },
-                            "model": {
-                                "$ref": "#/components/schemas/Model"
-                            }
-                        },
-                        "x-apidog-orders": [
-                            "is_enabled",
-                            "model"
-                        ],
-                        "required": [
-                            "is_enabled",
-                            "model"
-                        ],
-                        "x-apidog-ignore-properties": []
-                    },
                     "imagine": {
                         "type": "object",
                         "properties": {
@@ -15525,7 +17111,6 @@
                 },
                 "x-apidog-orders": [
                     "writer",
-                    "coder",
                     "imagine",
                     "transcriber",
                     "voiceover",
@@ -15536,7 +17121,6 @@
                 ],
                 "required": [
                     "writer",
-                    "coder",
                     "imagine",
                     "transcriber",
                     "voiceover",
@@ -17162,6 +18746,9 @@
                     "color": {
                         "$ref": "#/components/schemas/Color"
                     },
+                    "model": {
+                        "$ref": "#/components/schemas/Model"
+                    },
                     "created_at": {
                         "$ref": "#/components/schemas/DateTimeResource"
                     },
@@ -17204,6 +18791,7 @@
                     "description",
                     "image",
                     "color",
+                    "model",
                     "created_at",
                     "updated_at",
                     "category",
@@ -17219,6 +18807,7 @@
                     "description",
                     "image",
                     "color",
+                    "model",
                     "is_locked",
                     "created_at",
                     "updated_at",
@@ -17671,6 +19260,47 @@
                 ],
                 "x-apidog-ignore-properties": [],
                 "x-apidog-folder": ""
+            },
+            "MissionCreditCorrection": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "mission_id",
+                    "corrected_provider_credits",
+                    "evidence"
+                ],
+                "description": "Body for POST /missions/operations after final settlement. The platform administrator is checked before idempotent replay. No additional customer debit; confirmed overcharges restore credits up to the remaining net debit.",
+                "properties": {
+                    "action": {
+                        "const": "credit_correction"
+                    },
+                    "mission_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "corrected_provider_credits": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Verified cumulative mission cost in platform credits, including all attempts and operations; not a currency amount."
+                    },
+                    "evidence": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4000
+                    },
+                    "confirm_overcharge": {
+                        "type": "boolean",
+                        "description": "Required true when the correction would return customer credits."
+                    },
+                    "previous_correction_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Last correction reviewed; mismatch rejects a stale review."
+                    }
+                }
             }
         },
         "securitySchemes": {
@@ -17689,8 +19319,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 101,
-        "generated_operation_count": 55,
+        "operation_count": 160,
+        "generated_operation_count": 114,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

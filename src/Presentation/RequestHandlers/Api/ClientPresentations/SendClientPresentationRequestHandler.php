@@ -60,7 +60,8 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
             $this->presentations,
             (string) $request->getAttribute('id'),
             $workspace,
-            $user
+            $user,
+            \Access\Domain\ValueObjects\AccessCapability::PUBLISH,
         );
         if ($presentation->getStatus() !== ClientPresentationEntity::STATUS_PUBLISHED) {
             $this->recordPublishedVersion($presentation);
@@ -73,17 +74,15 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         $email = $contact?->getEmail() ?: trim((string) ($payload->email ?? ''));
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new ValidationException('Adresse email invalide.', 'email');
+            throw new ValidationException(__('Invalid email address.'), 'email');
         }
 
         $recipient = new ClientPresentationRecipientEntity($presentation, $name ?: $email, $email, $contact);
+        $recipient->markSent();
         $recipientToken = $recipient->getIssuedToken() ?? $recipient->issueToken();
         $reviewTokens = $recipient->issueReviewTokens();
-        $this->recipients->add($recipient);
+        $this->recipients->add($recipient)->flush();
 
-        // The recipient is recorded as sent only once the transport took
-        // the message: a delivery failure fails the request and records
-        // nothing (C2-37).
         $this->email->sendTemplate(
             $recipient->getEmail(),
             '@emails/client-presentation-share.twig',
@@ -94,8 +93,6 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
                 'public_url' => $this->reviewUrl($request, $presentation, $recipientToken, $reviewTokens),
             ]
         );
-        $recipient->markSent();
-        $this->recipients->flush();
 
         return new JsonResponse($this->resource($presentation, $this->comments, $this->recipients));
     }

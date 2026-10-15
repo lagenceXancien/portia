@@ -4,26 +4,48 @@ declare(strict_types=1);
 
 namespace Preset\Application\Services;
 
+use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\DocumentEntity;
-use League\CommonMark\CommonMarkConverter;
+use Ai\Domain\ValueObjects\Parts\PresetPart;
+use Shared\Infrastructure\Markdown\SafeMarkdownRenderer;
 use RuntimeException;
 
 class OutputTemplateDataBuilder
 {
+    /**
+     * The fields every export carries, whatever the PromptKit template asks
+     * its user for. Kept in step with build() by
+     * PromptKitTemplateServicesTest.
+     */
+    public const SYSTEM_FIELDS = [
+        'document_title',
+        'document_content',
+        'document_html',
+        'generated_at',
+        'user_name',
+        'workspace_name',
+    ];
+
     public function __construct(
-        private CommonMarkConverter $markdown,
+        private SafeMarkdownRenderer $markdown,
     ) {
     }
 
     /**
+     * @param bool $withAnswers whether a Canvas document may carry the answers
+     *                          of the chat it was written in
      * @return array{scalars: array<string,string>, collections: array<string,array<int,array<string,string>>>}
      */
-    public function build(DocumentEntity $document): array
-    {
-        $params = json_decode(
-            json_encode($document->getRequestParams(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
-            true
-        );
+    public function build(
+        DocumentEntity|ArtifactEntity $document,
+        bool $withAnswers = true,
+    ): array {
+        $params = $document instanceof ArtifactEntity
+            ? ($withAnswers ? $this->presetAnswers($document) : [])
+            : json_decode(
+                json_encode($document->getRequestParams(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+                true
+            );
 
         if (!is_array($params)) {
             throw new RuntimeException('Unable to normalize document request parameters.');
@@ -55,12 +77,10 @@ class OutputTemplateDataBuilder
         );
 
         if ($userName === '') {
-            $userName = (string) ($user->getEmail()->value ?? '');
+            $userName = $user->getEmail()?->value ?? 'User';
         }
 
-        $html = (string) $this->markdown
-            ->convert((string) $document->getContent()->value)
-            ->getContent();
+        $html = $this->markdown->toHtml($document->getContent()->value);
 
         $scalars['document_title'] = (string) $document->getTitle()->value;
         $scalars['document_content'] = (string) $document->getContent()->value;
@@ -73,6 +93,26 @@ class OutputTemplateDataBuilder
             'scalars' => $scalars,
             'collections' => $collections,
         ];
+    }
+
+    /**
+     * A Canvas document has no request params of its own. When it was written
+     * in a chat started from a PromptKit, the answers given in the wizard are
+     * on the conversation's seed turn, and they fill the same fields.
+     *
+     * @return array<string,string>
+     */
+    private function presetAnswers(ArtifactEntity $artifact): array
+    {
+        foreach ($artifact->getConversation()?->getMessages() ?? [] as $message) {
+            foreach ($message->getParts()->all() as $part) {
+                if ($part instanceof PresetPart) {
+                    return array_column($part->answers, 'value', 'name');
+                }
+            }
+        }
+
+        return [];
     }
 
     private function isCollection(mixed $value): bool

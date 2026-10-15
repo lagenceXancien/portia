@@ -67,6 +67,12 @@ class Helper
     ): array {
         $body['model'] = $this->resolveModelName($model, $config);
 
+        // The provider the admin named goes first, others stay as fallbacks (15/10: the admin saved it, nothing sent it).
+        $provider = $this->optionalString($config['config']['provider'] ?? null);
+        if ($provider !== null && str_starts_with($model->value, 'openrouter/') && !isset($body['provider'])) {
+            $body['provider'] = ['order' => [$provider], 'allow_fallbacks' => true];
+        }
+
         $plugin = $this->buildFusionPlugin($config['config'] ?? []);
         if ($plugin !== null) {
             $body['plugins'] = array_values($body['plugins'] ?? []);

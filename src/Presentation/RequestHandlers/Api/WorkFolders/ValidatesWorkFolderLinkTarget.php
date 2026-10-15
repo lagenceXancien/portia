@@ -61,6 +61,10 @@ trait ValidatesWorkFolderLinkTarget
                 $workspace->getId(),
                 $assistants
             ),
+            default => throw new ValidationException(
+                'This linked object type requires the unified access service.',
+                'type'
+            ),
         };
     }
 

@@ -88,24 +88,27 @@ true,
 
 						<div class="min-w-0">
 							<div class="flex items-center gap-2">
-								<i data-testid="conversation-pinned-indicator" x-show="doc.is_pinned" class="ti ti-pinned-filled shrink-0 text-accent" x-tooltip.raw="{{ __('Épinglé') }}"></i>
+								<i data-testid="conversation-pinned-indicator" x-show="doc.is_pinned" class="ti ti-pin shrink-0 text-accent" x-tooltip.raw="{{ __('Pinned item') }}"></i>
 								<div data-testid="conversation-title" x-text="doc.title || `{{ __('Untitled resource') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
 							</div>
 
-							<div class="mt-1 text-xs text-content-dimmed">
-								<x-time :datetime="doc.created_at || doc.updated_at" data-type="date"></x-time>
+							<div class="mt-1 flex items-center gap-2 text-xs text-content-dimmed">
+								<x-time :datetime="doc.updated_at || doc.created_at" data-type="date"></x-time>
+
+								{% include '/snippets/conversation-kind.twig' with {item_ref: 'doc'} only %}
 							</div>
 						</div>
 					</div>
 
 						<div class="justify-self-end md:col-span-1">
 							<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+								{% include "snippets/context-menu-trigger.twig" with {
+									menu_ref: 'context',
+									label: __('Actions'),
+									test_id: 'conversation-actions'
+								} only %}
 
-								<button type="button" data-testid="conversation-actions" @click="$refs.context.toggleAttribute('data-open')">
-									<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-								</button>
-
-								<div class="z-10 menu" x-ref="context">
+								<div class="menu" x-ref="context">
 									<ul>
 										<li>
 											<a :href="`app/chat/${doc.id}`" class="menu-item">
@@ -114,9 +117,9 @@ true,
 											</a>
 										</li>
 
-									<li>
+									<li x-show="can(doc, 'edit')">
 										<button type="button" data-testid="conversation-pin-toggle" class="menu-item" @click.prevent="togglePin(doc)">
-											<i class="ti" :class="doc.is_pinned ? 'ti-pinned-filled' : 'ti-pin'"></i>
+											<i class="ti" :class="doc.is_pinned ? 'ti-pin' : 'ti-pin'"></i>
 											<span x-text="doc.is_pinned ? {{ __('Unpin')|json_encode }} : {{ __('Pin')|json_encode }}"></span>
 										</button>
 									</li>
@@ -124,12 +127,12 @@ true,
 
 									<li>
 										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
-											<i class="ti ti-folder-symlink"></i>
-											{{ p__("button", "Lier à un dossier") }}
+											<i class="ti ti-folder"></i>
+											{{ p__("button", "Link to a folder") }}
 										</button>
 									</li>
 
-									<li>
+									<li x-show="can(doc, 'trash')">
 										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
 												<i class="ti ti-trash"></i>
 												{{ __('Delete') }}
@@ -148,6 +151,7 @@ true,
 	{% include "snippets/library/work-folder-link-modal.twig" %}
 
 	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete conversation'),
   message: __('Do you really want to delete the conversation?'),
   title: 'currentResource.title',
   details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')

@@ -38,12 +38,12 @@ final class LibraryItemReadPolicyTest extends TestCase
         self::assertTrue($policy->isGranted($colleague, $shared, $workspace));
         self::assertFalse($policy->isGranted($outsider, $shared, $workspace));
 
-        // Preserve the pre-existing library rule: PUBLIC does not turn the
-        // authenticated library endpoint into a cross-workspace public route.
+        // Publiée dans Explorer (exigence 9) : lisible par tout compte connecté,
+        // y compris hors de l'espace ; c'est le choix explicite de l'auteur.
         $public = $this->image($workspace, $owner, Visibility::PUBLIC);
         self::assertTrue($policy->isGranted($owner, $public, $workspace));
-        self::assertFalse($policy->isGranted($colleague, $public, $workspace));
-        self::assertFalse($policy->isGranted($outsider, $public, $workspace));
+        self::assertTrue($policy->isGranted($colleague, $public, $workspace));
+        self::assertTrue($policy->isGranted($outsider, $public, $workspace));
     }
 
     public function testRuntimeInternalItemIsNeverReadableThroughLibraryPolicy(): void

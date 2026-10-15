@@ -1,0 +1,31 @@
+{
+    "name": "avatawork/ax-brain",
+    "description": "Read-only AX Brain workspace knowledge plugin for Avatawork",
+    "version": "0.1.15",
+    "type": "avatawork-plugin",
+    "homepage": "https://avatawork.com",
+    "time": "2026-09-05",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Avatawork",
+            "email": "support@avatawork.com",
+            "homepage": "https://avatawork.com",
+            "role": "Owner"
+        }
+    ],
+    "require": {
+        "avatawork/composer": "^1.2"
+    },
+    "extra": {
+        "entry-class": "Avatawork\\AxBrain\\Plugin",
+        "title": "AX Brain",
+        "description": "Read-only, ACL-aware workspace knowledge retrieval",
+        "status": "active"
+    },
+    "autoload": {
+        "psr-4": {
+            "Avatawork\\AxBrain\\": "src/"
+        }
+    }
+}

@@ -13,6 +13,7 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Twig\Environment;
 
 class PublicationMailer
@@ -29,13 +30,14 @@ class PublicationMailer
         #[Inject('option.site.is_secure')]
         private ?bool $isSecure = null,
         private ?LoggerInterface $logger = null,
+        private ?LocaleTranslator $locales = null,
     ) {
     }
 
     public function sendConfirmation(PublicationSiteEntity $site, PublicationSubscriberEntity $subscriber, string $confirmUrl): bool
     {
-        $subject = sprintf('Confirmez votre inscription a %s', $site->getTitle());
-        $html = $this->twig->render('@emails/blog-confirm-subscription.twig', [
+        $subject = __('Confirm your subscription to :site', [':site' => $site->getTitle()]);
+        $html = $this->render('@emails/blog-confirm-subscription.twig', [
             'site' => $site,
             'subscriber' => $subscriber,
             'confirm_url' => $confirmUrl,
@@ -47,7 +49,7 @@ class PublicationMailer
     public function sendPost(PublicationSiteEntity $site, PublicationPostEntity $post, PublicationSubscriberEntity $subscriber, string $unsubscribeUrl): bool
     {
         $subject = $post->getEmailSubject() ?: $post->getTitle();
-        $html = $this->twig->render('@emails/blog-post.twig', [
+        $html = $this->render('@emails/blog-post.twig', [
             'site' => $site,
             'post' => $post,
             'subscriber' => $subscriber,
@@ -62,7 +64,7 @@ class PublicationMailer
     public function sendPreview(PublicationSiteEntity $site, PublicationPostEntity $post, string $to): bool
     {
         $subject = '[Test] ' . ($post->getEmailSubject() ?: $post->getTitle());
-        $html = $this->twig->render('@emails/blog-post.twig', [
+        $html = $this->render('@emails/blog-post.twig', [
             'site' => $site,
             'post' => $post,
             'subscriber' => null,
@@ -73,6 +75,14 @@ class PublicationMailer
         ]);
 
         return $this->send($site, $to, $subject, $html);
+    }
+
+    /** The cron sends newsletters without a request, hence without a translator. */
+    private function render(string $template, array $data): string
+    {
+        $render = fn (): string => $this->twig->render($template, $data);
+
+        return $this->locales ? $this->locales->within(null, $render) : $render();
     }
 
     private function send(PublicationSiteEntity $site, string $to, string $subject, string $html): bool

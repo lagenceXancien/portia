@@ -13,7 +13,7 @@
   <title>{% block title %}{% endblock %} | {{ site_name }}</title>
 </head>
 <body class="bg-main text-content font-primary min-h-screen" x-data="{{ (xdata is defined ? xdata : '')|e('html_attr') }}">
-  <toast-message class="fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-12 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 px-4 py-3 bg-content text-main transition-all max-w-max w-[90%]"></toast-message>
+  <toast-message class="fixed start-1/2 z-50 bottom-12 opacity-0 invisible translate-y-24 data-open:translate-y-0 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 px-4 py-3 bg-content text-main transition-[transform,opacity,visibility] duration-200 max-w-max w-[90%]"></toast-message>
 
   <main class="container py-8">
     <div class="flex flex-col mx-auto max-w-xl gap-4">

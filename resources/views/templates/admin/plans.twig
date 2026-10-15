@@ -36,8 +36,9 @@ list("plans",
 			</a>
 		</div>
 
-		<a href="admin/plans/new" class="hidden md:flex button button-accent button-sm">
+		<a data-shortcut="create" href="admin/plans/new" class="hidden md:flex button button-accent button-sm">
 			{{ p__('button', 'Create new plan') }}
+			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
 	</div>
 
@@ -251,8 +252,10 @@ list("plans",
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
-    message: __('Do you really want to delete :title from membership plans?'),
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete plan'),
+    message: __('Do you really want to delete :title?'),
+    details: __('This membership plan will be permanently deleted. This action cannot be reverted once confirmed.'),
     title: 'currentResource.title'
   } %}
 {% endblock %}

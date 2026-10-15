@@ -20,6 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Application\Services\WorkFolderService;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderStatus;
@@ -95,14 +96,20 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
                 $this->folders->flush();
             }
         } catch (InvalidArgumentException $th) {
-            throw new ValidationException($th->getMessage(), 'type', previous: $th);
+            throw new ValidationException(
+                'Invalid work folder configuration.',
+                'type',
+                previous: $th,
+            );
         }
 
         return new JsonResponse(new WorkFolderResource($folder), StatusCode::CREATED);
     }
 
-    private function parentFromPayload(object $payload, WorkspaceEntity $workspace): ?\WorkFolder\Domain\Entities\WorkFolderEntity
-    {
+    private function parentFromPayload(
+        object $payload,
+        WorkspaceEntity $workspace,
+    ): ?WorkFolderEntity {
         if (!property_exists($payload, 'parent_id') || !$payload->parent_id) {
             return null;
         }

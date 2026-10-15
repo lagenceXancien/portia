@@ -45,6 +45,13 @@ class VideoEntity extends AbstractLibraryItemEntity
         );
     }
 
+    /** The community feed is a gallery of video generations. */
+    #[Override]
+    public function isCommunityShareable(): bool
+    {
+        return true;
+    }
+
     public function setOutputFile(FileEntity $outputFile): void
     {
         $this->outputFile = $outputFile;
@@ -68,6 +75,7 @@ class VideoEntity extends AbstractLibraryItemEntity
     #[Override]
     public function getFiles(): Traversable
     {
+        yield from parent::getFiles();
         yield from [$this->outputFile, $this->coverImage];
     }
 }

@@ -38,7 +38,8 @@ class CreateDataUnitApi extends AssistantsApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -54,7 +55,7 @@ class CreateDataUnitApi extends AssistantsApi implements
         if (isset($request->getUploadedFiles()['file'])) {
             /** @var UploadedFileInterface */
             $item = $request->getUploadedFiles()['file'] ?? null;
-        } else if (property_exists($payload, 'url')) {
+        } elseif (property_exists($payload, 'url')) {
             $item = new Url($payload->url);
         }
 
@@ -73,9 +74,10 @@ class CreateDataUnitApi extends AssistantsApi implements
             $res = $this->dispatcher->dispatch($cmd);
         } catch (UnreadableDocumentException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: 'The document could not be read.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
+                previous: $th,
+                errorCode: 'unreadable_document',
             );
         }
 

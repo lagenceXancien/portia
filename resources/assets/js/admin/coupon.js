@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { listResources } from './helpers';
 
+import { __ } from '../base/translate';
+
 export function couponView() {
     Alpine.data('coupon', (currency, coupon = {}) => ({
         coupon: coupon,
@@ -89,7 +91,7 @@ export function couponView() {
 
                     this.isProcessing = false;
 
-                    toast.success('Coupon has been updated successfully!');
+                    toast.success(__('Coupon has been updated successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         },
@@ -97,7 +99,7 @@ export function couponView() {
         create(data) {
             api.post('/coupons', data)
                 .then(response => {
-                    toast.defer('Coupon has been created successfully!');
+                    toast.defer(__('Coupon has been created successfully!'));
                     window.location = `/admin/coupons/`;
                 })
                 .catch(error => this.isProcessing = false);

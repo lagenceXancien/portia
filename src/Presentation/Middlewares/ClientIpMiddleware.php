@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Presentation\Middlewares;
 
 use InvalidArgumentException;
-use Presentation\Security\TrustedProxies;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -25,16 +24,36 @@ final class ClientIpMiddleware implements MiddlewareInterface
         'Client-Ip',
     ];
 
-    private TrustedProxies $proxies;
+    /**
+     * @var string[] The trusted proxy ips
+     */
+    private array $proxyIps;
 
     /**
-     * @param null|string[] $trustedProxyIps Exact IPs or IPv4/IPv6 CIDRs;
-     *        null reads TRUSTED_PROXY_IPS.
-     * @throws InvalidArgumentException when an entry is not an IP or a CIDR
+     * @param null|string[] $trustedProxyIps Exact IPs or IPv4/IPv6 CIDRs.
      */
     public function __construct(?array $trustedProxyIps = null)
     {
-        $this->proxies = new TrustedProxies($trustedProxyIps);
+        if ($trustedProxyIps === null) {
+            $configured = (string) env('TRUSTED_PROXY_IPS', '');
+            $trustedProxyIps = explode(',', $configured);
+        }
+
+        $this->proxyIps = [];
+        foreach ($trustedProxyIps as $proxyIp) {
+            $proxyIp = trim($proxyIp);
+            if ($proxyIp === '') {
+                continue;
+            }
+
+            if (!self::isValidProxyNetwork($proxyIp)) {
+                throw new InvalidArgumentException(
+                    'TRUSTED_PROXY_IPS contains an invalid IP or CIDR.'
+                );
+            }
+
+            $this->proxyIps[] = $proxyIp;
+        }
     }
 
     /**
@@ -75,11 +94,63 @@ final class ClientIpMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Checks if the given ip address is one of the trusted proxies.
+     * Checks if the given ip address is in the list of proxied ips provided
      */
     private function isInProxiedIps(string $ip): bool
     {
-        return $this->proxies->trusts($ip);
+        foreach ($this->proxyIps as $proxyIp) {
+            if ($ip === $proxyIp || self::isInCIDR($ip, $proxyIp)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isInCIDR(string $ip, string $cidr): bool
+    {
+        $tokens = explode('/', $cidr);
+        if (
+            count($tokens) !== 2
+            || !self::isValid($ip)
+            || !self::isValid($tokens[0])
+            || filter_var($tokens[1], FILTER_VALIDATE_INT) === false
+        ) {
+            return false;
+        }
+
+        $address = inet_pton($ip);
+        $network = inet_pton($tokens[0]);
+        if (
+            $address === false
+            || $network === false
+            || strlen($address) !== strlen($network)
+        ) {
+            return false;
+        }
+
+        $prefix = (int) $tokens[1];
+        $maximum = strlen($address) * 8;
+        if ($prefix < 0 || $prefix > $maximum) {
+            return false;
+        }
+
+        $wholeBytes = intdiv($prefix, 8);
+        if (
+            $wholeBytes > 0
+            && substr($address, 0, $wholeBytes) !== substr($network, 0, $wholeBytes)
+        ) {
+            return false;
+        }
+
+        $remainingBits = $prefix % 8;
+        if ($remainingBits === 0) {
+            return true;
+        }
+
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+        return (ord($address[$wholeBytes]) & $mask)
+            === (ord($network[$wholeBytes]) & $mask);
     }
 
     /**
@@ -157,5 +228,20 @@ final class ClientIpMiddleware implements MiddlewareInterface
     private static function isValid(string $ip): bool
     {
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_IPV6) !== false;
+    }
+
+    private static function isValidProxyNetwork(string $network): bool
+    {
+        if (!str_contains($network, '/')) {
+            return self::isValid($network);
+        }
+
+        [$address, $prefix] = array_pad(explode('/', $network, 2), 2, '');
+        if (!self::isValid($address) || !ctype_digit($prefix)) {
+            return false;
+        }
+
+        $binary = inet_pton($address);
+        return $binary !== false && (int) $prefix <= strlen($binary) * 8;
     }
 }

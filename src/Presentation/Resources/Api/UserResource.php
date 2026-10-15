@@ -68,10 +68,9 @@ class UserResource implements JsonSerializable
                 ? new CountryResource($u->getCountryCode()->value) : null,
             'city_name' => $u->getCityName(),
             'is_email_verified' => $u->isEmailVerified(),
-            'workspace' => new WorkspaceResource(
-                $u->getCurrentWorkspace(),
-                ['private']
-            ),
+            'workspace' => $u->getCurrentWorkspace() === null
+                ? null
+                : new WorkspaceResource($u->getCurrentWorkspace(), ['private']),
         ];
 
         if (in_array('profile', $this->extend, true)) {
@@ -92,7 +91,7 @@ class UserResource implements JsonSerializable
 
         // The authenticated user may resolve their own Gravatar.
         $data['avatar'] = "https://www.gravatar.com/avatar/"
-            . md5($u->getEmail()->value) . "?d=blank";
+            . md5((string) $u->getId()) . "?d=blank";
 
         if (in_array('workspace', $this->extend, true)) {
             $data['workspaces'] = $this->getWorkspaces();

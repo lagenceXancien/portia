@@ -45,7 +45,7 @@ class ListVisualStudioTemplatesRequestHandler extends VisualStudioProjectsApi im
         foreach ($projects as $project) {
             $metadata = $project->getMetadata() ?? [];
 
-            if (($metadata['document_type'] ?? null) !== 'visual_studio_template') {
+            if ($project->isTrashed() || ($metadata['document_type'] ?? null) !== 'visual_studio_template') {
                 continue;
             }
 

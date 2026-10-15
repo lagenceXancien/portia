@@ -30,6 +30,16 @@ class UpdateCategoryCommandHandler
             $category->setTitle($cmd->title);
         }
 
+        if (
+            $cmd->isForPromptKit !== null
+            || $cmd->isForAssistants !== null
+        ) {
+            $category->setTargets(
+                $cmd->isForPromptKit ?? $category->isForPromptKit(),
+                $cmd->isForAssistants ?? $category->isForAssistants(),
+            );
+        }
+
         // Dispatch the category updated event
         $event = new CategoryUpdatedEvent($category);
         $this->dispatcher->dispatch($event);

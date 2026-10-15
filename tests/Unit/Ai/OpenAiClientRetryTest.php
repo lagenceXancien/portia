@@ -24,7 +24,7 @@ final class OpenAiClientRetryTest extends TestCase
         $client = $this->client($http);
 
         $this->expectException(ApiException::class);
-        $this->expectExceptionMessage('rate limit exceeded');
+        $this->expectExceptionMessage('rate-limiting requests');
 
         $client->sendRequest('POST', '/v1/responses', ['model' => 'test']);
     }

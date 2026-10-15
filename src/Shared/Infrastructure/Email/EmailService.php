@@ -9,18 +9,15 @@ use Option\Infrastructure\OptionResolver;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Twig\Environment;
 use Shared\Infrastructure\Email\Attachment;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
 use Twig\Loader\FilesystemLoader;
 
 class EmailService
 {
-    /** Attempts to hand an e-mail to the transport before giving up (C2-37). */
-    public const DELIVERY_ATTEMPTS = 3;
-
     public function __construct(
         private TransportInterface $transport,
         private FilesystemLoader $loader,
@@ -37,25 +34,51 @@ class EmailService
 
         #[Inject('option.mail.from.name')]
         private ?string $fromName = null,
+
+        private ?LocaleTranslator $locales = null,
     ) {}
 
-    /**
-     * Renders the template and hands the e-mail to the transport. A transport
-     * failure is retried, then reported: the error is never swallowed, so a
-     * caller for whom the e-mail matters can fail its own operation (C2-37).
-     *
-     * @throws EmailDeliveryException
-     */
     public function sendTemplate(
-        string|array $to,
+        string|array $recipients,
         ?string $template = null,
         ?array $data = null,
         ?array $attachments = null
+    ): void {
+        try {
+            $this->sendTemplateOrFail(
+                $recipients,
+                $template,
+                $data,
+                $attachments
+            );
+        } catch (Throwable $th) {
+            if ($this->logger) {
+                $this->logger->error('Failed to send email', [
+                    'exception' => $th,
+                    'template' => $template,
+                    'to' => $recipients
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Sends a template while preserving transport failures for durable jobs.
+     * Existing request/response callers should keep using sendTemplate().
+     */
+    public function sendTemplateOrFail(
+        string|array $recipients,
+        ?string $template = null,
+        ?array $data = null,
+        ?array $attachments = null,
+        ?string $messageId = null,
     ): void {
         if (is_null($data)) {
             $data = [];
         }
 
+        // The recipient's language, when the caller knows it.
+        $locale = is_string($data['locale'] ?? null) ? $data['locale'] : null;
         $data = array_merge(
             $data,
             $this->optionResolver->getOptionMap()
@@ -73,82 +96,45 @@ class EmailService
             $this->loader->prependPath($this->rootDir . '/resources/emails/' . $data['locale'], "emails");
         }
 
-        try {
-            $email = $this->createEmail();
-            $email->to(...(is_array($to) ? $to : [$to]));
-
-            if ($template) {
-                // Render the template to get both subject and content
-                $wrapper = $this->twig->load($template);
-
-                // Get subject from the template
-                $subject = trim($wrapper->renderBlock('subject', $data));
-
-                // Get content from the template
-                $content = $wrapper->render($data);
-                $email
-                    ->subject($subject)
-                    ->html($content);
-            }
-
-            /** @var Attachment $attachment */
-            foreach ($attachments as $attachment) {
-                $email->attach(
-                    $attachment->content,
-                    $attachment->name,
-                    $attachment->contentType
-                );
-            }
-        } catch (Throwable $th) {
-            // A template or address error does not improve by retrying.
-            $this->alert($template, 1, $th);
-            throw new EmailDeliveryException($template, 1, $th);
+        $email = $this->createEmail();
+        $email->to(
+            ...(is_array($recipients) ? $recipients : [$recipients])
+        );
+        if ($messageId !== null) {
+            $email->getHeaders()->addIdHeader('Message-ID', $messageId);
         }
 
-        $this->deliver($email, $template);
-    }
-
-    /** @throws EmailDeliveryException */
-    private function deliver(Email $email, ?string $template): void
-    {
-        for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
-            try {
-                $this->transport->send($email);
-                return;
-            } catch (TransportExceptionInterface $th) {
-                if ($attempt === self::DELIVERY_ATTEMPTS) {
-                    $this->alert($template, $attempt, $th);
-                    throw new EmailDeliveryException($template, $attempt, $th);
-                }
-
-                $this->logger?->warning('E-mail transport failed, retrying.', [
-                    'event' => 'email_delivery_retry',
-                    'template' => $template,
-                    'attempt' => $attempt,
-                    'exception' => $th,
-                ]);
-                $this->pauseBeforeRetry($attempt);
-            } catch (Throwable $th) {
-                $this->alert($template, $attempt, $th);
-                throw new EmailDeliveryException($template, $attempt, $th);
-            }
+        if ($template) {
+            // Render the template to get both subject and content
+            $wrapper = $this->twig->load($template);
+            $render = static fn (): array => [
+                trim($wrapper->renderBlock('subject', $data)),
+                $wrapper->render($data),
+            ];
+            [$subject, $content] = $this->locales
+                ? $this->locales->within($locale, $render)
+                : $render();
+            $email
+                ->subject($subject)
+                ->html($content);
         }
+
+        /** @var Attachment $attachment */
+        foreach ($attachments as $attachment) {
+            $email->attach(
+                $attachment->content,
+                $attachment->name,
+                $attachment->contentType
+            );
+        }
+
+        $this->transport->send($email);
     }
 
-    /** The alert the operators watch for (HIGH_AVAILABILITY.md, section 6): no address, no content. */
-    private function alert(?string $template, int $attempts, Throwable $error): void
+    /** A plain-text message, for operations alerts that must not depend on a template. */
+    public function sendTextOrFail(array $recipients, string $subject, string $text): void
     {
-        $this->logger?->critical('E-mail delivery failed.', [
-            'event' => 'email_delivery_failed',
-            'template' => $template,
-            'attempts' => $attempts,
-            'exception' => $error,
-        ]);
-    }
-
-    protected function pauseBeforeRetry(int $attempt): void
-    {
-        usleep(250_000 * $attempt);
+        $this->transport->send($this->createEmail()->to(...$recipients)->subject($subject)->text($text));
     }
 
     private function createEmail(): Email

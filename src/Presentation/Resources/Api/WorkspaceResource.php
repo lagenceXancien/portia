@@ -28,27 +28,46 @@ class WorkspaceResource implements JsonSerializable
         $data = [
             'id' => $ws->getId(),
             'name' => $ws->getName(),
+            'kind' => $ws->getKind()->value,
+            'is_personal' => $ws->isPersonal(),
             'created_at' => new DateTimeResource($ws->getCreatedAt()),
             'updated_at' => new DateTimeResource($ws->getUpdatedAt()),
         ];
 
         if (in_array('private', $this->extend, true)) {
-            $mode = (string) Application::make(
+            $configuredMode = (string) Application::make(
                 'option.billing.usage_mode',
                 'unpaced'
             );
-            $hours = (int) Application::make(
-                'option.billing.session_hours',
-                6
+            $mode = $configuredMode === 'session' ? 'session' : 'unpaced';
+            $hours = min(
+                24,
+                max(
+                    1,
+                    (int) Application::make(
+                        'option.billing.session_hours',
+                        6
+                    )
+                )
             );
             $sub = $ws->getSubscription();
 
             $data += [
+                'kind_review_required' => $ws->requiresKindReview(),
+                'knowledge_actions' => [
+                    'configure' => $ws->isShared(),
+                    'link_sharepoint' => $ws->isShared(),
+                ],
                 'address' => $ws->getAddress(),
                 'is_eligible_for_trial' => $ws->isEligibleForTrial(),
                 'is_eligible_for_free_plan' => $ws->isEligibleForFreePlan(),
                 'credit_count' => $ws->getCreditCount(),
                 'total_credit_count' => $ws->getTotalCreditCount(),
+                // Ce qu'il reste du cycle, en pourcentage. Un pourcentage n'est
+                // pas un prix : il prévient avant le mur sans mettre un montant
+                // devant quelqu'un qui ne sait pas ce que vaut un crédit. Null
+                // quand rien ne plafonne, donc rien à annoncer.
+                'credit_left_percent' => self::creditLeftPercent($ws),
                 'subscription' => $sub
                     ? new SubscriptionResource($sub)
                     : null,
@@ -64,19 +83,21 @@ class WorkspaceResource implements JsonSerializable
             ];
 
             if ($mode === 'session') {
-                $rate = (int) Application::make(
+                $rate = (float) Application::make(
                     'option.billing.credits_per_currency',
                     1
                 );
-                $rate = max(1, $rate);
+                $rate = is_finite($rate) && $rate > 0 ? $rate : 1.0;
                 $currencyCode = (string) Application::make(
                     'option.billing.currency',
                     'USD'
                 );
                 $fractionDigits = Currencies::getFractionDigits($currencyCode);
-                $data['credit_balance'] = (
-                    $ws->getCreditCount()->value / $rate
-                ) * (10 ** $fractionDigits);
+                $addonCredits = $ws->getCreditCount()->value;
+                $data['credit_balance'] = $addonCredits === null
+                    ? null
+                    : ((float) $addonCredits / $rate)
+                        * (10 ** $fractionDigits);
             }
         }
 
@@ -96,6 +117,18 @@ class WorkspaceResource implements JsonSerializable
      * @return array<UserResource>
      * @throws Exception
      */
+    /** La part du cycle encore disponible, ou null quand il n'y a pas de cycle. */
+    private static function creditLeftPercent(WorkspaceEntity $ws): ?int
+    {
+        $allowance = $ws->getSubscription()?->getPlan()->getCreditCount()->value;
+        $left = $ws->getTotalCreditCount()->value;
+        if ($allowance === null || $left === null || (float) $allowance <= 0) { return null; }
+
+        // Des crédits achetés en plus repoussent le mur : ils tiennent le
+        // pourcentage en haut plutôt que de le faire dépasser cent.
+        return (int) min(100, max(0, round((float) $left * 100 / (float) $allowance)));
+    }
+
     private function getUsers(): array
     {
         $users = [];
@@ -142,7 +175,7 @@ class WorkspaceResource implements JsonSerializable
         }
 
         if ($cap !== null && $used !== null) {
-            $percentage = min(100, ($used / $cap) * 100);
+            $percentage = min(100, ((float) $used / $cap) * 100);
         }
 
         return [

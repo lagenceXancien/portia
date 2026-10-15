@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function payoutView() {
     Alpine.data('payout', (payout) => ({
         isProcessing: false,
@@ -23,7 +25,7 @@ export function payoutView() {
 
                     window.modal.close();
                     this.isProcessing = false;
-                    toast.success('Payout has been approved successfully!');
+                    toast.success(__('Payout has been approved successfully!'));
 
                 })
                 .catch(error => this.isProcessing = false);
@@ -40,7 +42,7 @@ export function payoutView() {
 
                     window.modal.close();
                     this.isProcessing = false;
-                    toast.success('Payout has been rejected successfully!');
+                    toast.success(__('Payout has been rejected successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         }

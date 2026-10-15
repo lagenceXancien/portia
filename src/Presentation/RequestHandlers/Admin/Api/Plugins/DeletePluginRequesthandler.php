@@ -14,7 +14,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
-use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/[:vendor]/[:package]', method: RequestMethod::DELETE)]
 class DeletePluginRequesthandler extends PluginsApi implements
@@ -30,11 +29,7 @@ class DeletePluginRequesthandler extends PluginsApi implements
         $vendor = $request->getAttribute('vendor');
         $package = $request->getAttribute('package');
 
-        $user = $request->getAttribute(UserEntity::class);
-        $cmd = new UninstallPluginCommand(
-            $vendor . "/" . $package,
-            $user instanceof UserEntity ? (string) $user->getId()->getValue() : null,
-        );
+        $cmd = new UninstallPluginCommand($vendor . "/" . $package);
 
         try {
             $this->dispatcher->dispatch($cmd);

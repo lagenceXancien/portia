@@ -10,6 +10,14 @@ list("voices",
 {{ strings|json_encode|raw }})
 {% endset %}
 
+{% set recents = {
+	label: p__('nav', 'Voiceover'),
+	item_url: 'app/voiceover',
+	library_url: 'app/library/speeches',
+	api_type: 'speeches',
+	select: false,
+} %}
+
 {% block title p__('title', 'Voices')|title %}
 
 {% block template %}
@@ -806,9 +814,7 @@ list("voices",
 						<div class="flex justify-between items-center">
 							<h2 class="text-xl">{{ p__('heading', 'Edit voice') }}</h2>
 
-							<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-								<i class="text-xl ti ti-x"></i>
-							</button>
+							{% include "/snippets/modal-close.twig" %}
 						</div>
 
 						<template x-if="currentResource.user?.id == $store.user.id">
@@ -845,7 +851,7 @@ list("voices",
 										<div>
 											<div class="font-bold">{{ p__('audience', 'Workspace') }}</div>
 											<div class="text-xs text-content-dimmed">
-												{{ __('Accesible by team members.') }}
+												{{ __('Accessible by team members.') }}
 											</div>
 										</div>
 
@@ -884,9 +890,7 @@ list("voices",
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl" x-text="currentResource?.name"></h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<template x-if="currentResource?.supported_languages?.length > 0">
@@ -918,9 +922,7 @@ list("voices",
 					<div class="flex gap-4 justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'Instant voice cloning') }}</h2>
 
-						<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-							<i class="text-xl ti ti-x"></i>
-						</button>
+						{% include "/snippets/modal-close.twig" %}
 					</div>
 
 					<div class="flex flex-col gap-4">
@@ -1123,7 +1125,7 @@ list("voices",
 								<div class="flex relative z-10 flex-col gap-2 items-center">
 									<div class="flex gap-1 items-center h-8">
 										<template x-for="bar in visualizerBars" :key="bar.id">
-											<div :style="`height: ${bar.height}px`" class="w-1.5 rounded-full transition-all duration-100 ease-out" :class="bar.active ? 'bg-content' : 'bg-line-dimmed'"></div>
+											<div :style="`height: ${bar.height}px`" class="w-1.5 rounded-full transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] duration-100 ease-out" :class="bar.active ? 'bg-content' : 'bg-line-dimmed'"></div>
 										</template>
 									</div>
 									<div class="mt-2 text-xs text-content-dimmed">
@@ -1262,7 +1264,8 @@ list("voices",
 		</modal-element>
 	{% endif %}
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete voice'),
     message: __('Do you really want to delete the voice?'),
     title: '`${currentResource.name}`',
     details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')

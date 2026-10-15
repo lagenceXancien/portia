@@ -4,6 +4,39 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import FullReload from 'vite-plugin-full-reload';
 
+// Tabler ships filled icons as a separate font whose classes collide with the
+// outline ones (`.ti-circle-check` exists in both). Re-emit the filled glyphs
+// as `.ti-<name>-filled` so both fonts load side by side and existing markup,
+// stored icon names and extensions keep working.
+function tablerFilled() {
+    const marker = '/* @tabler-filled-glyphs */';
+    const source = './node_modules/@tabler/icons-webfont/dist/tabler-icons-filled.min.css';
+
+    return {
+        name: 'tabler-filled-glyphs',
+        enforce: 'pre',
+        transform(code, id) {
+            if (!id.split('?')[0].endsWith('resources/assets/css/icons.css')) {
+                return null;
+            }
+
+            const names = [...fs.readFileSync(source, 'utf8')
+                .matchAll(/\.ti-([a-z0-9-]+):before\{content:"([^"]+)"\}/g)];
+
+            if (names.length === 0) {
+                this.error('No filled glyphs found in ' + source + '; the Tabler CSS format may have changed.');
+            }
+
+            const selectors = names.map(([, name]) => `.ti-${name}-filled`).join(',');
+            const glyphs = names
+                .map(([, name, content]) => `.ti-${name}-filled:before{content:"${content}"}`)
+                .join('');
+
+            return code.replace(marker, `${selectors}{font-family:"tabler-icons-filled" !important}${glyphs}`);
+        },
+    };
+}
+
 let input = {
     base: './resources/assets/js/base/index.js',
     app: './resources/assets/js/app/index.js',
@@ -60,16 +93,18 @@ export default defineConfig(({ mode }) => {
                 'katex',
                 'libphonenumber-js',
                 'morphdom',
-                '@editorjs/editorjs',
-                '@editorjs/header',
-                '@editorjs/list',
-                '@editorjs/checklist',
-                '@editorjs/quote',
-                '@editorjs/code',
-                '@editorjs/table',
-                '@editorjs/underline',
-                '@editorjs/inline-code',
-                '@editorjs/marker',
+                '@tiptap/core',
+                '@tiptap/pm/model',
+                '@tiptap/pm/state',
+                '@tiptap/pm/view',
+                '@tiptap/starter-kit',
+                '@tiptap/extension-list',
+                '@tiptap/extension-table',
+                '@tiptap/extension-highlight',
+                '@tiptap/extensions',
+                'lexical',
+                '@lexical/plain-text',
+                '@lexical/history',
             ], // Explicitly include required dependencies
         },
         server: {
@@ -81,12 +116,16 @@ export default defineConfig(({ mode }) => {
                 host: devServerHost,
                 clientPort: devServerPort,
                 overlay: true,
-            }
+            },
+            // Scripts Windows verrouillés (install-local-cron.ps1) faisaient
+            // tomber le serveur au démarrage ; le front n'en dépend pas.
+            watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**'] },
         },
         css: {
             devSourcemap: true,
         },
         plugins: [
+            tablerFilled(),
             react(),
             tailwindcss(),
             FullReload([

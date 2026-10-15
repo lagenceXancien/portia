@@ -171,7 +171,7 @@ list("voices")
 						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="status" class="hidden peer" :checked="voice.status == 1" @click="toggleStatus(voice)">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('status', 'Inactive') }}
@@ -218,8 +218,10 @@ list("voices")
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete voice'),
     message: __('Do you really want to delete :title?'),
+    details: __('This voice will be permanently deleted. This action cannot be reverted once confirmed.'),
     title: '`${currentResource.name}`'
   } %}
 {% endblock %}

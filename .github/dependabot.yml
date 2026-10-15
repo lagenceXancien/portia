@@ -36,33 +36,3 @@ updates:
       time: "07:00"
       timezone: Atlantic/Reykjavik
     open-pull-requests-limit: 5
-
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "07:30"
-      timezone: Atlantic/Reykjavik
-    open-pull-requests-limit: 5
-
-  # Images of the Compose files (MySQL, phpMyAdmin, SeaweedFS), C2-13.
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "07:45"
-      timezone: Atlantic/Reykjavik
-    open-pull-requests-limit: 5
-
-  # Images used by the CI only (ShellCheck, Semgrep, MySQL service, S3
-  # storage), listed in docker/ci/Dockerfile for this purpose, C2-13.
-  - package-ecosystem: docker
-    directory: /docker/ci
-    schedule:
-      interval: weekly
-      day: monday
-      time: "08:00"
-      timezone: Atlantic/Reykjavik
-    open-pull-requests-limit: 5

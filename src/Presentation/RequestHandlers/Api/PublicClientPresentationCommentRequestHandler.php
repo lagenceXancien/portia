@@ -21,6 +21,7 @@ use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Resources\Api\ClientPresentationCommentResource;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\ClientPresentationPasswordGuard;
 use Presentation\Security\CanonicalPublicUrl;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -46,6 +47,7 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
         private ClientPresentationRecipientRepositoryInterface $recipients,
         private ClientPresentationCommentRepositoryInterface $comments,
         private EmailService $email,
+        private ClientPresentationPasswordGuard $passwordGuard,
         private ClientPresentationPublicAccess $publicAccess,
         private CacheInterface $cache,
         ?CanonicalPublicUrl $publicUrls = null,
@@ -58,7 +60,8 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
         $this->validator->validateRequest($request, [
             'name' => 'required|string|max:120',
             'email' => 'required|string|max:254',
-            'message' => 'required|string|max:4000',
+            'message' => 'sometimes|nullable|string|max:4000',
+            'annotations' => 'sometimes|nullable|array',
             'website' => 'sometimes|nullable|string|max:255',
             'captcha-token' => 'sometimes|nullable|string',
             'recipient_token' => 'sometimes|nullable|string',
@@ -71,11 +74,11 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
         try {
             $presentation = $this->presentations->ofPublicToken((string) $request->getAttribute('token'));
         } catch (ClientPresentationNotFoundException) {
-            return new JsonResponse(['message' => 'Présentation introuvable.'], StatusCode::NOT_FOUND);
+            return new JsonResponse(['message' => __('Presentation not found.')], StatusCode::NOT_FOUND);
         }
 
         if (!$presentation->isPubliclyReadable()) {
-            return new JsonResponse(['message' => 'Présentation indisponible.'], StatusCode::FORBIDDEN);
+            return new JsonResponse(['message' => __('Presentation unavailable.')], StatusCode::FORBIDDEN);
         }
 
         $payload = (object) ($request->getParsedBody() ?: []);
@@ -83,18 +86,36 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
             return new JsonResponse(['ok' => true], StatusCode::OK);
         }
 
-        if (!$this->passwordMatches($presentation->getMetadata(), (string) ($payload->password ?? ''))) {
-            return new JsonResponse(['message' => 'Mot de passe incorrect.'], StatusCode::FORBIDDEN);
+        // Essais ratés comptés par lien et par adresse (audit C2-33).
+        $refusal = $this->passwordGuard->refusal($presentation, (string) ($payload->password ?? ''), $request);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        // Points placed on a render (e26) need the render they were placed on; their numbered remarks
+        // follow the comment's own words, so the e-mail and the bell read them too.
+        $annotations = ClientPresentationCommentEntity::cleanAnnotations(json_decode(json_encode($payload->annotations ?? null), true));
+        $message = trim((string) ($payload->message ?? ''));
+        if ($annotations !== null && trim((string) ($payload->block_id ?? '')) === '') {
+            throw new ValidationException(__('Points can only be placed on a picture or a video.'), 'annotations');
+        }
+        if ($annotations !== null) {
+            $message = ($message === '' ? '' : $message . "\n\n") . implode("\n", array_map(fn (array $point, int $n) => ($n + 1) . '. '
+                . ($point['t'] !== null ? sprintf('(%d:%02d) ', intdiv((int) $point['t'], 60), (int) $point['t'] % 60) : '')
+                . $point['text'], $annotations, array_keys($annotations)));
+        }
+        if ($message === '') {
+            throw new ValidationException(__('Write your comment.'), 'message');
         }
 
         $email = trim((string) ($payload->email ?? ''));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new ValidationException('Adresse email invalide.', 'email');
+            throw new ValidationException(__('Invalid email address.'), 'email');
         }
 
         if (!$this->allowComment($presentation->getPublicToken() ?: '', $email, $this->clientIp($request))) {
             return new JsonResponse(
-                ['message' => 'Trop de commentaires envoyés. Réessayez dans quelques minutes.'],
+                ['message' => __('Too many comments sent. Try again in a few minutes.')],
                 StatusCode::TOO_MANY_REQUESTS
             );
         }
@@ -113,7 +134,7 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
 
             if ($blockId === null) {
                 return new JsonResponse(
-                    ['message' => 'La section commentée est introuvable.'],
+                    ['message' => __('The section you commented on can’t be found.')],
                     StatusCode::UNPROCESSABLE_ENTITY
                 );
             }
@@ -136,15 +157,18 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
             $presentation,
             trim((string) $payload->name),
             $email,
-            trim((string) $payload->message),
+            $message,
             $recipient,
             $blockId,
             $assetType,
             $assetId
         );
+        if ($annotations !== null && in_array($assetType, ['image', 'video'], true)) {
+            $comment->setAnnotations($annotations);
+        }
 
         $this->comments->add($comment)->flush();
-        $this->notifyOwner($request, $presentation, $comment, $email);
+        $this->notifyOwner($request, $presentation, $comment, $email, $message);
 
         return new JsonResponse(
             $this->publicAccess->publicComment((new ClientPresentationCommentResource($comment))->jsonSerialize()),
@@ -155,12 +179,6 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
     private function absoluteUrl(ServerRequestInterface $request, string $path): string
     {
         return $this->publicUrls->forPath($path);
-    }
-
-    private function passwordMatches(array $metadata, string $password): bool
-    {
-        $hash = (string) (($metadata['share']['password_hash'] ?? '') ?: '');
-        return $hash === '' || password_verify($password, $hash);
     }
 
     private function clientIp(ServerRequestInterface $request): string
@@ -184,7 +202,8 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
         ServerRequestInterface $request,
         ClientPresentationEntity $presentation,
         ClientPresentationCommentEntity $comment,
-        string $authorEmail
+        string $authorEmail,
+        string $message
     ): void {
         $key = 'client_presentation.comment.email.' . sha1(
             (string) $presentation->getId() . '|' . strtolower($authorEmail)
@@ -193,8 +212,22 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
             return;
         }
 
+        // In the owner's bell (e21), in their language.
+        $owner = $presentation->getUser();
+        \Application::make(\Shared\Infrastructure\Notifications\Notifications::class)->notify(
+            (string) $owner->getId(),
+            (string) $presentation->getWorkspace()->getId(),
+            'client_comment',
+            \Application::make(\Shared\Infrastructure\I18n\LocaleTranslator::class)->within(
+                $owner->getLanguage()->value,
+                fn (): string => __('New client feedback on :title', [':title' => (string) $presentation->getTitle()])
+            ),
+            '/app/presentations/' . (string) $presentation->getId(),
+            $message
+        );
+
         $this->email->sendTemplate(
-            $presentation->getUser()->getEmail()->value,
+            $presentation->getUser()->requireContactEmail()->value,
             '@emails/client-presentation-feedback.twig',
             [
                 'presentation' => $presentation,
@@ -203,6 +236,7 @@ class PublicClientPresentationCommentRequestHandler extends AbstractRequestHandl
                     $request,
                     '/app/presentations/' . (string) $presentation->getId()
                 ),
+                'locale' => $presentation->getUser()->getLanguage()->value,
             ]
         );
 

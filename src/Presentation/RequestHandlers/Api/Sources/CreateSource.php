@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Sources;
 
 use Ai\Domain\ValueObjects\Visibility;
 use Ai\Infrastructure\Exceptions\UnreadableDocumentException;
+use Ai\Infrastructure\Services\WebResearch\WebResearchRequestException;
 use Dataset\Application\Commands\CreateDataUnitCommand;
 use Dataset\Domain\Entities\AbstractDataUnitEntity;
 use Dataset\Domain\Entities\FileUnitEntity;
@@ -16,6 +17,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\WebPageRetrievalException;
 use Presentation\Resources\Api\FileUnitResource;
 use Presentation\Resources\Api\LinkUnitResource;
 use Presentation\Response\JsonResponse;
@@ -77,10 +79,13 @@ class CreateSource extends SourcesApi implements RequestHandlerInterface
             $res = $this->dispatcher->dispatch($cmd);
         } catch (UnreadableDocumentException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: 'The document could not be read.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
+                previous: $th,
+                errorCode: 'unreadable_document',
             );
+        } catch (WebResearchRequestException $th) {
+            throw new WebPageRetrievalException($th);
         }
 
         match (true) {

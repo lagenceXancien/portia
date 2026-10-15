@@ -4,21 +4,18 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\App;
 
-use Ai\Application\Commands\ReadLibraryItemCommand;
-use Ai\Domain\Entities\CompositionEntity;
-use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\AccessControls\LibraryItemAccessControl;
-use Presentation\AccessControls\Permission;
 use Presentation\Resources\Api\CompositionResource;
+use Presentation\Services\BrainstormChatContext;
+use Presentation\Services\CompositionViewLoader;
 use Presentation\Response\RedirectResponse;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/composer/[uuid:id]?', method: RequestMethod::GET)]
@@ -26,12 +23,12 @@ class ComposerView extends AppView implements
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher,
-        private LibraryItemAccessControl $ac,
-
+        private CompositionViewLoader $compositions,
+        private BrainstormChatContext $brainstorm,
         #[Inject('option.features.composer.is_enabled')]
         private bool $isEnabled = false
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -42,27 +39,26 @@ class ComposerView extends AppView implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
-        $id = $request->getAttribute('id');
+        $resourceId = $request->getAttribute('id');
         $data = [];
 
-        if ($id) {
-            $cmd = new ReadLibraryItemCommand($id);
-
-            try {
-                $composition = $this->dispatcher->dispatch($cmd);
-
-                if (
-                    !($composition instanceof CompositionEntity)
-                    || !$this->ac->isGranted(Permission::LIBRARY_ITEM_READ, $user, $composition)
-                ) {
-                    return new RedirectResponse('/app/composer');
-                }
-            } catch (LibraryItemNotFoundException $th) {
+        if ($resourceId) {
+            $composition = $this->compositions->findReadable(
+                $resourceId,
+                $user
+            );
+            if (!$composition) {
                 return new RedirectResponse('/app/composer');
             }
 
             $data['composition'] = new CompositionResource($composition);
         }
+
+        $data += $this->brainstorm->forModule(
+            'composer',
+            __('Music brainstorm'),
+            $request->getAttribute(WorkspaceEntity::class)
+        );
 
         return new ViewResponse(
             '/templates/app/composer.twig',

@@ -10,6 +10,7 @@ use Preset\Domain\Repositories\PresetOutputTemplateRepositoryInterface;
 use Preset\Domain\Repositories\PresetRepositoryInterface;
 use Preset\Infrastructure\DoctrineOrm\PresetOutputTemplateRepository;
 use Preset\Infrastructure\DoctrineOrm\PresetRepository;
+use Preset\Infrastructure\Services\SeedSourceRegistry;
 use Shared\Infrastructure\BootstrapperInterface;
 
 class PresetModuleBootstrapper implements BootstrapperInterface
@@ -31,5 +32,8 @@ class PresetModuleBootstrapper implements BootstrapperInterface
             PresetOutputTemplateRepositoryInterface::class,
             PresetOutputTemplateRepository::class
         );
+        // One instance: plugins add their sets to it in boot(), and the
+        // Starter content pages read it back.
+        $this->app->set(SeedSourceRegistry::class, new SeedSourceRegistry());
     }
 }

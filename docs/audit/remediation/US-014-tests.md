@@ -14,8 +14,7 @@ et la mise en place de la recette Docker (US-005).
 
 Rapports JUnit archivés :
 
-- [US-014-phpunit-junit.xml](US-014-phpunit-junit.xml)
-- [US-014-vitest-junit.xml](US-014-vitest-junit.xml)
+- Rapports JUnit PHPUnit et Vitest : retirés lors de la réunion avec la V5.1 (15/10/2026), ils portaient sur la version d'avant ; à régénérer sur la version réunie.
 
 La CI produit les mêmes rapports à chaque exécution (`var/reports/phpunit.xml`
 et `var/reports/vitest.xml` dans les artefacts `php-evidence-<sha>` et

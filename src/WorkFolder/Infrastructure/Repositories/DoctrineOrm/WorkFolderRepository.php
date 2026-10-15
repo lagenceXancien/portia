@@ -76,6 +76,33 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     }
 
     #[Override]
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->filter(static function (QueryBuilder $qb) use ($ids) {
+            if ($ids === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+            $qb->andWhere(self::ALIAS . '.id.value IN (:accessIds)')
+                ->setParameter(
+                    'accessIds',
+                    array_map(static fn(Id $id): string => $id->getValue()->getBytes(), $ids),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
+    public function excludeOwnedBy(\User\Domain\Entities\UserEntity $user): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($user) {
+            $qb->andWhere(self::ALIAS . '.owner IS NULL OR ' . self::ALIAS . '.owner != :excludedOwner')
+                ->setParameter('excludedOwner', $user->getId()->getValue()->getBytes(), Types::STRING);
+        });
+    }
+
+    #[Override]
     public function filterByParent(WorkFolderEntity $parent): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($parent) {
@@ -89,6 +116,22 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     {
         return $this->filter(static function (QueryBuilder $qb) {
             $qb->andWhere(self::ALIAS . '.parent IS NULL');
+        });
+    }
+
+    #[Override]
+    public function filterNotTrashed(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.deletedAt IS NULL');
+        });
+    }
+
+    #[Override]
+    public function filterTrashed(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.deletedAt IS NOT NULL');
         });
     }
 

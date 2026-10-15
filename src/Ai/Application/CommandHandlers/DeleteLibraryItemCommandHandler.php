@@ -7,6 +7,8 @@ namespace Ai\Application\CommandHandlers;
 use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use File\Domain\Entities\FileEntity;
@@ -19,6 +21,7 @@ class DeleteLibraryItemCommandHandler
         private LibraryItemRepositoryInterface $repo,
         private VectorStoreInterface $store,
         private FileService $files,
+        private ?\AgentWork\Infrastructure\Chat\AgentToolProvider $agentTool = null,
     ) {
     }
 
@@ -31,7 +34,23 @@ class DeleteLibraryItemCommandHandler
             ? $cmd->item
             : $this->repo->ofId($cmd->item);
 
+        // Un travail agentique vit sur le serveur : supprimer la conversation
+        // qui le montrait ne doit pas le laisser dépenser sans surveillance.
+        if ($item instanceof ConversationEntity) {
+            $this->agentTool?->release($item);
+        }
+
         $this->repo->remove($item);
+
+        // Un souvenir supprime doit cesser d'influencer les reponses, donc son
+        // vecteur part avec lui. Un vecteur deja absent n'est pas une erreur.
+        if ($item instanceof MemoryEntity) {
+            try {
+                $this->store->remove($item->getId());
+            } catch (Throwable) {
+                // Rien a rattraper.
+            }
+        }
 
         foreach ($item->getFiles() as $file) {
             try {

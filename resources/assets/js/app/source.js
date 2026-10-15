@@ -60,6 +60,8 @@ export function source() {
             Object.assign(options.source, data);
           }
           window.modal.close();
+          // Said, as the other gestures are (r20).
+          toast.success(__('Source saved.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -150,10 +152,23 @@ export function source() {
       }
 
       window.modal.close();
+      // Une ressource en échec n'est plus « en attente » : sans ce partage,
+      // l'écran annonçait une réussite pour un téléversement qui n'a rien
+      // ajouté, et la section restait vide sans rien dire.
+      const failed = this.resources.filter((r) => r.status === 'error');
+      const added = this.resources.length - failed.length;
       this.resources = [];
 
       this.isProcessing = false;
-      toast.success(__('Sources have been added successfully!'));
+
+      if (failed.length > 0) {
+        toast.error(failed[0].error || __('Couldn’t add the resource.'));
+        return;
+      }
+
+      if (added > 0) {
+        toast.success(__('Sources have been added successfully!'));
+      }
     },
 
     uploadResource(resource) {

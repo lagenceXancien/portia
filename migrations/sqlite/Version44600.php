@@ -9,29 +9,40 @@ use Doctrine\Migrations\AbstractMigration;
 
 final class Version44600 extends AbstractMigration
 {
+    private const INDEX_NAME = 'IDX_LIBRARY_ITEM_EXPIRES_AT';
+
     public function getDescription(): string
     {
-        return 'Remembers the payment webhook events already processed (C2-34).';
+        return 'Indexes temporary library item expiry for predictable incognito chat purges.';
     }
 
     public function up(Schema $schema): void
     {
-        if (!$schema->hasTable('payment_webhook_event')) {
-            $this->addSql(<<<'SQL'
-CREATE TABLE payment_webhook_event (
-    gateway VARCHAR(32) NOT NULL,
-    event_id VARCHAR(255) NOT NULL,
-    received_at DATETIME NOT NULL,
-    PRIMARY KEY (gateway, event_id)
-)
-SQL);
+        if (!$schema->hasTable('library_item')) {
+            return;
         }
+
+        $table = $schema->getTable('library_item');
+        if (!$table->hasColumn('expires_at') || $table->hasIndex(self::INDEX_NAME)) {
+            return;
+        }
+
+        $this->addSql(
+            'CREATE INDEX ' . self::INDEX_NAME . ' ON library_item (expires_at)'
+        );
     }
 
     public function down(Schema $schema): void
     {
-        if ($schema->hasTable('payment_webhook_event')) {
-            $this->addSql('DROP TABLE payment_webhook_event');
+        if (!$schema->hasTable('library_item')) {
+            return;
+        }
+
+        $table = $schema->getTable('library_item');
+        if ($table->hasIndex(self::INDEX_NAME)) {
+            $this->addSql(
+                'DROP INDEX ' . self::INDEX_NAME
+            );
         }
     }
 }

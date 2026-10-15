@@ -1,9 +1,13 @@
 'use strict';
 
+import { imageOutputFiles } from './image-outputs.js';
+
 import Alpine from 'alpinejs';
 import React, {
     createContext,
+    lazy,
     memo,
+    Suspense,
     useCallback,
     useContext,
     useEffect,
@@ -22,13 +26,23 @@ import {
     addEdge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { delegate } from 'tippy.js';
 import './visual-studio.css';
 
 import api from './api';
+import { useConfirmation } from './visual-studio/confirmation-dialog.jsx';
+import { projectLocation } from './visual-studio/project-location.js';
+import { contextDate } from './visual-studio/context-date.js';
+import { studioResultHref } from './visual-studio/studio-link.js';
+import { updateRunProgress } from './visual-studio/run-progress.js';
+import FlowRunProgress from './visual-studio/run-progress.jsx';
+import { ACTION_BUTTON, ADD_TILE, ICON_BUTTON, MEDIA_TILE, MODAL_CLOSE, ROW_ICON_BUTTON, TILE_REMOVE } from './visual-studio/v5.js';
 import { selectCompatibleVideoAdapter } from './visual-studio-model-routing';
+import { createAdapterCostEstimate, findCycleNodeIds, hasPathBetween } from './visual-studio/graph';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
+import { modelPicker } from './model-picker';
 import { lastUsed } from './last-used';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -55,36 +69,45 @@ import {
     isElementMediaField,
     isElementMediaListField,
     jsonItemTemplate,
+    paramOptions,
     parseJsonParam,
     prepareKlingVoiceSample,
     randomSeed,
-    rangeProgress,
-    ratioPreviewStyle,
     rgbToHex,
-    sizeOptionMeta,
     supportedAudioRecordingMimeType,
     uploadImageToLibrary,
     VOICE_MODE_OPTIONS,
 } from './model-params';
 
-installVisualStudioDomMutationGuard();
+const MediaPreviewModal = lazy(() => import('./visual-studio/media-preview.jsx'));
+
 
 // ─── Localisation ─────────────────────────────────────────────────────────────
 const VS_LOCALE = typeof document !== 'undefined' && document.documentElement.lang?.startsWith('fr') ? 'fr' : 'en';
+// The product's name set in Settings › General (r05), as the page's application-name meta gives it.
+const VS_PRODUCT = (typeof document !== 'undefined' && document.querySelector('meta[name="application-name"]')?.content?.trim()) || 'Avatawork';
 const VS_STRINGS = {
     en: {
+        confirmCancel: 'Cancel', confirmChanged: 'The project, target or permissions changed. Please try again.', confirmLeave: 'Leave without saving', confirmTrash: 'Move to trash', confirmRevoke: 'Revoke link', confirmRevokeMessage: 'Readers will no longer be able to use this link.', confirmResetFlow: 'Reset canvas', confirmResetFlowMessage: 'The current flow will be replaced by the default flow.', confirmTemplate: 'Replace flow', confirmTemplateMessage: 'The current nodes and connections will be replaced by this template.', confirmDeleteTemplate: 'Delete template', confirmDeleteTemplateMessage: 'Delete the saved template “:title”?', confirmResetNode: 'Reset node', confirmResetNodeMessage: 'Reset “:title”? Settings, outputs and history will be cleared. Connections will be preserved.', confirmDeleteOutput: 'Delete output', confirmDeleteOutputMessage: 'This flow will no longer have a final output node.',
+        pickerTitle: 'Choose a model', pickerSearch: 'Search models',
+        openImageStudio: 'Open in Image Studio', openVideoStudio: 'Open in Video Studio', studioNewTab: 'Opens in a new tab; your canvas stays open.',
+        flowProgress: 'Flow progress', flowWave: 'Wave', flowCompleted: 'completed', flowRunning: 'running', flowFailed: 'failed', flowQueued: 'waiting',
+        emptyCanvasTitle: 'Build your first flow',
+        emptyCanvasHelp: 'Start from a ready-made flow, or add a node and connect the next steps.',
+        emptyCanvasTemplates: 'Choose a flow template',
+        emptyCanvasAddNode: 'Add the first node',
         // Palette tabs
         tabFlows: 'Flows', tabPinned: 'Pinned',
         // Node groups
         groupInputs: 'Inputs', groupGeneration: 'Generation', groupMotion: 'Motion',
-        groupOutput: 'Output', groupOrganization: 'Organization',
-        groupLabels: { Inputs: 'Inputs', Generation: 'Generation', Motion: 'Motion', Output: 'Output', Organization: 'Organization' },
+        groupOutput: 'Output', groupOrganization: 'Organization', groupModifiers: 'Modifiers',
         // Group hints
         hintInputs: 'Prompts, source images and references.',
         hintGeneration: 'Image and video generation blocks.',
         hintMotion: 'Camera, action and timing direction.',
         hintOutput: 'Final deliverables and result collectors.',
         hintOrganization: 'Structure large flows into visual sections.',
+        hintModifiers: 'Style, colors and character direction applied to generation nodes.',
         // Role labels (also used as palette item titles)
         roleLabels: { finalOutput: 'Final output', groupFrame: 'Group frame', imageGeneration: 'Image generation', imageInput: 'Image input', videoInput: 'Video input', maskInput: 'Mask input', motionPrompt: 'Motion prompt', prompt: 'Prompt', referenceImage: 'Reference image', videoGeneration: 'Video generation', imageEdit: 'Instruction edit', removeBackground: 'Remove background', backgroundReplace: 'Replace background', cameraControl: 'Camera control', endFrame: 'End frame', audioGeneration: 'Audio generation', upscale: 'Upscale', stylePreset: 'Style preset', colorPalette: 'Color palette', batchVariants: 'Batch variants', modelCompare: 'Model comparison', characterConsistency: 'Character' },
         // Short palette item descriptions (by role)
@@ -208,6 +231,9 @@ const VS_STRINGS = {
         // Canvas buttons & placeholders
         generateImage: 'Generate image', generateVideo: 'Generate video', generateAudio: 'Generate audio', upscaleImage: 'Upscale', generating: 'Running',
         applyEdit: 'Apply edit', clearResult: 'Clear result',
+        generate: 'Generate', rerun: 'Run again', expand: 'Expand', download: 'Download', animateToVideo: 'Animate to video',
+        revertToCanvasModel: 'Back to the canvas model', generatingProgress: 'Generating…', done: 'Done',
+        missingPrompt: 'Missing prompt', missingImage: 'Missing image', missingVideo: 'Missing source video', missingInstruction: 'Missing instruction',
         promptPlaceholder: 'Describe the visual direction',
         instructionPlaceholder: 'Describe the change (e.g. make the jacket red)',
         backgroundPromptPlaceholder: 'Describe the new background',
@@ -235,6 +261,10 @@ const VS_STRINGS = {
         previewImage: 'Preview image', previewVideo: 'Preview video', refreshLibraryImages: 'Refresh library images',
         // Run history
         runLog: 'Log', clearLog: 'Clear log',
+        saveStateSaved: 'Saved', saveStateConflict: 'Changed elsewhere',
+        saveFailed: 'This canvas could not be saved.',
+        saveConflict: 'This canvas was changed elsewhere. Reload it before continuing, or your changes will overwrite theirs.',
+        saveLeaveUnsaved: 'The latest changes could not be saved. Leave anyway and lose them?',
         selectAsFinal: 'Select as final', selectedFinal: 'Selected', selectedFinalLabel: 'Selected final',
         beforeAfterLabel: 'Before/after',
         // Model options
@@ -253,6 +283,7 @@ const VS_STRINGS = {
         upscaleModelUnavailable: 'Select an upscale model included in this workspace plan.',
         compareModelUnavailable: 'Select at least one image model included in this workspace plan.',
         costUnavailable: 'Cost unavailable', costUnknown: 'Unknown',
+        estimatePrefix: 'Est.', actualPrefix: 'Actual', creditOne: 'credit', creditMany: 'credits',
         minimumCreditsRequired: 'Minimum credits required',
         unavailableModelSingular: 'model not enabled', unavailableModelPlural: 'models not enabled',
         unavailableModelShort: 'not enabled',
@@ -279,18 +310,26 @@ const VS_STRINGS = {
         deleteNodeLocked: 'Cancel the active generation before deleting',
     },
     fr: {
+        confirmCancel: 'Annuler', confirmChanged: 'Le projet, la cible ou les droits ont changé. Recommencez cette action.', confirmLeave: 'Quitter sans enregistrer', confirmTrash: 'Mettre à la corbeille', confirmRevoke: 'Révoquer le lien', confirmRevokeMessage: 'Les lecteurs ne pourront plus utiliser ce lien.', confirmResetFlow: 'Réinitialiser le canva', confirmResetFlowMessage: 'Le flux courant sera remplacé par le flux par défaut.', confirmTemplate: 'Remplacer le flux', confirmTemplateMessage: 'Les nœuds et liens courants seront remplacés par ce modèle.', confirmDeleteTemplate: 'Supprimer le modèle', confirmDeleteTemplateMessage: 'Supprimer le modèle enregistré « :title » ?', confirmResetNode: 'Réinitialiser le nœud', confirmResetNodeMessage: 'Réinitialiser « :title » ? Réglages, sorties et historique seront effacés. Les liens seront conservés.', confirmDeleteOutput: 'Supprimer la sortie', confirmDeleteOutputMessage: 'Le flux ne comportera plus de nœud de sortie finale.',
+        pickerTitle: 'Choisir un modèle', pickerSearch: 'Rechercher un modèle',
+        openImageStudio: 'Ouvrir dans le Studio Image', openVideoStudio: 'Ouvrir dans le Studio Vidéo', studioNewTab: 'S’ouvre dans un nouvel onglet ; votre canva reste ouvert.',
+        flowProgress: 'Progression du flux', flowWave: 'Vague', flowCompleted: 'terminés', flowRunning: 'en cours', flowFailed: 'en erreur', flowQueued: 'en attente',
+        emptyCanvasTitle: 'Créez votre premier flux',
+        emptyCanvasHelp: 'Partez d’un modèle prêt à l’emploi, ou ajoutez un nœud puis reliez les étapes suivantes.',
+        emptyCanvasTemplates: 'Choisir un modèle de flux',
+        emptyCanvasAddNode: 'Ajouter le premier nœud',
         // Onglets palette
         tabFlows: 'Flux', tabPinned: 'Épinglés',
         // Groupes de nœuds
         groupInputs: 'Entrées', groupGeneration: 'Génération', groupMotion: 'Mouvement',
-        groupOutput: 'Sortie', groupOrganization: 'Organisation',
-        groupLabels: { Inputs: 'Entrées', Generation: 'Génération', Motion: 'Mouvement', Output: 'Sortie', Organization: 'Organisation' },
+        groupOutput: 'Sortie', groupOrganization: 'Organisation', groupModifiers: 'Modificateurs',
         // Descriptions des groupes
         hintInputs: 'Invites, images sources et références.',
         hintGeneration: 'Blocs de génération image et vidéo.',
         hintMotion: 'Direction caméra, action et timing.',
         hintOutput: 'Livrables finaux et collecteurs de résultats.',
         hintOrganization: 'Structurez les grands flux en sections visuelles.',
+        hintModifiers: 'Style, couleurs et personnage appliqués aux nœuds de génération.',
         // Labels de rôle (servent aussi de titres d'items de palette)
         roleLabels: { finalOutput: 'Sortie finale', groupFrame: 'Cadre de groupe', imageGeneration: 'Génération d\'image', imageInput: 'Image source', videoInput: 'Vidéo source', maskInput: 'Masque', motionPrompt: 'Direction de mouvement', prompt: 'Invite', referenceImage: 'Image de référence', videoGeneration: 'Génération vidéo', imageEdit: 'Édition par instruction', removeBackground: 'Suppression de fond', backgroundReplace: 'Remplacement de fond', cameraControl: 'Contrôle caméra', endFrame: 'Frame de fin', audioGeneration: 'Génération audio', upscale: 'Amélioration', stylePreset: 'Style préréglé', colorPalette: 'Palette de couleurs', batchVariants: 'Variantes groupées', modelCompare: 'Comparaison de modèles', characterConsistency: 'Personnage' },
         // Descriptions courtes des items de palette (par rôle)
@@ -302,7 +341,7 @@ const VS_STRINGS = {
         // Catégories de modèles
         catHybrid: 'Hybride', catImageVideo: 'Image vers vidéo', catProduct: 'Produit', catCampaign: 'Campagne', catSocial: 'Social', catCustom: 'Personnalisé',
         // Sources de modèles
-        srcAll: 'Toutes les sources', srcFavorite: 'Favoris', srcSystem: 'Système', srcMine: 'Les miens', srcPublished: 'Publiés', srcLocal: 'Local',
+        srcAll: 'Sources', srcFavorite: 'Favoris', srcSystem: 'Système', srcMine: 'Les miens', srcPublished: 'Publiés', srcLocal: 'Local',
         // Paramètres modèle image
         paramAspectRatio: 'Format', paramBackground: 'Arrière-plan', paramQuality: 'Qualité', paramSize: 'Taille', paramStyle: 'Style',
         paramDuration: 'Durée', paramLoop: 'Boucle', paramResolution: 'Résolution',
@@ -345,7 +384,7 @@ const VS_STRINGS = {
         flowLibraryEyebrow: 'Bibliothèque de flux', templatesHeading: 'Modèles',
         templatesDesc: 'Points de départ système et espace de travail pour les flux image et vidéo.',
         saveTemplate: 'Enregistrer le flux actuel comme modèle', importTemplates: 'Importer des modèles JSON', exportTemplates: 'Exporter les modèles enregistrés',
-        allCategories: 'Toutes les catégories', filterByCategory: 'Filtrer par catégorie', filterBySource: 'Filtrer par source',
+        allCategories: 'Catégories', filterByCategory: 'Filtrer par catégorie', filterBySource: 'Filtrer par source',
         systemGroup: 'Système', noSystemMatch: 'Aucun modèle système ne correspond', noSystem: 'Aucun modèle système',
         workspaceGroup: 'Espace de travail', noWorkspaceMatch: 'Aucun modèle d\'espace de travail ne correspond', noWorkspace: 'Aucun modèle d\'espace de travail',
         pinnedHeading: 'Nœuds épinglés', pinnedHint: 'Accédez rapidement aux blocs que vous réutilisez le plus.',
@@ -373,8 +412,8 @@ const VS_STRINGS = {
         libraryNoMatch: 'Aucune image ne correspond à cette recherche.',
         libraryPrevPage: 'Page précédente', libraryNextPage: 'Page suivante',
         imageAssetLabel: 'Image', uploadImage: 'Importer', replaceImage: 'Remplacer', clearImage: 'Effacer',
-        imageAssetEmpty: 'Uploadez une image ou choisissez dans la bibliothèque.',
-        imageUploadSuccess: 'Image ajoutée à la bibliothèque.', imageUploadError: 'Upload image impossible.',
+        imageAssetEmpty: 'Importez une image ou choisissez dans la bibliothèque.',
+        imageUploadSuccess: 'Image ajoutée à la bibliothèque.', imageUploadError: 'Import de l’image impossible.',
         imageUploadInvalid: 'Choisissez un fichier image.',
         noNodeMatch: 'Aucun nœud ne correspond à votre recherche.',
         // Descriptions des nœuds sur le canvas (par rôle)
@@ -390,8 +429,8 @@ const VS_STRINGS = {
         clearVideo: 'Effacer',
         videoAssetEmpty: 'Importez une vidéo ou choisissez dans la bibliothèque.',
         videoUploadSuccess: 'Vidéo ajoutée à la bibliothèque.',
-        videoUploadError: 'Upload video impossible.',
-        videoUploadInvalid: 'Choisissez un fichier video.',
+        videoUploadError: 'Import de la vidéo impossible.',
+        videoUploadInvalid: 'Choisissez un fichier vidéo.',
         nodeDescriptions: {
             prompt: 'Direction textuelle',
             imageInput: 'Image source existante.',
@@ -420,6 +459,9 @@ const VS_STRINGS = {
         // Boutons & placeholders du canvas
         generateImage: 'Générer l\'image', generateVideo: 'Générer la vidéo', generateAudio: 'Générer l\'audio', upscaleImage: 'Améliorer', generating: 'En cours',
         applyEdit: 'Appliquer', clearResult: 'Effacer',
+        generate: 'Générer', rerun: 'Relancer', expand: 'Agrandir', download: 'Télécharger', animateToVideo: 'Animer en vidéo',
+        revertToCanvasModel: 'Revenir au modèle du canva', generatingProgress: 'Génération en cours…', done: 'Terminé',
+        missingPrompt: 'Invite manquante', missingImage: 'Image manquante', missingVideo: 'Vidéo source manquante', missingInstruction: 'Instruction manquante',
         promptPlaceholder: 'Décrivez la direction visuelle',
         instructionPlaceholder: 'Décrivez la modification (ex. veste en rouge)',
         backgroundPromptPlaceholder: 'Décrivez le nouvel arrière-plan',
@@ -448,6 +490,10 @@ const VS_STRINGS = {
         // Historique des runs
         previewVideo: 'Aperçu de la vidéo',
         runLog: 'Log', clearLog: 'Vider le journal',
+        saveStateSaved: 'Enregistré', saveStateConflict: 'Modifié ailleurs',
+        saveFailed: 'Ce canva n’a pas pu être enregistré.',
+        saveConflict: 'Ce canva a été modifié ailleurs. Rechargez-le avant de continuer, sinon vos changements écraseront les leurs.',
+        saveLeaveUnsaved: 'Les dernières modifications n’ont pas pu être enregistrées. Quitter quand même et les perdre ?',
         selectAsFinal: 'Sélectionner comme sortie finale', selectedFinal: 'Sélectionné', selectedFinalLabel: 'Sortie sélectionnée',
         beforeAfterLabel: 'Avant/après',
         // Options modèle
@@ -465,14 +511,15 @@ const VS_STRINGS = {
         videoModelUnavailable: 'Sélectionnez un modèle vidéo inclus dans votre forfait.',
         upscaleModelUnavailable: 'Sélectionnez un modèle d’amélioration inclus dans votre forfait.',
         compareModelUnavailable: 'Sélectionnez au moins un modèle image inclus dans votre forfait.',
-        costUnavailable: 'Cout indisponible', costUnknown: 'A confirmer',
+        costUnavailable: 'Coût indisponible', costUnknown: 'À confirmer',
+        estimatePrefix: 'Est.', actualPrefix: 'Réel', creditOne: 'crédit', creditMany: 'crédits',
         minimumCreditsRequired: 'Credits minimum requis',
         unavailableModelSingular: 'modèle à activer', unavailableModelPlural: 'modèles à activer',
         unavailableModelShort: 'à activer',
         imageFeatureDisabled: 'La génération image est désactivée pour cet espace de travail.',
         videoFeatureDisabled: 'La génération vidéo est désactivée pour cet espace de travail.',
         audioFeatureDisabled: 'La voix off est désactivée pour cet espace de travail.',
-        workFolderContextUnavailable: 'Le contexte du dossier projet lie est indisponible; generation sans ce contexte.',
+        workFolderContextUnavailable: 'Le contexte du dossier projet lié est indisponible ; génération sans ce contexte.',
         // Aperçu de template
         previewTemplateBack: 'Retour', loadTemplate: 'Charger le modèle',
         previewNodeCount: 'nœuds', previewEdgeCount: 'liaisons',
@@ -493,6 +540,7 @@ const VS_STRINGS = {
     },
 };
 const S = VS_STRINGS[VS_LOCALE] || VS_STRINGS.en;
+
 
 function formatUnavailableModelCount(count, compact = false) {
     const total = Number(count || 0);
@@ -547,7 +595,9 @@ const STORAGE_KEY = 'avatawork.visual-studio.flow.v2';
 const USER_TEMPLATE_STORAGE_KEY = 'avatawork.visual-studio.templates.v1';
 const PALETTE_FAVORITES_STORAGE_KEY = 'avatawork.visual-studio.palette-favorites.v1';
 const LEGACY_STORAGE_KEYS = ['avatawork.visual-studio.flow.v1'];
-const DEFAULT_PROJECT_TITLE = 'Hybrid image + video flow';
+// Objet stable : un objet neuf à chaque rendu relance la synchronisation du store React Flow sans fin.
+const REACT_FLOW_PRO_OPTIONS = { hideAttribution: true };
+const DEFAULT_PROJECT_TITLE = VS_LOCALE === 'fr' ? 'Flux image + vidéo' : 'Hybrid image + video flow';
 const RUN_LOG_LIMIT = 25;
 const MAX_USER_TEMPLATES = 12;
 const LIBRARY_IMAGE_LIMIT = 24;
@@ -658,7 +708,7 @@ const AUTO_LAYOUT_ROLE_ORDER = {
     cameraControl: 17,
     videoGeneration: 18,
     audioGeneration: 19,
-    finalOutput: 17,
+    finalOutput: 20,
 };
 const IMAGE_PREVIEW_RATIO_OPTIONS = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 const IMAGE_PREVIEW_FIT_OPTIONS = ['cover', 'contain'];
@@ -683,24 +733,19 @@ const COLOR_PALETTE_OPTIONS = [
     { value: 'nordic', label: __('Nordic'), colors: ['#F0EDE8', '#C8BFB2', '#8DAE9E', '#4A7C6F'], text: 'Nordic palette — warm cream, birch grey, eucalyptus green, deep moss.' },
     { value: 'custom', label: VS_LOCALE === 'fr' ? 'Personnalisé…' : 'Custom…', colors: [], text: '' },
 ];
-const AVATA_SELECT_SEARCH_THRESHOLD = 9;
-const AVATA_SELECT_MENU_GAP = 6;
-const AVATA_SELECT_VIEWPORT_GAP = 12;
-const AVATA_SELECT_MIN_WIDTH = 220;
-const AVATA_SELECT_MAX_HEIGHT = 320;
 const VisualStudioContext = createContext(null);
 const resizeObserverGuard = {
     count: 0,
     native: null,
 };
 
-const seedPrompt = [
-    'Dynamic sports branding concept, cinematic action photo, athlete seen from behind, bold jersey typography,',
-    'clear blue sky, premium commercial lighting, high-end campaign image, sharp product detail.',
-].join(' ');
+const seedPrompt = VS_LOCALE === 'fr'
+    ? 'Concept de branding sportif dynamique, photo d’action cinématographique, athlète vu de dos, typographie de maillot affirmée, ciel bleu dégagé, lumière commerciale premium, image de campagne haut de gamme, détail produit net.'
+    : 'Dynamic sports branding concept, cinematic action photo, athlete seen from behind, bold jersey typography, clear blue sky, premium commercial lighting, high-end campaign image, sharp product detail.';
 
 const FLOW_STORAGE_VERSION = 3;
-const NODE_CATALOG = [
+// A function, so its texts are translated when the catalogue is read, not when the module loads.
+const nodeCatalog = () => [
     {
         group: 'Inputs',
         items: [
@@ -708,11 +753,11 @@ const NODE_CATALOG = [
                 id: 'prompt',
                 type: 'promptNode',
                 icon: 'ti-message-2',
-                title: 'Invite',
-                description: 'Direction textuelle',
+                title: __('Prompt'),
+                description: __('Text direction'),
                 data: {
                     role: 'prompt',
-                    title: 'Invite',
+                    title: __('Prompt'),
                     prompt: '',
                     negativePrompt: '',
                     styleNotes: '',
@@ -723,12 +768,12 @@ const NODE_CATALOG = [
                 id: 'imageInput',
                 type: 'assetNode',
                 icon: 'ti-photo-up',
-                title: 'Entrée d\'image',
-                description: 'Image source',
+                title: __('Input image'),
+                description: __('Source image'),
                 data: {
                     role: 'imageInput',
                     kind: 'image',
-                    title: 'Entrée d\'image',
+                    title: __('Input image'),
                     description: S.nodeDescriptions.imageInput,
                     imageUrl: '',
                     previewFit: 'cover',
@@ -740,12 +785,12 @@ const NODE_CATALOG = [
                 id: 'videoInput',
                 type: 'assetNode',
                 icon: 'ti-video-plus',
-                title: 'Entrée vidéo',
-                description: 'Vidéo source',
+                title: __('Input video'),
+                description: __('Source video'),
                 data: {
                     role: 'videoInput',
                     kind: 'video',
-                    title: 'Entrée vidéo',
+                    title: __('Input video'),
                     description: S.nodeDescriptions.videoInput,
                     videoUrl: '',
                     previewFit: 'cover',
@@ -757,12 +802,12 @@ const NODE_CATALOG = [
                 id: 'referenceImage',
                 type: 'assetNode',
                 icon: 'ti-photo-search',
-                title: 'Image de référence',
-                description: 'Guide de style',
+                title: __('Reference image'),
+                description: __('Style guide'),
                 data: {
                     role: 'referenceImage',
                     kind: 'reference',
-                    title: 'Image de référence',
+                    title: __('Reference image'),
                     description: S.nodeDescriptions.referenceImage,
                     imageUrl: '',
                     previewFit: 'cover',
@@ -776,12 +821,12 @@ const NODE_CATALOG = [
                 id: 'maskInput',
                 type: 'assetNode',
                 icon: 'ti-mask',
-                title: 'Masque',
-                description: 'Masque d\'édition',
+                title: __('Mask'),
+                description: __('Edit mask'),
                 data: {
                     role: 'maskInput',
                     kind: 'image',
-                    title: 'Masque',
+                    title: __('Mask'),
                     description: S.nodeDescriptions.maskInput,
                     imageUrl: '',
                     previewFit: 'cover',
@@ -793,12 +838,12 @@ const NODE_CATALOG = [
                 id: 'endFrame',
                 type: 'assetNode',
                 icon: 'ti-photo-down',
-                title: 'Image finale',
-                description: 'Dernière clé d\'image',
+                title: __('Final image'),
+                description: __('Last keyframe'),
                 data: {
                     role: 'endFrame',
                     kind: 'image',
-                    title: 'Image finale',
+                    title: __('Final image'),
                     description: S.nodeDescriptions.endFrame,
                     imageUrl: '',
                     previewFit: 'cover',
@@ -810,13 +855,13 @@ const NODE_CATALOG = [
                 id: 'characterConsistency',
                 type: 'characterNode',
                 icon: 'ti-user-circle',
-                title: 'Personnage',
-                description: 'Verrouiller l\'apparence',
+                title: __('Character'),
+                description: __('Lock appearance'),
                 data: {
                     role: 'characterConsistency',
-                    title: 'Personnage',
+                    title: __('Character'),
                     description: S.nodeDescriptions.characterConsistency,
-                    characterName: 'Personnage',
+                    characterName: __('Character'),
                     characterDesc: '',
                     strength: 75,
                     imageUrl: '',
@@ -832,11 +877,11 @@ const NODE_CATALOG = [
                 id: 'stylePreset',
                 type: 'modifierNode',
                 icon: 'ti-palette',
-                title: 'Préset de style',
-                description: 'Apparence soignée',
+                title: __('Style preset'),
+                description: __('Polished look'),
                 data: {
                     role: 'stylePreset',
-                    title: 'Préset de style',
+                    title: __('Style preset'),
                     description: S.nodeDescriptions.stylePreset,
                     preset: '',
                     notes: '',
@@ -846,11 +891,11 @@ const NODE_CATALOG = [
                 id: 'colorPalette',
                 type: 'modifierNode',
                 icon: 'ti-color-swatch',
-                title: 'Palette de couleurs',
-                description: 'Direction couleur',
+                title: __('Color palette'),
+                description: __('Color direction'),
                 data: {
                     role: 'colorPalette',
-                    title: 'Palette de couleurs',
+                    title: __('Color palette'),
                     description: S.nodeDescriptions.colorPalette,
                     paletteKey: '',
                     customColors: '',
@@ -865,12 +910,12 @@ const NODE_CATALOG = [
                 id: 'imageGeneration',
                 type: 'mediaNode',
                 icon: 'ti-photo-spark',
-                title: 'Génération d\'image',
-                description: 'Image fixe',
+                title: __('Image generation step'),
+                description: __('Still frame'),
                 data: {
                     role: 'imageGeneration',
                     kind: 'image',
-                    title: 'Génération d\'image',
+                    title: __('Image generation step'),
                     description: S.nodeDescriptions.imageGeneration,
                     status: 'idle',
                     ratio: '16:9',
@@ -884,12 +929,12 @@ const NODE_CATALOG = [
                 id: 'imageEdit',
                 type: 'mediaNode',
                 icon: 'ti-wand',
-                title: 'Édition avec instruction',
-                description: 'Éditer avec une invite',
+                title: __('Edit with instructions'),
+                description: __('Edit with a prompt'),
                 data: {
                     role: 'imageEdit',
                     kind: 'image',
-                    title: 'Édition avec instruction',
+                    title: __('Edit with instructions'),
                     description: S.nodeDescriptions.imageEdit,
                     status: 'idle',
                     instruction: '',
@@ -903,12 +948,12 @@ const NODE_CATALOG = [
                 id: 'removeBackground',
                 type: 'mediaNode',
                 icon: 'ti-eraser',
-                title: 'Supprimer le fond',
-                description: 'Découper le sujet',
+                title: __('Remove background'),
+                description: __('Cut out subject'),
                 data: {
                     role: 'removeBackground',
                     kind: 'image',
-                    title: 'Supprimer le fond',
+                    title: __('Remove background'),
                     description: S.nodeDescriptions.removeBackground,
                     status: 'idle',
                     instruction: 'Supprimer le fond et garder le sujet sur un fond transparent.',
@@ -920,12 +965,12 @@ const NODE_CATALOG = [
                 id: 'backgroundReplace',
                 type: 'mediaNode',
                 icon: 'ti-photo-edit',
-                title: 'Remplacer le fond',
-                description: 'Nouveau décor',
+                title: __('Replace background'),
+                description: __('New backdrop'),
                 data: {
                     role: 'backgroundReplace',
                     kind: 'image',
-                    title: 'Remplacer le fond',
+                    title: __('Replace background'),
                     description: S.nodeDescriptions.backgroundReplace,
                     status: 'idle',
                     instruction: '',
@@ -939,12 +984,12 @@ const NODE_CATALOG = [
                 id: 'videoGeneration',
                 type: 'mediaNode',
                 icon: 'ti-video',
-                title: 'Génération vidéo',
-                description: 'Animer l\'image',
+                title: __('Video generation'),
+                description: __('Animate image'),
                 data: {
                     role: 'videoGeneration',
                     kind: 'video',
-                    title: 'Génération vidéo',
+                    title: __('Video generation'),
                     description: S.nodeDescriptions.videoGeneration,
                     status: 'idle',
                     duration: '5',
@@ -958,12 +1003,12 @@ const NODE_CATALOG = [
                 id: 'audioGeneration',
                 type: 'mediaNode',
                 icon: 'ti-speakerphone',
-                title: 'Génération audio',
-                description: 'Synthèse vocale',
+                title: __('Audio generation'),
+                description: __('Text to speech'),
                 data: {
                     role: 'audioGeneration',
                     kind: 'audio',
-                    title: 'Génération audio',
+                    title: __('Audio generation'),
                     description: S.nodeDescriptions.audioGeneration,
                     status: 'idle',
                     voiceId: '',
@@ -975,12 +1020,12 @@ const NODE_CATALOG = [
                 id: 'upscale',
                 type: 'mediaNode',
                 icon: 'ti-zoom-in',
-                title: 'Améliorer',
-                description: 'Agrandir',
+                title: __('Upscale'),
+                description: __('Scale up'),
                 data: {
                     role: 'upscale',
                     kind: 'image',
-                    title: 'Améliorer',
+                    title: __('Upscale'),
                     description: S.nodeDescriptions.upscale,
                     status: 'idle',
                     params: {},
@@ -991,12 +1036,12 @@ const NODE_CATALOG = [
                 id: 'batchVariants',
                 type: 'batchNode',
                 icon: 'ti-copy',
-                title: 'Variantes par lot',
-                description: 'Variations parallèles',
+                title: __('Batch variants'),
+                description: __('Parallel variations'),
                 data: {
                     role: 'batchVariants',
                     kind: 'image',
-                    title: 'Variantes par lot',
+                    title: __('Batch variants'),
                     description: S.nodeDescriptions.batchVariants,
                     status: 'idle',
                     count: 3,
@@ -1013,12 +1058,12 @@ const NODE_CATALOG = [
                 id: 'modelCompare',
                 type: 'compareNode',
                 icon: 'ti-layout-columns',
-                title: 'Comparaison de modèles',
-                description: 'Modèles côte à côte',
+                title: __('Model comparison'),
+                description: __('Models side by side'),
                 data: {
                     role: 'modelCompare',
                     kind: 'image',
-                    title: 'Comparaison de modèles',
+                    title: __('Model comparison'),
                     description: S.nodeDescriptions.modelCompare,
                     status: 'idle',
                     slots: [{ modelKey: '' }, { modelKey: '' }],
@@ -1038,11 +1083,11 @@ const NODE_CATALOG = [
                 id: 'motionPrompt',
                 type: 'motionNode',
                 icon: 'ti-movie',
-                title: 'Invite de mouvement',
-                description: 'Caméra/action',
+                title: __('Motion prompt'),
+                description: __('Camera/action'),
                 data: {
                     role: 'motionPrompt',
-                    title: 'Invite de mouvement',
+                    title: __('Motion prompt'),
                     prompt: '',
                     cameraMotion: '',
                     pacing: '',
@@ -1054,11 +1099,11 @@ const NODE_CATALOG = [
                 id: 'cameraControl',
                 type: 'motionNode',
                 icon: 'ti-video-plus',
-                title: 'Contrôle de caméra',
-                description: 'Mouvement de caméra dirigé',
+                title: __('Camera control'),
+                description: __('Directed camera move'),
                 data: {
                     role: 'cameraControl',
-                    title: 'Contrôle de caméra',
+                    title: __('Camera control'),
                     cameraMove: 'static',
                     cameraDirection: 'none',
                     cameraIntensity: 50,
@@ -1074,13 +1119,13 @@ const NODE_CATALOG = [
                 id: 'finalOutput',
                 type: 'outputNode',
                 icon: 'ti-package-export',
-                title: 'Sortie finale',
-                description: 'Résultat',
+                title: __('Final output'),
+                description: __('Result'),
                 data: {
                     role: 'finalOutput',
-                    title: 'Sortie finale',
+                    title: __('Final output'),
                     decisionNote: '',
-                    outputName: 'Sortie finale',
+                    outputName: __('Final output'),
                 },
             },
         ],
@@ -1092,12 +1137,12 @@ const NODE_CATALOG = [
                 id: 'groupFrame',
                 type: 'frameNode',
                 icon: 'ti-frame',
-                title: 'Cadre de groupe',
-                description: 'Section visuelle',
+                title: __('Group frame'),
+                description: __('Visual section'),
                 data: {
                     role: 'groupFrame',
-                    title: 'Séquence créative',
-                    description: 'Organiser les étapes d\'image et vidéo.',
+                    title: __('Creative sequence'),
+                    description: __('Organize image and video steps.'),
                     frameColor: 'neutral',
                     frameHeight: 340,
                     frameWidth: 720,
@@ -1137,26 +1182,14 @@ const PALETTE_NODE_GROUP_META = {
         label: S.groupOrganization,
         hint: S.hintOrganization,
     },
+    Modifiers: {
+        id: 'modifiers',
+        icon: 'ti-adjustments-horizontal',
+        label: S.groupModifiers,
+        hint: S.hintModifiers,
+    },
 };
-const PALETTE_STATIC_TABS = [
-    {
-        id: 'templates',
-        icon: 'ti-template',
-        label: S.tabFlows,
-    },
-    {
-        id: 'favorites',
-        icon: 'ti-star',
-        label: S.tabPinned,
-    },
-];
-const PALETTE_MEDIA_TABS = [
-    { id: 'all', icon: 'ti-layout-grid', label: VS_LOCALE === 'fr' ? 'Tous' : 'All' },
-    { id: 'image', icon: 'ti-photo-spark', label: VS_LOCALE === 'fr' ? 'Image' : 'Image' },
-    { id: 'video', icon: 'ti-video', label: VS_LOCALE === 'fr' ? 'Vid\u00e9o' : 'Video' },
-    { id: 'audio', icon: 'ti-speakerphone', label: VS_LOCALE === 'fr' ? 'Audio' : 'Audio' },
-];
-const NODE_CATALOG_ITEMS = NODE_CATALOG.flatMap((group) => group.items);
+const nodeCatalogItems = () => nodeCatalog().flatMap((group) => group.items);
 const NODE_RULES = {
     groupFrame: [],
     stylePreset: ['imageGeneration', 'imageEdit', 'backgroundReplace', 'videoGeneration', 'batchVariants', 'modelCompare'],
@@ -1164,7 +1197,7 @@ const NODE_RULES = {
     characterConsistency: ['imageGeneration', 'imageEdit', 'backgroundReplace', 'videoGeneration', 'batchVariants', 'modelCompare'],
     prompt: ['imageGeneration', 'imageEdit', 'removeBackground', 'backgroundReplace', 'motionPrompt', 'cameraControl', 'videoGeneration', 'audioGeneration', 'batchVariants', 'modelCompare'],
     imageInput: ['imageGeneration', 'imageEdit', 'removeBackground', 'backgroundReplace', 'upscale', 'videoGeneration', 'finalOutput', 'batchVariants', 'modelCompare'],
-    videoInput: ['videoGeneration', 'finalOutput'],
+    videoInput: ['videoGeneration'],
     maskInput: ['imageEdit', 'backgroundReplace'],
     referenceImage: ['imageGeneration', 'imageEdit', 'backgroundReplace', 'videoGeneration', 'batchVariants', 'modelCompare'],
     imageGeneration: ['imageEdit', 'removeBackground', 'backgroundReplace', 'upscale', 'videoGeneration', 'finalOutput'],
@@ -1184,12 +1217,12 @@ const NODE_RULES = {
 const ROLE_LABELS = S.roleLabels;
 const STATUS_LABELS = S.statusLabels;
 const STATUS_ICONS = {
-    cancelled: 'ti-player-stop',
+    cancelled: 'ti-player-stop-filled',
     complete: 'ti-check',
-    failed: 'ti-alert-triangle',
+    failed: 'ti-alert-square-rounded',
     idle: 'ti-circle',
     queued: 'ti-clock',
-    running: 'ti-loader animate-spin',
+    running: 'spinner',
 };
 const REVIEW_STATUS_LABELS = S.reviewLabels;
 const REVIEW_STATUS_ICONS = {
@@ -1205,7 +1238,7 @@ const defaultNodes = [
         position: { x: 360, y: 190 },
         data: {
             role: 'prompt',
-            title: 'Invite',
+            title: S.roleLabels.prompt,
             prompt: seedPrompt,
         },
     },
@@ -1216,7 +1249,7 @@ const defaultNodes = [
         data: {
             role: 'imageGeneration',
             kind: 'image',
-            title: 'Génération d\'image',
+            title: S.roleLabels.imageGeneration,
             description: S.nodeDescriptions.imageGeneration,
             status: 'idle',
             ratio: '16:9',
@@ -1229,7 +1262,7 @@ const defaultNodes = [
         data: {
             role: 'motionPrompt',
             title: S.roleLabels.motionPrompt,
-            prompt: 'Slow cinematic push-in, natural handheld energy, fabric movement, premium ad pacing.',
+            prompt: (VS_LOCALE === 'fr' ? 'Travelling avant lent et cinématographique, énergie caméra à l’épaule, mouvement du tissu, rythme publicitaire premium.' : 'Slow cinematic push-in, natural handheld energy, fabric movement, premium ad pacing.'),
         },
     },
     {
@@ -1308,7 +1341,7 @@ const SYSTEM_FLOW_TEMPLATES = [
     {
         id: 'system-hybrid-campaign',
         title: DEFAULT_PROJECT_TITLE,
-        description: __('Prompt -> image -> motion -> video -> output'),
+        description: (VS_LOCALE === 'fr' ? 'Invite → image → mouvement → vidéo → sortie' : 'Prompt → image → motion → video → output'),
         category: 'hybrid',
         tags: ['campaign', 'image', 'video'],
         system: true,
@@ -1320,8 +1353,8 @@ const SYSTEM_FLOW_TEMPLATES = [
     },
     {
         id: 'system-product-motion',
-        title: __('Product motion study'),
-        description: __('Source image + reference -> image -> video'),
+        title: (VS_LOCALE === 'fr' ? 'Étude d’animation produit' : 'Product motion study'),
+        description: (VS_LOCALE === 'fr' ? 'Image source + référence → image → vidéo' : 'Source image + reference → image → video'),
         category: 'product',
         tags: ['product', 'reference', 'motion'],
         system: true,
@@ -1334,7 +1367,7 @@ const SYSTEM_FLOW_TEMPLATES = [
                     data: {
                         role: 'prompt',
                         title: __('Product prompt'),
-                        prompt: 'Premium product hero shot, clean studio lighting, sharp material detail, commercial composition.',
+                        prompt: (VS_LOCALE === 'fr' ? 'Packshot produit premium, lumière studio épurée, détail net des matières, composition commerciale.' : 'Premium product hero shot, clean studio lighting, sharp material detail, commercial composition.'),
                     },
                 },
                 {
@@ -1389,7 +1422,7 @@ const SYSTEM_FLOW_TEMPLATES = [
                     data: {
                         role: 'motionPrompt',
                         title: S.roleLabels.motionPrompt,
-                        prompt: 'Slow dolly-in, subtle parallax, premium reveal, controlled camera movement.',
+                        prompt: (VS_LOCALE === 'fr' ? 'Travelling avant lent, parallaxe subtile, révélation premium, mouvement de caméra maîtrisé.' : 'Slow dolly-in, subtle parallax, premium reveal, controlled camera movement.'),
                     },
                 },
                 {
@@ -1431,8 +1464,8 @@ const SYSTEM_FLOW_TEMPLATES = [
     },
     {
         id: 'system-image-to-video',
-        title: __('Image to video'),
-        description: __('Source image -> motion prompt -> video output'),
+        title: (VS_LOCALE === 'fr' ? 'Image vers vidéo' : 'Image to video'),
+        description: (VS_LOCALE === 'fr' ? 'Image source → invite de mouvement → sortie vidéo' : 'Source image → motion prompt → video output'),
         category: 'image-video',
         tags: ['animation', 'source image', 'video'],
         system: true,
@@ -1460,7 +1493,7 @@ const SYSTEM_FLOW_TEMPLATES = [
                     data: {
                         role: 'motionPrompt',
                         title: S.roleLabels.motionPrompt,
-                        prompt: 'Natural camera motion, subtle depth, realistic subject movement.',
+                        prompt: (VS_LOCALE === 'fr' ? 'Mouvement de caméra naturel, profondeur subtile, mouvement réaliste du sujet.' : 'Natural camera motion, subtle depth, realistic subject movement.'),
                     },
                 },
                 {
@@ -1566,6 +1599,10 @@ export function visualStudioView() {
                 }
 
                 this.restoreResizeObserver = installResizeObserverGuard();
+                this.restoreShellScrollGuard = installShellScrollGuard(mount);
+                this.restoreTooltips = installTooltips(mount);
+                // Rendu synchrone volontaire : sous createRoot, la synchronisation
+                // du store React Flow avec Alpine boucle sans fin (erreur #185).
                 render(<VisualStudioRoot config={config} />, mount);
                 this.root = mount;
             });
@@ -1579,12 +1616,99 @@ export function visualStudioView() {
             this.root = null;
             this.restoreResizeObserver?.();
             this.restoreResizeObserver = null;
+            this.restoreShellScrollGuard?.();
+            this.restoreShellScrollGuard = null;
+            this.restoreTooltips?.();
+            this.restoreTooltips = null;
         },
     }));
 }
 
+/**
+ * The V5 x-tooltip, for a tree Alpine does not walk: the same tippy with
+ * the same props (`arrow: false`), shown for any control that carries a
+ * `title`. The title is lifted while the tooltip shows, so the browser's own
+ * never doubles it, and put back after, so it still names the control.
+ */
+function installTooltips(mount) {
+    const instance = delegate(mount, {
+        target: 'button[title], a[title], [data-tooltip]',
+        arrow: false,
+        onShow(tip) {
+            const el = tip.reference;
+            const text = el.getAttribute('title') || el.dataset.tooltip || '';
+
+            if (el.hasAttribute('title')) {
+                el.dataset.tooltip = text;
+                el.removeAttribute('title');
+            }
+
+            if (!text) {
+                return false;
+            }
+
+            // The node and template lists run down the left edge: open beside
+            // them so a tip never covers the rows being read.
+            tip.setProps({ placement: el.closest('.avs-palette') ? 'right' : 'top' });
+            tip.setContent(text);
+            return undefined;
+        },
+        onHidden(tip) {
+            const el = tip.reference;
+
+            if (!el.hasAttribute('title') && el.dataset.tooltip) {
+                el.setAttribute('title', el.dataset.tooltip);
+            }
+        },
+    });
+
+    return () => instance.destroy();
+}
+
 function VisualStudioRoot({ config }) {
     return <VisualStudioApp config={config} />;
+}
+
+/**
+ * La coquille de l'application (`overflow: hidden`) reste défilable par
+ * programme : une mise au focus hors champ la décale et la barre latérale
+ * disparaît. Le Canva la remet en place dès qu'elle bouge.
+ */
+function installShellScrollGuard(mount) {
+    let shell = mount?.parentElement || null;
+    while (shell && !shell.classList.contains('lg:min-h-screen')) {
+        shell = shell.parentElement;
+    }
+
+    if (!shell) {
+        return () => {};
+    }
+
+    const reset = () => {
+        if (shell.scrollLeft !== 0) {
+            shell.scrollLeft = 0;
+        }
+    };
+
+    // En capture sur le document : l'événement scroll ne remonte pas.
+    const onScroll = (event) => {
+        if (event.target === shell) {
+            reset();
+        }
+    };
+
+    // La cause réelle est une mise au focus hors champ : on remet la coquille
+    // en place au prochain rendu après chaque focus, et sur tout défilement.
+    const onFocus = () => window.requestAnimationFrame(reset);
+
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('focusin', onFocus, true);
+    reset();
+
+    return () => {
+        document.removeEventListener('scroll', onScroll, { capture: true });
+        document.removeEventListener('focusin', onFocus, true);
+    };
 }
 
 function installResizeObserverGuard() {
@@ -1712,13 +1836,32 @@ function VisualStudioApp({ config }) {
 
     const restored = useMemo(() => restoreFlow(capabilities), [capabilities]);
     const initialProjectId = useMemo(() => getProjectIdFromLocation() || restored.projectId || null, [restored.projectId]);
+    const returnChatId = useMemo(() => {
+        const id = new URLSearchParams(window.location.search).get('return') || '';
+        return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+    }, []);
     const flowInstanceRef = useRef(null);
     const flowShellRef = useRef(null);
     const projectIdRef = useRef(initialProjectId);
     const projectTitleRef = useRef(restored.title || DEFAULT_PROJECT_TITLE);
     const saveFrameRef = useRef(null);
     const serverSaveTimeoutRef = useRef(null);
+    const projectCreationRef = useRef(null);
+    const createOnNextPersistRef = useRef(false);
     const hasServerHydratedRef = useRef(false);
+    // Tant que le serveur n'a pas répondu pour le projet de l'URL, rien ne
+    // part vers lui : sinon le graphe local du dernier projet ouvert
+    // écraserait le projet demandé.
+    const serverHydrationDoneRef = useRef(false);
+    // Numéro de la dernière sauvegarde envoyée : la réponse d'une plus
+    // ancienne ne doit pas repasser l'état à « Enregistré ».
+    const saveSequenceRef = useRef(0);
+    // Version connue du projet côté serveur (updated_at), renvoyée à chaque
+    // sauvegarde : le serveur répond 409 si quelqu'un a sauvé entre-temps.
+    const projectUpdatedAtRef = useRef(null);
+    const lastSaveErrorRef = useRef(null);
+    const saveInFlightRef = useRef(null);
+    const pendingSaveRef = useRef(null);
     const projectActionVersionRef = useRef(0);
     const validationSignatureRef = useRef('');
     const activeRunRef = useRef(null);
@@ -1752,6 +1895,7 @@ function VisualStudioApp({ config }) {
     });
     const [saveState, setSaveState] = useState('saved');
     const [activeRun, setActiveRun] = useState(null);
+    const [flowProgress, setFlowProgress] = useState(null);
     const [projectTitle, setProjectTitleState] = useState(restored.title || DEFAULT_PROJECT_TITLE);
     const [projects, setProjects] = useState([]);
     const [activeProjectId, setActiveProjectId] = useState(initialProjectId || '');
@@ -1770,12 +1914,36 @@ function VisualStudioApp({ config }) {
     const [showGrid, setShowGrid] = useState(true);
     const [canvasMode, setCanvasMode] = useState(CANVAS_MODES.select);
     const [paletteCollapsed, setPaletteCollapsed] = useState(true);
+    const [paletteInitialTab, setPaletteInitialTab] = useState('nodes');
     const [inspectorCollapsed, setInspectorCollapsed] = useState(true);
     const [flowInstance, setFlowInstance] = useState(null);
     const [miniMapSnapshot, setMiniMapSnapshot] = useState(
         () => createMiniMapSnapshot(restored.nodes, restored.edges, restored.viewport || DEFAULT_VIEWPORT)
     );
     const [previewMedia, setPreviewMedia] = useState(null);
+    const [incomingAsset, setIncomingAsset] = useState(null);
+    const [incomingAssetError, setIncomingAssetError] = useState('');
+
+    useEffect(() => {
+        const id = new URLSearchParams(window.location.search).get('asset');
+        if (!id) return;
+        if (!/^[0-9a-f-]{36}$/i.test(id)) {
+            setIncomingAssetError(VS_LOCALE === 'fr' ? 'Lien de livrable invalide.' : 'Invalid deliverable link.');
+            return;
+        }
+        let mounted = true;
+        api.get('/library/' + id, {}, { errorHandler: false }).then((response) => {
+            if (!mounted) return;
+            const asset = response.data;
+            if (!['image', 'video'].includes(asset?.object) || !asset?.output_file?.url) {
+                throw new Error(VS_LOCALE === 'fr' ? 'Ce livrable ne peut pas être ajouté au canva.' : 'This deliverable cannot be added to the canvas.');
+            }
+            setIncomingAsset(asset);
+        }).catch((error) => {
+            if (mounted) setIncomingAssetError(error.message || (VS_LOCALE === 'fr' ? 'Livrable inaccessible.' : 'Deliverable unavailable.'));
+        });
+        return () => { mounted = false; };
+    }, []);
     const [userTemplates, setUserTemplates] = useState(() => restoreUserTemplates());
     const [templateSyncState, setTemplateSyncState] = useState('local');
     const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false);
@@ -1783,9 +1951,9 @@ function VisualStudioApp({ config }) {
     const [templateDraft, setTemplateDraft] = useState(() => createTemplateDraft(DEFAULT_PROJECT_TITLE, 0, 0));
     const [paletteFavorites, setPaletteFavorites] = useState(() => restorePaletteFavorites());
     const [modelPickerKind, setModelPickerKind] = useState('image');
-    const [modelOptionsKind, setModelOptionsKind] = useState('image');
     const [modelOptionsNode, setModelOptionsNode] = useState(null);
     const [modelPickerFromNode, setModelPickerFromNode] = useState(false);
+    const [inspectorSettingsRequest, setInspectorSettingsRequest] = useState(0);
     const updateNodeDataRef = useRef(null);
     const [imageModel, setImageModelValue] = useState(
         () => pickInitialModel(
@@ -1816,6 +1984,7 @@ function VisualStudioApp({ config }) {
         }
 
         setImageModelValue(safeKey);
+        createOnNextPersistRef.current = true;
         lastUsed.setLastUsed(safeKey, 'imagine.model');
     }, [imageAdapters]);
     const setVideoModel = useCallback((key) => {
@@ -1824,6 +1993,7 @@ function VisualStudioApp({ config }) {
         }
 
         setVideoModelValue(key);
+        createOnNextPersistRef.current = true;
         lastUsed.setLastUsed(key, 'video.model');
     }, []);
     const setTtsModel = useCallback((key) => {
@@ -1832,6 +2002,7 @@ function VisualStudioApp({ config }) {
         }
 
         setTtsModelValue(key);
+        createOnNextPersistRef.current = true;
         lastUsed.setLastUsed(key, 'tts.model');
     }, []);
     const openModelPicker = useCallback((kind, fromNode = false, nodeId = null) => {
@@ -1850,17 +2021,6 @@ function VisualStudioApp({ config }) {
         setModelPickerKind(normalizedKind);
         setModelPickerFromNode(Boolean(fromNode));
         window.requestAnimationFrame(() => window.modal?.open('visual-studio-models'));
-    }, []);
-    const openModelOptions = useCallback((kind, nodeId) => {
-        const node = flowInstanceRef.current?.getNodes?.().find((candidate) => candidate.id === nodeId) || null;
-
-        if (!node) {
-            return;
-        }
-
-        setModelOptionsKind(kind === 'video' ? 'video' : kind === 'audio' ? 'audio' : 'image');
-        setModelOptionsNode(sanitizeNode(node));
-        window.requestAnimationFrame(() => window.modal?.open('visual-studio-model-options'));
     }, []);
     const selectModelFromPicker = useCallback((kind, key) => {
         if (modelPickerFromNode && modelOptionsNode) {
@@ -1889,6 +2049,7 @@ function VisualStudioApp({ config }) {
     }, []);
     const defaultEdgeOptions = useMemo(() => ({
         type: 'smoothstep',
+        pathOptions: { borderRadius: 12 },
         markerEnd: { type: MarkerType.ArrowClosed },
     }), []);
     const defaultViewport = useMemo(() => restored.viewport || DEFAULT_VIEWPORT, [restored.viewport]);
@@ -2029,13 +2190,50 @@ function VisualStudioApp({ config }) {
         () => filterTemplatesForCapabilities(templates, capabilities),
         [capabilities, templates]
     );
+    const activeProjectAccess = useMemo(
+        () => projects.find((project) => project.id === activeProjectId)?.access || null,
+        [activeProjectId, projects]
+    );
+    const canEditActiveProject = !activeProjectId || activeProjectAccess?.capabilities?.edit !== false;
+    const canMoveActiveProject = !activeProjectId || activeProjectAccess?.capabilities?.move !== false;
+    const canPublishActiveProject = !activeProjectId || activeProjectAccess?.capabilities?.publish !== false;
+    const canShareActiveProject = !activeProjectId || activeProjectAccess?.capabilities?.share !== false;
+    const canTrashActiveProject = !activeProjectId || activeProjectAccess?.capabilities?.trash !== false;
+
+    const { confirmAction: requestConfirmation, confirmationDialog } = useConfirmation(activeProjectId, S.confirmCancel);
+    const actionAccessRef = useRef(null);
+    actionAccessRef.current = { edit: canEditActiveProject, trash: canTrashActiveProject, share: canShareActiveProject, userTemplates, templates };
+    const actionLocksRef = useRef(new Set());
+    const captureActionContext = useCallback(() => ({ projectId: projectIdRef.current, version: projectActionVersionRef.current }), []);
+    const actionContextValid = useCallback((context, permission = 'edit', target = {}) => {
+        const valid = context.projectId === projectIdRef.current
+            && context.version === projectActionVersionRef.current
+            && !activeRunRef.current
+            && (permission === 'leave' || actionAccessRef.current[permission])
+            && (!target.nodeId || flowInstanceRef.current?.getNodes().some((node) => node.id === target.nodeId))
+            && (!target.templateId || actionAccessRef.current.userTemplates.some((template) => template.id === target.templateId && isTemplateEditable(template)))
+            && (!target.flowTemplateId || actionAccessRef.current.templates.some((template) => template.id === target.flowTemplateId));
+        if (!valid) toast.error(S.confirmChanged);
+        return Boolean(valid);
+    }, []);
+    const confirmAction = useCallback(async (options, permission = 'edit', target = {}) => {
+        const context = captureActionContext();
+        if (!actionContextValid(context, permission, target)) return false;
+        const accepted = await requestConfirmation({ destructive: true, ...options });
+        return accepted && actionContextValid(context, permission, target);
+    }, [actionContextValid, captureActionContext, requestConfirmation]);
 
     const setProjectTitle = useCallback((title) => {
+        if (!canEditActiveProject) {
+            return;
+        }
+
         const nextTitle = String(title || '').slice(0, 255);
 
+        createOnNextPersistRef.current = true;
         projectTitleRef.current = nextTitle;
         setProjectTitleState(nextTitle);
-    }, []);
+    }, [canEditActiveProject]);
 
     const setProjectMetadata = useCallback((metadata) => {
         const normalized = normalizeProjectMetadata(metadata);
@@ -2096,15 +2294,15 @@ function VisualStudioApp({ config }) {
             setTemplateSyncState('ready');
         } catch (error) {
             setTemplateSyncState('local');
-            addRunLog('warning', 'Template server sync unavailable; using local templates.', {
-                error: error.message || 'Unknown error',
+            addRunLog('warning', (VS_LOCALE === 'fr' ? 'Synchronisation des modèles indisponible ; modèles locaux utilisés.' : 'Template server sync unavailable; using local templates.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
         }
     }, [addRunLog]);
 
     const createRunSession = useCallback((label, scope = 'node') => {
         if (activeRunRef.current) {
-            toast.error('A generation is already running.');
+            toast.error((VS_LOCALE === 'fr' ? 'Une génération est déjà en cours.' : 'A generation is already running.'));
             return null;
         }
 
@@ -2148,7 +2346,7 @@ function VisualStudioApp({ config }) {
                 : 'image';
 
         setPreviewMedia({
-            label: media.label || (type === 'video' ? 'Video preview' : type === 'audio' ? 'Audio preview' : 'Image preview'),
+            label: media.label || (type === 'video' ? (VS_LOCALE === 'fr' ? 'Aperçu vidéo' : 'Video preview') : type === 'audio' ? (VS_LOCALE === 'fr' ? 'Aperçu audio' : 'Audio preview') : (VS_LOCALE === 'fr' ? 'Aperçu image' : 'Image preview')),
             poster: media.poster || '',
             resource: media.resource || null,
             type,
@@ -2163,9 +2361,9 @@ function VisualStudioApp({ config }) {
     const copyRunLog = useCallback(async () => {
         try {
             await navigator.clipboard.writeText(formatRunLog(runLog));
-            toast.success('Run log copied.');
+            toast.success((VS_LOCALE === 'fr' ? 'Journal copié.' : 'Run log copied.'));
         } catch (error) {
-            toast.error('Unable to copy run log.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de copier le journal.' : 'Unable to copy run log.'));
         }
     }, [runLog]);
 
@@ -2191,7 +2389,7 @@ function VisualStudioApp({ config }) {
             setLibraryImages(images);
             setLibraryImagesState('ready');
         } catch (error) {
-            setLibraryImagesError(error.message || 'Unable to load library images.');
+            setLibraryImagesError(error.message || (VS_LOCALE === 'fr' ? 'Impossible de charger les images de la bibliothèque.' : 'Unable to load library images.'));
             setLibraryImagesState('error');
         }
     }, [libraryImages.length, libraryImagesState]);
@@ -2251,7 +2449,7 @@ function VisualStudioApp({ config }) {
             setWorkFoldersState('ready');
             return folders;
         } catch (error) {
-            setWorkFoldersError(error.message || 'Unable to load project folders.');
+            setWorkFoldersError(error.message || (VS_LOCALE === 'fr' ? 'Impossible de charger les dossiers.' : 'Unable to load project folders.'));
             setWorkFoldersState('error');
             if (throwOnError) {
                 throw error;
@@ -2260,22 +2458,17 @@ function VisualStudioApp({ config }) {
         }
     }, [workFolders, workFoldersState]);
 
-    const refreshWorkFoldersManually = useCallback(async () => {
-        try {
-            const folders = await loadWorkFolders({ force: true, throwOnError: true });
-            const count = Array.isArray(folders) ? folders.length : 0;
-
-            toast.success(count === 1 ? '1 project folder loaded.' : `${count} project folders loaded.`);
-        } catch (error) {
-            toast.error('Unable to refresh project folders.');
-        }
+    const openWorkFolderPicker = useCallback(() => {
+        loadWorkFolders({ force: true });
+        window.requestAnimationFrame(() => window.modal?.open('visual-studio-work-folder-context'));
     }, [loadWorkFolders]);
 
-    const openWorkFolderPicker = useCallback(() => {
-        loadWorkFolders({ force: workFoldersState === 'error' });
-        window.requestAnimationFrame(() => window.modal?.open('visual-studio-work-folder-context'));
-    }, [loadWorkFolders, workFoldersState]);
-
+    useEffect(() => {
+        const href = projectLocation(window.location.href, activeProjectId);
+        if (href !== window.location.href) {
+            window.history.replaceState(window.history.state, '', href);
+        }
+    }, [activeProjectId]);
     const rememberProject = useCallback((project) => {
         if (!project?.id) {
             return;
@@ -2283,6 +2476,7 @@ function VisualStudioApp({ config }) {
 
         setProjects((current) => {
             const compact = {
+                access: project.access || null,
                 id: project.id,
                 metadata: normalizeProjectMetadata(project.metadata),
                 title: project.title || DEFAULT_PROJECT_TITLE,
@@ -2361,13 +2555,16 @@ function VisualStudioApp({ config }) {
         }
     }, []);
 
-    const persistProjectToServer = useCallback(async (flow, options = {}) => {
+    const sendProjectToServer = useCallback(async (flow, options = {}) => {
         const projectId = options.projectId || projectIdRef.current;
         const title = options.title ?? projectTitleRef.current;
 
-        if (!projectId) {
-            return;
+        if (!projectId || projectId !== projectIdRef.current || !serverHydrationDoneRef.current) {
+            return false;
         }
+
+        const sequence = ++saveSequenceRef.current;
+        const isLatest = () => sequence === saveSequenceRef.current;
 
         try {
             const snapshot = createStoredFlow(flow.nodes, flow.edges, {
@@ -2395,10 +2592,16 @@ function VisualStudioApp({ config }) {
                 flow: snapshot,
                 metadata,
                 schema_version: FLOW_STORAGE_VERSION,
+                expected_updated_at: projectUpdatedAtRef.current,
             }, { errorHandler: false });
+
+            if (!isLatest()) {
+                return true;
+            }
 
             if (response.data?.id) {
                 projectIdRef.current = response.data.id;
+                projectUpdatedAtRef.current = response.data.updated_at || projectUpdatedAtRef.current;
                 setActiveProjectId(response.data.id);
                 rememberProject(response.data);
             }
@@ -2416,17 +2619,134 @@ function VisualStudioApp({ config }) {
                 title: projectTitleRef.current,
                 viewport: flow.viewport,
             });
+            lastSaveErrorRef.current = null;
             setSaveState('saved');
+            return true;
         } catch (error) {
-            setSaveState('local');
+            if (!isLatest()) {
+                return false;
+            }
+
+            const conflict = error?.response?.status === 409;
+            setSaveState(conflict ? 'conflict' : 'local');
+
+            // Une seule alerte par cause : l'autosave rejoue à chaque édition.
+            const cause = conflict ? 'conflict' : String(error?.message || 'save');
+            if (lastSaveErrorRef.current !== cause) {
+                lastSaveErrorRef.current = cause;
+                const message = conflict
+                    ? S.saveConflict
+                    : `${S.saveFailed}${error?.message ? ` ${error.message}` : ''}`;
+                toast.error(message);
+                addRunLog('error', message);
+            }
+
+            return false;
         }
-    }, [imageModel, rememberProject, ttsModel, videoModel]);
+    }, [addRunLog, imageModel, rememberProject, ttsModel, videoModel]);
+
+    /**
+     * Une seule sauvegarde à la fois. Deux PATCH qui se croisent portent la
+     * même version connue : le second est refusé (409) et le canva affiche
+     * « Modifié ailleurs » alors que personne d'autre n'a touché au projet.
+     * La suivante attend la réponse de la précédente et repart avec la
+     * version qu'elle a rapportée ; seule la dernière demandée est gardée.
+     */
+    const persistProjectToServer = useCallback((flow, options = {}) => {
+        pendingSaveRef.current = { flow, options };
+        if (saveInFlightRef.current) return saveInFlightRef.current;
+
+        // Tous les appelants attendent la vidange, y compris avant de naviguer.
+        saveInFlightRef.current = (async () => {
+            let saved = false;
+            try {
+                while (pendingSaveRef.current) {
+                    const next = pendingSaveRef.current;
+                    pendingSaveRef.current = null;
+                    saved = await sendProjectToServer(next.flow, next.options);
+                }
+                return saved;
+            } finally {
+                saveInFlightRef.current = null;
+            }
+        })();
+        return saveInFlightRef.current;
+    }, [sendProjectToServer]);
+
+    const createProjectOnFirstChange = useCallback((flow) => {
+        if (projectIdRef.current) {
+            return Promise.resolve(projectIdRef.current);
+        }
+        if (projectCreationRef.current) {
+            return projectCreationRef.current;
+        }
+
+        const snapshot = createStoredFlow(flow.nodes, flow.edges, {
+            models: {
+                image: imageModel,
+                video: videoModel,
+                tts: ttsModel,
+            },
+            metadata: projectMetadataRef.current,
+            runLog: runLogRef.current,
+            selectedNodeId: flow.selectedNodeId,
+            title: projectTitleRef.current,
+            viewport: flow.viewport,
+        });
+
+        setSaveState('saving');
+        projectCreationRef.current = api.post('/visual-studio/projects', {
+            title: projectTitleRef.current || DEFAULT_PROJECT_TITLE,
+            flow: snapshot,
+            metadata: {
+                ...projectMetadataRef.current,
+                created_from: 'visual_studio_first_change',
+            },
+            schema_version: FLOW_STORAGE_VERSION,
+        }, { errorHandler: false })
+            .then((response) => {
+                if (!response.data?.id) {
+                    throw new Error((VS_LOCALE === 'fr' ? 'La création du canva n’a renvoyé aucun identifiant.' : 'Project creation returned no identifier.'));
+                }
+
+                projectIdRef.current = response.data.id;
+                projectUpdatedAtRef.current = response.data.updated_at || null;
+                serverHydrationDoneRef.current = true;
+                setActiveProjectId(response.data.id);
+                setProjectMetadata(response.data.metadata || projectMetadataRef.current);
+                rememberProject(response.data);
+                createOnNextPersistRef.current = false;
+                lastSaveErrorRef.current = null;
+                setSaveState('saved');
+                return response.data.id;
+            })
+            .catch((error) => {
+                createOnNextPersistRef.current = true;
+                setSaveState('local');
+                const cause = String(error?.message || 'create');
+                if (lastSaveErrorRef.current !== cause) {
+                    lastSaveErrorRef.current = cause;
+                    toast.error(`${S.saveFailed}${error?.message ? ` ${error.message}` : ''}`);
+                }
+                throw error;
+            })
+            .finally(() => {
+                projectCreationRef.current = null;
+            });
+
+        return projectCreationRef.current;
+    }, [imageModel, rememberProject, setProjectMetadata, ttsModel, videoModel]);
 
     const scheduleServerSave = useCallback((flow) => {
         const projectId = projectIdRef.current;
         const title = projectTitleRef.current;
+        const shouldCreate = !projectId && createOnNextPersistRef.current;
 
-        if (!projectId) {
+        if (!projectId && !shouldCreate) {
+            return;
+        }
+
+        if (projectId && !serverHydrationDoneRef.current) {
             return;
         }
 
@@ -2436,22 +2756,29 @@ function VisualStudioApp({ config }) {
 
         serverSaveTimeoutRef.current = window.setTimeout(() => {
             serverSaveTimeoutRef.current = null;
-            persistProjectToServer(flow, { projectId, title });
+            if (projectIdRef.current) {
+                persistProjectToServer(flow, { projectId: projectIdRef.current, title });
+            } else {
+                createProjectOnFirstChange(flow).catch(() => {});
+            }
         }, 1000);
-    }, [persistProjectToServer]);
+    }, [createProjectOnFirstChange, persistProjectToServer]);
 
-    const persistFlow = useCallback(() => {
+    const persistFlow = useCallback((userInitiated = false) => {
         const instance = flowInstanceRef.current;
 
-        if (!instance) {
+        if (!canEditActiveProject || !instance) {
             return;
+        }
+
+        if (userInitiated === true) {
+            createOnNextPersistRef.current = true;
         }
 
         if (saveFrameRef.current) {
             window.cancelAnimationFrame(saveFrameRef.current);
         }
 
-        setSaveState((current) => current === 'saving' ? current : 'saving');
         saveFrameRef.current = window.requestAnimationFrame(() => {
             saveFrameRef.current = null;
             const flow = getFlowSnapshot();
@@ -2471,10 +2798,11 @@ function VisualStudioApp({ config }) {
             });
             refreshFlowMeta(flow.nodes, flow.edges);
             syncMiniMapSnapshot(flow);
-            setSaveState(projectIdRef.current ? 'saving' : 'saved');
+            // « Enregistrement… » seulement si une sauvegarde va vraiment partir.
+            setSaveState(projectIdRef.current && serverHydrationDoneRef.current ? 'saving' : 'local');
             scheduleServerSave(flow);
         });
-    }, [getFlowSnapshot, imageModel, refreshFlowMeta, scheduleServerSave, syncMiniMapSnapshot, ttsModel, videoModel]);
+    }, [canEditActiveProject, getFlowSnapshot, imageModel, refreshFlowMeta, scheduleServerSave, syncMiniMapSnapshot, ttsModel, videoModel]);
 
     useEffect(() => () => {
         if (activeRunRef.current) {
@@ -2495,14 +2823,6 @@ function VisualStudioApp({ config }) {
     useEffect(() => {
         persistFlow();
     }, [imageModel, persistFlow, ttsModel, videoModel]);
-
-    useEffect(() => {
-        loadWorkFolders();
-    }, [loadWorkFolders]);
-
-    useEffect(() => {
-        loadServerTemplates();
-    }, [loadServerTemplates]);
 
     useEffect(() => {
         projectTitleRef.current = projectTitle;
@@ -2540,7 +2860,7 @@ function VisualStudioApp({ config }) {
         }
 
         instance.setNodes(updater);
-        persistFlow();
+        persistFlow(true);
     }, [persistFlow]);
 
     const cancelActiveRun = useCallback(() => {
@@ -2554,10 +2874,10 @@ function VisualStudioApp({ config }) {
         session.controller.abort();
         activeRunRef.current = null;
         setActiveRun(null);
-        addRunLog('warning', 'Generation cancelled by user.', {
+        addRunLog('warning', (VS_LOCALE === 'fr' ? 'Génération annulée par l’utilisateur.' : 'Generation cancelled by user.'), {
             label: session.label,
         });
-        toast.success('Generation cancelled.');
+        toast.success((VS_LOCALE === 'fr' ? 'Génération annulée.' : 'Generation cancelled.'));
 
         const runningStatuses = new Set(['queued', 'running']);
         updateFlowNodes((current) => current.map((node) => (
@@ -2583,7 +2903,7 @@ function VisualStudioApp({ config }) {
         }
 
         instance.setEdges(updater);
-        persistFlow();
+        persistFlow(true);
     }, [persistFlow]);
 
     const handleCanvasMove = useCallback((event, viewport) => {
@@ -2607,15 +2927,27 @@ function VisualStudioApp({ config }) {
             return false;
         }
 
+        // Une sauvegarde encore en file appartient au projet précédent.
+        cancelQueuedSave();
+        pendingSaveRef.current = null;
+        saveSequenceRef.current += 1;
+
         const nodes = project.flow.nodes.map(sanitizeNodeForStorage).filter(Boolean);
         const edges = (project.flow.edges || []).map(sanitizeEdge).filter(Boolean);
         const models = project.flow.models || {};
         const metadata = normalizeProjectMetadata(project.metadata || project.flow.metadata);
         const projectRunLog = restoreRunLogFromFlow(project.flow, metadata);
+        const title = String(project.title || DEFAULT_PROJECT_TITLE).slice(0, 255);
 
         projectIdRef.current = project.id;
+        projectUpdatedAtRef.current = project.updated_at || null;
+        serverHydrationDoneRef.current = true;
+        lastSaveErrorRef.current = null;
         setActiveProjectId(project.id);
-        setProjectTitle(project.title || DEFAULT_PROJECT_TITLE);
+        // Directement, sans passer par setProjectTitle : le droit d'édition
+        // de la fermeture est encore celui du projet précédent.
+        projectTitleRef.current = title;
+        setProjectTitleState(title);
         setProjectMetadata(metadata);
         runLogRef.current = projectRunLog;
         setRunLog(projectRunLog);
@@ -2676,6 +3008,7 @@ function VisualStudioApp({ config }) {
             const list = response.data?.data || [];
 
             setProjects(list.map((project) => ({
+                access: project.access || null,
                 id: project.id,
                 metadata: normalizeProjectMetadata(project.metadata),
                 title: project.title || DEFAULT_PROJECT_TITLE,
@@ -2689,16 +3022,6 @@ function VisualStudioApp({ config }) {
             return [];
         }
     }, []);
-
-    const refreshProjectsManually = useCallback(async () => {
-        try {
-            const list = await refreshProjectList({ throwOnError: true });
-
-            toast.success(list.length === 1 ? '1 project loaded.' : `${list.length} projects loaded.`);
-        } catch (error) {
-            toast.error('Impossible d’actualiser les canvas.');
-        }
-    }, [refreshProjectList]);
 
     const openProjectPicker = useCallback(() => {
         refreshProjectList();
@@ -2715,7 +3038,6 @@ function VisualStudioApp({ config }) {
         try {
             const hydrationVersion = projectActionVersionRef.current;
             const restoredProjectId = projectIdRef.current;
-            const list = await refreshProjectList();
             let project = null;
 
             if (restoredProjectId) {
@@ -2727,8 +3049,6 @@ function VisualStudioApp({ config }) {
                 }
             }
 
-            project = project || list[0] || null;
-
             if (projectActionVersionRef.current !== hydrationVersion) {
                 return;
             }
@@ -2737,62 +3057,22 @@ function VisualStudioApp({ config }) {
                 return;
             }
 
-            const flow = {
-                nodes: instance.getNodes(),
-                edges: instance.getEdges(),
-                selectedNodeId: getSelectedNodeIdForNodes(selectedNodeRef.current?.id, instance.getNodes()),
-                viewport: instance.getViewport?.() || defaultViewport,
-            };
-            const snapshot = createStoredFlow(flow.nodes, flow.edges, {
-                models: {
-                    image: imageModel,
-                    video: videoModel,
-                    tts: ttsModel,
-                },
-                metadata: projectMetadataRef.current,
-                runLog: runLogRef.current,
-                selectedNodeId: flow.selectedNodeId,
-                title: projectTitleRef.current,
-                viewport: flow.viewport,
-            });
-            const created = await api.post('/visual-studio/projects', {
-                title: projectTitleRef.current || DEFAULT_PROJECT_TITLE,
-                flow: snapshot,
-                metadata: {
-                    ...projectMetadataRef.current,
-                    created_from: 'visual_studio',
-                },
-                schema_version: FLOW_STORAGE_VERSION,
-            }, { errorHandler: false });
-
-            if (projectActionVersionRef.current !== hydrationVersion) {
-                return;
+            // Le projet de l'URL n'a pas pu être chargé : le graphe local ne
+            // doit surtout pas partir vers son identifiant.
+            if (restoredProjectId) {
+                projectIdRef.current = null;
+                setActiveProjectId(null);
             }
 
-            if (created.data?.id) {
-                projectIdRef.current = created.data.id;
-                setActiveProjectId(created.data.id);
-                setProjectMetadata(created.data.metadata || projectMetadataRef.current);
-                rememberProject(created.data);
-                saveFlow(flow.nodes, flow.edges, {
-                    models: {
-                        image: imageModel,
-                        video: videoModel,
-                        tts: ttsModel,
-                    },
-                    metadata: projectMetadataRef.current,
-                    projectId: created.data.id,
-                    selectedNodeId: flow.selectedNodeId,
-                    title: projectTitleRef.current,
-                    viewport: flow.viewport,
-                });
-            }
-
-            setSaveState('saved');
+            // A fresh Untitled canvas remains local until the first explicit
+            // edit. Projects and their lists are loaded only from their panel.
+            setSaveState('local');
         } catch (error) {
             setSaveState('local');
+        } finally {
+            serverHydrationDoneRef.current = true;
         }
-    }, [applyProject, defaultViewport, imageModel, refreshProjectList, rememberProject, setProjectMetadata, ttsModel, videoModel]);
+    }, [applyProject]);
 
     const onInit = useCallback((instance) => {
         flowInstanceRef.current = instance;
@@ -2838,9 +3118,32 @@ function VisualStudioApp({ config }) {
         });
 
         if (projectId) {
-            await persistProjectToServer(flow, { projectId, title });
+            return persistProjectToServer(flow, { projectId, title });
         }
-    }, [cancelQueuedSave, getFlowSnapshot, imageModel, persistProjectToServer, ttsModel, videoModel]);
+
+        if (createOnNextPersistRef.current) {
+            try {
+                await createProjectOnFirstChange(flow);
+            } catch (error) {
+                return false;
+            }
+        }
+
+        return true;
+    }, [cancelQueuedSave, createProjectOnFirstChange, getFlowSnapshot, imageModel, persistProjectToServer, ttsModel, videoModel]);
+
+    /**
+     * Avant de quitter le projet courant : sa sauvegarde a-t-elle abouti ?
+     * Sinon on demande, plutôt que d'écraser en silence le stockage local.
+     */
+    const leaveCurrentProject = useCallback(async () => {
+        const context = captureActionContext();
+        const saved = await saveCurrentProjectNow();
+        // La première sauvegarde peut attribuer l’identifiant sans changer de projet.
+        if (saved && !context.projectId && context.version === projectActionVersionRef.current) context.projectId = projectIdRef.current;
+        if (!actionContextValid(context, 'leave')) return false;
+        return saved || await confirmAction({ title: S.confirmLeave, message: S.saveLeaveUnsaved, confirmLabel: S.confirmLeave }, 'leave');
+    }, [saveCurrentProjectNow, confirmAction, captureActionContext, actionContextValid]);
 
     const switchProject = useCallback(async (projectId) => {
         const instance = flowInstanceRef.current;
@@ -2851,22 +3154,25 @@ function VisualStudioApp({ config }) {
 
         try {
             projectActionVersionRef.current += 1;
-            await saveCurrentProjectNow();
+            if (!(await leaveCurrentProject())) {
+                return;
+            }
             setSaveState('saving');
             const response = await api.get(`/visual-studio/projects/${projectId}`, {}, { errorHandler: false });
 
             if (!applyProject(response.data, instance)) {
-                toast.error('Impossible de charger ce canva.');
+                toast.error(__('Couldn’t load this canvas.'));
             }
         } catch (error) {
-            toast.error('Impossible de charger ce canva.');
+            toast.error(__('Couldn’t load this canvas.'));
             setSaveState(projectIdRef.current ? 'saved' : 'local');
         }
-    }, [applyProject, saveCurrentProjectNow]);
+    }, [applyProject, leaveCurrentProject]);
 
     const openNewProjectDialog = useCallback(() => {
+        loadServerTemplates();
         setNewProjectDialogOpen(true);
-    }, []);
+    }, [loadServerTemplates]);
 
     const createProjectFromStarter = useCallback(async (starter = { type: 'default' }) => {
         const instance = flowInstanceRef.current;
@@ -2877,7 +3183,9 @@ function VisualStudioApp({ config }) {
 
         try {
             projectActionVersionRef.current += 1;
-            await saveCurrentProjectNow();
+            if (!(await leaveCurrentProject())) {
+                return;
+            }
 
             const starterType = starter?.type || 'default';
             const template = starterType === 'template'
@@ -2885,12 +3193,12 @@ function VisualStudioApp({ config }) {
                 : null;
 
             if (starterType === 'template' && !template) {
-                toast.error('This template is not available.');
+                toast.error((VS_LOCALE === 'fr' ? 'Ce modèle n’est pas disponible.' : 'This template is not available.'));
                 return;
             }
 
             if (template && !templateHasAvailableRoles(template, capabilities)) {
-                toast.error('Ce modèle utilise une capacité Canva désactivée.');
+                toast.error(__('This template uses a disabled Canva capability.'));
                 return;
             }
 
@@ -2937,9 +3245,9 @@ function VisualStudioApp({ config }) {
             }
 
             setNewProjectDialogOpen(false);
-            toast.success('Project created.');
+            toast.success((VS_LOCALE === 'fr' ? 'Canva créé.' : 'Project created.'));
         } catch (error) {
-            toast.error('Impossible de créer un nouveau canva.');
+            toast.error(__('Couldn’t create a new canvas.'));
         }
     }, [
         applyProject,
@@ -2957,23 +3265,25 @@ function VisualStudioApp({ config }) {
         const instance = flowInstanceRef.current;
 
         if (!instance) {
-            toast.error('Canvas is not ready yet.');
+            toast.error((VS_LOCALE === 'fr' ? 'Le canva n’est pas encore prêt.' : 'Canvas is not ready yet.'));
             return;
         }
 
         if (activeRunRef.current) {
-            toast.error('Cancel the active generation before duplicating this project.');
+            toast.error((VS_LOCALE === 'fr' ? 'Annulez la génération en cours avant de dupliquer ce canva.' : 'Cancel the active generation before duplicating this project.'));
             return;
         }
 
         try {
             projectActionVersionRef.current += 1;
-            await saveCurrentProjectNow();
+            if (!(await leaveCurrentProject())) {
+                return;
+            }
 
             const flow = getFlowSnapshot();
             const sourceProjectId = projectIdRef.current || null;
             const sourceTitle = projectTitleRef.current || DEFAULT_PROJECT_TITLE;
-            const title = uniqueProjectTitle(projects, `${sourceTitle} copy`);
+            const title = uniqueProjectTitle(projects, `${sourceTitle} ${VS_LOCALE === 'fr' ? '(copie)' : 'copy'}`);
             const metadata = normalizeProjectMetadata({
                 ...projectMetadataRef.current,
                 created_from: 'visual_studio_duplicate',
@@ -3003,19 +3313,19 @@ function VisualStudioApp({ config }) {
             if (applyProject(response.data, instance)) {
                 setActiveProjectId(response.data.id);
                 projectIdRef.current = response.data.id;
-                addRunLog('success', 'Project duplicated.', {
+                addRunLog('success', (VS_LOCALE === 'fr' ? 'Canva dupliqué.' : 'Project duplicated.'), {
                     projectId: response.data.id,
                     sourceProjectId,
                     nodes: snapshot.nodes.length,
                     edges: snapshot.edges.length,
                 });
-                toast.success('Project duplicated.');
+                toast.success((VS_LOCALE === 'fr' ? 'Canva dupliqué.' : 'Project duplicated.'));
                 return;
             }
 
-            toast.error('Unable to load the duplicated project.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de charger le canva dupliqué.' : 'Unable to load the duplicated project.'));
         } catch (error) {
-            toast.error('Impossible de dupliquer ce canva.');
+            toast.error(__('Couldn’t duplicate this canvas.'));
         }
     }, [
         addRunLog,
@@ -3029,6 +3339,7 @@ function VisualStudioApp({ config }) {
     ]);
 
     const deleteCurrentProject = useCallback(async () => {
+        if (actionLocksRef.current.has('trash')) return;
         const instance = flowInstanceRef.current;
         const projectId = projectIdRef.current;
         const title = projectTitleRef.current || DEFAULT_PROJECT_TITLE;
@@ -3043,22 +3354,27 @@ function VisualStudioApp({ config }) {
             return;
         }
 
-        if (!window.confirm(S.deleteProjectConfirm.replace(':title', title))) {
+        if (!await confirmAction({ title: S.confirmTrash, message: S.deleteProjectConfirm.replace(':title', title), confirmLabel: S.confirmTrash }, 'trash')) {
             return;
         }
 
+        const actionContext = captureActionContext();
+        actionLocksRef.current.add('trash');
         try {
             projectActionVersionRef.current += 1;
+            actionContext.version = projectActionVersionRef.current;
             cancelQueuedSave();
             setSaveState('saving');
 
             await api.delete(`/visual-studio/projects/${projectId}`, { errorHandler: false });
 
+            if (!actionContextValid(actionContext, 'trash')) return;
             const list = await refreshProjectList();
+            if (!actionContextValid(actionContext, 'trash')) return;
             const nextProject = list.find((project) => project.id !== projectId) || null;
 
             if (nextProject && applyProject(nextProject, instance)) {
-                addRunLog('success', 'Project deleted.', {
+                addRunLog('success', (VS_LOCALE === 'fr' ? 'Canva supprimé.' : 'Project deleted.'), {
                     deletedProjectId: projectId,
                     deletedProjectTitle: title,
                 });
@@ -3101,8 +3417,10 @@ function VisualStudioApp({ config }) {
         } catch (error) {
             setSaveState(projectIdRef.current ? 'saved' : 'local');
             toast.error(S.deleteProjectError);
+        } finally {
+            actionLocksRef.current.delete('trash');
         }
-    }, [
+    }, [confirmAction, captureActionContext, actionContextValid,
         addRunLog,
         applyProject,
         capabilities,
@@ -3122,16 +3440,16 @@ function VisualStudioApp({ config }) {
         const url = createReadOnlyShareUrl(projectId, metadata);
 
         if (!url) {
-            toast.error('Créez d’abord un lien en lecture seule.');
+            toast.error(__('Create a read-only link first.'));
             return false;
         }
 
         try {
             await navigator.clipboard.writeText(url);
-            toast.success('Read-only link copied.');
+            toast.success((VS_LOCALE === 'fr' ? 'Lien en lecture seule copié.' : 'Read-only link copied.'));
             return true;
         } catch (error) {
-            toast.error('Unable to copy read-only link.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de copier le lien en lecture seule.' : 'Unable to copy read-only link.'));
             return false;
         }
     }, []);
@@ -3140,23 +3458,29 @@ function VisualStudioApp({ config }) {
         const projectId = projectIdRef.current;
 
         if (!projectId) {
-            toast.error('Save this project before sharing it.');
+            toast.error((VS_LOCALE === 'fr' ? 'Enregistrez ce canva avant de le partager.' : 'Save this project before sharing it.'));
             return;
         }
 
         if (activeRunRef.current) {
-            toast.error('Cancel the active generation before sharing this project.');
+            toast.error((VS_LOCALE === 'fr' ? 'Annulez la génération en cours avant de partager ce canva.' : 'Cancel the active generation before sharing this project.'));
             return;
         }
 
+        const actionContext = captureActionContext();
         try {
             setShareState('saving');
-            await saveCurrentProjectNow();
+            if (!(await leaveCurrentProject())) {
+                return;
+            }
+            if (!actionContextValid(actionContext, 'share')) return;
             const response = await api.post(`/visual-studio/projects/${projectId}/share`, {}, { errorHandler: false });
+            if (!actionContextValid(actionContext, 'share')) return;
             const project = response.data || {};
             const metadata = normalizeProjectMetadata(project.metadata || projectMetadataRef.current);
             const flow = getFlowSnapshot();
 
+            if (project.updated_at != null) projectUpdatedAtRef.current = project.updated_at;
             setProjectMetadata(metadata);
             rememberProject(project);
             saveFlow(flow.nodes, flow.edges, {
@@ -3173,11 +3497,12 @@ function VisualStudioApp({ config }) {
             });
             await copyReadOnlyShareLink(metadata, project.id || projectId);
         } catch (error) {
-            toast.error('Unable to create a read-only link.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de créer un lien en lecture seule.' : 'Unable to create a read-only link.'));
         } finally {
-            setShareState('idle');
+            if (projectIdRef.current === actionContext.projectId) setShareState('idle');
         }
     }, [
+        captureActionContext, actionContextValid, leaveCurrentProject,
         copyReadOnlyShareLink,
         defaultViewport,
         getFlowSnapshot,
@@ -3190,23 +3515,28 @@ function VisualStudioApp({ config }) {
     ]);
 
     const revokeReadOnlyShare = useCallback(async () => {
+        if (actionLocksRef.current.has('revoke')) return;
         const projectId = projectIdRef.current;
 
         if (!projectId || !readOnlyShareUrl) {
             return;
         }
 
-        if (!window.confirm('Revoke the read-only link for this project?')) {
+        if (!await confirmAction({ title: S.confirmRevoke, message: S.confirmRevokeMessage, confirmLabel: S.confirmRevoke }, 'share')) {
             return;
         }
 
+        const actionContext = captureActionContext();
+        actionLocksRef.current.add('revoke');
         try {
             setShareState('saving');
             const response = await api.delete(`/visual-studio/projects/${projectId}/share`, { errorHandler: false });
+            if (!actionContextValid(actionContext, 'share')) return;
             const project = response.data || {};
             const metadata = normalizeProjectMetadata(project.metadata || projectMetadataRef.current);
             const flow = getFlowSnapshot();
 
+            if (project.updated_at != null) projectUpdatedAtRef.current = project.updated_at;
             setProjectMetadata(metadata);
             rememberProject(project);
             saveFlow(flow.nodes, flow.edges, {
@@ -3221,13 +3551,14 @@ function VisualStudioApp({ config }) {
                 title: project.title || projectTitleRef.current,
                 viewport: flow.viewport || defaultViewport,
             });
-            toast.success('Read-only link revoked.');
+            toast.success((VS_LOCALE === 'fr' ? 'Lien en lecture seule révoqué.' : 'Read-only link revoked.'));
         } catch (error) {
-            toast.error('Unable to revoke the read-only link.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de révoquer le lien en lecture seule.' : 'Unable to revoke the read-only link.'));
         } finally {
-            setShareState('idle');
+            actionLocksRef.current.delete('revoke');
+            if (projectIdRef.current === actionContext.projectId) setShareState('idle');
         }
-    }, [
+    }, [confirmAction, captureActionContext, actionContextValid,
         defaultViewport,
         getFlowSnapshot,
         imageModel,
@@ -3238,6 +3569,22 @@ function VisualStudioApp({ config }) {
         videoModel,
     ]);
 
+    const shareCurrentProjectWorkspace = useCallback(() => {
+        const projectId = projectIdRef.current;
+
+        if (!projectId) {
+            toast.error((VS_LOCALE === 'fr' ? 'Enregistrez ce canva avant de le partager.' : 'Save this project before sharing it.'));
+            return;
+        }
+
+        if (typeof window.openResourceAccessPanel !== 'function') {
+            toast.error((VS_LOCALE === 'fr' ? 'Le partage dans l’espace de travail n’est pas disponible.' : 'Workspace sharing is not available.'));
+            return;
+        }
+
+        window.openResourceAccessPanel('visual_studio_project', projectId);
+    }, []);
+
     const exportFlowJson = useCallback(() => {
         try {
             const flow = getFlowSnapshot();
@@ -3247,7 +3594,7 @@ function VisualStudioApp({ config }) {
                     video: videoModel,
                     tts: ttsModel,
                 },
-                metadata: projectMetadataRef.current,
+                metadata: exportableProjectMetadata(projectMetadataRef.current),
                 projectId: projectIdRef.current,
                 runLog: runLogRef.current,
                 selectedNodeId: flow.selectedNodeId,
@@ -3256,28 +3603,28 @@ function VisualStudioApp({ config }) {
             });
 
             downloadJsonFile(createFlowExportPayload(snapshot), createFlowFilename(snapshot.title));
-            addRunLog('success', 'Flow JSON exported.', {
+            addRunLog('success', (VS_LOCALE === 'fr' ? 'Flux exporté en JSON.' : 'Flow JSON exported.'), {
                 nodes: snapshot.nodes.length,
                 edges: snapshot.edges.length,
                 title: snapshot.title,
             });
-            toast.success('Flow exported.');
+            toast.success((VS_LOCALE === 'fr' ? 'Flux exporté.' : 'Flow exported.'));
         } catch (error) {
-            addRunLog('error', 'Flow JSON export failed.', {
-                error: error.message || 'Unknown error',
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de l’export JSON du flux.' : 'Flow JSON export failed.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
-            toast.error('Unable to export this flow.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible d’exporter ce flux.' : 'Unable to export this flow.'));
         }
     }, [addRunLog, getFlowSnapshot, imageModel, ttsModel, videoModel]);
 
     const triggerImportFlowJson = useCallback(() => {
         if (activeRunRef.current) {
-            toast.error('Cancel the active generation before importing a flow.');
+            toast.error((VS_LOCALE === 'fr' ? 'Annulez la génération en cours avant d’importer un flux.' : 'Cancel the active generation before importing a flow.'));
             return;
         }
 
         if (!importInputRef.current) {
-            toast.error('Import control is not ready yet.');
+            toast.error((VS_LOCALE === 'fr' ? 'Le contrôle d’import n’est pas encore prêt.' : 'Import control is not ready yet.'));
             return;
         }
 
@@ -3295,7 +3642,7 @@ function VisualStudioApp({ config }) {
         const instance = flowInstanceRef.current;
 
         if (!instance) {
-            toast.error('Canvas is not ready yet.');
+            toast.error((VS_LOCALE === 'fr' ? 'Le canva n’est pas encore prêt.' : 'Canvas is not ready yet.'));
             return;
         }
 
@@ -3304,15 +3651,17 @@ function VisualStudioApp({ config }) {
             const snapshot = normalizeImportedFlowPayload(payload, file.name);
 
             if (!snapshot) {
-                toast.error('This flow JSON cannot be imported.');
-                addRunLog('error', 'Flow JSON import failed: invalid payload.', {
+                toast.error((VS_LOCALE === 'fr' ? 'Ce fichier JSON de flux ne peut pas être importé.' : 'This flow JSON cannot be imported.'));
+                addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de l’import JSON du flux : contenu invalide.' : 'Flow JSON import failed: invalid payload.'), {
                     file: file.name,
                 });
                 return;
             }
 
             projectActionVersionRef.current += 1;
-            await saveCurrentProjectNow();
+            if (!(await leaveCurrentProject())) {
+                return;
+            }
 
             try {
                 const response = await api.post('/visual-studio/projects', {
@@ -3327,19 +3676,19 @@ function VisualStudioApp({ config }) {
                 }, { errorHandler: false });
 
                 if (applyProject(response.data, instance)) {
-                    addRunLog('success', 'Flow JSON imported as a new project.', {
+                    addRunLog('success', (VS_LOCALE === 'fr' ? 'Flux JSON importé dans un nouveau canva.' : 'Flow JSON imported as a new project.'), {
                         file: file.name,
                         projectId: response.data?.id || null,
                         nodes: snapshot.nodes.length,
                         edges: snapshot.edges.length,
                     });
-                    toast.success('Flow imported.');
+                    toast.success((VS_LOCALE === 'fr' ? 'Flux importé.' : 'Flow imported.'));
                     return;
                 }
             } catch (serverError) {
-                addRunLog('warning', 'Server import failed, keeping imported flow locally.', {
+                addRunLog('warning', (VS_LOCALE === 'fr' ? 'Échec de l’import côté serveur ; le flux importé est conservé localement.' : 'Server import failed, keeping imported flow locally.'), {
                     file: file.name,
-                    error: serverError.message || 'Unknown error',
+                    error: serverError.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
                 });
             }
 
@@ -3380,13 +3729,13 @@ function VisualStudioApp({ config }) {
                 viewport: snapshot.viewport || instance.getViewport?.() || defaultViewport,
             });
             setSaveState('local');
-            toast.success('Flow imported locally.');
+            toast.success((VS_LOCALE === 'fr' ? 'Flux importé localement.' : 'Flow imported locally.'));
         } catch (error) {
-            addRunLog('error', 'Flow JSON import failed.', {
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de l’import JSON du flux.' : 'Flow JSON import failed.'), {
                 file: file.name,
-                error: error.message || 'Unknown error',
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
-            toast.error('Unable to import this flow.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible d’importer ce flux.' : 'Unable to import this flow.'));
         }
     }, [
         addRunLog,
@@ -3407,7 +3756,7 @@ function VisualStudioApp({ config }) {
         const exportableTemplates = userTemplates.filter((template) => !isTemplateSystem(template));
 
         if (!exportableTemplates.length) {
-            toast.error('Save a template before exporting.');
+            toast.error((VS_LOCALE === 'fr' ? 'Enregistrez un modèle avant d’exporter.' : 'Save a template before exporting.'));
             return;
         }
 
@@ -3415,10 +3764,10 @@ function VisualStudioApp({ config }) {
             createTemplateExportPayload(exportableTemplates),
             createTemplateExportFilename()
         );
-        addRunLog('success', 'Template JSON exported.', {
+        addRunLog('success', (VS_LOCALE === 'fr' ? 'Modèles exportés en JSON.' : 'Template JSON exported.'), {
             templates: exportableTemplates.length,
         });
-        toast.success('Templates exported.');
+        toast.success((VS_LOCALE === 'fr' ? 'Modèles exportés.' : 'Templates exported.'));
     }, [addRunLog, userTemplates]);
 
     const triggerImportTemplatesJson = useCallback(() => {
@@ -3438,8 +3787,8 @@ function VisualStudioApp({ config }) {
             const importedTemplates = normalizeImportedTemplatesPayload(payload, file.name);
 
             if (!importedTemplates.length) {
-                toast.error('This template JSON cannot be imported.');
-                addRunLog('error', 'Template JSON import failed: invalid payload.', {
+                toast.error((VS_LOCALE === 'fr' ? 'Ce fichier JSON de modèles ne peut pas être importé.' : 'This template JSON cannot be imported.'));
+                addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de l’import JSON des modèles : contenu invalide.' : 'Template JSON import failed: invalid payload.'), {
                     file: file.name,
                 });
                 return;
@@ -3453,20 +3802,20 @@ function VisualStudioApp({ config }) {
             setUserTemplates(nextTemplates);
             saveUserTemplates(nextTemplates);
             setTemplateSyncState(syncedCount === syncedTemplates.length ? 'ready' : 'local');
-            addRunLog('success', 'Template JSON imported.', {
+            addRunLog('success', (VS_LOCALE === 'fr' ? 'Modèles JSON importés.' : 'Template JSON imported.'), {
                 file: file.name,
                 imported: importedTemplates.length,
                 synced: syncedCount,
                 templates: nextTemplates.length,
             });
-            toast.success(syncedCount === importedTemplates.length ? 'Templates imported to workspace.' : 'Templates imported locally.');
+            toast.success(syncedCount === importedTemplates.length ? (VS_LOCALE === 'fr' ? 'Modèles importés dans l’espace de travail.' : 'Templates imported to workspace.') : (VS_LOCALE === 'fr' ? 'Modèles importés localement.' : 'Templates imported locally.'));
         } catch (error) {
-            addRunLog('error', 'Template JSON import failed.', {
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de l’import JSON des modèles.' : 'Template JSON import failed.'), {
                 file: file.name,
-                error: error.message || 'Unknown error',
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
             setTemplateSyncState('local');
-            toast.error('Unable to import templates.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible d’importer les modèles.' : 'Unable to import templates.'));
         }
     }, [addRunLog, userTemplates]);
 
@@ -3496,7 +3845,7 @@ function VisualStudioApp({ config }) {
 
         if (!projectId) {
             setSaveState('local');
-            addRunLog('info', folder ? 'Project folder linked locally.' : 'Project folder link cleared locally.', {
+            addRunLog('info', folder ? (VS_LOCALE === 'fr' ? 'Dossier lié localement.' : 'Project folder linked locally.') : (VS_LOCALE === 'fr' ? 'Lien au dossier retiré localement.' : 'Project folder link cleared locally.'), {
                 folderId: folder?.id || null,
                 folderName: folder?.name || null,
             });
@@ -3519,18 +3868,18 @@ function VisualStudioApp({ config }) {
             }
 
             setSaveState('saved');
-            addRunLog('success', folder ? 'Project folder linked.' : 'Project folder link cleared.', {
+            addRunLog('success', folder ? (VS_LOCALE === 'fr' ? 'Dossier lié.' : 'Project folder linked.') : (VS_LOCALE === 'fr' ? 'Lien au dossier retiré.' : 'Project folder link cleared.'), {
                 folderId: folder?.id || null,
                 folderName: folder?.name || null,
             });
-            toast.success(folder ? 'Project folder linked.' : 'Project folder link cleared.');
+            toast.success(folder ? (VS_LOCALE === 'fr' ? 'Dossier lié.' : 'Project folder linked.') : (VS_LOCALE === 'fr' ? 'Lien au dossier retiré.' : 'Project folder link cleared.'));
         } catch (error) {
             setSaveState('local');
-            addRunLog('error', 'Unable to update project folder link.', {
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Impossible de mettre à jour le lien au dossier.' : 'Unable to update project folder link.'), {
                 folderId: folder?.id || null,
-                error: error.message || 'Unknown error',
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
-            toast.error('Unable to update project folder link.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de mettre à jour le lien au dossier.' : 'Unable to update project folder link.'));
         }
     }, [
         addRunLog,
@@ -3575,25 +3924,12 @@ function VisualStudioApp({ config }) {
 
     updateNodeDataRef.current = updateNodeData;
 
-    const updateModelOptionsNode = useCallback((id, patch) => {
-        updateNodeData(id, patch);
-        setModelOptionsNode((current) => current?.id === id
-            ? {
-                ...current,
-                data: {
-                    ...current.data,
-                    ...patch,
-                },
-            }
-            : current);
-    }, [updateNodeData]);
-
     const useLibraryImage = useCallback((nodeId, image) => {
         const imageUrl = image?.output_file?.url;
         const providerImageUrl = getResourceProviderOutputUrl(image);
 
         if (!imageUrl) {
-            toast.error('This library image has no output file.');
+            toast.error((VS_LOCALE === 'fr' ? 'Cette image de la bibliothèque n’a pas de fichier de sortie.' : 'This library image has no output file.'));
             return;
         }
 
@@ -3604,9 +3940,9 @@ function VisualStudioApp({ config }) {
             sourceImageTitle: image.title || null,
             status: 'complete',
         });
-        addRunLog('info', 'Image selected from library.', {
+        addRunLog('info', (VS_LOCALE === 'fr' ? 'Image choisie dans la bibliothèque.' : 'Image selected from library.'), {
             resourceId: image.id || null,
-            title: image.title || 'Image sans titre',
+            title: image.title || __('Untitled image'),
         });
     }, [addRunLog, updateNodeData]);
 
@@ -3645,7 +3981,7 @@ function VisualStudioApp({ config }) {
         } catch (error) {
             toast.error(error.message || S.imageUploadError);
             addRunLog('error', S.imageUploadError, {
-                message: error.message || 'Upload failed',
+                message: error.message || (VS_LOCALE === 'fr' ? 'Échec de l’import' : 'Upload failed'),
             });
             return null;
         }
@@ -3655,7 +3991,7 @@ function VisualStudioApp({ config }) {
         const videoUrl = video?.output_file?.url;
 
         if (!videoUrl) {
-            toast.error('This library video has no output file.');
+            toast.error((VS_LOCALE === 'fr' ? 'Cette vidéo de la bibliothèque n’a pas de fichier de sortie.' : 'This library video has no output file.'));
             return;
         }
 
@@ -3665,9 +4001,9 @@ function VisualStudioApp({ config }) {
             sourceVideoTitle: video.title || null,
             status: 'complete',
         });
-        addRunLog('info', 'Video selected from library.', {
+        addRunLog('info', (VS_LOCALE === 'fr' ? 'Vidéo choisie dans la bibliothèque.' : 'Video selected from library.'), {
             resourceId: video.id || null,
-            title: video.title || 'Vidéo sans titre',
+            title: video.title || __('Untitled video'),
         });
     }, [addRunLog, updateNodeData]);
 
@@ -3706,7 +4042,7 @@ function VisualStudioApp({ config }) {
         } catch (error) {
             toast.error(error.message || S.videoUploadError);
             addRunLog('error', S.videoUploadError, {
-                message: error.message || 'Upload failed',
+                message: error.message || (VS_LOCALE === 'fr' ? 'Échec de l’import' : 'Upload failed'),
             });
             return null;
         }
@@ -3724,11 +4060,12 @@ function VisualStudioApp({ config }) {
         }
     }, [libraryImagesState, libraryVideosState, loadLibraryImages, loadLibraryVideos, selectedNode]);
 
-    const resetFlow = useCallback(() => {
+    const resetFlow = useCallback(async () => {
+        if (!actionContextValid(captureActionContext())) return;
         const currentFlow = getFlowSnapshot();
 
         if (hasMeaningfulFlow(currentFlow.nodes, currentFlow.edges)
-            && !window.confirm('Réinitialiser ce canva avec le workflow par défaut ?')
+            && !await confirmAction({ title: S.confirmResetFlow, message: S.confirmResetFlowMessage, confirmLabel: S.confirmResetFlow })
         ) {
             return;
         }
@@ -3753,6 +4090,7 @@ function VisualStudioApp({ config }) {
             title: projectTitleRef.current,
             viewport: defaultViewport,
         });
+        createOnNextPersistRef.current = true;
         scheduleServerSave({
             nodes: flow.nodes,
             edges: flow.edges,
@@ -3760,29 +4098,35 @@ function VisualStudioApp({ config }) {
             viewport: defaultViewport,
         });
         setSaveState(projectIdRef.current ? 'saving' : 'saved');
-    }, [capabilities, defaultViewport, getFlowSnapshot, imageModel, refreshFlowMeta, scheduleServerSave, ttsModel, videoModel]);
+    }, [confirmAction, captureActionContext, actionContextValid, capabilities, defaultViewport, getFlowSnapshot, imageModel, refreshFlowMeta, scheduleServerSave, ttsModel, videoModel]);
 
-    const applyTemplate = useCallback((templateId) => {
+    const applyTemplate = useCallback(async (templateId) => {
         const instance = flowInstanceRef.current;
-        const template = templates.find((candidate) => candidate.id === templateId);
+        let template = templates.find((candidate) => candidate.id === templateId);
 
         if (!instance || !template) {
             return;
         }
 
         if (!templateHasAvailableRoles(template, capabilities)) {
-            toast.error('Ce modèle utilise une capacité Canva désactivée.');
+            toast.error(__('This template uses a disabled Canva capability.'));
             return;
         }
 
+        if (!actionContextValid(captureActionContext())) return;
         const currentFlow = getFlowSnapshot();
 
         if (hasMeaningfulFlow(currentFlow.nodes, currentFlow.edges)
-            && !window.confirm('Replace the current flow with this template?')
+            && !await confirmAction({ title: S.confirmTemplate, message: S.confirmTemplateMessage, confirmLabel: S.confirmTemplate }, 'edit', { flowTemplateId: templateId })
         ) {
             return;
         }
 
+        template = actionAccessRef.current.templates.find((candidate) => candidate.id === templateId);
+        if (!template || !templateHasAvailableRoles(template, capabilities)) {
+            toast.error(S.confirmChanged);
+            return;
+        }
         const flow = materializeTemplate(template);
 
         instance.setNodes(flow.nodes);
@@ -3815,6 +4159,7 @@ function VisualStudioApp({ config }) {
             title: template.title || DEFAULT_PROJECT_TITLE,
             viewport: flow.viewport || defaultViewport,
         });
+        createOnNextPersistRef.current = true;
         scheduleServerSave({
             nodes: flow.nodes,
             edges: flow.edges,
@@ -3822,8 +4167,9 @@ function VisualStudioApp({ config }) {
             viewport: flow.viewport || defaultViewport,
         });
         setSaveState(projectIdRef.current ? 'saving' : 'saved');
-        toast.success('Template applied.');
-    }, [
+        toast.success((VS_LOCALE === 'fr' ? 'Modèle appliqué.' : 'Template applied.'));
+        return true;
+    }, [confirmAction, captureActionContext, actionContextValid,
         capabilities,
         defaultViewport,
         getFlowSnapshot,
@@ -3845,7 +4191,7 @@ function VisualStudioApp({ config }) {
         const edges = flow.edges.map(sanitizeEdge).filter(Boolean);
 
         if (!nodes.length) {
-            toast.error('Add at least one node before saving a template.');
+            toast.error((VS_LOCALE === 'fr' ? 'Ajoutez au moins un nœud avant d’enregistrer un modèle.' : 'Add at least one node before saving a template.'));
             return;
         }
 
@@ -3862,7 +4208,7 @@ function VisualStudioApp({ config }) {
         }, currentUser);
 
         if (!template) {
-            toast.error('Unable to save this template.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible d’enregistrer ce modèle.' : 'Unable to save this template.'));
             return;
         }
 
@@ -3883,8 +4229,8 @@ function VisualStudioApp({ config }) {
                 syncStatus: 'local',
             };
             setTemplateSyncState('local');
-            addRunLog('warning', 'Template saved locally because server sync failed.', {
-                error: error.message || 'Unknown error',
+            addRunLog('warning', (VS_LOCALE === 'fr' ? 'Modèle enregistré localement : la synchronisation serveur a échoué.' : 'Template saved locally because server sync failed.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
         }
 
@@ -3893,40 +4239,51 @@ function VisualStudioApp({ config }) {
         setUserTemplates(nextTemplates);
         saveUserTemplates(nextTemplates);
         setTemplateDialogOpen(false);
-        toast.success(savedToServer ? 'Template saved to workspace.' : 'Template saved locally.');
+        toast.success(savedToServer ? (VS_LOCALE === 'fr' ? 'Modèle enregistré dans l’espace de travail.' : 'Template saved to workspace.') : (VS_LOCALE === 'fr' ? 'Modèle enregistré localement.' : 'Template saved locally.'));
     }, [addRunLog, currentUser, getFlowSnapshot, imageModel, ttsModel, userTemplates, videoModel]);
 
     const deleteUserTemplate = useCallback(async (templateId) => {
-        const template = userTemplates.find((candidate) => candidate.id === templateId);
+        if (actionLocksRef.current.has('template')) return;
+        let template = userTemplates.find((candidate) => candidate.id === templateId);
 
-        if (!template || !window.confirm(`Supprimer le template "${template.title}" ?`)) {
+        if (!template || !await confirmAction({ title: S.confirmDeleteTemplate, message: S.confirmDeleteTemplateMessage.replace(':title', template.title), confirmLabel: S.confirmDeleteTemplate }, 'edit', { templateId })) {
             return;
         }
 
+        template = actionAccessRef.current.userTemplates.find((candidate) => candidate.id === templateId);
+        if (!template || !isTemplateEditable(template)) return;
+        const actionContext = captureActionContext();
+        actionLocksRef.current.add('template');
         if (template.serverId) {
             try {
                 setTemplateSyncState('saving');
                 await api.delete(`/visual-studio/projects/templates/${template.serverId}`, { errorHandler: false });
+                if (!actionContextValid(actionContext)) return;
                 setTemplateSyncState('ready');
             } catch (error) {
+                if (!actionContextValid(actionContext)) return;
                 setTemplateSyncState('local');
-                toast.error('Unable to delete this workspace template.');
+                toast.error((VS_LOCALE === 'fr' ? 'Impossible de supprimer ce modèle d’espace de travail.' : 'Unable to delete this workspace template.'));
                 return;
+            } finally {
+                actionLocksRef.current.delete('template');
             }
         }
 
-        const nextTemplates = userTemplates.filter((candidate) => candidate.id !== templateId);
+        actionLocksRef.current.delete('template');
+        if (!actionContextValid(actionContext)) return;
+        const nextTemplates = actionAccessRef.current.userTemplates.filter((candidate) => candidate.id !== templateId);
 
         setUserTemplates(nextTemplates);
         saveUserTemplates(nextTemplates);
-        toast.success('Template deleted.');
-    }, [userTemplates]);
+        toast.success((VS_LOCALE === 'fr' ? 'Modèle supprimé.' : 'Template deleted.'));
+    }, [confirmAction, captureActionContext, actionContextValid, userTemplates]);
 
     const toggleTemplateVisibility = useCallback(async (templateId) => {
         const template = userTemplates.find((candidate) => candidate.id === templateId);
 
         if (!template?.serverId || !isTemplateEditable(template)) {
-            toast.error('Only workspace templates you own can be published.');
+            toast.error((VS_LOCALE === 'fr' ? 'Seuls vos propres modèles d’espace de travail peuvent être publiés.' : 'Only workspace templates you own can be published.'));
             return;
         }
 
@@ -3947,12 +4304,12 @@ function VisualStudioApp({ config }) {
             setUserTemplates(nextTemplates);
             saveUserTemplates(nextTemplates);
             setTemplateSyncState('ready');
-            toast.success(nextVisibility === 'published' ? 'Template published to workspace.' : 'Template is private.');
+            toast.success(nextVisibility === 'published' ? (VS_LOCALE === 'fr' ? 'Modèle publié dans l’espace de travail.' : 'Template published to workspace.') : (VS_LOCALE === 'fr' ? 'Le modèle est privé.' : 'Template is private.'));
         } catch (error) {
             setTemplateSyncState('ready');
-            toast.error('Unable to update template visibility.');
-            addRunLog('error', 'Template visibility update failed.', {
-                error: error.message || 'Unknown error',
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de modifier la visibilité du modèle.' : 'Unable to update template visibility.'));
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de la mise à jour de la visibilité du modèle.' : 'Template visibility update failed.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
                 templateId: template.serverId,
             });
         }
@@ -3962,7 +4319,7 @@ function VisualStudioApp({ config }) {
         const template = userTemplates.find((candidate) => candidate.id === templateId);
 
         if (!canManageSystemTemplate(template, currentUser)) {
-            toast.error('Only admins can promote workspace templates.');
+            toast.error((VS_LOCALE === 'fr' ? 'Seuls les administrateurs peuvent promouvoir un modèle d’espace de travail.' : 'Only admins can promote workspace templates.'));
             return;
         }
 
@@ -3985,12 +4342,12 @@ function VisualStudioApp({ config }) {
             setUserTemplates(nextTemplates);
             saveUserTemplates(nextTemplates);
             setTemplateSyncState('ready');
-            toast.success(nextSystem ? 'Template promoted to system.' : 'Template moved back to workspace.');
+            toast.success(nextSystem ? (VS_LOCALE === 'fr' ? 'Modèle promu en modèle système.' : 'Template promoted to system.') : (VS_LOCALE === 'fr' ? 'Modèle ramené dans l’espace de travail.' : 'Template moved back to workspace.'));
         } catch (error) {
             setTemplateSyncState('ready');
-            toast.error('Unable to update template system status.');
-            addRunLog('error', 'Template system promotion failed.', {
-                error: error.message || 'Unknown error',
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de modifier le statut système du modèle.' : 'Unable to update template system status.'));
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Échec de la promotion du modèle en modèle système.' : 'Template system promotion failed.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
                 templateId: template.serverId,
             });
         }
@@ -4016,9 +4373,9 @@ function VisualStudioApp({ config }) {
 
     const addNodeToCanvas = useCallback((catalogId) => {
         const instance = flowInstanceRef.current;
-        const role = NODE_CATALOG_ITEMS.find((candidate) => candidate.id === catalogId)?.data?.role;
+        const role = nodeCatalogItems().find((candidate) => candidate.id === catalogId)?.data?.role;
 
-        if (!instance) {
+        if (!canEditActiveProject || !instance) {
             return;
         }
 
@@ -4042,7 +4399,7 @@ function VisualStudioApp({ config }) {
             : null;
         const nextNodes = [...currentNodes, node];
 
-        if (source && isConnectionAllowed({ source: source.id, target: node.id }, nextNodes)) {
+        if (source && isConnectionAllowed({ source: source.id, target: node.id }, nextNodes, currentEdges)) {
             nextEdges = addEdge(createFlowEdge(source.id, node.id), currentEdges);
         }
 
@@ -4051,14 +4408,14 @@ function VisualStudioApp({ config }) {
         setSelectedNodeIds([node.id]);
         setSelectedNode(sanitizeNode(node));
         refreshFlowMeta(nextNodes, nextEdges);
-        persistFlow();
-    }, [capabilities, persistFlow, refreshFlowMeta, selectedNode]);
+        persistFlow(true);
+    }, [canEditActiveProject, capabilities, persistFlow, refreshFlowMeta, selectedNode]);
 
     const addNodeAtPosition = useCallback((catalogId, position) => {
         const instance = flowInstanceRef.current;
-        const role = NODE_CATALOG_ITEMS.find((candidate) => candidate.id === catalogId)?.data?.role;
+        const role = nodeCatalogItems().find((candidate) => candidate.id === catalogId)?.data?.role;
 
-        if (!instance) {
+        if (!canEditActiveProject || !instance) {
             return;
         }
 
@@ -4081,17 +4438,49 @@ function VisualStudioApp({ config }) {
         setSelectedNodeIds([node.id]);
         setSelectedNode(sanitizeNode(node));
         refreshFlowMeta(nextNodes, currentEdges);
-        persistFlow();
-    }, [capabilities, persistFlow, refreshFlowMeta]);
+        persistFlow(true);
+    }, [canEditActiveProject, capabilities, persistFlow, refreshFlowMeta]);
+
+    const addIncomingAsset = useCallback(() => {
+        const asset = incomingAsset;
+        const instance = flowInstanceRef.current;
+        if (!asset || !instance || !canEditActiveProject) return;
+        const role = asset.object === 'video' ? 'videoInput' : 'imageInput';
+        if (!isNodeRoleAvailable(role, capabilities)) {
+            toast.error(getRoleUnavailableMessage(role));
+            return;
+        }
+        const nodes = instance.getNodes();
+        const node = createNodeFromCatalog(role, getCanvasCenter(instance, nodes.length));
+        if (!node) return;
+        node.data = asset.object === 'video'
+            ? { ...node.data, videoUrl: asset.output_file.url, sourceVideoId: asset.id, sourceVideoTitle: asset.title, status: 'complete' }
+            : { ...node.data, imageUrl: asset.output_file.url, sourceImageId: asset.id, sourceImageTitle: asset.title, status: 'complete' };
+        const nextNodes = [...nodes, node];
+        instance.setNodes(nextNodes);
+        setSelectedNodeIds([node.id]);
+        setSelectedNode(sanitizeNode(node));
+        refreshFlowMeta(nextNodes, instance.getEdges());
+        persistFlow(true);
+        setIncomingAsset(null);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('asset');
+        window.history.replaceState(window.history.state, '', url);
+        toast.success(VS_LOCALE === 'fr' ? 'Livrable ajouté au canva.' : 'Deliverable added to canvas.');
+    }, [incomingAsset, canEditActiveProject, capabilities, persistFlow, refreshFlowMeta]);
 
     const onDragOver = useCallback((event) => {
+        if (!canEditActiveProject) {
+            return;
+        }
+
         if (!event.dataTransfer?.types?.includes('application/x-avatawork-node')) {
             return;
         }
 
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
-    }, []);
+    }, [canEditActiveProject]);
 
     const onDrop = useCallback((event) => {
         const catalogId = event.dataTransfer?.getData('application/x-avatawork-node');
@@ -4108,6 +4497,40 @@ function VisualStudioApp({ config }) {
 
         addNodeAtPosition(catalogId, position);
     }, [addNodeAtPosition]);
+
+    const animateNodeToVideo = useCallback((nodeId) => {
+        const instance = flowInstanceRef.current;
+        const source = instance?.getNodes().find((node) => node.id === nodeId);
+
+        if (!canEditActiveProject || !instance || !source) {
+            return;
+        }
+
+        if (!isNodeRoleAvailable('videoGeneration', capabilities)) {
+            toast.error(getRoleUnavailableMessage('videoGeneration'));
+            return;
+        }
+
+        const currentNodes = instance.getNodes();
+        const node = createNodeFromCatalog('videoGeneration', {
+            x: (source.position?.x || 0) + (source.measured?.width || source.width || 272) + 80,
+            y: source.position?.y || 0,
+        });
+
+        if (!node) {
+            return;
+        }
+
+        const nextNodes = [...currentNodes, node];
+        const nextEdges = addEdge(createFlowEdge(source.id, node.id), instance.getEdges());
+
+        instance.setNodes(nextNodes);
+        instance.setEdges(nextEdges);
+        setSelectedNodeIds([node.id]);
+        setSelectedNode(sanitizeNode(node));
+        refreshFlowMeta(nextNodes, nextEdges);
+        persistFlow(true);
+    }, [canEditActiveProject, capabilities, persistFlow, refreshFlowMeta, setSelectedNode]);
 
     const duplicateNode = useCallback((nodeId) => {
         const instance = flowInstanceRef.current;
@@ -4132,38 +4555,41 @@ function VisualStudioApp({ config }) {
         setSelectedNodeIds([duplicate.id]);
         setSelectedNode(sanitizeNode(duplicate));
         refreshFlowMeta(nextNodes, edges);
-        persistFlow();
+        persistFlow(true);
     }, [persistFlow, refreshFlowMeta, setSelectedNode]);
 
-    const resetNode = useCallback((nodeId) => {
+    const resetNode = useCallback(async (nodeId) => {
         const instance = flowInstanceRef.current;
         const targetNodeId = String(nodeId || '').trim();
 
-        if (!instance || !targetNodeId) {
+        if (!instance || !targetNodeId || !actionContextValid(captureActionContext(), 'edit')) {
             return;
         }
 
         if (activeRunRef.current) {
-            toast.error('Cancel the active generation before resetting a node.');
+            toast.error((VS_LOCALE === 'fr' ? 'Annulez la génération en cours avant de réinitialiser un nœud.' : 'Cancel the active generation before resetting a node.'));
             return;
         }
 
-        const currentNodes = instance.getNodes();
-        const current = currentNodes.find((node) => node.id === targetNodeId);
+        let currentNodes = instance.getNodes();
+        let current = currentNodes.find((node) => node.id === targetNodeId);
 
         if (!current) {
             return;
         }
 
-        if (!window.confirm(`Réinitialiser "${current.data?.title || 'ce nœud'}" ? Les réglages, sorties et historiques seront effacés, mais les liens seront conservés.`)) {
+        if (!await confirmAction({ title: S.confirmResetNode, message: S.confirmResetNodeMessage.replace(':title', current.data?.title || S.confirmResetNode), confirmLabel: S.confirmResetNode }, 'edit', { nodeId: targetNodeId })) {
             return;
         }
 
+        currentNodes = instance.getNodes();
+        current = currentNodes.find((node) => node.id === targetNodeId);
+        if (!current) return;
         const edges = instance.getEdges();
         const nextResetNode = createNodeReset(current);
 
         if (!nextResetNode) {
-            toast.error('Unable to reset this node.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible de réinitialiser ce nœud.' : 'Unable to reset this node.'));
             return;
         }
 
@@ -4177,20 +4603,20 @@ function VisualStudioApp({ config }) {
         setSelectedNodeIds([nextResetNode.id]);
         setSelectedNode(sanitizeNode(nextResetNode));
         refreshFlowMeta(nextNodes, edges);
-        persistFlow();
-        toast.success('Node reset.');
-    }, [persistFlow, refreshFlowMeta, setSelectedNode]);
+        persistFlow(true);
+        toast.success((VS_LOCALE === 'fr' ? 'Nœud réinitialisé.' : 'Node reset.'));
+    }, [confirmAction, captureActionContext, actionContextValid, persistFlow, refreshFlowMeta, setSelectedNode]);
 
-    const deleteNode = useCallback((nodeId) => {
+    const deleteNode = useCallback(async (nodeId) => {
         const instance = flowInstanceRef.current;
         const targetNodeId = String(nodeId || '').trim();
 
-        if (!instance || !targetNodeId) {
+        if (!instance || !targetNodeId || !actionContextValid(captureActionContext(), 'edit')) {
             return;
         }
 
-        const currentNodes = instance.getNodes();
-        const current = currentNodes.find((node) => node.id === targetNodeId);
+        let currentNodes = instance.getNodes();
+        let current = currentNodes.find((node) => node.id === targetNodeId);
 
         if (!current) {
             return;
@@ -4200,11 +4626,14 @@ function VisualStudioApp({ config }) {
 
         if (getNodeRole(current) === 'finalOutput'
             && outputNodes.length <= 1
-            && !window.confirm('Supprimer le dernier nœud de sortie finale ?')
+            && !await confirmAction({ title: S.confirmDeleteOutput, message: S.confirmDeleteOutputMessage, confirmLabel: S.confirmDeleteOutput }, 'edit', { nodeId: targetNodeId })
         ) {
             return;
         }
 
+        currentNodes = instance.getNodes();
+        current = currentNodes.find((node) => node.id === targetNodeId);
+        if (!current) return;
         const ungroupedNodes = getNodeRole(current) === 'groupFrame'
             ? ungroupFrameChildren(currentNodes, targetNodeId)
             : currentNodes;
@@ -4218,20 +4647,31 @@ function VisualStudioApp({ config }) {
         setSelectedNode(null);
         setSelectedNodeIds([]);
         refreshFlowMeta(nextNodes, nextEdges);
-        persistFlow();
-    }, [persistFlow, refreshFlowMeta, setSelectedNode]);
+        persistFlow(true);
+    }, [confirmAction, captureActionContext, actionContextValid, persistFlow, refreshFlowMeta, setSelectedNode]);
 
     const duplicateSelectedNode = useCallback(() => {
         duplicateNode(selectedNode?.id);
     }, [duplicateNode, selectedNode?.id]);
 
-    const resetSelectedNode = useCallback(() => {
-        resetNode(selectedNode?.id);
+    const resetSelectedNode = useCallback(async () => {
+        await resetNode(selectedNode?.id);
     }, [resetNode, selectedNode?.id]);
 
-    const deleteSelectedNode = useCallback(() => {
-        deleteNode(selectedNode?.id);
+    const deleteSelectedNode = useCallback(async () => {
+        await deleteNode(selectedNode?.id);
     }, [deleteNode, selectedNode?.id]);
+
+    /** Toute la sélection, par le même chemin que la suppression d'un nœud : confirmation et dégroupage compris. */
+    const deleteSelectedNodes = useCallback(async () => {
+        const ids = selectedNodeIds.length > 1 ? selectedNodeIds : [selectedNode?.id];
+
+        const context = captureActionContext();
+        for (const id of ids.filter(Boolean)) {
+            if (!actionContextValid(context)) break;
+            await deleteNode(id);
+        }
+    }, [deleteNode, selectedNode?.id, selectedNodeIds, captureActionContext, actionContextValid]);
 
     const groupSelectedNodes = useCallback(() => {
         const instance = flowInstanceRef.current;
@@ -4243,7 +4683,7 @@ function VisualStudioApp({ config }) {
         if (activeRunRef.current) {
             toast.error(VS_LOCALE === 'fr'
                 ? 'Termine ou annule la génération active avant de grouper des nœuds.'
-                : 'Finish or cancel the active generation before grouping nodes.');
+                : (VS_LOCALE === 'fr' ? 'Terminez ou annulez la génération en cours avant de grouper des nœuds.' : 'Finish or cancel the active generation before grouping nodes.'));
             return;
         }
 
@@ -4263,25 +4703,26 @@ function VisualStudioApp({ config }) {
         setSelectedNodeIds([grouped.frame.id]);
         refreshFlowMeta(grouped.nodes, edges);
         syncMiniMapSnapshot({ nodes: grouped.nodes, edges, viewport });
-        addRunLog('info', 'Workflow group created.', {
+        addRunLog('info', (VS_LOCALE === 'fr' ? 'Groupe créé.' : 'Workflow group created.'), {
             group: grouped.frame.data?.title || grouped.frame.id,
             nodes: grouped.selectedCount,
         });
         toast.success(VS_LOCALE === 'fr'
             ? `${grouped.selectedCount} nœuds groupés.`
             : `${grouped.selectedCount} nodes grouped.`);
-        persistFlow();
+        persistFlow(true);
     }, [addRunLog, defaultViewport, persistFlow, refreshFlowMeta, selectedNodeIds, setSelectedNode, syncMiniMapSnapshot]);
 
     useEffect(() => {
         const onKeyDown = (event) => {
-            if (isTextInputElement(event.target)) {
+            // Sous une modale ou dans un champ, le canva n'écoute pas.
+            if (isTextInputElement(event.target) || document.querySelector('modal-element.open, [role="dialog"][open]')) {
                 return;
             }
 
             if ((event.key === 'Delete' || event.key === 'Backspace') && selectedNode) {
                 event.preventDefault();
-                deleteSelectedNode();
+                deleteSelectedNodes();
             }
 
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && selectedNode) {
@@ -4292,18 +4733,20 @@ function VisualStudioApp({ config }) {
 
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [deleteSelectedNode, duplicateSelectedNode, selectedNode]);
+    }, [deleteSelectedNodes, duplicateSelectedNode, selectedNode]);
 
     const isValidConnection = useCallback((connection) => (
-        isConnectionAllowed(connection, getFlowNodes())
-    ), [getFlowNodes]);
+        isConnectionAllowed(connection, getFlowNodes(), getFlowEdges())
+    ), [getFlowEdges, getFlowNodes]);
 
     const onConnect = useCallback((connection) => {
         const nodes = getFlowNodes();
         const edges = getFlowEdges();
 
-        if (!isConnectionAllowed(connection, nodes)) {
-            toast.error('Cette connexion n’est pas prise en charge dans Canva.');
+        if (!isConnectionAllowed(connection, nodes, edges)) {
+            toast.error(hasPathBetween(connection.target, connection.source, edges)
+                ? (VS_LOCALE === 'fr' ? 'Cette connexion créerait une boucle : un flux ne peut pas revenir sur lui-même.' : 'This connection would create a loop: a flow cannot feed back into itself.')
+                : (VS_LOCALE === 'fr' ? 'Cette connexion n’est pas prise en charge dans Canva.' : 'This connection is not supported in Canva.'));
             refreshFlowMeta(nodes, edges);
             return;
         }
@@ -4312,7 +4755,7 @@ function VisualStudioApp({ config }) {
 
         if (hasEquivalentFlowEdge(edges, connection)) {
             refreshFlowMeta(nodes, edges);
-            persistFlow();
+            persistFlow(true);
             return;
         }
 
@@ -4325,7 +4768,7 @@ function VisualStudioApp({ config }) {
         }
 
         refreshFlowMeta(nextNodes, nextEdges);
-        persistFlow();
+        persistFlow(true);
     }, [getFlowEdges, getFlowNodes, persistFlow, refreshFlowMeta]);
 
     const openInspectorForNodeSelection = useCallback(() => {
@@ -4470,7 +4913,7 @@ function VisualStudioApp({ config }) {
 
     const clearOutputResult = useCallback((nodeId, kind) => {
         if (activeRunRef.current) {
-            toast.error('Cancel the active generation before clearing an output.');
+            toast.error((VS_LOCALE === 'fr' ? 'Annulez la génération en cours avant d’effacer une sortie.' : 'Cancel the active generation before clearing an output.'));
             return;
         }
 
@@ -4563,7 +5006,7 @@ function VisualStudioApp({ config }) {
                 }),
             }, { errorHandler: false });
 
-            addRunLog('success', 'Output added to project memory.', {
+            addRunLog('success', (VS_LOCALE === 'fr' ? 'Sortie ajoutée à la mémoire du projet.' : 'Output added to project memory.'), {
                 folderId,
                 itemId: item.data?.id || null,
                 kind,
@@ -4571,8 +5014,8 @@ function VisualStudioApp({ config }) {
             });
             return 'created';
         } catch (error) {
-            addRunLog('warning', 'Unable to add output to project memory.', {
-                error: error.message || 'Unknown error',
+            addRunLog('warning', (VS_LOCALE === 'fr' ? 'Impossible d’ajouter la sortie à la mémoire du projet.' : 'Unable to add output to project memory.'), {
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
                 folderId,
                 kind,
                 resourceId: resource.id,
@@ -4583,7 +5026,7 @@ function VisualStudioApp({ config }) {
 
     const saveOutputToLibrary = useCallback(async (resource, kind, outputContext = {}) => {
         if (!resource?.id) {
-            toast.error('This output is not ready to save.');
+            toast.error((VS_LOCALE === 'fr' ? 'Cette sortie n’est pas prête à être enregistrée.' : 'This output is not ready to save.'));
             return;
         }
 
@@ -4608,7 +5051,7 @@ function VisualStudioApp({ config }) {
                 decisionNote: outputContext.decisionNote || '',
             });
 
-            addRunLog('success', 'Output saved to library metadata.', {
+            addRunLog('success', (VS_LOCALE === 'fr' ? 'Sortie enregistrée dans la bibliothèque.' : 'Output saved to library metadata.'), {
                 folderLinkState,
                 folderMemoryState,
                 kind,
@@ -4617,22 +5060,32 @@ function VisualStudioApp({ config }) {
             });
             toast.success(createOutputSaveToast(folderLinkState, folderMemoryState));
         } catch (error) {
-            addRunLog('error', 'Unable to save output to library.', {
+            addRunLog('error', (VS_LOCALE === 'fr' ? 'Impossible d’enregistrer la sortie dans la bibliothèque.' : 'Unable to save output to library.'), {
                 kind,
                 resourceId: resource.id,
-                error: error.message || 'Unknown error',
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
-            toast.error('Unable to save output to library.');
+            toast.error((VS_LOCALE === 'fr' ? 'Impossible d’enregistrer la sortie dans la bibliothèque.' : 'Unable to save output to library.'));
         }
     }, [addRunLog, linkOutputToWorkFolder, saveOutputToWorkFolderMemory]);
 
-    const resolveLiveProjectContextPrompt = useCallback(async (signal = null) => {
+    const resolveLiveProjectContextPrompt = useCallback(async (signal = null, session = null) => {
         const folderId = String(projectMetadataRef.current.work_folder_id || '').trim();
 
         if (!folderId) {
             return '';
         }
 
+        // Une vague lance N nœuds en parallèle : le contexte se charge une fois par session.
+        if (session && session.projectContextPrompt !== undefined) {
+            return session.projectContextPrompt;
+        }
+
+        if (session?.projectContextPromise) {
+            return session.projectContextPromise;
+        }
+
+        const load = async () => {
         try {
             const response = await api.get(`/work-folders/${folderId}/context`, {
                 top_n: 8,
@@ -4649,12 +5102,24 @@ function VisualStudioApp({ config }) {
             }
 
             addRunLog('warning', S.workFolderContextUnavailable, {
-                error: error.message || 'Unknown error',
+                error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
                 folderId,
             });
-            toast.show?.(S.workFolderContextUnavailable, 'ti ti-alert-triangle');
+            toast.show?.(S.workFolderContextUnavailable, 'ti ti-alert-square-rounded');
             return '';
         }
+        };
+
+        if (!session) {
+            return load();
+        }
+
+        session.projectContextPromise = load().then((value) => {
+            session.projectContextPrompt = value;
+            return value;
+        });
+
+        return session.projectContextPromise;
     }, [addRunLog]);
 
     const runImage = useCallback(async (nodeId = 'image', options = {}) => {
@@ -4673,7 +5138,7 @@ function VisualStudioApp({ config }) {
             nodeRole,
             node?.data?.modelKey
         );
-        const session = options.session || createRunSession(`${VS_LOCALE === 'fr' ? 'Image' : 'Image'}: ${node?.data?.title || nodeId}`, 'node');
+        const session = options.session || createRunSession(`Image: ${node?.data?.title || nodeId}`, 'node');
         const ownsSession = !options.session;
 
         if (!session) {
@@ -4741,7 +5206,7 @@ function VisualStudioApp({ config }) {
         if (missingImageMediaInput) {
             toast.error(VS_LOCALE === 'fr'
                 ? `Connectez ${missingImageMediaInput.label || missingImageMediaInput.key} avant de lancer ce modèle image.`
-                : `Connect ${missingImageMediaInput.label || missingImageMediaInput.key} before running this image model.`);
+                : (VS_LOCALE === 'fr' ? `Connectez ${missingImageMediaInput.label || missingImageMediaInput.key} avant de lancer ce modèle image.` : `Connect ${missingImageMediaInput.label || missingImageMediaInput.key} before running this image model.`));
             addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération image bloquée : média requis manquant.' : 'Image generation blocked: missing required media input.', {
                 input: missingImageMediaInput.key,
                 node: node?.data?.title || nodeId,
@@ -4766,7 +5231,7 @@ function VisualStudioApp({ config }) {
             const endpoint = getGenerationEndpoint('image');
             const projectContextPrompt = isUpscale
                 ? ''
-                : await resolveLiveProjectContextPrompt(session.controller.signal);
+                : await resolveLiveProjectContextPrompt(session.controller.signal, session);
             const effectivePrompt = enrichPromptWithProjectContext(prompt, projectContextPrompt);
             const body = new FormData();
             if (!isUpscale) {
@@ -4822,6 +5287,7 @@ function VisualStudioApp({ config }) {
             });
             return completed;
         } catch (error) {
+            if (activeRunRef.current?.id !== session.id) return null;
             if (isAbortError(error) || isRunSessionCancelled(session)) {
                 addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération image annulée.' : 'Image generation cancelled.', {
                     node: node?.data?.title || nodeId,
@@ -4879,6 +5345,14 @@ function VisualStudioApp({ config }) {
             return null;
         }
 
+        const durationIssue = videoDurationValidationMessage(node, effectiveVideoAdapter);
+        if (durationIssue) {
+            toast.error(durationIssue);
+            addRunLog('warning', durationIssue, { node: node?.data?.title || nodeId });
+            if (ownsSession) finishRunSession(session);
+            return null;
+        }
+
         const requiresPrompt = effectiveVideoAdapter?.model?.config?.prompt !== false;
 
         if (requiresPrompt && !prompt) {
@@ -4920,7 +5394,7 @@ function VisualStudioApp({ config }) {
         if (missingVideoMediaInput) {
             toast.error(VS_LOCALE === 'fr'
                 ? `Connectez ${missingVideoMediaInput.label || missingVideoMediaInput.key} avant de lancer ce modèle vidéo.`
-                : `Connect ${missingVideoMediaInput.label || missingVideoMediaInput.key} before running this video model.`);
+                : (VS_LOCALE === 'fr' ? `Connectez ${missingVideoMediaInput.label || missingVideoMediaInput.key} avant de lancer ce modèle vidéo.` : `Connect ${missingVideoMediaInput.label || missingVideoMediaInput.key} before running this video model.`));
             addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération vidéo bloquée : média requis manquant.' : 'Video generation blocked: missing required media input.', {
                 input: missingVideoMediaInput.key,
                 node: node?.data?.title || nodeId,
@@ -4947,7 +5421,7 @@ function VisualStudioApp({ config }) {
         try {
             const endpoint = getGenerationEndpoint('video');
             const projectContextPrompt = prompt
-                ? await resolveLiveProjectContextPrompt(session.controller.signal)
+                ? await resolveLiveProjectContextPrompt(session.controller.signal, session)
                 : '';
             const effectivePrompt = prompt
                 ? enrichPromptWithProjectContext(prompt, projectContextPrompt)
@@ -4961,9 +5435,21 @@ function VisualStudioApp({ config }) {
             appendModelParam(body, effectiveVideoAdapter, 'negative_prompt', negativePrompt);
             body.append('visual_studio_node', nodeId);
 
+            const frameLimit = Number(effectiveVideoAdapter.model.config?.frames?.limit || 0);
+            if (frameLimit > 0 && frameSet.frames.length > frameLimit) {
+                throw new Error(VS_LOCALE === 'fr'
+                    ? `${effectiveVideoAdapter.model.name} n’accepte que ${frameLimit} image${frameLimit > 1 ? 's' : ''} en entrée ; ${frameSet.frames.length} sont connectées.`
+                    : `${effectiveVideoAdapter.model.name} accepts only ${frameLimit} input image${frameLimit > 1 ? 's' : ''}; ${frameSet.frames.length} are connected.`);
+            }
+
+            // Les références d'un modèle qui les déclare comme entrée média
+            // partent par cette entrée (appendConnectedMediaInputs), pas en frames.
+            const referencesViaMediaInput = frameSet.mode === 'reference'
+                && (effectiveVideoAdapter.model.config?.media_inputs || []).some((input) => input.field === 'image_urls');
+
             // Deterministic frame routing overrides any stray frame_type param so the
             // backend (FalAi/VideoService) selects endpoint_reference / endpoint_2 / endpoint_1.
-            if (hasFrame) {
+            if (hasFrame && !referencesViaMediaInput) {
                 body.set('frame_type', frameSet.mode === 'reference' ? 'reference' : 'auto');
 
                 const hasLibraryFrameIds = frameSet.frames.every((frame) => frame.resourceId);
@@ -5017,6 +5503,7 @@ function VisualStudioApp({ config }) {
             });
             return completed;
         } catch (error) {
+            if (activeRunRef.current?.id !== session.id) return null;
             if (isAbortError(error) || isRunSessionCancelled(session)) {
                 addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération vidéo annulée.' : 'Video generation cancelled.', {
                     node: node?.data?.title || nodeId,
@@ -5044,7 +5531,7 @@ function VisualStudioApp({ config }) {
         const node = nodes.find((candidate) => candidate.id === nodeId);
         const prompt = resolveSpeechPromptForNode(nodes, edges, nodeId);
         const effectiveAudioAdapter = pickAdapterByKey(ttsAdapters, ttsAdapter, node?.data?.modelKey);
-        const session = options.session || createRunSession(`${VS_LOCALE === 'fr' ? 'Audio' : 'Audio'}: ${node?.data?.title || nodeId}`, 'node');
+        const session = options.session || createRunSession(`Audio: ${node?.data?.title || nodeId}`, 'node');
         const ownsSession = !options.session;
 
         if (!session) {
@@ -5144,6 +5631,7 @@ function VisualStudioApp({ config }) {
             });
             return speech;
         } catch (error) {
+            if (activeRunRef.current?.id !== session.id) return null;
             if (isAbortError(error) || isRunSessionCancelled(session)) {
                 addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération audio annulée.' : 'Audio generation cancelled.', {
                     node: node?.data?.title || nodeId,
@@ -5218,7 +5706,7 @@ function VisualStudioApp({ config }) {
                 imageInputFiles.push(file);
             }
 
-            const projectContextPrompt = await resolveLiveProjectContextPrompt(session.controller.signal);
+            const projectContextPrompt = await resolveLiveProjectContextPrompt(session.controller.signal, session);
             const effectivePrompt = enrichPromptWithProjectContext(prompt, projectContextPrompt);
 
             const runVariant = async (variantIndex) => {
@@ -5289,6 +5777,7 @@ function VisualStudioApp({ config }) {
             });
             return outputs[0];
         } catch (error) {
+            if (activeRunRef.current?.id !== session.id) return null;
             if (isAbortError(error) || isRunSessionCancelled(session)) {
                 addRunLog('warning', VS_LOCALE === 'fr' ? 'Génération de variantes annulée.' : 'Batch generation cancelled.', { node: node?.data?.title || nodeId });
                 setNodeStatus(nodeId, 'cancelled', { error: null, progress: null });
@@ -5357,7 +5846,7 @@ function VisualStudioApp({ config }) {
                 imageInputFiles.push(file);
             }
 
-            const projectContextPrompt = await resolveLiveProjectContextPrompt(session.controller.signal);
+            const projectContextPrompt = await resolveLiveProjectContextPrompt(session.controller.signal, session);
             const effectivePrompt = enrichPromptWithProjectContext(prompt, projectContextPrompt);
 
             const runSlot = async (slotAdapter, slotIndex) => {
@@ -5439,6 +5928,7 @@ function VisualStudioApp({ config }) {
             });
             return winner;
         } catch (error) {
+            if (activeRunRef.current?.id !== session.id) return null;
             if (isAbortError(error) || isRunSessionCancelled(session)) {
                 addRunLog('warning', VS_LOCALE === 'fr' ? 'Comparaison de modèles annulée.' : 'Model comparison cancelled.', { node: node?.data?.title || nodeId });
                 setNodeStatus(nodeId, 'cancelled', { error: null, progress: null });
@@ -5473,6 +5963,10 @@ function VisualStudioApp({ config }) {
     }, [getFlowEdges, updateFlowNodes]);
 
     const runFlow = useCallback(async () => {
+        if (!canEditActiveProject) {
+            return;
+        }
+
         const flow = getFlowSnapshot();
         const nextValidation = validateFlow(flow.nodes, flow.edges, validationModelContext);
 
@@ -5523,19 +6017,27 @@ function VisualStudioApp({ config }) {
                 : node
         )));
 
-        const waves = buildExecutionWaves(executableNodes, flow.nodes, flow.edges);
-
-        addRunLog('info', VS_LOCALE === 'fr' ? 'Flux lancé.' : 'Flow run started.', {
-            executableNodes: executableNodes.length,
-            waves: waves.length,
-            parallel: waves.some((w) => w.length > 1),
-        });
-
         try {
+            const waves = buildExecutionWaves(executableNodes, flow.nodes, flow.edges);
+            setFlowProgress({
+                sessionId: session.id, wave: 0, waves: waves.length,
+                statuses: Object.fromEntries(executableNodes.map((node) => [node.id, 'queued'])),
+            });
+            const reportProgress = (patch) => setFlowProgress((current) => (
+                updateRunProgress(current, session.id, patch)
+            ));
+
+            addRunLog('info', VS_LOCALE === 'fr' ? 'Flux lancé.' : 'Flow run started.', {
+                executableNodes: executableNodes.length,
+                waves: waves.length,
+                parallel: waves.some((w) => w.length > 1),
+            });
+
             for (let waveIdx = 0; waveIdx < waves.length; waveIdx++) {
                 throwIfRunCancelled(session);
 
                 const wave = waves[waveIdx];
+                reportProgress({ wave: waveIdx + 1 });
 
                 if (wave.length > 1) {
                     addRunLog('info', VS_LOCALE === 'fr' ? `Exécution de ${wave.length} nœuds en parallèle.` : `Running ${wave.length} nodes in parallel.`, {
@@ -5553,7 +6055,21 @@ function VisualStudioApp({ config }) {
                     return null;
                 };
 
-                const results = await Promise.all(wave.map(runNode));
+                const results = await Promise.all(wave.map(async (node) => {
+                    reportProgress({ nodeId: node.id, status: 'running' });
+                    try {
+                        const result = await runNode(node);
+                        if (!isRunSessionCancelled(session)) {
+                            reportProgress({ nodeId: node.id, status: result == null ? 'failed' : 'completed' });
+                        }
+                        return result;
+                    } catch (error) {
+                        if (!isRunSessionCancelled(session)) {
+                            reportProgress({ nodeId: node.id, status: 'failed' });
+                        }
+                        throw error;
+                    }
+                }));
 
                 if (isRunSessionCancelled(session)) {
                     addRunLog('warning', VS_LOCALE === 'fr' ? 'Lancement du flux annulé.' : 'Flow run cancelled.', {
@@ -5591,9 +6107,15 @@ function VisualStudioApp({ config }) {
                 error: error.message || (VS_LOCALE === 'fr' ? 'Erreur inconnue' : 'Unknown error'),
             });
         } finally {
+            // Un nœud encore « en file » après l'arrêt du flux n'attend plus rien.
+            if (activeRunRef.current?.id === session.id) updateFlowNodes((current) => current.map((node) => (
+                executableNodeIds.has(node.id) && node.data?.status === 'queued'
+                    ? { ...node, data: { ...node.data, status: 'idle', progress: null } }
+                    : node
+            )));
             finishRunSession(session);
         }
-    }, [addRunLog, createRunSession, finishRunSession, getFlowSnapshot, refreshFlowMeta, runAudio, runBatch, runComparison, runImage, runVideo, updateFlowNodes, validationModelContext]);
+    }, [addRunLog, canEditActiveProject, createRunSession, finishRunSession, getFlowSnapshot, refreshFlowMeta, runAudio, runBatch, runComparison, runImage, runVideo, updateFlowNodes, validationModelContext]);
 
     const rerunOutputSource = useCallback(async (outputNodeId, kind) => {
         const nodes = getFlowNodes();
@@ -5604,7 +6126,7 @@ function VisualStudioApp({ config }) {
         if (!sourceNode) {
             toast.error(VS_LOCALE === 'fr'
                 ? `Connectez d’abord un nœud de génération ${kind === 'video' ? 'vidéo' : kind === 'audio' ? 'audio' : 'image'}.`
-                : `Connect a ${kind} generation node first.`);
+                : (VS_LOCALE === 'fr' ? `Connectez d’abord un nœud de génération ${kind === 'video' ? 'vidéo' : kind}.` : `Connect a ${kind} generation node first.`));
             addRunLog('warning', VS_LOCALE === 'fr' ? 'Relance de la sortie bloquée : nœud source manquant.' : 'Output rerun blocked: missing source node.', {
                 kind,
                 output: outputNode?.data?.title || outputNodeId,
@@ -5742,10 +6264,10 @@ function VisualStudioApp({ config }) {
         instance.setNodes(() => arrangedNodes);
         refreshFlowMeta(arrangedNodes, edges);
         syncMiniMapSnapshot({ nodes: arrangedNodes, edges, viewport });
-        addRunLog('info', 'Flow auto arranged.', {
+        addRunLog('info', (VS_LOCALE === 'fr' ? 'Flux réorganisé automatiquement.' : 'Flow auto arranged.'), {
             nodes: arrangedNodes.length,
         });
-        toast.success('Flow arranged.');
+        toast.success((VS_LOCALE === 'fr' ? 'Flux réorganisé.' : 'Flow arranged.'));
         window.requestAnimationFrame(() => {
             const nextFlow = {
                 nodes: instance.getNodes(),
@@ -5831,22 +6353,24 @@ function VisualStudioApp({ config }) {
         openInspectorForNodeSelection();
     }, [openInspectorForNodeSelection, setSelectedNode]);
 
+    const openModelOptions = useCallback((kind, nodeId) => {
+        selectNodeById(nodeId);
+        setInspectorSettingsRequest((current) => current + 1);
+    }, [selectNodeById]);
+
+    const openEmptyCanvasPalette = useCallback((tab) => {
+        setPaletteInitialTab(tab);
+        setInspectorCollapsed(true);
+        setPaletteCollapsed(false);
+        loadServerTemplates();
+    }, [loadServerTemplates]);
+
     const closePalettePanel = useCallback(() => {
         setPaletteCollapsed(true);
     }, []);
 
     const closeInspectorPanel = useCallback(() => {
         setInspectorCollapsed(true);
-    }, []);
-
-    const togglePalettePanel = useCallback(() => {
-        setPaletteCollapsed((current) => {
-            if (current) {
-                setInspectorCollapsed(true);
-            }
-
-            return !current;
-        });
     }, []);
 
     const toggleInspectorPanel = useCallback(() => {
@@ -5865,14 +6389,16 @@ function VisualStudioApp({ config }) {
 
             if (!next) {
                 setInspectorCollapsed(true);
+                loadServerTemplates();
             }
 
             return next;
         });
-    }, []);
+    }, [loadServerTemplates]);
 
     const contextValue = useMemo(() => ({
         activeRun,
+        animateNodeToVideo,
         capabilities,
         clearNodeOutput,
         clearOutputResult,
@@ -5903,11 +6429,13 @@ function VisualStudioApp({ config }) {
         ttsAdapters,
         ttsModel,
         updateNodeData,
+        validation,
         videoAdapter,
         videoAdapters,
         videoModel,
     }), [
         activeRun,
+        animateNodeToVideo,
         capabilities,
         clearNodeOutput,
         clearOutputResult,
@@ -5938,60 +6466,76 @@ function VisualStudioApp({ config }) {
         ttsAdapters,
         ttsModel,
         updateNodeData,
+        validation,
         videoAdapter,
         videoAdapters,
         videoModel,
     ]);
-    const selectedGroupableCount = getGroupableSelectedNodes(getFlowNodes(), selectedNodeIds).length;
     const isCanvasLassoMode = canvasMode === CANVAS_MODES.lasso;
     const isCanvasEditMode = canvasMode === CANVAS_MODES.select;
 
     return (
         <VisualStudioContext.Provider value={contextValue}>
-            <div className="avs">
-                <StudioDocumentHeader
-                    flowCostEstimate={flowCostEstimate}
-                    projectTitle={projectTitle}
-                    saveState={saveState}
-                    setProjectTitle={setProjectTitle}
-                />
-                <div className="avs-footer-bar">
-                    <StudioHeader
+            <div className="avs" data-usage-mode={config.usageMode === 'session' ? 'session' : 'unpaced'}>
+                <div className="avs-header-group">
+                    {returnChatId && <a className="flex min-h-11 gap-2 items-center px-4 text-sm text-info border-b border-line-dimmed bg-info/5 hover:underline" href={`/app/chat/${returnChatId}`}><i className="ti ti-arrow-left" aria-hidden="true"></i>{VS_LOCALE === 'fr' ? 'Retour au chat' : 'Back to chat'}</a>}
+                    <StudioDocumentHeader
                         activeProjectId={activeProjectId}
                         activeRun={activeRun}
-                        cancelActiveRun={cancelActiveRun}
-                        canvasControls={(
-                            <CanvasControls
-                                embedded
-                                isReady={Boolean(flowInstance)}
-                                onAutoArrange={autoArrangeFlow}
-                                onReset={resetCanvasViewport}
-                                onZoomIn={() => zoomCanvas(1)}
-                                onZoomOut={() => zoomCanvas(-1)}
-                            />
-                        )}
+                        canEdit={canEditActiveProject}
+                        canMoveProject={canMoveActiveProject}
+                        canPublishProject={canPublishActiveProject}
+                        canShareProject={canShareActiveProject}
+                        canTrashProject={canTrashActiveProject}
                         createNewProject={openNewProjectDialog}
                         deleteCurrentProject={deleteCurrentProject}
                         duplicateCurrentProject={duplicateCurrentProject}
                         exportFlowJson={exportFlowJson}
-                        importDisabled={Boolean(activeRun)}
+                        flowCostEstimate={flowCostEstimate}
                         linkedWorkFolder={linkedWorkFolder}
-                        linkedWorkFolderId={linkedWorkFolderId}
+                        onImportFlowJson={triggerImportFlowJson}
                         onOpenProjectPicker={openProjectPicker}
                         onOpenWorkFolderPicker={openWorkFolderPicker}
-                        onImportFlowJson={triggerImportFlowJson}
-                        onRefreshProjects={refreshProjectsManually}
-                        onRefreshWorkFolders={refreshWorkFoldersManually}
                         onRevokeReadOnlyShare={revokeReadOnlyShare}
                         onShareReadOnly={readOnlyShareUrl ? () => copyReadOnlyShareLink() : shareCurrentProjectReadOnly}
+                        onShareWorkspace={shareCurrentProjectWorkspace}
                         projectTitle={projectTitle}
                         projects={projects}
                         readOnlyShareUrl={readOnlyShareUrl}
                         resetFlow={resetFlow}
-                        runFlow={runFlow}
+                        saveState={saveState}
+                        setProjectTitle={setProjectTitle}
                         shareState={shareState}
                         workFoldersError={workFoldersError}
                         workFoldersState={workFoldersState}
+                    />
+                    {(incomingAsset || incomingAssetError) && (
+                        <div className="flex flex-wrap gap-3 items-center px-4 py-2 text-sm border-b border-line-dimmed" role="status">
+                            {incomingAsset?.object === 'image' && <img src={incomingAsset.output_file.url} alt="" className="object-cover size-10 rounded-lg" />}
+                            <span className="min-w-0 truncate">{incomingAsset ? (incomingAsset.title || (VS_LOCALE === 'fr' ? 'Livrable de l’Agent' : 'Agent deliverable')) : incomingAssetError}</span>
+                            {incomingAsset && <button type="button" className="button button-xs ms-auto shrink-0" disabled={!canEditActiveProject || !flowInstance} onClick={addIncomingAsset}>{VS_LOCALE === 'fr' ? 'Ajouter au canva' : 'Add to canvas'}</button>}
+                        </div>
+                    )}
+                    {activeRun?.scope === 'flow' && flowProgress?.sessionId === activeRun.id && (
+                        <FlowRunProgress progress={flowProgress} strings={S} />
+                    )}
+                    </div>
+                <div className="avs-footer-bar">
+                    <StudioCommandBar
+                        activeRun={activeRun}
+                        canEditProject={canEditActiveProject}
+                        cancelActiveRun={cancelActiveRun}
+                        canvasMode={canvasMode}
+                        inspectorOpen={!inspectorCollapsed}
+                        isReady={Boolean(flowInstance)}
+                        onAddNode={togglePaletteFromCanvasTool}
+                        onAutoArrange={autoArrangeFlow}
+                        onFit={fitCanvas}
+                        onSetMode={setCanvasMode}
+                        onToggleInspector={toggleInspectorPanel}
+                        onZoomIn={() => zoomCanvas(1)}
+                        onZoomOut={() => zoomCanvas(-1)}
+                        runFlow={runFlow}
                     />
                     <input
                         ref={importInputRef}
@@ -6009,6 +6553,7 @@ function VisualStudioApp({ config }) {
                     />
                 </div>
 
+                {confirmationDialog}
                 {newProjectDialogOpen && (
                     <NewProjectModal
                         onClose={() => setNewProjectDialogOpen(false)}
@@ -6025,35 +6570,19 @@ function VisualStudioApp({ config }) {
                     data-inspector-open={inspectorCollapsed ? 'false' : 'true'}
                     ref={flowShellRef}
                 >
-                    <CanvasToolRail
-                        activeMode={canvasMode}
-                        isReady={Boolean(flowInstance)}
-                        selectedGroupableCount={selectedGroupableCount}
-                        showGrid={showGrid}
-                        onAddNode={togglePaletteFromCanvasTool}
-                        onCenterOutput={centerOutputNode}
-                        onFit={fitCanvas}
-                        onGroupSelection={groupSelectedNodes}
-                        onSetMode={setCanvasMode}
-                        onToggleGrid={() => setShowGrid((current) => !current)}
-                    />
-
-                    <div className="avs-floating avs-floating-palette">
+                    {canEditActiveProject && <div className="avs-floating avs-floating-palette">
                         <FloatingPanelShell
                             collapsed={paletteCollapsed}
-                            hideToggle
-                            icon="ti-layout-sidebar-left-collapse"
-                            label={S.paletteLabel}
-                            onRequestClose={closePalettePanel}
-                            onToggle={togglePalettePanel}
                         >
                             <NodePalette
+                                initialTab={paletteInitialTab}
                                 capabilities={capabilities}
                                 currentUser={currentUser}
                                 favoriteNodeIds={paletteFavorites.nodeIds}
                                 favoriteTemplateIds={paletteFavorites.templateIds}
                                 onAddNode={addNodeToCanvas}
                                 onApplyTemplate={applyTemplate}
+                                onClose={closePalettePanel}
                                 onDeleteTemplate={deleteUserTemplate}
                                 onExportTemplates={exportUserTemplatesJson}
                                 onImportTemplates={triggerImportTemplatesJson}
@@ -6066,15 +6595,11 @@ function VisualStudioApp({ config }) {
                                 templates={availableTemplates}
                             />
                         </FloatingPanelShell>
-                    </div>
+                    </div>}
 
-                    <div className="avs-floating avs-floating-inspector">
+                    {canEditActiveProject && <div className="avs-floating avs-floating-inspector">
                         <FloatingPanelShell
                             collapsed={inspectorCollapsed}
-                            icon="ti-layout-sidebar-right-collapse"
-                            label={S.inspectorLabel}
-                            onRequestClose={closeInspectorPanel}
-                            onToggle={toggleInspectorPanel}
                         >
                             <NodeInspector
                                 flowSnapshot={miniMapSnapshot}
@@ -6089,6 +6614,7 @@ function VisualStudioApp({ config }) {
                                 validation={validation}
                                 onClearRunLog={clearRunLog}
                                 onChangeNode={updateNodeData}
+                                onClose={closeInspectorPanel}
                                 onCopyRunLog={copyRunLog}
                                 onDeleteNode={deleteSelectedNode}
                                 onDuplicateNode={duplicateSelectedNode}
@@ -6101,17 +6627,53 @@ function VisualStudioApp({ config }) {
                                 onUploadLibraryVideo={uploadLibraryVideo}
                                 onUseLibraryImage={useLibraryImage}
                                 onUseLibraryVideo={useLibraryVideo}
+                                settingsRequest={inspectorSettingsRequest}
+                                videoDefaultModel={config.videoDefaultModel}
                             />
                         </FloatingPanelShell>
-                    </div>
+                    </div>}
+
+                    {canEditActiveProject && flowInstance && miniMapSnapshot.nodes.length === 0
+                        && paletteCollapsed && inspectorCollapsed && (
+                        // The V5 empty state (sections/empty.twig), with the
+                        // two ways to start below it.
+                        <div className="avs-canvas-empty">
+                            <section className="flex flex-col gap-8 items-center px-4 text-center pointer-events-auto" aria-labelledby="avs-empty-title">
+                                <div className="flex relative justify-center text-content-dimmed">
+                                    <i className="absolute flex items-center justify-center size-16 -mx-8 -mt-6 text-3xl outline-4 top-1/2 left-1/2 ti ti-help-square-rounded-filled bg-line-dimmed rounded-3xl outline-main rotate-[-15deg] -translate-y-14 -translate-x-5 opacity-50 scale-110 border border-line"></i>
+                                    <i className="absolute flex items-center justify-center size-16 -mx-8 -mt-8 text-3xl outline-4 top-1/2 left-1/2 ti ti-square-rounded-plus-filled bg-line-dimmed rounded-3xl outline-main rotate-[20deg] -translate-y-8 translate-x-6 opacity-75 scale-105 border border-line"></i>
+                                    <i className="flex relative justify-center items-center text-3xl rounded-3xl border size-16 outline-4 ti ti-affiliate bg-line-dimmed outline-main border-line"></i>
+                                </div>
+
+                                <div className="flex flex-col gap-1 items-center">
+                                    <h2 id="avs-empty-title">{S.emptyCanvasTitle}</h2>
+                                    <p className="max-w-sm text-sm text-content-dimmed">{S.emptyCanvasHelp}</p>
+                                </div>
+
+                                <div className="flex flex-wrap gap-2 justify-center">
+                                    <button type="button" className="button" onClick={() => openEmptyCanvasPalette('templates')}>
+                                        {S.emptyCanvasTemplates}
+                                    </button>
+                                    <button type="button" className="button button-outline" onClick={() => openEmptyCanvasPalette('nodes')}>
+                                        {S.emptyCanvasAddNode}
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    )}
 
                     <ReactFlow
+                        proOptions={REACT_FLOW_PRO_OPTIONS}
                         defaultNodes={restored.nodes}
                         defaultEdges={restored.edges}
                         nodeTypes={nodeTypes}
                         onInit={onInit}
-                        onNodesChange={persistFlow}
-                        onEdgesChange={persistFlow}
+                        onNodesChange={(changes) => persistFlow(changes.some((change) => (
+                            ['add', 'remove', 'position'].includes(change.type)
+                        )))}
+                        onEdgesChange={(changes) => persistFlow(changes.some((change) => (
+                            ['add', 'remove', 'replace'].includes(change.type)
+                        )))}
                         onMove={handleCanvasMove}
                         onMoveEnd={handleCanvasMoveEnd}
                         onConnect={onConnect}
@@ -6124,29 +6686,33 @@ function VisualStudioApp({ config }) {
                         defaultViewport={defaultViewport}
                         minZoom={FLOW_MIN_ZOOM}
                         maxZoom={FLOW_MAX_ZOOM}
-                        elementsSelectable
-                        nodesConnectable={isCanvasEditMode}
-                        nodesDraggable={isCanvasEditMode}
+                        elementsSelectable={canEditActiveProject}
+                        nodesConnectable={canEditActiveProject && isCanvasEditMode}
+                        nodesDraggable={canEditActiveProject && isCanvasEditMode}
                         panOnDrag={isCanvasLassoMode ? [1, 2] : true}
                         selectionOnDrag={isCanvasLassoMode}
                         selectionMode={SelectionMode.Partial}
+                        deleteKeyCode={null}
                         selectionKeyCode="Shift"
                         multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
                         panActivationKeyCode="Space"
                         defaultEdgeOptions={defaultEdgeOptions}
+                        onlyRenderVisibleElements
                         fitView={false}
                     >
-                        {showGrid && <Background gap={24} size={1} />}
+                        {showGrid && <Background gap={28} size={1} />}
                     </ReactFlow>
                 </div>
 
                 {previewMedia && (
-                    <MediaPreviewModal
-                        media={previewMedia}
-                        onClose={closeMediaPreview}
-                        onCopy={copyMediaUrl}
-                        onSave={saveOutputToLibrary}
-                    />
+                    <Suspense fallback={null}>
+                        <MediaPreviewModal
+                            media={previewMedia}
+                            onClose={closeMediaPreview}
+                            onCopy={copyMediaUrl}
+                            onSave={saveOutputToLibrary}
+                        />
+                    </Suspense>
                 )}
 
                 {templateDialogOpen && (
@@ -6165,51 +6731,6 @@ function VisualStudioApp({ config }) {
                     nodeRole={modelPickerNodeRole}
                     onSelect={selectModelFromPicker}
                     onTogglePin={toggleModelPin}
-                />
-
-                <VisualStudioModelOptionsModal
-                    activeRun={activeRun}
-                    activeWorkflow={visualWorkflowForNode(
-                        modelOptionsNode,
-                        modelOptionsKind,
-                        getFlowNodes(),
-                        getFlowEdges()
-                    )}
-                    adapter={(() => {
-                        const nodeRole = getNodeRole(modelOptionsNode);
-                        if (modelOptionsKind === 'video') {
-                            return pickVideoAdapterForNode(
-                                videoAdapters,
-                                videoAdapter,
-                                modelOptionsNode,
-                                getFlowNodes(),
-                                getFlowEdges(),
-                                modelOptionsNode?.data?.modelKey,
-                                config.videoDefaultModel
-                            );
-                        }
-
-                        const globalAd = modelOptionsKind === 'video'
-                            ? videoAdapter
-                            : modelOptionsKind === 'audio'
-                                ? ttsAdapter
-                                : pickImageAdapterForRole(imageAdapters, imageAdapter, nodeRole || 'imageGeneration');
-                        const nodeKey = modelOptionsNode?.data?.modelKey;
-                        if (!nodeKey) return globalAd;
-                        const adArr = modelOptionsKind === 'video'
-                            ? videoAdapters
-                            : modelOptionsKind === 'audio'
-                                ? ttsAdapters
-                                : filterImageAdaptersForRole(imageAdapters, nodeRole || 'imageGeneration');
-                        return adArr.find((a) => a.model?.key === nodeKey) || globalAd;
-                    })()}
-                    kind={modelOptionsKind}
-                    legacyParamKeys={modelOptionsKind === 'video'
-                        ? VIDEO_LEGACY_MODEL_PARAM_KEYS
-                        : IMAGE_LEGACY_MODEL_PARAM_KEYS}
-                    node={modelOptionsNode}
-                    onChangeNode={updateModelOptionsNode}
-                    onOpenModelPicker={openModelPicker}
                 />
 
                 <VisualStudioProjectPickerModal
@@ -6231,613 +6752,339 @@ function VisualStudioApp({ config }) {
     );
 }
 
-function FloatingPanelShell({ children, collapsed, hideToggle = false, icon, label, onRequestClose, onToggle }) {
-    const handlePointerLeave = useCallback((event) => {
-        if (collapsed || event.pointerType === 'touch') {
-            return;
-        }
-
-        onRequestClose?.();
-    }, [collapsed, onRequestClose]);
-
-    if (collapsed && hideToggle) {
+// Like the V5 right panel, a pane stays open until its close button or its
+// toggle closes it.
+function FloatingPanelShell({ children, collapsed }) {
+    if (collapsed) {
         return null;
     }
 
+    return <div className="avs-panel-shell">{children}</div>;
+}
+
+function AdnMenu({ children, disabled = false, icon, label, placement = 'bottom', title }) {
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef(null);
+
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+
+        const handlePointerDown = (event) => {
+            if (!rootRef.current?.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+            }
+        };
+
+        document.addEventListener('pointerdown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [open]);
+
     return (
-        <div
-            className="avs-panel-shell"
-            data-collapsed={collapsed ? 'true' : 'false'}
-            onPointerLeave={handlePointerLeave}
-        >
-            {!hideToggle && (
-                <button
-                    type="button"
-                    className="avs-panel-toggle"
-                    onClick={onToggle}
-                    aria-expanded={collapsed ? 'false' : 'true'}
-                    title={collapsed ? `${S.openPanel} ${label}` : `${S.collapsePanel} ${label}`}
-                >
-                    <i className={`ti ${icon}`}></i>
-                    <span>{label}</span>
-                </button>
+        <div className="relative avs-menu-root" ref={rootRef}>
+            <button
+                type="button"
+                className={label
+                    ? 'button button-outline button-sm'
+                    : `${ICON_BUTTON}${open ? ' bg-intermediate text-content' : ''}`}
+                disabled={disabled}
+                onClick={() => setOpen((current) => !current)}
+                aria-expanded={open ? 'true' : 'false'}
+                aria-haspopup="menu"
+                aria-label={title || label}
+                title={label ? undefined : title}
+            >
+                {icon === 'spinner' ? <Spinner size={18} /> : <i className={`ti ${icon}`}></i>}
+                {label && <span>{label}</span>}
+                {label && <i className="ti ti-chevron-down"></i>}
+            </button>
+            {open && (
+                <div className={`min-w-56 menu${placement === 'top' ? ' menu-tr' : ''}`} data-open role="menu" onClick={() => setOpen(false)}>
+                    <ul className="flex flex-col">
+                        {children}
+                    </ul>
+                </div>
             )}
-            {!collapsed && children}
-        </div>
-    );
-}
-
-function CanvasToolRail({
-    activeMode,
-    isReady,
-    onAddNode,
-    onCenterOutput,
-    onFit,
-    onGroupSelection,
-    onSetMode,
-    onToggleGrid,
-    selectedGroupableCount = 0,
-    showGrid,
-}) {
-    const canGroupSelection = isReady && selectedGroupableCount >= 2;
-    const groupTitle = canGroupSelection
-        ? `${S.groupSelectionTitle} · ${selectedGroupableCount} ${S.previewNodeCount}`
-        : S.groupSelectionDisabled;
-
-    return (
-        <div className="avs-canvas-tool-rail" aria-label="Canvas tools">
-            <CanvasToolButton
-                icon="ti-plus"
-                title={S.canvasToolAdd}
-                onClick={onAddNode}
-            />
-            <div className="avs-canvas-tool-separator" aria-hidden="true"></div>
-            <CanvasToolButton
-                active={activeMode === CANVAS_MODES.select}
-                disabled={!isReady}
-                icon="ti-hand-stop"
-                title={S.canvasToolPan}
-                onClick={() => onSetMode(CANVAS_MODES.select)}
-            />
-            <CanvasToolButton
-                active={activeMode === CANVAS_MODES.lasso}
-                disabled={!isReady}
-                icon="ti-marquee"
-                title={S.canvasToolLasso}
-                onClick={() => onSetMode(CANVAS_MODES.lasso)}
-            />
-            <CanvasToolButton
-                disabled={!canGroupSelection}
-                icon="ti-layers-linked"
-                title={groupTitle}
-                onClick={onGroupSelection}
-            />
-            <div className="avs-canvas-tool-separator" aria-hidden="true"></div>
-            <CanvasToolButton
-                disabled={!isReady}
-                icon="ti-arrows-maximize"
-                title={S.canvasToolFit}
-                onClick={onFit}
-            />
-            <CanvasToolButton
-                disabled={!isReady}
-                icon="ti-target"
-                title={S.centerOutput}
-                onClick={onCenterOutput}
-            />
-            <CanvasToolButton
-                active={showGrid}
-                icon="ti-grid-dots"
-                title={S.canvasToolGrid}
-                onClick={onToggleGrid}
-            />
-        </div>
-    );
-}
-
-function CanvasToolButton({ active = false, disabled = false, icon, onClick, title }) {
-    return (
-        <button
-            type="button"
-            className="avs-canvas-tool-button"
-            aria-label={title}
-            aria-pressed={active ? 'true' : 'false'}
-            data-active={active ? 'true' : 'false'}
-            disabled={disabled}
-            onClick={onClick}
-            title={title}
-        >
-            <i className={`ti ${icon}`}></i>
-        </button>
-    );
-}
-
-function CanvasControls({
-    embedded = false,
-    isReady,
-    onAutoArrange,
-    onReset,
-    onZoomIn,
-    onZoomOut,
-    selectedGroupableCount = 0,
-}) {
-    const canGroupSelection = isReady && selectedGroupableCount >= 2;
-    const groupTitle = canGroupSelection
-        ? `${S.groupSelectionTitle} · ${selectedGroupableCount} ${S.previewNodeCount}`
-        : S.groupSelectionDisabled;
-
-    return (
-        <div className={embedded ? 'avs-canvas-controls avs-canvas-controls-embedded' : 'avs-panel avs-canvas-controls'}>
-            <button type="button" onClick={onZoomOut} title={S.zoomOut} disabled={!isReady}>
-                <i className="ti ti-zoom-out"></i>
-            </button>
-            <button type="button" onClick={onZoomIn} title={S.zoomIn} disabled={!isReady}>
-                <i className="ti ti-zoom-in"></i>
-            </button>
-            <button type="button" onClick={onAutoArrange} title={S.autoArrange} disabled={!isReady}>
-                <i className="ti ti-layout-dashboard"></i>
-            </button>
-            <button type="button" onClick={onReset} title={S.resetViewport} disabled={!isReady}>
-                <i className="ti ti-refresh"></i>
-            </button>
         </div>
     );
 }
 
 function StudioDocumentHeader({
+    activeProjectId,
+    activeRun,
+    canEdit = true,
+    canMoveProject,
+    canPublishProject,
+    canShareProject,
+    canTrashProject,
+    createNewProject,
+    deleteCurrentProject,
+    duplicateCurrentProject,
+    exportFlowJson,
     flowCostEstimate,
+    linkedWorkFolder,
+    onImportFlowJson,
+    onOpenProjectPicker,
+    onOpenWorkFolderPicker,
+    onRevokeReadOnlyShare,
+    onShareReadOnly,
+    onShareWorkspace,
     projectTitle,
+    projects,
+    readOnlyShareUrl,
+    resetFlow,
     saveState,
     setProjectTitle,
+    shareState,
+    workFoldersError,
+    workFoldersState,
 }) {
+    const [pendingAction, setPendingAction] = useState(null);
+    const isPending = Boolean(pendingAction);
+    const projectPickerLabel = projectTitle
+        || projects.find((project) => project.id === activeProjectId)?.title
+        || S.currentProject;
+    const folderPickerLabel = linkedWorkFolder ? formatWorkFolderOption(linkedWorkFolder) : S.noFolder;
+    const runAction = useCallback(async (action, actionKey = 'action') => {
+        if (isPending || !action) {
+            return;
+        }
+
+        const trigger = document.querySelector('.avs-document-menus .avs-menu-root [aria-expanded="true"]');
+        setPendingAction(actionKey);
+
+        try {
+            await Promise.resolve(action());
+        } catch (error) {
+            toast.error((VS_LOCALE === 'fr' ? 'Cette action n’a pas pu aboutir.' : 'This action could not be completed.'));
+        } finally {
+            setPendingAction(null);
+            queueMicrotask(() => {
+                if (document.activeElement === document.body && trigger?.isConnected) trigger.focus({ preventScroll: true });
+            });
+        }
+    }, [isPending]);
     const saveLabel = saveState === 'saving'
         ? S.saveStateSaving
         : saveState === 'local'
             ? S.saveStateLocal
-            : (VS_LOCALE === 'fr' ? 'Enregistré' : 'Saved');
+            : saveState === 'conflict'
+                ? S.saveStateConflict
+                : S.saveStateSaved;
     const saveIcon = saveState === 'saving'
-        ? 'ti-loader animate-spin'
+        ? '' // drawn as <Spinner>
         : saveState === 'local'
-            ? 'ti-device-floppy'
-            : 'ti-cloud-check';
+            ? 'ti-check'
+            : saveState === 'conflict'
+                ? 'ti-alert-square-rounded'
+                : 'ti-cloud-check';
+    const menuBusyIcon = isPending ? 'spinner' : 'ti-dots';
 
+    // The V5 head bar (snippets/head.twig): the title on the left, reading
+    // as text until hovered; icon buttons, share and "…" on the right.
     return (
-        <section className="avs-document-header" aria-label="Canva">
-            <input
-                className="avs-document-title"
-                type="text"
-                value={projectTitle}
-                onChange={(event) => setProjectTitle(event.target.value)}
-                aria-label="Project title"
-            />
-            <span className="avs-document-save-state" data-state={saveState}>
-                <i className={`ti ${saveIcon}`}></i>
-                {saveLabel}
-            </span>
-            <FlowCostPill estimate={flowCostEstimate} />
+        <section className="flex gap-2 items-center px-4 h-head shrink-0 bg-main avs-document-header" aria-label="Canva">
+            <div className="flex flex-1 gap-2 items-center min-w-0">
+                <span className="text-sm autogrow-input" data-replicated-value={projectTitle}>
+                    <input
+                        type="text"
+                        size="1"
+                        className="px-2 py-1 text-sm bg-transparent rounded-lg border border-transparent transition-colors min-w-24 outline-hidden hover:border-line hover:bg-intermediate hover:text-intermediate-content focus:border-line focus:bg-transparent focus:ring-0"
+                        value={projectTitle}
+                        onChange={(event) => setProjectTitle(event.target.value)}
+                        readOnly={!canEdit}
+                        aria-label={VS_LOCALE === 'fr' ? 'Titre du canva' : 'Project title'}
+                    />
+                </span>
+
+                <span className={`flex shrink-0 gap-1 items-center text-xs ${saveState === 'local' || saveState === 'conflict' ? 'text-failure' : 'text-content-dimmed'}`} data-state={saveState}>
+                    {saveState === 'saving' ? <Spinner size={14} /> : <i className={`ti ${saveIcon}`}></i>}
+                    <span className="max-md:hidden">{saveLabel}</span>
+                </span>
+            </div>
+
+            <div className="flex gap-1 items-center ms-auto shrink-0 avs-document-menus">
+                <FlowCostPill estimate={flowCostEstimate} />
+
+                <button type="button" className={ICON_BUTTON} onClick={onOpenProjectPicker} title={`${S.switchProject} · ${projectPickerLabel}`}>
+                    <i className="ti ti-layout-grid"></i>
+                </button>
+
+                <button type="button" className={ICON_BUTTON} onClick={createNewProject} title={S.newProjectTitle}>
+                    <i className="ti ti-plus"></i>
+                </button>
+
+                <button
+                    type="button"
+                    className={linkedWorkFolder
+                        ? 'flex gap-2 items-center px-2 h-8 max-w-48 text-sm rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content disabled:opacity-50'
+                        : ICON_BUTTON}
+                    disabled={workFoldersState === 'loading' || !canMoveProject}
+                    onClick={onOpenWorkFolderPicker}
+                    title={workFoldersError || `${S.linkFolder} · ${folderPickerLabel}`}
+                >
+                    <i className={`ti ${linkedWorkFolder ? 'ti-folder text-xl' : 'ti-folder-off'}`}></i>
+                    {linkedWorkFolder && <span className="truncate">{folderPickerLabel}</span>}
+                </button>
+
+                <AdnMenu disabled={isPending} icon="ti-share-2" title={VS_LOCALE === 'fr' ? 'Partage' : 'Share'}>
+                    <HeaderMenuButton
+                        icon="ti-users"
+                        label={VS_LOCALE === 'fr' ? 'Accès workspace' : 'Workspace access'}
+                        disabled={isPending || !activeProjectId || !canShareProject}
+                        onClick={() => runAction(onShareWorkspace, 'workspace-access')}
+                    />
+                    <HeaderMenuButton
+                        icon="ti-link"
+                        label={readOnlyShareUrl ? S.copyReadOnlyLink : S.createReadOnlyLink}
+                        disabled={isPending || shareState === 'saving' || !canPublishProject}
+                        onClick={() => runAction(onShareReadOnly, 'share-project')}
+                    />
+                    {readOnlyShareUrl && (
+                        <HeaderMenuButton
+                            icon="ti-link-off"
+                            label={S.revokeReadOnlyLink}
+                            disabled={isPending || shareState === 'saving' || !canPublishProject}
+                            onClick={() => runAction(onRevokeReadOnlyShare, 'revoke-share')}
+                        />
+                    )}
+                </AdnMenu>
+
+                <AdnMenu disabled={isPending} icon={menuBusyIcon} title={VS_LOCALE === 'fr' ? 'Projet' : 'Project'}>
+                    <HeaderMenuButton icon="ti-copy" label={S.duplicateProject} disabled={isPending || Boolean(activeRun) || !canEdit} onClick={() => runAction(duplicateCurrentProject, 'duplicate-project')} />
+                    <HeaderMenuButton icon="ti-download" label={S.exportFlowJson} disabled={isPending} onClick={() => runAction(exportFlowJson, 'export-flow')} />
+                    <HeaderMenuButton icon="ti-upload" label={S.importFlowJson} disabled={isPending || Boolean(activeRun) || !canEdit} onClick={() => runAction(onImportFlowJson, 'import-flow')} />
+                    <HeaderMenuButton icon="ti-refresh" label={S.resetCanvas} disabled={isPending || !canEdit} onClick={() => runAction(resetFlow, 'reset-canvas')} />
+                    {linkedWorkFolder?.href && (
+                        <HeaderMenuLink href={linkedWorkFolder.href} icon="ti-external-link" label={S.openLinkedFolder} />
+                    )}
+                    <HeaderMenuDivider />
+                    <HeaderMenuButton icon="ti-trash" label={S.deleteProject} tone="danger" disabled={isPending || Boolean(activeRun) || !activeProjectId || !canTrashProject} onClick={() => runAction(deleteCurrentProject, 'delete-project')} />
+                </AdnMenu>
+            </div>
         </section>
     );
 }
 
-function LegacyStudioHeader({
-    activeProjectId,
+/** The V5 spinner.twig. */
+function Spinner({ size = 24, className = '' }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 50 50" className={className} aria-hidden="true">
+            <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray="31.4 94.2">
+                <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite" />
+            </circle>
+        </svg>
+    );
+}
+
+function StudioCommandBar({
     activeRun,
+    canEditProject,
     cancelActiveRun,
-    canvasControls,
-    createNewProject,
-    deleteCurrentProject,
-    duplicateCurrentProject,
-    exportFlowJson,
-    importDisabled,
-    linkedWorkFolder,
-    linkedWorkFolderId,
-    onImportFlowJson,
-    onOpenProjectPicker,
-    onOpenWorkFolderPicker,
-    onRefreshProjects,
-    onRefreshWorkFolders,
-    onRevokeReadOnlyShare,
-    onShareReadOnly,
-    projectTitle,
-    projects,
-    readOnlyShareUrl,
-    resetFlow,
+    canvasMode,
+    inspectorOpen,
+    isReady,
+    onAddNode,
+    onAutoArrange,
+    onFit,
+    onSetMode,
+    onToggleInspector,
+    onZoomIn,
+    onZoomOut,
     runFlow,
-    shareState,
-    workFoldersError,
-    workFoldersState,
 }) {
-    const issueCount = validation.issues.length;
-    const saveLabel = saveState === 'saving'
-        ? S.saveStateSaving
-        : saveState === 'local'
-            ? S.saveStateLocal
-            : (VS_LOCALE === 'fr' ? 'Enregistré' : 'Saved');
-    const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-    const [pendingMenuAction, setPendingMenuAction] = useState(null);
-    const moreMenuRef = useRef(null);
-    const isMenuActionPending = Boolean(pendingMenuAction);
-    const projectPickerLabel = projectTitle
-        || projects.find((project) => project.id === activeProjectId)?.title
-        || S.currentProject;
-    const folderPickerLabel = linkedWorkFolder ? formatWorkFolderOption(linkedWorkFolder) : S.noFolder;
-    const showHeaderMeta = saveState !== 'saved'
-        || Boolean(activeRun)
-        || issueCount > 0
-        || Boolean(flowCostEstimate?.executableCount);
-    const closeMoreMenu = useCallback(() => {
-        setMoreMenuOpen(false);
-    }, []);
-    const runMoreAction = useCallback(async (action, actionKey = 'action') => {
-        if (isMenuActionPending) {
-            return;
-        }
-
-        setMoreMenuOpen(false);
-
-        if (!action) {
-            return;
-        }
-
-        setPendingMenuAction(actionKey);
-
-        try {
-            await Promise.resolve(action());
-        } catch (error) {
-            toast.error('This action could not be completed.');
-        } finally {
-            setPendingMenuAction(null);
-        }
-    }, [isMenuActionPending]);
-
-    useEffect(() => {
-        if (!moreMenuOpen) {
-            return undefined;
-        }
-
-        const handlePointerDown = (event) => {
-            if (!moreMenuRef.current?.contains(event.target)) {
-                setMoreMenuOpen(false);
-            }
-        };
-        const handleKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                setMoreMenuOpen(false);
-            }
-        };
-
-        document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [moreMenuOpen]);
+    const loadingHint = VS_LOCALE === 'fr' ? 'Canva en cours de chargement' : 'Canvas is loading';
+    const tools = [
+        { key: 'pan', icon: 'ti-hand-stop', label: VS_LOCALE === 'fr' ? 'Main' : 'Hand', active: canvasMode === CANVAS_MODES.select, onClick: () => onSetMode(CANVAS_MODES.select), needsReady: true },
+        { key: 'lasso', icon: 'ti-marquee', label: VS_LOCALE === 'fr' ? 'Sélection' : 'Select', active: canvasMode === CANVAS_MODES.lasso, onClick: () => onSetMode(CANVAS_MODES.lasso), needsReady: true },
+        { key: 'add', icon: 'ti-plus', label: S.canvasToolAdd, onClick: onAddNode, hidden: !canEditProject },
+        { key: 'arrange', icon: 'ti-layout-dashboard', label: VS_LOCALE === 'fr' ? 'Agencer automatiquement' : 'Auto arrange', onClick: onAutoArrange, needsReady: true, hidden: !canEditProject },
+    ].filter((tool) => !tool.hidden);
+    const viewActions = [
+        { key: 'zoom-out', icon: 'ti-zoom-out', label: S.zoomOut, onClick: onZoomOut },
+        { key: 'zoom-in', icon: 'ti-zoom-in', label: S.zoomIn, onClick: onZoomIn },
+        { key: 'fit', icon: 'ti-maximize', label: VS_LOCALE === 'fr' ? 'Vue d’ensemble' : 'Overview', onClick: onFit },
+    ];
 
     return (
-        <div className="avs-panel avs-header">
-            <div className="avs-header-identity">
-                <input
-                    className="avs-project-title"
-                    type="text"
-                    value={projectTitle}
-                    onChange={(event) => setProjectTitle(event.target.value)}
-                    aria-label="Project title"
-                />
-                {showHeaderMeta && (
-                    <div className="avs-header-meta">
-                        {saveState !== 'saved' && <span>{saveLabel}</span>}
-                        {activeRun && <span>{activeRun.label}</span>}
-                        {issueCount > 0 && <span>{issueCount} {VS_LOCALE === 'fr' ? (issueCount > 1 ? 'problèmes' : 'problème') : (issueCount > 1 ? 'issues' : 'issue')}</span>}
-                        <FlowCostPill estimate={flowCostEstimate} />
-                    </div>
-                )}
-            </div>
+        <div className="avs-command-bar" aria-label={VS_LOCALE === 'fr' ? 'Outils du canva' : 'Canvas tools'}>
+            <div className="avs-command-tools tabs">
+                {tools.map((tool) => {
+                    const blocked = tool.needsReady && !isReady;
 
-            <div className="avs-project-switcher">
-                <AvataSelect
-                    className="avs-project-select"
-                    value={activeProjectId || ''}
-                    onChange={switchProject}
-                    title={S.switchProject}
-                    options={projects.length
-                        ? projects.map((project) => ({
-                            label: project.title,
-                            value: project.id,
-                        }))
-                        : [{ label: S.currentProject, value: '' }]}
-                />
-                <button
-                    type="button"
-                    className="avs-new-project-button"
-                    onClick={createNewProject}
-                    title={S.newProjectTitle}
-                >
-                    <i className="ti ti-plus"></i>
-                    <span>{S.newProjectBtn}</span>
-                </button>
-            </div>
-
-            <div className="avs-work-folder-link" data-state={workFoldersState}>
-                <AvataSelect
-                    className="avs-folder-select"
-                    value={linkedWorkFolderId || ''}
-                    onChange={onUpdateWorkFolder}
-                    title={workFoldersError || S.linkFolder}
-                    disabled={workFoldersState === 'loading'}
-                    options={[
-                        { label: S.noFolder, value: '' },
-                        ...(hasLinkedWorkFolderOption ? [{
-                            label: formatWorkFolderOption(linkedWorkFolder),
-                            value: linkedWorkFolder.id,
-                        }] : []),
-                        ...workFolders.map((folder) => ({
-                            label: formatWorkFolderOption(folder),
-                            value: folder.id,
-                        })),
-                    ]}
-                />
+                    return (
+                        <button
+                            key={tool.key}
+                            type="button"
+                            className={tool.active ? 'active' : ''}
+                            aria-pressed={tool.active ? 'true' : 'false'}
+                            aria-label={tool.label}
+                            disabled={blocked}
+                            onClick={tool.onClick}
+                            title={blocked ? `${tool.label} · ${loadingHint}` : tool.label}
+                        >
+                            <i className={`ti ${tool.icon}`}></i>
+                        </button>
+                    );
+                })}
             </div>
 
             <button
                 type="button"
-                className="avs-run-flow-button"
-                data-running={activeRun ? 'true' : 'false'}
+                className={`button button-sm${activeRun ? ' button-failure' : ''}`}
                 onClick={activeRun ? cancelActiveRun : runFlow}
+                disabled={!activeRun && !canEditProject}
             >
-                <i className={`ti ${activeRun ? 'ti-player-stop' : 'ti-player-play'}`}></i>
+                <i className={`ti ${activeRun ? 'ti-player-stop-filled' : 'ti-player-play-filled'}`}></i>
                 {activeRun ? S.cancelRun : S.runFlow}
             </button>
 
-            <div className="avs-header-more" ref={moreMenuRef}>
-                <button
-                    type="button"
-                    className="avs-icon-button"
-                    disabled={isMenuActionPending}
-                    onClick={() => setMoreMenuOpen((current) => !current)}
-                    aria-expanded={moreMenuOpen ? 'true' : 'false'}
-                    aria-busy={isMenuActionPending ? 'true' : 'false'}
-                    title={S.moreActions}
-                >
-                    <i className={`ti ${isMenuActionPending ? 'ti-loader animate-spin' : 'ti-dots'}`}></i>
-                </button>
-
-                {moreMenuOpen && (
-                    <div className="avs-header-more-menu">
-                        <HeaderMenuButton icon="ti-refresh" label={S.refreshProjects} disabled={isMenuActionPending} onClick={() => runMoreAction(onRefreshProjects, 'refresh-projects')} />
-                        <HeaderMenuButton icon="ti-copy" label={S.duplicateProject} disabled={isMenuActionPending || Boolean(activeRun)} onClick={() => runMoreAction(duplicateCurrentProject, 'duplicate-project')} />
-                        <HeaderMenuButton icon="ti-trash" label={S.deleteProject} tone="danger" disabled={isMenuActionPending || Boolean(activeRun) || !activeProjectId} onClick={() => runMoreAction(deleteCurrentProject, 'delete-project')} />
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton icon="ti-folders" label={S.refreshFolders} disabled={isMenuActionPending} onClick={() => runMoreAction(onRefreshWorkFolders, 'refresh-folders')} />
-                        {linkedWorkFolder?.href && (
-                            <HeaderMenuLink href={linkedWorkFolder.href} icon="ti-external-link" label={S.openLinkedFolder} onClick={closeMoreMenu} />
-                        )}
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton
-                            icon={shareState === 'saving' ? 'ti-loader animate-spin' : 'ti-share-3'}
-                            label={readOnlyShareUrl ? S.copyReadOnlyLink : S.createReadOnlyLink}
-                            disabled={isMenuActionPending || shareState === 'saving'}
-                            onClick={() => runMoreAction(onShareReadOnly, 'share-project')}
-                        />
-                        {readOnlyShareUrl && (
-                            <HeaderMenuButton
-                                icon="ti-link-off"
-                                label={S.revokeReadOnlyLink}
-                                disabled={isMenuActionPending || shareState === 'saving'}
-                                onClick={() => runMoreAction(onRevokeReadOnlyShare, 'revoke-share')}
-                            />
-                        )}
-                        <HeaderMenuButton icon="ti-download" label={S.exportFlowJson} disabled={isMenuActionPending} onClick={() => runMoreAction(exportFlowJson, 'export-flow')} />
-                        <HeaderMenuButton icon="ti-upload" label={S.importFlowJson} disabled={isMenuActionPending || importDisabled} onClick={() => runMoreAction(onImportFlowJson, 'import-flow')} />
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton icon="ti-refresh" label={S.resetCanvas} disabled={isMenuActionPending} onClick={() => runMoreAction(resetFlow, 'reset-canvas')} />
-                    </div>
+            <div className="avs-command-view">
+                {viewActions.map((action) => (
+                    <button
+                        key={action.key}
+                        type="button"
+                        className={`${ICON_BUTTON} avs-command-view-action`}
+                        disabled={!isReady}
+                        onClick={action.onClick}
+                        title={isReady ? action.label : `${action.label} · ${loadingHint}`}
+                        aria-label={action.label}
+                    >
+                        <i className={`ti ${action.icon}`}></i>
+                    </button>
+                ))}
+                <div className="avs-command-view-more">
+                    <AdnMenu disabled={!isReady} icon="ti-dots-vertical" placement="top" title={S.moreActions}>
+                        {viewActions.map((action) => (
+                            <HeaderMenuButton key={action.key} icon={action.icon} label={action.label} onClick={action.onClick} />
+                        ))}
+                    </AdnMenu>
+                </div>
+                {canEditProject && (
+                    <button
+                        type="button"
+                        className={`button button-sm avs-inspector-button${inspectorOpen ? '' : ' button-outline'}`}
+                        aria-pressed={inspectorOpen ? 'true' : 'false'}
+                        onClick={onToggleInspector}
+                        title={inspectorOpen ? `${S.collapsePanel} ${S.inspectorLabel}` : `${S.openPanel} ${S.inspectorLabel}`}
+                    >
+                        <i className="ti ti-layout-sidebar-right"></i>
+                        <span>{S.inspectorLabel}</span>
+                    </button>
                 )}
             </div>
-
-            {canvasControls && (
-                <div className="avs-header-tool-group avs-header-canvas-tools">
-                    {canvasControls}
-                </div>
-            )}
         </div>
-    );
-}
-
-function StudioHeader({
-    activeProjectId,
-    activeRun,
-    cancelActiveRun,
-    canvasControls,
-    createNewProject,
-    deleteCurrentProject,
-    duplicateCurrentProject,
-    exportFlowJson,
-    importDisabled,
-    linkedWorkFolder,
-    onImportFlowJson,
-    onOpenProjectPicker,
-    onOpenWorkFolderPicker,
-    onRefreshProjects,
-    onRefreshWorkFolders,
-    onRevokeReadOnlyShare,
-    onShareReadOnly,
-    projectTitle,
-    projects,
-    readOnlyShareUrl,
-    resetFlow,
-    runFlow,
-    shareState,
-    workFoldersError,
-    workFoldersState,
-}) {
-    const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-    const [pendingMenuAction, setPendingMenuAction] = useState(null);
-    const moreMenuRef = useRef(null);
-    const isMenuActionPending = Boolean(pendingMenuAction);
-    const projectPickerLabel = projectTitle
-        || projects.find((project) => project.id === activeProjectId)?.title
-        || S.currentProject;
-    const folderPickerLabel = linkedWorkFolder ? formatWorkFolderOption(linkedWorkFolder) : S.noFolder;
-    const closeMoreMenu = useCallback(() => {
-        setMoreMenuOpen(false);
-    }, []);
-    const runMoreAction = useCallback(async (action, actionKey = 'action') => {
-        if (isMenuActionPending) {
-            return;
-        }
-
-        setMoreMenuOpen(false);
-
-        if (!action) {
-            return;
-        }
-
-        setPendingMenuAction(actionKey);
-
-        try {
-            await Promise.resolve(action());
-        } catch (error) {
-            toast.error('This action could not be completed.');
-        } finally {
-            setPendingMenuAction(null);
-        }
-    }, [isMenuActionPending]);
-
-    useEffect(() => {
-        if (!moreMenuOpen) {
-            return undefined;
-        }
-
-        const handlePointerDown = (event) => {
-            if (!moreMenuRef.current?.contains(event.target)) {
-                setMoreMenuOpen(false);
-            }
-        };
-        const handleKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                setMoreMenuOpen(false);
-            }
-        };
-
-        document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [moreMenuOpen]);
-
-    return (
-        <div className="avs-panel avs-header">
-            <div className="avs-project-switcher">
-                <ContextPickerTrigger
-                    icon="ti-apps"
-                    label={projectPickerLabel}
-                    onClick={onOpenProjectPicker}
-                    title={S.switchProject}
-                />
-                <button
-                    type="button"
-                    className="avs-new-project-button"
-                    onClick={createNewProject}
-                    title={S.newProjectTitle}
-                >
-                    <i className="ti ti-plus"></i>
-                    <span>{S.newProjectBtn}</span>
-                </button>
-            </div>
-
-            <div className="avs-work-folder-link" data-state={workFoldersState}>
-                <ContextPickerTrigger
-                    disabled={workFoldersState === 'loading'}
-                    icon={linkedWorkFolder ? 'ti-folder' : 'ti-folder-off'}
-                    label={folderPickerLabel}
-                    onClick={onOpenWorkFolderPicker}
-                    title={workFoldersError || S.linkFolder}
-                />
-            </div>
-
-            <button
-                type="button"
-                className="avs-run-flow-button"
-                data-running={activeRun ? 'true' : 'false'}
-                onClick={activeRun ? cancelActiveRun : runFlow}
-            >
-                <i className={`ti ${activeRun ? 'ti-player-stop' : 'ti-player-play'}`}></i>
-                {activeRun ? S.cancelRun : S.runFlow}
-            </button>
-
-            <div className="avs-header-more" ref={moreMenuRef}>
-                <button
-                    type="button"
-                    className="avs-icon-button"
-                    disabled={isMenuActionPending}
-                    onClick={() => setMoreMenuOpen((current) => !current)}
-                    aria-expanded={moreMenuOpen ? 'true' : 'false'}
-                    aria-busy={isMenuActionPending ? 'true' : 'false'}
-                    title={S.moreActions}
-                >
-                    <i className={`ti ${isMenuActionPending ? 'ti-loader animate-spin' : 'ti-dots'}`}></i>
-                </button>
-
-                {moreMenuOpen && (
-                    <div className="avs-header-more-menu">
-                        <HeaderMenuButton icon="ti-refresh" label={S.refreshProjects} disabled={isMenuActionPending} onClick={() => runMoreAction(onRefreshProjects, 'refresh-projects')} />
-                        <HeaderMenuButton icon="ti-copy" label={S.duplicateProject} disabled={isMenuActionPending || Boolean(activeRun)} onClick={() => runMoreAction(duplicateCurrentProject, 'duplicate-project')} />
-                        <HeaderMenuButton icon="ti-trash" label={S.deleteProject} tone="danger" disabled={isMenuActionPending || Boolean(activeRun) || !activeProjectId} onClick={() => runMoreAction(deleteCurrentProject, 'delete-project')} />
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton icon="ti-folders" label={S.refreshFolders} disabled={isMenuActionPending} onClick={() => runMoreAction(onRefreshWorkFolders, 'refresh-folders')} />
-                        {linkedWorkFolder?.href && (
-                            <HeaderMenuLink href={linkedWorkFolder.href} icon="ti-external-link" label={S.openLinkedFolder} onClick={closeMoreMenu} />
-                        )}
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton
-                            icon={shareState === 'saving' ? 'ti-loader animate-spin' : 'ti-share-3'}
-                            label={readOnlyShareUrl ? S.copyReadOnlyLink : S.createReadOnlyLink}
-                            disabled={isMenuActionPending || shareState === 'saving'}
-                            onClick={() => runMoreAction(onShareReadOnly, 'share-project')}
-                        />
-                        {readOnlyShareUrl && (
-                            <HeaderMenuButton
-                                icon="ti-link-off"
-                                label={S.revokeReadOnlyLink}
-                                disabled={isMenuActionPending || shareState === 'saving'}
-                                onClick={() => runMoreAction(onRevokeReadOnlyShare, 'revoke-share')}
-                            />
-                        )}
-                        <HeaderMenuButton icon="ti-download" label={S.exportFlowJson} disabled={isMenuActionPending} onClick={() => runMoreAction(exportFlowJson, 'export-flow')} />
-                        <HeaderMenuButton icon="ti-upload" label={S.importFlowJson} disabled={isMenuActionPending || importDisabled} onClick={() => runMoreAction(onImportFlowJson, 'import-flow')} />
-                        <HeaderMenuDivider />
-                        <HeaderMenuButton icon="ti-refresh" label={S.resetCanvas} disabled={isMenuActionPending} onClick={() => runMoreAction(resetFlow, 'reset-canvas')} />
-                    </div>
-                )}
-            </div>
-
-            {canvasControls && (
-                <div className="avs-header-tool-group avs-header-canvas-tools">
-                    {canvasControls}
-                </div>
-            )}
-        </div>
-    );
-}
-
-function ContextPickerTrigger({ disabled = false, icon, label, onClick, title }) {
-    return (
-        <button
-            type="button"
-            className="avs-context-trigger"
-            disabled={disabled}
-            onClick={onClick}
-            title={title}
-        >
-            <i className={`ti ${icon}`}></i>
-            <span>{label}</span>
-            <i className="ti ti-chevron-down"></i>
-        </button>
     );
 }
 
@@ -6992,30 +7239,24 @@ function VisualStudioContextPickerModal({
 
     return (
         <modal-element name={name}>
-            <div className="modal avs-context-modal" role="dialog" aria-modal="true" aria-label={heading}>
-                <div className="avs-context-modal-head">
-                    <h2>{heading}</h2>
-                    <button
-                        type="button"
-                        onClick={() => window.modal?.close()}
-                        aria-label="Fermer"
-                    >
-                        <i className="ti ti-x"></i>
-                    </button>
+            <div className="flex flex-col gap-8 modal" role="dialog" aria-modal="true" aria-label={heading}>
+                <div className="flex justify-between items-center">
+                    <h2 className="text-xl">{heading}</h2>
+                    <ModalClose />
                 </div>
 
-                <label className="avs-context-search">
-                    <i className="ti ti-search"></i>
+                <div className="flex flex-col gap-2">
                     <input
-                        type="search"
-                        className="input"
+                        type="text"
+                        className="mt-2 input"
+                        autoComplete="off"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         placeholder={searchPlaceholder}
+                        aria-label={searchPlaceholder}
                     />
-                </label>
 
-                <div className="avs-context-list" role="listbox">
+                <div className="flex flex-col gap-1 scroll-area" role="listbox">
                     {pinnedItem && (
                         <ContextPickerOption
                             item={pinnedItem}
@@ -7024,16 +7265,12 @@ function VisualStudioContextPickerModal({
                         />
                     )}
 
-                    {isLoading && filteredItems.length === 0 && (
-                        <div className="avs-context-loading" aria-hidden="true">
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                        </div>
-                    )}
+                    {isLoading && filteredItems.length === 0 && [0, 1, 2].map((index) => (
+                        <div className="h-16 rounded-2xl loading" key={index} aria-hidden="true"></div>
+                    ))}
 
                     {!isLoading && filteredItems.length === 0 && (
-                        <div className="avs-context-empty">{emptyLabel}</div>
+                        <p className="py-4 text-sm text-content-dimmed">{emptyLabel}</p>
                     )}
 
                     {filteredItems.map((item) => (
@@ -7045,69 +7282,72 @@ function VisualStudioContextPickerModal({
                         />
                     ))}
                 </div>
+                </div>
             </div>
         </modal-element>
     );
 }
 
+// A row of the V5 selectable boxes (`.box`, `.box-selected`).
 function ContextPickerOption({ item, onSelect, selected }) {
     return (
         <button
             type="button"
-            className="avs-context-option"
-            data-selected={selected ? 'true' : 'false'}
+            className={`flex gap-3 items-center w-full box text-start${selected ? ' box-selected' : ''}`}
             onClick={() => onSelect(item.value)}
             role="option"
             aria-selected={selected ? 'true' : 'false'}
         >
-            <span className="avs-context-option-icon">
-                <i className={`ti ${item.icon}`}></i>
+            <span className="tool-icon size-8 shrink-0">
+                <i className={`ti ${item.icon} text-base`}></i>
             </span>
 
-            <span className="avs-context-option-body">
-                <strong>{item.title}</strong>
+            <span className="flex flex-col gap-1 min-w-0 grow">
+                <span className="text-sm font-semibold truncate">{item.title}</span>
                 {(item.badge || item.meta) && (
-                    <span className="avs-context-option-meta">
-                        {item.badge && <em>{item.badge}</em>}
-                        {item.meta && <small>{item.meta}</small>}
+                    <span className="flex flex-wrap gap-2 items-center text-xs text-content-dimmed">
+                        {item.badge && <span className="badge">{item.badge}</span>}
+                        {item.meta && <span>{item.meta}</span>}
                     </span>
                 )}
-                {item.description && <span>{item.description}</span>}
+                {item.description && <span className="text-xs text-content-dimmed line-clamp-2">{item.description}</span>}
             </span>
 
-            {selected && (
-                <i className="ti ti-square-rounded-check-filled avs-context-option-check"></i>
-            )}
+            {selected && <i className="ti ti-check text-success"></i>}
         </button>
     );
 }
 
 function HeaderMenuButton({ disabled = false, icon, label, onClick, tone = 'default' }) {
     return (
-        <button
-            type="button"
-            className="avs-header-menu-item"
-            data-tone={tone}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            <i className={`ti ${icon}`}></i>
-            <span>{label}</span>
-        </button>
+        <li role="none">
+            <button
+                type="button"
+                className={`menu-item disabled:opacity-50 disabled:cursor-not-allowed${tone === 'danger' ? ' text-failure' : ''}`}
+                role="menuitem"
+                disabled={disabled}
+                onClick={onClick}
+            >
+                <i className={`ti ${icon}`}></i>
+                <span>{label}</span>
+            </button>
+        </li>
     );
 }
 
-function HeaderMenuLink({ href, icon, label, onClick }) {
+function HeaderMenuLink({ href, icon, label }) {
     return (
-        <a className="avs-header-menu-item" href={href} onClick={onClick}>
-            <i className={`ti ${icon}`}></i>
-            <span>{label}</span>
-        </a>
+        <li role="none">
+            <a className="menu-item" role="menuitem" href={href}>
+                <i className={`ti ${icon}`}></i>
+                <span>{label}</span>
+            </a>
+        </li>
     );
 }
 
 function HeaderMenuDivider() {
-    return <span className="avs-header-menu-divider" aria-hidden="true"></span>;
+    return <li className="my-1 h-px bg-line-dimmed" role="separator" aria-hidden="true"></li>;
 }
 
 function FlowCostPill({ estimate }) {
@@ -7127,280 +7367,38 @@ function FlowCostPill({ estimate }) {
             : S.costUnavailable;
 
     return (
-        <span className="avs-credit-pill" data-state={state} title={S.minimumCreditsRequired}>
+        <span className={`badge avs-usage-cost max-md:hidden${state === 'warning' ? ' badge-alert' : ''}`} title={S.minimumCreditsRequired}>
             <i className="ti ti-coins"></i>
             {label}
         </span>
     );
 }
 
-function AvataSelect({
-    ariaLabel,
-    className = '',
-    disabled = false,
-    onChange,
-    options = [],
-    placeholder = 'Choisir',
-    title,
-    value,
-}) {
-    const triggerRef = useRef(null);
-    const menuRef = useRef(null);
-    const searchRef = useRef(null);
-    const [isOpen, setIsOpen] = useState(false);
-    const [query, setQuery] = useState('');
-    const [menuStyle, setMenuStyle] = useState(null);
-    const selectedOption = options.find((option) => String(option.value) === String(value))
+// V5 keeps the browser's select, dressed as `.input`. `nodrag` stops
+// React Flow from dragging a node when the select inside it is used.
+function AvataSelect({ ariaLabel, className = '', disabled = false, onChange, options = [], title, value }) {
+    const current = options.find((option) => String(option.value) === String(value))
         || options.find((option) => option.selected)
-        || options[0]
-        || null;
-    const searchEnabled = options.length >= AVATA_SELECT_SEARCH_THRESHOLD;
-    const filteredOptions = useMemo(() => {
-        const needle = query.trim().toLocaleLowerCase();
-
-        if (!needle) {
-            return options;
-        }
-
-        return options.filter((option) => String(option.label || '').toLocaleLowerCase().includes(needle));
-    }, [options, query]);
-
-    const updateMenuPosition = useCallback(() => {
-        const trigger = triggerRef.current;
-
-        if (!trigger || typeof window === 'undefined') {
-            return;
-        }
-
-        const rect = trigger.getBoundingClientRect();
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-
-        if (rect.width <= 0 || rect.height <= 0) {
-            setIsOpen(false);
-            return;
-        }
-
-        const width = Math.min(
-            Math.max(Math.round(rect.width), AVATA_SELECT_MIN_WIDTH),
-            viewportWidth - AVATA_SELECT_VIEWPORT_GAP * 2
-        );
-        const estimatedHeight = Math.min(
-            AVATA_SELECT_MAX_HEIGHT,
-            Math.max(44, filteredOptions.length * 40 + (searchEnabled ? 54 : 8))
-        );
-        const availableBelow = viewportHeight - rect.bottom - AVATA_SELECT_VIEWPORT_GAP;
-        const availableAbove = rect.top - AVATA_SELECT_VIEWPORT_GAP;
-        const openUpward = availableBelow < estimatedHeight && availableAbove > availableBelow;
-        const maxHeight = Math.min(AVATA_SELECT_MAX_HEIGHT, viewportHeight - AVATA_SELECT_VIEWPORT_GAP * 2);
-        const left = Math.max(
-            AVATA_SELECT_VIEWPORT_GAP,
-            Math.min(rect.left, viewportWidth - width - AVATA_SELECT_VIEWPORT_GAP)
-        );
-        const top = openUpward
-            ? Math.max(AVATA_SELECT_VIEWPORT_GAP, rect.top - estimatedHeight - AVATA_SELECT_MENU_GAP)
-            : Math.min(rect.bottom + AVATA_SELECT_MENU_GAP, viewportHeight - estimatedHeight - AVATA_SELECT_VIEWPORT_GAP);
-
-        setMenuStyle({
-            left: `${Math.round(left)}px`,
-            maxHeight: `${Math.round(maxHeight)}px`,
-            top: `${Math.round(Math.max(AVATA_SELECT_VIEWPORT_GAP, top))}px`,
-            width: `${Math.round(width)}px`,
-        });
-    }, [filteredOptions.length, searchEnabled]);
-
-    const closeSelect = useCallback(({ restoreFocus = false } = {}) => {
-        setIsOpen(false);
-        setQuery('');
-
-        if (restoreFocus) {
-            window.requestAnimationFrame(() => triggerRef.current?.focus());
-        }
-    }, []);
-
-    const openSelect = useCallback(() => {
-        if (disabled) {
-            return;
-        }
-
-        setQuery('');
-        setIsOpen(true);
-    }, [disabled]);
-
-    useEffect(() => {
-        if (!isOpen) {
-            return undefined;
-        }
-
-        updateMenuPosition();
-
-        const handlePointerDown = (event) => {
-            if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) {
-                return;
-            }
-
-            closeSelect();
-        };
-        const handleKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                closeSelect({ restoreFocus: true });
-            }
-        };
-
-        document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
-        document.addEventListener('scroll', updateMenuPosition, true);
-        window.addEventListener('resize', updateMenuPosition);
-
-        window.requestAnimationFrame(() => {
-            if (searchEnabled) {
-                searchRef.current?.focus();
-                return;
-            }
-
-            const firstTarget = menuRef.current?.querySelector('[data-selected="true"]:not(:disabled), button:not(:disabled)');
-            firstTarget?.focus();
-        });
-
-        return () => {
-            document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
-            document.removeEventListener('scroll', updateMenuPosition, true);
-            window.removeEventListener('resize', updateMenuPosition);
-        };
-    }, [closeSelect, isOpen, searchEnabled, updateMenuPosition]);
-
-    useEffect(() => {
-        if (isOpen) {
-            updateMenuPosition();
-        }
-    }, [filteredOptions.length, isOpen, updateMenuPosition]);
-
-    const handleTriggerKeyDown = useCallback((event) => {
-        if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            openSelect();
-        }
-    }, [openSelect]);
-
-    const chooseOption = useCallback((option) => {
-        if (option.disabled) {
-            return;
-        }
-
-        onChange?.(option.value);
-        closeSelect({ restoreFocus: true });
-    }, [closeSelect, onChange]);
-
-    const handleOptionKeyDown = useCallback((event) => {
-        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-            return;
-        }
-
-        event.preventDefault();
-        const buttons = Array.from(menuRef.current?.querySelectorAll('button:not(:disabled)') || []);
-        const currentIndex = buttons.indexOf(event.currentTarget);
-        const nextIndex = event.key === 'ArrowDown' ? currentIndex + 1 : currentIndex - 1;
-
-        if (buttons[nextIndex]) {
-            buttons[nextIndex].focus();
-            return;
-        }
-
-        if (event.key === 'ArrowUp' && searchEnabled) {
-            searchRef.current?.focus();
-        }
-    }, [searchEnabled]);
-
-    const selectedLabel = selectedOption?.label || placeholder;
-    const selectedValue = selectedOption?.value ?? '';
-    const menu = isOpen && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-                ref={menuRef}
-                className="select-enhanced-menu avs-select-menu"
-                role="listbox"
-                style={menuStyle || { visibility: 'hidden' }}
-            >
-                <div className="select-enhanced-search-wrap" hidden={!searchEnabled}>
-                    <input
-                        ref={searchRef}
-                        className="input select-enhanced-search"
-                        type="search"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === 'ArrowDown') {
-                                event.preventDefault();
-                                menuRef.current?.querySelector('button:not(:disabled)')?.focus();
-                            }
-                        }}
-                        placeholder="Search"
-                    />
-                </div>
-                <div className="select-enhanced-list">
-                    {filteredOptions.map((option) => {
-                        const isSelected = String(option.value) === String(selectedValue);
-
-                        return (
-                            <button
-                                key={`${option.value}-${option.label}`}
-                                type="button"
-                                className="select-enhanced-option"
-                                data-selected={isSelected ? 'true' : 'false'}
-                                disabled={Boolean(option.disabled)}
-                                onClick={() => chooseOption(option)}
-                                onKeyDown={handleOptionKeyDown}
-                                role="option"
-                                aria-selected={isSelected ? 'true' : 'false'}
-                            >
-                                {option.icon && <i className={`ti ${option.icon} select-enhanced-avatar`}></i>}
-                                <span className="select-enhanced-option-label">{option.label || placeholder}</span>
-                                {isSelected && <i className="ti ti-check select-enhanced-option-check"></i>}
-                            </button>
-                        );
-                    })}
-                </div>
-                {filteredOptions.length === 0 && (
-                    <div className="select-enhanced-empty">{__('No options')}</div>
-                )}
-            </div>,
-            document.body
-        )
-        : null;
+        || options[0];
 
     return (
-        <span className={`select-enhanced-anchor avs-select nodrag ${className}`.trim()}>
-            <button
-                ref={triggerRef}
-                type="button"
-                className="select-enhanced-trigger"
-                data-disabled={disabled ? 'true' : 'false'}
-                data-open={isOpen ? 'true' : 'false'}
-                data-variant="compact"
-                disabled={disabled}
-                onClick={() => isOpen ? closeSelect() : openSelect()}
-                onKeyDown={handleTriggerKeyDown}
-                title={title}
-                aria-label={ariaLabel || title || selectedLabel}
-                aria-expanded={isOpen ? 'true' : 'false'}
-                aria-haspopup="listbox"
-            >
-                <span className="select-enhanced-trigger-content">
-                    {selectedOption?.icon ? (
-                        <i className={`ti ${selectedOption.icon} select-enhanced-avatar`}></i>
-                    ) : (
-                        <i className="ti ti-plus select-enhanced-trigger-add"></i>
-                    )}
-                    <span className="select-enhanced-trigger-text">
-                        <span className="select-enhanced-trigger-title">{selectedLabel}</span>
-                    </span>
-                </span>
-                <i className="ti ti-chevron-down select-enhanced-trigger-chevron"></i>
-            </button>
-            {menu}
-        </span>
+        <select
+            className={`input nodrag ${className}`.trim()}
+            aria-label={ariaLabel}
+            title={title}
+            disabled={disabled}
+            value={current ? String(current.value) : ''}
+            onChange={(event) => {
+                const option = options.find((candidate) => String(candidate.value) === event.target.value);
+                onChange?.(option ? option.value : event.target.value);
+            }}
+        >
+            {options.map((option) => (
+                <option key={String(option.value)} value={String(option.value)} disabled={Boolean(option.disabled)}>
+                    {option.label}
+                </option>
+            ))}
+        </select>
     );
 }
 
@@ -7418,11 +7416,11 @@ function NodeCostBadge({ actualCost = 0, estimate }) {
             ? 'ready'
             : 'unknown';
     const label = normalizedActualCost > 0
-        ? `Actual ${formatCredits(normalizedActualCost)}`
+        ? formatCredits(normalizedActualCost)
         : formatCostEstimateLabel(estimate);
 
     return (
-        <div className="avs-node-cost" data-state={state} title={S.minimumCreditsRequired}>
+        <div className="avs-node-cost avs-usage-cost" data-state={state} title={normalizedActualCost > 0 ? `${S.actualPrefix} ${label}` : S.minimumCreditsRequired}>
             <i className="ti ti-coins"></i>
             <span>{label}</span>
         </div>
@@ -7443,17 +7441,34 @@ function InspectorCostSummary({ actualCost = 0, estimate }) {
                 ? 'ready'
                 : 'unknown';
     const label = normalizedActualCost > 0
-        ? `Actual ${formatCredits(normalizedActualCost)}`
+        ? `${S.actualPrefix} ${formatCredits(normalizedActualCost)}`
         : formatCostEstimateLabel(estimate);
 
     return (
-        <section className="avs-inspector-cost" data-state={state}>
-            <div>
-                <span className="avs-kicker">{__('Credits')}</span>
-                <strong>{label}</strong>
+        <div className="flex flex-col gap-1 box bg-line-super-dimmed avs-usage-cost">
+            <div className="flex gap-1 items-center text-xs truncate text-content-dimmed">
+                <i className="ti ti-coins text-content"></i>
+                {__('Credits')}
             </div>
-            <small>{estimate.modelName || S.noNodeSelected}</small>
-        </section>
+            <span className={`text-xl font-bold${state === 'warning' ? ' text-failure' : state === 'actual' ? ' text-success' : ''}`}>{label}</span>
+            <span className="text-xs truncate text-content-dimmed">{estimate.modelName || S.noNodeSelected}</span>
+        </div>
+    );
+}
+
+function TemplateTileThumb({ template, large = false }) {
+    return (
+        <span className={`tool-icon shrink-0 ${large ? 'size-10' : 'size-8'}`}>
+            <i className={`ti ${template.system ? 'ti-template' : 'ti-bookmark'} ${large ? 'text-xl' : 'text-base'}`}></i>
+        </span>
+    );
+}
+
+function TemplateOriginBadge({ template }) {
+    return (
+        <span className="self-start badge">
+            {template.system ? VS_PRODUCT : (VS_LOCALE === 'fr' ? 'Équipe' : 'Team')}
+        </span>
     );
 }
 
@@ -7478,49 +7493,45 @@ function TemplatePreviewCard({ template, onConfirm, onCancel }) {
         : (template.edges || []).length);
 
     return (
-        <div className="avs-template-preview">
-            <button type="button" className="avs-template-preview-back" onClick={onCancel}>
-                <i className="ti ti-arrow-left"></i>
-                <span>{S.previewTemplateBack}</span>
-            </button>
-
-            <div className="avs-template-preview-body">
-                <div className="avs-template-preview-header">
-                    <i className={`ti ${template.system ? 'ti-template' : 'ti-bookmark'}`}></i>
-                    <strong>{template.title}</strong>
+        <div className="flex flex-col gap-4 box">
+            <div className="flex gap-3 items-start">
+                <TemplateTileThumb template={template} large />
+                <div className="flex flex-col gap-1 items-start min-w-0">
+                    <span className="font-semibold">{template.title}</span>
+                    <TemplateOriginBadge template={template} />
                 </div>
+            </div>
 
-                {template.description && (
-                    <p className="avs-template-preview-desc">{template.description}</p>
-                )}
+            {template.description && (
+                <p className="text-sm text-content-dimmed">{template.description}</p>
+            )}
 
-                <div className="avs-template-preview-stats">
-                    <span>{nodeCount} {S.previewNodeCount}</span>
-                    <span>{edgeCount} {S.previewEdgeCount}</span>
-                    {template.category && template.category !== 'custom' && (
-                        <span>{formatTemplateCategory(template.category)}</span>
-                    )}
-                </div>
-
-                {Object.keys(roleCounts).length > 0 && (
-                    <div className="avs-template-preview-chips">
-                        {Object.entries(roleCounts).map(([role, count]) => (
-                            <span key={role} className="avs-chip avs-role-chip">
-                                <i className={`ti ${ROLE_ICON_MAP[role] || 'ti-square'}`}></i>
-                                {count > 1
-                                    ? `${S.roleLabels?.[role] || role} ×${count}`
-                                    : S.roleLabels?.[role] || role}
-                            </span>
-                        ))}
-                    </div>
+            <div className="flex flex-wrap gap-1">
+                <span className="badge badge-outline">{nodeCount} {S.previewNodeCount}</span>
+                <span className="badge badge-outline">{edgeCount} {S.previewEdgeCount}</span>
+                {template.category && template.category !== 'custom' && (
+                    <span className="badge badge-outline">{formatTemplateCategory(template.category)}</span>
                 )}
             </div>
 
-            <div className="avs-template-preview-footer">
-                <button type="button" className="button button-dimmed button-sm" onClick={onCancel}>
+            {Object.keys(roleCounts).length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                    {Object.entries(roleCounts).map(([role, count]) => (
+                        <span key={role} className="badge">
+                            <i className={`ti ${ROLE_ICON_MAP[role] || 'ti-square'}`}></i>
+                            {count > 1
+                                ? `${S.roleLabels?.[role] || role} ×${count}`
+                                : S.roleLabels?.[role] || role}
+                        </span>
+                    ))}
+                </div>
+            )}
+
+            <div className="flex gap-2 items-center">
+                <button type="button" className="grow button button-outline button-sm" onClick={onCancel}>
                     {S.previewTemplateBack}
                 </button>
-                <button type="button" className="button button-primary button-sm" onClick={onConfirm}>
+                <button type="button" className="grow button button-sm" onClick={onConfirm}>
                     <i className="ti ti-layout-grid-add"></i>
                     {S.loadTemplate}
                 </button>
@@ -7530,12 +7541,14 @@ function TemplatePreviewCard({ template, onConfirm, onCancel }) {
 }
 
 function NodePalette({
+    initialTab = 'nodes',
     capabilities,
     currentUser,
     favoriteNodeIds = [],
     favoriteTemplateIds = [],
     onAddNode,
     onApplyTemplate,
+    onClose,
     onDeleteTemplate,
     onExportTemplates,
     onImportTemplates,
@@ -7547,7 +7560,7 @@ function NodePalette({
     templateSyncState,
     templates,
 }) {
-    const [activePaletteTab, setActivePaletteTab] = useState('templates');
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [paletteQuery, setPaletteQuery] = useState('');
     const [templateCategory, setTemplateCategory] = useState('all');
     const [templateSource, setTemplateSource] = useState('all');
@@ -7556,7 +7569,7 @@ function NodePalette({
     const favoriteNodeSet = useMemo(() => new Set(favoriteNodeIds), [favoriteNodeIds]);
     const favoriteTemplateSet = useMemo(() => new Set(favoriteTemplateIds), [favoriteTemplateIds]);
     const availableNodeCatalog = useMemo(
-        () => filterNodeCatalogForCapabilities(NODE_CATALOG, capabilities),
+        () => filterNodeCatalogForCapabilities(nodeCatalog(), capabilities),
         [capabilities]
     );
     const templateCategoryOptions = useMemo(() => createTemplateCategoryOptions(templates), [templates]);
@@ -7564,72 +7577,54 @@ function NodePalette({
         () => filterTemplates(templates, paletteQuery, templateCategory, templateSource, favoriteTemplateSet),
         [favoriteTemplateSet, paletteQuery, templateCategory, templateSource, templates]
     );
-    const favoriteNodes = useMemo(
-        () => availableNodeCatalog.flatMap((group) => group.items).filter((item) => favoriteNodeSet.has(item.id)),
-        [availableNodeCatalog, favoriteNodeSet]
-    );
     const filteredFavoriteNodes = useMemo(
-        () => filterNodeItems(favoriteNodes, paletteQuery),
-        [favoriteNodes, paletteQuery]
+        () => filterNodeItems(
+            availableNodeCatalog.flatMap((group) => group.items).filter((item) => favoriteNodeSet.has(item.id)),
+            paletteQuery
+        ),
+        [availableNodeCatalog, favoriteNodeSet, paletteQuery]
     );
-    const nodeGroups = useMemo(
-        () => availableNodeCatalog.map((group) => ({
-            ...group,
-            items: filterNodeItems(group.items, paletteQuery),
-            meta: getPaletteNodeGroupMeta(group.group),
-        })),
-        [availableNodeCatalog, paletteQuery]
-    );
+    const nodeSections = useMemo(() => {
+        const sections = availableNodeCatalog
+            .map((group) => ({
+                id: group.group,
+                label: getPaletteNodeGroupMeta(group.group).label || group.group,
+                items: filterNodeItems(group.items, paletteQuery),
+            }))
+            .filter((section) => section.items.length > 0);
+
+        if (filteredFavoriteNodes.length > 0) {
+            sections.unshift({
+                id: 'pinned',
+                label: VS_LOCALE === 'fr' ? 'Épinglés' : 'Pinned',
+                items: filteredFavoriteNodes,
+            });
+        }
+
+        return sections;
+    }, [availableNodeCatalog, filteredFavoriteNodes, paletteQuery]);
     const systemTemplates = filteredTemplates.filter((template) => template.system);
     const userTemplates = filteredTemplates.filter((template) => !template.system);
-    const paletteTabs = useMemo(() => [
-        {
-            ...PALETTE_STATIC_TABS[0],
-            count: filteredTemplates.length,
-        },
-        {
-            ...PALETTE_STATIC_TABS[1],
-            count: filteredFavoriteNodes.length,
-        },
-        ...nodeGroups.map((group) => ({
-            count: group.items.length,
-            icon: group.meta.icon,
-            id: group.meta.id,
-            label: group.meta.label || group.group,
-        })),
-    ], [filteredFavoriteNodes.length, filteredTemplates.length, nodeGroups]);
-    const activeTab = paletteTabs.some((tab) => tab.id === activePaletteTab)
-        ? activePaletteTab
-        : 'templates';
-    const activePaletteMeta = paletteTabs.find((tab) => tab.id === activeTab) || paletteTabs[0];
-    const activeNodeGroup = nodeGroups.find((group) => group.meta.id === activeTab) || null;
-    const searchPlaceholder = activeTab === 'templates'
-        ? S.searchFlows
-        : activeTab === 'favorites'
-            ? S.searchPinned
-            : `${S.searchFlows.split(' ')[0]} ${activeNodeGroup?.meta?.label?.toLowerCase() || activeNodeGroup?.group?.toLowerCase() || 'nodes'}`;
     const hasTemplateFilter = Boolean(paletteQuery.trim()) || templateCategory !== 'all' || templateSource !== 'all';
+    const isTemplatesTab = activeTab === 'templates';
+    const searchPlaceholder = isTemplatesTab
+        ? (VS_LOCALE === 'fr' ? 'Rechercher un modèle' : 'Search a template')
+        : (VS_LOCALE === 'fr' ? 'Rechercher un nœud' : 'Search a node');
+    const syncLabel = templateSyncState === 'saving' || templateSyncState === 'loading'
+        ? (VS_LOCALE === 'fr' ? 'Synchronisation…' : 'Syncing…')
+        : null;
 
-    const firstActionable = useMemo(() => {
-        if (activeTab === 'templates') {
-            return filteredTemplates[0] ? { kind: 'template', id: filteredTemplates[0].id } : null;
-        }
-
-        if (activeTab === 'favorites') {
-            return filteredFavoriteNodes[0] ? { kind: 'node', id: filteredFavoriteNodes[0].id } : null;
-        }
-
-        return activeNodeGroup?.items?.[0] ? { kind: 'node', id: activeNodeGroup.items[0].id } : null;
-    }, [activeNodeGroup, activeTab, filteredFavoriteNodes, filteredTemplates]);
+    const firstActionable = isTemplatesTab
+        ? (filteredTemplates[0] ? { kind: 'template', id: filteredTemplates[0].id } : null)
+        : (nodeSections[0]?.items[0] ? { kind: 'node', id: nodeSections[0].items[0].id } : null);
 
     const handlePreviewTemplate = useCallback((id) => {
         setPendingTemplateId(id);
     }, []);
 
-    const handleConfirmTemplate = useCallback(() => {
+    const handleConfirmTemplate = useCallback(async () => {
         if (pendingTemplateId) {
-            onApplyTemplate(pendingTemplateId);
-            setPendingTemplateId(null);
+            if (await onApplyTemplate(pendingTemplateId)) setPendingTemplateId(null);
         }
     }, [onApplyTemplate, pendingTemplateId]);
 
@@ -7651,82 +7646,60 @@ function NodePalette({
         }
     }, [firstActionable, handlePreviewTemplate, onAddNode]);
 
+    const tabs = [
+        { id: 'nodes', label: VS_LOCALE === 'fr' ? 'Nœuds' : 'Nodes' },
+        { id: 'templates', label: VS_LOCALE === 'fr' ? 'Modèles' : 'Templates' },
+    ];
+
     return (
-        <div className="avs-panel avs-palette">
-            <div className="avs-palette-top">
-                <div className="avs-palette-head">
-                    <div>
-                        <span>{S.paletteLabel}</span>
-                        <strong>{activePaletteMeta?.label || S.templatesHeading}</strong>
-                    </div>
-                    {typeof activePaletteMeta?.count === 'number' && (
-                        <small>{activePaletteMeta.count}</small>
-                    )}
-                </div>
-
-                <label className="avs-palette-search">
-                    <i className="ti ti-search"></i>
-                    <input
-                        type="search"
-                        value={paletteQuery}
-                        onChange={(event) => setPaletteQuery(event.target.value)}
-                        onKeyDown={handleSearchKeyDown}
-                        placeholder={searchPlaceholder}
-                        aria-label={S.searchPalette}
-                    />
-                </label>
-
-                <div className="avs-palette-tabs" role="tablist" aria-label="Palette sections">
-                    {paletteTabs.map((tab) => (
+        // A side panel on the V5 Details geometry: tabs and search on top,
+        // a body that scrolls on its own.
+        <div className="flex flex-col h-full min-h-0 border-e border-line-dimmed bg-main w-panel max-w-full avs-palette">
+            <div className="flex flex-col gap-2 px-4 pt-4 shrink-0">
+                <div className="flex gap-2 items-center">
+                <div className="tabs tabs-sm grow" role="tablist" aria-label={S.paletteLabel}>
+                    {tabs.map((tab) => (
                         <button
                             type="button"
                             key={tab.id}
                             role="tab"
+                            className={`grow${activeTab === tab.id ? ' active' : ''}`}
                             aria-selected={activeTab === tab.id ? 'true' : 'false'}
-                            data-active={activeTab === tab.id ? 'true' : 'false'}
-                            onClick={() => setActivePaletteTab(tab.id)}
-                            title={`${tab.label}${typeof tab.count === 'number' ? ` (${tab.count})` : ''}`}
+                            onClick={() => setActiveTab(tab.id)}
                         >
-                            <i className={`ti ${tab.icon}`}></i>
-                            <span>{tab.label}</span>
-                            {typeof tab.count === 'number' && <b>{tab.count > 99 ? '99+' : tab.count}</b>}
+                            {tab.label}
                         </button>
                     ))}
                 </div>
+                <button type="button" className={ICON_BUTTON} onClick={onClose} aria-label={VS_LOCALE === 'fr' ? 'Fermer' : 'Close'}>
+                    <i className="ti ti-x"></i>
+                </button>
+                </div>
+
+                <input
+                    type="text"
+                    className="input"
+                    autoComplete="off"
+                    value={paletteQuery}
+                    onChange={(event) => setPaletteQuery(event.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                />
             </div>
 
-            <div className="avs-palette-body">
+            <div className="overflow-y-auto overscroll-contain px-4 py-4 min-h-0 grow scrollbar-hairline">
                 {pendingTemplate ? (
                     <TemplatePreviewCard
                         template={pendingTemplate}
                         onConfirm={handleConfirmTemplate}
                         onCancel={handleCancelPreview}
                     />
-                ) : activeTab === 'templates' ? (
-                    <section className="avs-palette-pane">
-                        <div className="avs-palette-pane-head">
-                            <div>
-                                <span>{S.flowLibraryEyebrow}</span>
-                                <strong>{S.templatesHeading}</strong>
-                            </div>
-                            <div className="avs-palette-actions">
-                                <span className="avs-template-sync" data-state={templateSyncState}>
-                                    {formatTemplateSyncState(templateSyncState)}
-                                </span>
-                                <button type="button" onClick={onSaveTemplate} title={S.saveTemplate}>
-                                    <i className="ti ti-device-floppy"></i>
-                                </button>
-                                <button type="button" onClick={onImportTemplates} title={S.importTemplates}>
-                                    <i className="ti ti-upload"></i>
-                                </button>
-                                <button type="button" onClick={onExportTemplates} title={S.exportTemplates}>
-                                    <i className="ti ti-download"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="avs-template-filters">
+                ) : isTemplatesTab ? (
+                    <section className="flex flex-col gap-6">
+                        <div className="flex gap-2 items-center">
                             <AvataSelect
+                                className="min-w-0 input-sm"
                                 value={templateCategory}
                                 ariaLabel={S.filterByCategory}
                                 onChange={setTemplateCategory}
@@ -7739,6 +7712,7 @@ function NodePalette({
                                 ]}
                             />
                             <AvataSelect
+                                className="min-w-0 input-sm"
                                 value={templateSource}
                                 ariaLabel={S.filterBySource}
                                 onChange={setTemplateSource}
@@ -7747,10 +7721,16 @@ function NodePalette({
                                     value: source.id,
                                 }))}
                             />
+                            {syncLabel && <span className="shrink-0 text-content-dimmed" role="status" aria-label={syncLabel} title={syncLabel}><Spinner size={14} /></span>}
+                            <AdnMenu icon="ti-dots-vertical" title={S.moreActions}>
+                                <HeaderMenuButton icon="ti-check" label={S.saveTemplate} onClick={onSaveTemplate} />
+                                <HeaderMenuButton icon="ti-upload" label={S.importTemplates} onClick={onImportTemplates} />
+                                <HeaderMenuButton icon="ti-download" label={S.exportTemplates} onClick={onExportTemplates} />
+                            </AdnMenu>
                         </div>
                         <TemplateGroup
                             emptyLabel={hasTemplateFilter ? S.noSystemMatch : S.noSystem}
-                            label={S.systemGroup}
+                            label={VS_PRODUCT}
                             currentUser={currentUser}
                             onApplyTemplate={handlePreviewTemplate}
                             onToggleTemplateFavorite={onToggleTemplateFavorite}
@@ -7759,8 +7739,12 @@ function NodePalette({
                             templates={systemTemplates}
                         />
                         <TemplateGroup
-                            emptyLabel={hasTemplateFilter ? S.noWorkspaceMatch : S.noWorkspace}
-                            label={S.workspaceGroup}
+                            emptyLabel={hasTemplateFilter
+                                ? S.noWorkspaceMatch
+                                : (VS_LOCALE === 'fr'
+                                    ? 'Aucun modèle d\'équipe. Enregistrez un canva comme modèle depuis le menu des options de cet onglet.'
+                                    : 'No team templates yet. Save a canvas as a template from the options menu in this tab.')}
+                            label={VS_LOCALE === 'fr' ? 'Équipe' : 'Team'}
                             currentUser={currentUser}
                             onApplyTemplate={handlePreviewTemplate}
                             onDeleteTemplate={onDeleteTemplate}
@@ -7771,208 +7755,96 @@ function NodePalette({
                             templates={userTemplates}
                         />
                     </section>
-                ) : activeTab === 'favorites' ? (
-                    <PaletteNodePane
-                        emptyLabel={favoriteNodes.length
-                            ? S.pinnedEmpty
-                            : S.pinnedPrompt}
-                        favoriteNodeSet={favoriteNodeSet}
-                        groups={[{ group: S.pinnedHeading, items: filteredFavoriteNodes }]}
-                        heading={S.pinnedHeading}
-                        hint={S.pinnedHint}
-                        onAddNode={onAddNode}
-                        onToggleNodeFavorite={onToggleNodeFavorite}
-                    />
-                ) : activeNodeGroup ? (
-                    <PaletteNodePane
-                        enableMediaTabs={activeNodeGroup.group === 'Generation'}
-                        emptyLabel={S.noNodeMatch}
-                        favoriteNodeSet={favoriteNodeSet}
-                        groups={[activeNodeGroup]}
-                        heading={activeNodeGroup.meta.label || activeNodeGroup.group}
-                        hint={activeNodeGroup.meta.hint}
-                        onAddNode={onAddNode}
-                        onToggleNodeFavorite={onToggleNodeFavorite}
-                    />
-                ) : null}
+                ) : (
+                    <section className="flex flex-col gap-6">
+                        {nodeSections.length === 0 ? (
+                            <p className="text-sm text-content-dimmed">{S.noNodeMatch}</p>
+                        ) : nodeSections.map((section) => (
+                            <div className="flex flex-col gap-1" key={section.id}>
+                                <h3 className="px-3 text-xs font-normal text-content-dimmed">{section.label}</h3>
+                                <div className="flex flex-col">
+                                    {section.items.map((item) => (
+                                        <NodePaletteItem
+                                            key={item.id}
+                                            favorite={favoriteNodeSet.has(item.id)}
+                                            item={item}
+                                            onAddNode={onAddNode}
+                                            onToggleFavorite={onToggleNodeFavorite}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </section>
+                )}
             </div>
         </div>
     );
 }
 
-function getPaletteItemMediaKind(item) {
-    const kind = item?.data?.kind;
-    if (['image', 'video', 'audio'].includes(kind)) {
-        return kind;
+/** Ce que le nœud accepte en amont et alimente en aval, d'après NODE_RULES. */
+function describeNodeConnections(role) {
+    if (!role) {
+        return '';
     }
 
-    const role = item?.data?.role;
-    if (['imageGeneration', 'imageEdit', 'removeBackground', 'backgroundReplace', 'upscale', 'batchVariants', 'modelCompare'].includes(role)) {
-        return 'image';
+    const label = (value) => S.roleLabels?.[value] || value;
+    const accepts = Object.keys(NODE_RULES).filter((source) => NODE_RULES[source].includes(role)).map(label);
+    const feeds = (NODE_RULES[role] || []).map(label);
+    const parts = [];
+
+    if (accepts.length) {
+        parts.push(`${VS_LOCALE === 'fr' ? 'Accepte' : 'Accepts'} : ${accepts.join(', ')}`);
     }
 
-    if (['videoGeneration'].includes(role)) {
-        return 'video';
+    if (feeds.length) {
+        parts.push(`${VS_LOCALE === 'fr' ? 'Alimente' : 'Feeds'} : ${feeds.join(', ')}`);
     }
 
-    if (['audioGeneration'].includes(role)) {
-        return 'audio';
-    }
-
-    return null;
-}
-
-function PaletteNodePane({
-    enableMediaTabs = false,
-    emptyLabel,
-    favoriteNodeSet,
-    groups,
-    heading,
-    hint,
-    onAddNode,
-    onToggleNodeFavorite,
-}) {
-    const totalItems = groups.reduce((total, group) => total + group.items.length, 0);
-    const mediaCounts = useMemo(() => {
-        const counts = { image: 0, video: 0, audio: 0 };
-
-        groups.forEach((group) => {
-            group.items.forEach((item) => {
-                const kind = getPaletteItemMediaKind(item);
-                if (kind && Object.prototype.hasOwnProperty.call(counts, kind)) {
-                    counts[kind] += 1;
-                }
-            });
-        });
-
-        return counts;
-    }, [groups]);
-    const mediaTabs = useMemo(() => {
-        if (!enableMediaTabs) {
-            return [];
-        }
-
-        const availableKinds = PALETTE_MEDIA_TABS
-            .filter((tab) => tab.id !== 'all' && mediaCounts[tab.id] > 0);
-
-        if (availableKinds.length <= 1) {
-            return [];
-        }
-
-        return [
-            { ...PALETTE_MEDIA_TABS[0], count: totalItems },
-            ...availableKinds.map((tab) => ({ ...tab, count: mediaCounts[tab.id] })),
-        ];
-    }, [enableMediaTabs, mediaCounts, totalItems]);
-    const [activeMediaTab, setActiveMediaTab] = useState('all');
-    const activeMediaTabIsValid = mediaTabs.some((tab) => tab.id === activeMediaTab);
-    const resolvedMediaTab = activeMediaTabIsValid ? activeMediaTab : 'all';
-    const visibleGroups = useMemo(() => {
-        if (!enableMediaTabs || resolvedMediaTab === 'all') {
-            return groups;
-        }
-
-        return groups
-            .map((group) => ({
-                ...group,
-                items: group.items.filter((item) => getPaletteItemMediaKind(item) === resolvedMediaTab),
-            }))
-            .filter((group) => group.items.length > 0);
-    }, [enableMediaTabs, groups, resolvedMediaTab]);
-    const visibleItems = visibleGroups.reduce((total, group) => total + group.items.length, 0);
-
-    return (
-        <section className="avs-palette-pane">
-            <div className="avs-palette-pane-head">
-                <div>
-                    <span>{visibleItems} block{visibleItems === 1 ? '' : 's'}</span>
-                    <strong>{heading}</strong>
-                </div>
-            </div>
-
-            {mediaTabs.length > 0 && (
-                <div className="avs-palette-subtabs" role="tablist" aria-label={VS_LOCALE === 'fr' ? 'Types de génération' : 'Generation types'}>
-                    {mediaTabs.map((tab) => (
-                        <button
-                            type="button"
-                            key={tab.id}
-                            role="tab"
-                            aria-selected={resolvedMediaTab === tab.id ? 'true' : 'false'}
-                            data-active={resolvedMediaTab === tab.id ? 'true' : 'false'}
-                            onClick={() => setActiveMediaTab(tab.id)}
-                        >
-                            <i className={`ti ${tab.icon}`}></i>
-                            <span>{tab.label}</span>
-                            <b>{tab.count}</b>
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {visibleItems === 0 ? (
-                <p className="avs-template-empty">{emptyLabel}</p>
-            ) : (
-                visibleGroups.map((group) => (
-                    <div className="avs-template-group avs-node-group" key={group.group}>
-                        <div className="avs-template-group-head">
-                            <span>{group.group}</span>
-                            <small>{group.items.length}</small>
-                        </div>
-                        <div className="avs-palette-list">
-                            {group.items.map((item) => (
-                                <NodePaletteItem
-                                    key={item.id}
-                                    favorite={favoriteNodeSet.has(item.id)}
-                                    item={item}
-                                    onAddNode={onAddNode}
-                                    onToggleFavorite={onToggleNodeFavorite}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                ))
-            )}
-        </section>
-    );
+    return parts.join('\n');
 }
 
 function NodePaletteItem({ favorite = false, item, onAddNode, onToggleFavorite }) {
     const role = item.data?.role;
     const title = (role && S.roleLabels[role]) || item.title;
+    const description = item.data?.description || item.description || '';
+    const tooltip = [description, describeNodeConnections(role)].filter(Boolean).join('\n');
 
     return (
-        <div className="avs-node-card" data-favorite={favorite ? 'true' : 'false'}>
+        <div className="relative group">
             <button
                 type="button"
-                className="avs-palette-item"
+                className="flex gap-3 items-center py-2 pe-10 ps-3 w-full rounded-xl transition-colors text-start hover:bg-intermediate hover:text-intermediate-content"
                 draggable
+                title={tooltip}
                 onDragStart={(event) => {
                     event.dataTransfer.setData('application/x-avatawork-node', item.id);
                     event.dataTransfer.effectAllowed = 'copy';
                 }}
                 onClick={() => onAddNode(item.id)}
             >
-                <span>
-                    <i className={`ti ${item.icon}`}></i>
+                <span className="tool-icon size-8 shrink-0">
+                    <i className={`ti ${item.icon} text-base`}></i>
                 </span>
-                <strong>{title}</strong>
+                <span className="flex flex-col min-w-0">
+                    <span className="text-sm truncate">{title}</span>
+                    <span className="text-xs truncate text-content-dimmed">{item.description || description}</span>
+                </span>
             </button>
             <button
                 type="button"
-                className="avs-node-favorite"
-                data-active={favorite ? 'true' : 'false'}
+                className={`ti ${favorite ? 'ti-star-filled' : 'ti-star opacity-0 group-hover:opacity-100 focus:opacity-100'} absolute top-1/2 -translate-y-1/2 end-3 text-base text-content-dimmed hover:text-content`}
+                aria-pressed={favorite ? 'true' : 'false'}
                 onClick={() => onToggleFavorite?.(item.id)}
-                title={favorite ? 'Remove from favorite nodes' : 'Add to favorite nodes'}
-            >
-                <i className={`ti ${favorite ? 'ti-star-filled' : 'ti-star'}`}></i>
-            </button>
+                title={favorite ? (VS_LOCALE === 'fr' ? 'Retirer des nœuds favoris' : 'Remove from favorite nodes') : (VS_LOCALE === 'fr' ? 'Ajouter aux nœuds favoris' : 'Add to favorite nodes')}
+            ></button>
         </div>
     );
 }
 
 function TemplateGroup({
     currentUser,
-    emptyLabel = 'No templates',
+    emptyLabel = (VS_LOCALE === 'fr' ? 'Aucun modèle' : 'No templates'),
     favoriteTemplateIds = [],
     label,
     onApplyTemplate,
@@ -7985,94 +7857,111 @@ function TemplateGroup({
     const favoriteTemplateSet = useMemo(() => new Set(favoriteTemplateIds), [favoriteTemplateIds]);
 
     return (
-        <div className="avs-template-group">
-            <div className="avs-template-group-head">
-                <span>{label}</span>
-                <small>{templates.length}</small>
-            </div>
-            <div className="avs-palette-list">
-                {templates.length === 0 && (
-                    <p className="avs-template-empty">{emptyLabel}</p>
-                )}
-                {templates.map((template) => {
-                    const favorite = favoriteTemplateSet.has(getTemplateFavoriteId(template));
-                    const favoriteId = getTemplateFavoriteId(template);
-                    const canManageSystem = canManageSystemTemplate(template, currentUser);
+        <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-normal text-content-dimmed">{label}</h3>
+            {templates.length === 0 ? (
+                <p className="text-sm text-content-dimmed">{emptyLabel}</p>
+            ) : (
+                <div className="flex flex-col gap-1">
+                    {templates.map((template) => {
+                        const favoriteId = getTemplateFavoriteId(template);
+                        const favorite = favoriteTemplateSet.has(favoriteId);
+                        const canManageSystem = canManageSystemTemplate(template, currentUser);
+                        const published = isTemplatePublished(template);
 
-                    return (
-                        <div
-                            key={template.id}
-                            className="avs-template-card"
-                            data-favorite={favorite ? 'true' : 'false'}
-                            data-system={template.system ? 'true' : 'false'}
-                            data-published={isTemplatePublished(template) ? 'true' : 'false'}
-                        >
-                        <button
-                            type="button"
-                            className="avs-palette-item"
-                            onClick={() => onApplyTemplate(template.id)}
-                        >
-                            <span>
-                                <i className={`ti ${template.system ? 'ti-template' : 'ti-bookmark'}`}></i>
-                            </span>
-                            <strong>{template.title}</strong>
-                            <div className="avs-template-tags">
-                                <b>{formatTemplateCategory(template.category)}</b>
-                                {isTemplatePublished(template) && <b data-published="true">{__('Published')}</b>}
+                        // The V5 .box card; its actions show on hover, as
+                        // the pin of the models modal does.
+                        return (
+                            <div key={template.id} className="relative group">
+                                <button
+                                    type="button"
+                                    className="flex gap-3 items-start w-full box text-start"
+                                    title={template.description || template.title}
+                                    onClick={() => onApplyTemplate(template.id)}
+                                >
+                                    <TemplateTileThumb template={template} />
+                                    <span className="flex flex-col gap-1 min-w-0 pe-16">
+                                        <span className="text-sm font-semibold line-clamp-1">{template.title}</span>
+                                        {template.description && <span className="text-xs text-content-dimmed line-clamp-2">{template.description}</span>}
+                                        <TemplateOriginBadge template={template} />
+                                    </span>
+                                </button>
+                                <div className="flex absolute top-3 gap-1 items-center end-3">
+                                    <button
+                                        type="button"
+                                        className={`${ROW_ICON_BUTTON}${favorite ? '' : ' opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
+                                        aria-pressed={favorite ? 'true' : 'false'}
+                                        onClick={() => onToggleTemplateFavorite?.(favoriteId)}
+                                        title={favorite ? (VS_LOCALE === 'fr' ? 'Retirer des modèles favoris' : 'Remove from favorite templates') : (VS_LOCALE === 'fr' ? 'Ajouter aux modèles favoris' : 'Add to favorite templates')}
+                                    >
+                                        <i className={`ti ${favorite ? 'ti-star-filled' : 'ti-star'}`}></i>
+                                    </button>
+                                    {!template.system && isTemplateEditable(template) && template.serverId && (
+                                        <button
+                                            type="button"
+                                            className={`${ROW_ICON_BUTTON} opacity-0 group-hover:opacity-100 focus:opacity-100`}
+                                            onClick={() => onToggleTemplateVisibility(template.id)}
+                                            title={published ? (VS_LOCALE === 'fr' ? 'Rendre le modèle privé' : 'Make template private') : (VS_LOCALE === 'fr' ? 'Publier dans l’espace de travail' : 'Publish to workspace')}
+                                        >
+                                            <i className={`ti ${published ? 'ti-lock' : 'ti-world-upload'}`}></i>
+                                        </button>
+                                    )}
+                                    {canManageSystem && (
+                                        <button
+                                            type="button"
+                                            className={`${ROW_ICON_BUTTON} opacity-0 group-hover:opacity-100 focus:opacity-100`}
+                                            onClick={() => onToggleTemplateSystem?.(template.id)}
+                                            title={isTemplateSystem(template) ? (VS_LOCALE === 'fr' ? 'Ramener dans les modèles de l’équipe' : 'Move back to team templates') : (VS_LOCALE === 'fr' ? 'Promouvoir en modèle Avatawork' : 'Promote to Avatawork templates')}
+                                        >
+                                            <i className={`ti ${isTemplateSystem(template) ? 'ti-shield-off' : 'ti-shield-star'}`}></i>
+                                        </button>
+                                    )}
+                                    {!template.system && isTemplateEditable(template) && (
+                                        <button
+                                            type="button"
+                                            className={`${ROW_ICON_BUTTON} opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-failure`}
+                                            onClick={() => onDeleteTemplate(template.id)}
+                                            title={VS_LOCALE === 'fr' ? 'Supprimer le modèle' : 'Delete template'}
+                                        >
+                                            <i className="ti ti-trash"></i>
+                                        </button>
+                                    )}
+                                </div>
                             </div>
-                        </button>
-                        <div className="avs-template-card-actions">
-                            <button
-                                type="button"
-                                className="avs-template-favorite"
-                                data-active={favorite ? 'true' : 'false'}
-                                onClick={() => onToggleTemplateFavorite?.(favoriteId)}
-                                title={favorite ? 'Remove from favorite templates' : 'Add to favorite templates'}
-                            >
-                                <i className={`ti ${favorite ? 'ti-star-filled' : 'ti-star'}`}></i>
-                            </button>
-                            {!template.system && isTemplateEditable(template) && template.serverId && (
-                                <button
-                                    type="button"
-                                    className="avs-template-visibility"
-                                    onClick={() => onToggleTemplateVisibility(template.id)}
-                                    title={isTemplatePublished(template) ? 'Make template private' : 'Publish to workspace'}
-                                >
-                                    <i className={`ti ${isTemplatePublished(template) ? 'ti-lock' : 'ti-world-upload'}`}></i>
-                                </button>
-                            )}
-                            {canManageSystem && (
-                                <button
-                                    type="button"
-                                    className="avs-template-system"
-                                    data-active={isTemplateSystem(template) ? 'true' : 'false'}
-                                    onClick={() => onToggleTemplateSystem?.(template.id)}
-                                    title={isTemplateSystem(template) ? 'Move back to workspace templates' : 'Promote to system templates'}
-                                >
-                                    <i className={`ti ${isTemplateSystem(template) ? 'ti-shield-off' : 'ti-shield-star'}`}></i>
-                                </button>
-                            )}
-                            {!template.system && isTemplateEditable(template) && (
-                                <button
-                                    type="button"
-                                    className="avs-template-delete"
-                                    onClick={() => onDeleteTemplate(template.id)}
-                                    title="Supprimer le template"
-                                >
-                                    <i className="ti ti-trash"></i>
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                    );
-                })}
-            </div>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 }
 
+/** Échap ferme, le focus entre dans le panneau à l'ouverture et revient à l'ouvreur à la fermeture. */
+function useDialogBehaviour(onClose, panelRef) {
+    useEffect(() => {
+        const opener = document.activeElement;
+        panelRef.current?.focus?.({ preventScroll: true });
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                onClose?.();
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown, true);
+
+        return () => {
+            document.removeEventListener('keydown', onKeyDown, true);
+            opener?.focus?.({ preventScroll: true });
+        };
+    }, [onClose, panelRef]);
+}
+
 function NewProjectModal({ onClose, onCreateBlank, onCreateFromTemplate, templates = [] }) {
     const visibleTemplates = useMemo(() => templates.filter(Boolean), [templates]);
+    const panelRef = useRef(null);
+    useDialogBehaviour(onClose, panelRef);
 
     const getTemplateCounts = (template) => {
         const flow = typeof template?.createFlow === 'function' ? template.createFlow() : template;
@@ -8084,84 +7973,90 @@ function NewProjectModal({ onClose, onCreateBlank, onCreateFromTemplate, templat
     };
 
     return (
-        <div className="avs-template-modal avs-new-project-modal" role="dialog" aria-modal="true" aria-label={S.newProjectDialogTitle} onClick={onClose}>
-            <div className="avs-template-panel avs-new-project-panel" onClick={(event) => event.stopPropagation()}>
-                <div className="avs-template-modal-head">
-                    <div>
-                        <span>{S.newProjectBtn}</span>
-                        <strong>{S.newProjectDialogTitle}</strong>
-                    </div>
-                    <button type="button" onClick={onClose} title="Fermer">
-                        <i className="ti ti-x"></i>
-                    </button>
+        <MountedModal>
+            <div className="flex flex-col gap-8 modal" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={S.newProjectDialogTitle}>
+                <div className="flex justify-between items-center">
+                    <h2 className="text-xl">{S.newProjectDialogTitle}</h2>
+                    <ModalClose onClick={onClose} />
                 </div>
 
-                <p className="avs-new-project-desc">{S.newProjectDialogDesc}</p>
+                <p className="text-content-dimmed">{S.newProjectDialogDesc}</p>
 
-                <button type="button" className="avs-new-project-choice" onClick={onCreateBlank}>
-                    <span className="avs-new-project-choice-icon">
-                        <i className="ti ti-square-plus"></i>
+                <button type="button" className="flex gap-3 items-center w-full box text-start" onClick={onCreateBlank}>
+                    <span className="tool-icon size-10 shrink-0"><i className="text-xl ti ti-square-rounded-plus"></i></span>
+                    <span className="flex flex-col gap-1 min-w-0 grow">
+                        <span className="text-sm font-semibold">{S.newProjectBlankTitle}</span>
+                        <span className="text-xs text-content-dimmed">{S.newProjectBlankDesc}</span>
                     </span>
-                    <span>
-                        <strong>{S.newProjectBlankTitle}</strong>
-                        <small>{S.newProjectBlankDesc}</small>
-                    </span>
-                    <i className="ti ti-arrow-right"></i>
+                    <i className="text-xl ti ti-arrow-right text-content-dimmed"></i>
                 </button>
 
-                <div className="avs-new-project-template-head">
-                    <div>
-                        <strong>{S.newProjectTemplateTitle}</strong>
-                        <span>{S.newProjectTemplateDesc}</span>
+                <div className="flex flex-col gap-2">
+                    <div className="flex gap-2 justify-between items-center">
+                        <span className="label">{S.newProjectTemplateTitle}</span>
+                        <span className="badge">{visibleTemplates.length}</span>
                     </div>
-                    <small>{visibleTemplates.length}</small>
-                </div>
+                    <p className="text-xs text-content-dimmed">{S.newProjectTemplateDesc}</p>
 
-                <div className="avs-new-project-template-list">
-                    {visibleTemplates.length === 0 ? (
-                        <p className="avs-template-empty">{S.newProjectNoTemplates}</p>
-                    ) : visibleTemplates.map((template) => {
-                        const counts = getTemplateCounts(template);
+                    <div className="flex flex-col gap-1 scroll-area">
+                        {visibleTemplates.length === 0 ? (
+                            <p className="py-4 text-sm text-content-dimmed">{S.newProjectNoTemplates}</p>
+                        ) : visibleTemplates.map((template) => {
+                            const counts = getTemplateCounts(template);
 
-                        return (
-                            <button
-                                key={template.id}
-                                type="button"
-                                className="avs-new-project-template"
-                                onClick={() => onCreateFromTemplate(template.id)}
-                            >
-                                <span className="avs-new-project-choice-icon">
-                                    <i className={`ti ${template.system ? 'ti-template' : 'ti-bookmark'}`}></i>
-                                </span>
-                                <span>
-                                    <strong>{template.title}</strong>
-                                    {template.description && <small>{template.description}</small>}
-                                    <em>
-                                        {formatTemplateCategory(template.category)}
-                                        {' / '}
-                                        {counts.nodes} {counts.nodes === 1 ? 'node' : 'nodes'}
-                                        {' / '}
-                                        {counts.edges} {counts.edges === 1 ? 'link' : 'links'}
-                                    </em>
-                                </span>
-                                <b>{S.newProjectUseTemplate}</b>
-                            </button>
-                        );
-                    })}
+                            return (
+                                <button key={template.id} type="button" className="flex gap-3 items-start w-full box text-start" onClick={() => onCreateFromTemplate(template.id)}>
+                                    <TemplateTileThumb template={template} />
+                                    <span className="flex flex-col gap-1 min-w-0">
+                                        <span className="text-sm font-semibold">{template.title}</span>
+                                        {template.description && <span className="text-xs text-content-dimmed line-clamp-2">{template.description}</span>}
+                                        <span className="text-xs text-content-dimmed">
+                                            {formatTemplateCategory(template.category)}
+                                            {' / '}
+                                            {counts.nodes} {VS_LOCALE === 'fr' ? (counts.nodes === 1 ? 'nœud' : 'nœuds') : (counts.nodes === 1 ? 'node' : 'nodes')}
+                                            {' / '}
+                                            {counts.edges} {VS_LOCALE === 'fr' ? (counts.edges === 1 ? 'lien' : 'liens') : (counts.edges === 1 ? 'link' : 'links')}
+                                        </span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             </div>
-        </div>
+        </MountedModal>
     );
+}
+
+/**
+ * A modal React mounts and unmounts itself: the V5 modal-element, opened
+ * on mount so its fade runs. A click on the scrim bounces the card, as V5's.
+ */
+function MountedModal({ children }) {
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => ref.current?.classList.add('open'));
+        return () => cancelAnimationFrame(frame);
+    }, []);
+
+    return <modal-element ref={ref}>{children}</modal-element>;
 }
 
 function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
     const canSave = Boolean(String(draft.title || '').trim());
+    const panelRef = useRef(null);
+    useDialogBehaviour(onClose, panelRef);
 
     return (
-        <div className="avs-template-modal" role="dialog" aria-modal="true" aria-label="Save template" onClick={onClose}>
+        <MountedModal>
             <form
-                className="avs-template-panel"
-                onClick={(event) => event.stopPropagation()}
+                className="flex flex-col gap-8 modal"
+                ref={panelRef}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={VS_LOCALE === 'fr' ? 'Enregistrer le modèle' : 'Save template'}
                 onSubmit={(event) => {
                     event.preventDefault();
 
@@ -8170,18 +8065,13 @@ function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
                     }
                 }}
             >
-                <div className="avs-template-modal-head">
-                    <div>
-                        <span>{__('Template')}</span>
-                        <strong>{__('Save current flow')}</strong>
-                    </div>
-                    <button type="button" onClick={onClose} title="Fermer">
-                        <i className="ti ti-x"></i>
-                    </button>
+                <div className="flex justify-between items-center">
+                    <h2 className="text-xl">{__('Save current flow')}</h2>
+                    <ModalClose onClick={onClose} />
                 </div>
-                <label className="avs-template-field">
-                    <span>{__('Name')}</span>
+                <InspectorField label={VS_LOCALE === 'fr' ? 'Nom' : 'Name'}>
                     <input
+                        className="input"
                         type="text"
                         maxLength={80}
                         placeholder={VS_LOCALE === 'fr' ? 'ex. Présentation produit avec retouches' : 'e.g. Product presentation with edits'}
@@ -8191,23 +8081,22 @@ function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
                             title: event.target.value,
                         }))}
                     />
-                </label>
-                <label className="avs-template-field">
-                    <span>{__('Description')}</span>
+                </InspectorField>
+                <InspectorField label={__('Description')}>
                     <textarea
+                        className="input"
                         maxLength={140}
                         rows={3}
-                        placeholder={VS_LOCALE === 'fr' ? 'Expliquez quand utiliser ce template' : 'Describe when to use this template'}
+                        placeholder={VS_LOCALE === 'fr' ? 'Expliquez quand utiliser ce modèle' : 'Describe when to use this template'}
                         value={draft.description}
                         onChange={(event) => onChangeDraft((current) => ({
                             ...current,
                             description: event.target.value,
                         }))}
                     />
-                </label>
-                <div className="avs-template-field-row">
-                    <label className="avs-template-field">
-                        <span>{__('Category')}</span>
+                </InspectorField>
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                    <InspectorField label={VS_LOCALE === 'fr' ? 'Catégorie' : 'Category'}>
                         <AvataSelect
                             value={draft.category || 'custom'}
                             onChange={(nextCategory) => onChangeDraft((current) => ({
@@ -8219,10 +8108,10 @@ function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
                                 value: category.id,
                             }))}
                         />
-                    </label>
-                    <label className="avs-template-field">
-                        <span>{__('Tags')}</span>
+                    </InspectorField>
+                    <InspectorField label={__('Tags')}>
                         <input
+                            className="input"
                             type="text"
                             maxLength={120}
                             value={draft.tags}
@@ -8230,20 +8119,20 @@ function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
                                 ...current,
                                 tags: event.target.value,
                             }))}
-                            placeholder="campaign, product"
+                            placeholder={VS_LOCALE === 'fr' ? 'campagne, produit' : 'campaign, product'}
                         />
-                    </label>
+                    </InspectorField>
                 </div>
-                <div className="avs-template-summary">
-                    <span>{draft.nodeCount} {__('nodes')}</span>
-                    <span>{draft.edgeCount} {__('links')}</span>
+                <div className="flex flex-wrap gap-1">
+                    <span className="badge badge-outline">{draft.nodeCount} {__('nodes')}</span>
+                    <span className="badge badge-outline">{draft.edgeCount} {__('links')}</span>
                 </div>
-                <div className="avs-template-actions">
-                    <button type="button" onClick={onClose}>{__('Cancel')}</button>
-                    <button type="submit" disabled={!canSave}>{__('Save template')}</button>
+                <div className="flex gap-2 items-center">
+                    <button type="button" className="grow button button-outline" onClick={onClose}>{VS_LOCALE === 'fr' ? 'Annuler' : 'Cancel'}</button>
+                    <button type="submit" className="grow button" disabled={!canSave}>{__('Save template')}</button>
                 </div>
             </form>
-        </div>
+        </MountedModal>
     );
 }
 
@@ -8259,6 +8148,7 @@ function NodeInspector({
     node,
     onChangeNode,
     onClearRunLog,
+    onClose,
     onCopyRunLog,
     onDeleteNode,
     onDuplicateNode,
@@ -8271,12 +8161,21 @@ function NodeInspector({
     onUploadLibraryVideo,
     onUseLibraryImage,
     onUseLibraryVideo,
+    settingsRequest = 0,
     validation,
+    videoDefaultModel = '',
 }) {
     const {
+        activeRun,
+        capabilities,
+        currentUser,
         imageAdapter,
         imageAdapters,
         openMediaPreview,
+        openModelPicker,
+        runAudio,
+        runImage,
+        runVideo,
         ttsAdapter,
         ttsAdapters,
         videoAdapter,
@@ -8284,11 +8183,16 @@ function NodeInspector({
     } = useVisualStudio();
     const [comparisonRunId, setComparisonRunId] = useState(null);
     const [activeInspectorTab, setActiveInspectorTab] = useState('config');
+    const inspectorBodyRef = useRef(null);
+
+    useEffect(() => {
+        if (inspectorBodyRef.current) inspectorBodyRef.current.scrollTop = 0;
+    }, [node?.id, activeInspectorTab]);
+    const [commentDraft, setCommentDraft] = useState('');
     const nodeIssues = node
         ? validation.issues.filter((issue) => issue.nodeId === node.id)
         : validation.issues;
     const runs = node?.data?.runs || [];
-    const logBadgeCount = nodeIssues.length + logEntries.length;
     const nodeCostEstimate = useMemo(
         () => node
             ? createExecutableCostEstimate(
@@ -8324,7 +8228,7 @@ function NodeInspector({
         }
 
         openMediaPreview({
-            label: `${node?.data?.title || 'Run'} ${run.kind || 'output'}`,
+            label: `${node?.data?.title || (VS_LOCALE === 'fr' ? 'Génération' : 'Run')} ${run.kind === 'video' && VS_LOCALE === 'fr' ? 'vidéo' : run.kind || (VS_LOCALE === 'fr' ? 'sortie' : 'output')}`,
             poster: run.resource?.cover_image?.url || '',
             resource: run.resource || null,
             type: run.kind,
@@ -8334,135 +8238,513 @@ function NodeInspector({
 
     useEffect(() => {
         setComparisonRunId(null);
+        setCommentDraft('');
+        setActiveInspectorTab('config');
     }, [node?.id]);
 
+    useEffect(() => {
+        if (settingsRequest > 0) {
+            setActiveInspectorTab('config');
+        }
+    }, [settingsRequest]);
+
+    const addComment = useCallback(() => {
+        const body = commentDraft.trim();
+
+        if (!body || !node) {
+            return;
+        }
+
+        onChangeNode(node.id, {
+            reviewComments: [
+                ...normalizeReviewComments(node.data?.reviewComments),
+                createReviewComment(body, currentUser),
+            ],
+        });
+        setCommentDraft('');
+    }, [commentDraft, currentUser, node, onChangeNode]);
+
+    const isMediaNode = node?.type === 'mediaNode';
+    const mediaKind = node?.data?.kind === 'audio' ? 'audio' : node?.data?.kind === 'video' ? 'video' : 'image';
+    const isRunning = node?.data?.status === 'running';
+    const roleAvailable = node ? isNodeRoleAvailable(node.data?.role, capabilities) : false;
+    const runDisabled = isRunning || Boolean(activeRun) || !roleAvailable;
+    const runNode = () => {
+        if (!node) return;
+        if (mediaKind === 'audio') return runAudio(node.id);
+        if (mediaKind === 'image') return runImage(node.id);
+        return runVideo(node.id);
+    };
+    const roleLabel = node ? ROLE_LABELS[getNodeRole(node)] || S.nodeKicker : '';
+
     return (
-        <aside className="avs-panel avs-inspector">
-            <div className="avs-inspector-head">
-                <div>
-                    <div className="avs-kicker">{node ? ROLE_LABELS[getNodeRole(node)] || S.nodeKicker : S.flowKicker}</div>
-                    <h2>{node?.data?.title || S.noNodeSelected}</h2>
+        // The V5 Details pane (snippets/details.twig): 360px, a 56px head
+        // with the title and a close button, a body that scrolls on its own.
+        <aside className="flex flex-col h-full min-h-0 border-s border-line-dimmed bg-main w-panel max-w-full avs-inspector" data-has-node={Boolean(node)}>
+            <div className="flex gap-2 justify-between items-center px-4 border-b h-head shrink-0 border-line-dimmed">
+                <div className="flex flex-col min-w-0">
+                    <h2 className="truncate">{node?.data?.title || S.noNodeSelected}</h2>
+                    {node && roleLabel !== node.data?.title && <span className="text-xs truncate text-content-dimmed">{roleLabel}</span>}
                 </div>
 
-                {node && (
-                    <div className="avs-inspector-actions">
-                        <button type="button" className="avs-icon-button" onClick={onResetNode} title={S.resetNode}>
-                            <i className="ti ti-restore"></i>
-                        </button>
-                        <button type="button" className="avs-icon-button" onClick={onDuplicateNode} title={S.duplicateNode}>
-                            <i className="ti ti-copy"></i>
-                        </button>
-                        <button type="button" className="avs-icon-button" onClick={onDeleteNode} title={S.deleteNode}>
-                            <i className="ti ti-trash"></i>
-                        </button>
-                    </div>
-                )}
+                <div className="flex gap-1 items-center shrink-0">
+                    {node && (
+                        <>
+                            <button type="button" className={ICON_BUTTON} onClick={onResetNode} title={S.resetNode}>
+                                <i className="ti ti-refresh"></i>
+                            </button>
+                            <button type="button" className={ICON_BUTTON} onClick={onDuplicateNode} title={S.duplicateNode}>
+                                <i className="ti ti-copy"></i>
+                            </button>
+                            <button type="button" className={ICON_BUTTON} onClick={onDeleteNode} title={S.deleteNode}>
+                                <i className="ti ti-trash"></i>
+                            </button>
+                        </>
+                    )}
+                    <button type="button" className={ICON_BUTTON} onClick={onClose} aria-label={VS_LOCALE === 'fr' ? 'Fermer' : 'Close'}>
+                        <i className="ti ti-x"></i>
+                    </button>
+                </div>
             </div>
 
-            <InspectorTabs
-                activeTab={activeInspectorTab}
-                logCount={logBadgeCount}
-                onChange={setActiveInspectorTab}
-            />
+            {node && (
+                <div className="px-4 pt-4 shrink-0">
+                    <InspectorTabs
+                        activeTab={activeInspectorTab}
+                        onChange={setActiveInspectorTab}
+                    />
+                </div>
+            )}
 
-            {activeInspectorTab === 'config' ? (
-                <div className="avs-inspector-tab-panel" data-tab="config">
-                    {node ? (
-                        <>
-                            <InspectorField label={S.titleField}>
-                                <input
-                                    type="text"
-                                    value={node.data?.title || ''}
-                                    onChange={(event) => onChangeNode(node.id, { title: event.target.value })}
-                                />
-                            </InspectorField>
-
-                            <NodeReviewInspector
-                                node={node}
-                                onChangeNode={onChangeNode}
-                            />
-
-                            <NodeSpecificInspector
-                                libraryImages={libraryImages}
-                                libraryImagesError={libraryImagesError}
-                                libraryImagesState={libraryImagesState}
-                                libraryVideos={libraryVideos}
-                                libraryVideosError={libraryVideosError}
-                                libraryVideosState={libraryVideosState}
-                                node={node}
-                                onChangeNode={onChangeNode}
-                                onRefreshLibraryImages={onRefreshLibraryImages}
-                                onRefreshLibraryVideos={onRefreshLibraryVideos}
-                                onUploadLibraryImage={onUploadLibraryImage}
-                                onUploadLibraryVideo={onUploadLibraryVideo}
-                                onUseLibraryImage={onUseLibraryImage}
-                                onUseLibraryVideo={onUseLibraryVideo}
-                            />
-                            <InspectorCostSummary actualCost={nodeActualCost} estimate={nodeCostEstimate} />
-                            <RunHistory
-                                onPromoteRun={(run) => onPromoteRun(node.id, run)}
-                                onCompareRun={(run) => setComparisonRunId(run?.id || null)}
-                                onPreviewRun={previewRun}
-                                runs={runs}
-                            />
-                            <RunComparison
-                                nodeTitle={node.data?.title || 'Node'}
-                                onCompareRun={(run) => setComparisonRunId(run?.id || null)}
-                                onPreviewRun={previewRun}
-                                onPromoteRun={(run) => onPromoteRun(node.id, run)}
-                                runs={runs}
-                                selectedRunId={comparisonRunId}
-                            />
-                        </>
-                    ) : (
+            <div className="overflow-y-auto overscroll-contain px-4 py-4 min-h-0 grow scrollbar-hairline" ref={inspectorBodyRef}>
+                {!node ? (
+                    <div className="flex flex-col gap-6" data-tab="overview">
                         <FlowPreflightPanel
                             onSelectIssue={onSelectIssue}
                             summary={preflightSummary}
                         />
-                    )}
-                </div>
-            ) : (
-                <div className="avs-inspector-tab-panel" data-tab="logs">
-                    <ValidationSummary issues={nodeIssues} onSelectIssue={onSelectIssue} />
-                    <RunLogPanel
-                        entries={logEntries}
-                        onClear={onClearRunLog}
-                        onCopy={onCopyRunLog}
+                        <ValidationSummary issues={nodeIssues} onSelectIssue={onSelectIssue} />
+                        <RunLogPanel
+                            entries={logEntries}
+                            onClear={onClearRunLog}
+                            onCopy={onCopyRunLog}
+                        />
+                    </div>
+                ) : activeInspectorTab === 'config' ? (
+                    <div className="flex flex-col gap-6" data-tab="config">
+                        <InspectorField label={S.titleField}>
+                            <input
+                                type="text"
+                                value={node.data?.title || ''}
+                                onChange={(event) => onChangeNode(node.id, { title: event.target.value })}
+                            />
+                        </InspectorField>
+
+                        {isMediaNode && (
+                            <MediaNodeSettings
+                                key={node.id}
+                                edges={flowSnapshot?.edges || []}
+                                kind={mediaKind}
+                                node={node}
+                                nodes={flowSnapshot?.nodes || []}
+                                onChangeNode={onChangeNode}
+                                onOpenModelPicker={openModelPicker}
+                                videoDefaultModel={videoDefaultModel}
+                            />
+                        )}
+
+                        <NodeSpecificInspector
+                            libraryImages={libraryImages}
+                            libraryImagesError={libraryImagesError}
+                            libraryImagesState={libraryImagesState}
+                            libraryVideos={libraryVideos}
+                            libraryVideosError={libraryVideosError}
+                            libraryVideosState={libraryVideosState}
+                            node={node}
+                            onChangeNode={onChangeNode}
+                            onRefreshLibraryImages={onRefreshLibraryImages}
+                            onRefreshLibraryVideos={onRefreshLibraryVideos}
+                            onUploadLibraryImage={onUploadLibraryImage}
+                            onUploadLibraryVideo={onUploadLibraryVideo}
+                            onUseLibraryImage={onUseLibraryImage}
+                            onUseLibraryVideo={onUseLibraryVideo}
+                        />
+
+                        {isMediaNode && (
+                            <InspectorConnectedInputs
+                                edges={flowSnapshot?.edges || []}
+                                node={node}
+                                nodes={flowSnapshot?.nodes || []}
+                                validation={validation}
+                            />
+                        )}
+
+                        <ValidationSummary issues={nodeIssues} onSelectIssue={onSelectIssue} />
+                    </div>
+                ) : activeInspectorTab === 'result' ? (
+                    <div className="flex flex-col gap-6" data-tab="result">
+                        <InspectorResultPreview node={node} onPreview={openMediaPreview} onSelectOutput={(file) => {
+                            const resource = { ...node.data.output, output_file: file };
+                            const run = runs.find(run => run.runId === node.data.currentRunId)
+                                || createRunRecord('image', resource);
+                            onPromoteRun(node.id, { ...run, resource });
+                        }} />
+                        <InspectorCostSummary actualCost={nodeActualCost} estimate={nodeCostEstimate} />
+                        <RunHistory
+                            onPromoteRun={(run) => onPromoteRun(node.id, run)}
+                            onCompareRun={(run) => setComparisonRunId(run?.id || null)}
+                            onPreviewRun={previewRun}
+                            runs={runs}
+                        />
+                        <RunComparison
+                            nodeTitle={node.data?.title || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node')}
+                            onCompareRun={(run) => setComparisonRunId(run?.id || null)}
+                            onPreviewRun={previewRun}
+                            onPromoteRun={(run) => onPromoteRun(node.id, run)}
+                            runs={runs}
+                            selectedRunId={comparisonRunId}
+                        />
+                        <RunLogPanel
+                            entries={logEntries}
+                            onClear={onClearRunLog}
+                            onCopy={onCopyRunLog}
+                        />
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-6" data-tab="notes">
+                        <NodeReviewInspector
+                            node={node}
+                            onChangeNode={onChangeNode}
+                        />
+                    </div>
+                )}
+            </div>
+
+            {node && activeInspectorTab === 'notes' && (
+                <div className="flex flex-col gap-2 p-4 border-t shrink-0 border-line-dimmed">
+                    <textarea
+                        rows={2}
+                        className="input"
+                        aria-label={S.reviewAddPlaceholder}
+                        value={commentDraft}
+                        onChange={(event) => setCommentDraft(event.target.value)}
+                        placeholder={S.reviewAddPlaceholder}
                     />
+                    <button type="button" className="button w-full" onClick={addComment} disabled={!commentDraft.trim()}>
+                        <i className="ti ti-message-plus"></i>
+                        {S.reviewAddBtn}
+                    </button>
+                </div>
+            )}
+
+            {node && isMediaNode && activeInspectorTab !== 'notes' && (
+                <div className="p-4 border-t shrink-0 border-line-dimmed">
+                    <button type="button" className="button w-full" onClick={runNode} disabled={runDisabled}>
+                        <i className="ti ti-player-play-filled"></i>
+                        {node.data?.output?.output_file?.url ? S.rerun : S.generate}
+                    </button>
                 </div>
             )}
         </aside>
     );
 }
 
-function InspectorTabs({ activeTab, logCount, onChange }) {
-    const configLabel = VS_LOCALE === 'fr' ? 'Config' : 'Config';
-    const logsLabel = VS_LOCALE === 'fr' ? 'Logs' : 'Logs';
+function InspectorTabs({ activeTab, onChange }) {
+    const tabs = [
+        { id: 'config', icon: 'ti-adjustments-horizontal', label: VS_LOCALE === 'fr' ? 'Réglages' : 'Settings' },
+        { id: 'result', icon: 'ti-photo', label: VS_LOCALE === 'fr' ? 'Résultat' : 'Result' },
+        { id: 'notes', icon: 'ti-message', label: VS_LOCALE === 'fr' ? 'Notes' : 'Notes' },
+    ];
 
     return (
-        <div className="avs-inspector-tabs" role="tablist" aria-label={VS_LOCALE === 'fr' ? 'Sections inspecteur' : 'Inspector sections'}>
-            <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'config'}
-                data-active={activeTab === 'config' ? 'true' : 'false'}
-                onClick={() => onChange('config')}
-            >
-                <i className="ti ti-adjustments-horizontal"></i>
-                <span>{configLabel}</span>
-            </button>
-            <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'logs'}
-                data-active={activeTab === 'logs' ? 'true' : 'false'}
-                onClick={() => onChange('logs')}
-            >
-                <i className="ti ti-list-details"></i>
-                <span>{logsLabel}</span>
-                {logCount > 0 && <b>{logCount > 99 ? '99+' : logCount}</b>}
-            </button>
+        <div className="tabs tabs-sm" role="tablist" aria-label={VS_LOCALE === 'fr' ? 'Sections inspecteur' : 'Inspector sections'}>
+            {tabs.map((tab) => (
+                <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    className={`grow${activeTab === tab.id ? ' active' : ''}`}
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => onChange(tab.id)}
+                >
+                    {tab.label}
+                </button>
+            ))}
         </div>
+    );
+}
+
+function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
+    const output = node?.data?.output;
+    const outputUrl = output?.output_file?.url;
+
+    if (!outputUrl) {
+        return (
+            <p className="text-sm text-content-dimmed">
+                {VS_LOCALE === 'fr'
+                    ? 'Aucun résultat pour l’instant. Générez ce nœud pour voir son résultat ici.'
+                    : 'No result yet. Generate this node to see its result here.'}
+            </p>
+        );
+    }
+
+    const kind = node.data?.kind;
+    const studioHref = studioResultHref(kind, output);
+    const coverUrl = output?.cover_image?.url || outputUrl;
+    const preview = () => onPreview({
+        label: node.data?.title,
+        poster: coverUrl,
+        resource: output,
+        type: kind === 'image' ? 'image' : 'video',
+        url: outputUrl,
+    });
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex overflow-hidden justify-center items-center rounded-2xl bg-line-dimmed">
+                {kind === 'audio' ? (
+                    <audio src={outputUrl} controls className="p-4 w-full" />
+                ) : kind === 'image' ? (
+                    <img src={outputUrl} alt="" className="object-contain max-w-full max-h-80" />
+                ) : (
+                    <video src={outputUrl} poster={coverUrl} controls muted className="max-w-full max-h-80" />
+                )}
+            </div>
+
+            {kind === 'image' && imageOutputFiles(output).length > 1 && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label={VS_LOCALE === 'fr' ? 'Images générées' : 'Generated images'}>
+                    {imageOutputFiles(output).map((file, index) => (
+                        <button key={file.id || file.url} type="button" className={`overflow-hidden rounded-lg border-2 size-16 ${file.url === outputUrl ? 'border-content' : 'border-transparent'}`}
+                            aria-label={`Image ${index + 1}`} aria-pressed={file.url === outputUrl} onClick={() => onSelectOutput(file)}>
+                            <img src={file.url} alt={`Image ${index + 1}`} className="object-cover w-full h-full" />
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 items-center">
+                {kind !== 'audio' && (
+                    <button type="button" className={ACTION_BUTTON} onClick={preview}>
+                        <i className="text-xl ti ti-maximize"></i>
+                        <span className="text-sm font-medium">{S.expand}</span>
+                    </button>
+                )}
+                <a className={ACTION_BUTTON} href={outputUrl} download>
+                    <i className="text-xl ti ti-download"></i>
+                    <span className="text-sm font-medium">{S.download}</span>
+                </a>
+                {studioHref && (
+                    <a className={ACTION_BUTTON} href={studioHref} target="_blank" rel="noopener noreferrer" title={S.studioNewTab}>
+                        <i className="text-xl ti ti-external-link" aria-hidden="true"></i>
+                        <span className="text-sm font-medium">{kind === 'image' ? S.openImageStudio : S.openVideoStudio}</span>
+                    </a>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function InspectorConnectedInputs({ edges, node, nodes, validation }) {
+    const sourceIds = edges.filter((edge) => edge.target === node.id).map((edge) => edge.source);
+    const inputs = nodes.filter((candidate) => sourceIds.includes(candidate.id));
+    const missingIssue = (validation?.issues || []).find((issue) => issue.nodeId === node.id && MEDIA_NODE_MISSING_INPUT_ISSUES[issue.type]);
+    const missingLabel = missingIssue ? S[MEDIA_NODE_MISSING_INPUT_ISSUES[missingIssue.type]] : '';
+
+    return (
+        <div className="flex flex-col gap-2">
+            <span className="label">{VS_LOCALE === 'fr' ? 'Entrées connectées' : 'Connected inputs'}</span>
+            {inputs.length > 0 ? (
+                <ul className="flex flex-col gap-1">
+                    {inputs.map((input) => (
+                        <li className="flex gap-2 justify-between items-center px-3 py-2 text-sm box" key={input.id}>
+                            <span className="truncate">{input.data?.title || ROLE_LABELS[getNodeRole(input)] || input.id}</span>
+                            <span className="text-xs shrink-0 text-content-dimmed">{ROLE_LABELS[getNodeRole(input)] || ''}</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="text-sm text-content-dimmed">{VS_LOCALE === 'fr' ? 'Aucune entrée connectée.' : 'No connected input.'}</p>
+            )}
+            {missingLabel && (
+                <span className="avs-node-missing" role="status" title={missingIssue.message}>
+                    <i className="ti ti-alert-square-rounded"></i>
+                    {missingLabel}
+                </span>
+            )}
+        </div>
+    );
+}
+
+function MediaNodeSettings({ edges, kind, node, nodes, onChangeNode, onOpenModelPicker, videoDefaultModel }) {
+    const { activeRun, imageAdapter, imageAdapters, ttsAdapter, ttsAdapters, videoAdapter, videoAdapters } = useVisualStudio();
+    const role = getNodeRole(node);
+    const legacyParamKeys = kind === 'video' ? VIDEO_LEGACY_MODEL_PARAM_KEYS : IMAGE_LEGACY_MODEL_PARAM_KEYS;
+    const adapter = kind === 'video'
+        ? pickVideoAdapterForNode(videoAdapters, videoAdapter, node, nodes, edges, node.data?.modelKey, videoDefaultModel)
+        : kind === 'audio'
+            ? pickAdapterByKey(ttsAdapters, ttsAdapter, node.data?.modelKey)
+            : pickImageAdapterForRole(imageAdapters, imageAdapter, role || 'imageGeneration', node.data?.modelKey);
+    const activeWorkflow = kind === 'video'
+        ? videoWorkflowsForNode(node, nodes, edges).find((workflow) => adapterSupportsAnyWorkflow(adapter, [workflow])) || 'video.create'
+        : visualWorkflowForNode(node, kind, nodes, edges);
+    const params = node.data?.params || {};
+    const activeConfig = workflowActiveModelConfig(adapter, activeWorkflow, kind);
+    const fields = [
+        ...(activeConfig?.params || []),
+        ...(activeConfig?.json_params || []),
+    ];
+    const paramGroups = useMemo(
+        () => groupModelParams(fields.filter((field) => shouldShowVisualModelParam(field, params))),
+        [adapter?.model?.key, activeWorkflow, params.generate_audio]
+    );
+    // Ouvert d'emblée, comme dans les Studios Image et Vidéo : les réglages
+    // d'un modèle n'ont pas à se deviner.
+    const [showAdvanced, setShowAdvanced] = useState(true);
+    const hasChanges = hasModelOptionChanges(node, adapter, legacyParamKeys);
+
+    const updateParam = useCallback((key, value) => {
+        const nextParams = { ...params };
+        const hasParamOverride = Object.prototype.hasOwnProperty.call(params, key);
+        const legacyKey = legacyParamKeys[key];
+        const hasLegacyValue = legacyKey && Object.prototype.hasOwnProperty.call(node?.data || {}, legacyKey);
+        const currentValue = getNodeModelParamValue(node, key, legacyParamKeys);
+
+        if (modelParamEquals(currentValue, value)) {
+            if (hasParamOverride && !hasLegacyValue) {
+                delete nextParams[key];
+            } else {
+                nextParams[key] = null;
+            }
+        } else {
+            nextParams[key] = value;
+        }
+
+        if (key === 'generate_audio' && !isTruthyModelParam(value)) {
+            delete nextParams.voice_mode;
+            delete nextParams.voice_source_id;
+        }
+
+        if (key === 'voice_mode' && (!value || value === 'auto')) {
+            delete nextParams.voice_source_id;
+        }
+
+        onChangeNode(node.id, { params: nextParams });
+    }, [legacyParamKeys, node, onChangeNode, params]);
+
+    const updateParams = useCallback((patch) => {
+        const nextParams = { ...params };
+        Object.entries(patch).forEach(([key, value]) => {
+            if (value === undefined || value === null || value === '') {
+                delete nextParams[key];
+            } else {
+                nextParams[key] = value;
+            }
+        });
+
+        if (Object.prototype.hasOwnProperty.call(patch, 'voice_mode') && (!patch.voice_mode || patch.voice_mode === 'auto')) {
+            delete nextParams.voice_source_id;
+        }
+
+        onChangeNode(node.id, { params: nextParams });
+    }, [node, onChangeNode, params]);
+
+    const inputHints = createModelInputHints(adapter, node, kind, activeConfig);
+    const modelDisplayName = workflowAdapterDisplayName(adapter, activeWorkflow, visualWorkflowTabs(kind), kind);
+    const advancedGroup = paramGroups.find((group) => group.advanced);
+
+    return (
+        <>
+            {/* The model box and Reset of the studios' options modal. */}
+            <div className="flex flex-col gap-2">
+                <div className="flex gap-2 justify-between items-center">
+                    <span className="label">{VS_LOCALE === 'fr' ? 'Modèle' : 'Model'}</span>
+                    {hasChanges && (
+                        <button
+                            type="button"
+                            className="button button-xs button-dimmed"
+                            onClick={() => onChangeNode(node.id, createModelOptionResetPatch(node, adapter, legacyParamKeys))}
+                        >
+                            {VS_LOCALE === 'fr' ? 'Réinitialiser' : 'Reset'}
+                        </button>
+                    )}
+                </div>
+                <button
+                    type="button"
+                    className="flex gap-2 items-center w-full box text-start disabled:opacity-50"
+                    onClick={() => onOpenModelPicker(kind, true, node.id)}
+                    disabled={Boolean(activeRun)}
+                >
+                    <ModelAvatar adapter={adapter} className="contain avatar-outline" />
+
+                    <div className="min-w-0">
+                        <div className="font-bold truncate">{modelDisplayName}</div>
+                        <div className="text-xs truncate text-content-dimmed">
+                            {adapter?.model?.provider?.name || adapter?.name || adapter?.model?.name}
+                        </div>
+                    </div>
+
+                    <i className="text-base ti ti-caret-up-down-filled ms-auto"></i>
+                </button>
+            </div>
+
+            <ModelInputHintPanel items={inputHints} />
+
+            {paramGroups.filter((group) => !group.advanced).map((group) => (
+                <div className="flex flex-col gap-6" key={group.key}>
+                    {group.fields.map((field) => (
+                        <ModelParamField
+                            field={field}
+                            key={field.key}
+                            kind={kind}
+                            onChangeParams={updateParams}
+                            value={getNodeModelParamValue(node, field.key, legacyParamKeys)}
+                            onChange={updateParam}
+                        />
+                    ))}
+                </div>
+            ))}
+
+            {advancedGroup && (
+                <div className="flex flex-col gap-6">
+                    <button
+                        type="button"
+                        className="flex gap-1 items-center self-start text-sm transition-colors text-content-dimmed hover:text-content"
+                        aria-expanded={showAdvanced ? 'true' : 'false'}
+                        onClick={() => setShowAdvanced((value) => !value)}
+                    >
+                        <i className={`ti ${showAdvanced ? 'ti-chevron-down' : 'ti-chevron-right'}`}></i>
+                        <span>{`${VS_LOCALE === 'fr' ? 'Paramètres avancés' : 'Advanced settings'} (${advancedGroup.fields.length})`}</span>
+                    </button>
+
+                    {showAdvanced && (
+                        <div className="flex flex-col gap-6">
+                            {advancedGroup.fields.map((field) => (
+                                <ModelParamField
+                                    field={field}
+                                    key={field.key}
+                                    kind={kind}
+                                    onChangeParams={updateParams}
+                                    value={getNodeModelParamValue(node, field.key, legacyParamKeys)}
+                                    onChange={updateParam}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {adapter?.model?.config?.negative_prompt && (
+                <InspectorField label={S.fieldNegativePrompt}>
+                    <input
+                        type="text"
+                        autoComplete="off"
+                        placeholder={VS_LOCALE === 'fr' ? 'Saisissez l’invite négative ici' : 'Type the negative prompt here'}
+                        value={node.data?.negativePrompt || ''}
+                        onChange={(event) => onChangeNode(node.id, { negativePrompt: event.target.value })}
+                    />
+                </InspectorField>
+            )}
+        </>
     );
 }
 
@@ -8470,92 +8752,87 @@ function FlowPreflightPanel({ onSelectIssue, summary }) {
     const issues = summary.issues || [];
     const runErrors = summary.runErrors || [];
     const warnings = summary.warnings || [];
+    const issueRow = 'flex gap-2 items-start px-3 py-2 w-full text-sm rounded-xl transition-colors text-start hover:bg-intermediate disabled:hover:bg-transparent';
 
     return (
-        <section className="avs-preflight" data-state={summary.isReady ? 'ready' : 'blocked'}>
-            <div className="avs-preflight-head">
-                <span>
-                    <i className={`ti ${summary.isReady ? 'ti-circle-check' : 'ti-alert-triangle'}`}></i>
-                </span>
-                <div>
-                    <strong>{summary.isReady ? S.readyToRun : S.preflightNeeded}</strong>
-                    {!summary.isReady && <small>{summary.message}</small>}
+        <section className="flex flex-col gap-4" data-state={summary.isReady ? 'ready' : 'blocked'}>
+            <div className="flex gap-3 items-start">
+                <i className={`text-xl ti ${summary.isReady ? 'ti-circle-check text-success' : 'ti-alert-square-rounded text-failure'}`}></i>
+                <div className="flex flex-col gap-1 min-w-0">
+                    <h3 className="text-base font-semibold">{summary.isReady ? S.readyToRun : S.preflightNeeded}</h3>
+                    {!summary.isReady && <p className="text-sm text-content-dimmed">{summary.message}</p>}
                 </div>
             </div>
 
-            <div className="avs-preflight-metrics">
-                <span>
-                    <b>{summary.nodeCount}</b>
-                    {S.metricNodes}
-                </span>
-                <span>
-                    <b>{summary.edgeCount}</b>
-                    {S.metricLinks}
-                </span>
-                <span>
-                    <b>{summary.executableCount}</b>
-                    {S.metricGenerators}
-                </span>
-                <span data-state={summary.costState}>
-                    <b>{summary.costLabel}</b>
-                    {S.metricCredits}
-                </span>
-                <span data-state={summary.lastRunState}>
-                    <b>{summary.lastRunLabel}</b>
-                    {S.metricLastRun}
-                </span>
-                <span data-state={summary.errorState}>
-                    <b>{summary.errorLabel}</b>
-                    {S.metricErrors}
-                </span>
+            <div className="grid grid-cols-2 gap-1">
+                <StatTile label={S.metricNodes} value={summary.nodeCount} />
+                <StatTile label={S.metricLinks} value={summary.edgeCount} />
+                <StatTile label={S.metricGenerators} value={summary.executableCount} />
+                <StatTile className="avs-usage-cost" label={S.metricCredits} value={summary.costLabel} warning={summary.costState === 'warning'} />
+                <StatTile label={S.metricLastRun} value={summary.lastRunLabel} />
+                <StatTile label={S.metricErrors} value={summary.errorLabel} warning={summary.errorState === 'warning'} />
             </div>
 
             {issues.length > 0 && (
-                <div className="avs-preflight-list">
-                    <span>{S.fixBeforeRun}</span>
+                <div className="flex flex-col gap-1">
+                    <span className="label">{S.fixBeforeRun}</span>
                     {issues.slice(0, 6).map((issue) => (
                         <button
                             key={`${issue.type}-${issue.nodeId || issue.edgeId}-${issue.message}`}
                             type="button"
+                            className={issueRow}
                             disabled={!issue.nodeId}
                             onClick={() => onSelectIssue?.(issue)}
                         >
-                            <i className="ti ti-alert-circle"></i>
-                            <small>{issue.message}</small>
+                            <i className="text-base ti ti-alert-square-rounded text-alert"></i>
+                            <span>{issue.message}</span>
                         </button>
                     ))}
                 </div>
             )}
 
             {runErrors.length > 0 && (
-                <div className="avs-preflight-list" data-kind="error">
-                    <span>{S.lastRunErrors}</span>
+                <div className="flex flex-col gap-1">
+                    <span className="label">{S.lastRunErrors}</span>
                     {runErrors.slice(0, 4).map((error) => (
                         <button
                             key={`${error.type}-${error.nodeId}-${error.message}`}
                             type="button"
+                            className={issueRow}
                             disabled={!error.nodeId}
                             onClick={() => onSelectIssue?.(error)}
                         >
-                            <i className="ti ti-xbox-x"></i>
-                            <small>{error.message}</small>
+                            <i className="text-base ti ti-circle-x text-failure"></i>
+                            <span>{error.message}</span>
                         </button>
                     ))}
                 </div>
             )}
 
             {warnings.length > 0 && (
-                <div className="avs-preflight-list" data-kind="warning">
-                    <span>{S.runReadiness}</span>
-                    {warnings.map((warning) => (
-                        <div key={warning}>
-                            <i className="ti ti-info-circle"></i>
-                            <small>{warning}</small>
-                        </div>
-                    ))}
+                <div className="flex flex-col gap-2">
+                    <span className="label">{S.runReadiness}</span>
+                    <ul className="info">
+                        {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                    </ul>
                 </div>
             )}
         </section>
+    );
+}
+
+/** The V5 stats.tile (snippets/details/stats.twig). */
+function StatTile({ className = '', icon = null, label, value, warning = false }) {
+    return (
+        <div className={`flex flex-col gap-1 box bg-line-super-dimmed ${className}`.trim()}>
+            <div className="flex gap-1 items-center text-xs truncate text-content-dimmed">
+                {icon && <i className={`ti ${icon} text-content`}></i>}
+                {label}
+            </div>
+            <div className="whitespace-nowrap">
+                <span className={`text-xl font-bold${warning ? ' text-failure' : ''}`}>{value}</span>
+            </div>
+        </div>
     );
 }
 
@@ -8608,6 +8885,7 @@ function VoiceSelector({ modelAvailable = true, modelKey, voiceId, onChange }) {
 
     return (
         <select
+            className="input"
             value={voiceId || ''}
             onChange={(e) => {
                 const id = e.target.value;
@@ -8743,16 +9021,14 @@ function NodeSpecificInspector({
                     />
                 </InspectorField>
                 <InspectorField label={S.fieldStrength}>
-                    <div className="avs-range-row">
-                        <RangeControl
-                            min={0}
-                            max={100}
-                            step={5}
-                            value={Number(node.data?.strength ?? 75)}
-                            onChange={(value) => onChangeNode(node.id, { strength: Number(value) })}
-                        />
-                        <span>{Number(node.data?.strength ?? 75)}%</span>
-                    </div>
+                    <RangeControl
+                        min={0}
+                        max={100}
+                        step={5}
+                        suffix=" %"
+                        value={Number(node.data?.strength ?? 75)}
+                        onChange={(value) => onChangeNode(node.id, { strength: Number(value) })}
+                    />
                 </InspectorField>
             </>
         );
@@ -8761,14 +9037,11 @@ function NodeSpecificInspector({
     if (role === 'batchVariants') {
         return (
             <InspectorField label={S.fieldCount}>
-                <div className="avs-inspector-count-row">
-                    {[2, 3, 4].map((n) => (
-                        <button key={n} type="button"
-                            className={`avs-count-option${Number(node.data?.count) === n ? ' active' : ''}`}
-                            onClick={() => onChangeNode(node.id, { count: n })}
-                        >{n}</button>
-                    ))}
-                </div>
+                <OptionButtons
+                    options={[2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
+                    value={node.data?.count}
+                    onSelect={(count) => onChangeNode(node.id, { count })}
+                />
             </InspectorField>
         );
     }
@@ -9114,30 +9387,8 @@ function NodeSpecificInspector({
 }
 
 function NodeReviewInspector({ node, onChangeNode }) {
-    const { currentUser } = useVisualStudio();
     const reviewStatus = node.data?.reviewStatus || 'open';
     const reviewComments = normalizeReviewComments(node.data?.reviewComments);
-    const [commentDraft, setCommentDraft] = useState('');
-
-    useEffect(() => {
-        setCommentDraft('');
-    }, [node.id]);
-
-    const addComment = useCallback(() => {
-        const body = commentDraft.trim();
-
-        if (!body) {
-            return;
-        }
-
-        onChangeNode(node.id, {
-            reviewComments: [
-                ...reviewComments,
-                createReviewComment(body, currentUser),
-            ],
-        });
-        setCommentDraft('');
-    }, [commentDraft, currentUser, node.id, onChangeNode, reviewComments]);
 
     const deleteComment = useCallback((commentId) => {
         onChangeNode(node.id, {
@@ -9146,10 +9397,10 @@ function NodeReviewInspector({ node, onChangeNode }) {
     }, [node.id, onChangeNode, reviewComments]);
 
     return (
-        <section className="avs-node-review">
-            <div className="avs-node-review-head">
-                <span>{S.reviewSection}</span>
-                <small>{REVIEW_STATUS_LABELS[reviewStatus] || S.reviewLabels.open}</small>
+        <section className="flex flex-col gap-6">
+            <div className="flex gap-2 justify-between items-center">
+                <span className="label">{S.reviewSection}</span>
+                <span className="badge">{REVIEW_STATUS_LABELS[reviewStatus] || S.reviewLabels.open}</span>
             </div>
             <InspectorField label={S.reviewStatus}>
                 <AvataSelect
@@ -9170,50 +9421,39 @@ function NodeReviewInspector({ node, onChangeNode }) {
                     placeholder={S.reviewNotePlaceholder}
                 />
             </InspectorField>
-            <div className="avs-review-thread">
-                <div className="avs-review-thread-head">
-                    <span>{S.reviewThread}</span>
-                    <small>{reviewComments.length}</small>
+            <div className="flex flex-col gap-2">
+                <div className="flex gap-2 justify-between items-center">
+                    <span className="label">{S.reviewThread}</span>
+                    <span className="badge">{reviewComments.length}</span>
                 </div>
                 {reviewComments.length > 0 ? (
-                    <div className="avs-review-comments">
+                    <div className="flex flex-col gap-1">
                         {reviewComments.map((comment) => (
-                            <article key={comment.id} className="avs-review-comment">
-                                <div>
-                                    <span className="avs-review-comment-avatar" aria-hidden="true">
-                                        {comment.authorAvatar
-                                            ? <img src={comment.authorAvatar} alt="" />
-                                            : getInitials(comment.author)}
-                                    </span>
-                                    <strong>{comment.author}</strong>
-                                    <time>{formatRunTime(comment.createdAt)}</time>
+                            <article key={comment.id} className="flex flex-col gap-2 px-3 py-2 box">
+                                <div className="flex gap-2 items-center">
+                                    <x-avatar
+                                        className="avatar-xs"
+                                        src={comment.authorAvatar || undefined}
+                                        title={comment.author}
+                                    ></x-avatar>
+                                    <span className="text-sm font-semibold truncate">{comment.author}</span>
+                                    <time className="text-xs text-content-dimmed">{formatRunTime(comment.createdAt)}</time>
                                     <button
                                         type="button"
+                                        className={`${ROW_ICON_BUTTON} ms-auto`}
                                         onClick={() => deleteComment(comment.id)}
                                         title={S.reviewDeleteComment}
                                     >
-                                        <i className="ti ti-x"></i>
+                                        <i className="text-base ti ti-x"></i>
                                     </button>
                                 </div>
-                                <p>{comment.body}</p>
+                                <p className="text-sm break-words">{comment.body}</p>
                             </article>
                         ))}
                     </div>
                 ) : (
-                    <p className="avs-review-empty">{S.reviewNoComments}</p>
+                    <p className="text-sm text-content-dimmed">{S.reviewNoComments}</p>
                 )}
-                <label className="avs-review-comment-form">
-                    <textarea
-                        rows={2}
-                        value={commentDraft}
-                        onChange={(event) => setCommentDraft(event.target.value)}
-                        placeholder={S.reviewAddPlaceholder}
-                    />
-                    <button type="button" onClick={addComment} disabled={!commentDraft.trim()}>
-                        <i className="ti ti-message-plus"></i>
-                        {S.reviewAddBtn}
-                    </button>
-                </label>
             </div>
         </section>
     );
@@ -9290,49 +9530,32 @@ function ImageAssetInput({
     return (
         <>
             <InspectorField label={label}>
-                <div className="avs-image-asset-input" data-empty={normalizedUrl ? 'false' : 'true'}>
+                <div className="flex flex-wrap gap-1">
                     <input
                         ref={inputRef}
-                        className="avs-image-asset-file"
+                        className="hidden"
                         type="file"
                         accept="image/*"
                         onChange={uploadImage}
                     />
-                    {normalizedUrl ? (
-                        <div className="avs-image-asset-preview">
-                            <button type="button" onClick={previewImage} title={S.previewImage}>
-                                <img src={normalizedUrl} alt="" />
-                                <span>{title || S.imageAssetLabel}</span>
+                    {normalizedUrl && (
+                        <div className={MEDIA_TILE} title={title || S.imageAssetLabel}>
+                            <button type="button" className="w-full h-full" onClick={previewImage} aria-label={S.previewImage}>
+                                <img src={normalizedUrl} alt="" className="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105" />
                             </button>
-                            <button type="button" onClick={previewImage} title={S.previewImage}>
-                                <i className="ti ti-arrows-maximize"></i>
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="avs-image-asset-empty">
-                            <i className="ti ti-photo-up"></i>
-                            <span>{S.imageAssetEmpty}</span>
-                        </div>
-                    )}
-                    <div className="avs-image-asset-actions">
-                        <button
-                            type="button"
-                            disabled={isUploading}
-                            onClick={() => inputRef.current?.click()}
-                        >
-                            <i className={`ti ${isUploading ? 'ti-loader animate-spin' : 'ti-upload'}`}></i>
-                            <span>{normalizedUrl ? S.replaceImage : S.uploadImage}</span>
-                        </button>
-                        <button type="button" onClick={toggleLibrary}>
-                            <i className="ti ti-library-photo"></i>
-                            <span>{S.libraryEyebrow}</span>
-                        </button>
-                        {normalizedUrl && (
-                            <button type="button" onClick={clearImage} title={S.clearImage}>
+                            <button type="button" className={TILE_REMOVE} onClick={clearImage} title={S.clearImage}>
                                 <i className="ti ti-x"></i>
                             </button>
-                        )}
-                    </div>
+                        </div>
+                    )}
+                    <button type="button" className={ADD_TILE} disabled={isUploading} onClick={() => inputRef.current?.click()}>
+                        {isUploading ? <Spinner size={16} /> : <i className="ti ti-plus"></i>}
+                        <span className="text-sm font-medium uppercase">{normalizedUrl ? S.replaceImage : S.uploadImage}</span>
+                    </button>
+                    <button type="button" className={ADD_TILE} onClick={toggleLibrary}>
+                        <i className="ti ti-books"></i>
+                        <span className="text-sm font-medium uppercase">{S.libraryEyebrow}</span>
+                    </button>
                 </div>
             </InspectorField>
             {libraryOpen && (
@@ -9428,49 +9651,32 @@ function VideoAssetInput({
     return (
         <>
             <InspectorField label={S.videoAssetLabel}>
-                <div className="avs-image-asset-input avs-video-asset-input" data-empty={normalizedUrl ? 'false' : 'true'}>
+                <div className="flex flex-wrap gap-1">
                     <input
                         ref={inputRef}
-                        className="avs-image-asset-file"
+                        className="hidden"
                         type="file"
                         accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/x-msvideo,video/x-matroska"
                         onChange={uploadVideo}
                     />
-                    {normalizedUrl ? (
-                        <div className="avs-image-asset-preview avs-video-asset-preview">
-                            <button type="button" onClick={previewVideo} title={S.previewVideo}>
-                                <video src={normalizedUrl} muted playsInline preload="metadata" />
-                                <span>{title || S.videoAssetLabel}</span>
+                    {normalizedUrl && (
+                        <div className={MEDIA_TILE} title={title || S.videoAssetLabel}>
+                            <button type="button" className="w-full h-full" onClick={previewVideo} aria-label={S.previewVideo}>
+                                <video src={normalizedUrl} muted playsInline preload="metadata" className="object-cover w-full h-full rounded-lg" />
                             </button>
-                            <button type="button" onClick={previewVideo} title={S.previewVideo}>
-                                <i className="ti ti-arrows-maximize"></i>
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="avs-image-asset-empty">
-                            <i className="ti ti-video-plus"></i>
-                            <span>{S.videoAssetEmpty}</span>
-                        </div>
-                    )}
-                    <div className="avs-image-asset-actions">
-                        <button
-                            type="button"
-                            disabled={isUploading}
-                            onClick={() => inputRef.current?.click()}
-                        >
-                            <i className={`ti ${isUploading ? 'ti-loader animate-spin' : 'ti-upload'}`}></i>
-                            <span>{normalizedUrl ? S.replaceVideo : S.uploadVideo}</span>
-                        </button>
-                        <button type="button" onClick={toggleLibrary}>
-                            <i className="ti ti-video"></i>
-                            <span>{S.libraryEyebrow}</span>
-                        </button>
-                        {normalizedUrl && (
-                            <button type="button" onClick={clearVideo} title={S.clearVideo}>
+                            <button type="button" className={TILE_REMOVE} onClick={clearVideo} title={S.clearVideo}>
                                 <i className="ti ti-x"></i>
                             </button>
-                        )}
-                    </div>
+                        </div>
+                    )}
+                    <button type="button" className={ADD_TILE} disabled={isUploading} onClick={() => inputRef.current?.click()}>
+                        {isUploading ? <Spinner size={16} /> : <i className="ti ti-plus"></i>}
+                        <span className="text-sm font-medium uppercase">{normalizedUrl ? S.replaceVideo : S.uploadVideo}</span>
+                    </button>
+                    <button type="button" className={ADD_TILE} onClick={toggleLibrary}>
+                        <i className="ti ti-books"></i>
+                        <span className="text-sm font-medium uppercase">{S.libraryEyebrow}</span>
+                    </button>
                 </div>
             </InspectorField>
             {libraryOpen && (
@@ -9522,79 +9728,78 @@ function LibraryImagePicker({
     }, [images.length, query]);
 
     return (
-        <section className="avs-library-picker">
-            <div className="avs-library-picker-head">
-                <div>
-                    <span className="avs-kicker">{S.libraryEyebrow}</span>
-                    <strong>{images.length ? `${images.length} ${VS_LOCALE === 'fr' ? 'images récentes' : 'recent images'}` : (VS_LOCALE === 'fr' ? 'Images récentes' : 'Recent images')}</strong>
+        <section className="flex flex-col gap-3 box">
+            <div className="flex gap-2 justify-between items-center">
+                <div className="flex flex-col min-w-0">
+                    <span className="text-xs text-content-dimmed">{S.libraryEyebrow}</span>
+                    <span className="text-sm font-semibold">{images.length ? `${images.length} ${VS_LOCALE === 'fr' ? 'images récentes' : 'recent images'}` : (VS_LOCALE === 'fr' ? 'Images récentes' : 'Recent images')}</span>
                 </div>
-                <button type="button" onClick={onRefresh} disabled={isLoading} title={S.refreshLibrary}>
-                    <i className={`ti ${isLoading ? 'ti-loader animate-spin' : 'ti-refresh'}`}></i>
+                <button type="button" className={ROW_ICON_BUTTON} onClick={onRefresh} disabled={isLoading} title={S.refreshLibrary}>
+                    {isLoading ? <Spinner size={16} /> : <i className="ti ti-refresh"></i>}
                 </button>
             </div>
 
             {error && (
-                <div className="avs-library-picker-message" data-state="error">
+                <div className="text-sm text-failure">
                     {error}
                 </div>
             )}
 
             {!images.length && !error && (
-                <div className="avs-library-picker-message">
+                <div className="text-sm text-content-dimmed">
                     {isLoading ? S.libraryLoading : S.libraryRefreshPrompt}
                 </div>
             )}
 
             {images.length > 0 && (
                 <>
-                    <label className="avs-library-picker-filter">
-                        <i className="ti ti-search"></i>
-                        <input
-                            type="search"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder={S.librarySearch}
-                            aria-label={S.librarySearchAriaLabel}
-                        />
-                    </label>
+                    <input
+                        type="text"
+                        className="input input-sm"
+                        autoComplete="off"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder={S.librarySearch}
+                        aria-label={S.librarySearchAriaLabel}
+                    />
                     {!visibleImages.length ? (
-                        <div className="avs-library-picker-message">
+                        <div className="text-sm text-content-dimmed">
                             {S.libraryNoMatch}
                         </div>
                     ) : (
-                        <div className="avs-library-picker-grid">
+                        <div className="grid grid-cols-3 gap-2">
                             {visibleImages.map((image) => (
                                 <div
                                     key={image.id}
-                                    className="avs-library-picker-card"
-                                    data-selected={selectedImageId === image.id ? 'true' : 'false'}
+                                    className={`relative group rounded-lg${selectedImageId === image.id ? ' ring-2 ring-button' : ''}`}
                                 >
                                     <button
                                         type="button"
-                                        className="avs-library-picker-select"
+                                        className="flex flex-col gap-1 w-full text-start"
                                         onClick={() => onUseImage(image)}
                                         title={getLibraryImageTitle(image)}
                                     >
-                                        <img src={getLibraryImageUrl(image)} alt="" />
-                                        <span>{getLibraryImageTitle(image)}</span>
-                                        <small>{formatLibraryImageMeta(image)}</small>
+                                        <img src={getLibraryImageUrl(image)} alt="" className="object-cover w-full rounded-lg aspect-square bg-line-dimmed" />
+                                        <span className="text-xs truncate">{getLibraryImageTitle(image)}</span>
+                                        <span className="text-xs truncate text-content-dimmed">{formatLibraryImageMeta(image)}</span>
                                     </button>
                                     <button
                                         type="button"
-                                        className="avs-library-picker-preview"
+                                        className="hidden absolute top-2 justify-center items-center rounded-full group-hover:flex end-2 size-6 bg-button text-button-content"
                                         onClick={() => onPreviewImage(image)}
-                                        title="Preview image"
+                                        title={VS_LOCALE === 'fr' ? 'Aperçu de l’image' : 'Preview image'}
                                     >
-                                        <i className="ti ti-arrows-maximize"></i>
+                                        <i className="ti ti-maximize"></i>
                                     </button>
                                 </div>
                             ))}
                         </div>
                     )}
                     {filteredImages.length > LIBRARY_IMAGE_PAGE_SIZE && (
-                        <div className="avs-library-picker-pagination">
+                        <div className="flex gap-2 justify-center items-center text-sm text-content-dimmed">
                             <button
                                 type="button"
+                                className={ROW_ICON_BUTTON}
                                 onClick={() => setPage((current) => Math.max(0, current - 1))}
                                 disabled={pageIndex === 0}
                                 title={S.libraryPrevPage}
@@ -9604,6 +9809,7 @@ function LibraryImagePicker({
                             <span>{pageIndex + 1} / {pageCount}</span>
                             <button
                                 type="button"
+                                className={ROW_ICON_BUTTON}
                                 onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
                                 disabled={pageIndex >= pageCount - 1}
                                 title={S.libraryNextPage}
@@ -9643,56 +9849,54 @@ function LibraryVideoPicker({
     }, [query, videos.length]);
 
     return (
-        <section className="avs-library-picker avs-library-video-picker">
-            <div className="avs-library-picker-head">
-                <div>
-                    <span className="avs-kicker">{S.libraryEyebrow}</span>
-                    <strong>{videos.length ? `${videos.length} ${VS_LOCALE === 'fr' ? 'vidéos récentes' : 'recent videos'}` : (VS_LOCALE === 'fr' ? 'Vidéos récentes' : 'Recent videos')}</strong>
+        <section className="flex flex-col gap-3 box">
+            <div className="flex gap-2 justify-between items-center">
+                <div className="flex flex-col min-w-0">
+                    <span className="text-xs text-content-dimmed">{S.libraryEyebrow}</span>
+                    <span className="text-sm font-semibold">{videos.length ? `${videos.length} ${VS_LOCALE === 'fr' ? 'vidéos récentes' : 'recent videos'}` : (VS_LOCALE === 'fr' ? 'Vidéos récentes' : 'Recent videos')}</span>
                 </div>
-                <button type="button" onClick={onRefresh} disabled={isLoading} title={S.refreshLibraryVideos}>
-                    <i className={`ti ${isLoading ? 'ti-loader animate-spin' : 'ti-refresh'}`}></i>
+                <button type="button" className={ROW_ICON_BUTTON} onClick={onRefresh} disabled={isLoading} title={S.refreshLibraryVideos}>
+                    {isLoading ? <Spinner size={16} /> : <i className="ti ti-refresh"></i>}
                 </button>
             </div>
 
             {error && (
-                <div className="avs-library-picker-message" data-state="error">
+                <div className="text-sm text-failure">
                     {error}
                 </div>
             )}
 
             {!videos.length && !error && (
-                <div className="avs-library-picker-message">
+                <div className="text-sm text-content-dimmed">
                     {isLoading ? S.libraryVideoLoading : S.libraryVideoRefreshPrompt}
                 </div>
             )}
 
             {videos.length > 0 && (
                 <>
-                    <label className="avs-library-picker-filter">
-                        <i className="ti ti-search"></i>
-                        <input
-                            type="search"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder={S.libraryVideoSearch}
-                            aria-label={S.libraryVideoSearchAriaLabel}
-                        />
-                    </label>
+                    <input
+                        type="text"
+                        className="input input-sm"
+                        autoComplete="off"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder={S.libraryVideoSearch}
+                        aria-label={S.libraryVideoSearchAriaLabel}
+                    />
                     {!visibleVideos.length ? (
-                        <div className="avs-library-picker-message">
+                        <div className="text-sm text-content-dimmed">
                             {S.libraryVideoNoMatch}
                         </div>
                     ) : (
-                        <div className="avs-library-picker-grid">
+                        <div className="grid grid-cols-3 gap-2">
                             {visibleVideos.map((video) => (
                                 <div
                                     key={video.id}
-                                    className="avs-library-picker-card"
-                                    data-selected={selectedVideoId === video.id ? 'true' : 'false'}
+                                    className={`relative group rounded-lg${selectedVideoId === video.id ? ' ring-2 ring-button' : ''}`}
                                 >
                                     <button
                                         type="button"
-                                        className="avs-library-picker-select"
+                                        className="flex flex-col gap-1 w-full text-start"
                                         onClick={() => onUseVideo(video)}
                                         title={getLibraryVideoTitle(video)}
                                     >
@@ -9702,26 +9906,28 @@ function LibraryVideoPicker({
                                             playsInline
                                             poster={getLibraryVideoPoster(video)}
                                             preload="metadata"
+                                            className="object-cover w-full rounded-lg aspect-square bg-line-dimmed"
                                         />
-                                        <span>{getLibraryVideoTitle(video)}</span>
-                                        <small>{formatLibraryVideoMeta(video)}</small>
+                                        <span className="text-xs truncate">{getLibraryVideoTitle(video)}</span>
+                                        <span className="text-xs truncate text-content-dimmed">{formatLibraryVideoMeta(video)}</span>
                                     </button>
                                     <button
                                         type="button"
-                                        className="avs-library-picker-preview"
+                                        className="hidden absolute top-2 justify-center items-center rounded-full group-hover:flex end-2 size-6 bg-button text-button-content"
                                         onClick={() => onPreviewVideo(video)}
                                         title={S.previewVideo}
                                     >
-                                        <i className="ti ti-arrows-maximize"></i>
+                                        <i className="ti ti-maximize"></i>
                                     </button>
                                 </div>
                             ))}
                         </div>
                     )}
                     {filteredVideos.length > LIBRARY_VIDEO_PAGE_SIZE && (
-                        <div className="avs-library-picker-pagination">
+                        <div className="flex gap-2 justify-center items-center text-sm text-content-dimmed">
                             <button
                                 type="button"
+                                className={ROW_ICON_BUTTON}
                                 onClick={() => setPage((current) => Math.max(0, current - 1))}
                                 disabled={pageIndex === 0}
                                 title={S.libraryPrevPage}
@@ -9731,6 +9937,7 @@ function LibraryVideoPicker({
                             <span>{pageIndex + 1} / {pageCount}</span>
                             <button
                                 type="button"
+                                className={ROW_ICON_BUTTON}
                                 onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
                                 disabled={pageIndex >= pageCount - 1}
                                 title={S.libraryNextPage}
@@ -9745,12 +9952,21 @@ function LibraryVideoPicker({
     );
 }
 
+// The V5 label over its field. Only a lone native field sits inside the
+// <label>: a label around buttons would pass every click to the first one.
 function InspectorField({ children, label }) {
+    const items = React.Children.toArray(children);
+    const Wrapper = items.length === 1 && ['input', 'textarea', 'select', AvataSelect, RangeControl, VoiceSelector].includes(items[0]?.type) ? 'label' : 'div';
+
     return (
-        <label className="avs-inspector-field">
-            <span>{label}</span>
-            {children}
-        </label>
+        <Wrapper className="flex flex-col gap-2 items-stretch font-normal">
+            <span className="label">{label}</span>
+            {items.map((child) => (
+                React.isValidElement(child) && ['input', 'textarea', 'select'].includes(child.type)
+                    ? React.cloneElement(child, { className: ['input', child.props.className].filter(Boolean).join(' ') })
+                    : child
+            ))}
+        </Wrapper>
     );
 }
 
@@ -9760,34 +9976,34 @@ function ValidationSummary({ issues, onSelectIssue }) {
     }
 
     return (
-        <div className="avs-validation">
+        <div className="flex flex-col gap-1">
             {issues.slice(0, 5).map((issue) => (
-                <article key={`${issue.type}-${issue.nodeId || issue.edgeId}-${issue.message}`}>
+                <div className="flex gap-2 items-start px-3 py-2 box" key={`${issue.type}-${issue.nodeId || issue.edgeId}-${issue.message}`}>
                     <button
                         type="button"
+                        className={`${ROW_ICON_BUTTON} text-alert`}
                         disabled={!issue.nodeId}
                         onClick={() => onSelectIssue?.(issue)}
-                        title={issue.nodeId ? 'Select node' : 'Connection issue'}
+                        title={issue.nodeId ? (VS_LOCALE === 'fr' ? 'Sélectionner le nœud' : 'Select node') : (VS_LOCALE === 'fr' ? 'Problème de connexion' : 'Connection issue')}
                     >
-                        <i className="ti ti-alert-triangle"></i>
+                        <i className="text-base ti ti-alert-square-rounded"></i>
                     </button>
-                    <div>
-                        <span>{issue.message}</span>
-                        <small>
-                            {formatValidationIssueTarget(issue)}
-                        </small>
+                    <div className="flex flex-col gap-1 py-1 min-w-0 grow">
+                        <span className="text-sm">{issue.message}</span>
+                        <span className="text-xs text-content-dimmed">{formatValidationIssueTarget(issue)}</span>
                     </div>
                     <button
                         type="button"
+                        className={ROW_ICON_BUTTON}
                         onClick={() => copyValidationIssue(issue)}
-                        title="Copy issue debug info"
+                        title={VS_LOCALE === 'fr' ? 'Copier les infos de débogage' : 'Copy issue debug info'}
                     >
-                        <i className="ti ti-copy"></i>
+                        <i className="text-base ti ti-copy"></i>
                     </button>
-                </article>
+                </div>
             ))}
             {issues.length > 5 && (
-                <p>{issues.length - 5} more issue{issues.length - 5 > 1 ? 's' : ''} hidden.</p>
+                <p className="text-xs text-content-dimmed">{issues.length - 5} more issue{issues.length - 5 > 1 ? 's' : ''} hidden.</p>
             )}
         </div>
     );
@@ -9795,11 +10011,11 @@ function ValidationSummary({ issues, onSelectIssue }) {
 
 function formatValidationIssueTarget(issue) {
     if (issue.nodeId) {
-        return `${issue.nodeLabel || 'Node'} (${issue.nodeRole || 'node'})`;
+        return `${issue.nodeLabel || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node')} (${issue.nodeRole || (VS_LOCALE === 'fr' ? 'nœud' : 'node')})`;
     }
 
     if (issue.edgeId) {
-        return `${issue.sourceLabel || issue.sourceId || 'Source'} -> ${issue.targetLabel || issue.targetId || 'Target'}`;
+        return `${issue.sourceLabel || issue.sourceId || 'Source'} -> ${issue.targetLabel || issue.targetId || (VS_LOCALE === 'fr' ? 'Cible' : 'Target')}`;
     }
 
     return 'Flow';
@@ -9825,45 +10041,51 @@ async function copyValidationIssue(issue) {
             target: formatValidationIssueTarget(issue),
             type: issue.type || 'validation_issue',
         }, null, 2));
-        toast.success('Issue debug info copied.');
+        toast.success((VS_LOCALE === 'fr' ? 'Infos de débogage copiées.' : 'Issue debug info copied.'));
     } catch (error) {
-        toast.error('Unable to copy issue debug info.');
+        toast.error((VS_LOCALE === 'fr' ? 'Impossible de copier les infos de débogage.' : 'Unable to copy issue debug info.'));
     }
 }
 
+const RUN_LOG_BADGES = { success: 'badge-success', warning: 'badge-alert', error: 'badge-failure' };
+
 function RunLogPanel({ entries, onClear, onCopy }) {
-    const logCount = entries.length ? `${entries.length} logs` : '0 logs';
+    const logCount = entries.length ? (VS_LOCALE === 'fr' ? `${entries.length} entrée${entries.length > 1 ? 's' : ''}` : `${entries.length} logs`) : (VS_LOCALE === 'fr' ? '0 entrée' : '0 logs');
 
     return (
-        <section className="avs-run-log">
-            <div className="avs-run-log-head">
-                <div>
-                    <span className="avs-kicker">{S.runLog}</span>
-                    <strong>{logCount}</strong>
-                </div>
-                <div>
-                    <button type="button" onClick={onCopy} disabled={!entries.length} title={VS_LOCALE === 'fr' ? 'Copier le debug' : 'Copy debug info'}>
-                        <i className="ti ti-copy"></i>
+        <section className="flex flex-col gap-2">
+            <div className="flex gap-2 justify-between items-center">
+                <span className="label">
+                    {S.runLog}
+                    <span className="font-normal text-content-dimmed">{logCount}</span>
+                </span>
+                <div className="flex gap-1 items-center">
+                    <button type="button" className={ROW_ICON_BUTTON} onClick={onCopy} disabled={!entries.length} title={VS_LOCALE === 'fr' ? 'Copier le debug' : 'Copy debug info'}>
+                        <i className="text-base ti ti-copy"></i>
                     </button>
-                    <button type="button" onClick={onClear} disabled={!entries.length} title={S.clearLog}>
-                        <i className="ti ti-trash"></i>
+                    <button type="button" className={ROW_ICON_BUTTON} onClick={onClear} disabled={!entries.length} title={S.clearLog}>
+                        <i className="text-base ti ti-trash"></i>
                     </button>
                 </div>
             </div>
 
             {entries.length ? (
-                <div className="avs-run-log-list">
+                <ul className="flex flex-col gap-1">
                     {entries.slice(0, 8).map((entry) => (
-                        <article key={entry.id} className="avs-run-log-item" data-level={entry.level}>
-                            <span>{entry.level}</span>
-                            <strong>{entry.message}</strong>
-                            <small>{formatRunLogDetails(entry.details)}</small>
-                            <time>{formatRunTime(entry.createdAt)}</time>
-                        </article>
+                        <li key={entry.id} className="flex flex-col gap-1 px-3 py-2 text-sm box" data-level={entry.level}>
+                            <div className="flex gap-2 items-center">
+                                <span className={`badge ${RUN_LOG_BADGES[entry.level] || ''}`.trim()}>{entry.level}</span>
+                                <time className="text-xs ms-auto text-content-dimmed">{formatRunTime(entry.createdAt)}</time>
+                            </div>
+                            <span>{entry.message}</span>
+                            {formatRunLogDetails(entry.details) && (
+                                <span className="text-xs break-words text-content-dimmed">{formatRunLogDetails(entry.details)}</span>
+                            )}
+                        </li>
                     ))}
-                </div>
+                </ul>
             ) : (
-                <p>{VS_LOCALE === 'fr' ? 'Aucun log.' : 'No logs.'}</p>
+                <p className="text-sm text-content-dimmed">{VS_LOCALE === 'fr' ? 'Aucun log.' : 'No logs.'}</p>
             )}
         </section>
     );
@@ -9877,8 +10099,8 @@ function RunHistory({ onCompareRun, onPreviewRun, onPromoteRun, runs }) {
     }
 
     return (
-        <div className="avs-run-history">
-            <div className="avs-kicker">{VS_LOCALE === 'fr' ? 'Générations' : 'Runs'}</div>
+        <div className="flex flex-col gap-2">
+            <span className="label">{VS_LOCALE === 'fr' ? 'Générations' : 'Runs'}</span>
             {normalizedRuns.slice(0, 5).map((run) => {
                 const icon = run.kind === 'video'
                     ? 'ti-video'
@@ -9887,32 +10109,29 @@ function RunHistory({ onCompareRun, onPreviewRun, onPromoteRun, runs }) {
                         : 'ti-photo';
 
                 return (
-                    <div key={run.id} className="avs-run-history-item" data-active={run.active ? 'true' : 'false'}>
-                        {run.url ? (
-                            run.kind === 'video'
-                                ? <video src={run.url} muted />
-                                : run.kind === 'audio'
-                                    ? <i className={`ti ${icon}`}></i>
-                                    : <img src={run.url} alt="" />
-                        ) : (
-                            <i className={`ti ${icon}`}></i>
-                        )}
-                        <span>
-                            <i className={`ti ${icon}`}></i>
-                            {run.kind}
-                            <b>{formatRunVersion(run)}</b>
-                        </span>
-                        <strong>{run.model || 'Model'}</strong>
-                        <time>{formatRunTime(run.createdAt)}</time>
-                        <div className="avs-run-history-actions">
-                            <button type="button" onClick={() => onPreviewRun(run)} disabled={!run.url} title="Open large preview">
-                                <i className="ti ti-arrows-maximize"></i>
+                    <div key={run.id} className={`flex gap-3 items-center px-3 py-2 box${run.active ? ' box-selected' : ''}`}>
+                        <div className="flex overflow-hidden justify-center items-center rounded-lg size-12 shrink-0 bg-line-dimmed text-content-dimmed">
+                            {run.url && run.kind === 'video' && <video src={run.url} muted className="object-cover w-full h-full" />}
+                            {run.url && run.kind === 'image' && <img src={run.url} alt="" className="object-cover w-full h-full" />}
+                            {(!run.url || run.kind === 'audio') && <i className={`text-xl ti ${icon}`}></i>}
+                        </div>
+                        <div className="flex flex-col min-w-0 grow">
+                            <span className="flex gap-1 items-center text-xs text-content-dimmed">
+                                {run.kind}
+                                <span className="badge">{formatRunVersion(run)}</span>
+                            </span>
+                            <span className="text-sm truncate">{run.model || (VS_LOCALE === 'fr' ? 'Modèle' : 'Model')}</span>
+                            <time className="text-xs text-content-dimmed">{formatRunTime(run.createdAt)}</time>
+                        </div>
+                        <div className="flex items-center shrink-0">
+                            <button type="button" className={ROW_ICON_BUTTON} onClick={() => onPreviewRun(run)} disabled={!run.url} title={VS_LOCALE === 'fr' ? 'Ouvrir en grand' : 'Open large preview'}>
+                                <i className="text-base ti ti-maximize"></i>
                             </button>
-                            <button type="button" onClick={() => onCompareRun(run)} disabled={!run.url || run.kind === 'audio'} title={S.beforeAfterLabel}>
-                                <i className="ti ti-columns-2"></i>
+                            <button type="button" className={ROW_ICON_BUTTON} onClick={() => onCompareRun(run)} disabled={!run.url || run.kind === 'audio'} title={S.beforeAfterLabel}>
+                                <i className="text-base ti ti-columns-2"></i>
                             </button>
-                            <button type="button" onClick={() => onPromoteRun(run)} title={S.selectAsFinal}>
-                                <i className="ti ti-check"></i>
+                            <button type="button" className={ROW_ICON_BUTTON} onClick={() => onPromoteRun(run)} title={S.selectAsFinal}>
+                                <i className="text-base ti ti-check"></i>
                             </button>
                         </div>
                     </div>
@@ -9951,20 +10170,20 @@ function RunComparison({
         || kindRuns[1];
 
     return (
-        <section className="avs-run-compare">
-            <div className="avs-run-compare-head">
-                <div>
-                    <span className="avs-kicker">{__('Compare')}</span>
-                    <strong>{preferredKind === 'video' ? __('Video results') : __('Image results')}</strong>
-                </div>
-                <div className="avs-run-compare-kind" aria-label="Comparable runs">
+        <section className="flex flex-col gap-2">
+            <div className="flex gap-2 justify-between items-center">
+                <span className="label">
+                    {__('Compare')}
+                    <span className="font-normal text-content-dimmed">{preferredKind === 'video' ? __('Video results') : __('Image results')}</span>
+                </span>
+                <div className="tabs tabs-sm" aria-label={VS_LOCALE === 'fr' ? 'Générations comparables' : 'Comparable runs'}>
                     {kindRuns.slice(0, 5).map((run, index) => (
                         <button
                             key={run.id}
                             type="button"
-                            data-active={run.id === comparisonRun.id ? 'true' : 'false'}
+                            className={run.id === comparisonRun.id ? 'active' : ''}
                             onClick={() => onCompareRun(run)}
-                            title={`Compare ${run.kind} run ${index + 1}`}
+                            title={VS_LOCALE === 'fr' ? `Comparer la génération ${run.kind === 'video' ? 'vidéo' : run.kind} ${index + 1}` : `Compare ${run.kind} run ${index + 1}`}
                         >
                             {formatRunVersion(run).replace(/^v/, '')}
                         </button>
@@ -9972,7 +10191,7 @@ function RunComparison({
                 </div>
             </div>
 
-            <div className="avs-run-compare-grid">
+            <div className="grid grid-cols-2 gap-2">
                 <RunComparisonCard
                     label={S.selectedFinalLabel}
                     nodeTitle={nodeTitle}
@@ -10008,28 +10227,28 @@ function RunComparisonCard({
     const prompt = summarizeText(run.prompt || run.resource?.params?.prompt || '', 118);
 
     return (
-        <article className="avs-run-compare-card" data-selected={selected ? 'true' : 'false'}>
-            <div className="avs-run-compare-media">
+        <article className={`flex flex-col gap-2 p-2 box${selected ? ' box-selected' : ''}`}>
+            <div className="overflow-hidden rounded-lg aspect-square bg-line-dimmed">
                 {run.kind === 'video' ? (
-                    <video src={run.url} poster={run.resource?.cover_image?.url} muted />
+                    <video src={run.url} poster={run.resource?.cover_image?.url} muted className="object-cover w-full h-full" />
                 ) : (
-                    <img src={run.url} alt="" />
+                    <img src={run.url} alt="" className="object-cover w-full h-full" />
                 )}
             </div>
 
-            <div className="avs-run-compare-meta">
-                <span>{label} · {formatRunVersion(run)}</span>
-                <strong>{run.model || 'Modèle non capturé'}</strong>
-                <p>{prompt || `${nodeTitle} output`}</p>
-                <time>{formatRunTime(run.createdAt)}</time>
+            <div className="flex flex-col gap-1 px-1 min-w-0">
+                <span className="text-xs text-content-dimmed">{label} · {formatRunVersion(run)}</span>
+                <span className="text-sm truncate">{run.model || __('Model not recorded')}</span>
+                <p className="text-xs text-content-dimmed line-clamp-2">{prompt || (VS_LOCALE === 'fr' ? `Sortie de ${nodeTitle}` : `${nodeTitle} output`)}</p>
+                <time className="text-xs text-content-dimmed">{formatRunTime(run.createdAt)}</time>
             </div>
 
-            <div className="avs-run-compare-actions">
-                <button type="button" onClick={() => onPreviewRun(run)} title="Open large preview">
-                    <i className="ti ti-arrows-maximize"></i>
+            <div className="flex flex-col gap-1">
+                <button type="button" className="button button-xs button-dimmed" onClick={() => onPreviewRun(run)}>
+                    <i className="ti ti-maximize"></i>
                     {__('Preview')}
                 </button>
-                <button type="button" onClick={() => onPromoteRun(run)} disabled={selected} title={S.selectAsFinal}>
+                <button type="button" className="button button-xs" onClick={() => onPromoteRun(run)} disabled={selected}>
                     <i className="ti ti-check"></i>
                     {selected ? S.selectedFinal : S.selectAsFinal}
                 </button>
@@ -10038,628 +10257,136 @@ function RunComparisonCard({
     );
 }
 
-function VisualStudioModelPickerModalLegacy({ activeModel, adapters, kind, nodeRole, onSelect, onTogglePin }) {
+function VisualStudioModelPickerModal({ activeModel, adapters, kind, nodeRole, onSelect, onTogglePin }) {
+    // The V5 models modal (snippets/models-modal.twig), the one the Studios
+    // show too: search, a two-column grid of boxes, pin, upgrade, details.
+    // The adapters arrive sorted the V5 way (granted, pinned, rank).
     const [query, setQuery] = useState('');
-    const [activeWorkflow, setActiveWorkflow] = useState('');
     const workflowTabs = useMemo(() => visualWorkflowTabs(kind), [kind]);
-    const workflowOptions = useMemo(
-        () => workflowTabs.filter((tab) => visualWorkflowCount(adapters, tab.key, kind) > 0),
-        [adapters, kind, workflowTabs]
-    );
-    const activeWorkflowMeta = useMemo(
-        () => workflowOptions.find((tab) => tab.key === activeWorkflow) || workflowOptions[0] || null,
-        [activeWorkflow, workflowOptions]
-    );
-    const workflowScopedAdapters = useMemo(
-        () => visualWorkflowAdapters(adapters, activeWorkflowMeta?.key || '', kind),
-        [activeWorkflowMeta, adapters, kind]
-    );
-    const filteredAdapters = useMemo(
-        () => workflowScopedAdapters.filter((adapter) => matchesModelSearch(query, adapter, nodeRole, kind, activeWorkflowMeta?.key || '')),
-        [activeWorkflowMeta, kind, nodeRole, query, workflowScopedAdapters]
-    );
-    const groupedAdapters = useMemo(() => groupModelAdapters(filteredAdapters), [filteredAdapters]);
+    const workflow = visualWorkflowForNode({ data: { role: nodeRole || '' } }, kind);
+    const visible = useMemo(() => visibleStudioAdapters(adapters), [adapters]);
+    const nameOf = (adapter) => workflowAdapterDisplayName(adapter, workflow, workflowTabs, kind);
+    const needle = query.trim().toLowerCase();
+    const shown = visible.filter((adapter) => modelPicker.searchAdapter(query, adapter)
+        || nameOf(adapter).toLowerCase().includes(needle));
 
-    useEffect(() => {
-        setQuery('');
-        setActiveWorkflow(defaultVisualWorkflow(adapters, kind, nodeRole));
-    }, [adapters, kind, nodeRole]);
+    useEffect(() => setQuery(''), [adapters, kind, nodeRole]);
 
     return (
         <modal-element name="visual-studio-models">
             <form
-                className="flex flex-col gap-6 modal avs-model-picker-modal"
+                className="flex flex-col gap-8 modal"
                 onSubmit={(event) => {
                     event.preventDefault();
                     window.modal?.close();
                 }}
             >
                 <div className="flex justify-between items-center">
-                    <h2 className="text-xl">Modèles</h2>
-
-                    <button
-                        className="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line"
-                        onClick={() => window.modal?.close()}
-                        type="button"
-                    >
-                        <i className="text-xl ti ti-x"></i>
-                    </button>
+                    <h2 className="text-xl">{S.pickerTitle}</h2>
+                    <ModalClose />
                 </div>
 
                 <div className="flex flex-col gap-2">
                     <input
                         type="text"
                         className="mt-2 input"
-                        placeholder="Rechercher des modèles"
+                        placeholder={S.pickerSearch}
+                        aria-label={S.pickerSearch}
+                        autoComplete="off"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                     />
 
-                    <div className="scroll-area avs-model-picker-scroll-area">
-                        <div className="flex flex-col gap-4">
-                            {filteredAdapters.length === 0 && (
-                                <div className="avs-model-picker-empty">
-                                    <i className="ti ti-alert-circle"></i>
-                                    <span>Aucun modèle compatible.</span>
-                                </div>
-                            )}
-                            {groupedAdapters.map((group) => (
-                                <section className="avs-model-provider-group" key={group.key}>
-                                    <div className="avs-model-provider-heading">
-                                        <span>{group.label}</span>
-                                        <span>{group.adapters.length}</span>
-                                    </div>
+                    <div className="scroll-area">
+                        {shown.length === 0 && (
+                            <p className="py-4 text-sm text-content-dimmed">
+                                {VS_LOCALE === 'fr' ? 'Aucun modèle ne correspond.' : 'No matching models.'}
+                            </p>
+                        )}
 
-                                    <div className="flex flex-col gap-1">
-                                        {group.adapters.map((adapter) => {
-                                            const selected = adapter.model.key === activeModel;
-                                            const modelDisplayName = visualAdapterDisplayName(adapter, nodeRole, kind);
+                        <div className="grid grid-cols-2 gap-1">
+                            {shown.map((adapter) => {
+                                const { model } = adapter;
+                                const name = nameOf(adapter);
 
-                                            return (
-                                                <div
-                                                    className={`relative flex group${adapter.model.granted ? '' : ' opacity-50 hover:opacity-100'}`}
-                                                    key={`${adapter.key}-${adapter.model.key}`}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        className="box w-full flex items-center gap-3 text-start avs-model-picker-row"
-                                                        data-selected={selected ? 'true' : 'false'}
-                                                        onClick={() => {
-                                                            if (adapter.model.granted) {
-                                                                onSelect(kind, adapter.model.key);
-                                                            }
-                                                        }}
-                                                    >
-                                                        <ModelAvatar adapter={adapter} className="contain avatar-outline avs-model-picker-row-avatar" />
-
-                                                        <div className="min-w-0 flex-1">
-                                                            <div className="flex items-center gap-2 min-w-0">
-                                                                <h3 className="text-sm font-semibold truncate">
-                                                                    {modelDisplayName}
-                                                                </h3>
-
-                                                                {adapter.model.attributes?.preview && (
-                                                                    <i
-                                                                        className="ti ti-test-pipe text-content-dimmed hover:text-content shrink-0"
-                                                                        aria-label="Expérimental"
-                                                                    ></i>
-                                                                )}
-                                                                {adapter.model.attributes?.turbo && (
-                                                                    <i
-                                                                        className="ti ti-progress-bolt text-content-dimmed hover:text-content shrink-0"
-                                                                        aria-label="Optimisé pour la vitesse"
-                                                                    ></i>
-                                                                )}
-                                                                {(adapter.model.config?.product?.badges || []).map((badge) => (
-                                                                    <span className="badge shrink-0" key={badge}>{badge}</span>
-                                                                ))}
-                                                            </div>
-
-                                                            {adapter.model.description && (
-                                                                <p className="mt-0.5 text-xs text-content-dimmed line-clamp-1">
-                                                                    {adapter.model.description}
-                                                                </p>
-                                                            )}
-                                                        </div>
-
-                                                        <div className="ms-auto flex shrink-0 items-center gap-2 pe-12">
-                                                            {!adapter.model.granted && (
-                                                                <span className="inline-flex items-center gap-1 text-content-dimmed">
-                                                                    <i className="ti ti-diamond"></i>
-                                                                    <span className="text-xs">{S.upgradePlan}</span>
-                                                                </span>
-                                                            )}
-
-                                                            {selected && <i className="ti ti-check text-base text-content"></i>}
-                                                        </div>
-                                                    </button>
-
-                                                    {adapter.model.granted && (
-                                                        <button
-                                                            type="button"
-                                                            className={`ti ${adapter.pinned ? 'ti-pinned-filled' : 'ti-pin'} text-base text-content-dimmed hover:text-content absolute right-11 top-1/2 -translate-y-1/2 avs-model-pin-button`}
-                                                            aria-label={adapter.pinned ? 'Désépingler' : 'Épingler'}
-                                                            onClick={(event) => {
-                                                                event.stopPropagation();
-                                                                onTogglePin(adapter);
-                                                            }}
-                                                        ></button>
-                                                    )}
-
-                                                    {!adapter.model.granted && <a href="app/billing" className="full"></a>}
-
-                                                    <a
-                                                        href={`app/models/?model=${encodeURIComponent(adapter.model.key)}`}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="ti ti-arrow-up-right absolute right-4 top-1/2 -translate-y-1/2 text-content-dimmed hover:text-content transition-all opacity-0 group-hover:opacity-100"
-                                                        aria-label="Voir les détails du modèle"
-                                                    ></a>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </section>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                <div>
-                    <button type="submit" className="w-full button">
-                        Confirmer
-                    </button>
-                </div>
-            </form>
-        </modal-element>
-    );
-}
-
-function VisualStudioModelPickerModal({ activeModel, adapters, kind, nodeRole, onSelect, onTogglePin }) {
-    const [query, setQuery] = useState('');
-    const [activeWorkflow, setActiveWorkflow] = useState('');
-    const workflowTabs = useMemo(() => visualWorkflowTabs(kind), [kind]);
-    const workflowOptions = useMemo(
-        () => workflowTabs.filter((tab) => visualWorkflowCount(adapters, tab.key, kind) > 0),
-        [adapters, kind, workflowTabs]
-    );
-    const activeWorkflowMeta = useMemo(
-        () => workflowOptions.find((tab) => tab.key === activeWorkflow) || workflowOptions[0] || null,
-        [activeWorkflow, workflowOptions]
-    );
-    const workflowScopedAdapters = useMemo(
-        () => visualWorkflowAdapters(adapters, activeWorkflowMeta?.key || '', kind),
-        [activeWorkflowMeta, adapters, kind]
-    );
-    const filteredAdapters = useMemo(() => {
-        const needle = query.trim().toLowerCase();
-        if (!needle) {
-            return workflowScopedAdapters;
-        }
-
-        return workflowScopedAdapters.filter((adapter) => {
-            const displayName = workflowAdapterDisplayName(
-                adapter,
-                activeWorkflowMeta?.key || visualWorkflowForNode({ data: { role: nodeRole || '' } }, kind),
-                workflowTabs,
-                kind
-            );
-            const badges = adapter.model.config?.product?.badges || [];
-            const values = [
-                displayName,
-                adapter.model.name,
-                adapter.model.description,
-                adapter.model.key,
-                modelProviderLabel(adapter),
-                ...badges,
-            ].filter(Boolean).join(' ').toLowerCase();
-
-            return values.includes(needle);
-        });
-    }, [activeWorkflowMeta, kind, nodeRole, query, workflowScopedAdapters, workflowTabs]);
-    const groupedAdapters = useMemo(() => groupModelAdapters(filteredAdapters), [filteredAdapters]);
-
-    useEffect(() => {
-        setQuery('');
-        setActiveWorkflow(defaultVisualWorkflow(adapters, kind, nodeRole));
-    }, [adapters, kind, nodeRole]);
-
-    return (
-        <modal-element name="visual-studio-models">
-            <form
-                className="modal avs-model-picker-modal avs-media-model-picker-modal"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    window.modal?.close();
-                }}
-            >
-                <div className="avs-media-model-picker-layout">
-                    {workflowOptions.length > 0 && (
-                        <aside className="avs-media-model-picker-sidebar">
-                            <div className="avs-media-model-picker-kicker">{__('Usage')}</div>
-
-                            <div className="avs-media-model-picker-workflows">
-                                {workflowOptions.map((tab) => {
-                                    const selected = activeWorkflowMeta?.key === tab.key;
-
-                                    return (
+                                return (
+                                    <div className={`relative flex group${model.granted ? '' : ' opacity-50 hover:opacity-100'}`} key={`${adapter.key}-${model.key}`}>
                                         <button
                                             type="button"
-                                            className="avs-media-model-picker-workflow"
-                                            data-selected={selected ? 'true' : 'false'}
-                                            key={tab.key}
-                                            onClick={() => setActiveWorkflow(tab.key)}
+                                            className={`box w-full flex flex-col text-start gap-4${model.key === activeModel ? ' box-selected' : ''}`}
+                                            onClick={() => model.granted && onSelect(kind, model.key)}
                                         >
-                                            <span className="avs-media-model-picker-radio">
-                                                {selected && <i className="ti ti-check"></i>}
-                                            </span>
-                                            <span className="avs-media-model-picker-workflow-text">
-                                                <strong>{tab.label}</strong>
-                                                <small>{visualWorkflowCount(adapters, tab.key, kind)} modèles</small>
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <ModelAvatar adapter={adapter} className="contain avatar-outline" />
+
+                                                <div className="flex flex-col">
+                                                    <h3 className="text-sm line-clamp-1" title={name}>{name}</h3>
+                                                    <div className="text-xs text-content-dimmed line-clamp-1">{model.provider?.name || adapter.name}</div>
+                                                </div>
+                                            </div>
+
+                                            {model.description && (
+                                                <p className="text-xs text-content-dimmed line-clamp-3">{model.description}</p>
+                                            )}
+
+                                            <div className="flex items-center gap-1 mt-auto">
+                                                {model.attributes?.preview && (
+                                                    <i className="ti ti-test-pipe text-content-dimmed hover:text-content" data-tooltip={VS_LOCALE === 'fr' ? 'Expérimental' : 'Experimental'}></i>
+                                                )}
+                                                {model.attributes?.turbo && (
+                                                    <i className="ti ti-progress-bolt text-content-dimmed hover:text-content" data-tooltip={VS_LOCALE === 'fr' ? 'Optimisé pour la vitesse' : 'Optimized for speed'}></i>
+                                                )}
+                                            </div>
+
+                                            {!model.granted && (
+                                                <span className="flex items-center w-full gap-1">
+                                                    <i className="ti ti-diamond"></i>
+                                                    <span className="text-xs">{S.upgradePlan}</span>
+                                                </span>
+                                            )}
                                         </button>
-                                    );
-                                })}
-                            </div>
-                        </aside>
-                    )}
 
-                    <section className="avs-media-model-picker-main" data-full={workflowOptions.length === 0 ? 'true' : 'false'}>
-                        <div className="avs-media-model-picker-header">
-                            <div>
-                                <h2>{activeWorkflowMeta?.label || 'Modèles'}</h2>
-                                {activeWorkflowMeta?.key && (
-                                    <p>{visualWorkflowDescription(activeWorkflowMeta.key)}</p>
-                                )}
-                            </div>
+                                        {model.granted && (
+                                            <button
+                                                type="button"
+                                                className={`ti ${adapter.pinned ? 'ti-pinned-filled' : 'ti-pin opacity-0 group-hover:opacity-100'} text-base text-content-dimmed hover:text-content absolute top-7 right-4`}
+                                                title={adapter.pinned ? (VS_LOCALE === 'fr' ? 'Désépingler' : 'Unpin') : (VS_LOCALE === 'fr' ? 'Épingler' : 'Pin')}
+                                                onClick={() => onTogglePin(adapter)}
+                                            ></button>
+                                        )}
 
-                            <button
-                                className="avs-media-model-picker-close"
-                                onClick={() => window.modal?.close()}
-                                type="button"
-                            >
-                                <i className="ti ti-x"></i>
-                            </button>
-                        </div>
+                                        {!model.granted && <a href="app/billing" className="full"></a>}
 
-                        <input
-                            type="text"
-                            className="input avs-media-model-picker-search"
-                            placeholder="Rechercher des modèles"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                        />
-
-                        <div className="scroll-area avs-model-picker-scroll-area">
-                            <div className="flex flex-col gap-4">
-                                {filteredAdapters.length === 0 && (
-                                    <div className="avs-model-picker-empty">
-                                        <i className="ti ti-alert-circle"></i>
-                                        <span>Aucun modèle compatible.</span>
+                                        <a
+                                            href={`app/models/?model=${encodeURIComponent(model.key)}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="ti ti-arrow-up-right absolute bottom-4 text-content-dimmed hover:text-content right-4 transition-all invisible group-hover:visible translate-y-2 -translate-x-2 group-hover:translate-y-0 group-hover:translate-x-0 group-hover:delay-1000"
+                                            title={VS_LOCALE === 'fr' ? 'Voir les détails du modèle' : 'View model details'}
+                                        ></a>
                                     </div>
-                                )}
-
-                                {groupedAdapters.map((group) => (
-                                    <section className="avs-model-provider-group" key={group.key}>
-                                        <div className="avs-model-provider-heading">
-                                            <span>{group.label}</span>
-                                            <span>{group.adapters.length}</span>
-                                        </div>
-
-                                        <div className="flex flex-col gap-1">
-                                            {group.adapters.map((adapter) => {
-                                                const selected = adapter.model.key === activeModel;
-                                                const modelDisplayName = workflowAdapterDisplayName(
-                                                    adapter,
-                                                    activeWorkflowMeta?.key || visualWorkflowForNode({ data: { role: nodeRole || '' } }, kind),
-                                                    workflowTabs,
-                                                    kind
-                                                );
-
-                                                return (
-                                                    <div
-                                                        className={`relative flex group${adapter.model.granted ? '' : ' opacity-50 hover:opacity-100'}`}
-                                                        key={`${adapter.key}-${adapter.model.key}`}
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            className="box w-full flex items-start gap-3 text-start avs-model-picker-row"
-                                                            data-selected={selected ? 'true' : 'false'}
-                                                            onClick={() => {
-                                                                if (adapter.model.granted) {
-                                                                    onSelect(kind, adapter.model.key);
-                                                                }
-                                                            }}
-                                                        >
-                                                            <ModelAvatar adapter={adapter} className="contain avatar-outline avs-model-picker-row-avatar" />
-
-                                                            <div className="min-w-0 flex-1">
-                                                                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                                                    <h3 className="text-sm font-semibold">
-                                                                        {modelDisplayName}
-                                                                    </h3>
-
-                                                                    {adapter.model.attributes?.preview && (
-                                                                        <span className="badge shrink-0">Expérimental</span>
-                                                                    )}
-                                                                    {adapter.model.attributes?.turbo && (
-                                                                        <span className="badge shrink-0">Rapide</span>
-                                                                    )}
-                                                                    {(adapter.model.config?.product?.badges || []).map((badge) => (
-                                                                        <span className="badge shrink-0" key={badge}>{badge}</span>
-                                                                    ))}
-                                                                </div>
-
-                                                                {adapter.model.description && (
-                                                                    <p className="mt-1 text-xs leading-5 text-content-dimmed">
-                                                                        {adapter.model.description}
-                                                                    </p>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="ms-auto flex shrink-0 items-center gap-2 pe-12 pt-1">
-                                                                {!adapter.model.granted && (
-                                                                    <span className="inline-flex items-center gap-1 text-content-dimmed">
-                                                                        <i className="ti ti-diamond"></i>
-                                                                        <span className="text-xs">{S.upgradePlan}</span>
-                                                                    </span>
-                                                                )}
-
-                                                                {selected && <i className="ti ti-check text-base text-content"></i>}
-                                                            </div>
-                                                        </button>
-
-                                                        {adapter.model.granted && (
-                                                            <button
-                                                                type="button"
-                                                                className={`ti ${adapter.pinned ? 'ti-pinned-filled' : 'ti-pin'} text-base text-content-dimmed hover:text-content absolute right-11 top-4 avs-model-pin-button`}
-                                                                aria-label={adapter.pinned ? 'Désépingler' : 'Épingler'}
-                                                                onClick={(event) => {
-                                                                    event.stopPropagation();
-                                                                    onTogglePin(adapter);
-                                                                }}
-                                                            ></button>
-                                                        )}
-
-                                                        {!adapter.model.granted && <a href="app/billing" className="full"></a>}
-
-                                                        <a
-                                                            href={`app/models/?model=${encodeURIComponent(adapter.model.key)}`}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="ti ti-arrow-up-right absolute right-4 top-4 text-content-dimmed hover:text-content transition-all opacity-0 group-hover:opacity-100"
-                                                            aria-label="Voir les détails du modèle"
-                                                        ></a>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
-                                ))}
-                            </div>
+                                );
+                            })}
                         </div>
-                    </section>
+                    </div>
                 </div>
             </form>
         </modal-element>
     );
 }
 
-function VisualStudioModelOptionsModal({
-    activeRun,
-    adapter,
-    activeWorkflow,
-    kind,
-    legacyParamKeys,
-    node,
-    onChangeNode,
-    onOpenModelPicker,
-}) {
-    const params = node?.data?.params || {};
-    const activeConfig = workflowActiveModelConfig(adapter, activeWorkflow, kind);
-    const fields = [
-        ...(activeConfig?.params || []),
-        ...(activeConfig?.json_params || []),
-    ];
-    const paramGroups = useMemo(
-        () => groupModelParams(fields.filter((field) => shouldShowVisualModelParam(field, params))),
-        [adapter?.model?.key, activeWorkflow, params.generate_audio]
-    );
-    const [showAdvanced, setShowAdvanced] = useState(false);
-    const currentCost = createAdapterCostEstimate(adapter, kind);
-    const hasChanges = hasModelOptionChanges(node, adapter, legacyParamKeys);
-
-    const updateParam = useCallback((key, value) => {
-        if (!node) {
-            return;
-        }
-
-        const nextParams = { ...params };
-        const hasParamOverride = Object.prototype.hasOwnProperty.call(params, key);
-        const legacyKey = legacyParamKeys[key];
-        const hasLegacyValue = legacyKey && Object.prototype.hasOwnProperty.call(node?.data || {}, legacyKey);
-        const currentValue = getNodeModelParamValue(node, key, legacyParamKeys);
-
-        if (modelParamEquals(currentValue, value)) {
-            if (hasParamOverride && !hasLegacyValue) {
-                delete nextParams[key];
-            } else {
-                nextParams[key] = null;
-            }
-        } else {
-            nextParams[key] = value;
-        }
-
-        if (key === 'generate_audio' && !isTruthyModelParam(value)) {
-            delete nextParams.voice_mode;
-            delete nextParams.voice_source_id;
-        }
-
-        if (key === 'voice_mode' && (!value || value === 'auto')) {
-            delete nextParams.voice_source_id;
-        }
-
-        onChangeNode(node.id, { params: nextParams });
-    }, [legacyParamKeys, node, onChangeNode, params]);
-
-    const updateParams = useCallback((patch) => {
-        if (!node) {
-            return;
-        }
-
-        const nextParams = { ...params };
-        Object.entries(patch).forEach(([key, value]) => {
-            if (value === undefined || value === null || value === '') {
-                delete nextParams[key];
-            } else {
-                nextParams[key] = value;
-            }
-        });
-
-        if (Object.prototype.hasOwnProperty.call(patch, 'voice_mode') && (!patch.voice_mode || patch.voice_mode === 'auto')) {
-            delete nextParams.voice_source_id;
-        }
-
-        onChangeNode(node.id, { params: nextParams });
-    }, [node, onChangeNode, params]);
-
-    const resetOptions = useCallback(() => {
-        if (!node) {
-            return;
-        }
-
-        onChangeNode(node.id, createModelOptionResetPatch(node, adapter, legacyParamKeys));
-    }, [adapter, legacyParamKeys, node, onChangeNode]);
-    const inputHints = createModelInputHints(adapter, node, kind, activeConfig);
-    const modelDisplayName = workflowAdapterDisplayName(adapter, activeWorkflow, visualWorkflowTabs(kind), kind);
-
+/** The V5 modal-close.twig. */
+function ModalClose({ disabled = false, onClick = () => window.modal?.close() }) {
     return (
-        <modal-element name="visual-studio-model-options">
-            {node && (
-                <form
-                    className="flex flex-col gap-6 modal avs-model-options-modal"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        window.modal?.close();
-                    }}
-                >
-                    <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <h2 className="text-xl">Options</h2>
-
-                            {hasChanges && (
-                                <button type="button" className="button button-xs button-dimmed" onClick={resetOptions}>
-                                    Réinitialiser
-                                </button>
-                            )}
-                        </div>
-
-                        <button
-                            className="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line"
-                            onClick={() => window.modal?.close()}
-                            type="button"
-                        >
-                            <i className="text-xl ti ti-x"></i>
-                        </button>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="box w-full flex items-center gap-2 text-start avs-native-model-box"
-                        onClick={() => onOpenModelPicker(kind, true)}
-                        disabled={Boolean(activeRun)}
-                    >
-                        <ModelAvatar adapter={adapter} className="contain avatar-outline" />
-
-                        <div>
-                            <div className="font-bold">{modelDisplayName}</div>
-                            {adapter?.model?.description && (
-                                <div className="text-xs text-content-dimmed line-clamp-1">
-                                    {adapter.model.description}
-                                </div>
-                            )}
-                        </div>
-
-                        <i className="ti ti-caret-up-down-filled text-base ms-auto"></i>
-                    </button>
-
-                    <ModelInputHintPanel items={inputHints} />
-
-                    {paramGroups.filter((group) => !group.advanced).map((group) => (
-                        <div className="flex flex-col gap-4" key={group.key}>
-                            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-content-dimmed">
-                                <i className={`ti ${group.icon}`}></i>
-                                <span>{group.label}</span>
-                            </div>
-
-                            {group.fields.map((field) => (
-                                <ModelParamField
-                                    field={field}
-                                    key={field.key}
-                                    kind={kind}
-                                    onChangeParams={updateParams}
-                                    value={getNodeModelParamValue(node, field.key, legacyParamKeys)}
-                                    onChange={updateParam}
-                                />
-                            ))}
-                        </div>
-                    ))}
-
-                    {paramGroups.some((group) => group.advanced) && (
-                        <div className="flex flex-col gap-4">
-                            <button
-                                type="button"
-                                className="flex items-center gap-2 text-sm text-content-dimmed hover:text-content"
-                                onClick={() => setShowAdvanced((value) => !value)}
-                            >
-                                <i className={`ti ${showAdvanced ? 'ti-chevron-down' : 'ti-chevron-right'}`}></i>
-                                <span>Paramètres avancés</span>
-                            </button>
-
-                            {showAdvanced && (
-                                <div className="flex flex-col gap-6">
-                                    {paramGroups.find((group) => group.advanced).fields.map((field) => (
-                                        <ModelParamField
-                                            field={field}
-                                            key={field.key}
-                                            kind={kind}
-                                            onChangeParams={updateParams}
-                                            value={getNodeModelParamValue(node, field.key, legacyParamKeys)}
-                                            onChange={updateParam}
-                                        />
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {adapter?.model?.config?.negative_prompt && (
-                        <div className="avs-native-model-field">
-                            <label>Invite négative</label>
-                            <input
-                                type="text"
-                                className="input"
-                                autoComplete="off"
-                                placeholder="Saisissez l’invite négative ici"
-                                value={node.data?.negativePrompt || ''}
-                                onChange={(event) => onChangeNode(node.id, { negativePrompt: event.target.value })}
-                            />
-                        </div>
-                    )}
-
-                    <div className="avs-native-model-credit box w-full flex items-center justify-between gap-4">
-                        <span>{__('Credits')}</span>
-                        <strong>{currentCost.cost > 0 ? formatCredits(currentCost.cost) : S.costUnavailable}</strong>
-                    </div>
-
-                    <div>
-                        <button type="submit" className="w-full button">
-                            Confirmer
-                        </button>
-                    </div>
-                </form>
-            )}
-        </modal-element>
+        <button
+            type="button"
+            className={MODAL_CLOSE}
+            aria-label={VS_LOCALE === 'fr' ? 'Fermer' : 'Close'}
+            disabled={disabled}
+            onClick={onClick}
+        >
+            <i className="text-xl ti ti-x"></i>
+        </button>
     );
 }
 
@@ -10681,6 +10408,9 @@ function isTruthyModelParam(value) {
 }
 
 function ModelParamField({ field, kind, onChange, onChangeParams, value }) {
+    // The studios' snippets/model-param-field.twig, in React: a field with
+    // choices is the V5 row of option buttons (click the active one again
+    // for Auto — updateParam toggles it off), the rest are V5 inputs.
     const meta = describeModelParam(field);
     const type = field.type || 'string';
 
@@ -10688,72 +10418,51 @@ function ModelParamField({ field, kind, onChange, onChangeParams, value }) {
         return null;
     }
 
+    const options = meta.control === 'voice' ? [] : paramOptions(field);
+    const isOn = value === true || value === 'true' || value === 1 || value === '1';
+    const showRange = meta.control === 'slider' && options.length === 0 && field.min !== undefined && field.max !== undefined;
+
     return (
-        <div className="avs-native-model-field">
-            <label className="flex items-center gap-2">
-                <i className={`text-xl ti ${meta.icon}`}></i>
-                <span>{meta.label}</span>
-            </label>
+        <div className="flex flex-col gap-2">
+            {(meta.control !== 'toggle' || options.length > 0) && (
+                <label>
+                    <i className={`text-xl ti ${meta.icon}`}></i>
+                    <span>{meta.label}</span>
+                </label>
+            )}
 
-            {meta.help && <p className="text-xs text-content-dimmed">{meta.help}</p>}
-
-            {meta.control === 'voice' ? (
+            {options.length > 0 ? (
+                <OptionButtons options={options} value={value} onSelect={(next) => onChange(field.key, next)} />
+            ) : meta.control === 'voice' ? (
                 <ModelParamVoiceControl field={field} value={value} onChangeParams={onChangeParams} />
-            ) : meta.control === 'segmented' ? (
-                <ModelParamSegmented field={field} value={value} onChange={onChange} />
-            ) : meta.control === 'ratio' || meta.control === 'size' ? (
-                <ModelParamVisualEnum field={field} meta={meta} value={value} onChange={onChange} />
-            ) : meta.control === 'select' ? (
-                <select
-                    className="input"
-                    value={field.options?.some((option) => modelParamEquals(value, option.value)) ? String(value) : ''}
-                    onChange={(event) => onChange(field.key, event.target.value === '' ? null : event.target.value)}
-                >
-                    <option value="">{__('Default')}</option>
-                    {(field.options || []).map((option) => (
-                        <option key={String(option.value)} value={option.value}>{option.label}</option>
-                    ))}
-                </select>
             ) : meta.control === 'toggle' ? (
-                <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm text-content-dimmed">{field.description || meta.label}</span>
-                    <button
-                        type="button"
-                        role="switch"
-                        aria-checked={Boolean(value)}
-                        className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${value ? 'bg-button' : 'bg-line'}`}
-                        onClick={() => onChange(field.key, !value)}
-                    >
-                        <span className={`absolute top-0.5 size-5 rounded-full bg-main transition-all ${value ? 'start-[22px]' : 'start-0.5'}`}></span>
-                    </button>
-                </div>
-            ) : meta.control === 'slider' ? (
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-3">
-                        <RangeControl
-                            min={field.min}
-                            max={field.max}
-                            step={field.step || (type === 'integer' ? 1 : 'any')}
-                            value={value === undefined || value === null || value === '' ? Number(field.placeholder ?? field.min ?? 0) : Number(value)}
-                            onChange={(nextValue) => onChange(field.key, type === 'integer' ? parseInt(nextValue, 10) : parseFloat(nextValue))}
-                        />
-                        <span className="text-sm tabular-nums min-w-10 text-end">
-                            {value !== undefined && value !== null && value !== '' ? String(value) : (field.placeholder ?? '—')}
-                        </span>
-                    </div>
-                    <div className="flex justify-between text-xs text-content-dimmed">
-                        <span>{meta.minLabel || field.min}</span>
-                        <span>{meta.maxLabel || field.max}</span>
-                    </div>
-                </div>
-            ) : meta.control === 'stepper' ? (
-                <ModelParamStepper field={field} value={value} onChange={onChange} />
+                <label className="flex gap-4 justify-between items-center cursor-pointer">
+                    <span className="flex gap-2 items-center font-semibold">
+                        <i className={`text-xl ti ${meta.icon}`}></i>
+                        <span>{meta.label}</span>
+                    </span>
+
+                    <input type="checkbox" className="hidden peer" checked={isOn} onChange={() => onChange(field.key, !isOn)} />
+                    <span className="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+                </label>
+            ) : ['slider', 'number', 'stepper'].includes(meta.control) ? (
+                <input
+                    type="number"
+                    className="input"
+                    autoComplete="off"
+                    min={field.min ?? undefined}
+                    max={field.max ?? undefined}
+                    step={field.step || (type === 'integer' ? 1 : 'any')}
+                    placeholder={field.placeholder ?? ''}
+                    value={value ?? ''}
+                    onChange={(event) => onChange(field.key, event.target.value === '' ? null : Number(event.target.value))}
+                />
             ) : meta.control === 'seed' ? (
                 <ModelParamSeed field={field} value={value} onChange={onChange} />
             ) : meta.control === 'color' ? (
-                <ModelParamColor field={field} value={value} onChange={onChange} />
+                <ModelParamColor field={field} meta={meta} value={value} onChange={onChange} />
             ) : meta.control === 'color-list' ? (
-                <ModelParamColorList field={field} value={value} onChange={onChange} />
+                <ModelParamColorList field={field} meta={meta} value={value} onChange={onChange} />
             ) : meta.control === 'custom-size' ? (
                 <ModelParamCustomSize field={field} value={value} onChange={onChange} />
             ) : meta.control === 'loras' ? (
@@ -10764,21 +10473,10 @@ function ModelParamField({ field, kind, onChange, onChangeParams, value }) {
                 <ModelParamTimeline field={field} value={value} onChange={onChange} />
             ) : meta.control === 'elements' ? (
                 <ModelParamElements field={field} value={value} onChange={onChange} />
-            ) : meta.control === 'number' ? (
-                <input
-                    type="number"
-                    className="input"
-                    autoComplete="off"
-                    min={field.min ?? undefined}
-                    max={field.max ?? undefined}
-                    step={field.step || (type === 'integer' ? 1 : 'any')}
-                    placeholder={field.placeholder || meta.label}
-                    value={value ?? ''}
-                    onChange={(event) => onChange(field.key, event.target.value === '' ? '' : Number(event.target.value))}
-                />
             ) : meta.control === 'json' ? (
                 <textarea
-                    className="input min-h-28 font-mono text-sm"
+                    className="font-mono text-sm input"
+                    rows={4}
                     autoComplete="off"
                     placeholder={field.placeholder || '[]'}
                     value={typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : (value ?? '')}
@@ -10793,6 +10491,15 @@ function ModelParamField({ field, kind, onChange, onChangeParams, value }) {
                     value={value ?? ''}
                     onChange={(event) => onChange(field.key, event.target.value)}
                 />
+            )}
+
+            {(meta.help || showRange) && (
+                <ul className="info">
+                    {showRange && (
+                        <li>{`${meta.minLabel ? `${meta.minLabel} ` : ''}${field.min} – ${field.max}${meta.maxLabel ? ` ${meta.maxLabel}` : ''}`}</li>
+                    )}
+                    {meta.help && <li>{meta.help}</li>}
+                </ul>
             )}
         </div>
     );
@@ -10812,6 +10519,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
     const [recordingLevel, setRecordingLevel] = useState(0);
     const [recordedFile, setRecordedFile] = useState(null);
     const [recordedUrl, setRecordedUrl] = useState('');
+    const [consent, setConsent] = useState(false);
     const recorderRef = useRef(null);
     const chunksRef = useRef([]);
     const recordingMimeTypeRef = useRef('');
@@ -10822,14 +10530,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
     const animationFrameRef = useRef(null);
     const pausedRef = useRef(false);
     const mode = value || 'auto';
-    const options = field.options?.length
-        ? field.options
-        : (VOICE_MODE_OPTIONS?.length ? VOICE_MODE_OPTIONS : [
-            { value: 'auto', label: 'Auto' },
-            { value: 'avatawork', label: 'Utiliser une voix Avatawork' },
-            { value: 'record', label: 'Enregistrer une voix' },
-            { value: 'upload', label: 'Importer un échantillon vocal' },
-        ]);
+    const options = field.options?.length ? field.options : VOICE_MODE_OPTIONS;
 
     const cleanupRecording = useCallback(() => {
         setRecording(false);
@@ -10891,7 +10592,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
             .then((response) => setVoices(response.data?.data || []))
             .catch(() => {
                 setVoices([]);
-                setError('Unable to load voices.');
+                setError((VS_LOCALE === 'fr' ? 'Impossible de charger les voix.' : 'Unable to load voices.'));
             })
             .finally(() => setLoadingVoices(false));
     }, [loadingVoices, voices]);
@@ -10910,6 +10611,13 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
     }, [loadVoices, onChangeParams]);
 
     const prepare = useCallback(async (nextMode, payload) => {
+        // g01: cloning a person's voice needs their consent, checked again by the server.
+        const cloning = nextMode === 'record' || nextMode === 'upload';
+        if (cloning && !consent) {
+            toast.error(__('Confirm that this voice is yours, or that you have the person’s written consent, before cloning it.'));
+            return;
+        }
+        payload = { ...payload, consent: cloning };
         setPreparing(true);
         setStatus('preparing');
         setError('');
@@ -10924,13 +10632,13 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
         } catch (prepareError) {
             onChangeParams?.({ voice_source_id: null });
             setStatus('error');
-            const message = prepareError.message || 'Impossible de préparer la voix.';
+            const message = prepareError.message || __('Couldn’t prepare the voice.');
             setError(message);
             toast.error(message);
         } finally {
             setPreparing(false);
         }
-    }, [onChangeParams]);
+    }, [onChangeParams, consent]);
 
     const chooseAvataworkVoice = useCallback((voiceId) => {
         setAvataworkVoiceId(voiceId);
@@ -10951,7 +10659,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
         }
 
         if (!isAudioSampleFile(file)) {
-            toast.error('Please choose an audio file.');
+            toast.error((VS_LOCALE === 'fr' ? 'Choisissez un fichier audio.' : 'Please choose an audio file.'));
             return;
         }
 
@@ -10991,7 +10699,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
 
     const startRecording = useCallback(() => {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-            toast.error('Audio recording is not supported in this browser.');
+            toast.error((VS_LOCALE === 'fr' ? 'L’enregistrement audio n’est pas pris en charge par ce navigateur.' : 'Audio recording is not supported in this browser.'));
             return;
         }
 
@@ -11000,7 +10708,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
                 const mimeType = supportedAudioRecordingMimeType();
                 if (!mimeType) {
                     stream.getTracks().forEach((track) => track.stop());
-                    toast.error('Audio recording is not supported in this browser.');
+                    toast.error((VS_LOCALE === 'fr' ? 'L’enregistrement audio n’est pas pris en charge par ce navigateur.' : 'Audio recording is not supported in this browser.'));
                     return;
                 }
 
@@ -11012,7 +10720,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
                     });
                 } catch {
                     stream.getTracks().forEach((track) => track.stop());
-                    toast.error('Could not start audio recording.');
+                    toast.error((VS_LOCALE === 'fr' ? 'Impossible de démarrer l’enregistrement audio.' : 'Could not start audio recording.'));
                     return;
                 }
 
@@ -11036,7 +10744,7 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
                         const next = current + 1;
                         setRecordingTime(formatRecordingTime(next));
                         if (next >= 30 && recorderRef.current?.state !== 'inactive') {
-                            toast.show('Recording stopped at the 30 second voice sample limit.', 'ti ti-microphone');
+                            toast.show((VS_LOCALE === 'fr' ? 'Enregistrement arrêté : l’échantillon vocal est limité à 30 secondes.' : 'Recording stopped at the 30 second voice sample limit.'), 'ti ti-microphone');
                             recorderRef.current.stop();
                             cleanupRecording();
                         }
@@ -11068,13 +10776,13 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
                         setStatus('pending');
                     } catch {
                         setStatus('error');
-                        setError('Unable to process the recording.');
+                        setError((VS_LOCALE === 'fr' ? 'Impossible de traiter l’enregistrement.' : 'Unable to process the recording.'));
                     }
                 };
 
                 recorder.start();
             })
-            .catch(() => toast.error('Could not access the microphone.'));
+            .catch(() => toast.error((VS_LOCALE === 'fr' ? 'Impossible d’accéder au micro.' : 'Could not access the microphone.')));
     }, [cleanupRecording, discardRecording, setupLevelMeter]);
 
     const stopRecording = useCallback(() => {
@@ -11102,322 +10810,200 @@ function ModelParamVoiceControl({ field, value, onChangeParams }) {
     }, []);
 
     const statusLabel = status === 'preparing'
-        ? 'Préparation de la voix'
+        ? __('Preparing voice')
         : status === 'ready'
-            ? 'Voix prête'
+            ? __('Voice ready')
             : status === 'error'
-                ? 'Impossible de préparer la voix'
+                ? __('Couldn’t prepare the voice')
                 : '';
     const statusIcon = status === 'preparing'
-        ? 'ti-loader animate-spin'
+        ? '' // drawn as <Spinner>
         : status === 'ready'
             ? 'ti-circle-check'
             : status === 'error'
-                ? 'ti-alert-circle'
+                ? 'ti-alert-square-rounded'
                 : 'ti-microphone';
 
+    // Where the audio's voice comes from: the V5 selectable boxes, as in
+    // the studios' model-param-field.twig.
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-2" role="radiogroup" aria-label="Voice source">
-                {options.map((option) => {
-                    const selected = mode === option.value;
+        <div className="flex flex-col gap-1" role="radiogroup" aria-label={VS_LOCALE === 'fr' ? 'Source de la voix' : 'Voice source'}>
+            {options.map((option) => {
+                const selected = mode === option.value;
 
-                    return (
-                        <div
-                            key={option.value}
-                            className={`rounded-xl border transition-colors overflow-hidden${selected ? ' border-button bg-intermediate' : ' border-line bg-transparent hover:border-line-dimmed hover:bg-intermediate'}`}
-                        >
-                            <button
-                                type="button"
-                                className="w-full flex items-start gap-3 p-3 text-start"
-                                role="radio"
-                                aria-checked={selected}
-                                onClick={() => setMode(option.value)}
-                            >
-                                <span className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0${selected ? ' bg-button text-button-content' : ' bg-line-dimmed text-content-dimmed'}`}>
-                                    <i className={`ti text-xl ${option.icon || getVoiceModeIcon(option.value)}`}></i>
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-sm font-semibold">{getVoiceModeLabel(option)}</span>
-                                    <span className="block text-xs text-content-dimmed mt-0.5">{getVoiceModeDescription(option)}</span>
-                                </span>
-                                <span className={`mt-1 flex items-center justify-center w-5 h-5 rounded-full border shrink-0${selected ? ' border-button bg-button text-button-content' : ' border-line text-transparent'}`}>
-                                    <i className="ti ti-check text-xs"></i>
-                                </span>
-                            </button>
+                return (
+                    <div className={`flex flex-col gap-3 box${selected ? ' box-selected' : ''}`} key={option.value}>
+                        <button type="button" className="flex gap-3 items-start text-start" role="radio" aria-checked={selected} onClick={() => setMode(option.value)}>
+                            <i className={`text-xl ti ${option.icon || getVoiceModeIcon(option.value)}`}></i>
+                            <span className="min-w-0 grow">
+                                <span className="block text-sm font-semibold">{getVoiceModeLabel(option)}</span>
+                                <span className="block text-xs text-content-dimmed">{getVoiceModeDescription(option)}</span>
+                            </span>
+                            {selected && <i className="ti ti-check text-success"></i>}
+                        </button>
 
-                            {selected && mode === 'avatawork' && (
-                                <div className="px-3 pb-3 ps-16">
-                                    <select
-                                        className="input"
-                                        disabled={loadingVoices || preparing}
-                                        value={avataworkVoiceId}
-                                        onFocus={loadVoices}
-                                        onChange={(event) => chooseAvataworkVoice(event.target.value)}
-                                    >
-                                        <option value="">{loadingVoices ? 'Chargement des voix...' : 'Choisir une voix Avatawork'}</option>
-                                        {(voices || []).map((voice) => (
-                                            <option key={voice.id} value={voice.id}>{voice.name || 'Avatawork voice'}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
+                        {selected && mode === 'avatawork' && (
+                            <select className="input" disabled={loadingVoices || preparing} value={avataworkVoiceId} onFocus={loadVoices} onChange={(event) => chooseAvataworkVoice(event.target.value)}>
+                                <option value="">{loadingVoices ? __('Loading voices...') : __('Choose an Avatawork voice')}</option>
+                                {(voices || []).map((voice) => (
+                                    <option key={voice.id} value={voice.id}>{voice.name || (VS_LOCALE === 'fr' ? `Voix ${VS_PRODUCT}` : `${VS_PRODUCT} voice`)}</option>
+                                ))}
+                            </select>
+                        )}
 
-                            {selected && mode === 'record' && (
-                                <div className="px-3 pb-3 ps-16">
-                                    <div className="rounded-[1.375rem] border border-line bg-main p-2">
-                                        {!recording && !recordedFile && (
+                        {selected && mode === 'record' && (
+                            <div className="flex flex-col gap-2">
+                                {!recording && !recordedFile && (
+                                    <button type="button" className="button button-sm button-dimmed" onClick={startRecording} disabled={preparing}>
+                                        <i className="ti ti-microphone"></i>
+                                        {__('Start recording')}
+                                    </button>
+                                )}
+
+                                {recording && (
+                                    <div className="flex gap-2 items-center">
+                                        <i className="animate-pulse ti ti-point-filled text-failure"></i>
+                                        <span className="text-sm tabular-nums">{recordingTime}</span>
+                                        <div className="overflow-hidden h-1.5 rounded-full grow bg-line">
+                                            <div className="h-full transition-all bg-content" style={{ width: `${Math.round(recordingLevel * 100)}%` }}></div>
+                                        </div>
+                                        <button type="button" className={ROW_ICON_BUTTON} onClick={recordingPaused ? resumeRecording : pauseRecording} title={VS_LOCALE === 'fr' ? 'Pause / reprise' : 'Pause / resume'}>
+                                            <i className={`text-xl ti ${recordingPaused ? 'ti-player-play-filled' : 'ti-player-pause-filled'}`}></i>
+                                        </button>
+                                        <button type="button" className="p-0 rounded-xl size-8 button" onClick={stopRecording} title={VS_LOCALE === 'fr' ? 'Arrêter l’enregistrement' : 'Stop recording'}>
+                                            <i className="ti ti-player-stop-filled"></i>
+                                        </button>
+                                    </div>
+                                )}
+
+                                {recordedFile && !recording && (
+                                    <div className="flex flex-col gap-2">
+                                        <x-wave src={recordedUrl} className="flex gap-2 items-center group">
+                                            <button type="button" play-pause="" className="text-content-dimmed">
+                                                <i className="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
+                                                <i className="hidden text-2xl ti ti-player-pause-filled group-[[state=playing]]:block"></i>
+                                                <i className="hidden text-2xl animate-spin ti ti-loader-2 group-[[state=loading]]:block group-[[state=loaded]]:block"></i>
+                                            </button>
+                                            <span process="" className="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+                                            <div className="h-10 grow" wave=""></div>
+                                            <span duration="" className="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
+                                        </x-wave>
+
+                                        <div className="flex flex-wrap gap-2 items-center">
+                                            <button type="button" className="button button-sm button-dimmed" onClick={startRecording} disabled={preparing}>
+                                                <i className="ti ti-refresh"></i>
+                                                {__('Redo')}
+                                            </button>
                                             <button
                                                 type="button"
-                                                className="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden py-2"
-                                                onClick={startRecording}
-                                                disabled={preparing}
+                                                className="button button-sm"
+                                                onClick={() => prepare('record', { file: recordedFile, label: (VS_LOCALE === 'fr' ? 'Voix enregistrée' : 'Recorded voice') })}
+                                                disabled={preparing || recordingSeconds < 5}
                                             >
-                                                <span className="flex items-center justify-center w-10 h-10 rounded-[0.875rem] bg-intermediate text-content-dimmed">
-                                                    <i className="text-2xl ti ti-microphone"></i>
-                                                </span>
-                                                <span>
-                                                    <span className="block font-semibold">{__('Start recording')}</span>
-                                                    <span className="block text-xs text-content-dimmed">{__('Capture a short voice sample from your microphone.')}</span>
-                                                </span>
+                                                <i className="ti ti-check"></i>
+                                                {__('Use recording')}
                                             </button>
-                                        )}
+                                            <button type="button" className={ROW_ICON_BUTTON} onClick={discardRecording} title={VS_LOCALE === 'fr' ? 'Supprimer l’enregistrement' : 'Remove recording'}>
+                                                <i className="text-xl ti ti-trash"></i>
+                                            </button>
+                                        </div>
 
-                                        {recording && (
-                                            <div className="flex gap-3 items-center w-full p-2">
-                                                <span className="flex gap-2 items-center text-sm whitespace-nowrap">
-                                                    <i className="ti ti-circle-filled text-failure animate-pulse"></i>
-                                                    <span className="tabular-nums">{recordingTime}</span>
-                                                </span>
-
-                                                <div className="overflow-hidden grow h-1.5 rounded-full bg-line">
-                                                    <div
-                                                        className="h-full transition-all duration-100 bg-content"
-                                                        style={{ width: `${Math.round(recordingLevel * 100)}%` }}
-                                                    ></div>
-                                                </div>
-
-                                                <button
-                                                    type="button"
-                                                    className="text-content-dimmed hover:text-content"
-                                                    onClick={recordingPaused ? resumeRecording : pauseRecording}
-                                                    title="Pause / resume"
-                                                >
-                                                    <i className={`text-2xl ti ${recordingPaused ? 'ti-player-play-filled' : 'ti-player-pause-filled'}`}></i>
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    className="p-0 w-10 h-10 rounded-[0.875rem] button button-accent"
-                                                    onClick={stopRecording}
-                                                    title="Stop recording"
-                                                >
-                                                    <i className="ti ti-player-stop-filled"></i>
-                                                </button>
-                                            </div>
-                                        )}
-
-                                        {recordedFile && !recording && (
-                                            <div className="flex flex-col gap-2">
-                                                <div className="flex gap-2 items-center">
-                                                    <button
-                                                        type="button"
-                                                        className="relative p-0 w-10 h-10 button button-dimmed group shrink-0 rounded-[0.875rem]"
-                                                        onClick={discardRecording}
-                                                        title="Remove recording"
-                                                    >
-                                                        <i className="text-2xl ti ti-music"></i>
-                                                        <span className="hidden absolute inset-0 justify-center items-center rounded-[0.875rem] bg-content/50 text-main group-hover:flex">
-                                                            <i className="text-base rounded-full ti ti-circle-x-filled bg-content"></i>
-                                                        </span>
-                                                    </button>
-
-                                                    <div className="grow">
-                                                        <x-wave src={recordedUrl} className="flex gap-2 items-center group">
-                                                            <button type="button" play-pause="" className="text-content-dimmed">
-                                                                <i className="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
-                                                                <i className="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
-                                                                <i className="text-2xl ti ti-loader-2 animate-spin hidden group-[[state=loading]]:block group-[[state=loaded]]:block"></i>
-                                                            </button>
-
-                                                            <span process="" className="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
-                                                            <div className="h-10 grow" wave=""></div>
-                                                            <span duration="" className="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">00:00</span>
-                                                        </x-wave>
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex flex-wrap gap-2 ps-12">
-                                                    <button type="button" className="button button-sm button-dimmed" onClick={startRecording} disabled={preparing}>
-                                                        <i className="ti ti-refresh"></i>
-                                                        {__('Redo')}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="button button-sm"
-                                                        onClick={() => {
-                                                            if (recordingSeconds < 5) {
-                                                                toast.error('Record at least 5 seconds for Kling voice control.');
-                                                                return;
-                                                            }
-                                                            prepare('record', { file: recordedFile, label: 'Recorded voice' });
-                                                        }}
-                                                        disabled={preparing || recordingSeconds < 5}
-                                                    >
-                                                        <i className="ti ti-check"></i>
-                                                        {__('Use recording')}
-                                                    </button>
-                                                    {recordingSeconds < 5 && (
-                                                        <span className="self-center text-xs text-content-dimmed">{__('Minimum 5 seconds')}</span>
-                                                    )}
-                                                </div>
-                                            </div>
+                                        {recordingSeconds < 5 && (
+                                            <ul className="info"><li>{__('Minimum 5 seconds')}</li></ul>
                                         )}
                                     </div>
-                                </div>
-                            )}
+                                )}
+                            </div>
+                        )}
 
-                            {selected && mode === 'upload' && (
-                                <div className="px-3 pb-3 ps-16">
-                                    <input
-                                        type="file"
-                                        id="avs-kling-voice-upload"
-                                        className="hidden"
-                                        accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/m4a,audio/aac,audio/ogg,.mp3,.wav,.m4a,.aac,.ogg"
-                                        onChange={prepareUpload}
-                                    />
-                                    <label htmlFor="avs-kling-voice-upload" className={`button button-outline cursor-pointer${preparing ? ' opacity-60 pointer-events-none' : ''}`}>
-                                        <i className="ti ti-upload"></i>
-                                        Choisir un audio
-                                    </label>
-                                </div>
-                            )}
+                        {selected && mode === 'upload' && (
+                            <div>
+                                <input
+                                    type="file"
+                                    id="avs-kling-voice-upload"
+                                    className="hidden"
+                                    accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/m4a,audio/aac,audio/ogg,.mp3,.wav,.m4a,.aac,.ogg"
+                                    onChange={prepareUpload}
+                                />
+                                <label htmlFor="avs-kling-voice-upload" className={`cursor-pointer button button-sm button-dimmed${preparing ? ' opacity-50 pointer-events-none' : ''}`}>
+                                    <i className="ti ti-upload"></i>
+                                    {VS_LOCALE === 'fr' ? 'Choisir un audio' : 'Choose audio'}
+                                </label>
+                            </div>
+                        )}
 
-                            {selected && mode !== 'auto' && statusLabel && (
-                                <div className={`px-3 pb-3 ps-16 flex items-center gap-2 text-sm${status === 'error' ? ' text-failure' : ' text-content-dimmed'}`}>
-                                    <i className={`ti ${statusIcon}`}></i>
-                                    <span>{statusLabel}</span>
-                                    {status === 'error' && mode === 'avatawork' && avataworkVoiceId && (
-                                        <button type="button" className="button button-xs button-dimmed" onClick={() => chooseAvataworkVoice(avataworkVoiceId)}>
-                                            Réessayer
-                                        </button>
-                                    )}
-                                    {error && <span className="text-xs">{error}</span>}
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
+                        {selected && (mode === 'record' || mode === 'upload') && (
+                            <label className="flex gap-2 items-start text-xs font-normal text-content-dimmed">
+                                <input type="checkbox" className="mt-0.5" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+                                <span>{__('This is my voice, and I consent to it being cloned, or I am an intermediary or representative for the person to whom this voice belongs, and I have received explicit written consent to clone it for their use.')}</span>
+                            </label>
+                        )}
+
+                        {selected && mode !== 'auto' && statusLabel && (
+                            <div className={`flex gap-2 items-center text-sm ${status === 'error' ? 'text-failure' : 'text-content-dimmed'}`}>
+                                {status === 'preparing' ? <Spinner size={16} /> : <i className={`ti ${statusIcon}`}></i>}
+                                <span>{statusLabel}</span>
+                                {status === 'error' && mode === 'avatawork' && avataworkVoiceId && (
+                                    <button type="button" className="button button-xs button-dimmed" onClick={() => chooseAvataworkVoice(avataworkVoiceId)}>
+                                        {VS_LOCALE === 'fr' ? 'Réessayer' : 'Retry'}
+                                    </button>
+                                )}
+                                {error && <span className="text-xs">{error}</span>}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
         </div>
     );
 }
 
-function ModelParamSegmented({ field, value, onChange }) {
+// V5 has no slider: a bounded number is drawn the way the studios draw
+// one, an `.input` with its range said below.
+function RangeControl({ min = 0, max = 100, step = undefined, suffix = '', value = 0, onChange }) {
+    const numericValue = Number.isFinite(Number(value)) ? Number(value) : Number(min) || 0;
+
     return (
-        <div className="flex items-center flex-wrap gap-1">
-            {(field.options || []).map((option) => {
-                const selected = value !== undefined && value !== null && modelParamEquals(value, option.value);
+        <div className="flex flex-col gap-2">
+            <input
+                type="number"
+                className="input nodrag"
+                min={min}
+                max={max}
+                step={step}
+                value={numericValue}
+                onChange={(event) => {
+                    if (event.target.value !== '') {
+                        onChange(Math.min(Number(max), Math.max(Number(min), Number(event.target.value))));
+                    }
+                }}
+            />
+            <ul className="info"><li>{`${min} – ${max}${suffix}`}</li></ul>
+        </div>
+    );
+}
+
+// The V5 option buttons (the options modal of Imagine and Video): the
+// active one filled, a second click on it goes back to Auto.
+function OptionButtons({ onSelect, options, value }) {
+    return (
+        <div className="flex flex-wrap gap-1 items-center">
+            {options.map((option) => {
+                const active = value !== undefined && value !== null && value !== '' && modelParamEquals(value, option.value);
 
                 return (
                     <button
                         type="button"
-                        className={`text-base flex items-center gap-2 px-3 py-1 rounded-lg${selected ? ' bg-button text-button-content' : ' bg-transparent hover:bg-intermediate border border-line'}`}
                         key={String(option.value)}
-                        onClick={() => onChange(field.key, selected ? null : option.value)}
+                        className={`flex gap-2 items-center px-3 py-1 text-base rounded-lg nodrag ${active ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'}`}
+                        aria-pressed={active ? 'true' : 'false'}
+                        onClick={() => onSelect(option.value)}
                     >
                         <span>{option.label}</span>
                     </button>
                 );
             })}
         </div>
-    );
-}
-
-function ModelParamVisualEnum({ field, meta, value, onChange }) {
-    return (
-        <div className="flex items-center flex-wrap gap-1">
-            {(field.options || []).map((option) => {
-                const selected = value !== undefined && value !== null && modelParamEquals(value, option.value);
-                const size = meta.control === 'size' ? sizeOptionMeta(option.value) : null;
-                const ratioStyle = ratioPreviewStyle(size ? size.ratio : option.value);
-
-                return (
-                    <button
-                        type="button"
-                        className={`flex flex-col items-center justify-end gap-1.5 min-w-14 px-3 py-2 rounded-lg${selected ? ' bg-button text-button-content' : ' bg-transparent hover:bg-intermediate border border-line'}`}
-                        key={String(option.value)}
-                        onClick={() => onChange(field.key, selected ? null : option.value)}
-                    >
-                        {ratioStyle
-                            ? <span className="border-2 border-current rounded-xs opacity-80" style={ratioStyle}></span>
-                            : <i className="ti ti-sparkles opacity-80"></i>}
-                        <span className="text-xs">{(size && size.label) || option.label}</span>
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-
-function ModelParamStepper({ field, value, onChange }) {
-    const step = Number(field.step) || 1;
-    const fallback = Number(field.placeholder ?? field.min ?? 0);
-
-    const move = (direction) => {
-        const current = value === undefined || value === null || value === '' ? fallback : Number(value);
-        let next = current + direction * step;
-
-        if (field.min !== undefined && field.min !== null) {
-            next = Math.max(Number(field.min), next);
-        }
-        if (field.max !== undefined && field.max !== null) {
-            next = Math.min(Number(field.max), next);
-        }
-
-        onChange(field.key, field.type === 'integer' ? Math.round(next) : Number(next.toFixed(2)));
-    };
-
-    return (
-        <div className="flex items-center gap-2">
-            <button type="button" className="button button-outline size-8 p-0" onClick={() => move(-1)}>
-                <i className="ti ti-minus text-base"></i>
-            </button>
-            <input
-                type="number"
-                className="input w-20 text-center"
-                autoComplete="off"
-                placeholder={field.placeholder}
-                min={field.min ?? undefined}
-                max={field.max ?? undefined}
-                value={value ?? ''}
-                onChange={(event) => onChange(field.key, event.target.value === '' ? '' : Number(event.target.value))}
-            />
-            <button type="button" className="button button-outline size-8 p-0" onClick={() => move(1)}>
-                <i className="ti ti-plus text-base"></i>
-            </button>
-        </div>
-    );
-}
-
-function RangeControl({ min = 0, max = 100, step = undefined, value = 0, onChange }) {
-    const numericValue = Number.isFinite(Number(value)) ? Number(value) : Number(min) || 0;
-
-    return (
-        <span className="range-control" style={{ '--range-progress': rangeProgress({ min, max }, numericValue) }}>
-            <span className="range-control-track"></span>
-            <span className="range-control-fill"></span>
-            <span className="range-control-thumb"></span>
-            <input
-                type="range"
-                className="range-input"
-                min={min}
-                max={max}
-                step={step}
-                value={numericValue}
-                onChange={(event) => onChange(event.target.value)}
-            />
-        </span>
     );
 }
 
@@ -11430,101 +11016,108 @@ function ModelParamSeed({ field, value, onChange }) {
                 type="number"
                 className="input"
                 autoComplete="off"
-                placeholder={field.placeholder || 'Random'}
+                placeholder={field.placeholder || (VS_LOCALE === 'fr' ? 'Aléatoire' : 'Random')}
                 min={field.min ?? undefined}
                 max={field.max ?? undefined}
                 disabled={locked}
                 value={value ?? ''}
-                onChange={(event) => onChange(field.key, event.target.value === '' ? '' : Number(event.target.value))}
+                onChange={(event) => onChange(field.key, event.target.value === '' ? null : Number(event.target.value))}
             />
             <button
                 type="button"
-                className="button button-outline size-10 shrink-0 p-0"
+                className="p-0 w-12 shrink-0 button button-dimmed"
                 disabled={locked}
-                title="Randomize"
+                title={VS_LOCALE === 'fr' ? 'Tirer au hasard' : 'Randomize'}
                 onClick={() => onChange(field.key, randomSeed(field))}
             >
-                <i className="ti ti-dice-5 text-base"></i>
+                <i className="text-xl ti ti-dice-5"></i>
             </button>
             <button
                 type="button"
-                className={`button size-10 shrink-0 p-0 ${locked ? '' : 'button-outline'}`}
-                title="Lock seed"
+                className={`p-0 w-12 shrink-0 button${locked ? '' : ' button-dimmed'}`}
+                aria-pressed={locked ? 'true' : 'false'}
+                title={VS_LOCALE === 'fr' ? 'Verrouiller la seed' : 'Lock seed'}
                 onClick={() => setLocked((current) => !current)}
             >
-                <i className={`ti text-base ${locked ? 'ti-lock' : 'ti-lock-open'}`}></i>
+                <i className={`text-xl ti ${locked ? 'ti-lock' : 'ti-lock-open'}`}></i>
             </button>
         </div>
     );
 }
 
-function ModelParamColor({ field, value, onChange }) {
+// A colour: the round swatch of the V5 preset form (admin/preset.twig),
+// with the colour input stretched under it, and its hex beside.
+function ColorSwatch({ className = 'size-8', label, onChange, value }) {
+    return (
+        <div className={`flex overflow-hidden relative justify-center items-center rounded-full border border-line ${className}`}>
+            <input
+                type="color"
+                className="w-[300%] h-[300%] absolute -top-full -start-full rounded-full border-none cursor-pointer appearance-none"
+                value={value}
+                aria-label={label}
+                onChange={(event) => onChange(event.target.value)}
+            />
+        </div>
+    );
+}
+
+function ModelParamColor({ field, meta, value, onChange }) {
     const color = parseJsonParam(value, null);
     const hex = rgbToHex(color);
 
     return (
-        <div className="flex items-center gap-2">
-            <label
-                className={`color-control${color ? '' : ' is-empty'}`}
-                style={{ '--color-value': hex }}
-            >
-                <span className="color-control-swatch"></span>
-                <input
-                    type="color"
-                    className="color-control-input"
-                    value={hex}
-                    aria-label={field.label || field.key}
-                    onChange={(event) => onChange(field.key, hexToRgb(event.target.value))}
-                />
-            </label>
-            <span className="text-sm text-content-dimmed font-mono">{color ? hex : 'Default'}</span>
-            {color && (
-                <button type="button" className="button button-xs button-dimmed" onClick={() => onChange(field.key, null)}>
-                    <i className="ti ti-x"></i>
-                    {__('Clear')}
-                </button>
-            )}
+        <div className="relative">
+            <div className="absolute top-1/2 -translate-y-1/2 start-3">
+                <ColorSwatch className="size-6" label={meta.label} value={hex} onChange={(next) => onChange(field.key, hexToRgb(next))} />
+            </div>
+
+            <input
+                type="text"
+                className="ps-12 input"
+                autoComplete="off"
+                maxLength={7}
+                placeholder={VS_LOCALE === 'fr' ? 'Par défaut' : 'Default'}
+                defaultValue={color ? hex : ''}
+                key={color ? hex : 'empty'}
+                onBlur={(event) => {
+                    const next = event.target.value.trim();
+                    onChange(field.key, /^#[0-9a-f]{6}$/i.test(next) ? hexToRgb(next) : null);
+                }}
+            />
         </div>
     );
 }
 
-function ModelParamColorList({ field, value, onChange }) {
+function ModelParamColorList({ field, meta, value, onChange }) {
     const colors = parseJsonParam(value, []);
     const commit = (list) => onChange(field.key, list.length ? list : null);
 
     return (
-        <div className="flex items-center flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
             {colors.map((color, index) => (
                 <div className="relative group" key={index}>
-                    <label
-                        className="color-control"
-                        style={{ '--color-value': rgbToHex(color) }}
-                    >
-                        <span className="color-control-swatch"></span>
-                        <input
-                            type="color"
-                            className="color-control-input"
-                            value={rgbToHex(color)}
-                            aria-label={`${field.label || field.key} ${index + 1}`}
-                            onChange={(event) => commit(colors.map((item, i) => (i === index ? hexToRgb(event.target.value) : item)))}
-                        />
-                    </label>
+                    <ColorSwatch
+                        label={`${meta.label} ${index + 1}`}
+                        value={rgbToHex(color)}
+                        onChange={(next) => commit(colors.map((item, i) => (i === index ? hexToRgb(next) : item)))}
+                    />
                     <button
                         type="button"
-                        className="color-control-remove hidden group-hover:flex"
-                        aria-label={`Remove color ${index + 1}`}
+                        className="hidden absolute top-0 justify-center items-center rounded-full border translate-x-1/2 -translate-y-1/2 end-0 size-4 bg-main border-main text-content-dimmed hover:text-content group-hover:flex"
+                        title={`${VS_LOCALE === 'fr' ? 'Retirer la couleur' : 'Remove color'} ${index + 1}`}
                         onClick={() => commit(colors.filter((item, i) => i !== index))}
                     >
-                        <i className="ti ti-x text-xs"></i>
+                        <i className="text-xl ti ti-circle-x-filled"></i>
                     </button>
                 </div>
             ))}
             <button
                 type="button"
-                className="button button-outline color-control-add p-0"
+                className="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed hover:bg-intermediate hover:text-content"
+                title={VS_LOCALE === 'fr' ? 'Ajouter' : 'Add'}
                 onClick={() => commit([...colors, { r: 255, g: 255, b: 255 }])}
             >
-                <i className="ti ti-plus text-base"></i>
+                <i className="ti ti-plus"></i>
             </button>
         </div>
     );
@@ -11547,75 +11140,48 @@ function ModelParamCustomSize({ field, value, onChange }) {
     };
 
     return (
-        <div className="flex items-center gap-2">
-            <input type="number" className="input" autoComplete="off" min="1" placeholder="Width" value={size.width ?? ''} onChange={(event) => update('width', event.target.value)} />
-            <i className="ti ti-x text-content-dimmed"></i>
-            <input type="number" className="input" autoComplete="off" min="1" placeholder="Height" value={size.height ?? ''} onChange={(event) => update('height', event.target.value)} />
+        <div className="grid grid-cols-2 gap-2">
+            <input type="number" className="input" autoComplete="off" min="1" placeholder={VS_LOCALE === 'fr' ? 'Largeur' : 'Width'} value={size.width ?? ''} onChange={(event) => update('width', event.target.value)} />
+            <input type="number" className="input" autoComplete="off" min="1" placeholder={VS_LOCALE === 'fr' ? 'Hauteur' : 'Height'} value={size.height ?? ''} onChange={(event) => update('height', event.target.value)} />
         </div>
     );
 }
 
+// LoRA: a hosted weights file and its influence, one row each.
 function ModelParamLoras({ field, value, onChange }) {
     const loras = parseJsonParam(value, []);
     const commit = (list) => onChange(field.key, list.length ? list : null);
-    const loraName = (path) => {
-        const cleanPath = String(path || '').split('?')[0].split('#')[0];
-        return cleanPath.split('/').filter(Boolean).pop() || 'LoRA sélectionné';
-    };
+    const update = (index, patch) => commit(loras.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
     return (
         <div className="flex flex-col gap-2">
             {loras.map((lora, index) => (
-                <div className="flex flex-col gap-2 p-3 rounded-lg border border-line" key={index}>
-                    <div className="flex items-center gap-2">
-                        <div className="flex flex-1 min-w-0 items-center gap-3 rounded-lg border border-line bg-main px-3 py-2.5">
-                            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-intermediate text-intermediate-content">
-                                <i className="ti ti-brush text-base"></i>
-                            </span>
-                            <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-semibold">{lora.path ? loraName(lora.path) : 'Aucun LoRA sélectionné'}</div>
-                                <div className="truncate text-xs text-content-dimmed">
-                                    {lora.path ? 'Hosted LoRA ready' : 'Use a hosted .safetensors, .pt, or .ckpt LoRA file'}
-                                </div>
-                            </div>
-                        </div>
-                        <button type="button" className="button button-outline size-10 shrink-0 p-0" onClick={() => commit(loras.filter((item, i) => i !== index))}>
-                            <i className="ti ti-trash text-base"></i>
-                        </button>
-                    </div>
-                    <details className="group rounded-lg border border-line bg-line-dimmed/40 px-3 py-2">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium">
-                            <span>Utiliser un LoRA hébergé</span>
-                            <i className="ti ti-chevron-down text-content-dimmed transition-transform group-open:rotate-180"></i>
-                        </summary>
-                        <div className="mt-2 flex flex-col gap-1.5">
-                            <input
-                                type="text"
-                                className="input"
-                                autoComplete="off"
-                                placeholder="Hosted .safetensors file link"
-                                value={lora.path || ''}
-                                onChange={(event) => commit(loras.map((item, i) => (i === index ? { ...item, path: event.target.value } : item)))}
-                            />
-                            <span className="text-xs text-content-dimmed">
-                                {__('Use a public LoRA file link. Images, prompts and local computer paths will not work here.')}
-                            </span>
-                        </div>
-                    </details>
-                    <div className="flex items-center gap-3">
-                        <span className="text-xs text-content-dimmed">Influence</span>
-                        <RangeControl
-                            min={0}
-                            max={2}
-                            step={0.05}
-                            value={lora.scale ?? 0.8}
-                            onChange={(nextValue) => commit(loras.map((item, i) => (i === index ? { ...item, scale: Number(nextValue) } : item)))}
-                        />
-                        <span className="text-sm tabular-nums min-w-10 text-end">{lora.scale ?? 0.8}</span>
-                    </div>
+                <div className="flex gap-2 items-center" key={index}>
+                    <input
+                        type="url"
+                        className="input"
+                        autoComplete="off"
+                        placeholder={VS_LOCALE === 'fr' ? 'Lien du fichier .safetensors' : '.safetensors file link'}
+                        value={lora.path || ''}
+                        onChange={(event) => update(index, { path: event.target.value })}
+                    />
+                    <input
+                        type="number"
+                        className="w-24 input shrink-0"
+                        min="0"
+                        max="2"
+                        step="0.05"
+                        aria-label="Influence"
+                        data-tooltip="Influence"
+                        value={lora.scale ?? 0.8}
+                        onChange={(event) => update(index, { scale: event.target.value === '' ? 0.8 : Number(event.target.value) })}
+                    />
+                    <button type="button" className={ROW_ICON_BUTTON} title={__('Remove')} onClick={() => commit(loras.filter((item, i) => i !== index))}>
+                        <i className="text-xl ti ti-trash"></i>
+                    </button>
                 </div>
             ))}
-            <button type="button" className="button button-xs button-outline self-start" onClick={() => commit([...loras, { path: '', scale: 0.8 }])}>
+            <button type="button" className="self-start button button-xs button-dimmed" onClick={() => commit([...loras, { path: '', scale: 0.8 }])}>
                 <i className="ti ti-plus"></i>
                 {__('Add LoRA')}
             </button>
@@ -11644,34 +11210,30 @@ function ModelParamChips({ field, meta, value, onChange }) {
             {chips.length > 0 && (
                 <div className="flex items-center flex-wrap gap-1">
                     {chips.map((chip) => (
-                        <span className="badge h-auto min-h-6 py-1" key={chip}>
+                        <span className="badge" key={chip}>
                             <span>{chip}</span>
-                            <button type="button" className="button size-4 shrink-0 p-0 rounded-full text-xs" onClick={() => onChange(field.key, chips.filter((item) => item !== chip).length ? chips.filter((item) => item !== chip) : null)}>
-                                <i className="ti ti-x text-xs"></i>
+                            <button type="button" className="flex items-center" aria-label={__('Remove')} onClick={() => onChange(field.key, chips.filter((item) => item !== chip).length ? chips.filter((item) => item !== chip) : null)}>
+                                <i className="ti ti-x"></i>
                             </button>
                         </span>
                     ))}
                 </div>
             )}
-            <div className="flex items-center gap-2">
-                <input
-                    type="text"
-                    className="input"
-                    autoComplete="off"
-                    placeholder={meta.label}
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            add();
-                        }
-                    }}
-                />
-                <button type="button" className="button button-outline size-10 shrink-0 p-0" onClick={add}>
-                    <i className="ti ti-plus text-base"></i>
-                </button>
-            </div>
+            <input
+                type="text"
+                className="input"
+                autoComplete="off"
+                placeholder={meta.label}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={add}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        add();
+                    }
+                }}
+            />
         </div>
     );
 }
@@ -11683,34 +11245,32 @@ function ModelParamTimeline({ field, value, onChange }) {
     return (
         <div className="flex flex-col gap-2">
             {segments.map((segment, index) => (
-                <div className="flex items-start gap-2" key={index}>
-                    <div className="flex items-center gap-1 shrink-0">
-                        <i className="ti ti-clock text-content-dimmed"></i>
-                        <input
-                            type="number"
-                            className="input w-18 text-center"
-                            min="0"
-                            value={segment.timestamp ?? 0}
-                            onChange={(event) => commit(segments.map((item, i) => (i === index ? { ...item, timestamp: event.target.value === '' ? 0 : Number(event.target.value) } : item)))}
-                        />
-                        <span className="text-xs text-content-dimmed">s</span>
-                    </div>
+                <div className="flex gap-2 items-center" key={index}>
+                    <input
+                        type="number"
+                        className="w-20 input shrink-0"
+                        min="0"
+                        aria-label={VS_LOCALE === 'fr' ? 'Seconde' : 'Second'}
+                        data-tooltip={VS_LOCALE === 'fr' ? 'Seconde' : 'Second'}
+                        value={segment.timestamp ?? 0}
+                        onChange={(event) => commit(segments.map((item, i) => (i === index ? { ...item, timestamp: event.target.value === '' ? 0 : Number(event.target.value) } : item)))}
+                    />
                     <input
                         type="text"
                         className="input"
                         autoComplete="off"
-                        placeholder="Describe this moment"
+                        placeholder={VS_LOCALE === 'fr' ? 'Ce qui se passe à ce moment' : 'What happens at this moment'}
                         value={segment.prompt || ''}
                         onChange={(event) => commit(segments.map((item, i) => (i === index ? { ...item, prompt: event.target.value } : item)))}
                     />
-                    <button type="button" className="button button-outline size-10 shrink-0 p-0" onClick={() => commit(segments.filter((item, i) => i !== index))}>
-                        <i className="ti ti-trash text-base"></i>
+                    <button type="button" className={ROW_ICON_BUTTON} title={__('Remove')} onClick={() => commit(segments.filter((item, i) => i !== index))}>
+                        <i className="text-xl ti ti-trash"></i>
                     </button>
                 </div>
             ))}
             <button
                 type="button"
-                className="button button-xs button-outline self-start"
+                className="self-start button button-xs button-dimmed"
                 onClick={() => {
                     const last = segments[segments.length - 1];
                     commit([...segments, { timestamp: last ? Number(last.timestamp || 0) + 2 : 0, prompt: '' }]);
@@ -11790,9 +11350,9 @@ function ModelParamElements({ field, value, onChange }) {
     return (
         <div className="flex flex-col gap-2">
             {items.map((item, index) => (
-                <div className="flex flex-col gap-2 p-3 rounded-lg border border-line" key={index}>
+                <div className="flex flex-col gap-3 box" key={index}>
                     {Object.keys(item).map((key) => (
-                        <div className="flex flex-col gap-1" key={key}>
+                        <div className="flex flex-col gap-2" key={key}>
                             <span className="text-xs text-content-dimmed">{elementFieldLabel(key)}</span>
                             {isElementMediaField(key) ? (
                                 <div className="flex flex-col gap-2">
@@ -11806,8 +11366,8 @@ function ModelParamElements({ field, value, onChange }) {
                                     />
                                     <div className="flex flex-wrap gap-2">
                                         {elementMediaUrls(item[key]).map((url, mediaIndex) => (
-                                            <div className="relative w-24 h-28 overflow-hidden rounded-lg border border-line bg-line-dimmed group" key={`${url}-${mediaIndex}`}>
-                                                <img src={url} className="w-full h-full object-cover transition-all duration-700 group-hover:scale-105" alt="" />
+                                            <div className="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" key={`${url}-${mediaIndex}`}>
+                                                <img src={url} className="object-cover w-full h-full rounded-lg" alt="" />
                                                 <button
                                                     type="button"
                                                     className="hidden group-hover:flex absolute top-2 end-2 size-6 items-center justify-center rounded-full bg-button text-button-content"
@@ -11819,20 +11379,20 @@ function ModelParamElements({ field, value, onChange }) {
                                         ))}
                                         <label
                                             htmlFor={uploadInputId(index, key)}
-                                            className="w-24 h-28 flex flex-col justify-between text-start border-dashed items-start gap-2 border border-line hover:bg-intermediate hover:text-intermediate-content rounded-lg p-3 cursor-pointer"
+                                            className="flex flex-col gap-2 justify-between items-start p-4 w-28 h-36 rounded-lg border border-dashed cursor-pointer text-start border-line hover:bg-intermediate hover:text-intermediate-content"
                                         >
-                                            <i className={`ti ${uploading[uploadKey(index, key)] ? 'ti-loader animate-spin' : 'ti-photo-plus'}`}></i>
-                                            <span className="text-xs font-medium uppercase">
+                                            <i className={`ti ${uploading[uploadKey(index, key)] ? 'ti-loader-2 animate-spin' : 'ti-photo-plus'}`}></i>
+                                            <span className="text-sm">
                                                 {isElementMediaListField(key, item[key])
-                                                    ? (elementMediaUrls(item[key]).length ? 'Add more' : 'Add images')
-                                                    : (elementMediaUrls(item[key]).length ? 'Replace' : 'Add image')}
+                                                    ? (elementMediaUrls(item[key]).length ? (VS_LOCALE === 'fr' ? 'Ajouter d’autres' : 'Add more') : (VS_LOCALE === 'fr' ? 'Ajouter des images' : 'Add images'))
+                                                    : (elementMediaUrls(item[key]).length ? (VS_LOCALE === 'fr' ? 'Remplacer' : 'Replace') : (VS_LOCALE === 'fr' ? 'Ajouter une image' : 'Add image'))}
                                             </span>
                                         </label>
                                     </div>
                                 </div>
                             ) : Array.isArray(item[key]) ? (
                                 <textarea
-                                    className="input min-h-16 text-sm"
+                                    className="input" rows={2}
                                     placeholder={elementFieldPlaceholder(key, true)}
                                     value={item[key].join('\n')}
                                     onChange={(event) => updateItem(index, key, event.target.value.split(/\n|,/).map((part) => part.trim()).filter(Boolean))}
@@ -11855,7 +11415,7 @@ function ModelParamElements({ field, value, onChange }) {
                     </button>
                 </div>
             ))}
-            <button type="button" className="button button-xs button-outline self-start" onClick={() => commit([...items, jsonItemTemplate(field)])}>
+            <button type="button" className="self-start button button-xs button-dimmed" onClick={() => commit([...items, jsonItemTemplate(field)])}>
                 <i className="ti ti-plus"></i>
                 {__('Add element')}
             </button>
@@ -11883,7 +11443,11 @@ function ModelNodeControls({
     node,
     onOpenModelOptions,
     onOpenModelPicker,
+    onRevertModel = null,
+    optionsTitle = '',
 }) {
+    const baseOptionsTitle = VS_LOCALE === 'fr' ? 'Afficher les options du modèle' : 'Show model related options';
+
     return (
         <div className="avs-node-model-row">
             <ModelNodeButton
@@ -11894,13 +11458,25 @@ function ModelNodeControls({
                 node={node}
                 onOpenModelPicker={onOpenModelPicker}
             />
+            {onRevertModel && (
+                <button
+                    type="button"
+                    className={`${ROW_ICON_BUTTON} avs-node-model-revert nodrag`}
+                    onClick={onRevertModel}
+                    disabled={disabled}
+                    title={S.revertToCanvasModel}
+                    aria-label={S.revertToCanvasModel}
+                >
+                    <i className="ti ti-pin"></i>
+                </button>
+            )}
             {onOpenModelOptions && (
                 <button
                     type="button"
-                    className="avs-node-config-button nodrag"
+                    className={`${ROW_ICON_BUTTON} avs-node-config-button nodrag`}
                     onClick={() => onOpenModelOptions(kind, id)}
                     disabled={disabled}
-                    title="Show model related options"
+                    title={optionsTitle ? `${baseOptionsTitle}\n${optionsTitle}` : baseOptionsTitle}
                 >
                     <i className="ti ti-settings"></i>
                 </button>
@@ -11918,25 +11494,30 @@ function ModelNodeButton({ adapter, disabled, id, kind, node, onOpenModelPicker 
             className="button button-xs button-outline avs-node-model-button nodrag"
             onClick={() => onOpenModelPicker(kind, true, id)}
             disabled={disabled}
-            title={modelDisplayName || (kind === 'image' ? 'Image model' : kind === 'audio' ? 'Audio model' : 'Video model')}
+            title={modelDisplayName || (kind === 'image' ? (VS_LOCALE === 'fr' ? 'Modèle image' : 'Image model') : kind === 'audio' ? (VS_LOCALE === 'fr' ? 'Modèle audio' : 'Audio model') : (VS_LOCALE === 'fr' ? 'Modèle vidéo' : 'Video model'))}
         >
             <ModelAvatar adapter={adapter} className="contain avatar-sm bg-transparent -mx-1" />
             <span>{modelDisplayName}</span>
-            <i className="ti text-xs ti-caret-up-down-filled"></i>
+            <i className="ti ti-caret-up-down-filled"></i>
         </button>
     );
 }
 
-function ModelNodeParamSummary({ activeWorkflow, adapter, kind, legacyParamKeys, node }) {
+function modelNodeParamSummaryItems({ activeWorkflow, adapter, kind, legacyParamKeys, node }) {
     const config = workflowActiveModelConfig(adapter, activeWorkflow, kind);
     const fields = [
         ...(config?.params || []),
         ...(config?.json_params || []),
     ];
-    const activeParams = fields
+
+    return fields
         .filter((field) => shouldShowVisualModelParam(field, node?.data?.params || {}))
         .map((field) => createModelParamSummaryItem(field, getNodeModelParamValue(node, field.key, legacyParamKeys)))
         .filter(Boolean);
+}
+
+function ModelNodeParamSummary({ activeWorkflow, adapter, kind, legacyParamKeys, node }) {
+    const activeParams = modelNodeParamSummaryItems({ activeWorkflow, adapter, kind, legacyParamKeys, node });
 
     if (!activeParams.length) {
         return null;
@@ -11954,35 +11535,7 @@ function ModelNodeParamSummary({ activeWorkflow, adapter, kind, legacyParamKeys,
                 </span>
             ))}
             {hiddenCount > 0 && (
-                <span className="badge avs-node-model-summary-badge" title={`${hiddenCount} more model settings`}>
-                    +{hiddenCount}
-                </span>
-            )}
-        </div>
-    );
-}
-
-function ModelNodeInputSummary({ activeWorkflow, adapter, kind, node }) {
-    const config = workflowActiveModelConfig(adapter, activeWorkflow, kind);
-    const hints = createModelInputHints(adapter, node, kind, config);
-
-    if (!hints.length) {
-        return null;
-    }
-
-    const visibleHints = hints.slice(0, 3);
-    const hiddenCount = hints.length - visibleHints.length;
-
-    return (
-        <div className="avs-node-model-summary">
-            {visibleHints.map((hint) => (
-                <span className="badge avs-node-model-summary-badge" key={hint.key} title={hint.description}>
-                    <i className={`ti ${hint.icon}`}></i>
-                    {hint.badge}
-                </span>
-            ))}
-            {hiddenCount > 0 && (
-                <span className="badge avs-node-model-summary-badge" title={`${hiddenCount} more expected inputs`}>
+                <span className="badge avs-node-model-summary-badge" title={VS_LOCALE === 'fr' ? `${hiddenCount} autres réglages du modèle` : `${hiddenCount} more model settings`}>
                     +{hiddenCount}
                 </span>
             )}
@@ -11996,30 +11549,26 @@ function ModelInputHintPanel({ items }) {
     }
 
     return (
-        <section className="rounded-lg border border-line bg-line-dimmed/40 p-3 text-sm">
-            <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-content-dimmed">
-                <i className="ti ti-plug-connected"></i>
+        <section className="flex flex-col gap-3 box">
+            <span className="label">
+                <i className="text-xl ti ti-plug-connected"></i>
                 <span>{VS_LOCALE === 'fr' ? 'Entrées attendues' : 'Expected inputs'}</span>
-            </div>
+            </span>
 
-            <div className="flex flex-col gap-2">
-                {items.map((item) => (
-                    <div className="flex items-start gap-2" key={item.key}>
-                        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-main text-content-dimmed">
-                            <i className={`ti ${item.icon}`}></i>
-                        </span>
-                        <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                <strong className="text-sm">{item.label}</strong>
-                                <span className="badge h-5 px-1.5 text-[0.65rem]" data-state={item.required ? 'required' : 'optional'}>
-                                    {item.required ? (VS_LOCALE === 'fr' ? 'Requis' : 'Required') : (VS_LOCALE === 'fr' ? 'Optionnel' : 'Optional')}
-                                </span>
-                            </div>
-                            <p className="m-0 text-xs text-content-dimmed">{item.description}</p>
+            {items.map((item) => (
+                <div className="flex gap-3 items-start" key={item.key}>
+                    <i className={`text-xl ti ${item.icon} text-content-dimmed`}></i>
+                    <div className="flex flex-col gap-1 min-w-0">
+                        <div className="flex flex-wrap gap-2 items-center">
+                            <span className="text-sm font-semibold">{item.label}</span>
+                            <span className={`badge${item.required ? '' : ' badge-outline'}`}>
+                                {item.required ? (VS_LOCALE === 'fr' ? 'Requis' : 'Required') : (VS_LOCALE === 'fr' ? 'Optionnel' : 'Optional')}
+                            </span>
                         </div>
+                        <p className="text-xs text-content-dimmed">{item.description}</p>
                     </div>
-                ))}
-            </div>
+                </div>
+            ))}
         </section>
     );
 }
@@ -12051,7 +11600,7 @@ function createModelInputHints(adapter, node, kind = 'image', configOverride = n
             icon: 'ti-route',
         },
         editInstruction: {
-            label: isFr ? 'Instruction' : 'Instruction',
+            label: 'Instruction',
             description: isFr ? 'Écrivez l’instruction du nœud ou connectez une Invite.' : 'Write the node instruction or connect a Prompt node.',
             badge: isFr ? 'Requis instruction' : 'Needs instruction',
             icon: 'ti-wand',
@@ -12118,7 +11667,7 @@ function createModelInputHints(adapter, node, kind = 'image', configOverride = n
         },
         voice: {
             label: isFr ? 'Voix' : 'Voice',
-            description: isFr ? 'Activez Générer l’audio puis choisissez Auto, une voix Avatawork, un enregistrement ou un sample.' : 'Enable Generate audio, then choose Auto, an Avatawork voice, a recording, or a sample.',
+            description: isFr ? `Activez Générer l’audio puis choisissez Auto, une voix ${VS_PRODUCT}, un enregistrement ou un sample.` : `Enable Generate audio, then choose Auto, a ${VS_PRODUCT} voice, a recording, or a sample.`,
             badge: isFr ? 'Voix si audio' : 'Voice if audio',
             icon: 'ti-microphone',
         },
@@ -12332,7 +11881,7 @@ function summarizeModelParamValue(field, value, meta) {
     }
 
     if (type === 'boolean' || typeof value === 'boolean') {
-        return value ? meta.label : `${meta.label}: Off`;
+        return value ? meta.label : `${meta.label}: ${VS_LOCALE === 'fr' ? 'Désactivé' : 'Off'}`;
     }
 
     return String(value);
@@ -12362,10 +11911,10 @@ function summarizeModelJsonParam(field, value, meta) {
             return `Storyboard ${count}`;
         }
         if (field.key === 'elements') {
-            return `${count} element${count > 1 ? 's' : ''}`;
+            return `${count} ${VS_LOCALE === 'fr' ? 'élément' : 'element'}${count > 1 ? 's' : ''}`;
         }
         if (field.key === 'colors') {
-            return `Colors ${count}`;
+            return `${VS_LOCALE === 'fr' ? 'Couleurs' : 'Colors'} ${count}`;
         }
 
         return `${count} ${meta.label}`;
@@ -12430,13 +11979,13 @@ function MotionNode({ id, data }) {
             {isCameraControl ? (
                 <>
                     <p>{getNodeDesc(data)}</p>
-                    <div className="avs-template-tags">
-                        <b>{S.camMovements[data.cameraMove] || S.camMovements.static}</b>
+                    <div className="flex flex-wrap gap-1 px-3 pb-3">
+                        <span className="badge">{S.camMovements[data.cameraMove] || S.camMovements.static}</span>
                         {data.cameraMove !== 'static' && data.cameraDirection && data.cameraDirection !== 'none' && (
-                            <b>{S.camDirections[data.cameraDirection]}</b>
+                            <span className="badge">{S.camDirections[data.cameraDirection]}</span>
                         )}
                         {data.cameraMove !== 'static' && (
-                            <b>{S.camSpeeds[data.cameraSpeed] || S.camSpeeds.medium}</b>
+                            <span className="badge">{S.camSpeeds[data.cameraSpeed] || S.camSpeeds.medium}</span>
                         )}
                     </div>
                 </>
@@ -12451,14 +12000,14 @@ function MotionNode({ id, data }) {
                     />
                     <div className="avs-motion-chips">
                         <input
-                            className="nodrag"
+                            className="input input-sm nodrag"
                             type="text"
                             value={data.cameraMotion || ''}
                             onChange={(event) => updateNodeData(id, { cameraMotion: event.target.value })}
                             placeholder={S.cameraPlaceholder}
                         />
                         <input
-                            className="nodrag"
+                            className="input input-sm nodrag"
                             type="text"
                             value={data.pacing || ''}
                             onChange={(event) => updateNodeData(id, { pacing: event.target.value })}
@@ -12492,7 +12041,7 @@ function ModifierNode({ id, data }) {
             <Handle type="source" position={Position.Right} />
             <div className="avs-modifier-body">
                 <select
-                    className="nodrag avs-modifier-select"
+                    className="input input-sm nodrag"
                     value={value}
                     onChange={(e) => updateNodeData(id, isStyle ? { preset: e.target.value } : { paletteKey: e.target.value })}
                 >
@@ -12537,7 +12086,7 @@ function FrameNode({ data, id }) {
             <div className="avs-frame-node-head">
                 <span>
                     <i className="ti ti-frame"></i>
-                    {data.title || 'Group frame'}
+                    {data.title || (VS_LOCALE === 'fr' ? 'Cadre de groupe' : 'Group frame')}
                 </span>
                 <ReviewBadge comments={data.reviewComments} note={data.reviewNote} status={data.reviewStatus} />
                 <NodeInlineActions nodeId={id} />
@@ -12556,49 +12105,28 @@ const ASSET_NODE_ICONS = {
 };
 
 const VISUAL_IMAGE_WORKFLOW_TABS = [
-    { key: 'image.create', label: 'Créer' },
-    { key: 'image.edit', label: 'Modifier' },
-    { key: 'image.remove-background', label: 'Fond' },
-    { key: 'image.remove-object', label: 'Objet' },
-    { key: 'image.product-shot', label: 'Produit' },
-    { key: 'image.face-enhance', label: 'Visage' },
-    { key: 'image.virtual-tryon', label: 'Essayage' },
-    { key: 'image.pattern', label: 'Motif' },
-    { key: 'image.vector', label: 'Vectoriser' },
-    { key: 'image.upscale', label: 'Améliorer' },
+    { key: 'image.create', label: 'Create' },
+    { key: 'image.edit', label: 'Edit' },
+    { key: 'image.remove-background', label: 'Background' },
+    { key: 'image.remove-object', label: 'Object' },
+    { key: 'image.product-shot', label: 'Product' },
+    { key: 'image.face-enhance', label: 'Face' },
+    { key: 'image.virtual-tryon', label: 'Try-on' },
+    { key: 'image.pattern', label: 'Pattern' },
+    { key: 'image.vector', label: 'Vectorize' },
+    { key: 'image.upscale', label: 'Upscale' },
 ];
 
 const VISUAL_VIDEO_WORKFLOW_TABS = [
-    { key: 'video.create', label: 'Créer' },
-    { key: 'video.reference', label: 'Référence' },
-    { key: 'video.edit', label: 'Modifier' },
-    { key: 'video.motion', label: 'Mouvement' },
-    { key: 'video.upscale', label: 'Améliorer' },
+    { key: 'video.create', label: 'Create' },
+    { key: 'video.reference', label: 'Reference' },
+    { key: 'video.edit', label: 'Edit' },
+    { key: 'video.motion', label: 'Motion' },
+    { key: 'video.upscale', label: 'Upscale' },
     { key: 'video.lipsync', label: __('Lip sync') },
     { key: 'video.swap', label: __('Swap') },
-    { key: 'video.sound-effects', label: 'Son' },
+    { key: 'video.sound-effects', label: 'Sound' },
 ];
-
-const VISUAL_WORKFLOW_DESCRIPTIONS = {
-    'image.create': 'Créer une image à partir d’une invite.',
-    'image.edit': 'Modifier une image source avec une instruction.',
-    'image.remove-background': 'Retirer ou remplacer l’arrière-plan.',
-    'image.remove-object': 'Effacer un élément précis de l’image.',
-    'image.product-shot': 'Créer des visuels produit prêts à présenter.',
-    'image.face-enhance': 'Améliorer les visages et portraits.',
-    'image.virtual-tryon': 'Essayer vêtements ou looks sur une image.',
-    'image.pattern': 'Créer des motifs répétables.',
-    'image.vector': 'Produire un visuel vectoriel.',
-    'image.upscale': 'Améliorer la définition ou les détails.',
-    'video.create': 'Créer une vidéo à partir d’une invite, d’une image ou de frames.',
-    'video.reference': 'Guider le style, le sujet ou la continuité avec des références.',
-    'video.edit': 'Transformer une vidéo existante avec une instruction ciblée.',
-    'video.motion': 'Contrôler la caméra, le mouvement ou la trajectoire.',
-    'video.upscale': 'Augmenter la netteté, la résolution ou la qualité.',
-    'video.lipsync': 'Synchroniser une voix, une narration ou un chant clair avec un visage.',
-    'video.swap': 'Remplacer un visage ou un élément dans une vidéo.',
-    'video.sound-effects': 'Générer ou ajouter un design sonore à la vidéo.',
-};
 
 function AssetNode({ data, id }) {
     const { openMediaPreview } = useVisualStudio();
@@ -12634,9 +12162,9 @@ function AssetNode({ data, id }) {
                             type: isVideo ? 'video' : 'image',
                             url: mediaUrl,
                         })}
-                        title="Preview"
+                        title={VS_LOCALE === 'fr' ? 'Aperçu' : 'Preview'}
                     >
-                        <i className="ti ti-arrows-maximize"></i>
+                        <i className="ti ti-maximize"></i>
                     </button>
                     {isVideo ? (
                         <video src={mediaUrl} muted playsInline />
@@ -12653,9 +12181,19 @@ function AssetNode({ data, id }) {
     );
 }
 
+const MEDIA_NODE_MISSING_INPUT_ISSUES = {
+    missing_image_prompt: 'missingPrompt',
+    missing_edit_instruction: 'missingInstruction',
+    missing_edit_source: 'missingImage',
+    missing_upscale_source: 'missingImage',
+    missing_video_image: 'missingImage',
+    missing_video_source: 'missingVideo',
+};
+
 function MediaNode({ id, data }) {
     const {
         activeRun,
+        animateNodeToVideo,
         capabilities,
         clearNodeOutput,
         imageAdapter,
@@ -12669,6 +12207,7 @@ function MediaNode({ id, data }) {
         ttsAdapter,
         ttsAdapters,
         updateNodeData,
+        validation,
         videoAdapter,
         videoAdapters,
     } = useVisualStudio();
@@ -12680,7 +12219,7 @@ function MediaNode({ id, data }) {
         ? pickImageAdapterForRole(imageAdapters, imageAdapter, data.role, data.modelKey)
         : pickAdapterByKey(adaptersArray, globalAdapter, data.modelKey);
     const output = data.output;
-    const costEstimate = createAdapterCostEstimate(adapter, isAudio ? 'tts' : isImage ? 'image' : 'video');
+    const costEstimate = createAdapterCostEstimate(adapter, isAudio ? 'tts' : isImage ? 'image' : 'video', data.params || {});
     const actualCost = getResourceCost(output);
     const outputUrl = output?.output_file?.url;
     const coverUrl = output?.cover_image?.url || outputUrl;
@@ -12690,13 +12229,56 @@ function MediaNode({ id, data }) {
     const nodeIcon = isAudio ? 'ti-speakerphone' : isImage ? 'ti-photo-spark' : 'ti-video';
     const nodeKindLabel = isAudio ? 'audio' : isImage ? 'image' : 'video';
     const activeWorkflow = visualWorkflowForNode({ data }, nodeKindLabel);
-    const modelDisplayName = workflowAdapterDisplayName(adapter, activeWorkflow, visualWorkflowTabs(nodeKindLabel), nodeKindLabel);
+    const runDisabled = isRunning || Boolean(activeRun) || !roleAvailable;
+    const progress = Math.max(Number(data.progress || 12), 12);
+    const missingIssue = (validation?.issues || []).find((issue) => issue.nodeId === id && MEDIA_NODE_MISSING_INPUT_ISSUES[issue.type]);
+    const missingLabel = missingIssue ? S[MEDIA_NODE_MISSING_INPUT_ISSUES[missingIssue.type]] : '';
+    const paramSummaryTitle = isAudio
+        ? ''
+        : modelNodeParamSummaryItems({
+            activeWorkflow,
+            adapter,
+            kind: nodeKindLabel,
+            legacyParamKeys: isImage ? IMAGE_LEGACY_MODEL_PARAM_KEYS : VIDEO_LEGACY_MODEL_PARAM_KEYS,
+            node: { data },
+        }).map((param) => param.title || param.label).join(' · ');
+    const previewLabel = VS_LOCALE === 'fr' ? 'Aperçu' : 'Preview';
 
     function handleRun() {
         if (isAudio) return runAudio(id);
         if (isImage) return runImage(id);
         return runVideo(id);
     }
+
+    function handlePreview() {
+        openMediaPreview({
+            label: data.title,
+            poster: coverUrl,
+            resource: output,
+            type: isImage ? 'image' : 'video',
+            url: outputUrl,
+        });
+    }
+
+    const headActions = isRunning ? (
+        <span className="text-xs tabular-nums shrink-0 text-info">{Math.round(progress)} %</span>
+    ) : outputUrl ? (
+        <span className="flex gap-1 items-center shrink-0 nodrag">
+            <button type="button" className={NODE_TOOL_BUTTON} onClick={handleRun} disabled={runDisabled} title={S.rerun} aria-label={S.rerun}>
+                <i className="ti ti-refresh"></i>
+            </button>
+            {!isAudio && (
+                <button type="button" className={NODE_TOOL_BUTTON} onClick={handlePreview} title={S.expand} aria-label={S.expand}>
+                    <i className="ti ti-maximize"></i>
+                </button>
+            )}
+        </span>
+    ) : (
+        <button type="button" className="button button-xs avs-node-run nodrag" onClick={handleRun} disabled={runDisabled}>
+            <i className="ti ti-player-play-filled"></i>
+            {S.generate}
+        </button>
+    );
 
     return (
         <BaseNode
@@ -12705,6 +12287,7 @@ function MediaNode({ id, data }) {
             title={data.title}
             status={data.status}
             className="avs-node-media"
+            headActions={headActions}
             reviewComments={data.reviewComments}
             reviewNote={data.reviewNote}
             reviewStatus={data.reviewStatus}
@@ -12712,137 +12295,77 @@ function MediaNode({ id, data }) {
             <Handle type="target" position={Position.Left} />
             <Handle type="source" position={Position.Right} />
 
-            <p>{getNodeDesc(data)}</p>
-
-            <ModelNodeControls
-                adapter={adapter}
-                disabled={Boolean(activeRun) || isRunning || !roleAvailable}
-                id={id}
-                kind={nodeKindLabel}
-                node={{ data }}
-                onOpenModelPicker={openModelPicker}
-                onOpenModelOptions={isAudio ? null : openModelOptions}
-            />
-
-            {data.modelKey && (
-                <div className="avs-model-override nodrag" title={S.nodeModelOverride}>
-                    <i className="ti ti-pin-filled"></i>
-                    <span>{modelDisplayName || data.modelKey}</span>
-                    <button
-                        type="button"
-                        className="avs-model-override-clear"
-                        onClick={() => updateNodeData(id, { modelKey: '' })}
-                        disabled={Boolean(activeRun) || isRunning}
-                        title="Revenir au modèle global"
-                    >
-                        <i className="ti ti-x"></i>
-                    </button>
-                </div>
-            )}
-
-            {!isAudio && (
-                <ModelNodeParamSummary
-                    activeWorkflow={activeWorkflow}
-                    adapter={adapter}
-                    kind={nodeKindLabel}
-                    legacyParamKeys={isImage ? IMAGE_LEGACY_MODEL_PARAM_KEYS : VIDEO_LEGACY_MODEL_PARAM_KEYS}
-                    node={{ data }}
-                />
-            )}
-
-            <ModelNodeInputSummary
-                activeWorkflow={activeWorkflow}
-                adapter={adapter}
-                kind={nodeKindLabel}
-                node={{ data }}
-            />
-
-            <NodeCostBadge actualCost={actualCost} estimate={costEstimate} />
-
-            {outputUrl ? (
-                <div className="avs-preview">
-                    {isAudio ? (
-                        <audio src={outputUrl} controls className="avs-audio-player" />
-                    ) : (
-                        <>
-                            <button
-                                type="button"
-                                className="avs-preview-action"
-                                onClick={() => openMediaPreview({
-                                    label: data.title,
-                                    poster: coverUrl,
-                                    resource: output,
-                                    type: isImage ? 'image' : 'video',
-                                    url: outputUrl,
-                                })}
-                                title="Preview"
-                            >
-                                <i className="ti ti-arrows-maximize"></i>
-                            </button>
-                            {isImage ? (
-                                <img src={outputUrl} alt="" />
-                            ) : (
-                                <video src={outputUrl} poster={coverUrl} controls muted />
-                            )}
-                        </>
-                    )}
-                </div>
-            ) : isRunning ? (
-                <MediaLoadingSlot kind={nodeKindLabel} progress={data.progress} />
-            ) : null}
-
-            {isRunning && !isAudio && (
-                <div className="avs-progress">
-                    <span style={{ width: `${Math.max(Number(data.progress || 12), 12)}%` }}></span>
-                </div>
-            )}
-
-            {(data.error || roleUnavailableMessage) && (
-                <div className="avs-error" title={data.error || roleUnavailableMessage} role="status">
-                    <i className="ti ti-alert-triangle"></i>
-                    <span>{data.error || roleUnavailableMessage}</span>
-                </div>
-            )}
-
-            <div className="avs-node-actions" data-has-secondary={outputUrl ? 'true' : 'false'}>
-                <button
-                    type="button"
-                    className="avs-run-button"
-                    onClick={handleRun}
-                    disabled={isRunning || Boolean(activeRun) || !roleAvailable}
-                >
-                    <i className={`ti ${isRunning ? 'ti-loader animate-spin' : 'ti-player-play'}`}></i>
-                    {isRunning ? S.generating : isAudio ? S.generateAudio : UPSCALE_ROLES.includes(data.role) ? S.upscaleImage : IMAGE_EDIT_ROLES.includes(data.role) ? S.applyEdit : isImage ? S.generateImage : S.generateVideo}
-                </button>
+            <div className="avs-node-body">
                 {outputUrl && (
-                    <button
-                        type="button"
-                        className="avs-clear-button"
-                        onClick={() => clearNodeOutput(id)}
-                        disabled={Boolean(activeRun)}
-                        title={S.clearResult}
-                    >
-                        <i className="ti ti-trash-x"></i>
-                    </button>
+                    <div className="avs-preview">
+                        {isAudio ? (
+                            <audio src={outputUrl} controls className="avs-audio-player" />
+                        ) : (
+                            <>
+                                {isImage ? (
+                                    <img src={outputUrl} alt="" />
+                                ) : (
+                                    <video src={outputUrl} poster={coverUrl} controls muted />
+                                )}
+                                <div className="avs-preview-actions nodrag">
+                                    <button type="button" className="avs-preview-action" onClick={handlePreview} title={previewLabel} aria-label={previewLabel}>
+                                        <i className="ti ti-maximize"></i>
+                                    </button>
+                                    <a className="avs-preview-action" href={outputUrl} download title={S.download} aria-label={S.download}>
+                                        <i className="ti ti-download"></i>
+                                    </a>
+                                    {isImage && (
+                                        <button type="button" className="avs-preview-action" onClick={() => animateNodeToVideo(id)} disabled={Boolean(activeRun)} title={S.animateToVideo} aria-label={S.animateToVideo}>
+                                            <i className="ti ti-video"></i>
+                                        </button>
+                                    )}
+                                    <button type="button" className="avs-preview-action" onClick={() => clearNodeOutput(id)} disabled={Boolean(activeRun)} title={S.clearResult} aria-label={S.clearResult}>
+                                        <i className="ti ti-trash"></i>
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
                 )}
+
+                <ModelNodeControls
+                    adapter={adapter}
+                    disabled={Boolean(activeRun) || isRunning || !roleAvailable}
+                    id={id}
+                    kind={nodeKindLabel}
+                    node={{ data }}
+                    onOpenModelPicker={openModelPicker}
+                    onOpenModelOptions={isAudio ? null : openModelOptions}
+                    onRevertModel={data.modelKey ? () => updateNodeData(id, { modelKey: '' }) : null}
+                    optionsTitle={paramSummaryTitle}
+                />
+
+                {missingLabel && !isRunning && (
+                    <span className="avs-node-missing" role="status" title={missingIssue.message}>
+                        <i className="ti ti-alert-square-rounded"></i>
+                        {missingLabel}
+                    </span>
+                )}
+
+                {isRunning && (
+                    <div className="avs-progress" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+                        <span style={{ width: `${progress}%` }}></span>
+                    </div>
+                )}
+
+                {(data.error || roleUnavailableMessage) && (
+                    <div className="avs-error" title={data.error || roleUnavailableMessage} role="status">
+                        <i className="ti ti-alert-square-rounded"></i>
+                        <span>{data.error || roleUnavailableMessage}</span>
+                    </div>
+                )}
+
+                <div className="avs-node-foot">
+                    <p>{isRunning ? S.generatingProgress : outputUrl ? S.done : getNodeDesc(data)}</p>
+                    <NodeCostBadge actualCost={actualCost} estimate={costEstimate} />
+                </div>
             </div>
         </BaseNode>
-    );
-}
-
-function MediaLoadingSlot({ kind, progress }) {
-    const normalizedProgress = Math.max(Number(progress || 12), 12);
-    const icon = kind === 'video' ? 'ti-video' : kind === 'audio' ? 'ti-speakerphone' : 'ti-photo';
-    const label = kind === 'video' ? 'Rendu vidéo' : kind === 'audio' ? 'Génération audio' : 'Rendu image';
-
-    return (
-        <div className="avs-preview avs-preview-loading" role="status" aria-live="polite">
-            <div>
-                <i className={`ti ${icon} animate-pulse`}></i>
-                <span>{label}</span>
-                {kind !== 'audio' && <small>{Math.round(normalizedProgress)}%</small>}
-            </div>
-        </div>
     );
 }
 
@@ -12896,7 +12419,7 @@ function OutputNode({ data, id }) {
                     })}
                 />
                 <OutputPreview
-                    label={VS_LOCALE === 'fr' ? 'Audio' : 'Audio'}
+                    label="Audio"
                     resource={data.audio}
                     type="audio"
                     rerunDisabled={Boolean(activeRun)}
@@ -12928,7 +12451,7 @@ function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave,
                                 type="button"
                                 disabled={rerunDisabled}
                                 onClick={onRerun}
-                                title={`Rerun ${label.toLowerCase()} source`}
+                                title={VS_LOCALE === 'fr' ? `Relancer la source (${label.toLowerCase()})` : `Rerun ${label.toLowerCase()} source`}
                             >
                                 <i className="ti ti-refresh"></i>
                             </button>
@@ -12938,22 +12461,22 @@ function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave,
                                 <button
                                     type="button"
                                     onClick={() => openMediaPreview({ label, poster, resource, type, url })}
-                                    title="Preview"
+                                    title={VS_LOCALE === 'fr' ? 'Aperçu' : 'Preview'}
                                 >
-                                    <i className="ti ti-arrows-maximize"></i>
+                                    <i className="ti ti-maximize"></i>
                                 </button>
-                                <button type="button" onClick={() => copyMediaUrl(url)} title="Copy link">
+                                <button type="button" onClick={() => copyMediaUrl(url)} title={VS_LOCALE === 'fr' ? 'Copier le lien' : 'Copy link'}>
                                     <i className="ti ti-copy"></i>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => onSave(resource, type)}
                                     disabled={!resource?.id}
-                                    title={resource?.id ? 'Save to library' : 'No library resource to save'}
+                                    title={resource?.id ? (VS_LOCALE === 'fr' ? 'Enregistrer dans la bibliothèque' : 'Save to library') : (VS_LOCALE === 'fr' ? 'Aucune ressource de bibliothèque à enregistrer' : 'No library resource to save')}
                                 >
-                                    <i className="ti ti-device-floppy"></i>
+                                    <i className="ti ti-check"></i>
                                 </button>
-                                <a href={url} download title="Télécharger">
+                                <a href={url} download title={__('Download')}>
                                     <i className="ti ti-download"></i>
                                 </a>
                                 {onClear && (
@@ -12961,9 +12484,9 @@ function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave,
                                         type="button"
                                         disabled={clearDisabled}
                                         onClick={onClear}
-                                        title={`Clear ${label.toLowerCase()} output`}
+                                        title={VS_LOCALE === 'fr' ? `Effacer la sortie (${label.toLowerCase()})` : `Clear ${label.toLowerCase()} output`}
                                     >
-                                        <i className="ti ti-trash-x"></i>
+                                        <i className="ti ti-trash"></i>
                                     </button>
                                 )}
                             </>
@@ -13006,27 +12529,23 @@ function BatchNode({ id, data }) {
             <Handle type="target" position={Position.Left} />
             <Handle type="source" position={Position.Right} />
             <p>{getNodeDesc(data)}</p>
-            <div className="avs-batch-controls nodrag">
-                <span className="avs-batch-controls-label">{S.fieldCount}</span>
-                <div className="avs-batch-count-btns">
-                    {[2, 3, 4].map((n) => (
-                        <button key={n} type="button"
-                            className={`avs-batch-count-btn${count === n ? ' active' : ''}`}
-                            onClick={() => updateNodeData(id, { count: n })}
-                            disabled={Boolean(activeRun) || isRunning}
-                        >{n}</button>
-                    ))}
-                </div>
+            <div className="flex gap-2 justify-between items-center px-3 nodrag">
+                <span className="text-xs text-content-dimmed">{S.fieldCount}</span>
+                <OptionButtons
+                    options={[2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
+                    value={count}
+                    onSelect={(n) => !activeRun && !isRunning && updateNodeData(id, { count: n })}
+                />
             </div>
             <ModelNodeControls adapter={adapter} disabled={Boolean(activeRun) || isRunning}
                 id={id} kind="image" node={{ data }} onOpenModelPicker={openModelPicker} onOpenModelOptions={openModelOptions} />
             {data.modelKey && (
                 <div className="avs-model-override nodrag" title={S.nodeModelOverride}>
-                    <i className="ti ti-pin-filled"></i>
+                    <i className="ti ti-pin"></i>
                     <span>{modelDisplayName || data.modelKey}</span>
                     <button type="button" className="avs-model-override-clear"
                         onClick={() => updateNodeData(id, { modelKey: '' })}
-                        disabled={Boolean(activeRun) || isRunning} title="Revenir au modèle global">
+                        disabled={Boolean(activeRun) || isRunning} title={__('Back to the global model')}>
                         <i className="ti ti-x"></i>
                     </button>
                 </div>
@@ -13051,24 +12570,24 @@ function BatchNode({ id, data }) {
             )}
             {data.error && (
                 <div className="avs-error" title={data.error} role="status">
-                    <i className="ti ti-alert-triangle"></i>
+                    <i className="ti ti-alert-square-rounded"></i>
                     <span>{data.error}</span>
                 </div>
             )}
             <div className="avs-node-actions" data-has-secondary={outputs.length > 0 ? 'true' : 'false'}>
-                <button type="button" className="avs-run-button"
+                <button type="button" className="button button-sm grow"
                     disabled={Boolean(activeRun) || isRunning}
                     onClick={() => runBatch(id)}
                 >
-                    <i className={`ti ${isRunning ? 'ti-loader animate-spin' : 'ti-copy'}`}></i>
+                    {isRunning ? <Spinner size={16} /> : <i className="ti ti-copy"></i>}
                     {isRunning ? S.generating : S.batchGenerate}
                 </button>
                 {outputs.length > 0 && (
-                    <button type="button" className="avs-clear-button"
+                    <button type="button" className="px-0 w-9 button button-sm button-outline hover:text-failure"
                         onClick={() => clearNodeOutput(id)}
                         disabled={Boolean(activeRun) || isRunning}
                         title={S.clearResult}
-                    ><i className="ti ti-trash-x"></i></button>
+                    ><i className="ti ti-trash"></i></button>
                 )}
             </div>
         </BaseNode>
@@ -13110,7 +12629,7 @@ function CompareNode({ id, data }) {
                         <div key={i} className={`avs-compare-slot${isSelected ? ' selected' : ''}`}>
                             <div className="avs-compare-slot-header">
                                 <select
-                                    className="avs-compare-model-select nodrag"
+                                    className="input input-sm nodrag"
                                     value={slot.modelKey || ''}
                                     onChange={(e) => updateSlotModel(i, e.target.value)}
                                     disabled={Boolean(activeRun) || isRunning}
@@ -13145,24 +12664,24 @@ function CompareNode({ id, data }) {
             </div>
             {data.error && (
                 <div className="avs-error" title={data.error} role="status">
-                    <i className="ti ti-alert-triangle"></i>
+                    <i className="ti ti-alert-square-rounded"></i>
                     <span>{data.error}</span>
                 </div>
             )}
             <div className="avs-node-actions" data-has-secondary={hasOutputs ? 'true' : 'false'}>
-                <button type="button" className="avs-run-button"
+                <button type="button" className="button button-sm grow"
                     disabled={Boolean(activeRun) || isRunning}
                     onClick={() => runComparison(id)}
                 >
-                    <i className={`ti ${isRunning ? 'ti-loader animate-spin' : 'ti-layout-columns'}`}></i>
+                    {isRunning ? <Spinner size={16} /> : <i className="ti ti-layout-columns"></i>}
                     {isRunning ? S.generating : S.compareGenerate}
                 </button>
                 {hasOutputs && (
-                    <button type="button" className="avs-clear-button"
+                    <button type="button" className="px-0 w-9 button button-sm button-outline hover:text-failure"
                         onClick={() => clearNodeOutput(id)}
                         disabled={Boolean(activeRun) || isRunning}
                         title={S.clearResult}
-                    ><i className="ti ti-trash-x"></i></button>
+                    ><i className="ti ti-trash"></i></button>
                 )}
             </div>
         </BaseNode>
@@ -13184,10 +12703,10 @@ function CharacterNode({ id, data }) {
             {imageUrl ? (
                 <div className="avs-preview" data-fit="cover" data-ratio="1:1">
                     <button type="button" className="avs-preview-action"
-                        onClick={() => openMediaPreview({ label: data.title || 'Character', type: 'image', url: imageUrl })}
+                        onClick={() => openMediaPreview({ label: data.title || (VS_LOCALE === 'fr' ? 'Personnage' : 'Character'), type: 'image', url: imageUrl })}
                         title={S.previewImage}
                     >
-                        <i className="ti ti-arrows-maximize"></i>
+                        <i className="ti ti-maximize"></i>
                     </button>
                     <img src={imageUrl} alt="" />
                 </div>
@@ -13197,7 +12716,7 @@ function CharacterNode({ id, data }) {
                 </div>
             )}
             <div className="avs-character-meta nodrag">
-                <span className="avs-character-name">{data.characterName || 'Character'}</span>
+                <span className="avs-character-name">{data.characterName || (VS_LOCALE === 'fr' ? 'Personnage' : 'Character')}</span>
                 <div className="avs-character-strength">
                     <span>{S.fieldStrength}</span>
                     <span>{strength}%</span>
@@ -13207,57 +12726,16 @@ function CharacterNode({ id, data }) {
     );
 }
 
-function MediaPreviewModal({ media, onClose, onCopy, onSave }) {
-    const canSave = Boolean(media.resource?.id);
-
-    return (
-        <div className="avs-media-modal" role="dialog" aria-modal="true" aria-label={media.label} onClick={onClose}>
-            <div className="avs-media-modal-panel" onClick={(event) => event.stopPropagation()}>
-                <div className="avs-media-modal-head">
-                    <div>
-                        <span>{media.type}</span>
-                        <strong>{media.label}</strong>
-                    </div>
-                    <div className="avs-media-modal-actions">
-                        <button type="button" onClick={() => onCopy(media.url)} title="Copy link">
-                            <i className="ti ti-copy"></i>
-                        </button>
-                        {canSave && (
-                            <button type="button" onClick={() => onSave(media.resource, media.type)} title="Save to library">
-                                <i className="ti ti-device-floppy"></i>
-                            </button>
-                        )}
-                        <a href={media.url} download title="Télécharger">
-                            <i className="ti ti-download"></i>
-                        </a>
-                        <button type="button" onClick={onClose} title="Fermer">
-                            <i className="ti ti-x"></i>
-                        </button>
-                    </div>
-                </div>
-                <div className="avs-media-modal-stage">
-                    {media.type === 'image' ? (
-                        <img src={media.url} alt="" />
-                    ) : media.type === 'audio' ? (
-                        <audio src={media.url} controls autoPlay className="avs-audio-player" />
-                    ) : (
-                        <video src={media.url} poster={media.poster} controls autoPlay muted />
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function BaseNode({ children, className = '', icon, id, reviewComments, reviewNote, reviewStatus, status, title }) {
+function BaseNode({ children, className = '', headActions = null, icon, id, reviewComments, reviewNote, reviewStatus, status, title }) {
     return (
         <div className={`avs-node ${className}`} data-status={status || 'idle'}>
             <div className="avs-node-head">
-                <span className="avs-node-icon">
-                    <i className={`ti ${icon}`}></i>
+                <span className="tool-icon size-7 shrink-0">
+                    <i className={`ti ${icon} text-sm`}></i>
                 </span>
                 <strong>{title}</strong>
                 <ReviewBadge comments={reviewComments} note={reviewNote} status={reviewStatus} />
+                {headActions}
                 {status && <StatusDot status={status} />}
                 <NodeInlineActions nodeId={id} />
             </div>
@@ -13265,6 +12743,9 @@ function BaseNode({ children, className = '', icon, id, reviewComments, reviewNo
         </div>
     );
 }
+
+// The small icon buttons of the node's floating toolbar.
+const NODE_TOOL_BUTTON = 'flex justify-center items-center rounded-lg size-6 text-content-dimmed transition-colors hover:bg-intermediate hover:text-content disabled:opacity-50 disabled:pointer-events-none';
 
 function NodeInlineActions({ nodeId }) {
     const { activeRun, deleteNode, duplicateNode, resetNode } = useVisualStudio();
@@ -13285,14 +12766,16 @@ function NodeInlineActions({ nodeId }) {
         <div className="avs-node-manage nodrag nopan" onPointerDown={stopNodeInteraction}>
             <button
                 type="button"
+                className={NODE_TOOL_BUTTON}
                 onClick={(event) => handleAction(event, resetNode)}
                 disabled={isRunLocked}
                 title={isRunLocked ? S.resetNodeLocked : S.resetNode}
             >
-                <i className="ti ti-rotate-clockwise"></i>
+                <i className="ti ti-refresh"></i>
             </button>
             <button
                 type="button"
+                className={NODE_TOOL_BUTTON}
                 onClick={(event) => handleAction(event, duplicateNode)}
                 title={S.duplicateNode}
             >
@@ -13300,6 +12783,7 @@ function NodeInlineActions({ nodeId }) {
             </button>
             <button
                 type="button"
+                className={NODE_TOOL_BUTTON}
                 onClick={(event) => handleAction(event, deleteNode)}
                 disabled={isRunLocked}
                 title={isRunLocked ? S.deleteNodeLocked : S.deleteNode}
@@ -13329,18 +12813,17 @@ function ReviewBadge({ comments, note, status }) {
     }
 
     if (commentCount > 0) {
-        titleParts.push(`${commentCount} comment${commentCount > 1 ? 's' : ''}`);
+        titleParts.push(`${commentCount} ${VS_LOCALE === 'fr' ? 'commentaire' : 'comment'}${commentCount > 1 ? 's' : ''}`);
     }
 
     return (
         <span
-            className="avs-review-badge"
-            data-review={normalizedStatus}
-            title={titleParts.join(' - ')}
+            className={`badge shrink-0${normalizedStatus === 'approved' ? ' badge-success' : normalizedStatus === 'needs_work' ? ' badge-failure' : ''}`}
+            data-tooltip={titleParts.join(' - ')}
             aria-label={titleParts.join(' - ')}
         >
             <i className={`ti ${icon}`}></i>
-            {commentCount > 0 && <em>{commentCount}</em>}
+            {commentCount > 0 && commentCount}
         </span>
     );
 }
@@ -13372,7 +12855,7 @@ function normalizeReviewComments(comments) {
             }
 
             return {
-                author: String(comment?.author || 'You').trim().slice(0, 80) || 'You',
+                author: String(comment?.author || (VS_LOCALE === 'fr' ? 'Vous' : 'You')).trim().slice(0, 80) || (VS_LOCALE === 'fr' ? 'Vous' : 'You'),
                 authorAvatar: comment?.authorAvatar || comment?.author_avatar || '',
                 authorId: comment?.authorId || comment?.author_id || null,
                 body: body.slice(0, 500),
@@ -13392,23 +12875,14 @@ function normalizeCurrentUserSnapshot(user = {}) {
     ].filter(Boolean).join(' ').trim()
         || source.name
         || source.email
-        || 'You';
+        || (VS_LOCALE === 'fr' ? 'Vous' : 'You');
 
     return {
         avatar: source.avatar || '',
         id: source.id ? String(source.id) : null,
         isAdmin: Boolean(source.is_admin || source.isAdmin || source.role === 'admin' || source.role === 1),
-        name: String(name).trim().slice(0, 80) || 'You',
+        name: String(name).trim().slice(0, 80) || (VS_LOCALE === 'fr' ? 'Vous' : 'You'),
     };
-}
-
-function getInitials(value) {
-    return String(value || 'U')
-        .split(/[\s._@-]+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join('') || 'U';
 }
 
 function StatusDot({ status }) {
@@ -13417,7 +12891,7 @@ function StatusDot({ status }) {
 
     return (
         <span className="avs-status" data-status={status} title={label} aria-label={label}>
-            <i className={`ti ${icon}`}></i>
+            {icon === 'spinner' ? <Spinner size={14} /> : <i className={`ti ${icon}`}></i>}
             <span>{label}</span>
         </span>
     );
@@ -13427,7 +12901,7 @@ function useVisualStudio() {
     const context = useContext(VisualStudioContext);
 
     if (!context) {
-        throw new Error('Canva context is not available.');
+        throw new Error((VS_LOCALE === 'fr' ? 'Le contexte du canva n’est pas disponible.' : 'Canva context is not available.'));
     }
 
     return context;
@@ -13464,43 +12938,6 @@ function visualWorkflowTabs(kind = 'image') {
     return [];
 }
 
-function visualWorkflowDescription(workflow = '') {
-    return VISUAL_WORKFLOW_DESCRIPTIONS[workflow] || '';
-}
-
-function visualWorkflowCount(adapters = [], workflow = '', kind = 'image') {
-    if (!workflow) {
-        return visibleStudioAdapters(adapters).length;
-    }
-
-    return visibleStudioAdapters(adapters).filter((adapter) => workflowAdapterMatches(adapter, workflow, kind)).length;
-}
-
-function visualWorkflowAdapters(adapters = [], workflow = '', kind = 'image') {
-    const visible = visibleStudioAdapters(adapters);
-
-    if (!workflow) {
-        return visible;
-    }
-
-    const filtered = visible.filter((adapter) => workflowAdapterMatches(adapter, workflow, kind));
-    return filtered.length ? filtered : visible;
-}
-
-function defaultVisualWorkflow(adapters = [], kind = 'image', nodeRole = '') {
-    const tabs = visualWorkflowTabs(kind);
-    if (tabs.length === 0) {
-        return '';
-    }
-
-    const preferred = visualWorkflowForNode({ data: { role: nodeRole || '' } }, kind);
-    if (preferred && visualWorkflowCount(adapters, preferred, kind) > 0) {
-        return preferred;
-    }
-
-    return tabs.find((tab) => visualWorkflowCount(adapters, tab.key, kind) > 0)?.key || tabs[0]?.key || '';
-}
-
 function visualWorkflowForNode(node, kind = 'image', nodes = [], edges = []) {
     const role = getNodeRole(node) || node?.data?.role || '';
 
@@ -13534,38 +12971,6 @@ function visualAdapterDisplayName(adapter, nodeOrRole = null, kind = 'image') {
         : visualWorkflowForNode(nodeOrRole, kind);
 
     return workflowAdapterDisplayName(adapter, workflow, visualWorkflowTabs(kind), kind);
-}
-
-function modelProviderLabel(adapter) {
-    return adapter?.model?.config?.product?.family
-        || adapter?.model?.provider?.name
-        || adapter?.model?.provider
-        || adapter?.name
-        || 'Autres modèles';
-}
-
-function modelProviderKey(label) {
-    return String(label || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'other';
-}
-
-function groupModelAdapters(adapters = []) {
-    const groups = [];
-    const index = new Map();
-
-    adapters.forEach((adapter) => {
-        const label = modelProviderLabel(adapter);
-        const key = modelProviderKey(label);
-
-        if (!index.has(key)) {
-            const group = { key, label, adapters: [] };
-            index.set(key, group);
-            groups.push(group);
-        }
-
-        index.get(key).adapters.push(adapter);
-    });
-
-    return groups;
 }
 
 function isImageUpscaleAdapter(adapter) {
@@ -13710,11 +13115,20 @@ function pickVideoAdapterForNode(adapters, globalAdapter, node, nodes = [], edge
     const compatible = filterVideoAdaptersForWorkflows(adapters, workflows);
     const canonicalKey = (key) => resolveAdapterAlias(adapters, key)?.model?.key || String(key || '').trim();
 
-    return selectCompatibleVideoAdapter(compatible, {
+    const selected = selectCompatibleVideoAdapter(compatible, {
         requestedKey: canonicalKey(requestedKey),
         globalKey: canonicalKey(globalAdapter?.model?.key),
         preferredKey: canonicalKey(preferredModelKey),
     });
+    if (!selected) return selected;
+    const activeWorkflow = workflows.find((workflow) => adapterSupportsAnyWorkflow(selected, [workflow])) || 'video.create';
+    return {
+        ...selected,
+        model: {
+            ...selected.model,
+            config: workflowActiveModelConfig(selected, activeWorkflow, 'video'),
+        },
+    };
 }
 
 function pickAdapterByKey(adapters, globalAdapter, modelKey = '') {
@@ -13783,31 +13197,13 @@ function getLastUsedModel(namespace) {
     return lastUsed.getLastUsed(namespace);
 }
 
-function matchesModelSearch(query, adapter, nodeRole = '', kind = 'image') {
-    const needle = query.trim().toLocaleLowerCase();
-
-    if (!needle) {
-        return true;
-    }
-
-    const workflow = visualWorkflowForNode({ data: { role: nodeRole } }, kind);
-    const modelDisplayName = workflowAdapterDisplayName(adapter, workflow, visualWorkflowTabs(kind), kind);
-
-    return [
-        adapter?.name,
-        adapter?.model?.name,
-        modelDisplayName,
-        adapter?.model?.description,
-    ].some((value) => String(value || '').toLocaleLowerCase().includes(needle));
-}
-
 function getModelParamPresentation(kind, field) {
     const lookup = kind === 'video'
         ? VIDEO_MODEL_PARAM_PRESENTATION
         : IMAGE_MODEL_PARAM_PRESENTATION;
 
     return lookup[field.key] || {
-        icon: 'ti-adjustments',
+        icon: 'ti-adjustments-horizontal',
         label: field.label || field.key,
     };
 }
@@ -13904,7 +13300,7 @@ function getNodeRole(node) {
 }
 
 function createNodeFromCatalog(catalogId, position) {
-    const item = NODE_CATALOG_ITEMS.find((candidate) => candidate.id === catalogId);
+    const item = nodeCatalogItems().find((candidate) => candidate.id === catalogId);
 
     if (!item) {
         return null;
@@ -13924,16 +13320,22 @@ function createNodeFromCatalog(catalogId, position) {
 }
 
 function createNodeDuplicate(node) {
+    const { parentId, extent, expandParent, ...base } = sanitizeNode(node);
+    // La copie repart sans historique d'exécution ni média de sortie.
+    const data = Object.fromEntries(
+        Object.entries(node.data || {}).filter(([key]) => !/^(runs|currentRunId.*|lastRunAt|image|video|audio)$/.test(key)),
+    );
+
     return {
-        ...sanitizeNode(node),
+        ...base,
         id: createNodeId(getNodeRole(node) || node.type),
         position: {
             x: Number(node.position?.x || 0) + 36,
             y: Number(node.position?.y || 0) + 36,
         },
         data: {
-            ...(node.data || {}),
-            title: `${node.data?.title || 'Node'} copy`,
+            ...data,
+            title: `${node.data?.title || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node')} ${VS_LOCALE === 'fr' ? '(copie)' : 'copy'}`,
             status: TRANSIENT_NODE_STATUSES.has(node.data?.status) ? 'idle' : node.data?.status,
             error: null,
             output: null,
@@ -13949,7 +13351,7 @@ function createNodeReset(node) {
     }
 
     const role = getNodeRole(current);
-    const item = NODE_CATALOG_ITEMS.find((candidate) => (
+    const item = nodeCatalogItems().find((candidate) => (
         candidate.id === role || candidate.data?.role === role
     ));
     const defaultData = item
@@ -13959,7 +13361,7 @@ function createNodeReset(node) {
         }
         : {
             role,
-            title: current.data?.title || 'Node',
+            title: current.data?.title || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node'),
         };
     const reviewData = {
         ...(current.data?.reviewStatus ? { reviewStatus: current.data.reviewStatus } : {}),
@@ -14153,6 +13555,7 @@ function createFlowEdge(source, target, connection = {}) {
         source,
         target,
         type: 'smoothstep',
+        pathOptions: { borderRadius: 12 },
         markerEnd: { type: MarkerType.ArrowClosed },
     };
 }
@@ -14373,39 +13776,6 @@ function hasEquivalentFlowEdge(edges, connection) {
     ));
 }
 
-function installVisualStudioDomMutationGuard() {
-    if (typeof window === 'undefined' || typeof Node === 'undefined') {
-        return;
-    }
-
-    const guardKey = '__avataworkVisualStudioDomMutationGuard';
-
-    if (window[guardKey]) {
-        return;
-    }
-
-    const nativeRemoveChild = Node.prototype.removeChild;
-    const nativeInsertBefore = Node.prototype.insertBefore;
-
-    Node.prototype.removeChild = function removeChildGuard(child) {
-        if (child && child.parentNode !== this) {
-            return child;
-        }
-
-        return nativeRemoveChild.call(this, child);
-    };
-
-    Node.prototype.insertBefore = function insertBeforeGuard(newNode, referenceNode) {
-        if (referenceNode && referenceNode.parentNode !== this) {
-            return this.appendChild(newNode);
-        }
-
-        return nativeInsertBefore.call(this, newNode, referenceNode);
-    };
-
-    window[guardKey] = true;
-}
-
 function getCanvasCenter(instance, count) {
     const rect = document.querySelector('.avs-flow-shell')?.getBoundingClientRect();
     const offset = (count % 5) * 18;
@@ -14432,7 +13802,7 @@ function getCanvasCenter(instance, count) {
     };
 }
 
-function isConnectionAllowed(connection, nodes) {
+function isConnectionAllowed(connection, nodes, edges = []) {
     if (!connection?.source || !connection?.target || connection.source === connection.target) {
         return false;
     }
@@ -14443,6 +13813,11 @@ function isConnectionAllowed(connection, nodes) {
     const targetRole = getNodeRole(target);
 
     if (!sourceRole || !targetRole) {
+        return false;
+    }
+
+    // Une boucle ne s'exécute jamais : la cible ne doit pas déjà mener à la source.
+    if (hasPathBetween(connection.target, connection.source, edges)) {
         return false;
     }
 
@@ -14484,7 +13859,7 @@ function validateFlow(nodes, edges, modelContext = {}) {
             issues.push(createEdgeValidationIssue(
                 edge,
                 'missing_node',
-                'A connection points to a missing node.',
+                (VS_LOCALE === 'fr' ? 'Une connexion pointe vers un nœud manquant.' : 'A connection points to a missing node.'),
                 nodes
             ));
             continue;
@@ -14494,13 +13869,24 @@ function validateFlow(nodes, edges, modelContext = {}) {
             issues.push(createEdgeValidationIssue(
                 edge,
                 'invalid_connection',
-                'A connection is not supported by this flow.',
+                (VS_LOCALE === 'fr' ? 'Une connexion n’est pas prise en charge par ce flux.' : 'A connection is not supported by this flow.'),
                 nodes
             ));
             continue;
         }
 
         validEdges.push(edge);
+    }
+
+    for (const nodeId of findCycleNodeIds(nodes, validEdges)) {
+        const node = nodes.find((candidate) => candidate.id === nodeId);
+        issues.push(createNodeValidationIssue(
+            node,
+            'cycle',
+            VS_LOCALE === 'fr'
+                ? `${node?.data?.title || 'Un nœud'} fait partie d’une boucle : le flux ne peut pas s’exécuter.`
+                : `${node?.data?.title || 'A node'} is part of a loop: the flow cannot run.`
+        ));
     }
 
     for (const node of nodes) {
@@ -14518,19 +13904,19 @@ function validateFlow(nodes, edges, modelContext = {}) {
         }
 
         if (role === 'prompt' && outbound.length > 0 && !String(node.data?.prompt || '').trim()) {
-            issues.push(createNodeValidationIssue(node, 'missing_prompt', `${node.data?.title || 'Prompt'} needs text.`));
+            issues.push(createNodeValidationIssue(node, 'missing_prompt', (VS_LOCALE === 'fr' ? `${node.data?.title || 'Invite'} a besoin d’un texte.` : `${node.data?.title || 'Prompt'} needs text.`)));
         }
 
         if (role === 'imageInput' && outbound.length > 0 && !String(node.data?.imageUrl || '').trim()) {
-            issues.push(createNodeValidationIssue(node, 'missing_image_url', `${node.data?.title || 'Image input'} needs an uploaded or library image.`));
+            issues.push(createNodeValidationIssue(node, 'missing_image_url', (VS_LOCALE === 'fr' ? `${node.data?.title || 'Image source'} a besoin d’une image importée ou issue de la bibliothèque.` : `${node.data?.title || 'Image input'} needs an uploaded or library image.`)));
         }
 
         if (role === 'videoInput' && outbound.length > 0 && !String(node.data?.videoUrl || '').trim()) {
-            issues.push(createNodeValidationIssue(node, 'missing_video_url', `${node.data?.title || 'Video input'} needs a video source.`));
+            issues.push(createNodeValidationIssue(node, 'missing_video_url', (VS_LOCALE === 'fr' ? `${node.data?.title || 'Vidéo source'} a besoin d’une source vidéo.` : `${node.data?.title || 'Video input'} needs a video source.`)));
         }
 
         if (role === 'maskInput' && outbound.length > 0 && !String(node.data?.imageUrl || '').trim()) {
-            issues.push(createNodeValidationIssue(node, 'missing_mask_url', `${node.data?.title || 'Mask input'} needs an uploaded or library image.`));
+            issues.push(createNodeValidationIssue(node, 'missing_mask_url', (VS_LOCALE === 'fr' ? `${node.data?.title || 'Masque'} a besoin d’une image importée ou issue de la bibliothèque.` : `${node.data?.title || 'Mask input'} needs an uploaded or library image.`)));
         }
 
         if (role === 'referenceImage' && outbound.length > 0 && !String(node.data?.imageUrl || '').trim()) {
@@ -14559,7 +13945,7 @@ function validateFlow(nodes, edges, modelContext = {}) {
                 : [...EDIT_IMAGE_SOURCE_ROLES, ...IMAGE_PRODUCER_ROLES];
 
             if (!hasInboundRole(inbound, nodes, sourceRoles)) {
-                issues.push(createNodeValidationIssue(node, 'missing_edit_source', `${node.data?.title || 'Image edit'} needs a source image.`));
+                issues.push(createNodeValidationIssue(node, 'missing_edit_source', (VS_LOCALE === 'fr' ? `${node.data?.title || 'Édition d’image'} a besoin d’une image source.` : `${node.data?.title || 'Image edit'} needs a source image.`)));
             }
 
             if (role === 'imageEdit' && !hasInboundRole(inbound, nodes, ['prompt']) && !String(node.data?.instruction || '').trim()) {
@@ -14597,6 +13983,26 @@ function validateFlow(nodes, edges, modelContext = {}) {
                     ? `${node.data?.title || 'Génération vidéo'} utilise un modèle incompatible avec ses entrées connectées.`
                     : `${node.data?.title || 'Video generation'} uses a model that does not match its connected inputs.`
             ));
+        }
+
+        if (role === 'videoGeneration') {
+            const frameAdapter = resolveVideoValidationAdapter(node, modelContext, nodes, validEdges);
+            const durationIssue = videoDurationValidationMessage(node, frameAdapter);
+            if (durationIssue) {
+                issues.push(createNodeValidationIssue(node, 'unsupported_video_duration', durationIssue));
+            }
+            const frameLimit = Number(frameAdapter?.model?.config?.frames?.limit || 0);
+            const connectedFrames = resolveVideoFramesForNode(nodes, validEdges, node.id).frames.length;
+
+            if (frameLimit > 0 && connectedFrames > frameLimit) {
+                issues.push(createNodeValidationIssue(
+                    node,
+                    'too_many_frames',
+                    VS_LOCALE === 'fr'
+                        ? `${node.data?.title || 'Génération vidéo'} : ${frameAdapter.model.name} n’accepte que ${frameLimit} image${frameLimit > 1 ? 's' : ''} en entrée, ${connectedFrames} sont connectées.`
+                        : `${node.data?.title || 'Video generation'}: ${frameAdapter.model.name} accepts only ${frameLimit} input image${frameLimit > 1 ? 's' : ''}, ${connectedFrames} are connected.`
+                ));
+            }
         }
 
         if (
@@ -14644,18 +14050,29 @@ function validateFlow(nodes, edges, modelContext = {}) {
     };
 }
 
+function videoDurationValidationMessage(node, adapter) {
+    const duration = node?.data?.params?.duration;
+    const options = adapter?.model?.config?.params?.find(param => param.key === 'duration')?.options || [];
+    if (duration == null || duration === '' || !options.length
+        || options.some(option => String(option.value) === String(duration))) return '';
+    const allowed = options.map(option => option.value).join(', ');
+    return VS_LOCALE === 'fr'
+        ? `${node?.data?.title || 'Génération vidéo'} : choisissez une durée compatible (${allowed} secondes) dans les réglages du modèle.`
+        : `${node?.data?.title || 'Video generation'}: choose a supported duration (${allowed} seconds) in the model settings.`;
+}
+
 function createNodeValidationIssue(node, type, message) {
     const role = getNodeRole(node);
 
     return {
         debug: {
             nodeId: node.id,
-            nodeLabel: node.data?.title || ROLE_LABELS[role] || 'Node',
+            nodeLabel: node.data?.title || ROLE_LABELS[role] || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node'),
             nodeRole: role || 'unknown',
         },
         message,
         nodeId: node.id,
-        nodeLabel: node.data?.title || ROLE_LABELS[role] || 'Node',
+        nodeLabel: node.data?.title || ROLE_LABELS[role] || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node'),
         nodeRole: role || 'unknown',
         type,
     };
@@ -14671,19 +14088,19 @@ function createEdgeValidationIssue(edge, type, message, nodes) {
         debug: {
             edgeId: edge.id,
             sourceId: edge.source,
-            sourceLabel: source?.data?.title || ROLE_LABELS[sourceRole] || 'Missing source',
+            sourceLabel: source?.data?.title || ROLE_LABELS[sourceRole] || (VS_LOCALE === 'fr' ? 'Source manquante' : 'Missing source'),
             sourceRole: sourceRole || 'missing',
             targetId: edge.target,
-            targetLabel: target?.data?.title || ROLE_LABELS[targetRole] || 'Missing target',
+            targetLabel: target?.data?.title || ROLE_LABELS[targetRole] || (VS_LOCALE === 'fr' ? 'Cible manquante' : 'Missing target'),
             targetRole: targetRole || 'missing',
         },
         edgeId: edge.id,
         message,
         sourceId: edge.source,
-        sourceLabel: source?.data?.title || ROLE_LABELS[sourceRole] || 'Missing source',
+        sourceLabel: source?.data?.title || ROLE_LABELS[sourceRole] || (VS_LOCALE === 'fr' ? 'Source manquante' : 'Missing source'),
         sourceRole: sourceRole || 'missing',
         targetId: edge.target,
-        targetLabel: target?.data?.title || ROLE_LABELS[targetRole] || 'Missing target',
+        targetLabel: target?.data?.title || ROLE_LABELS[targetRole] || (VS_LOCALE === 'fr' ? 'Cible manquante' : 'Missing target'),
         targetRole: targetRole || 'missing',
         type,
     };
@@ -14911,25 +14328,6 @@ function enrichPromptWithProjectContext(prompt, projectContext) {
     }
 
     return `${context}\n\nGeneration prompt:\n${basePrompt}`;
-}
-
-function resolveImageForNode(nodes, edges, targetId) {
-    const imageNode = findNearestInboundNode(nodes, edges, targetId, ['imageGeneration', 'imageInput']);
-
-    if (!imageNode) {
-        return null;
-    }
-
-    if (getNodeRole(imageNode) === 'imageInput' && imageNode.data?.imageUrl) {
-        return {
-            id: imageNode.id,
-            output_file: {
-                url: imageNode.data.imageUrl,
-            },
-        };
-    }
-
-    return imageNode.data?.output || null;
 }
 
 // Resolves the ordered frames + routing mode for a video node.
@@ -15336,7 +14734,7 @@ function createStaticImageInputResource(node) {
         object: 'image',
         id: node.data?.sourceImageId || null,
         model: null,
-        title: node.data?.sourceImageTitle || node.data?.title || 'Image input',
+        title: node.data?.sourceImageTitle || node.data?.title || (VS_LOCALE === 'fr' ? 'Image source' : 'Image input'),
         cost: null,
         params: {},
         output_file: {
@@ -15733,7 +15131,7 @@ function createFlowPreflightSummary(
     if (!normalizedNodes.length) {
         warnings.push(isFr ? 'Ajouter un modèle ou un nœud.' : 'Add a template or node.');
     } else if (hasNoExecutableNodes) {
-        warnings.push(isFr ? 'Ajouter un generateur image, video ou audio.' : 'Add an image, video, or audio generator.');
+        warnings.push(isFr ? 'Ajouter un générateur image, vidéo ou audio.' : 'Add an image, video, or audio generator.');
     }
 
     if (hasUnavailableModels) {
@@ -15777,7 +15175,7 @@ function createFlowPreflightSummary(
         lastRunLabel: formatPreflightLastRunAt(lastRunAt),
         lastRunState: lastRunAt ? 'ready' : 'idle',
         message: isReady
-            ? 'OK'
+            ? (isFr ? 'Prêt' : 'OK')
             : `${pendingCount || 1} ${isFr ? 'point' : 'item'}${pendingCount > 1 ? 's' : ''}`,
         nodeCount: normalizedNodes.length,
         runErrors,
@@ -15802,7 +15200,7 @@ function formatPreflightLastRunAt(value) {
         });
     }
 
-    return date.toLocaleDateString([], {
+    return date.toLocaleDateString(VS_LOCALE === 'fr' ? 'fr-FR' : 'en-US', {
         day: '2-digit',
         month: 'short',
     });
@@ -15846,14 +15244,16 @@ function createExecutableCostEstimate(
     if (IMAGE_PRODUCER_ROLES.includes(role)) {
         return createAdapterCostEstimate(
             pickImageAdapterForRole(imageAdapters, imageAdapter, role, data.modelKey),
-            'image'
+            'image',
+            data.params || {}
         );
     }
 
     if (role === 'videoGeneration') {
         return createAdapterCostEstimate(
             pickAdapterByKey(videoAdapters, videoAdapter, data.modelKey),
-            'video'
+            'video',
+            data.params || {}
         );
     }
 
@@ -15865,17 +15265,6 @@ function createExecutableCostEstimate(
     }
 
     return null;
-}
-
-function createAdapterCostEstimate(adapter, kind) {
-    const model = adapter?.model || null;
-
-    return {
-        available: Boolean(model?.granted),
-        cost: Number(model?.estimation || 0),
-        kind,
-        modelName: model?.name || model?.key || null,
-    };
 }
 
 function multiplyCostEstimate(estimate, count) {
@@ -15923,21 +15312,21 @@ function formatCostEstimateLabel(estimate) {
         return S.costUnavailable;
     }
 
-    return `Est. ${formatCredits(estimate.cost)}`;
+    return `${S.estimatePrefix} ${formatCredits(estimate.cost)}`;
 }
 
 function formatCredits(value) {
     const amount = Number(value || 0);
 
     if (!Number.isFinite(amount) || amount <= 0) {
-        return '0 credits';
+        return `0 ${S.creditMany}`;
     }
 
     const formatted = amount % 1 === 0
         ? String(amount)
         : amount.toFixed(2).replace(/\.?0+$/, '');
 
-    return `${formatted} credit${amount === 1 ? '' : 's'}`;
+    return `${formatted} ${amount === 1 ? S.creditOne : S.creditMany}`;
 }
 
 function createMiniMapSnapshot(nodes = [], edges = [], viewport = DEFAULT_VIEWPORT, shellSize = null) {
@@ -15980,6 +15369,7 @@ function createMiniMapNodeData(node) {
         role: getNodeRole(node),
         kind: data.kind || null,
         modelKey: data.modelKey || '',
+        params: { ...(data.params || {}) },
         count: data.count ?? null,
         slots: Array.isArray(data.slots)
             ? data.slots.map((slot) => ({ modelKey: slot?.modelKey || '' }))
@@ -16137,7 +15527,7 @@ function createTemplateFlowProposal(request, context = {}) {
     if (wantsAdd && wantsReference && context.currentNodes?.length) {
         return createFlowReferenceAugmentProposal(context, {
             promptText,
-            title: wantsProduct ? 'Product reference update' : 'Reference update',
+            title: wantsProduct ? (VS_LOCALE === 'fr' ? 'Ajout d’une référence produit' : 'Product reference update') : (VS_LOCALE === 'fr' ? 'Ajout d’une référence' : 'Reference update'),
             wantsProduct,
         });
     }
@@ -16174,7 +15564,7 @@ function createTemplateFlowProposal(request, context = {}) {
         const data = { ...(node.data || {}) };
 
         if (role === 'prompt') {
-            data.title = wantsProduct ? 'Campaign prompt' : wantsSport ? 'Sports prompt' : data.title;
+            data.title = wantsProduct ? (VS_LOCALE === 'fr' ? 'Invite de campagne' : 'Campaign prompt') : wantsSport ? (VS_LOCALE === 'fr' ? 'Invite sport' : 'Sports prompt') : data.title;
             data.prompt = promptText;
         }
 
@@ -16183,7 +15573,7 @@ function createTemplateFlowProposal(request, context = {}) {
         }
 
         if (role === 'finalOutput') {
-            data.outputName = `${title} output`;
+            data.outputName = VS_LOCALE === 'fr' ? `Sortie ${title}` : `${title} output`;
         }
 
         if (role === 'referenceImage' && wantsReference) {
@@ -16202,7 +15592,7 @@ function createTemplateFlowProposal(request, context = {}) {
             ...flow,
             viewport: flow.viewport || DEFAULT_VIEWPORT,
         },
-        actions: [`Create ${flow.nodes.length} nodes from a system template.`],
+        actions: [VS_LOCALE === 'fr' ? `Créer ${flow.nodes.length} nœuds à partir d’un modèle système.` : `Create ${flow.nodes.length} nodes from a system template.`],
         intent,
         mode: 'replace',
         summary,
@@ -16219,7 +15609,7 @@ function createFlowRepairProposal(context = {}, options = {}) {
             const allowed = edge && isConnectionAllowed(edge, nodes);
 
             if (!allowed && edge) {
-                actions.push(`Remove unsupported edge ${edge.source} -> ${edge.target}.`);
+                actions.push(VS_LOCALE === 'fr' ? `Retirer la connexion non prise en charge ${edge.source} -> ${edge.target}.` : `Remove unsupported edge ${edge.source} -> ${edge.target}.`);
             }
 
             return allowed;
@@ -16247,7 +15637,7 @@ function createFlowRepairProposal(context = {}, options = {}) {
             ...dataPatch,
         };
         nodes = [...nodes, node];
-        actions.push(`Add ${ROLE_LABELS[role] || role} node.`);
+        actions.push(VS_LOCALE === 'fr' ? `Ajouter un nœud ${ROLE_LABELS[role] || role}.` : `Add ${ROLE_LABELS[role] || role} node.`);
 
         return node;
     };
@@ -16265,12 +15655,12 @@ function createFlowRepairProposal(context = {}, options = {}) {
         }
 
         edges = [...edges, createFlowEdge(source.id, target.id)];
-        actions.push(`Connect ${source.data?.title || source.id} -> ${target.data?.title || target.id}.`);
+        actions.push(`${VS_LOCALE === 'fr' ? 'Connecter' : 'Connect'} ${source.data?.title || source.id} -> ${target.data?.title || target.id}.`);
     };
     const ensurePrompt = () => {
         const prompt = ensureNode('prompt', {
             prompt: options.promptText || seedPrompt,
-            title: options.wantsProduct ? 'Campaign prompt' : options.wantsSport ? 'Sports prompt' : 'Prompt',
+            title: options.wantsProduct ? (VS_LOCALE === 'fr' ? 'Invite de campagne' : 'Campaign prompt') : options.wantsSport ? (VS_LOCALE === 'fr' ? 'Invite sport' : 'Sports prompt') : (VS_LOCALE === 'fr' ? 'Invite' : 'Prompt'),
         });
 
         if (prompt && !String(prompt.data?.prompt || '').trim()) {
@@ -16278,22 +15668,22 @@ function createFlowRepairProposal(context = {}, options = {}) {
                 ...(prompt.data || {}),
                 prompt: options.promptText || seedPrompt,
             };
-            actions.push('Fill empty prompt with the request.');
+            actions.push((VS_LOCALE === 'fr' ? 'Remplir l’invite vide avec la demande.' : 'Fill empty prompt with the request.'));
         }
 
         return prompt;
     };
     const ensureMotion = () => {
         const motion = ensureNode('motionPrompt', {
-            prompt: options.motionText || 'Slow cinematic push-in, natural movement, premium ad pacing.',
+            prompt: options.motionText || (VS_LOCALE === 'fr' ? 'Travelling avant lent et cinématographique, mouvement naturel, rythme publicitaire premium.' : 'Slow cinematic push-in, natural movement, premium ad pacing.'),
         });
 
         if (motion && !String(motion.data?.prompt || '').trim()) {
             motion.data = {
                 ...(motion.data || {}),
-                prompt: options.motionText || 'Slow cinematic push-in, natural movement, premium ad pacing.',
+                prompt: options.motionText || (VS_LOCALE === 'fr' ? 'Travelling avant lent et cinématographique, mouvement naturel, rythme publicitaire premium.' : 'Slow cinematic push-in, natural movement, premium ad pacing.'),
             };
-            actions.push('Fill empty motion prompt.');
+            actions.push((VS_LOCALE === 'fr' ? 'Remplir l’invite de mouvement vide.' : 'Fill empty motion prompt.'));
         }
 
         return motion;
@@ -16310,7 +15700,7 @@ function createFlowRepairProposal(context = {}, options = {}) {
                 return node;
             }
 
-            actions.push(`Fill prompt "${node.data?.title || node.id}".`);
+            actions.push(VS_LOCALE === 'fr' ? `Remplir l’invite « ${node.data?.title || node.id} ».` : `Fill prompt "${node.data?.title || node.id}".`);
             return {
                 ...node,
                 data: {
@@ -16369,7 +15759,7 @@ function createFlowRepairProposal(context = {}, options = {}) {
 
     if (!nodes.some((node) => getNodeRole(node) === 'finalOutput')) {
         ensureNode('finalOutput', {
-            outputName: `${options.title || 'Repaired flow'} output`,
+            outputName: VS_LOCALE === 'fr' ? `Sortie ${options.title || 'Flux réparé'}` : `${options.title || 'Repaired flow'} output`,
         });
     }
 
@@ -16392,7 +15782,7 @@ function createFlowRepairProposal(context = {}, options = {}) {
     nodes = arrangeFlowNodes(nodes);
 
     return {
-        actions: actions.length ? actions : ['No structural repair needed; current flow is already valid.'],
+        actions: actions.length ? actions : [(VS_LOCALE === 'fr' ? 'Aucune réparation nécessaire : le flux actuel est déjà valide.' : 'No structural repair needed; current flow is already valid.')],
         flow: {
             edges,
             nodes,
@@ -16401,9 +15791,9 @@ function createFlowRepairProposal(context = {}, options = {}) {
         intent: 'repair-current-flow',
         mode: 'repair',
         summary: actions.length
-            ? 'Repair proposal based on the current canvas, preserving existing nodes and adding only missing structure.'
-            : 'The current flow has no structural issue the automatic repair can resolve.',
-        title: options.title || 'Repaired current flow',
+            ? (VS_LOCALE === 'fr' ? 'Proposition de réparation à partir du canva actuel : les nœuds existants sont conservés, seule la structure manquante est ajoutée.' : 'Repair proposal based on the current canvas, preserving existing nodes and adding only missing structure.')
+            : (VS_LOCALE === 'fr' ? 'Le flux actuel ne présente aucun problème structurel que la réparation automatique puisse résoudre.' : 'The current flow has no structural issue the automatic repair can resolve.'),
+        title: options.title || (VS_LOCALE === 'fr' ? 'Flux actuel réparé' : 'Repaired current flow'),
     };
 }
 
@@ -16425,7 +15815,7 @@ function createFlowReferenceAugmentProposal(context = {}, options = {}) {
 
         if (imageNode) {
             nodes = [...nodes, imageNode];
-            actions.push('Add image generation node for the reference.');
+            actions.push((VS_LOCALE === 'fr' ? 'Ajouter un nœud de génération d’image pour la référence.' : 'Add image generation node for the reference.'));
         }
     }
 
@@ -16439,11 +15829,11 @@ function createFlowReferenceAugmentProposal(context = {}, options = {}) {
             referenceNode.data = {
                 ...(referenceNode.data || {}),
                 referenceRole: options.wantsProduct ? 'product' : 'style',
-                title: options.wantsProduct ? 'Product reference' : 'Style reference',
+                title: options.wantsProduct ? (VS_LOCALE === 'fr' ? 'Référence produit' : 'Product reference') : (VS_LOCALE === 'fr' ? 'Référence de style' : 'Style reference'),
                 weight: options.wantsProduct ? 55 : 45,
             };
             nodes = [...nodes, referenceNode];
-            actions.push(`Add ${referenceNode.data.title} node.`);
+            actions.push(VS_LOCALE === 'fr' ? `Ajouter un nœud ${referenceNode.data.title}.` : `Add ${referenceNode.data.title} node.`);
         }
     }
 
@@ -16453,14 +15843,14 @@ function createFlowReferenceAugmentProposal(context = {}, options = {}) {
         edges = [...edges, createFlowEdge(prompt.id, imageNode.id)];
         actions.push(VS_LOCALE === 'fr'
             ? `Connectez ${prompt.data?.title || 'Invite'} -> ${imageNode.data?.title || 'Génération d’image'}.`
-            : `Connect ${prompt.data?.title || 'Prompt'} -> ${imageNode.data?.title || 'Image generation'}.`);
+            : `${VS_LOCALE === 'fr' ? 'Connecter' : 'Connect'} ${prompt.data?.title || (VS_LOCALE === 'fr' ? 'Invite' : 'Prompt')} -> ${imageNode.data?.title || (VS_LOCALE === 'fr' ? 'Génération d’image' : 'Image generation')}.`);
     }
 
     if (referenceNode && imageNode && !edges.some((edge) => edge.source === referenceNode.id && edge.target === imageNode.id)) {
         edges = [...edges, createFlowEdge(referenceNode.id, imageNode.id)];
         actions.push(VS_LOCALE === 'fr'
             ? `Connectez ${referenceNode.data?.title || 'Image de référence'} -> ${imageNode.data?.title || 'Génération d’image'}.`
-            : `Connect ${referenceNode.data?.title || 'Reference image'} -> ${imageNode.data?.title || 'Image generation'}.`);
+            : `${VS_LOCALE === 'fr' ? 'Connecter' : 'Connect'} ${referenceNode.data?.title || (VS_LOCALE === 'fr' ? 'Image de référence' : 'Reference image')} -> ${imageNode.data?.title || (VS_LOCALE === 'fr' ? 'Génération d’image' : 'Image generation')}.`);
     }
 
     nodes = arrangeFlowNodes(nodes);
@@ -16475,9 +15865,9 @@ function createFlowReferenceAugmentProposal(context = {}, options = {}) {
         intent: 'add-reference-image',
         mode: 'update',
         summary: actions.length
-            ? 'Update proposal based on the current canvas, adding a reference image before image generation.'
-            : 'The current flow already has a reference image connected to image generation.',
-        title: options.title || 'Reference update',
+            ? (VS_LOCALE === 'fr' ? 'Proposition de mise à jour à partir du canva actuel : ajout d’une image de référence avant la génération d’image.' : 'Update proposal based on the current canvas, adding a reference image before image generation.')
+            : (VS_LOCALE === 'fr' ? 'Le flux actuel a déjà une image de référence connectée à la génération d’image.' : 'The current flow already has a reference image connected to image generation.'),
+        title: options.title || (VS_LOCALE === 'fr' ? 'Ajout d’une référence' : 'Reference update'),
     };
 }
 
@@ -16497,38 +15887,38 @@ function createFlowRepairNodePosition(nodes, role) {
 
 function createTemplateFlowTitle(intent, wantsSport, wantsProduct) {
     if (intent === 'image-to-video') {
-        return 'Image to video flow';
+        return (VS_LOCALE === 'fr' ? 'Flux image vers vidéo' : 'Image to video flow');
     }
 
     if (intent === 'reference' && wantsProduct) {
-        return 'Product motion flow';
+        return (VS_LOCALE === 'fr' ? 'Flux animation produit' : 'Product motion flow');
     }
 
     if (wantsSport) {
-        return 'Sports campaign flow';
+        return (VS_LOCALE === 'fr' ? 'Flux campagne sport' : 'Sports campaign flow');
     }
 
     if (intent === 'fix-invalid-flow') {
-        return 'Repaired hybrid flow';
+        return (VS_LOCALE === 'fr' ? 'Flux hybride réparé' : 'Repaired hybrid flow');
     }
 
-    return 'Hybrid generation flow';
+    return (VS_LOCALE === 'fr' ? 'Flux de génération hybride' : 'Hybrid generation flow');
 }
 
 function createTemplateFlowSummary(intent, hasIssues) {
     if (intent === 'image-to-video') {
-        return 'Source image, motion prompt, video generation, and final output.';
+        return (VS_LOCALE === 'fr' ? 'Image source, invite de mouvement, génération vidéo et sortie finale.' : 'Source image, motion prompt, video generation, and final output.');
     }
 
     if (intent === 'reference') {
-        return 'Prompt, source image, reference image, still generation, motion prompt, video generation, and final output.';
+        return (VS_LOCALE === 'fr' ? 'Invite, image source, image de référence, génération d’image, invite de mouvement, génération vidéo et sortie finale.' : 'Prompt, source image, reference image, still generation, motion prompt, video generation, and final output.');
     }
 
     if (intent === 'fix-invalid-flow' && hasIssues) {
-        return 'Clean valid hybrid flow replacing unsupported or incomplete connections.';
+        return (VS_LOCALE === 'fr' ? 'Flux hybride propre et valide, remplaçant les connexions incomplètes ou non prises en charge.' : 'Clean valid hybrid flow replacing unsupported or incomplete connections.');
     }
 
-    return 'Prompt, image generation, motion prompt, video generation, and final output.';
+    return (VS_LOCALE === 'fr' ? 'Invite, génération d’image, invite de mouvement, génération vidéo et sortie finale.' : 'Prompt, image generation, motion prompt, video generation, and final output.');
 }
 
 function createTemplateFlowPrompt(request, intent, wantsSport, wantsProduct) {
@@ -16539,11 +15929,11 @@ function createTemplateFlowPrompt(request, intent, wantsSport, wantsProduct) {
     }
 
     if (wantsProduct || intent === 'reference') {
-        return 'Premium product campaign image, clean hero composition, refined lighting, sharp material detail, high-end commercial finish.';
+        return (VS_LOCALE === 'fr' ? 'Image de campagne produit premium, composition hero épurée, lumière soignée, détail net des matières, finition commerciale haut de gamme.' : 'Premium product campaign image, clean hero composition, refined lighting, sharp material detail, high-end commercial finish.');
     }
 
     if (cleanRequest) {
-        return `Create a polished visual concept for: ${cleanRequest}`;
+        return VS_LOCALE === 'fr' ? `Créer un concept visuel soigné pour : ${cleanRequest}` : `Create a polished visual concept for: ${cleanRequest}`;
     }
 
     return seedPrompt;
@@ -16551,18 +15941,18 @@ function createTemplateFlowPrompt(request, intent, wantsSport, wantsProduct) {
 
 function createTemplateFlowMotion(request, intent, wantsSport, wantsProduct) {
     if (wantsSport) {
-        return 'Cinematic push-in, energetic parallax, natural handheld movement, controlled commercial pacing.';
+        return (VS_LOCALE === 'fr' ? 'Travelling avant cinématographique, parallaxe énergique, mouvement caméra à l’épaule naturel, rythme publicitaire maîtrisé.' : 'Cinematic push-in, energetic parallax, natural handheld movement, controlled commercial pacing.');
     }
 
     if (wantsProduct || intent === 'reference') {
-        return 'Slow dolly-in, subtle parallax, premium reveal, controlled camera movement.';
+        return (VS_LOCALE === 'fr' ? 'Travelling avant lent, parallaxe subtile, révélation premium, mouvement de caméra maîtrisé.' : 'Slow dolly-in, subtle parallax, premium reveal, controlled camera movement.');
     }
 
     if (intent === 'image-to-video') {
-        return 'Natural camera motion, subtle depth, realistic subject movement.';
+        return (VS_LOCALE === 'fr' ? 'Mouvement de caméra naturel, profondeur subtile, mouvement réaliste du sujet.' : 'Natural camera motion, subtle depth, realistic subject movement.');
     }
 
-    return 'Slow cinematic push-in, natural movement, premium ad pacing.';
+    return (VS_LOCALE === 'fr' ? 'Travelling avant lent et cinématographique, mouvement naturel, rythme publicitaire premium.' : 'Slow cinematic push-in, natural movement, premium ad pacing.');
 }
 
 function materializeTemplate(template) {
@@ -16581,18 +15971,18 @@ function createTemplateDraft(title, nodeCount, edgeCount) {
 
     return {
         category: 'custom',
-        description: `${nodeCount} nodes / ${edgeCount} links`,
+        description: (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : `${nodeCount} nodes / ${edgeCount} links`))),
         edgeCount,
         nodeCount,
         tags: '',
-        title: `${baseTitle} template`.slice(0, 80),
+        title: (VS_LOCALE === 'fr' ? `Modèle ${baseTitle}` : `${baseTitle} template`).slice(0, 80),
     };
 }
 
 function createUserTemplateFromFlow(flow, draft, models, currentUser = null) {
     const nodes = (flow.nodes || []).map(sanitizeNodeForStorage).filter(Boolean);
     const edges = (flow.edges || []).map(sanitizeEdge).filter(Boolean);
-    const title = String(draft?.title || 'Saved template').trim().slice(0, 80);
+    const title = String(draft?.title || (VS_LOCALE === 'fr' ? 'Modèle enregistré' : 'Saved template')).trim().slice(0, 80);
     const createdBy = normalizeTemplateAuthor(currentUser);
 
     if (!title || !nodes.length) {
@@ -16603,7 +15993,7 @@ function createUserTemplateFromFlow(flow, draft, models, currentUser = null) {
         category: normalizeTemplateCategory(draft?.category),
         createdAt: new Date().toISOString(),
         createdBy,
-        description: String(draft?.description || `${nodes.length} nodes / ${edges.length} links`).trim().slice(0, 140),
+        description: String(draft?.description || (VS_LOCALE === 'fr' ? `${nodes.length} nœuds / ${edges.length} liens` : (VS_LOCALE === 'fr' ? `${nodes.length} nœuds / ${edges.length} liens` : `${nodes.length} nodes / ${edges.length} links`))).trim().slice(0, 140),
         edgeCount: edges.length,
         edges,
         id: `user-template-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -16625,7 +16015,7 @@ function formatTemplateStats(template) {
     const nodeCount = template.nodeCount || (template.nodes || []).length;
     const edgeCount = template.edgeCount || (template.edges || []).length;
 
-    return `${nodeCount} nodes / ${edgeCount} links`;
+    return (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : (VS_LOCALE === 'fr' ? `${nodeCount} nœuds / ${edgeCount} liens` : `${nodeCount} nodes / ${edgeCount} links`)));
 }
 
 function normalizeTemplateAuthor(author) {
@@ -16660,7 +16050,7 @@ function normalizeTemplateCategory(category) {
 function formatTemplateCategory(category) {
     const normalized = normalizeTemplateCategory(category);
 
-    return TEMPLATE_CATEGORY_OPTIONS.find((option) => option.id === normalized)?.label || 'Custom';
+    return TEMPLATE_CATEGORY_OPTIONS.find((option) => option.id === normalized)?.label || (VS_LOCALE === 'fr' ? 'Personnalisé' : 'Custom');
 }
 
 function formatTemplateSource(template) {
@@ -16834,7 +16224,7 @@ function getProjectIdFromLocation() {
 }
 
 function restoreFlow(capabilities = null) {
-    const fallbackFlow = createDefaultFlowForCapabilities(capabilities || normalizeVisualStudioCapabilities());
+    const fallbackFlow = createBlankFlow();
 
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -17058,6 +16448,21 @@ function normalizeProjectMetadata(metadata) {
     }, {});
 }
 
+/**
+ * Ce qu'un fichier exporté peut emporter : ni le jeton du lien public, ni
+ * le dossier de travail de cet espace. Le fichier circule, le jeton non.
+ */
+export function exportableProjectMetadata(metadata) {
+    return Object.entries(normalizeProjectMetadata(metadata)).reduce((kept, [key, value]) => {
+        if (key === 'read_only_share' || key.startsWith('work_folder_')) {
+            return kept;
+        }
+
+        kept[key] = value;
+        return kept;
+    }, {});
+}
+
 function getReadOnlyShare(metadata) {
     const share = metadata?.read_only_share;
 
@@ -17090,7 +16495,7 @@ function normalizeWorkFolder(folder) {
     return {
         href: folder.href || `/app/work-folders/${folder.id}`,
         id: String(folder.id),
-        name: String(folder.name || 'Dossier sans titre'),
+        name: String(folder.name || __('Untitled folder')),
         parentId: folder.parent?.id ? String(folder.parent.id) : '',
         parentName: folder.parent?.name ? String(folder.parent.name) : '',
         summary: folder.summary || '',
@@ -17165,15 +16570,8 @@ function matchesContextPickerItem(item, needle) {
 }
 
 function formatContextDate(value) {
-    if (!value) {
-        return '';
-    }
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
+    const date = contextDate(value);
+    if (!date) return '';
 
     try {
         return new Intl.DateTimeFormat(VS_LOCALE === 'fr' ? 'fr-FR' : 'en-US', {
@@ -17188,11 +16586,11 @@ function formatContextDate(value) {
 
 function createOutputSaveToast(folderLinkState, folderMemoryState) {
     if (folderMemoryState === 'created' && (folderLinkState === 'linked' || folderLinkState === 'already-linked')) {
-        return 'Saved and added to project folder.';
+        return (VS_LOCALE === 'fr' ? 'Enregistré et ajouté au dossier.' : 'Saved and added to project folder.');
     }
 
     if (folderMemoryState === 'created') {
-        return 'Saved as project memory.';
+        return (VS_LOCALE === 'fr' ? 'Enregistré dans la mémoire du projet.' : 'Saved as project memory.');
     }
 
     if (folderMemoryState === 'failed' && folderLinkState === 'failed') {
@@ -17200,15 +16598,15 @@ function createOutputSaveToast(folderLinkState, folderMemoryState) {
     }
 
     if (folderMemoryState === 'failed') {
-        return 'Saved; project memory failed.';
+        return (VS_LOCALE === 'fr' ? 'Enregistré ; échec de la mémoire du projet.' : 'Saved; project memory failed.');
     }
 
     if (folderLinkState === 'linked') {
-        return 'Saved and linked to folder.';
+        return (VS_LOCALE === 'fr' ? 'Enregistré et lié au dossier.' : 'Saved and linked to folder.');
     }
 
     if (folderLinkState === 'already-linked') {
-        return 'Saved; already linked to folder.';
+        return (VS_LOCALE === 'fr' ? 'Enregistré ; déjà lié au dossier.' : 'Saved; already linked to folder.');
     }
 
     if (folderLinkState === 'failed') {
@@ -17232,18 +16630,20 @@ function createOutputMemoryBody(resource, kind, title, context = {}) {
     const prompt = getResourcePrompt(resource);
     const decisionNote = String(context.decisionNote || '').trim();
     const lines = [
-        `Canva ${kind} output saved from ${context.projectTitle || DEFAULT_PROJECT_TITLE}.`,
+        VS_LOCALE === 'fr'
+            ? `Sortie ${kind === 'video' ? 'vidéo' : kind} du canva enregistrée depuis ${context.projectTitle || DEFAULT_PROJECT_TITLE}.`
+            : `Canva ${kind} output saved from ${context.projectTitle || DEFAULT_PROJECT_TITLE}.`,
         '',
-        `Title: ${title}`,
-        `Library resource: ${resource?.id || 'unknown'}`,
+        `${VS_LOCALE === 'fr' ? 'Titre' : 'Title'}: ${title}`,
+        `${VS_LOCALE === 'fr' ? 'Ressource de bibliothèque' : 'Library resource'}: ${resource?.id || (VS_LOCALE === 'fr' ? 'inconnue' : 'unknown')}`,
     ];
 
     if (outputUrl) {
-        lines.push(`Output link: ${outputUrl}`);
+        lines.push(`${VS_LOCALE === 'fr' ? 'Lien de sortie' : 'Output link'}: ${outputUrl}`);
     }
 
     if (prompt) {
-        lines.push('', `Prompt: ${summarizeText(prompt, 900)}`);
+        lines.push('', `${VS_LOCALE === 'fr' ? 'Invite' : 'Prompt'}: ${summarizeText(prompt, 900)}`);
     }
 
     if (decisionNote) {
@@ -17301,7 +16701,7 @@ function isFailedResource(resource) {
     return ['failed', 'error'].includes(String(state || '').toLowerCase());
 }
 
-function getResourceFailureMessage(resource, fallback = 'Generation failed.') {
+function getResourceFailureMessage(resource, fallback = (VS_LOCALE === 'fr' ? 'Échec de la génération.' : 'Generation failed.')) {
     const candidates = [
         resource?.meta?.failure_reason,
         resource?.meta?.error,
@@ -17316,7 +16716,8 @@ function getResourceFailureMessage(resource, fallback = 'Generation failed.') {
         const message = normalizeFailureMessage(candidate);
 
         if (message) {
-            return summarizeText(message, 220);
+            // Failure reasons are stored in English by the provider webhooks.
+            return summarizeText(__(message), 220);
         }
     }
 
@@ -17355,7 +16756,7 @@ function getLibraryImageUrl(image) {
 }
 
 function getLibraryImageTitle(image) {
-    return String(image?.title || image?.name || 'Image sans titre').trim() || 'Image sans titre';
+    return String(image?.title || image?.name || __('Untitled image')).trim() || __('Untitled image');
 }
 
 function getLibraryVideoUrl(video) {
@@ -17367,16 +16768,16 @@ function getLibraryVideoPoster(video) {
 }
 
 function getLibraryVideoTitle(video) {
-    return String(video?.title || video?.name || 'Vidéo sans titre').trim() || 'Vidéo sans titre';
+    return String(video?.title || video?.name || __('Untitled video')).trim() || __('Untitled video');
 }
 
 function formatLibraryImageMeta(image) {
     const createdAt = image?.created_at || image?.updated_at || null;
-    const date = createdAt ? new Date(createdAt) : null;
+    const date = contextDate(createdAt);
     const parts = [];
 
     if (date && !Number.isNaN(date.getTime())) {
-        parts.push(date.toLocaleDateString([], {
+        parts.push(date.toLocaleDateString(VS_LOCALE === 'fr' ? 'fr-FR' : 'en-US', {
             day: '2-digit',
             month: 'short',
         }));
@@ -17388,16 +16789,16 @@ function formatLibraryImageMeta(image) {
         parts.push(image.model);
     }
 
-    return summarizeText(parts.join(' / '), 80) || 'Library image';
+    return summarizeText(parts.join(' / '), 80) || (VS_LOCALE === 'fr' ? 'Image de bibliothèque' : 'Library image');
 }
 
 function formatLibraryVideoMeta(video) {
     const createdAt = video?.created_at || video?.updated_at || null;
-    const date = createdAt ? new Date(createdAt) : null;
+    const date = contextDate(createdAt);
     const parts = [];
 
     if (date && !Number.isNaN(date.getTime())) {
-        parts.push(date.toLocaleDateString([], {
+        parts.push(date.toLocaleDateString(VS_LOCALE === 'fr' ? 'fr-FR' : 'en-US', {
             day: '2-digit',
             month: 'short',
         }));
@@ -17409,7 +16810,7 @@ function formatLibraryVideoMeta(video) {
         parts.push(video.model);
     }
 
-    return summarizeText(parts.join(' / '), 80) || 'Library video';
+    return summarizeText(parts.join(' / '), 80) || (VS_LOCALE === 'fr' ? 'Vidéo de bibliothèque' : 'Library video');
 }
 
 function filterLibraryImages(images, query) {
@@ -17478,7 +16879,7 @@ function createTemplateExportPayload(templates) {
             nodes: (template.nodes || []).map(sanitizeNodeForStorage).filter(Boolean),
             publishedAt: template.publishedAt || '',
             tags: normalizeTemplateTags(template.tags),
-            title: template.title || 'Saved template',
+            title: template.title || (VS_LOCALE === 'fr' ? 'Modèle enregistré' : 'Saved template'),
             viewport: sanitizeViewport(template.viewport),
             visibility: isTemplatePublished(template) ? 'published' : 'private',
         })).filter((template) => template.nodes.length > 0),
@@ -17512,7 +16913,7 @@ function normalizeServerTemplate(template) {
         category: normalizeTemplateCategory(template.category),
         createdAt: template.created_at || null,
         createdBy: normalizeTemplateAuthor(template.created_by),
-        description: String(template.description || 'Canva sauvegardé').trim().slice(0, 140),
+        description: String(template.description || __('Saved canvas')).trim().slice(0, 140),
         edgeCount: Number(template.edge_count || edges.length || 0),
         edges,
         id: String(template.id),
@@ -17525,7 +16926,7 @@ function normalizeServerTemplate(template) {
         sourceProjectId: template.source_project_id || '',
         system: template.system === true,
         tags: normalizeTemplateTags(template.tags),
-        title: String(template.title || 'Workspace template').trim().slice(0, 80),
+        title: String(template.title || (VS_LOCALE === 'fr' ? 'Modèle d’espace de travail' : 'Workspace template')).trim().slice(0, 80),
         updatedAt: template.updated_at || null,
         viewport: sanitizeViewport(template.viewport),
         visibility: template.visibility === 'published' ? 'published' : 'private',
@@ -17545,7 +16946,7 @@ function createServerTemplatePayload(template, options = {}) {
         },
         source_project_id: options.sourceProjectId || template.sourceProjectId || '',
         tags: normalizeTemplateTags(template.tags),
-        title: String(template.title || 'Saved template').slice(0, 255),
+        title: String(template.title || (VS_LOCALE === 'fr' ? 'Modèle enregistré' : 'Saved template')).slice(0, 255),
         visibility: isTemplatePublished(template) ? 'published' : 'private',
     };
 }
@@ -17633,9 +17034,9 @@ function normalizeImportedTemplate(template, index, filename = '') {
         return null;
     }
 
-    const fallbackTitle = createTitleFromFilename(filename) || 'Imported template';
-    const title = String(template.title || fallbackTitle).trim().slice(0, 80) || 'Imported template';
-    const description = String(template.description || `Imported from ${filename || 'JSON'}`).trim().slice(0, 140);
+    const fallbackTitle = createTitleFromFilename(filename) || (VS_LOCALE === 'fr' ? 'Modèle importé' : 'Imported template');
+    const title = String(template.title || fallbackTitle).trim().slice(0, 80) || (VS_LOCALE === 'fr' ? 'Modèle importé' : 'Imported template');
+    const description = String(template.description || `${VS_LOCALE === 'fr' ? 'Importé depuis' : 'Imported from'} ${filename || 'JSON'}`).trim().slice(0, 140);
 
     return {
         category: normalizeTemplateCategory(template.category),
@@ -17756,7 +17157,7 @@ function normalizeStoredUserTemplate(template) {
         category: normalizeTemplateCategory(template.category),
         createdAt: template.createdAt || template.created_at || null,
         createdBy: normalizeTemplateAuthor(template.createdBy || template.created_by),
-        description: String(template.description || 'Saved flow').slice(0, 140),
+        description: String(template.description || (VS_LOCALE === 'fr' ? 'Flux enregistré' : 'Saved flow')).slice(0, 140),
         edgeCount: Number(template.edgeCount || template.edge_count || edges.length || 0),
         edges,
         id: String(template.id || template.serverId || createNodeId('template')),
@@ -17770,7 +17171,7 @@ function normalizeStoredUserTemplate(template) {
         syncStatus: template.syncStatus || '',
         system: template.system === true,
         tags: normalizeTemplateTags(template.tags),
-        title: String(template.title || 'Saved template').slice(0, 80),
+        title: String(template.title || (VS_LOCALE === 'fr' ? 'Modèle enregistré' : 'Saved template')).slice(0, 80),
         updatedAt: template.updatedAt || template.updated_at || null,
         viewport: sanitizeViewport(template.viewport),
         visibility: template.visibility === 'published' ? 'published' : 'private',
@@ -17931,9 +17332,9 @@ function deriveFlowErrors(nodes) {
     return (Array.isArray(nodes) ? nodes : [])
         .filter((node) => node?.data?.error || ['failed', 'error'].includes(String(node?.data?.status || '').toLowerCase()))
         .map((node) => ({
-            message: String(node.data?.error || `${node.data?.title || 'Node'} failed.`).slice(0, 220),
+            message: String(node.data?.error || (VS_LOCALE === 'fr' ? `${node.data?.title || 'Nœud'} : échec.` : `${node.data?.title || 'Node'} failed.`)).slice(0, 220),
             nodeId: node.id,
-            nodeLabel: node.data?.title || ROLE_LABELS[getNodeRole(node)] || 'Node',
+            nodeLabel: node.data?.title || ROLE_LABELS[getNodeRole(node)] || (VS_LOCALE === 'fr' ? 'Nœud' : 'Node'),
             nodeRole: getNodeRole(node) || 'unknown',
             status: node.data?.status || 'error',
             type: 'node_error',
@@ -17986,7 +17387,7 @@ function sanitizeNodeForStorage(node) {
                     ...normalized,
                     data: sanitizeNodeStorageData({
                         ...normalized.data,
-                        error: getResourceFailureMessage(resource, `${normalized.data?.title || 'Node'} failed.`),
+                        error: getResourceFailureMessage(resource, (VS_LOCALE === 'fr' ? `${normalized.data?.title || 'Nœud'} : échec.` : `${normalized.data?.title || 'Node'} failed.`)),
                         progress: null,
                         status: 'failed',
                     }),
@@ -18014,7 +17415,7 @@ function sanitizeNodeForStorage(node) {
         ...normalized,
         data: sanitizeNodeStorageData({
             ...normalized.data,
-            error: normalized.data?.error || 'Run interrupted before completion.',
+            error: normalized.data?.error || (VS_LOCALE === 'fr' ? 'Génération interrompue avant la fin.' : 'Run interrupted before completion.'),
             progress: null,
             status: 'cancelled',
         }),
@@ -18080,6 +17481,7 @@ function sanitizeMediaResourceForStorage(resource) {
         progress: resource.progress ?? null,
         params: sanitizeResourceParams(resource.params),
         output_file: sanitizeMediaFile(resource.output_file),
+        output_files: (Array.isArray(resource.output_files) ? resource.output_files : []).map(sanitizeMediaFile).filter(Boolean),
         cover_image: sanitizeMediaFile(resource.cover_image),
         meta: sanitizeResourceMeta(resource.meta),
     };
@@ -18295,15 +17697,6 @@ function supportsModelParam(adapter, key) {
     ].some((param) => param.key === key);
 }
 
-function supportsDirectFrameUrls(adapter) {
-    return [
-        adapter?.key,
-        adapter?.name,
-        adapter?.model?.provider?.key,
-        adapter?.model?.provider?.name,
-    ].some((value) => String(value || '').toLowerCase().includes('fal'));
-}
-
 function summarizeText(value, maxLength = 120) {
     const text = String(value || '').replace(/\s+/g, ' ').trim();
 
@@ -18316,7 +17709,7 @@ function summarizeText(value, maxLength = 120) {
 
 function formatRunLog(entries) {
     if (!entries.length) {
-        return 'Le journal du Canva est vide.';
+        return __('The Canva log is empty.');
     }
 
     return entries
@@ -18362,16 +17755,12 @@ function formatRunTime(value) {
     });
 }
 
-function openMediaUrl(url) {
-    window.open(url, '_blank', 'noopener,noreferrer');
-}
-
 async function copyMediaUrl(url) {
     try {
         await navigator.clipboard.writeText(url);
-        toast.success('Link copied.');
+        toast.success((VS_LOCALE === 'fr' ? 'Lien copié.' : 'Link copied.'));
     } catch (error) {
-        toast.error('Unable to copy link.');
+        toast.error((VS_LOCALE === 'fr' ? 'Impossible de copier le lien.' : 'Unable to copy link.'));
     }
 }
 
@@ -18403,40 +17792,9 @@ async function pollLibraryItem(type, id, options = {}) {
         await wait(5000, signal);
     }
 
-    return latest;
-}
-
-async function hydrateProviderFrameSet(frameSet, signal = null) {
-    const frames = [];
-
-    for (const frame of frameSet.frames || []) {
-        throwIfAborted(signal);
-
-        if (frame.providerUrl || !frame.resourceId) {
-            frames.push(frame);
-            continue;
-        }
-
-        try {
-            const response = await api.get(`/library/images/${frame.resourceId}`, {}, {
-                errorHandler: false,
-                signal,
-            });
-            const image = response.data || await response.json();
-
-            frames.push({
-                ...frame,
-                providerUrl: getResourceProviderOutputUrl(image) || frame.providerUrl || '',
-            });
-        } catch (error) {
-            frames.push(frame);
-        }
-    }
-
-    return {
-        ...frameSet,
-        frames,
-    };
+    throw new Error(VS_LOCALE === 'fr'
+        ? `Délai dépassé : la génération ${type === 'videos' ? 'vidéo' : 'image'} n’a pas abouti en 10 minutes.`
+        : `Timed out: the ${type === 'videos' ? 'video' : 'image'} generation did not finish within 10 minutes.`);
 }
 
 async function fileFromUrl(url, filename, signal = null) {

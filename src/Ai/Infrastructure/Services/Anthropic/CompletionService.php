@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\Anthropic;
 
 use Ai\Domain\Completion\CompletionServiceInterface;
+use Ai\Domain\Completion\TextCompletionResponse;
+use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Model;
@@ -16,7 +18,8 @@ use Override;
 use Shared\Infrastructure\Services\ModelRegistry;
 
 class CompletionService extends AbstractBaseService implements
-    CompletionServiceInterface
+    CompletionServiceInterface,
+    TextCompletionServiceInterface
 {
     public function __construct(
         private Client $client,
@@ -102,5 +105,54 @@ class CompletionService extends AbstractBaseService implements
         }
 
         return $cost;
+    }
+
+    #[Override]
+    public function complete(
+        Model $model,
+        string $instructions,
+        string $input,
+        int $maxTokens = 512,
+    ): TextCompletionResponse {
+        // No assistant prefill here. It used to be primed with the English
+        // literal "Title:", which pulled the continuation into English no
+        // matter what language the content was written in.
+        $body = [
+            'model' => $model->value,
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => $input,
+                ]
+            ],
+            'system' => $instructions,
+            'max_tokens' => $maxTokens,
+        ];
+
+        $resp = $this->client->sendRequest('POST', '/v1/messages', $body);
+        $data = json_decode($resp->getBody()->getContents());
+
+        if ($this->client->hasCustomKey()) {
+            // Cost is not calculated for custom keys
+            $cost = new CreditCount(0);
+        } else {
+            $inputCost = $this->calc->calculate(
+                $data->usage->input_tokens ?? 0,
+                $model,
+                CostCalculator::INPUT
+            );
+
+            $outputCost = $this->calc->calculate(
+                $data->usage->output_tokens ?? 0,
+                $model,
+                CostCalculator::OUTPUT
+            );
+
+            $cost = new CreditCount($inputCost->value + $outputCost->value);
+        }
+
+        $text = $data->content[0]->text ?? '';
+
+        return new TextCompletionResponse(trim((string) $text), $cost);
     }
 }

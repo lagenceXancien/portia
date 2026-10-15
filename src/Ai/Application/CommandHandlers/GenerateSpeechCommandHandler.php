@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Ai\Application\CommandHandlers;
 
+use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateSpeechCommand;
+use Ai\Application\Services\OptionalTitleGenerator;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\SpeechEntity;
 use Ai\Domain\Exceptions\ModelNotAccessibleException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\Speech\SpeechServiceInterface;
-use Ai\Domain\Title\TitleServiceInterface;
 use Ai\Domain\ValueObjects\Content;
-use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -34,6 +35,7 @@ use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 class GenerateSpeechCommandHandler
 {
     public function __construct(
+        private Titler $titler,
         private AiServiceFactoryInterface $factory,
         private WorkspaceRepositoryInterface $wsRepo,
         private UserRepositoryInterface $userRepo,
@@ -42,6 +44,10 @@ class GenerateSpeechCommandHandler
         private CdnInterface $cdn,
         private BillingService $billing,
         private VoiceUsagePolicy $voiceUsagePolicy,
+        private ?OptionalTitleGenerator $titles = null,
+        private ?\Ai\Application\Services\ModelGate $models = null,
+        private ?\Ai\Application\Services\ContentGuard $content = null,
+        private PrivateModeContext $privateMode = new PrivateModeContext(),
     ) {}
 
     public function handle(GenerateSpeechCommand $cmd): SpeechEntity
@@ -67,6 +73,9 @@ class GenerateSpeechCommandHandler
         }
 
         $this->billing->assertCanConsume($ws, $voice->getModel());
+        $this->models?->assertUsable($voice->getModel());
+        // g02: the platform's content rules, before any provider sees the request.
+        $this->content?->assertAllowed(is_string($cmd->params['prompt'] ?? null) ? $cmd->params['prompt'] : null, 'voice', (string) $ws->getId(), (string) $user->getId(), $voice->getModel()->value);
 
         $service = $this->factory->create(
             SpeechServiceInterface::class,
@@ -96,22 +105,14 @@ class GenerateSpeechCommandHandler
             $title = $cmd->title;
             $titleCost = new CreditCount(0);
         } elseif (isset($cmd->params['prompt'])) {
-            $service = $this->factory->create(
-                TitleServiceInterface::class,
-                $ws->getSubscription()
-                    ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                    : new Model('gpt-3.5-turbo')
-            );
+            // The audio already exists and has already been paid for at the
+            // provider. A failed title falls back to the same default an
+            // untitled request would have got, rather than losing the speech.
+            $titleResp = ($this->titles ??= new OptionalTitleGenerator($this->titler))
+                ->generate($ws, new Content($cmd->params['prompt']), $user->getLanguage());
 
-            $titleResp = $service->generateTitle(
-                new Content($cmd->params['prompt']),
-                $ws->getSubscription()
-                    ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                    : new Model('gpt-3.5-turbo')
-            );
-
-            $title = $titleResp->title;
-            $titleCost = $titleResp->cost;
+            $title = $titleResp?->title ?? 'Untitled Speech';
+            $titleCost = $titleResp?->cost ?? new CreditCount(0);
         } else {
             $title = 'Untitled Speech';
             $titleCost = new CreditCount(0);
@@ -134,6 +135,7 @@ class GenerateSpeechCommandHandler
             $cost
         );
 
+        $this->privateMode->apply($entity);
         $this->repo->add($entity);
         $this->billing->consume($ws, $cost, $voice->getModel());
 

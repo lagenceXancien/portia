@@ -4,21 +4,38 @@ declare(strict_types=1);
 
 namespace Voice\Application\CommandHandlers;
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessQueryScope;
 use Ai\Domain\ValueObjects\Model;
 use Voice\Application\Commands\CountVoicesCommand;
 use Voice\Domain\VoiceRepositoyInterface;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 class CountVoicesCommandhandler
 {
     public function __construct(
         private VoiceRepositoyInterface $repo,
-    ) {}
+        private ?AccessQueryScope $accessScope = null,
+    ) {
+    }
 
     public function handle(CountVoicesCommand $cmd): int
     {
         $voices = $this->repo;
 
-        if ($cmd->combined && $cmd->workspace && $cmd->user) {
+        if (
+            $cmd->combined
+            && $cmd->workspace instanceof WorkspaceEntity
+            && $cmd->user instanceof UserEntity
+            && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            && $this->accessScope !== null
+        ) {
+            $voices = $voices->filterById(
+                $this->accessScope->ids(ResourceType::VOICE, $cmd->user, $cmd->workspace),
+            );
+        } elseif ($cmd->combined && $cmd->workspace && $cmd->user) {
             $voices = $voices->filterByAccess($cmd->user, $cmd->workspace);
         } else {
             if ($cmd->workspace) {

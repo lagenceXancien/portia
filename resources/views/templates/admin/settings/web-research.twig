@@ -11,7 +11,7 @@
 			<i class="ti ti-chevron-right"></i>
 		</a>
 
-		<h1>{{ p__('heading', 'Recherche web') }}</h1>
+		<h1>{{ p__('heading', 'Web search') }}</h1>
 	</div>
 
 	<x-form>
@@ -27,13 +27,12 @@
 							{{ p__('label', 'API Key') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input class="input pe-11" id="web_research[firecrawl][api_key]" name="web_research[firecrawl][api_key]" :type="isVisible ? 'text' : 'password'" autocomplete="off" placeholder="{{ __('Include your web research API key') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.web_research.firecrawl.api_key ?? '' }}" required>
-
-							<button type="button" class="absolute text-2xl -translate-y-1/2 top-1/2 end-3 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'web_research[firecrawl][api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.web_research.firecrawl.api_key ?? '',
+							placeholder: __('Include your web research API key'),
+							id: 'web_research[firecrawl][api_key]',
+						} only %}
 					</div>
 
 					<div class="grid gap-6 md:grid-cols-3">

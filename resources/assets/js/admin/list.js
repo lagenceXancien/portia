@@ -7,10 +7,13 @@ import { toast } from '../base/toast';
 import { getBillingCycleLabel } from '../helpers';
 
 
+import { __ } from '../base/translate';
+
 export function listView() {
-    Alpine.data('lc', (filters = [], sort = []) => ({
+    Alpine.data('lc', (filters = [], sort = [], tabs = null) => ({
         filters: filters,
         sort: sort,
+        tabs: tabs,
 
         // These values are defined in the Alpine.data('list') component
         // orderby: null,
@@ -25,6 +28,12 @@ export function listView() {
 
         init() {
             this.filters.forEach(filter => this.params[filter.model] = null);
+
+            if (this.tabs) {
+                // A tab with a URL of its own is the one at that path.
+                const here = this.tabs.options.find(o => o.url && this.tabPath(o) == window.location.pathname);
+                this.params[this.tabs.model] = here?.value ?? this.tabs.value ?? null;
+            }
             this.getCategories();
             this.getPlans();
 
@@ -51,11 +60,15 @@ export function listView() {
 
             this.parseUrl();
             window.addEventListener('lc.reset', () => this.resetFilters());
+
+            // Lets the page set a param itself, such as the tab it opens on.
+            window.addEventListener('lc.set', (e) => Object.assign(this.params, e.detail));
         },
 
         resetFilters() {
             for (const key in this.params) {
-                if (key != 'sort') {
+                // A tab is where the list is, not a filter on it.
+                if (key != 'sort' && key != this.tabs?.model) {
                     this.params[key] = null;
                 }
             }
@@ -68,7 +81,11 @@ export function listView() {
                 return;
             }
 
-            listResources('/categories')
+            const params = filter.category_target
+                ? { target: filter.category_target }
+                : {};
+
+            listResources('/categories', params)
                 .then(categories => {
                     categories.forEach(category => {
                         filter.options.push({
@@ -118,6 +135,14 @@ export function listView() {
                     continue;
                 }
 
+                if (key == this.tabs?.model) {
+                    if (this.tabs.options.some(o => o.value == params.get(key))) {
+                        this.params[key] = params.get(key);
+                    }
+
+                    continue;
+                }
+
                 if (key == 'sort') {
                     this.params.sort = params.get(key);
                     continue;
@@ -145,19 +170,32 @@ export function listView() {
             }
         },
 
+        tabPath(tab) {
+            return new URL(tab.url, window.location.origin).pathname;
+        },
+
         updateUrl() {
             let url = new URL(window.location.href);
             let params = new URLSearchParams(url.search.slice(1));
+            let path = url.pathname;
 
             for (const key in this.params) {
-                if (this.params[key]) {
+                let tab = key == this.tabs?.model
+                    ? this.tabs.options.find(o => o.value == this.params[key])
+                    : null;
+
+                if (tab?.url) {
+                    path = this.tabPath(tab);
+                    params.delete(key);
+                } else if (this.params[key]) {
                     params.set(key, this.params[key]);
                 } else {
                     params.delete(key);
                 }
             }
 
-            window.history.pushState({}, '', `${url.origin}${url.pathname}?${params}`);
+            const query = params.toString();
+            window.history.pushState({}, '', `${url.origin}${path}${query ? `?${query}` : ''}`);
         }
     }));
 
@@ -230,7 +268,7 @@ export function listView() {
 
             api.post(`${basePath}/export`)
                 .then(response => {
-                    toast.success('Export sent to your email!');
+                    toast.success(__('Export sent to your email!'));
                     this.isExporting = false;
                 })
                 .catch(error => this.isExporting = false);
@@ -308,7 +346,32 @@ export function listView() {
             this.isDeleting = true;
 
             api.delete(`${basePath}/${resource.id}`)
-                .then(() => {
+                .then((response) => {
+                    const erasureStatus = response.data?.status;
+                    const erasureError = {
+                        blocked_governance: strings.delete_blocked,
+                        legal_hold: strings.delete_held,
+                        failed_retriable: strings.delete_failed,
+                    }[erasureStatus];
+                    if (erasureError) {
+                        window.modal.close();
+                        this.currentResource = null;
+                        toast.error(erasureError);
+                        this.isDeleting = false;
+                        return;
+                    }
+
+                    if (
+                        strings.delete_pending
+                        && ['queued', 'processing'].includes(erasureStatus)
+                    ) {
+                        window.modal.close();
+                        this.currentResource = null;
+                        toast.show(strings.delete_pending, 'ti ti-clock');
+                        this.isDeleting = false;
+                        return;
+                    }
+
                     this.resources.splice(this.resources.indexOf(resource), 1);
                     window.modal.close();
 

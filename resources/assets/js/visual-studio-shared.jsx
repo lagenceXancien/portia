@@ -1,311 +1,126 @@
 'use strict';
 
-import React, { memo, useMemo } from 'react';
-import { render } from 'react-dom';
-import {
-    Background,
-    Controls,
-    Handle,
-    MarkerType,
-    Position,
-    ReactFlow,
-} from '@xyflow/react';
-import { __ } from './base/translate';
+import React, { memo, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Background, Controls, Handle, Position, ReactFlow } from '@xyflow/react';
+import { getNodeMedia, normalizeReviewComments, normalizeSharedFlow } from './visual-studio-shared/flow.js';
 
-const ROLE_LABELS = {
-    finalOutput: __('Output'),
-    groupFrame: __('Frame'),
-    imageGeneration: __('Image generation'),
-    imageInput: __('Image input'),
-    motionPrompt: __('Motion prompt'),
-    prompt: __('Prompt'),
-    referenceImage: __('Reference'),
-    videoGeneration: __('Video generation'),
+const VS_LOCALE = document.documentElement.lang?.startsWith('fr') ? 'fr' : 'en';
+const VS_STRINGS = {
+    fr: {
+        title: 'Canva partagé', readOnly: 'Lecture seule', reading: 'Lecture', flow: 'Flux',
+        help: 'Consultez les contenus ci-dessous ou explorez leurs connexions dans la vue Flux.',
+        flowHelp: 'Déplacez le canevas pour explorer le flux. Utilisez les commandes pour zoomer.',
+        nodeSingular: 'nœud', nodes: 'nœuds', linkSingular: 'lien', links: 'liens', json: 'Exporter le JSON', search: 'Rechercher un contenu',
+        empty: 'Ce canva ne contient pas encore de contenu.', noMatch: 'Aucun contenu ne correspond à votre recherche.',
+        comments: 'Commentaires', openMedia: 'Voir le média en grand', newTab: 'nouvel onglet',
+        node: 'Nœud', zoomIn: 'Zoom avant', zoomOut: 'Zoom arrière', fit: 'Vue d’ensemble',
+        roles: { prompt: 'Invite', imageInput: 'Image source', videoInput: 'Vidéo source', referenceImage: 'Image de référence', maskInput: 'Masque', endFrame: 'Image de fin', characterConsistency: 'Personnage', stylePreset: 'Style préréglé', colorPalette: 'Palette de couleurs', imageGeneration: 'Génération d’image', imageEdit: 'Édition par instruction', removeBackground: 'Suppression de fond', backgroundReplace: 'Remplacement de fond', videoGeneration: 'Génération vidéo', audioGeneration: 'Génération audio', upscale: 'Amélioration', batchVariants: 'Variantes groupées', modelCompare: 'Comparaison de modèles', motionPrompt: 'Direction de mouvement', cameraControl: 'Contrôle caméra', finalOutput: 'Sortie finale', groupFrame: 'Cadre de groupe' },
+        statuses: { cancelled: 'Annulé', complete: 'Terminé', failed: 'Échec', idle: 'En attente', queued: 'En attente', running: 'En cours', approved: 'Approuvé', needs_work: 'À retravailler', changes_requested: 'Modifications demandées' },
+    },
+    en: {
+        title: 'Shared canvas', readOnly: 'Read-only', reading: 'Reading', flow: 'Flow',
+        help: 'Read the content below or explore its connections in Flow view.',
+        flowHelp: 'Pan to explore the flow. Use the controls to zoom.',
+        nodeSingular: 'node', nodes: 'nodes', linkSingular: 'link', links: 'links', json: 'Export JSON', search: 'Search content',
+        empty: 'This canvas has no content yet.', noMatch: 'No content matches your search.',
+        comments: 'Comments', openMedia: 'View full-size media', newTab: 'new tab',
+        node: 'Node', zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit view',
+        roles: { prompt: 'Prompt', imageInput: 'Image source', videoInput: 'Video source', referenceImage: 'Reference image', maskInput: 'Mask', endFrame: 'End frame', characterConsistency: 'Character', stylePreset: 'Style preset', colorPalette: 'Color palette', imageGeneration: 'Image generation', imageEdit: 'Image editing', removeBackground: 'Remove background', backgroundReplace: 'Replace background', videoGeneration: 'Video generation', audioGeneration: 'Audio generation', upscale: 'Upscale', batchVariants: 'Batch variants', modelCompare: 'Model comparison', motionPrompt: 'Motion prompt', cameraControl: 'Camera control', finalOutput: 'Final output', groupFrame: 'Group frame' },
+        statuses: { cancelled: 'Cancelled', complete: 'Complete', failed: 'Failed', idle: 'Idle', queued: 'Queued', running: 'Running', approved: 'Approved', needs_work: 'Needs work', changes_requested: 'Changes requested' },
+    },
 };
-
-const ROLE_ICONS = {
-    finalOutput: 'ti-package-export',
-    groupFrame: 'ti-border-dashed',
-    imageGeneration: 'ti-photo-spark',
-    imageInput: 'ti-photo',
-    motionPrompt: 'ti-movie',
-    prompt: 'ti-message-2',
-    referenceImage: 'ti-library-photo',
-    videoGeneration: 'ti-video',
-};
-
-const DEFAULT_VIEWPORT = {
-    x: 40,
-    y: 40,
-    zoom: 0.72,
-};
+const S = VS_STRINGS[VS_LOCALE];
+const NODE_TYPES = { sharedNode: memo(SharedNode) };
 
 function SharedVisualStudioViewer({ project }) {
     const flow = useMemo(() => normalizeSharedFlow(project?.flow), [project?.flow]);
-
-    if (!flow.nodes.length) {
-        return (
-            <div className="avs-shared-empty">
-                <div>
-                    <strong>Aucun canva disponible</strong>
-                    <p>Ce canva partagé ne contient aucun bloc.</p>
-                </div>
-            </div>
-        );
-    }
+    const [view, setView] = useState('reading');
+    const [query, setQuery] = useState('');
+    const needle = query.trim().toLocaleLowerCase();
+    const visibleNodes = flow.nodes.filter(({ data }) => (
+        [data.title, S.roles[data.role], getNodeText(data)].join(' ').toLocaleLowerCase().includes(needle)
+    ));
 
     return (
         <div className="avs-shared">
             <header className="avs-shared-header">
                 <div className="avs-shared-title">
                     <span>Canva</span>
-                    <strong>{project?.title || 'Canva partagé'}</strong>
+                    <h1>{project?.title || S.title}</h1>
+                    <p>{flow.nodes.length} {flow.nodes.length === 1 ? S.nodeSingular : S.nodes} · {flow.edges.length} {flow.edges.length === 1 ? S.linkSingular : S.links}</p>
                 </div>
                 <div className="avs-shared-actions">
-                    <span className="avs-shared-pill">
-                        <i className="ti ti-eye"></i>
-                        {__('Read-only')}
-                    </span>
-                    <span className="avs-shared-pill">
-                        <i className="ti ti-route"></i>
-                        {flow.nodes.length} {__('nodes')} / {flow.edges.length} {__('links')}
-                    </span>
-                    <a href={getSnapshotUrl()} target="_blank" rel="noreferrer">
-                        <i className="ti ti-json"></i>
-                        JSON
-                    </a>
+                    <span className="badge"><i className="ti ti-eye" aria-hidden="true" />{S.readOnly}</span>
+                    <a className="button button-outline button-sm" href={getSnapshotUrl()} target="_blank" rel="noopener noreferrer">{S.json}</a>
                 </div>
             </header>
-
-            <div className="avs-shared-canvas">
-                <ReactFlow
-                    nodes={flow.nodes}
-                    edges={flow.edges}
-                    nodeTypes={{ sharedNode: SharedNode }}
-                    defaultViewport={flow.viewport}
-                    fitView
-                    fitViewOptions={{ padding: 0.18, includeHiddenNodes: false }}
-                    minZoom={0.2}
-                    maxZoom={1.4}
-                    nodesDraggable={false}
-                    nodesConnectable={false}
-                    elementsSelectable={false}
-                    panOnScroll
-                    proOptions={{ hideAttribution: true }}
-                >
-                    <Background color="currentColor" gap={24} size={1} />
-                    <Controls showInteractive={false} />
-                </ReactFlow>
+            <div className="avs-shared-toolbar">
+                <div className="tabs" role="tablist" aria-label={S.title}>
+                    {['reading', 'flow'].map((key) => (
+                        <button key={key} type="button" role="tab" id={`shared-tab-${key}`} aria-selected={view === key} aria-controls={`shared-${key}`} className={view === key ? 'active' : ''} onClick={() => setView(key)}>{S[key]}</button>
+                    ))}
+                </div>
+                <p>{view === 'reading' ? S.help : S.flowHelp}</p>
+                {view === 'reading' && flow.nodes.length > 0 && <input className="input" type="search" aria-label={S.search} placeholder={S.search} value={query} onChange={(event) => setQuery(event.target.value)} />}
             </div>
+            {!flow.nodes.length ? <p className="avs-shared-empty">{S.empty}</p> : view === 'reading' ? (
+                <section id="shared-reading" role="tabpanel" aria-labelledby="shared-tab-reading" className="avs-shared-reading">
+                    {visibleNodes.map((node) => <SharedNode key={node.id} data={node.data} reading />)}
+                    {!visibleNodes.length && <p className="avs-shared-empty" role="status">{S.noMatch}</p>}
+                </section>
+            ) : (
+                <section id="shared-flow" role="tabpanel" aria-labelledby="shared-tab-flow" className="avs-shared-canvas">
+                    <ReactFlow nodes={flow.nodes} edges={flow.edges} nodeTypes={NODE_TYPES} defaultViewport={flow.viewport} fitView fitViewOptions={{ padding: 0.18 }} minZoom={0.1} maxZoom={1.8} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} panOnScroll proOptions={{ hideAttribution: true }} ariaLabelConfig={{ 'controls.zoomIn.ariaLabel': S.zoomIn, 'controls.zoomOut.ariaLabel': S.zoomOut, 'controls.fitView.ariaLabel': S.fit }}>
+                        <Background gap={28} size={1} />
+                        <Controls showInteractive={false} />
+                    </ReactFlow>
+                </section>
+            )}
         </div>
     );
 }
 
-const SharedNode = memo(function SharedNode({ data }) {
-    const role = data?.role || 'prompt';
-    const label = ROLE_LABELS[role] || __('Node');
-    const icon = ROLE_ICONS[role] || 'ti-circle';
+function SharedNode({ data, reading = false }) {
+    const label = S.roles[data?.role] || S.node;
     const media = getNodeMedia(data);
     const text = getNodeText(data);
-    const reviewComments = normalizeReviewComments(data?.reviewComments);
-
+    const comments = normalizeReviewComments(data?.reviewComments);
     return (
-        <article className="avs-shared-node" data-role={role}>
-            <Handle type="target" position={Position.Left} isConnectable={false} />
-            <div className="avs-shared-node-head">
-                <span className="avs-shared-node-icon">
-                    <i className={`ti ${icon}`}></i>
-                </span>
-                <strong>{data?.title || label}</strong>
-                <span className="avs-shared-node-kind">{label}</span>
-            </div>
+        <article className="avs-shared-node" data-reading={reading}>
+            {!reading && <Handle type="target" position={Position.Left} isConnectable={false} />}
+            <header className="avs-shared-node-head">
+                <h2>{data?.title || label}</h2>
+                {data?.title !== label && <span className="badge">{label}</span>}
+            </header>
             <div className="avs-shared-node-body">
-                {media ? (
-                    <div className="avs-shared-media">
-                        {media.type === 'video'
-                            ? <video src={media.url} poster={media.poster || ''} controls muted />
-                            : <img src={media.url} alt="" />}
-                    </div>
-                ) : (
-                    <div className="avs-shared-media">
-                        <i className={`ti ${icon}`}></i>
-                    </div>
-                )}
-                {text && <p>{text}</p>}
-                {reviewComments.length > 0 && (
-                    <div className="avs-shared-review-comments">
-                        {reviewComments.slice(-2).map((comment) => (
-                            <div key={comment.id}>
-                                <span className="avs-shared-review-avatar" aria-hidden="true">
-                                    {comment.authorAvatar
-                                        ? <img src={comment.authorAvatar} alt="" />
-                                        : getInitials(comment.author)}
-                                </span>
-                                <strong>{comment.author}</strong>
-                                <p>{comment.body}</p>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                {media && <div className="avs-shared-media nodrag nowheel">
+                    {media.type === 'video' ? <video src={media.url} poster={media.poster || undefined} controls preload="metadata" /> : <img src={media.url} alt={data?.title || label} loading="lazy" />}
+                </div>}
+                {reading && media && <a className="button button-outline button-sm" href={media.url} target="_blank" rel="noopener noreferrer">{S.openMedia}<span className="sr-only"> ({S.newTab})</span></a>}
+                {text && <p className="avs-shared-text">{text}</p>}
                 <div className="avs-shared-meta">
-                    {data?.status && <span>{data.status}</span>}
-                    {data?.ratio && <span>{data.ratio}</span>}
-                    {data?.aspectRatio && <span>{data.aspectRatio}</span>}
-                    {data?.duration && <span>{data.duration}s</span>}
-                    {data?.reviewStatus && data.reviewStatus !== 'open' && <span>{data.reviewStatus}</span>}
-                    {reviewComments.length > 0 && <span>{reviewComments.length} {__('comments')}</span>}
+                    {[S.statuses[data?.status], data?.ratio || data?.aspectRatio, data?.duration ? `${data.duration} s` : null, S.statuses[data?.reviewStatus]].filter(Boolean).map((value, index) => <span className="badge" key={index}>{value}</span>)}
                 </div>
+                {comments.length > 0 && <details className="avs-shared-comments" open={reading || undefined}>
+                    <summary>{S.comments} ({comments.length})</summary>
+                    {comments.map((comment) => <blockquote key={comment.id}><strong>{comment.author}</strong><p>{comment.body}</p></blockquote>)}
+                </details>}
             </div>
-            <Handle type="source" position={Position.Right} isConnectable={false} />
+            {!reading && <Handle type="source" position={Position.Right} isConnectable={false} />}
         </article>
     );
-});
-
-function normalizeSharedFlow(flow = {}) {
-    const nodes = Array.isArray(flow.nodes)
-        ? flow.nodes.map(normalizeSharedNode).filter(Boolean)
-        : [];
-    const nodeIds = new Set(nodes.map((node) => node.id));
-    const edges = Array.isArray(flow.edges)
-        ? flow.edges
-            .map((edge) => normalizeSharedEdge(edge, nodeIds))
-            .filter(Boolean)
-        : [];
-
-    return {
-        edges,
-        nodes,
-        viewport: sanitizeViewport(flow.viewport),
-    };
-}
-
-function normalizeSharedNode(node) {
-    if (!node?.id) {
-        return null;
-    }
-
-    return {
-        ...node,
-        data: node.data || {},
-        draggable: false,
-        id: String(node.id),
-        position: {
-            x: Number(node.position?.x || 0),
-            y: Number(node.position?.y || 0),
-        },
-        selectable: false,
-        type: 'sharedNode',
-    };
-}
-
-function normalizeSharedEdge(edge, nodeIds) {
-    if (!edge?.id || !nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
-        return null;
-    }
-
-    return {
-        ...edge,
-        animated: false,
-        id: String(edge.id),
-        markerEnd: { type: MarkerType.ArrowClosed },
-        selectable: false,
-        source: String(edge.source),
-        target: String(edge.target),
-        type: 'smoothstep',
-    };
-}
-
-function sanitizeViewport(viewport) {
-    return {
-        x: Number(viewport?.x ?? DEFAULT_VIEWPORT.x),
-        y: Number(viewport?.y ?? DEFAULT_VIEWPORT.y),
-        zoom: Number(viewport?.zoom ?? DEFAULT_VIEWPORT.zoom),
-    };
-}
-
-function getNodeMedia(data = {}) {
-    if (data.video?.url || data.output?.type === 'video') {
-        return {
-            poster: data.video?.poster || data.output?.poster || '',
-            type: 'video',
-            url: data.video?.url || data.output?.url,
-        };
-    }
-
-    const url = data.imageUrl
-        || data.image?.url
-        || (data.output?.type === 'image' ? data.output?.url : '')
-        || data.output?.imageUrl
-        || '';
-
-    return url ? { type: 'image', url } : null;
 }
 
 function getNodeText(data = {}) {
-    return data.prompt
-        || data.description
-        || data.decisionNote
-        || data.outputName
-        || data.sourceImageTitle
-        || data.reviewNote
-        || '';
+    return data.prompt || data.description || data.decisionNote || data.outputName || data.sourceImageTitle || data.reviewNote || '';
 }
-
-function normalizeReviewComments(comments) {
-    if (!Array.isArray(comments)) {
-        return [];
-    }
-
-    return comments
-        .map((comment, index) => {
-            const body = String(comment?.body || comment?.comment || '').trim();
-
-            if (!body) {
-                return null;
-            }
-
-            return {
-                author: String(comment?.author || 'Reviewer').trim().slice(0, 80) || 'Reviewer',
-                authorAvatar: comment?.authorAvatar || comment?.author_avatar || '',
-                body: body.slice(0, 240),
-                id: String(comment?.id || `review-${index}`),
-            };
-        })
-        .filter(Boolean)
-        .slice(-50);
-}
-
-function getInitials(value) {
-    return String(value || 'U')
-        .split(/[\s._@-]+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join('') || 'U';
-}
-
 function getSnapshotUrl() {
-    const root = document.getElementById('visual-studio-shared-root');
-
-    return root?.dataset.snapshotUrl || `${window.location.pathname}?format=json`;
+    return document.getElementById('visual-studio-shared-root')?.dataset.snapshotUrl || `${window.location.pathname}?format=json`;
 }
-
 function readProjectPayload() {
-    const script = document.getElementById('visual-studio-shared-project');
-
-    if (!script?.textContent) {
-        return null;
-    }
-
-    try {
-        return JSON.parse(script.textContent);
-    } catch (error) {
-        return null;
-    }
+    try { return JSON.parse(document.getElementById('visual-studio-shared-project')?.textContent || 'null'); }
+    catch { return null; }
 }
-
 const mount = document.getElementById('visual-studio-shared-root');
-
-if (mount) {
-    render(<SharedVisualStudioViewer project={readProjectPayload()} />, mount);
-}
+if (mount) createRoot(mount).render(<SharedVisualStudioViewer project={readProjectPayload()} />);

@@ -98,7 +98,7 @@ models({{ services|json_encode|raw }})
 								</span>
 							</template>
 
-							<i class="ti ti-maximize absolute bottom-4 right-4 text-content-dimmed hover:text-content invisible group-hover:visible transition-all" x-tooltip.raw="{{ __('View model details') }}"></i>
+							<i class="ti ti-maximize absolute bottom-4 right-4 text-content-dimmed hover:text-content invisible group-hover:visible transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility]" x-tooltip.raw="{{ __('View model details') }}"></i>
 						</button>
 
 						<template x-if="m.model.granted && !m.pinned">
@@ -116,13 +116,11 @@ models({{ services|json_encode|raw }})
 
 	<modal-element name="model">
 		<template x-if="adapter">
-			<div @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
+			<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Model details') }}</h2>
 
-					<button type="button" class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div class="flex items-center gap-4">

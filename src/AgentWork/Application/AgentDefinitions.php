@@ -1,0 +1,498 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Application;
+
+use AgentWork\Domain\{AuthorizationMode, MissionException, Provider};
+use AgentWork\Infrastructure\Persistence\MissionStore;
+use AgentWork\Infrastructure\RuntimeProfile;
+use Shared\Infrastructure\Services\WorkspaceModelAccessService;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/** Administrative agent definitions. Provider secrets stay in the existing integrations settings. */
+final class AgentDefinitions
+{
+    private const KIND = 'agent_definition';
+    private const SCOPE = 'platform';
+
+    public function __construct(private MissionStore $store, private AgentComposition $composition,
+        private ?WorkspaceModelAccessService $models = null, private ?MissionAdministration $engines = null) {}
+
+    /** @return list<array<string,mixed>> */
+    public function all(UserEntity $user): array
+    {
+        $this->administrator($user);
+
+        return array_map($this->present(...), iterator_to_array($this->store->all(self::KIND, self::SCOPE)));
+    }
+
+    /**
+     * The mission launcher only needs a safe, immutable summary.  It never
+     * receives provider configuration or credentials from this catalogue.
+     * Model-plan access is still checked when the mission is created.
+     *
+     * @return list<array{id:string,name:string,usage:string,provider:string,model:string}>
+     */
+    public function available(): array
+    {
+        $agents = [];
+        foreach ($this->store->all(self::KIND, self::SCOPE) as $row) {
+            if ($row['status'] !== 'active' || !is_array($row['payload'] ?? null)) { continue; }
+            try { $resolved = $this->resolveForMission($row['id']); }
+            catch (MissionException) { continue; }
+            $definition = $resolved['definition'];
+            $agents[] = [
+                'id' => $resolved['id'],
+                'name' => (string) $definition['name'],
+                'usage' => (string) ($definition['usage'] ?? ''),
+                'avoid' => (string) ($definition['avoid'] ?? ''),
+                'description' => (string) ($definition['description'] ?? ''),
+                // Son visage dans le chat (25/09, comme les agents d'Atoms).
+                'role' => (string) ($definition['role'] ?? ''),
+                'avatar' => $definition['avatar'] ?? null,
+                'provider' => (string) $definition['provider'],
+                'model' => (string) $definition['model'],
+                'modes' => self::modes($definition),
+                'default_mode' => self::defaultMode($definition),
+                'workspace_ids' => $definition['workspace_ids'] ?? [],
+                'connectors' => $definition['connectors'] ?? [],
+                'mcp' => ['accepts' => self::acceptsMcp($definition)],
+                'automation' => self::automation($definition),
+                'asks_budget' => self::asksBudget($definition),
+                // Son modèle Claude sait consolider une mémoire (Dreams).
+                'dreams' => ($resolved['execution_profile']['profile']['anthropic']['dreams'] ?? false) === true,
+            ];
+        }
+
+        return $agents;
+    }
+
+    /**
+     * Les Agents qu'un espace peut mobiliser : ouverts à cet espace et dont le
+     * modèle est dans son forfait. Le contrôle est répété au lancement, car
+     * l'un comme l'autre peut changer entre l'affichage et la demande.
+     *
+     * @return list<array{id:string,name:string,usage:string,description:string,provider:string,model:string,modes:list<string>,default_mode:string}>
+     */
+    public function availableFor(WorkspaceEntity $workspace): array
+    {
+        $agents = [];
+        foreach ($this->available() as $agent) {
+            if (!self::opensTo($agent, $workspace)) { continue; }
+            if ($this->models !== null && !$this->models->isAccessible($workspace, $agent['model'], offStillRuns: true)) { continue; }
+            unset($agent['workspace_ids']);
+            $agents[] = $agent;
+        }
+
+        return $agents;
+    }
+
+    /**
+     * Le mode d'une demande, dans les limites posées par l'administration.
+     *
+     * Sans choix, c'est le mode par défaut de l'Agent. Un automatisme part
+     * sans personne devant l'écran : il lui faut « Accès complet », et
+     * l'Agent doit l'autoriser.
+     */
+    public static function authorizationMode(array $definition, mixed $requested, bool $unattended): string
+    {
+        // Travailler sans témoin, c'est être « Automatisable » : l'admin le décide Agent
+        // par Agent (23/09), indépendamment du mode « Accès complet » offert dans le chat.
+        if ($unattended) {
+            if (!self::automation($definition)['enabled']) { throw new MissionException('agent_unattended_not_allowed', 403); }
+            return AuthorizationMode::acceptUnattended($requested);
+        }
+        $modes = self::modes($definition);
+        $mode = $unattended
+            ? AuthorizationMode::acceptUnattended($requested)
+            : AuthorizationMode::accept($requested, self::defaultMode($definition));
+        if (!in_array($mode, $modes, true)) {
+            throw new MissionException($unattended ? 'agent_unattended_not_allowed' : 'authorization_mode_not_allowed', 403);
+        }
+
+        return $mode;
+    }
+
+    /**
+     * Ce que l'admin permet à cet Agent dans les routines : être automatisé, un
+     * budget maximum par exécution, le rythme horaire. Un Agent d'avant ce réglage
+     * reste automatisable s'il autorisait l'accès complet, comme avant.
+     *
+     * @return array{enabled:bool,max_credits:?float,hourly:bool}
+     */
+    public static function automation(array $definition): array
+    {
+        $automation = $definition['automation'] ?? null;
+        if (!is_array($automation)) {
+            return ['enabled' => in_array(AuthorizationMode::BYPASS, self::modes($definition), true), 'max_credits' => null, 'hourly' => false];
+        }
+        $max = $automation['max_credits'] ?? null;
+
+        return ['enabled' => ($automation['enabled'] ?? false) === true, 'max_credits' => is_numeric($max) && (float) $max > 0 ? (float) $max : null,
+            'hourly' => ($automation['hourly'] ?? false) === true];
+    }
+
+    /**
+     * La carte budget + « Lancer » du chat, en « Demander mon accord » : l'admin
+     * l'active Agent par Agent (25/09, fermée par défaut). Sans elle, l'Agent part
+     * avec l'estimation pour plafond, et demande toujours avant chaque modification.
+     */
+    public static function asksBudget(array $definition): bool
+    {
+        return ($definition['asks_budget'] ?? false) === true;
+    }
+
+    /** @return list<string> */
+    private static function modes(array $definition): array
+    {
+        $modes = array_values(array_intersect(AuthorizationMode::OFFERED, $definition['modes'] ?? AuthorizationMode::OFFERED));
+        return $modes ?: [AuthorizationMode::DEFAULT];
+    }
+
+    private static function defaultMode(array $definition): string
+    {
+        $modes = self::modes($definition);
+        $default = $definition['default_mode'] ?? AuthorizationMode::DEFAULT;
+        return in_array($default, $modes, true) ? $default : $modes[0];
+    }
+
+    private static function opensTo(array $definition, WorkspaceEntity $workspace): bool
+    {
+        $scope = $definition['workspace_ids'] ?? [];
+        return $scope === [] || in_array((string) $workspace->getId(), $scope, true);
+    }
+
+    /** @return array<string,mixed> */
+    public function read(UserEntity $user, string $id): array
+    {
+        $this->administrator($user);
+        $row = $this->store->get($id, self::SCOPE);
+        if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
+
+        return $this->present($row);
+    }
+
+    /**
+     * Après la publication d'un profil de modèle, ses Agents actifs le reprennent : sans cela chacun
+     * refusait de travailler (agent_republication_required) et ses routines s'arrêtaient jusqu'à ce
+     * qu'un admin le réenregistre à la main (recette t07, 30/09). Un Agent refusé reste à republier.
+     *
+     * @return array{republished: list<string>, failed: array<string,string>}
+     */
+    public function republishModel(UserEntity $user, string $model, string $key): array
+    {
+        $this->administrator($user);
+        $result = ['republished' => [], 'failed' => []];
+        foreach ($this->store->all(self::KIND, self::SCOPE) as $row) {
+            if ($row['status'] !== 'active' || ($row['payload']['model'] ?? null) !== $model) { continue; }
+            $agent = $this->present($row);
+            try { $this->save($user, $agent, $key . ':' . $row['id'], $row['id']); $result['republished'][] = (string) $agent['name']; }
+            catch (MissionException $error) { $result['failed'][(string) $agent['name']] = $error->reason; }
+        }
+        return $result;
+    }
+
+    /** @return array<string,mixed> */
+    public function save(UserEntity $user, array $input, string $key, ?string $id = null): array
+    {
+        $this->administrator($user);
+        $payload = $this->definition($input);
+        if ($payload['status']) {
+            $this->assertAvailableComposition($payload);
+            $profile = self::withOutcome($this->composition->compileAdministrative($payload['model'], $payload['resources'], $payload['environment']), $payload);
+            // Les actions sont celles que le modèle publie : l'Agent en choisit
+            // une partie, il n'en invente pas.
+            if (array_diff($payload['tools'] ?? [], array_keys($profile['tools'] ?? []))) { throw new MissionException('agent_tool_unavailable', 422); }
+            $payload['execution_profile'] = ['model' => $payload['model'], 'profile' => $profile,
+                'combination_fingerprint' => \AgentWork\Infrastructure\RuntimeProfile::combination($payload['model'], $profile),
+                'components_fingerprint' => MissionStore::fingerprint($profile)];
+            // Skills or collaborators beyond the model's qualified profile: the engine must
+            // accept this exact composition, unless the Agent already ran with it.
+            $previous = $id !== null ? ($this->store->get($id, self::SCOPE)['payload']['execution_profile']['combination_fingerprint'] ?? null) : null;
+            if (isset($profile['qualification']['composed_from']) && $previous !== $payload['execution_profile']['combination_fingerprint']) {
+                if (!$this->engines) { throw new MissionException('provider_adapter_unavailable', 503); }
+                try { $this->engines->providerAccepts($payload['model'], $profile, 'agent-' . $key); }
+                catch (MissionException $e) { throw new MissionException('agent_composition_refused', 422, $e->detail ?? $e->reason); }
+            }
+        }
+
+        if ($id === null) {
+            $row = $this->store->create(self::KIND, self::SCOPE, (string) $user->getId(), $user->getId() . ':' . $key, $payload, status: $payload['status'] ? 'active' : 'inactive');
+            if ($row['payload'] !== $payload) { throw new MissionException('idempotency_payload_mismatch', 409); }
+        } else {
+            $row = $this->store->get($id, self::SCOPE);
+            if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
+            if (!isset($input['revision']) || (int) $input['revision'] !== $row['revision']) { throw new MissionException('agent_definition_changed', 409); }
+            $row['payload'] = $payload;
+            $row['status'] = $payload['status'] ? 'active' : 'inactive';
+            $row = $this->store->save($row);
+        }
+
+        return $this->present($row);
+    }
+
+    /**
+     * Deletes an Agent for good (26/09). Its routines are deleted and their
+     * mandates revoked, as the routine's own "Supprimer" does; its tests go.
+     * With $history its jobs are erased like "Effacer ce travail": cancelled,
+     * then their provider sessions, agents, environments and vaults deleted,
+     * then their traces, leaving an accounting skeleton.
+     *
+     * @return array{deleted: true, missions: int, routines: int}
+     */
+    public function delete(UserEntity $user, string $id, bool $history): array
+    {
+        $this->administrator($user);
+        $row = $this->store->get($id, self::SCOPE);
+        if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
+
+        return $this->store->transaction(function () use ($id, $history) {
+            $routines = 0;
+            foreach ($this->store->referencing('trigger', $id) as $trigger) {
+                if ($trigger['status'] === 'deleted') { continue; }
+                if (!empty($trigger['payload']['mandate_id'])) {
+                    $mandate = $this->store->get((string) $trigger['payload']['mandate_id'], $trigger['workspace_id']);
+                    if ($mandate['status'] === 'active') { $mandate['status'] = 'revoked'; $this->store->save($mandate); }
+                }
+                $trigger['status'] = 'deleted'; $this->store->save($trigger); ++$routines;
+            }
+            foreach ($this->store->referencing('routine_template', $id) as $template) { $template['status'] = 'deleted'; $this->store->save($template); }
+            foreach ($this->store->referencing('agent_test', $id) as $test) { $this->store->delete($test['id']); }
+            $missions = 0;
+            if ($history) {
+                foreach ($this->store->referencing('mission', $id, 5000) as $mission) {
+                    if (($mission['payload']['configuration']['agent_definition_id'] ?? null) !== $id || !empty($mission['payload']['delete_requested'])) { continue; }
+                    $mission['payload']['cancel_requested'] = true;
+                    $mission['payload']['delete_requested'] = true;
+                    $this->store->save($mission);
+                    $cleanup = $this->store->create('cleanup', $mission['workspace_id'], $mission['owner_id'], $mission['id'], [], $mission['id']);
+                    $cleanup['next_at'] = 0; $this->store->save($cleanup);
+                    ++$missions;
+                }
+            }
+            $this->store->delete($id);
+
+            return ['deleted' => true, 'missions' => $missions, 'routines' => $routines];
+        });
+    }
+
+    /** A mission reads this immutable snapshot, never the mutable agent form. */
+    public function resolveForMission(string $id, ?WorkspaceEntity $workspace = null): array
+    {
+        $row = $this->store->get($id, self::SCOPE);
+        if ($row['kind'] !== self::KIND || $row['status'] !== 'active') { throw new MissionException('agent_not_available', 404); }
+        $definition = $row['payload'];
+        if ($workspace !== null && !self::opensTo($definition, $workspace)) { throw new MissionException('agent_not_available', 404); }
+        $snapshot = $definition['execution_profile'] ?? null;
+        if (!is_array($snapshot) || !is_array($snapshot['profile'] ?? null)
+            || ($snapshot['model'] ?? null) !== ($definition['model'] ?? null)
+            || ($snapshot['combination_fingerprint'] ?? '') !== \AgentWork\Infrastructure\RuntimeProfile::combination((string) $snapshot['model'], $snapshot['profile'])) {
+            throw new MissionException('agent_republication_required', 409);
+        }
+        if ($workspace !== null && $this->models !== null && !$this->models->isAccessible($workspace, (string) $definition['model'], offStillRuns: true)) {
+            throw new MissionException('model_not_in_plan', 403);
+        }
+
+        // Une définition publiée conserve des références immuables. On les
+        // relit néanmoins avant chaque mission : une ressource retirée ne doit
+        // pas rester sélectionnable parce qu'un ancien navigateur la connaît.
+        try {
+            $current = self::withOutcome($this->composition->compileAdministrative((string) $definition['model'], $definition['resources'] ?? [], $definition['environment'] ?? null), $definition);
+        } catch (MissionException $error) {
+            throw new MissionException($error->reason, $error->httpStatus, $error->detail);
+        }
+        if (RuntimeProfile::combination((string) $definition['model'], $current)
+            !== RuntimeProfile::combination((string) $snapshot['model'], $snapshot['profile'])) {
+            throw new MissionException('agent_republication_required', 409);
+        }
+
+        return ['id' => $row['id'], 'revision' => $row['revision'], 'definition' => $definition, 'execution_profile' => $snapshot];
+    }
+
+    public static function acceptsMcp(array $definition): bool
+    {
+        return ($definition['mcp']['accepts'] ?? false) === true;
+    }
+
+    /** @return array{name:string,usage:string,description:string,provider:string,model:string,instructions:string,resources:list<string>,environment:?string,tools:?list<string>,modes:list<string>,default_mode:string,workspace_ids:list<string>,status:bool} */
+    private function definition(array $input): array
+    {
+        $name = trim((string) ($input['name'] ?? ''));
+        $usage = trim((string) ($input['usage'] ?? ''));
+        // What it must not be handed (28/09, t10): the chat reads it with « usage » to choose.
+        $avoid = trim((string) ($input['avoid'] ?? ''));
+        $description = trim((string) ($input['description'] ?? ''));
+        $role = trim((string) ($input['role'] ?? ''));
+        // Une adresse déjà stockée par l'API d'administration (AssistantAvatarService).
+        $avatar = $input['avatar'] ?? null;
+        if (mb_strlen($role) > 40 || mb_strlen($avoid) > 500 || ($avatar !== null && (!is_string($avatar) || strlen($avatar) > 500 || !preg_match('#^https?://#i', $avatar)))) {
+            throw new MissionException('invalid_agent_definition', 422);
+        }
+        // Sans liste, l'Agent garde toutes les actions de son modèle, comme
+        // avant l'existence de ce choix.
+        $tools = $input['tools'] ?? null;
+        $modes = $input['modes'] ?? AuthorizationMode::OFFERED;
+        $scope = $input['workspace_ids'] ?? [];
+        // Les connecteurs Composio que cet Agent peut utiliser dans une routine (Gmail, Agenda…).
+        $connectors = $input['connectors'] ?? [];
+        $automation = $input['automation'] ?? null;
+        if ($automation !== null) {
+            $max = $automation['max_credits'] ?? null;
+            if (!is_array($automation) || ($max !== null && $max !== '' && (!is_numeric($max) || (float) $max <= 0 || (float) $max > 1000000))) {
+                throw new MissionException('invalid_agent_definition', 422);
+            }
+            $automation = ['enabled' => filter_var($automation['enabled'] ?? false, FILTER_VALIDATE_BOOL), 'max_credits' => $max === null || $max === '' ? null : (float) $max,
+                'hourly' => filter_var($automation['hourly'] ?? false, FILTER_VALIDATE_BOOL)];
+        }
+        $strings = static fn ($list, int $max, int $length): bool => is_array($list) && array_is_list($list) && count($list) <= $max
+            && !array_filter($list, static fn ($value) => !is_string($value) || trim($value) === '' || strlen($value) > $length);
+        if (mb_strlen($description) > 500 || ($tools !== null && !$strings($tools, 100, 120)) || !$strings($scope, 500, 64) || !$strings($connectors, 50, 64)
+            || !$strings($modes, 4, 20) || $modes === [] || array_diff($modes, AuthorizationMode::OFFERED)) {
+            throw new MissionException('invalid_agent_definition', 422);
+        }
+        $modes = array_values(array_intersect(AuthorizationMode::OFFERED, $modes));
+        $defaultMode = (string) ($input['default_mode'] ?? (in_array(AuthorizationMode::DEFAULT, $modes, true) ? AuthorizationMode::DEFAULT : $modes[0]));
+        if (!in_array($defaultMode, $modes, true)) { throw new MissionException('invalid_agent_definition', 422); }
+        $provider = (string) ($input['provider'] ?? '');
+        $model = trim((string) ($input['model'] ?? ''));
+        $instructions = trim((string) ($input['instructions'] ?? ''));
+        $resources = $input['resources'] ?? [];
+        $environment = $input['environment'] ?? null;
+
+        if ($name === '' || mb_strlen($name) > 120 || mb_strlen($usage) > 500 || !in_array($provider, [Provider::OPENAI, Provider::ANTHROPIC], true)
+            || $model === '' || mb_strlen($model) > 200 || $instructions === '' || mb_strlen($instructions) > 32000
+            || !is_array($resources) || !array_is_list($resources) || count($resources) > 250
+            || array_filter($resources, static fn ($value) => !is_string($value) || trim($value) === '' || strlen($value) > 240)
+            || ($environment !== null && (!is_string($environment) || trim($environment) === '' || strlen($environment) > 240))) {
+            throw new MissionException('invalid_agent_definition', 422);
+        }
+
+        $resources = array_values(array_unique(array_map('trim', $resources)));
+        if ($environment !== null) { $environment = trim($environment); }
+
+        return [
+            'name' => $name,
+            'usage' => $usage,
+            'avoid' => $avoid,
+            'provider' => $provider,
+            'model' => $model,
+            'instructions' => $instructions,
+            'description' => $description,
+            'role' => $role,
+            'avatar' => $avatar,
+            'resources' => $resources,
+            'environment' => $environment,
+            'tools' => $tools === null ? null : array_values(array_unique(array_map('trim', $tools))),
+            'modes' => $modes,
+            'default_mode' => $defaultMode,
+            'asks_budget' => filter_var($input['asks_budget'] ?? false, FILTER_VALIDATE_BOOL),
+            'workspace_ids' => array_values(array_unique(array_map('trim', $scope))),
+            'connectors' => array_values(array_unique(array_map(static fn ($slug) => strtolower(trim($slug)), $connectors))),
+        ] + ($automation !== null ? ['automation' => $automation] : [])
+            // Accepts the MCP connections of the workspace it runs in. A platform
+            // Agent never names one: they are resolved at launch, per workspace.
+            + (isset($input['mcp']) ? ['mcp' => ['accepts' => is_array($input['mcp']) && filter_var($input['mcp']['accepts'] ?? false, FILTER_VALIDATE_BOOL)]] : [])
+            + (($outcome = self::outcome($input['outcome'] ?? null, $provider)) !== null ? ['outcome' => $outcome] : [])
+            + (($hosts = self::allowedHosts($input['allowed_hosts'] ?? [], $provider)) !== [] ? ['allowed_hosts' => $hosts] : []) + [
+            'status' => filter_var($input['status'] ?? true, FILTER_VALIDATE_BOOL),
+        ];
+    }
+
+    /**
+     * The final grid a Claude Agent's work must pass before it ends (t14, 28/09): Claude
+     * grades the result against it and goes back to work, up to max_iterations times.
+     * It was reachable only through a model's shared profile, i.e. for every Agent at once.
+     *
+     * @return null|array{rubric: string, max_iterations: int}
+     */
+    /** The Agent's own final grid joins its compiled profile, at save and at each launch alike. */
+    private static function withOutcome(array $profile, array $definition): array
+    {
+        if (isset($definition['outcome'])) { $profile['anthropic']['outcome'] = $definition['outcome']; }
+        // Closes the Agent's sandbox and web tools to its own sites (Profile::networking).
+        if (!empty($definition['allowed_hosts'])) {
+            $profile['environment']['config']['networking'] = ['type' => 'limited', 'allowed_hosts' => $definition['allowed_hosts'], 'allow_mcp_servers' => true];
+        }
+        return $profile;
+    }
+
+    /** Hostnames as Anthropic reads them: `example.com` or `*.example.com`, no scheme, port or path. */
+    private static function allowedHosts(mixed $hosts, string $provider): array
+    {
+        if (is_string($hosts)) { $hosts = preg_split('/[\s,]+/', $hosts, -1, PREG_SPLIT_NO_EMPTY); }
+        if (!is_array($hosts) || count($hosts) > 200) { throw new MissionException('invalid_allowed_hosts', 422); }
+        $hosts = array_values(array_unique(array_map(static fn ($host) => strtolower(trim((string) $host)), $hosts)));
+        $hosts = array_values(array_filter($hosts, static fn ($host) => $host !== ''));
+        foreach ($hosts as $host) {
+            if (!preg_match('/^(\*\.)?([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9-]{0,62}$/D', $host)) { throw new MissionException('invalid_allowed_hosts', 422, $host); }
+        }
+        if ($hosts !== [] && $provider !== Provider::ANTHROPIC) { throw new MissionException('invalid_allowed_hosts', 422); }
+        return $hosts;
+    }
+
+    private static function outcome(mixed $outcome, string $provider): ?array
+    {
+        if (!is_array($outcome) || trim((string) ($outcome['rubric'] ?? '')) === '') { return null; }
+        $rubric = trim((string) $outcome['rubric']);
+        $iterations = (int) ($outcome['max_iterations'] ?? 3);
+        if ($provider !== Provider::ANTHROPIC || mb_strlen($rubric) > 20000 || $iterations < 1 || $iterations > 20) {
+            throw new MissionException('invalid_agent_definition', 422);
+        }
+        return ['rubric' => $rubric, 'max_iterations' => $iterations];
+    }
+
+    /**
+     * The editor is only a composition of resources already prepared by the
+     * administrator.  Validate the same catalogue on the server so a stale
+     * browser cannot activate an agent with a removed model or resource.
+     */
+    private function assertAvailableComposition(array $definition): void
+    {
+        // An inactive draft keeps its last choices so an administrator can
+        // repair it after a model or connection becomes available again.
+        if (!$definition['status']) { return; }
+
+        $published = null;
+        foreach ($this->store->all('runtime_profile', self::SCOPE) as $profile) {
+            if ($profile['status'] !== 'published' || ($profile['payload']['model'] ?? null) !== $definition['model']) { continue; }
+            if (Provider::profile($profile['payload']['profile'] ?? []) !== $definition['provider']) { continue; }
+            $published = $profile;
+            break;
+        }
+        if (!$published) { throw new MissionException('agent_model_not_available', 422); }
+
+        $catalogue = $this->composition->resources();
+        $compatible = static fn (?array $resource): bool => $resource !== null
+            && $resource['provider'] === $definition['provider']
+            && ($resource['models'] === [] || in_array($definition['model'], $resource['models'], true));
+
+        $references = array_values(array_unique($definition['resources']));
+        foreach ($references as $reference) {
+            if (!$compatible($catalogue[$reference] ?? null)) { throw new MissionException('agent_resource_unavailable:' . $reference, 422); }
+        }
+        if (!$definition['environment'] || !$compatible($catalogue[$definition['environment']] ?? null)
+            || ($catalogue[$definition['environment']]['kind'] ?? null) !== 'environment') {
+            throw new MissionException('agent_environment_required', 422);
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function present(array $row): array
+    {
+        return array_merge([
+            'id' => $row['id'],
+            'revision' => $row['revision'],
+            'created_at' => date(DATE_ATOM, $row['created_at']),
+            'updated_at' => date(DATE_ATOM, $row['updated_at']),
+        ], $row['payload'], ['status' => $row['status'] === 'active' ? 1 : 0]);
+    }
+
+    private function administrator(UserEntity $user): void
+    {
+        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+    }
+
+}

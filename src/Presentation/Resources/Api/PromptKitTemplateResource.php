@@ -9,12 +9,11 @@ use Override;
 use Presentation\Resources\DateTimeResource;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Entities\PresetOutputTemplateEntity;
+use Preset\Domain\Placeholder\ParserService;
 
 class PromptKitTemplateResource implements JsonSerializable
 {
     use Traits\TwigResource;
-
-    private const PLACEHOLDER_PATTERN = '/{{\s*([^{}]+)\s*}}|{\s*([^{}]+)\s*}/';
 
     /**
      * @param array<string> $extend
@@ -51,8 +50,8 @@ class PromptKitTemplateResource implements JsonSerializable
             'user' => $preset->getUser()
                 ? new UserResource($preset->getUser())
                 : null,
-            'settings' => $preset->getSettings(),
-            'default_model' => $preset->getDefaultModel(),
+            'settings' => $preset->getSettings()->data ?? [],
+            'default_model' => $preset->getModel(),
             'is_locked' => $preset->isLocked(),
             'has_dataset' => $preset->hasDataset(),
         ];
@@ -108,7 +107,9 @@ class PromptKitTemplateResource implements JsonSerializable
             return [];
         }
 
-        preg_match_all(self::PLACEHOLDER_PATTERN, $template, $matches, PREG_SET_ORDER);
+        // The same pattern and the same name the generation will look up, so a
+        // field shown here is a field that actually gets filled.
+        preg_match_all(ParserService::PATTERN, $template, $matches, PREG_SET_ORDER);
 
         $fields = [];
         $seen = [];
@@ -129,7 +130,7 @@ class PromptKitTemplateResource implements JsonSerializable
                 continue;
             }
 
-            $name = trim(trim((string) array_shift($parts)), "{} \t\n\r\0\x0B");
+            $name = ParserService::fieldName((string) array_shift($parts));
             if ($name === '' || isset($seen[$name])) {
                 continue;
             }

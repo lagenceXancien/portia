@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -30,6 +31,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class WorkFolderEntity
 {
+    use TrashableResource;
+
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
@@ -53,6 +56,14 @@ class WorkFolderEntity
 
     #[ORM\Column(type: Types::TEXT, name: 'client_primary_need', nullable: true)]
     private ?string $clientPrimaryNeed = null;
+
+    /** The client's brand kit, as JSON (t13, WorkFolderBrandKit). */
+    #[ORM\Column(type: Types::TEXT, name: 'client_brand_kit', nullable: true)]
+    private ?string $clientBrandKit = null;
+
+    /** Credits the folder may spend in a calendar month (t29); its owner is told at 80 % and 100 %. */
+    #[ORM\Column(type: Types::DECIMAL, precision: 23, scale: 2, name: 'monthly_credit_budget', nullable: true)]
+    private ?string $monthlyCreditBudget = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
@@ -217,6 +228,31 @@ class WorkFolderEntity
     public function setClientPrimaryNeed(?string $clientPrimaryNeed): self
     {
         $this->clientPrimaryNeed = $clientPrimaryNeed ? trim($clientPrimaryNeed) : null;
+        return $this;
+    }
+
+    /** @return array<string,mixed> */
+    public function getBrandKit(): array
+    {
+        $kit = $this->clientBrandKit ? json_decode($this->clientBrandKit, true) : null;
+        return \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::normalize(is_array($kit) ? $kit : []);
+    }
+
+    public function setBrandKit(array $kit): self
+    {
+        $kit = \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::normalize($kit);
+        $this->clientBrandKit = \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::isEmpty($kit) ? null : json_encode($kit, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        return $this;
+    }
+
+    public function getMonthlyCreditBudget(): ?float
+    {
+        return $this->monthlyCreditBudget === null ? null : (float) $this->monthlyCreditBudget;
+    }
+
+    public function setMonthlyCreditBudget(?float $credits): self
+    {
+        $this->monthlyCreditBudget = $credits === null || $credits <= 0 ? null : number_format($credits, 2, '.', '');
         return $this;
     }
 

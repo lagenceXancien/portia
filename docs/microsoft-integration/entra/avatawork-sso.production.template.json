@@ -1,0 +1,34 @@
+{
+  "displayName": "Avatawork SSO",
+  "signInAudience": "AzureADMultipleOrgs",
+  "groupMembershipClaims": "ApplicationGroup",
+  "web": {
+    "redirectUris": ["https://app.avatawork.example/auth/microsoft"],
+    "implicitGrantSettings": {
+      "enableAccessTokenIssuance": false,
+      "enableIdTokenIssuance": false
+    }
+  },
+  "appRoles": [
+    {
+      "allowedMemberTypes": ["User", "Application"],
+      "description": "Admit an assigned workforce identity to Avatawork.",
+      "displayName": "Avatawork User",
+      "id": "a594b5cd-28d5-4adc-9d52-523a7c833f89",
+      "isEnabled": true,
+      "origin": "Application",
+      "value": "Avatawork.User"
+    },
+    {
+      "allowedMemberTypes": ["User", "Application"],
+      "description": "Administer only the connected Avatawork workspace.",
+      "displayName": "Avatawork Tenant Administrator",
+      "id": "517091da-6c4a-4cf9-bdf1-11cce938ea25",
+      "isEnabled": true,
+      "origin": "Application",
+      "value": "Avatawork.TenantAdmin"
+    }
+  ],
+  "requiredResourceAccess": [],
+  "notes": "Production template. Replace only the production HTTPS redirect URI. No localhost, test URI, Graph permission or implicit flow is allowed. Configure appRoleAssignmentRequired=true on each Enterprise Application service principal."
+}

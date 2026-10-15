@@ -1,5 +1,6 @@
 'use strict';
 
+import '../../css/preview.css';
 import { __ } from './translate.js';
 import { width } from './scrollbar.js';
 
@@ -9,10 +10,19 @@ import { width } from './scrollbar.js';
  * @typedef {Object} PreviewOpenOptions
  * @property {string} src URL or object URL of the resource to preview.
  * @property {string} title Display name and suggested download filename.
- * @property {'image' | 'video'} type Renderer to use in the preview slot.
+ * @property {'image' | 'video' | 'audio'} type Renderer to use in the preview slot.
  * @property {number} [size] File size in bytes, shown below the title.
  * @property {File} [file] Original file for download, copy, and share without fetching `src`.
+ * @property {string} [download] URL downloaded, copied and shared when `src` is a lighter copy for the screen (a rendered film, t24).
  * @property {boolean} [revokeOnClose] When true, `src` is revoked with `URL.revokeObjectURL` on close. Set for blob URLs created from a `File`.
+ */
+
+/**
+ * A set of items to page through, and which one to open on.
+ *
+ * @typedef {Object} PreviewGallery
+ * @property {PreviewOpenOptions[]} items
+ * @property {number} [index] Defaults to 0.
  */
 
 export class PreviewElement extends HTMLElement {
@@ -32,11 +42,18 @@ export class PreviewElement extends HTMLElement {
                 <button type="button" class="close" aria-label="${__('Close')}">
                     <i class="ti ti-x text-2xl"></i>
                 </button>
+                <button type="button" class="nav prev" aria-label="${__('Previous')}" hidden>
+                    <i class="ti ti-chevron-left text-2xl"></i>
+                </button>
+                <button type="button" class="nav next" aria-label="${__('Next')}" hidden>
+                    <i class="ti ti-chevron-right text-2xl"></i>
+                </button>
                 <div class="content">
                     <div class="media"></div>
                     <div class="meta">
                         <p class="title"></p>
                         <x-filesize class="size"></x-filesize>
+                        <p class="counter" hidden></p>
                         <div class="actions">
                             <button type="button" data-action="download" title="${__('Download')}">
                                 <i class="ti ti-download"></i>
@@ -45,7 +62,7 @@ export class PreviewElement extends HTMLElement {
                                 <i class="ti ti-copy"></i>
                             </button>
                             <button type="button" data-action="share" title="${__('Share')}">
-                                <i class="ti ti-share-2"></i>
+                                <i class="ti ti-share-3"></i>
                             </button>
                         </div>
                     </div>
@@ -60,6 +77,9 @@ export class PreviewElement extends HTMLElement {
         this.titleEl = this.querySelector('.title');
         this.sizeEl = this.querySelector('.size');
         this.actionsEl = this.querySelector('.actions');
+        this.prevBtn = this.querySelector('.prev');
+        this.nextBtn = this.querySelector('.next');
+        this.counterEl = this.querySelector('.counter');
         this.downloadBtn = this.querySelector('[data-action="download"]');
         this.copyBtn = this.querySelector('[data-action="copy"]');
         this.shareBtn = this.querySelector('[data-action="share"]');
@@ -70,6 +90,18 @@ export class PreviewElement extends HTMLElement {
             this.controller?.close();
         });
         this.content.addEventListener('click', (e) => e.stopPropagation());
+
+        // On the backdrop rather than inside .content, so they stay put as
+        // the media changes size between items.
+        this.prevBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.controller?.prev();
+        });
+
+        this.nextBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.controller?.next();
+        });
         this.actionsEl.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-action]');
             if (!btn || !this.controller) {
@@ -112,6 +144,12 @@ export class PreviewElement extends HTMLElement {
             video.playsInline = true;
             video.className = 'video';
             this.mediaSlot.appendChild(video);
+        } else if (state.type === 'audio') {
+            const audio = document.createElement('audio');
+            audio.src = state.src;
+            audio.controls = true;
+            audio.className = 'audio';
+            this.mediaSlot.appendChild(audio);
         } else {
             const img = document.createElement('img');
             img.src = state.src;
@@ -121,6 +159,22 @@ export class PreviewElement extends HTMLElement {
         }
 
         this.updateActions(PreviewController.getActionSupport(state));
+    }
+
+    /**
+     * @param {number} index
+     * @param {number} total
+     */
+    updateGallery(index, total) {
+        const many = total > 1;
+
+        this.prevBtn.hidden = !many;
+        this.nextBtn.hidden = !many;
+        this.counterEl.hidden = !many;
+
+        if (many) {
+            this.counterEl.textContent = `${index + 1} / ${total}`;
+        }
     }
 
     /**
@@ -134,9 +188,9 @@ export class PreviewElement extends HTMLElement {
     }
 
     clear() {
-        const video = this.mediaSlot?.querySelector('video');
-        if (video) {
-            video.pause();
+        const playable = this.mediaSlot?.querySelector('video, audio');
+        if (playable) {
+            playable.pause();
         }
 
         if (this.mediaSlot) {
@@ -153,22 +207,50 @@ export class PreviewElement extends HTMLElement {
         }
 
         this.updateActions({ download: false, copy: false, share: false });
+        this.updateGallery(0, 0);
     }
 
+    /** Video or audio -- whatever is playing and needs pausing. */
     getVideo() {
-        return this.mediaSlot?.querySelector('video') ?? null;
+        return this.mediaSlot?.querySelector('video, audio') ?? null;
     }
 }
 
 export class PreviewController {
+    /** Types PreviewElement.render() knows how to draw. */
+    static RENDERABLE = ['image', 'video', 'audio'];
+
     constructor(el) {
         this.el = el;
         this.el.controller = this;
         this.state = null;
 
+        /** @type {PreviewOpenOptions[]} */
+        this.items = [];
+        this.index = 0;
+
         document.body.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && this.state) {
+            if (!this.state) {
+                return;
+            }
+
+            if (e.key === 'Escape') {
                 this.close();
+                return;
+            }
+
+            if (this.items.length < 2) {
+                return;
+            }
+
+            // Follows the reading direction rather than the array, so the
+            // arrows do what they look like they do in an RTL layout.
+            const rtl = document.documentElement.dir === 'rtl';
+
+            if (e.key === 'ArrowLeft') {
+                rtl ? this.next() : this.prev();
+            } else if (e.key === 'ArrowRight') {
+                rtl ? this.prev() : this.next();
             }
         });
     }
@@ -345,27 +427,24 @@ export class PreviewController {
     /**
      * Open the preview overlay.
      *
-     * @param {File | PreviewOpenOptions} input A `File` (image or video) or a {@link PreviewOpenOptions} object.
+     * @param {File | PreviewOpenOptions | PreviewGallery} input A `File`, a single
+     * {@link PreviewOpenOptions}, or a {@link PreviewGallery} to page through.
+     * A single item is a gallery of one, so callers that pass one keep their
+     * existing behaviour and simply get no arrows.
      */
     open(input) {
         this.close();
 
-        const opts = input instanceof File
-            ? PreviewController.optionsFromFile(input)
-            : input;
+        const gallery = PreviewController.normalise(input);
 
-        if (!opts?.src || !opts?.title || !opts?.type) {
+        if (!gallery) {
             return;
         }
 
-        if (opts.type !== 'image' && opts.type !== 'video') {
-            return;
-        }
+        this.items = gallery.items;
+        this.index = gallery.index;
 
-        this.state = { ...opts };
-
-        this.el.render(this.state);
-        this.probeActionSupport(opts);
+        this.show();
 
         if (document.body.scrollHeight > document.body.clientHeight) {
             document.body.style.setProperty('--scrollbar-width', `${width}px`);
@@ -375,6 +454,70 @@ export class PreviewController {
         this.el.classList.add('open');
 
         this.el.closeBtn?.focus();
+    }
+
+    /**
+     * Coerce any accepted input into a gallery, dropping anything the element
+     * cannot render.
+     *
+     * @param {File | PreviewOpenOptions | PreviewGallery} input
+     * @returns {{items: PreviewOpenOptions[], index: number} | null}
+     */
+    static normalise(input) {
+        const list = Array.isArray(input?.items)
+            ? input.items
+            : [input instanceof File ? PreviewController.optionsFromFile(input) : input];
+
+        const items = list
+            .map((o) => (o instanceof File ? PreviewController.optionsFromFile(o) : o))
+            .filter((o) => o?.src && o?.title && PreviewController.RENDERABLE.includes(o?.type));
+
+        if (items.length === 0) {
+            return null;
+        }
+
+        const wanted = Number.isInteger(input?.index) ? input.index : 0;
+
+        // An index pointing at an item that was just filtered out would open
+        // on the wrong thing, so clamp rather than trust it.
+        return {
+            items,
+            index: Math.min(Math.max(wanted, 0), items.length - 1),
+        };
+    }
+
+    /** Render whatever `index` currently points at. */
+    show() {
+        const opts = this.items[this.index];
+
+        if (!opts) {
+            return;
+        }
+
+        this.state = { ...opts };
+
+        this.el.render(this.state);
+        this.el.updateGallery(this.index, this.items.length);
+        this.probeActionSupport(opts);
+    }
+
+    /** Wraps, because a gallery of a few images is quicker to circle than to reverse. */
+    next() {
+        if (this.items.length < 2) {
+            return;
+        }
+
+        this.index = (this.index + 1) % this.items.length;
+        this.show();
+    }
+
+    prev() {
+        if (this.items.length < 2) {
+            return;
+        }
+
+        this.index = (this.index - 1 + this.items.length) % this.items.length;
+        this.show();
     }
 
     /**
@@ -395,11 +538,17 @@ export class PreviewController {
 
         this.el.getVideo()?.pause();
 
-        if (this.state.revokeOnClose && this.state.src?.startsWith('blob:')) {
-            URL.revokeObjectURL(this.state.src);
+        // Every item, not just the visible one: paging through a gallery of
+        // staged files would otherwise leak the ones already seen.
+        for (const item of this.items) {
+            if (item.revokeOnClose && item.src?.startsWith('blob:')) {
+                URL.revokeObjectURL(item.src);
+            }
         }
 
         this.state = null;
+        this.items = [];
+        this.index = 0;
         this.el.clear();
         document.body.removeAttribute('data-modal');
         this.el.classList.remove('open');
@@ -414,7 +563,7 @@ export class PreviewController {
             return this.state.file;
         }
 
-        const response = await fetch(this.state.src, { mode: 'cors' });
+        const response = await fetch(this.state.download || this.state.src, { mode: 'cors' });
 
         if (!response.ok) {
             throw new Error('Failed to fetch resource');
@@ -430,10 +579,10 @@ export class PreviewController {
 
         if (
             this.state.file
-            || PreviewController.isBlobOrSameOrigin(this.state.src)
+            || PreviewController.isBlobOrSameOrigin(this.state.download || this.state.src)
         ) {
             const a = document.createElement('a');
-            a.href = this.state.src;
+            a.href = this.state.download || this.state.src;
             a.download = this.state.title;
             a.click();
             return;
@@ -492,9 +641,9 @@ export class PreviewController {
         try {
             const blob = await this.getBlob();
             await this.copyImageToClipboard(blob);
-            window.toast.show('Copied to clipboard', 'ti ti-copy');
+            window.toast.show(__('Copied to clipboard'), 'ti ti-copy');
         } catch {
-            window.toast.error('Copy is not supported in this browser');
+            window.toast.error(__('Copy is not supported in this browser'));
         }
     }
 
@@ -504,7 +653,7 @@ export class PreviewController {
         }
 
         if (!navigator.share) {
-            window.toast.error('Share is not supported in this browser');
+            window.toast.error(__('Share is not supported in this browser'));
             return;
         }
 
@@ -539,7 +688,7 @@ export class PreviewController {
                 return;
             }
 
-            window.toast.error('Share is not supported in this browser');
+            window.toast.error(__('Share is not supported in this browser'));
         }
     }
 }

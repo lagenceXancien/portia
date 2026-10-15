@@ -84,8 +84,8 @@ class GenerateCoachSessionRequestHandler extends CoachEndpointApi implements Req
                 'object' => 'coach_generation_error',
                 'reason' => $th->reason(),
                 'message' => $th->reason() === 'monthly_cost_cap_reached'
-                    ? 'Le budget mensuel du Coach est atteint.'
-                    : 'Le Coach n’est pas disponible sur ce plan.',
+                    ? __('Coach’s monthly budget has been reached.')
+                    : __('Coach isn’t available on this plan.'),
             ], $status);
         } catch (CoachSessionGenerationFailedException $th) {
             if (in_array($th->reason(), [CoachGenerationReason::INSUFFICIENT_SOURCES, CoachGenerationReason::QUALITY_REJECTED], true)) {
@@ -154,19 +154,19 @@ class GenerateCoachSessionRequestHandler extends CoachEndpointApi implements Req
     private function blockedMessage(CoachGenerationReason $reason, array $diagnostics = []): string
     {
         if ($reason === CoachGenerationReason::INSUFFICIENT_SOURCES) {
-            return 'Je ne trouve pas encore de source exploitable pour ce programme.';
+            return __('I can’t find a usable source for this program yet.');
         }
 
         if ((int) ($diagnostics['source_count'] ?? 0) >= 5 || in_array($diagnostics['context_status'] ?? null, ['usable', 'strong'], true)) {
-            return 'J’ai trouvé des sources, mais je dois renforcer la séance. Réessayer.';
+            return __('I found sources, but I need to strengthen the session. Try again.');
         }
 
-        return 'J’ai trouvé des sources, mais la séance n’est pas encore assez fiable.';
+        return __('I found sources, but the session isn’t reliable enough yet.');
     }
 
     private function providerMessage(): string
     {
-        return 'La séance n’a pas pu être préparée maintenant. Tu peux réessayer.';
+        return __('The session couldn’t be prepared right now. You can try again.');
     }
 
     private function date(mixed $value, string $field): ?DateTimeInterface

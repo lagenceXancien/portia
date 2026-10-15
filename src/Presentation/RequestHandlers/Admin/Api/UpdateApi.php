@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Exception;
@@ -23,9 +22,6 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 use ZipArchive;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
-use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/update', method: RequestMethod::POST)]
 class UpdateApi extends AdminApi implements
@@ -33,9 +29,6 @@ class UpdateApi extends AdminApi implements
 {
     public function __construct(
         private ContainerInterface $container,
-        private SafeFileRemover $files,
-        #[Inject('config.enable_debugging')]
-        private bool $debug = false,
     ) {
     }
 
@@ -57,22 +50,29 @@ class UpdateApi extends AdminApi implements
         }
 
         $filename = uniqid() . '.zip';
-        $filepath = $this->files->temporaryDirectory() . '/' . $filename;
+        $filepath = sys_get_temp_dir() . '/' . $filename;
 
         try {
             $file->moveTo($filepath);
         } catch (Throwable $th) {
             throw new UnprocessableEntityException(
-                $this->debug && $th->getMessage() ? $th->getMessage() : 'Failed to update',
+                'Failed to upload update archive.',
                 previous: $th
             );
         }
 
         try {
-            $this->validateZipFile(
-                $filepath
-            );
+            $this->validateZipFile($filepath);
+        } catch (Throwable $th) {
+            unlink($filepath);
 
+            throw new UnprocessableEntityException(
+                'Invalid update archive.',
+                previous: $th
+            );
+        }
+
+        try {
             $in = new ArrayInput([
                 'file' => $filepath,
             ]);
@@ -86,25 +86,11 @@ class UpdateApi extends AdminApi implements
             if ($resp !== Command::SUCCESS) {
                 throw new Exception('Failed to update');
             }
-        } catch (Throwable $th) {
-            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
-
-            throw new UnprocessableEntityException(
-                $th->getMessage() ?: 'Invalid update file',
-                previous: $th
-            );
+        } finally {
+            unlink($filepath);
         }
 
-        $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         return new EmptyResponse();
-    }
-
-    /** The administrator who uploaded the archive, for the deletion log (C2-15). */
-    private function actorId(ServerRequestInterface $request): ?string
-    {
-        $user = $request->getAttribute(UserEntity::class);
-
-        return $user instanceof UserEntity ? (string) $user->getId()->getValue() : null;
     }
 
     public function validateZipFile(string $path): void
@@ -132,7 +118,7 @@ class UpdateApi extends AdminApi implements
             );
         } catch (JsonException $e) {
             throw new Exception(
-                message: "Failed to decode composer.json file with following error: " . $e->getMessage(),
+                message: 'Invalid composer.json metadata.',
                 previous: $e
             );
         }

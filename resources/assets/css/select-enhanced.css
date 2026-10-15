@@ -1,3 +1,8 @@
+/*
+ * The app's dropdown: select-enhancer.js lays V5's .menu over every single
+ * <select> so the list looks the same on every browser, iPhone included. The
+ * real <select> stays underneath, invisible, and keeps the value.
+ */
 .select-enhanced-anchor {
   position: relative;
   display: block;
@@ -15,11 +20,13 @@
   pointer-events: none !important;
 }
 
+/*
+ * Le déclencheur remplace visuellement le <select> natif (rendu invisible) : il
+ * reprend donc la primitive .input de V5 (bordure pleine border-line, fond
+ * transparent, rounded-xl ; rounded-lg en taille compacte comme .input-sm).
+ */
 .select-enhanced-trigger {
-  @apply absolute inset-0 z-10 flex w-full items-center justify-between gap-3 rounded-xl border bg-main/80 px-3 py-0 text-left text-base font-normal text-content outline-hidden transition-colors;
-  border-color: transparent;
-  border-style: dashed;
-  box-shadow: none;
+  @apply absolute inset-0 z-10 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-transparent px-3 py-0 text-left text-base font-normal text-content outline-hidden transition-colors;
   height: 100%;
   cursor: pointer;
   pointer-events: auto;
@@ -30,19 +37,12 @@
 }
 
 .select-enhanced-trigger[data-variant='compact'] {
-  @apply rounded-lg px-2.5 text-sm;
-}
-
-.select-enhanced-trigger:hover {
-  border-color: var(--color-line);
-  background: color-mix(in oklab, var(--color-main) 88%, var(--color-content) 12%);
+  @apply rounded-lg px-3 text-sm;
 }
 
 .select-enhanced-trigger[data-open='true'],
 .select-enhanced-trigger:focus-visible {
-  border-color: color-mix(in oklab, var(--color-content) 38%, var(--color-line));
-  background: color-mix(in oklab, var(--color-main) 84%, var(--color-content) 16%);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-content) 8%, transparent);
+  @apply border-content;
 }
 
 .select-enhanced-trigger[data-disabled='true'] {
@@ -75,7 +75,11 @@
 }
 
 .select-enhanced-trigger-title {
-  @apply block truncate leading-5 text-content-dimmed;
+  @apply block truncate leading-5 text-content;
+}
+
+.select-enhanced-trigger[data-empty='true'] .select-enhanced-trigger-title {
+  @apply text-content-super-dimmed;
 }
 
 .select-enhanced-trigger[data-variant='compact'] .select-enhanced-trigger-title {
@@ -125,18 +129,16 @@
   opacity: 0.6;
 }
 
-.select-enhanced-option[data-selected='true'] {
-  @apply bg-intermediate;
-}
-
 .select-enhanced-option-label {
   @apply min-w-0 flex-1 whitespace-normal break-words leading-5;
 }
 
+/* Same row as a V5 .menu-item, with its green check on the chosen option. */
 .select-enhanced-option-check {
-  @apply shrink-0 text-base text-content-dimmed;
+  @apply shrink-0 ms-auto text-base text-success;
 }
 
 .select-enhanced-empty {
   @apply px-3 py-4 text-sm text-content-dimmed;
 }
+

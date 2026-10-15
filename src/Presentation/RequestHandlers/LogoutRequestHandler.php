@@ -35,7 +35,7 @@ class LogoutRequestHandler extends AbstractRequestHandler implements
         if ($user instanceof UserEntity) {
             $user->revokeSessions();
             $this->users->flush();
-            $this->audit?->record(
+            $this->audit?->recordBestEffort(
                 'auth.logout',
                 'success',
                 'user',

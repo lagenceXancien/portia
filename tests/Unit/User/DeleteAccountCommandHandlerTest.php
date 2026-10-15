@@ -32,7 +32,7 @@ final class DeleteAccountCommandHandlerTest extends TestCase
         $orchestrator = $this->createMock(
             PrivacyErasureOrchestratorInterface::class
         );
-        $orchestrator->expects(self::never())->method('request');
+        $orchestrator->expects(self::never())->method('eraseImmediately');
 
         $this->expectException(AccountDeletionBlockedException::class);
         (new DeleteAccountCommandHandler($orchestrator))->handle(
@@ -45,7 +45,7 @@ final class DeleteAccountCommandHandlerTest extends TestCase
         );
     }
 
-    public function testSingleUserAccountCreatesAsynchronousRequest(): void
+    public function testSingleUserAccountIsErasedImmediately(): void
     {
         [$user] = Fixtures::userAndWorkspace();
         $receipt = new PrivacyErasureReceipt(
@@ -60,7 +60,7 @@ final class DeleteAccountCommandHandlerTest extends TestCase
             PrivacyErasureOrchestratorInterface::class
         );
         $orchestrator->expects(self::once())
-            ->method('request')
+            ->method('eraseImmediately')
             ->with($user)
             ->willReturn($receipt);
 
@@ -82,7 +82,7 @@ final class DeleteAccountCommandHandlerTest extends TestCase
         $orchestrator = $this->createMock(
             PrivacyErasureOrchestratorInterface::class
         );
-        $orchestrator->expects(self::never())->method('request');
+        $orchestrator->expects(self::never())->method('eraseImmediately');
 
         $this->expectException(AccountDeletionBlockedException::class);
         (new DeleteAccountCommandHandler($orchestrator))->handle(
@@ -101,7 +101,7 @@ final class DeleteAccountCommandHandlerTest extends TestCase
         $orchestrator = $this->createMock(
             PrivacyErasureOrchestratorInterface::class
         );
-        $orchestrator->expects(self::never())->method('request');
+        $orchestrator->expects(self::never())->method('eraseImmediately');
 
         $this->expectException(AccountDeletionBlockedException::class);
         (new DeleteAccountCommandHandler($orchestrator))->handle(
@@ -110,6 +110,29 @@ final class DeleteAccountCommandHandlerTest extends TestCase
                 null,
                 'DELETE',
                 'different@example.test'
+            )
+        );
+    }
+
+    public function testMicrosoftManagedAccountRequiresEnterpriseRemoval(): void
+    {
+        $user = UserEntity::microsoftManaged(
+            new FirstName('Managed'),
+            new LastName('User'),
+            new Email('managed@example.test'),
+        );
+        $orchestrator = $this->createMock(
+            PrivacyErasureOrchestratorInterface::class
+        );
+        $orchestrator->expects(self::never())->method('eraseImmediately');
+
+        $this->expectException(AccountDeletionBlockedException::class);
+        (new DeleteAccountCommandHandler($orchestrator))->handle(
+            new DeleteAccountCommand(
+                $user,
+                null,
+                'DELETE',
+                'managed@example.test',
             )
         );
     }

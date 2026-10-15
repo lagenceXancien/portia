@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\PromptKit\Templates;
 
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Exceptions\CategoryNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -50,7 +52,7 @@ class CreateTemplateRequestHandler extends TemplateApi implements RequestHandler
         $this->assertPromptKitEnabled($workspace);
         $this->assertTemplateQuota($workspace, $user);
 
-        $payload = (object) $this->getJsonPayload($request);
+        $payload = (object) $this->payload($request);
         $scope = Scope::from($payload->scope ?? Scope::USER->value);
 
         if ($scope === Scope::WORKSPACE && !$this->plans->allowsWorkspaceTemplates($workspace)) {
@@ -99,12 +101,20 @@ class CreateTemplateRequestHandler extends TemplateApi implements RequestHandler
         }
 
         if (property_exists($payload, 'default_model')) {
-            $cmd->setDefaultModel($payload->default_model ?: null);
+            $cmd->setModel($payload->default_model ?: null);
         }
 
         try {
             /** @var PresetEntity $preset */
             $preset = $this->dispatcher->dispatch($cmd);
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $error
+        ) {
+            throw new ValidationException(
+                'The selected category is not available for PromptKit.',
+                'category',
+                previous: $error
+            );
         } catch (TemplateExistsException $error) {
             throw new HttpException(
                 message: 'A PromptKit template with this prompt already exists.',
@@ -128,7 +138,7 @@ class CreateTemplateRequestHandler extends TemplateApi implements RequestHandler
             'template' => 'required|string',
             'status' => 'nullable|integer|in:0,1',
             'scope' => 'nullable|string|in:user,workspace',
-            'category' => 'nullable|string',
+            'category' => 'nullable|uuid',
             'color' => 'nullable|string',
             'image' => 'nullable|string',
             'settings' => 'nullable|array',

@@ -72,9 +72,10 @@ class WorkFolderContextBlockEntity
         ?array $metadata,
         string $contentHash,
         float $importance,
-        ?DateTimeInterface $sourceUpdatedAt = null
+        ?DateTimeInterface $sourceUpdatedAt = null,
+        ?Id $id = null,
     ) {
-        $this->id = new Id();
+        $this->id = $id ?? new Id();
         $this->workspace = $workspace;
         $this->folder = $folder;
         $this->update(

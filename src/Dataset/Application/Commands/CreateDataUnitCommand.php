@@ -19,7 +19,7 @@ class CreateDataUnitCommand
 {
     public ?UploadedFileInterface $file = null;
     public ?Url $url = null;
-    public ?Visibility $visibility = null;
+    public ?Visibility $visibility = Visibility::PRIVATE;
     public ?UserEntity $user = null;
 
     // When set, the cost will be deducted from the workspace credits

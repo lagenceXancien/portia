@@ -54,11 +54,137 @@ final class PrivacyDataExporter
             ],
             'scope' => 'authored',
         ],
+        'microsoft_identities' => [
+            'table' => 'microsoft_workspace_identity',
+            'columns' => [
+                'id', 'workspace_id', 'tenant_connection_id', 'object_id',
+                'state', 'display_name', 'created_at', 'updated_at',
+            ],
+            'scope' => 'authored',
+        ],
+        'microsoft_workspace_memberships' => [
+            'table' => 'workspace_membership',
+            'columns' => [
+                'id', 'workspace_id', 'role', 'origin', 'status',
+                'tenant_connection_id', 'created_at', 'updated_at',
+            ],
+            'scope' => 'authored',
+        ],
+        'microsoft_tenant_connections' => [
+            'table' => 'microsoft_tenant_connection',
+            'columns' => [
+                'id', 'workspace_id', 'tenant_id', 'state', 'created_at',
+                'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'microsoft_selected_grants' => [
+            'table' => 'microsoft_selected_grant',
+            'columns' => [
+                'id', 'workspace_id', 'tenant_connection_id', 'site_id',
+                'mode', 'required_role', 'observed_role', 'state',
+                'last_verified_at', 'created_at', 'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_sites' => [
+            'table' => 'sharepoint_site_connection',
+            'columns' => [
+                'id', 'workspace_id', 'tenant_connection_id', 'site_id',
+                'web_url', 'hostname', 'state', 'delegated_role',
+                'service_role', 'health_reason', 'last_verified_at',
+                'created_at', 'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_drives' => [
+            'table' => 'sharepoint_drive_selection',
+            'columns' => [
+                'id', 'workspace_id', 'site_connection_id', 'drive_id',
+                'display_name', 'web_url', 'root_item_id', 'root_etag',
+                'state', 'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_bindings' => [
+            'table' => 'sharepoint_binding',
+            'columns' => [
+                'id', 'workspace_id', 'work_folder_id', 'site_connection_id',
+                'drive_selection_id', 'folder_item_id', 'display_path',
+                'etag', 'ctag', 'state', 'last_access_at', 'created_at',
+                'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_import_jobs' => [
+            'table' => 'sharepoint_import_job',
+            'columns' => [
+                'id', 'workspace_id', 'binding_id', 'item_id',
+                'expected_etag', 'source_name', 'source_mime', 'source_size',
+                'source_web_url', 'source_ctag', 'source_modified_at', 'state',
+                'error_code', 'attempt_count', 'downloaded_bytes', 'created_at',
+                'updated_at', 'completed_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_document_provenance' => [
+            'table' => 'sharepoint_document_provenance',
+            'columns' => [
+                'id', 'workspace_id', 'work_folder_id', 'binding_id',
+                'site_connection_id', 'drive_selection_id', 'data_unit_id',
+                'previous_version_id', 'item_id', 'web_url', 'source_etag',
+                'source_ctag', 'content_hash', 'source_size', 'mime_type',
+                'source_modified_at', 'access_mode', 'application_id',
+                'pipeline_version', 'source_version', 'state',
+                'source_untrusted', 'imported_at', 'updated_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'sharepoint_write_operations' => [
+            'table' => 'sharepoint_write_operation',
+            'columns' => [
+                'id', 'workspace_id', 'binding_id', 'source_unit_id', 'action',
+                'state', 'parent_item_id', 'target_name', 'source_hash',
+                'source_mime', 'source_size', 'result_item_id', 'result_etag',
+                'result_web_url', 'uploaded_bytes', 'chunk_count', 'error_code',
+                'created_at', 'updated_at', 'completed_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'microsoft_group_role_bindings' => [
+            'table' => 'microsoft_group_role_binding',
+            'columns' => [
+                'id', 'workspace_id', 'tenant_connection_id',
+                'group_object_id', 'role', 'created_at',
+            ],
+            'scope' => 'owned_workspace',
+        ],
+        'microsoft_onboarding' => [
+            'table' => 'microsoft_enterprise_onboarding',
+            'columns' => [
+                'id', 'workspace_id', 'expected_tenant_id', 'channel',
+                'state', 'created_at', 'updated_at', 'expires_at',
+            ],
+            'scope' => 'started',
+        ],
         'library_items' => [
             'table' => 'library_item',
             'columns' => [
                 'id', 'workspace_id', 'visibility', 'title', 'content',
                 'model', 'state', 'discr', 'created_at', 'updated_at',
+            ],
+            'scope' => 'authored',
+        ],
+        // Un retour est ecrit par la personne : il lui appartient et doit
+        // sortir avec ses donnees. Ni invite, ni URL de media, ni identifiant
+        // fournisseur -- la table n'en porte pas, et l'export non plus.
+        'generation_feedback' => [
+            'table' => 'generation_feedback',
+            'columns' => [
+                'id', 'workspace_id', 'library_item_id', 'sentiment',
+                'category', 'comment', 'surface', 'result_type', 'ui_version',
+                'model', 'error_code', 'result_state', 'status', 'assignee_id',
+                'created_at', 'updated_at',
             ],
             'scope' => 'authored',
         ],
@@ -452,34 +578,19 @@ final class PrivacyDataExporter
                 [$userId],
                 [ParameterType::BINARY],
             ],
+            'started' => ['started_by_id = ?', [$userId], [ParameterType::BINARY]],
             default => throw new RuntimeException('Invalid export scope.'),
         };
 
         $orderColumn = $table->hasColumn('id') ? 'id' : $columns[0];
-        $sql = $this->selectSql($definition['table'], $columns, $where, $orderColumn);
-
-        // US-029: identifiers come from the private CATEGORIES definition,
-        // filtered by schema introspection and quoted by the platform; the
-        // WHERE fragment is a literal per scope; values are bound.
-        // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
-        return $this->connection->executeQuery($sql, $params, $types)
-            ->iterateAssociative();
-    }
-
-    /**
-     * Assembles the export statement from internal identifiers only: every
-     * table and column name is quoted by the database platform, the WHERE
-     * fragment is one of the literal scope clauses, values stay bound.
-     *
-     * @param list<string> $columns
-     */
-    private function selectSql(string $table, array $columns, string $where, string $orderColumn): string
-    {
-        return 'SELECT ' . implode(', ', array_map(
+        $sql = 'SELECT ' . implode(', ', array_map(
             fn(string $column): string => $this->quote($column),
             $columns
-        )) . ' FROM ' . $this->quote($table)
+        )) . ' FROM ' . $this->quote($definition['table'])
             . ' WHERE ' . $where . ' ORDER BY ' . $this->quote($orderColumn);
+
+        return $this->connection->executeQuery($sql, $params, $types)
+            ->iterateAssociative();
     }
 
     private function scopeIsAvailable(string $scope, Table $table): bool
@@ -492,6 +603,7 @@ final class PrivacyDataExporter
             'owned_workspace' => 'workspace_id',
             'folder_owner' => 'owner_user_id',
             'affiliate' => 'affiliate_id',
+            'started' => 'started_by_id',
             default => throw new RuntimeException('Invalid export scope.'),
         };
         if (!$table->hasColumn($column)) {

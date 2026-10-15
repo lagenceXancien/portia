@@ -14,10 +14,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class OrderFulfillmentService
 {
+    private SubscriptionFactory $subscriptions;
+
     public function __construct(
         #[Inject('option.billing.trial_without_payment')]
         private ?bool $trialWithoutPayment = null,
+        ?SubscriptionFactory $subscriptions = null,
     ) {
+        $this->subscriptions = $subscriptions
+            ?? new SubscriptionFactory();
     }
 
     public function fulfill(OrderEntity $order): SubscriptionEntity|WorkspaceEntity
@@ -34,11 +39,11 @@ class OrderFulfillmentService
         }
 
         $plan = $order->getPlan();
-        $ws = $order->getWorkspace();
+        $workspace = $order->getWorkspace();
 
         if ($plan->getBillingCycle()->isRenewable()) {
-            $subs = SubscriptionEntity::createFromOrder($order);
-            $ws->subscribe($subs);
+            $subs = $this->subscriptions->createFromOrder($order);
+            $workspace->subscribe($subs);
             $order->fulfill();
 
             if (
@@ -51,9 +56,9 @@ class OrderFulfillmentService
             return $subs;
         }
 
-        $ws->addCredits($plan->getCreditCount());
+        $workspace->addCredits($plan->getCreditCount());
         $order->fulfill();
 
-        return $ws;
+        return $workspace;
     }
 }

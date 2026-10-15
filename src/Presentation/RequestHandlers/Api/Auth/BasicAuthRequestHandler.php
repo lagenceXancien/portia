@@ -23,7 +23,6 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Application\Commands\BasicAuthCommand;
 use User\Application\Services\AuthenticationRateLimiter;
-use User\Application\Services\PasswordVerificationDecoy;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
@@ -36,11 +35,13 @@ use User\Domain\ValueObjects\Status;
 class BasicAuthRequestHandler extends AuthApi implements
     RequestHandlerInterface
 {
+    private const DUMMY_PASSWORD_HASH =
+        '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
         private AuthenticationRateLimiter $rateLimiter,
-        private PasswordVerificationDecoy $decoy,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         private ?SecurityAuditTrail $audit = null,
@@ -83,8 +84,10 @@ class BasicAuthRequestHandler extends AuthApi implements
         } catch (UserNotFoundException) {
             // Match the expensive password check performed for a known
             // account so response timing does not become an account oracle.
-            // The decoy never authenticates anything (US-020).
-            $this->decoy->verify((string) $payload->password);
+            password_verify(
+                (string) $payload->password,
+                self::DUMMY_PASSWORD_HASH,
+            );
             $this->recordAnonymousLogin(
                 (string) $payload->email,
                 'failed',
@@ -130,7 +133,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         string $outcome,
         string $reason,
     ): void {
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'auth.login',
             $outcome,
             'user',
@@ -150,7 +153,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         string $outcome,
         string $reason,
     ): void {
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'auth.login',
             $outcome,
             'anonymous',

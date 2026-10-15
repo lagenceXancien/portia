@@ -30,7 +30,9 @@ class TranscriberView extends AppView implements
         private LibraryItemAccessControl $ac,
 
         #[Inject('option.features.transcriber.is_enabled')]
-        private bool $isEnabled = false
+        private bool $isEnabled = false,
+        private ?\Ai\Infrastructure\Services\AudioPreparation $preparation = null,
+        private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
     ) {
     }
 
@@ -44,7 +46,14 @@ class TranscriberView extends AppView implements
         $user = $request->getAttribute(UserEntity::class);
 
         $id = $request->getAttribute('id');
-        $data = [];
+        // Above the provider's 25 MB only when the server can prepare the audio (ffmpeg, t05).
+        $data = ['max_bytes' => $this->preparation?->available() === true
+            ? \Shared\Infrastructure\Uploads\UploadPolicy::MEETING_MAX_BYTES
+            : \Shared\Infrastructure\Uploads\UploadPolicy::AUDIO_MAX_BYTES,
+            // The price of a minute, so the page shows the cost before sending (t05); the title adds a little.
+            'credits_per_minute' => $this->costs !== null
+                ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
+                : null];
 
         if ($id) {
             $cmd = new ReadLibraryItemCommand($id);

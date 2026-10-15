@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Assistants;
 
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Exceptions\CategoryNotFoundException;
 use Assistant\Application\Commands\CreateAssistantCommand;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\ValueObjects\Status;
@@ -26,6 +28,7 @@ use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Presentation\Services\AssistantAvatarService;
 use Throwable;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/', method: RequestMethod::POST)]
@@ -41,6 +44,7 @@ class CreateAssistantRequestHandler extends AssistantApi implements
         private bool $isEnabled = false,
         #[Inject('option.features.chat.custom_assistants.is_enabled')]
         private bool $isCustomAssistantsEnabled = false,
+        private ?\Doctrine\ORM\EntityManagerInterface $em = null,
     ) {
     }
 
@@ -64,6 +68,7 @@ class CreateAssistantRequestHandler extends AssistantApi implements
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+
 
         $cmd = new CreateAssistantCommand(
             name: $payload->name
@@ -97,13 +102,32 @@ class CreateAssistantRequestHandler extends AssistantApi implements
         }
 
         if (property_exists($payload, 'visibility')) {
+            $this->assertCanPublish((int) $payload->visibility, $user);
             $cmd->setVisibility((int) $payload->visibility);
         }
 
+        if (property_exists($payload, 'category_id')) {
+            $cmd->setCategory($payload->category_id ?: null);
+        }
+
         try {
+            $this->em?->getConnection()->beginTransaction();
             /** @var AssistantEntity */
             $assistant = $this->dispatcher->dispatch($cmd);
+            $this->em?->flush();
+            $this->em?->getConnection()->commit();
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $error
+        ) {
+            if ($this->em?->getConnection()->isTransactionActive()) { $this->em->getConnection()->rollBack(); }
+            $this->avatars->deleteOwnedUrl($newAvatar);
+            throw new ValidationException(
+                'The selected category is not available for assistants.',
+                'category_id',
+                previous: $error
+            );
         } catch (Throwable $error) {
+            if ($this->em?->getConnection()->isTransactionActive()) { $this->em->getConnection()->rollBack(); }
             $this->avatars->deleteOwnedUrl($newAvatar);
             throw $error;
         }
@@ -118,6 +142,26 @@ class CreateAssistantRequestHandler extends AssistantApi implements
         );
     }
 
+    /**
+     * A public assistant is listed to every workspace on the platform and its
+     * instructions become the system prompt of other people's conversations.
+     * Publishing is therefore a moderation act, reserved to administrators.
+     *
+     * @throws ValidationException
+     */
+    private function assertCanPublish(int $visibility, UserEntity $user): void
+    {
+        if (
+            $visibility === AssistantVisibility::PUBLIC->value
+            && $user->getRole() !== Role::ADMIN
+        ) {
+            throw new ValidationException(
+                'Only an administrator can publish an assistant to the community.',
+                'visibility'
+            );
+        }
+    }
+
     private function validateRequest(ServerRequestInterface $req): void
     {
         $this->validator->validateRequest($req, [
@@ -127,7 +171,8 @@ class CreateAssistantRequestHandler extends AssistantApi implements
             'instructions' => 'sometimes|nullable|string|max:32000',
             'avatar' => 'sometimes|nullable|string',
             'visibility' => 'integer|in:0,1,2',
-            'model' => 'string',
+            'model' => 'sometimes|nullable|string',
+            'category_id' => 'sometimes|nullable|uuid',
         ]);
     }
 

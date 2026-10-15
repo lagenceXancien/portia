@@ -1,0 +1,1343 @@
+{
+  "id": "chat",
+  "title": "Chat",
+  "intro": "Dans une agence, le Chat est l'endroit où l'on gagne du temps sur tout ce qui s'écrit, se reformule, se prépare ou se cherche. Vous y demandez un brief, un mail client, un compte rendu ou dix idées de posts. Vous y glissez un document pour qu'on vous le résume. Vous pouvez aussi y confier un vrai travail à un Agent, ou faire créer une image ou une vidéo sans quitter la conversation. Ce cahier vous fait parcourir toutes les fonctions du Chat, du premier message aux réglages. À chaque étape, il explique à quoi sert la fonction, comment s'en servir et pourquoi chaque clic existe, pour que vous puissiez ensuite former vos collègues. Comptez environ deux heures pour tout faire, ou travaillez une rubrique à la fois.",
+  "prereq": "Un compte invité dans l'espace de travail sur recette.avatawork.com (l'espace de travail est la pièce commune où l'agence retrouve son équipe, son forfait et ses crédits). Si vous partez de zéro, commencez par la rubrique « Premiers pas ». Prévoyez sous la main une image (jpg ou png), un PDF de plusieurs pages, un fichier Word et, si possible, un fichier de plus de 25 Mo. Pour les étapes de partage, trouvez un second testeur. Pour la connexion d'un outil, utilisez une boîte e-mail de test.",
+  "phases": [
+    {
+      "id": "p0",
+      "title": "Premiers pas",
+      "lead": "Vous arrivez sur un compte neuf. On vérifie où vous êtes et ce que vous pouvez faire.",
+      "why": "Avant de poser votre première question, il faut savoir dans quelle pièce vous travaillez et ce qui vous est ouvert. Vous passez par cette rubrique à chaque nouvelle arrivée dans l'agence, qu'il s'agisse d'un collègue, d'un stagiaire ou d'un freelance invité. Elle évite les questions du type « pourquoi je ne vois pas la vidéo ? » qui font perdre du temps dès le premier jour.",
+      "steps": [
+        {
+          "id": "0.1",
+          "title": "Reconnaître son espace de travail",
+          "why": "Vous venez d'être invité par l'agence et vous voulez être sûr de travailler au bon endroit. Un espace de travail est la pièce commune de l'agence dans Avatawork. Il réunit l'équipe, le forfait (l'abonnement qui décide des fonctions ouvertes) et le stock de crédits (l'unité qui mesure ce que chaque réponse de l'IA consomme). Si vous restez dans votre espace personnel, vous travaillez à l'écart de l'équipe.",
+          "how": [
+            {
+              "do": "Connectez-vous sur recette.avatawork.com avec le compte qu'on vous a donné.",
+              "why": "Pour entrer dans l'application de test avec votre propre identité, celle qui décide de ce que vous avez le droit de voir."
+            },
+            {
+              "do": "En bas à gauche, cliquez sur votre nom.",
+              "why": "Pour ouvrir le menu du compte, où figurent le nom de l'espace de travail et son forfait."
+            },
+            {
+              "do": "Dans ce menu, cliquez sur le bloc qui porte le nom de l'espace de travail.",
+              "why": "C'est ici que s'ouvre la page de l'espace de travail, la même que Paramètres › Espace de travail › Aperçu."
+            },
+            {
+              "do": "Lisez le nom de l'espace, l'abonnement et la liste de l'équipe.",
+              "why": "Pour confirmer que vous êtes au bon endroit, avec le bon forfait et les bons collègues."
+            }
+          ],
+          "tip": "Votre compte doit apparaître dans l'équipe avec le rôle « Membre ». Si vous êtes dans un espace « Personal » au forfait Free, l'invitation n'a sans doute pas été acceptée. Notez-le.",
+          "say": "Quand on arrive, on vérifie d'abord l'espace de travail et le forfait, parce que tout le reste en dépend.",
+          "what": "Que l'on comprenne dans quel espace on travaille, avec quel forfait et avec qui.",
+          "more": [
+            "Sans rien lire, devinez à quoi sert cet écran. Notez ce qui vous a manqué à votre arrivée.",
+            "Cliquez sur l'icône de sélection à droite du bloc (« Changer d'espace de travail »). Combien d'espaces voyez-vous ?"
+          ],
+          "expect": "L'espace « l'Agence X » est affiché, au forfait Avatawork Plus, avec votre compte dans l'équipe.",
+          "shot": "0.1"
+        },
+        {
+          "id": "0.2",
+          "title": "Voir ce que le forfait ouvre",
+          "why": "Un jour, un collègue vous demandera pourquoi il ne peut pas ouvrir le Studio Vidéo. La réponse tient souvent au forfait, c'est-à-dire à l'abonnement de l'espace de travail, qui ouvre ou ferme certaines fonctions. Cette étape apprend à reconnaître une fonction fermée dans le menu de gauche et à vérifier si l'écran explique pourquoi et comment l'ouvrir. Face à une fonction fermée, inutile de chercher une panne, il faut en parler à la personne qui gère le forfait de l'agence.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, parcourez la section « Applications ».",
+              "why": "C'est la liste des outils de création (Chat, Image, Vidéo, Musique et d'autres) que l'espace propose."
+            },
+            {
+              "do": "Repérez les entrées affichées en plus pâle.",
+              "why": "Une entrée pâle est une fonction que le forfait de l'espace ne comprend pas."
+            },
+            {
+              "do": "Passez la souris sur une entrée pâle.",
+              "why": "Pour voir apparaître le cadenas et l'infobulle « Non inclus dans votre forfait »."
+            },
+            {
+              "do": "Cliquez sur l'une d'elles et lisez ce que l'écran vous dit.",
+              "why": "Pour vérifier qu'une personne qui tombe sur une fonction fermée comprend pourquoi et sait à qui s'adresser."
+            }
+          ],
+          "tip": "Une entrée pâle vient du forfait. Une entrée qui manque tout à fait peut aussi venir d'un réglage de l'administrateur. Notez si l'écran explique la cause.",
+          "say": "Quand une fonction est pâle, c'est le forfait qui la ferme, et la bonne réaction est de demander son ouverture.",
+          "what": "Que les fonctions fermées soient reconnaissables et expliquées.",
+          "more": [
+            "Passez la souris sur une entrée pâle. Une infobulle apparaît-elle ?",
+            "Comparez avec le menu d'un collègue qui a un autre forfait. Voyez-vous les mêmes entrées ?"
+          ],
+          "expect": "Chaque entrée fermée le montre clairement et indique comment l'ouvrir ou à qui s'adresser.",
+          "shot": null
+        },
+        {
+          "id": "0.3",
+          "title": "Connecter un outil",
+          "why": "Vous préparez un compte rendu et vous voulez que l'IA puisse lire vos e-mails. Pour cela, vous lui donnez accès à vos outils (Gmail, Outlook, Slack et d'autres) depuis la page des connecteurs. Un connecteur est un branchement entre Avatawork et l'un de vos outils, que vous autorisez vous-même et que vous pouvez retirer à tout moment. Cette étape vous apprend à le faire seul et à comprendre ce que l'IA pourra en faire, en lecture seule ou en lecture et écriture.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Connexions.",
+              "why": "C'est ici que se trouve la page « Connecteurs », qui rassemble les outils que l'IA peut utiliser pour vous."
+            },
+            {
+              "do": "Lisez la phrase d'introduction en haut de la page.",
+              "why": "Elle rappelle que vos comptes restent les vôtres, alors que les connecteurs de l'espace sont partagés avec les Agents."
+            },
+            {
+              "do": "Parcourez « Vos connecteurs » puis « Parcourir ».",
+              "why": "« Vos connecteurs » liste ce qui est déjà branché, « Parcourir » propose ce que vous pouvez ajouter."
+            },
+            {
+              "do": "Tapez le nom d'un outil dans « Rechercher un outil ».",
+              "why": "Pour retrouver vite une application sans faire défiler toute la liste."
+            },
+            {
+              "do": "Cliquez sur le « + » d'un outil de test et suivez les écrans d'autorisation.",
+              "why": "Pour donner l'accès. L'autorisation se donne chez le fournisseur de l'outil, et la page précise qu'Avatawork ne garde ni mot de passe ni jeton."
+            },
+            {
+              "do": "Repérez la mention « Lecture seule » ou « Lecture et écriture » près du compte connecté.",
+              "why": "Elle dit si l'IA peut seulement consulter le compte ou aussi y envoyer, créer et supprimer."
+            }
+          ],
+          "tip": "Vos comptes restent les vôtres. Les connecteurs de l'espace, eux, sont partagés avec les Agents. L'écran le précise.",
+          "say": "Quand on connecte un outil, on garde la main. On choisit le compte, on lit s'il est en lecture seule ou en écriture, et on peut le déconnecter à tout moment.",
+          "what": "Que la page des connecteurs se comprenne et que la connexion d'un compte soit guidée.",
+          "more": [
+            "Annulez l'autorisation en cours de route. L'écran vous ramène-t-il proprement ?",
+            "Comprenez-vous la différence entre « Vos connecteurs » et « Parcourir » ?"
+          ],
+          "expect": "Le compte connecté apparaît dans « Vos connecteurs ». Un refus ou une annulation ne laisse aucun état à moitié fait et l'écran indique que rien n'a été connecté.",
+          "shot": "0.3"
+        },
+        {
+          "id": "0.4",
+          "title": "Relier son compte Microsoft",
+          "why": "Votre agence range ses documents internes (offres passées, chartes, comptes rendus) dans SharePoint, la bibliothèque de documents de Microsoft 365. Si l'espace de travail les a branchés, le Chat peut s'en servir pour répondre. Avant cela, vous reliez votre compte Microsoft professionnel, ce qui permet à Avatawork de vérifier vos propres droits d'accès. L'IA ne lit alors que les documents auxquels vous avez déjà accès.",
+          "how": [
+            {
+              "do": "Dans le Chat, lisez le bandeau au-dessus du champ de saisie.",
+              "why": "Il dit où en sont les connaissances de l'espace. Si votre compte n'est pas relié, il vous invite à le faire (« Reliez votre compte Microsoft professionnel pour vérifier vos propres accès SharePoint. »)."
+            },
+            {
+              "do": "Cliquez sur « Relier mon compte Microsoft » et identifiez-vous.",
+              "why": "Pour que Microsoft confirme qui vous êtes. Avatawork pourra ensuite vérifier vos droits document par document."
+            },
+            {
+              "do": "Revenez dans le Chat et regardez de nouveau le bandeau.",
+              "why": "Pour vérifier que l'état a changé. Un bandeau qui commence par « Connaissances de » et finit par « disponibles » signifie que tout est prêt."
+            },
+            {
+              "do": "Posez une question sur un document de l'entreprise.",
+              "why": "Pour constater que l'IA s'appuie bien sur les documents de l'espace."
+            }
+          ],
+          "tip": "Ce lien permet à l'IA de n'utiliser que les documents auxquels vous avez déjà accès. Le bandeau n'apparaît pas en conversation incognito. Si la connexion échoue, notez le message exact.",
+          "say": "Quand on relie son compte Microsoft, l'IA lit les documents d'entreprise avec vos droits à vous, ni plus ni moins.",
+          "what": "Que l'on comprenne à quoi sert le lien avec Microsoft et que l'on puisse le faire seul.",
+          "more": [
+            "Refusez l'autorisation Microsoft : le bandeau explique-t-il quoi faire ?",
+            "Déconnectez puis reconnectez le compte : tout se remet-il en place ?"
+          ],
+          "expect": "Le bandeau passe à « Connaissances de … disponibles » avec le nom de l'espace, et l'IA répond avec les documents de l'espace.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "title": "Premier contact",
+      "lead": "On ouvre le Chat, on écrit, on choisit un modèle.",
+      "why": "C'est la rubrique du quotidien. Vous y revenez chaque fois que vous avez une question, une reformulation ou un premier jet à demander. Elle vous apprend à ouvrir le Chat, à écrire une demande, à choisir le moteur d'IA qui répond et à décider si l'IA doit prendre le temps de réfléchir.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le Chat",
+          "why": "Vous arrivez le matin et vous voulez poser la première question de la journée. Le Chat est l'écran d'accueil de l'IA, celui où l'on revient sans cesse. L'enjeu est qu'un nouvel arrivant comprenne en quelques secondes où écrire, ce que sont les pastilles rondes (les visages des Agents, des assistants capables de mener un travail en plusieurs étapes) et comment repartir d'une page blanche.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, section « Applications », cliquez sur « Chat ».",
+              "why": "C'est la porte d'entrée vers l'IA conversationnelle de l'agence."
+            },
+            {
+              "do": "Regardez l'écran sans cliquer. Repérez le titre « Discuter avec l'IA », le champ « Demandez n'importe quoi », les pastilles rondes et, selon votre compte, l'invitation à connecter vos comptes.",
+              "why": "Pour juger si un débutant comprend l'écran seul. Le champ est l'endroit où l'on écrit, les pastilles sont les Agents, et l'invitation propose de brancher vos outils."
+            },
+            {
+              "do": "Passez la souris sur une pastille ronde.",
+              "why": "Pour lire le nom et le rôle de l'Agent. Un clic choisit cet Agent et place le curseur dans le champ."
+            },
+            {
+              "do": "Cliquez sur le « + » en haut du menu de gauche (infobulle « Nouveau »), puis sur « Nouvelle conversation ».",
+              "why": "Pour repartir d'un écran vide. L'IA ne garde pas le contexte de l'échange précédent. Ce même « + » propose aussi de créer un document, une image, une vidéo ou un dossier."
+            }
+          ],
+          "tip": "Si le Chat ne s'ouvre pas, essayez directement l'adresse /app/chat. Si vous êtes renvoyé vers l'accueil, la fonction est peut-être coupée par l'administrateur. Notez-le. Sur téléphone, le « + » rond en haut de l'écran ouvre directement une nouvelle conversation.",
+          "say": "Quand on ouvre le Chat, on écrit dans le champ « Demandez n'importe quoi » et on repart d'une page blanche avec « Nouvelle conversation ».",
+          "what": "Que l'écran d'accueil du Chat s'affiche vite, sans erreur, et qu'il soit clair pour quelqu'un qui n'a jamais vu l'outil.",
+          "more": [
+            "Rechargez la page avec F5 : l'écran est-il identique ?",
+            "Rétrécissez la fenêtre : que devient le menu ?",
+            "Sans rien lire de ce cahier, devinez à quoi servent les pastilles rondes. Notez ce que vous avez compris."
+          ],
+          "expect": "Écran « Discuter avec l'IA » complet, aucun message d'erreur, champ de saisie « Demandez n'importe quoi » prêt à écrire.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Envoyer un premier message",
+          "why": "Vous préparez un brief et vous voulez un premier jet en trente secondes. Plus votre demande est précise (le contexte, le format, le public), plus la réponse est utile, et elle s'écrit en direct pour que vous puissiez la lire au fil de l'eau. À la fin, la conversation reçoit un titre et se range dans « Récents ». Dans une même conversation, l'IA relit tout ce qui a été dit plus haut, alors que la mémoire (étape 6.2) sert à retenir des faits d'une conversation à l'autre.",
+          "how": [
+            {
+              "do": "Cliquez dans le champ « Demandez n'importe quoi » et écrivez « Explique en 3 phrases simples ce qu'est un brief créatif, puis donne un exemple pour une marque de café. »",
+              "why": "Pour poser une demande complète, avec un format (3 phrases) et un cas concret (une marque de café)."
+            },
+            {
+              "do": "Appuyez sur Entrée, ou cliquez sur la flèche vers le haut.",
+              "why": "Pour envoyer. Le bouton d'envoi n'est actif que lorsque le champ contient du texte ou une pièce jointe, ce qui évite d'envoyer un message vide."
+            },
+            {
+              "do": "Regardez la réponse se construire et notez le temps avant le premier mot.",
+              "why": "Pour mesurer la réactivité, qui compte quand vous travaillez en direct avec un client."
+            },
+            {
+              "do": "Une fois la réponse terminée, regardez le titre en haut et la liste « Récents » du menu de gauche.",
+              "why": "Pour vérifier que la conversation a reçu un titre cohérent, proposé automatiquement, et qu'elle est rangée pour y revenir plus tard."
+            }
+          ],
+          "tip": "Maj + Entrée passe à la ligne sans envoyer.",
+          "say": "Quand on pose une question, on donne le contexte, le format et le public, puis on laisse la conversation se ranger toute seule dans « Récents ».",
+          "what": "Que l'envoi marche, que la réponse arrive en continu et que la conversation reçoive un titre.",
+          "more": [
+            "Envoyez un message vide, puis un message de 5 000 caractères collé d'un coup.",
+            "Écrivez en anglais, puis dans une autre langue : la réponse suit-elle ?",
+            "Envoyez deux messages à la suite très vite, sans attendre."
+          ],
+          "expect": "La réponse apparaît mot à mot, le titre n'est plus « Nouvelle conversation », la conversation est dans « Récents ».",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Choisir un modèle",
+          "why": "Pour un mail de deux lignes, vous voulez une réponse immédiate. Pour une analyse de marché, vous préférez une réponse plus fouillée, quitte à attendre. Le modèle est le moteur d'IA qui rédige la réponse, et il en existe plusieurs, chacun avec sa vitesse, sa finesse et son coût en crédits. Les modèles que votre forfait ne comprend pas apparaissent atténués, avec un renvoi vers l'amélioration du forfait.",
+          "how": [
+            {
+              "do": "Cliquez sur le nom du modèle, à droite du champ de saisie.",
+              "why": "C'est ici que s'ouvre le menu du modèle, avec les modèles accessibles à votre forfait."
+            },
+            {
+              "do": "Parcourez la liste. Repérez l'icône « Vision IA activée » à côté de certains modèles.",
+              "why": "Cette petite photo signale un modèle capable de lire les images que vous joindrez."
+            },
+            {
+              "do": "Cliquez sur « Tous les modèles ».",
+              "why": "Pour ouvrir la fenêtre « Modes & Modèles », qui décrit chaque modèle avec des pictogrammes (images, éclair « Suralimenté », raisonnement, expérimental, rapide) et propose un champ « Rechercher des modèles »."
+            },
+            {
+              "do": "Passez la souris sur un modèle et cliquez sur l'épingle « Épingler ».",
+              "why": "Pour garder vos modèles favoris en tête de liste. L'épinglage est enregistré dans ce navigateur et ne suit pas sur un autre ordinateur."
+            },
+            {
+              "do": "Choisissez un autre modèle, posez la même question qu'à l'étape 1.2 et comparez les réponses.",
+              "why": "Pour juger par vous-même les écarts de ton, de longueur et de vitesse."
+            },
+            {
+              "do": "Survolez la réponse avec la souris.",
+              "why": "Pour faire apparaître le nom du modèle qui a répondu et le nombre de caractères."
+            },
+            {
+              "do": "Cliquez sur le « + » du champ (infobulle « Ajouter et choisir »), puis sur « Assistant ».",
+              "why": "Pour voir les assistants de l'espace. Un assistant est un Chat préréglé, avec ses propres consignes et parfois un modèle conseillé. Il sert aux tâches qui se répètent."
+            }
+          ],
+          "tip": "Le nom du modèle qui a répondu apparaît quand vous survolez la réponse.",
+          "say": "Quand on choisit un modèle, on pense au besoin (rapide, fin, qui voit les images) et on vérifie le nom du modèle qui a répondu.",
+          "what": "Que le choix du modèle soit compréhensible et que le modèle choisi soit bien celui qui répond.",
+          "more": [
+            "Les modèles inaccessibles à votre forfait renvoient vers « Mettre à niveau le forfait ». Le message est-il clair ?",
+            "Épinglez 3 modèles, rechargez la page : sont-ils toujours là ?",
+            "Sans connaître les noms, pourriez-vous choisir un modèle pour « écrire vite » ou « réfléchir longtemps » ? Sinon, que manque-t-il à l'écran ?"
+          ],
+          "expect": "Le modèle choisi s'affiche dans le champ et répond. Les modèles épinglés remontent dans le menu.",
+          "shot": "1.3"
+        },
+        {
+          "id": "1.4",
+          "title": "Réflexion approfondie",
+          "why": "Certaines questions demandent de raisonner avant de répondre, comme un calcul de budget ou un arbitrage entre trois pistes. La réflexion approfondie laisse le modèle prendre le temps de réfléchir avant d'écrire, ce qui rend la réponse souvent plus fiable mais plus lente et plus coûteuse en crédits. Pour une simple reformulation, inutile de l'activer. Selon le modèle, elle se règle par une case, par des niveaux (Minimal, Faible, Moyen, Élevé, Très élevé, Max), ou ne se règle pas parce que le modèle raisonne toujours.",
+          "how": [
+            {
+              "do": "Cliquez sur le nom du modèle, puis repérez le bloc « Réflexion » dans le menu.",
+              "why": "C'est ici que se règle la réflexion. Le bloc n'apparaît que si le modèle sait raisonner."
+            },
+            {
+              "do": "Selon le modèle, cochez « Réflexion approfondie » ou choisissez un niveau.",
+              "why": "La case active la réflexion. Les niveaux dosent l'effort, et le menu rappelle qu'un effort plus important donne des réponses plus approfondies mais prend plus de temps et utilise vos limites plus vite."
+            },
+            {
+              "do": "Fermez le menu et posez une question de logique « Trois amis se partagent une addition de 87 € avec 15 % de pourboire, l'un d'eux paie le double des autres. Combien chacun ? »",
+              "why": "Un calcul à plusieurs étapes montre bien la différence entre une réponse rapide et une réponse raisonnée."
+            },
+            {
+              "do": "Dépliez la ligne « Réflexion... » (ou son court titre) au-dessus de la réponse.",
+              "why": "Pour lire le raisonnement du modèle et comprendre comment il est arrivé au résultat."
+            }
+          ],
+          "tip": "Certains modèles raisonnent toujours. Le menu affiche alors « Ce modèle raisonne toujours avant de répondre ». C'est normal. Le niveau choisi s'affiche aussi sur le bouton du modèle, à côté d'un petit cerveau.",
+          "say": "Quand la question demande un calcul ou un arbitrage, on active la réflexion et on accepte d'attendre un peu plus.",
+          "what": "Que l'option de réflexion se comprenne et change vraiment la façon dont l'IA répond.",
+          "more": [
+            "Comparez le même calcul avec la réflexion coupée.",
+            "Essayez le niveau « Max » sur une question simple : est-ce plus lent ? plus coûteux ?"
+          ],
+          "expect": "Avec réflexion : un raisonnement dépliable, une réponse plus fiable. Sans : réponse directe.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Converser",
+      "lead": "Arrêter, régénérer, corriger, rebondir.",
+      "why": "Une bonne conversation avec l'IA se travaille, car la première réponse est rarement la bonne. Cette rubrique vous apprend à couper une réponse qui part dans la mauvaise direction, à en demander une autre, à corriger votre question, à changer de moteur et à rebondir sur un passage précis. C'est ce qui fait passer d'un usage occasionnel à un vrai geste de métier.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Arrêter et régénérer",
+          "why": "Vous avez demandé un article et, dès les premières lignes, vous voyez que le ton ne convient pas. Le bouton Arrêter coupe la réponse tout de suite, ce qui limite les crédits consommés pour un texte que vous n'utiliserez pas. Régénérer demande une nouvelle version avec la même question, par exemple quand le fond est bon mais que la formulation vous déplaît. Pour changer la consigne elle-même, corrigez plutôt votre message (étape suivante).",
+          "how": [
+            {
+              "do": "Demandez « Écris un article de 800 mots sur l'avenir du travail créatif. »",
+              "why": "Une réponse longue vous laisse le temps d'agir pendant qu'elle s'écrit."
+            },
+            {
+              "do": "Pendant qu'elle s'écrit, cliquez sur le carré « Arrêter » qui a pris la place de la flèche d'envoi.",
+              "why": "Pour couper la génération. Une notification « Génération arrêtée. » le confirme."
+            },
+            {
+              "do": "Sous la réponse, passez la souris sur les icônes et cliquez sur « Régénérer ».",
+              "why": "Pour obtenir une nouvelle version de la même réponse."
+            },
+            {
+              "do": "Comparez les deux versions avec les flèches « 1/2 ».",
+              "why": "La nouvelle version s'ajoute à côté de l'ancienne. Rien n'est perdu et vous gardez la meilleure."
+            }
+          ],
+          "tip": "Le bouton Arrêter prend la place du bouton Envoyer pendant la génération.",
+          "say": "Quand une réponse part de travers, on l'arrête tout de suite, puis on régénère ou on corrige sa question.",
+          "what": "Que l'arrêt soit immédiat et que la régénération donne une vraie nouvelle version.",
+          "more": [
+            "Arrêtez dès le premier mot, puis renvoyez un message : tout repart bien ?",
+            "Régénérez 3 fois de suite : que se passe-t-il avec les anciennes versions ?"
+          ],
+          "expect": "Le texte s'arrête net, sans message d'erreur. La régénération ajoute une version consultable avec les flèches, sans doublon.",
+          "shot": null
+        },
+        {
+          "id": "2.2",
+          "title": "Modifier un message envoyé",
+          "why": "Vous venez de réaliser que votre brief mentionnait le mauvais produit. Plutôt que de recommencer toute la conversation, vous corrigez votre message d'origine et l'IA repart de cette version pour générer une nouvelle réponse. L'ancienne version n'est pas détruite, elle devient une branche que vous retrouvez avec les flèches. Vous pouvez ainsi explorer deux pistes (« café » ou « thé ») à partir du même point de départ et les comparer.",
+          "how": [
+            {
+              "do": "Passez la souris sous votre premier message et cliquez sur le crayon « Modifier ».",
+              "why": "Pour rouvrir le texte de votre demande et le corriger."
+            },
+            {
+              "do": "Changez un mot (« café » en « thé »).",
+              "why": "Une petite variation suffit pour voir comment l'IA réagit à une demande modifiée."
+            },
+            {
+              "do": "Lisez la phrase d'information au-dessus des boutons, puis cliquez sur « Soumettre ».",
+              "why": "La phrase annonce que la modification crée une nouvelle branche, ce qui rassure sur le fait que rien n'est perdu. « Soumettre » renvoie votre demande corrigée."
+            },
+            {
+              "do": "Une nouvelle réponse se génère. Repérez la mention « 1/2 » avec des flèches sous votre message.",
+              "why": "C'est le signe que deux versions de l'échange coexistent."
+            },
+            {
+              "do": "Utilisez les flèches pour passer d'une version à l'autre.",
+              "why": "Pour comparer les deux pistes, chacune avec ses propres réponses."
+            }
+          ],
+          "tip": "Le crayon n'existe pas sur un message qui contient un fichier joint.",
+          "say": "Quand on s'est trompé dans sa demande, on la modifie au lieu de repartir de zéro, et on garde les deux versions côte à côte.",
+          "what": "Que la modification crée une branche lisible sans perdre la version d'origine.",
+          "more": [
+            "Modifiez un message au milieu d'une longue conversation : les messages suivants disparaissent-ils ? Est-ce expliqué ?",
+            "Modifiez deux fois : navigation 1/3, 2/3, 3/3 correcte ?"
+          ],
+          "expect": "Deux versions accessibles par les flèches, aucune perte de texte.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Copier, changer de modèle, ouvrir dans l'éditeur",
+          "why": "Une fois la réponse obtenue, il faut en faire quelque chose, et les petites icônes sous la réponse sont vos outils de sortie. « Copier » met le texte dans le presse-papiers pour le coller dans un mail ou un document. « Changer de modèle » refait la réponse avec un autre moteur, utile pour comparer. « Ouvrir dans l'éditeur » la transforme en document à retravailler dans l'éditeur de l'agence.",
+          "how": [
+            {
+              "do": "Passez la souris sous une réponse.",
+              "why": "Les icônes d'action sont discrètes. Chacune a une infobulle qui dit ce qu'elle fait."
+            },
+            {
+              "do": "Cliquez sur « Copier » puis collez dans un autre document.",
+              "why": "Pour réutiliser le texte ailleurs. Une notification « Copié dans le presse-papiers ! » confirme."
+            },
+            {
+              "do": "Cliquez sur « Changer de modèle », choisissez un autre modèle dans la fenêtre « Options », puis cliquez sur « Confirmer ».",
+              "why": "Pour refaire la même réponse avec un autre moteur. La nouvelle réponse s'ajoute comme une version de plus."
+            },
+            {
+              "do": "Cliquez sur « Ouvrir dans l'éditeur ».",
+              "why": "Pour créer un document à partir de cette réponse et l'ouvrir dans l'éditeur, à la place du Chat."
+            }
+          ],
+          "tip": "Survolez chaque icône pour lire son infobulle avant de cliquer.",
+          "say": "Quand la réponse est bonne, on la copie ou on l'ouvre dans l'éditeur, et quand on hésite, on la refait avec un autre modèle.",
+          "what": "Que les actions sous une réponse fassent ce qu'elles annoncent.",
+          "more": [
+            "Copiez une réponse avec un tableau ou une liste. La mise en forme est-elle conservée à la collure ?",
+            "Les libellés sont-ils tous en français ? Notez ceux qui restent en anglais.",
+            "Choisissez un dossier de travail avec « + » puis « Contexte de travail ». Une icône « Enregistrer dans la mémoire du dossier » apparaît-elle sous la réponse ?"
+          ],
+          "expect": "Texte copié sans symboles parasites, nouvelle réponse avec le modèle choisi, éditeur ouvert avec le même contenu.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Rebondir sur un passage",
+          "why": "La réponse compte douze lignes et seule la troisième vous pose problème. Au lieu de réécrire toute votre demande, vous sélectionnez la phrase et vous réagissez dessus. « Répondre » place ce passage en citation au-dessus de votre prochain message, pour que l'IA sache de quoi vous parlez. « Discussion annexe » ouvre une petite conversation à part, par exemple pour demander une définition, sans mélanger cette parenthèse avec le fil principal de votre travail.",
+          "how": [
+            {
+              "do": "Dans une réponse, sélectionnez une phrase à la souris.",
+              "why": "Une petite barre d'actions apparaît au-dessus de la sélection, uniquement sur les réponses de l'IA."
+            },
+            {
+              "do": "Cliquez sur « Répondre ».",
+              "why": "Pour placer le passage en citation au-dessus du champ de saisie. Une croix « Retirer la citation » permet de l'enlever."
+            },
+            {
+              "do": "Écrivez « Reformule ce passage plus simplement. » et envoyez.",
+              "why": "Pour que l'IA travaille uniquement sur ce passage. Votre message affiche la citation."
+            },
+            {
+              "do": "Refaites une sélection et cliquez sur « Discussion annexe ».",
+              "why": "Pour ouvrir un petit panneau de discussion à part, démarré avec le passage choisi, sans toucher à la conversation principale."
+            },
+            {
+              "do": "Posez une question dans ce panneau, puis fermez-le avec la croix.",
+              "why": "Pour constater que la conversation principale reste intacte."
+            }
+          ],
+          "tip": "Si « Discussion annexe » manque dans la barre, la fonction n'est pas activée pour votre espace ou votre forfait. Notez-le.",
+          "say": "Quand un seul passage pose problème, on le sélectionne et on répond dessus, ou on ouvre une discussion annexe pour ne pas encombrer le fil.",
+          "what": "Que la sélection de texte permette de répondre à un passage précis ou d'ouvrir une discussion annexe.",
+          "more": [
+            "Sélectionnez un mot seul, puis un paragraphe entier.",
+            "Revenez dans la conversation principale : la discussion annexe l'a-t-elle polluée ?"
+          ],
+          "expect": "La réponse cite le passage choisi. La discussion annexe reste séparée.",
+          "shot": null
+        },
+        {
+          "id": "2.5",
+          "title": "Quand ça se passe mal",
+          "why": "Dans la vraie vie, la connexion saute, un serveur est saturé, un fournisseur d'IA est en panne. Ce qui compte alors, c'est que l'outil le dise clairement et que votre texte ne soit pas perdu, surtout après un long message. Cette étape vérifie que les erreurs sont écrites en français, qu'elles disent quoi faire, et que vous pouvez recommencer sans tout retaper. Elle vous aidera aussi à rassurer un collègue qui voit une erreur pour la première fois.",
+          "how": [
+            {
+              "do": "Envoyez un message, puis coupez votre connexion en pleine génération (mode avion, câble débranché ou « Hors connexion » dans les outils du navigateur).",
+              "why": "Pour simuler une coupure réseau, la panne la plus courante en déplacement ou chez un client."
+            },
+            {
+              "do": "Observez la notification rouge et la bulle de réponse.",
+              "why": "L'application doit expliquer ce qui s'est passé, par exemple « Connexion au serveur impossible. Vérifiez votre réseau puis réessayez. »"
+            },
+            {
+              "do": "Rétablissez la connexion, puis renvoyez votre demande ou cliquez sur « Réessayer » si le bouton est proposé.",
+              "why": "Pour vérifier qu'on peut repartir sans tout retaper. Si le serveur n'a pas reçu votre message, votre texte revient dans le champ de saisie."
+            },
+            {
+              "do": "Rechargez la page et rouvrez la conversation.",
+              "why": "Une réponse restée vide s'y affiche avec « Cette réponse n'a pas abouti. » et un bouton « Réessayer »."
+            }
+          ],
+          "tip": "Sur ordinateur, ouvrez les outils du navigateur (F12), onglet Réseau, et choisissez « Hors connexion » pour couper proprement.",
+          "say": "Quand une erreur apparaît, on lit le message, on vérifie sa connexion et on réessaie, sans retaper son texte.",
+          "what": "Que les erreurs soient compréhensibles et qu'on puisse réessayer sans perdre son texte.",
+          "more": [
+            "Ouvrez l'adresse d'une conversation qui n'existe pas (changez un caractère dans l'adresse). Le Chat vous renvoie vers un écran vide. Est-ce assez clair pour vous ?",
+            "Fermez l'onglet pendant une génération puis rouvrez la conversation. Que reste-t-il ?"
+          ],
+          "expect": "Un message en français qui dit quoi faire, un moyen de réessayer, aucun texte perdu.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Pièces jointes",
+      "lead": "Images, documents, limites et refus.",
+      "why": "Dans une agence, les demandes arrivent avec des pièces. Un brief client en PDF, la photo d'un packshot, un tableau exporté. Cette rubrique vous apprend à les confier à l'IA pour qu'elle les lise, les résume ou les décrive, et à comprendre ce qui est accepté, ce qui est refusé et pourquoi.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Joindre une image",
+          "why": "Un client vous envoie la photo d'un produit et vous voulez une accroche pour un post LinkedIn. Au lieu de décrire l'image avec des mots, vous la joignez et l'IA la regarde. Seuls les modèles dotés de la vision (la petite photo dans la liste des modèles) savent lire une image, les autres la refusent avec un message. Pour une image déjà créée dans Avatawork, préférez « Joindre depuis la Bibliothèque » (étape 3.4).",
+          "how": [
+            {
+              "do": "Choisissez un modèle marqué « Vision IA activée ».",
+              "why": "Seul un modèle qui voit les images peut lire votre photo."
+            },
+            {
+              "do": "Cliquez sur le « + » du champ, puis sur « Ajouter des fichiers », et choisissez une photo.",
+              "why": "Pour joindre le fichier. Une vignette apparaît à côté du « + »."
+            },
+            {
+              "do": "Écrivez « Décris cette image et propose un titre pour un post LinkedIn. » et envoyez.",
+              "why": "Pour vérifier que l'IA a bien lu l'image et pas seulement votre texte."
+            }
+          ],
+          "tip": "Vous pouvez aussi glisser l'image depuis votre bureau ou la coller avec Ctrl + V. Les photos d'iPhone (HEIC) sont converties en JPG par votre navigateur avant l'envoi.",
+          "say": "Quand on veut que l'IA regarde une image, on choisit un modèle avec vision et on la joint avec le « + », par glisser-déposer ou en la collant.",
+          "what": "Que l'IA lise réellement l'image jointe, avec un modèle qui voit.",
+          "more": [
+            "Joignez une photo de votre iPhone (format HEIC). Est-elle acceptée ?",
+            "Joignez une capture d'écran avec du texte et demandez de le recopier.",
+            "Essayez avec un modèle sans vision. Que dit l'écran ?"
+          ],
+          "expect": "Vignette de l'image dans le champ, réponse qui décrit bien son contenu.",
+          "shot": "3.1"
+        },
+        {
+          "id": "3.2",
+          "title": "Joindre un document",
+          "why": "Votre client vous remet un brief de vingt pages et vous avez dix minutes avant l'appel. Vous joignez le PDF et vous demandez les points clés. L'IA retrouve les passages utiles du document grâce à la fonction « Intelligence Documentaire », qui demande un modèle capable d'utiliser des outils (l'éclair « Suralimenté » le signale) et un forfait qui l'inclut. Gardez le réflexe de vérifier les chiffres et les pages citées, car un résumé reste un résumé.",
+          "how": [
+            {
+              "do": "Cliquez sur le nom du modèle, puis sur « Tous les modèles », et choisissez un modèle qui porte l'éclair « Suralimenté ».",
+              "why": "Un modèle suralimenté sait utiliser des outils, ce qui est nécessaire pour lire un document. Le menu du modèle contient aussi une entrée « Suralimenté » qui explique ces outils."
+            },
+            {
+              "do": "Cliquez sur le « + » puis sur « Ajouter des fichiers » et choisissez un PDF de plusieurs pages.",
+              "why": "Pour joindre le document. Si l'entrée « Ajouter des fichiers » manque, le modèle ou le forfait ne permet pas les documents."
+            },
+            {
+              "do": "Écrivez « Résume ce document en 5 points et cite la page de chaque point. » et envoyez.",
+              "why": "Pour obtenir un résumé structuré que vous pouvez vérifier page par page."
+            },
+            {
+              "do": "Refaites avec un fichier Word.",
+              "why": "Pour vérifier que les deux formats les plus courants sont lus."
+            },
+            {
+              "do": "Regardez la carte du fichier sous votre message.",
+              "why": "Une icône d'alerte avec l'infobulle « Impossible d'extraire le contenu du fichier » signale un document que l'IA n'a pas pu lire."
+            }
+          ],
+          "tip": "Les formats acceptés pour les documents sont PDF, Word (doc, docx), OpenDocument texte (odt), texte, CSV, JSON, XML et YAML. Un fichier Excel .xlsx ne figure pas dans la liste, exportez-le en CSV. Si la zone de dépôt n'apparaît pas, le modèle ou le forfait ne le permet pas. Notez lequel.",
+          "say": "Quand on joint un document, on choisit un modèle suralimenté, on demande un résumé avec les pages, puis on vérifie quelques points dans l'original.",
+          "what": "Que les documents PDF et Word soient lus et résumés correctement.",
+          "more": [
+            "Posez une question dont la réponse est tout à la fin du document.",
+            "Joignez un document dans une autre langue.",
+            "Joignez un PDF scanné (image de texte) : que se passe-t-il ?"
+          ],
+          "expect": "Le résumé correspond au document. Les pages citées sont justes.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Les limites et les refus",
+          "why": "Un jour, un collègue joindra une vidéo de 200 Mo ou une archive et ne comprendra pas pourquoi « ça ne marche pas ». Les limites gardent l'outil rapide et sûr. Elles sont de dix fichiers au plus par message, 25 Mo par fichier et 50 Mo au total, et certains types de fichier sont refusés. L'essentiel pour vous est que chaque refus soit annoncé par une phrase claire qui nomme le fichier et la raison, car un refus silencieux est un défaut à signaler.",
+          "how": [
+            {
+              "do": "Joignez 11 fichiers d'un coup.",
+              "why": "Pour tester la limite de dix fichiers. Le onzième est refusé avec le message « Vous pouvez joindre au plus 10 fichiers. »"
+            },
+            {
+              "do": "Joignez un fichier de plus de 25 Mo.",
+              "why": "Pour tester la taille maximale par fichier. Le message nomme le fichier et indique « dépasse la taille maximale de 25 Mo »."
+            },
+            {
+              "do": "Joignez un fichier .exe, puis une image .svg.",
+              "why": "Pour tester les types refusés. Le message est « Type de fichier non pris en charge » suivi du nom du fichier."
+            },
+            {
+              "do": "À chaque fois, lisez la notification qui s'affiche.",
+              "why": "Pour vérifier qu'elle dit quel fichier, pourquoi, et ce qu'il faut faire."
+            }
+          ],
+          "tip": "Pour tester la taille, utilisez un gros PDF ou un gros fichier Word. Le type est vérifié avant la taille, un gros fichier zip serait refusé pour son type.",
+          "say": "Quand un fichier est refusé, la notification nomme le fichier et la raison, et il suffit de le réduire, de le convertir ou d'en joindre moins.",
+          "what": "Que les fichiers refusés le soient avec un message clair, jamais en silence.",
+          "more": [
+            "Joignez 10 fichiers de 8 Mo. La limite de 50 Mo au total se déclenche-t-elle avec un message ?",
+            "Joignez deux fois le même fichier. Voyez-vous un message ou rien ne se passe-t-il ?",
+            "Retirez une pièce jointe avant d'envoyer avec la croix de sa vignette. Tout se met-il bien à jour ?"
+          ],
+          "expect": "Chaque refus affiche une phrase qui nomme le fichier et la raison (taille, type, nombre).",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Joindre depuis la Bibliothèque",
+          "why": "Hier, vous avez créé une image dans le Studio Image et, aujourd'hui, vous voulez la faire commenter ou en tirer une légende. Plutôt que de la télécharger puis de la rejoindre, vous la prenez directement dans la Bibliothèque, le rangement commun de tout ce que vous avez créé dans Avatawork (images, vidéos, musiques, voix). Les images partent vers le Chat ou l'Agent, les vidéos et les sons vers l'Agent seulement. L'usage concret des vidéos et des sons joints reste à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Cliquez sur le « + » du champ, puis sur « Joindre depuis la Bibliothèque ».",
+              "why": "C'est le raccourci vers vos créations, sans passer par votre ordinateur."
+            },
+            {
+              "do": "Parcourez les onglets Images, Vidéos, Musiques et Voix.",
+              "why": "Chaque onglet range un type de création."
+            },
+            {
+              "do": "Sélectionnez une image, puis cliquez sur « Joindre ».",
+              "why": "Pour la placer en pièce jointe. Elle apparaît comme une petite vignette à côté du « + »."
+            },
+            {
+              "do": "Demandez à l'IA de la décrire.",
+              "why": "Pour vérifier que l'IA a bien lu l'image choisie."
+            }
+          ],
+          "tip": "Une Bibliothèque vide affiche « Rien de ce type dans votre Bibliothèque pour le moment. » Générez d'abord une image dans le Studio Image si besoin.",
+          "say": "Quand on a déjà créé quelque chose dans Avatawork, on le joint depuis la Bibliothèque au lieu de le télécharger.",
+          "what": "Que l'on retrouve et joigne facilement ce qu'on a déjà créé.",
+          "more": [
+            "Les créations d'un collègue apparaissent-elles ? Devraient-elles ?",
+            "Combien de clics pour joindre une image récente ?"
+          ],
+          "expect": "La sélection apparaît comme pièce jointe et l'IA la lit.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Organiser ses conversations",
+      "lead": "Retrouver, renommer, épingler, partager, effacer.",
+      "why": "Au bout d'une semaine, vous aurez des dizaines de conversations. Cette rubrique est celle du rangement. Vous y allez pour retrouver le brief de lundi, épingler les conversations que vous reprenez souvent, effacer ce qui ne sert plus, partager un échange avec un collègue ou travailler à l'abri des regards.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Renommer, épingler, marquer non lu",
+          "why": "Les titres proposés automatiquement sont corrects, mais « Brief café Abidjan, version 3 » se retrouve mieux. Renommer, épingler (garder une conversation en haut de la liste) et marquer comme non lu (se rappeler d'y revenir) sont les trois gestes qui transforment une liste de conversations en tableau de bord personnel. Chaque action se fait depuis le menu de la conversation, dans la liste de gauche ou en haut de la conversation ouverte.",
+          "how": [
+            {
+              "do": "Dans « Récents », passez la souris sur une conversation et cliquez sur les trois points.",
+              "why": "Pour ouvrir le menu de la conversation."
+            },
+            {
+              "do": "Cliquez sur « Renommer », tapez un nouveau titre, puis appuyez sur Entrée.",
+              "why": "Entrée valide le titre et Échap l'annule, ce qui permet de renoncer sans rien casser."
+            },
+            {
+              "do": "Ouvrez de nouveau le menu et cliquez sur « Épingler ».",
+              "why": "Pour que la conversation monte dans la section « Épinglés », au-dessus de « Récents ». « Désépingler » la remet à sa place."
+            },
+            {
+              "do": "Ouvrez le menu et cliquez sur « Marquer comme non lu ».",
+              "why": "Un point signale alors la conversation, pour vous rappeler d'y revenir."
+            },
+            {
+              "do": "Cliquez sur « Ouvrir dans un nouvel onglet ».",
+              "why": "Pour garder une conversation sous les yeux pendant que vous en consultez une autre."
+            }
+          ],
+          "tip": "Le même menu existe en haut de la conversation ouverte, derrière les trois points. Un double-clic sur le titre dans la liste permet aussi de le renommer. « Marquer comme non lu » n'apparaît que pour une conversation terminée.",
+          "say": "Quand on veut retrouver une conversation, on lui donne un vrai titre et on l'épingle si on y revient souvent.",
+          "what": "Que les actions d'une conversation soient trouvables et qu'elles s'appliquent tout de suite.",
+          "more": [
+            "Donnez un titre de 200 caractères, puis un titre vide.",
+            "Épinglez 10 conversations : le menu reste-t-il lisible ?"
+          ],
+          "expect": "Chaque action se voit immédiatement dans le menu, sans recharger.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Retrouver une conversation",
+          "why": "Un client vous rappelle trois semaines après un échange et vous cherchez la conversation correspondante. La liste « Récents » ne montre que les plus récentes, alors que la Bibliothèque liste toutes vos conversations avec un champ de recherche et des tris. La recherche s'appuie sur le titre de la conversation, d'où l'intérêt de bien titrer (étape 4.1). Si vous attendez une recherche dans le texte des messages, dites-le, car ce besoin est à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, passez la souris sur l'en-tête « Récents · Chat » et cliquez sur la petite flèche « Voir tout ».",
+              "why": "Pour ouvrir la page « Conversations » de la Bibliothèque, qui liste toutes vos conversations et pas seulement les plus récentes."
+            },
+            {
+              "do": "Cliquez dans le champ « Rechercher... » et tapez un mot de titre, par exemple « café ».",
+              "why": "Pour filtrer la liste. Le nombre de conversations trouvées s'affiche."
+            },
+            {
+              "do": "Cherchez ensuite un mot qui figure dans une réponse mais pas dans un titre.",
+              "why": "Pour savoir si la recherche lit le texte des échanges."
+            },
+            {
+              "do": "Cherchez un mot qui n'existe nulle part et lisez le message de résultat vide.",
+              "why": "Pour vérifier que l'écran dit « Aucune conversation ne correspond à votre recherche. » au lieu de rester muet."
+            },
+            {
+              "do": "Essayez le tri « Date », puis « Titre ».",
+              "why": "Pour retrouver une conversation à partir de sa date quand vous ne vous souvenez plus des mots."
+            }
+          ],
+          "tip": "Il n'y a pas de champ de recherche dans le Chat lui-même. Est-ce un manque pour vous ? Dites-le.",
+          "say": "Quand on cherche une ancienne conversation, on passe par « Voir tout » et on cherche dans les titres, d'où l'intérêt de bien nommer.",
+          "what": "Que la recherche retrouve une conversation par un mot de son titre, et de savoir si elle lit aussi le texte des échanges.",
+          "more": [
+            "Cherchez avec des fautes ou sans accent.",
+            "Retrouvez une conversation vieille de plusieurs jours : combien de temps ça vous prend ?"
+          ],
+          "expect": "Les conversations dont le titre contient le mot ressortent. Un message clair apparaît quand rien ne correspond.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Supprimer une conversation",
+          "why": "Une conversation de test, un brouillon abandonné, un échange qui contient une information qui n'aurait pas dû y figurer. Supprimer vous donne un espace propre. Comme le geste est lourd, l'outil demande une confirmation et annonce que le contenu et les fichiers associés seront supprimés définitivement. Le texte de la fenêtre précise que l'action ne peut pas être annulée une fois confirmée, supprimez donc seulement ce dont vous êtes sûr.",
+          "how": [
+            {
+              "do": "Ouvrez la conversation de test, cliquez sur les trois points en haut à droite, puis sur « Supprimer ».",
+              "why": "Pour lancer la suppression de la conversation ouverte."
+            },
+            {
+              "do": "Lisez la fenêtre « Supprimer la conversation ».",
+              "why": "Elle annonce que tout le contenu et les fichiers associés seront définitivement supprimés."
+            },
+            {
+              "do": "Cliquez d'abord sur « Annuler ».",
+              "why": "Pour vérifier qu'on peut renoncer sans rien perdre."
+            },
+            {
+              "do": "Recommencez et confirmez.",
+              "why": "Une notification « La conversation a été supprimée avec succès. » apparaît."
+            },
+            {
+              "do": "Tapez son ancienne adresse dans le navigateur.",
+              "why": "Pour vérifier qu'elle n'existe plus. Le Chat vous renvoie alors vers un écran vide."
+            }
+          ],
+          "tip": "Créez une conversation jetable pour ce test, ne supprimez pas un vrai travail. Depuis la liste « Récents », le même geste affiche une fenêtre un peu différente, intitulée « Supprimer l'élément ».",
+          "say": "Quand on supprime une conversation, on lit la fenêtre de confirmation, car la suppression est annoncée comme définitive.",
+          "what": "Que la suppression demande confirmation et fasse bien ce qu'elle annonce.",
+          "more": [
+            "Supprimez la conversation ouverte : où l'écran vous renvoie-t-il ?",
+            "La conversation supprimée reste-t-elle visible quelque part (Bibliothèque, Détails) ?"
+          ],
+          "expect": "Confirmation demandée, suppression effective, retour à un écran cohérent.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Détails d'une conversation",
+          "why": "Votre responsable vous demande combien l'IA a coûté sur un dossier, ou quels modèles ont été utilisés. Le panneau « Détails » répond à ces questions pour la conversation ouverte. Il affiche l'utilisation en crédits, la moyenne par réponse, le nombre de messages, le nombre de fichiers et l'utilisation par modèle. Il aide à comprendre ce que coûtent vos habitudes, par exemple si un gros modèle sert à des tâches simples.",
+          "how": [
+            {
+              "do": "En haut de la conversation, cliquez sur les trois points, puis sur « Détails ».",
+              "why": "Pour ouvrir le panneau latéral qui résume la conversation."
+            },
+            {
+              "do": "Lisez le titre, l'identifiant et la pastille qui indique qui a accès.",
+              "why": "Pour savoir de quelle conversation il s'agit et si elle est partagée."
+            },
+            {
+              "do": "Repérez dans « Analyses » les tuiles « Utilisation », « Utilisation moyenne par réponse », « Messages » et « Fichiers ».",
+              "why": "Elles donnent le coût en crédits et le volume de la conversation."
+            },
+            {
+              "do": "Repérez « Utilisation par modèle ».",
+              "why": "Pour voir quel modèle a consommé quoi."
+            },
+            {
+              "do": "Envoyez un nouveau message avec un autre modèle, puis regardez de nouveau le panneau.",
+              "why": "Pour vérifier que les chiffres se mettent à jour."
+            }
+          ],
+          "tip": "Comparez le nombre de messages affiché avec ce que vous voyez à l'écran. Si les tuiles en crédits n'apparaissent pas, l'espace compte l'usage autrement. Notez-le.",
+          "say": "Quand on veut connaître le coût d'une conversation, on ouvre « Détails » et on lit l'utilisation par modèle.",
+          "what": "Que les chiffres d'usage (messages, fichiers, crédits) soient lisibles et justes.",
+          "more": [
+            "Le coût en crédits vous paraît-il compréhensible sans explication ?"
+          ],
+          "expect": "Chiffres cohérents avec la conversation et mis à jour après un message.",
+          "shot": null
+        },
+        {
+          "id": "4.5",
+          "title": "Partager une conversation",
+          "why": "Vous voulez montrer à un collègue comment vous avez obtenu un résultat, ou lui passer la main sur un dossier. Partager rend la conversation visible à d'autres personnes, avec un niveau d'accès que vous choisissez. Par défaut, une conversation reste à vous seul, le partage est donc un geste volontaire. Cette étape vérifie que les droits suivent exactement votre choix, sans accès résiduel, car une conversation peut contenir des informations clients.",
+          "how": [
+            {
+              "do": "En haut de la conversation, cliquez sur l'icône « Partager ».",
+              "why": "Pour ouvrir la fenêtre « Qui a accès »."
+            },
+            {
+              "do": "Lisez les trois choix « Vous seul », « Les personnes que vous invitez » et « Tout l'espace de travail ».",
+              "why": "Ils décrivent trois situations, de la plus fermée à la plus ouverte."
+            },
+            {
+              "do": "Choisissez « Les personnes que vous invitez », sélectionnez un membre dans la liste et cliquez sur « Ajouter ».",
+              "why": "Pour ne donner l'accès qu'à une personne précise, ce qui convient quand le sujet est sensible."
+            },
+            {
+              "do": "Choisissez « Tout l'espace de travail » avec le niveau d'accès proposé.",
+              "why": "Pour que chaque membre de l'équipe puisse ouvrir la conversation. Le menu de niveau précise ce que chacun peut faire."
+            },
+            {
+              "do": "Demandez à votre collègue de rouvrir la conversation et de dire ce qu'il peut faire.",
+              "why": "Pour vérifier les droits. Si la conversation est en lecture seule, un bandeau « Cette conversation est en lecture seule. » le dit."
+            },
+            {
+              "do": "Repassez sur « Vous seul ».",
+              "why": "Pour retirer l'accès. La fenêtre prévient avant le clic que les personnes déjà invitées perdront leur accès."
+            }
+          ],
+          "tip": "À faire à deux. Le deuxième testeur note ce qu'il voit et ce qu'il peut faire.",
+          "say": "Quand on partage, on choisit le plus petit cercle utile, on vérifie ce que l'autre voit, et on repasse sur « Vous seul » pour reprendre la main.",
+          "what": "Que les niveaux de partage soient clairs et que personne ne voie ce qu'il ne doit pas voir.",
+          "more": [
+            "Un collègue peut-il écrire dans votre conversation ? Devrait-il ? Regardez le niveau d'accès proposé.",
+            "S'il existe un « Lien public » pour cette conversation, ouvrez-le dans une fenêtre de navigation privée. Que voit une personne sans compte ? À quoi servirait ce lien dans votre agence ? Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Les droits suivent le choix de partage, sans délai ni accès résiduel.",
+          "shot": null
+        },
+        {
+          "id": "4.6",
+          "title": "Mode incognito",
+          "why": "Vous voulez poser une question sensible, par exemple sur une négociation de contrat ou un recrutement, sans que l'échange reste dans votre historique. Le mode incognito ouvre une conversation isolée de votre compte, absente de « Récents » et de la Bibliothèque, sans accès à vos souvenirs ni à l'historique. Elle est supprimée après la fermeture, même si une copie peut être gardée un temps pour des raisons de sécurité, durée que l'écran indique. Les Agents, le Mode Studio et le contexte de travail n'y sont pas proposés.",
+          "how": [
+            {
+              "do": "Sur l'écran vide, cliquez sur l'icône fantôme en haut à droite (infobulle « Mode incognito »).",
+              "why": "Pour basculer en incognito. L'icône n'existe que sur un écran vide, on ne peut pas transformer une conversation déjà commencée."
+            },
+            {
+              "do": "Lisez la barre « Mode incognito » et le texte « Isolé de votre compte et sera supprimé après fermeture. »",
+              "why": "Pour bien comprendre la promesse faite. Le texte ajoute qu'une copie peut être conservée un temps pour des raisons de sécurité."
+            },
+            {
+              "do": "Écrivez un message.",
+              "why": "Pour créer la conversation incognito. Le bouton « Enregistrer » apparaît alors dans la barre."
+            },
+            {
+              "do": "Cliquez sur la croix « Fermer » de la barre.",
+              "why": "Pour quitter l'incognito. L'écran se vide et la conversation ne revient pas dans votre historique."
+            },
+            {
+              "do": "Vérifiez que la conversation est absente de « Récents » et de la Bibliothèque.",
+              "why": "Pour confirmer qu'aucune trace n'est restée dans votre compte."
+            },
+            {
+              "do": "Recommencez un incognito, échangez un message, puis cliquez sur « Enregistrer ».",
+              "why": "Pour voir comment garder l'échange si vous changez d'avis. Il devient alors une conversation normale de votre historique."
+            }
+          ],
+          "tip": "Le bouton « Enregistrer » apparaît après le premier message et permet de garder l'échange dans votre historique. Sans lui, fermer la barre fait quitter l'incognito.",
+          "say": "Quand l'échange est sensible, on passe en incognito avant d'écrire, car on ne peut pas y basculer après coup.",
+          "what": "Que la conversation incognito ne laisse aucune trace dans le compte.",
+          "more": [
+            "Ouvrez une conversation déjà commencée. Retrouvez-vous l'icône fantôme ?",
+            "Les Agents, le Mode Studio et le contexte de travail sont-ils proposés en incognito ?",
+            "Le bandeau des connaissances de l'espace s'affiche-t-il en incognito ?"
+          ],
+          "expect": "Aucune trace dans l'historique après avoir quitté. L'enregistrement fonctionne s'il est choisi après le premier échange.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "L'IA qui agit",
+      "lead": "Studios, Agents, Canvas, sources et connexions.",
+      "why": "Jusqu'ici, l'IA répondait. Ici, elle agit en créant des images et des vidéos, en confiant des travaux en plusieurs étapes à des Agents, en écrivant de vrais documents dans un panneau dédié et en s'appuyant sur les documents de l'agence et sur vos outils. C'est la rubrique qui montre ce que le Chat apporte de plus qu'un simple échange de messages.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Créer une image ou une vidéo depuis le Chat",
+          "why": "Pendant une discussion sur une campagne, vous voulez voir tout de suite une piste visuelle. Le Mode Studio permet de produire une image ou une vidéo sans quitter la conversation. Vous écrivez la demande, vous choisissez les réglages du Studio (modèle, format, style, et pour la vidéo la durée et le Cinéma), et le résultat apparaît sous votre message. Pour un travail plus poussé comme une retouche ou des variantes, ouvrez plutôt le Studio Image ou Vidéo lui-même.",
+          "how": [
+            {
+              "do": "Cliquez sur le « + » du champ, puis sur « Mode Studio ».",
+              "why": "Pour ouvrir le choix du type de création, entre « Texte seul », « Mode Image » et « Mode Vidéo »."
+            },
+            {
+              "do": "Choisissez « Mode Image ».",
+              "why": "Pour que les réglages du Studio Image (modèle, format, style) s'ajoutent au champ. Une pastille « Image » apparaît avec une croix pour la retirer."
+            },
+            {
+              "do": "Écrivez « Une tasse de café fumante sur une table en bois, lumière du matin. »",
+              "why": "Pour décrire l'image voulue. Plus la description est concrète, plus le résultat est proche de ce que vous attendez."
+            },
+            {
+              "do": "Regardez le prix affiché à droite des réglages, puis envoyez.",
+              "why": "Pour connaître le minimum de crédits que l'image va consommer. L'infobulle précise « Nombre minimum de crédits requis pour utiliser ce modèle »."
+            },
+            {
+              "do": "Refaites avec « Mode Vidéo » et la durée la plus courte.",
+              "why": "Pour tester la vidéo en limitant les crédits consommés pendant la recette."
+            }
+          ],
+          "tip": "Sans « Mode Studio » dans le menu, un droit manque sur votre forfait, ou vous êtes en incognito. Notez-le.",
+          "say": "Quand on veut une image ou une vidéo dans la discussion, on choisit le Mode Studio, on règle, on vérifie le prix affiché et on envoie.",
+          "what": "Que le Mode Studio produise un résultat sans quitter la conversation.",
+          "more": [
+            "Retirez la pastille avec la croix : le Chat répond-il de nouveau en texte ?",
+            "Retrouvez l'image créée dans la Bibliothèque."
+          ],
+          "expect": "L'image ou la vidéo apparaît dans la conversation et dans la Bibliothèque. Le prix affiché avant l'envoi est un minimum, à comparer avec ce qui est réellement débité dans « Détails ».",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Confier un travail à un Agent",
+          "why": "Vous devez préparer un plan de contenu de cinq posts pour un lancement. C'est un petit chantier avec des recherches, des choix et des livrables, plus qu'une simple réponse. Un Agent est un assistant capable de mener un travail en plusieurs étapes, de produire des fichiers et de s'arrêter pour demander votre accord avant une action sensible. Vous gardez la main à tout moment, pour lui préciser une consigne, suivre ce qu'il fait, l'arrêter et récupérer ses livrables.",
+          "how": [
+            {
+              "do": "Cliquez sur le « + » du champ, puis sur « Agent ».",
+              "why": "Pour choisir qui travaille et avec quelle liberté."
+            },
+            {
+              "do": "Laissez « Automatique » ou choisissez un Agent précis dans la liste.",
+              "why": "« Automatique » laisse le Chat appeler un Agent quand il faut agir. Choisir un Agent, c'est décider vous-même à qui confier le travail. Son rôle est décrit dans la liste."
+            },
+            {
+              "do": "Si une molette apparaît à côté de la pastille de l'Agent, choisissez ce qu'il peut faire sans demander, ou « Planifier d'abord ».",
+              "why": "« Demander mon accord » l'oblige à vous interroger avant chaque modification. « Décider pour moi » laisse une relecture automatique trancher. « Accès complet » le laisse agir sans jamais vous interrompre. « Planifier d'abord » prépare un plan et ne modifie rien."
+            },
+            {
+              "do": "Écrivez « Prépare un plan de contenu de 5 posts pour le lancement d'une marque de café. » et envoyez.",
+              "why": "Pour confier la demande. Le Chat montre « Ma consigne pour » l'Agent, parfois avec un budget maximum à valider avant de cliquer sur « Lancer »."
+            },
+            {
+              "do": "Si une carte « Autoriser cette action ? » apparaît, lisez-la avant de répondre.",
+              "why": "Elle décrit l'action, son coût estimé et le compte concerné. Vous pouvez autoriser, modifier avant d'autoriser, ou refuser en disant ce qu'il faut faire à la place."
+            },
+            {
+              "do": "Ouvrez le panneau « Travail » (trois points en haut de la conversation, puis « Travail »).",
+              "why": "Pour suivre l'Agent en direct (« Suivi »), voir ses « Tâches », récupérer ses « Livrables », ses « Sources » et les « Routines », c'est-à-dire les travaux répétés."
+            },
+            {
+              "do": "Pendant le travail, cliquez sur « Arrêter » sur la carte de l'Agent, puis confirmez avec « Arrêter » ou renoncez avec « Continuer le travail ».",
+              "why": "Pour garder la main. Ce que l'Agent a déjà livré reste dans la conversation et vous pourrez reprendre plus tard."
+            }
+          ],
+          "tip": "Vous pouvez aussi taper @ dans le champ pour choisir un Agent précis.",
+          "say": "Quand le travail dépasse une réponse, on le confie à un Agent, on lit ce qu'il demande d'autoriser et on suit son avancement dans le panneau « Travail ».",
+          "what": "Que l'Agent demande l'accord avant d'agir et que l'on garde la main à tout moment.",
+          "more": [
+            "Refusez une action : l'Agent s'adapte-t-il ?",
+            "Arrêtez le travail en cours avec « Arrêter ce travail ? » puis « Continuer le travail ».",
+            "Que se passe-t-il quand le budget est atteint ?"
+          ],
+          "expect": "L'Agent annonce son plan et demande l'accord pour les actions que le mode choisi réserve à votre validation. Les livrables sont téléchargeables.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Le Canvas",
+          "why": "Vous demandez un brief créatif d'une page. Dans un échange classique, le texte se noie dans la conversation. Le Canvas est un panneau à droite où l'IA écrit un vrai document que vous pouvez relire, corriger, commenter et retrouver version par version. Le Chat décide d'y écrire quand la demande s'y prête, un mail ou un post s'affichant directement dans le fil avec un bouton Copier et un texte long sous forme de carte qui ouvre le panneau.",
+          "how": [
+            {
+              "do": "Demandez « Écris un brief créatif d'une page pour une marque de café. »",
+              "why": "Pour obtenir un document assez long pour mériter son propre panneau."
+            },
+            {
+              "do": "Cliquez sur la carte du document sous le message, ou sur l'icône « Ouvrir dans Canvas » si le texte s'affiche dans le fil.",
+              "why": "Pour ouvrir le panneau Canvas à droite de la conversation."
+            },
+            {
+              "do": "Utilisez les boutons « Source » et « Aperçu » du panneau.",
+              "why": "Pour voir le texte tel que vous le lirez ou son code, sans toucher au contenu."
+            },
+            {
+              "do": "Cliquez sur « Modifier », changez un paragraphe, puis cliquez sur « Enregistrer ».",
+              "why": "Pour corriger à la main. L'éditeur de document s'ouvre dans le panneau avec ses outils d'écriture."
+            },
+            {
+              "do": "Regardez la barre « Version 2 de 2 » et utilisez les flèches.",
+              "why": "Chaque enregistrement crée une version. Les flèches permettent de relire les précédentes."
+            },
+            {
+              "do": "Sur une ancienne version, cliquez sur « Restaurer cette version ».",
+              "why": "Pour revenir en arrière après une mauvaise modification. « Retour à la dernière » ramène à la version la plus récente sans rien changer."
+            },
+            {
+              "do": "Sélectionnez un passage du document, écrivez dans « Ajouter un commentaire » et validez.",
+              "why": "Pour demander une correction ciblée. Les commentaires s'affichent au-dessus du champ de saisie et partent avec votre prochain message, pour que l'IA sache à quel passage chaque remarque se rapporte."
+            },
+            {
+              "do": "Cliquez sur la flèche à côté de « Copier » pour choisir un format de téléchargement.",
+              "why": "Pour récupérer le document en Word (.doc), HTML, Markdown ou texte brut."
+            }
+          ],
+          "tip": "Les boutons Aperçu / Source changent l'affichage sans toucher au contenu.",
+          "say": "Quand on veut un vrai document, on le fait écrire dans le Canvas, on le corrige sur place et on se sert des versions pour revenir en arrière.",
+          "what": "Que l'on puisse ouvrir, modifier et retrouver une version d'un document produit par l'IA.",
+          "more": [
+            "Téléchargez le document. S'ouvre-t-il correctement dans Word ?",
+            "Fermez et rouvrez le Canvas. Vos modifications sont-elles là ?",
+            "Si le Chat n'a pas ouvert de Canvas, notez la formulation de votre demande, car c'est le Chat qui décide d'y écrire."
+          ],
+          "expect": "Modifications conservées, versions consultables et restaurables.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Sources de l'entreprise et citations",
+          "why": "Votre agence a des documents qui valent de l'or, comme des offres passées, des chartes et des comptes rendus. Quand l'espace de travail les a branchés, le Chat peut les consulter pour répondre et dire d'où vient l'information. Une citation est un repère dans la réponse qui renvoie vers le document source, ce qui vous permet de vérifier au lieu de croire. Le bandeau au-dessus du champ dit si ces connaissances sont disponibles, et une bonne réponse reconnaît ce qu'elle ignore au lieu de combler le vide.",
+          "how": [
+            {
+              "do": "Repérez au-dessus du champ le bandeau qui commence par « Connaissances de » et finit par « disponibles ».",
+              "why": "Il confirme que les documents autorisés de l'espace sont prêts à l'emploi. Un autre texte vous dit ce qui manque (compte Microsoft à relier, documents à choisir, préparation en cours)."
+            },
+            {
+              "do": "Si le bandeau signale un problème, cliquez sur « Voir pourquoi ».",
+              "why": "Pour ouvrir la page des sources et lire la cause."
+            },
+            {
+              "do": "Posez une question dont la réponse est dans vos documents internes.",
+              "why": "Pour tester l'intérêt réel de la fonction."
+            },
+            {
+              "do": "Dépliez le bloc « Sources » sous la réponse.",
+              "why": "Pour voir la liste des documents consultés. Les documents SharePoint portent la mention « SharePoint »."
+            },
+            {
+              "do": "Cliquez sur une source.",
+              "why": "Pour ouvrir le document d'origine et vérifier l'information."
+            },
+            {
+              "do": "Cliquez sur le « + », puis sur « Contexte de travail », et choisissez un dossier client ou projet.",
+              "why": "Pour que le Chat s'appuie sur le contexte de ce dossier. Le nom du dossier s'affiche dans une pastille à côté du « + ». « Aucun dossier » ramène à une conversation sans contexte."
+            }
+          ],
+          "tip": "Le lien « Voir pourquoi » du bandeau explique un éventuel problème de connexion aux sources.",
+          "say": "Quand l'IA s'appuie sur nos documents, on ouvre les sources sous la réponse pour vérifier ce qu'elle avance.",
+          "what": "Que l'IA s'appuie sur les documents de l'espace et le dise honnêtement.",
+          "more": [
+            "Posez une question dont la réponse n'existe nulle part : l'IA invente-t-elle ou dit-elle qu'elle ne sait pas ?",
+            "Les modèles proposés changent-ils quand des documents internes sont lus ?"
+          ],
+          "expect": "Une réponse avec citations qui pointent vers le bon document. Honnêteté quand l'information manque.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Connecter un compte (Gmail)",
+          "why": "Avant un rendez-vous, vous voulez résumer les derniers échanges avec un client, ce que l'IA ne peut faire que si vous branchez votre messagerie. Un connecteur est un branchement que vous autorisez vous-même et que vous pouvez retirer. Selon l'accès accordé, l'IA consulte seulement (lecture seule) ou peut aussi envoyer et supprimer (lecture et écriture). Cette étape vous apprend à connecter, à utiliser, puis à déconnecter proprement.",
+          "how": [
+            {
+              "do": "Sur l'écran vide, repérez « Connectez vos comptes pour que l'assistant puisse s'en servir » et cliquez sur « Connecter Gmail », ou ouvrez Paramètres › Connexions.",
+              "why": "Pour lancer la connexion depuis l'endroit où vous en avez besoin. Le lien « Tous les connecteurs » ouvre la page complète."
+            },
+            {
+              "do": "Suivez les écrans d'autorisation.",
+              "why": "C'est chez le fournisseur du compte que vous donnez l'accès. Au retour, un message dit « Compte connecté. L'assistant peut s'en servir dès votre prochain message. »"
+            },
+            {
+              "do": "Dans le Chat, demandez « Résume mes 5 derniers e-mails. »",
+              "why": "Pour vérifier que l'IA lit bien la boîte autorisée et que le résumé est exact."
+            },
+            {
+              "do": "Ouvrez la page des connecteurs, cliquez sur « Déconnecter » à côté du compte, puis confirmez.",
+              "why": "Pour retirer l'accès. La fenêtre rappelle que l'assistant n'y aura plus accès et que vous pourrez reconnecter le compte à tout moment."
+            },
+            {
+              "do": "Reposez la question du résumé.",
+              "why": "Pour vérifier que l'IA ne peut plus lire la boîte."
+            }
+          ],
+          "tip": "Utilisez une boîte de test. L'autorisation donne accès à de vrais e-mails. Si le bouton « Connecter Gmail » n'apparaît pas sur l'écran vide, passez par Paramètres › Connexions.",
+          "say": "Quand on connecte un compte, on sait ce qu'on autorise (lecture seule ou écriture), on s'entraîne sur une boîte de test et on peut déconnecter à tout moment.",
+          "what": "Que la connexion d'un outil externe soit guidée et réversible.",
+          "more": [
+            "Refusez l'autorisation : le message est-il clair ?",
+            "Après déconnexion, l'IA peut-elle encore lire vos e-mails ?"
+          ],
+          "expect": "Connexion réussie, résumé exact, déconnexion effective.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Réglages et crédits",
+      "lead": "Instructions, mémoire, outils, coûts.",
+      "why": "Cette rubrique sert à adapter le Chat à votre façon de travailler et à garder un œil sur la dépense. Vous y réglez les consignes que l'IA doit toujours suivre, ce qu'elle doit retenir de vous, les outils qu'elle peut utiliser et le coût de chaque usage. Un responsable d'équipe y reviendra pour former ses collègues et comprendre la consommation de crédits.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Instruction pour le chat",
+          "why": "Vous êtes toujours obligé de rappeler « réponds en français, ton direct, sans jargon ». L'instruction pour le chat est un texte que vous écrivez une fois et que le Chat applique à vos conversations, ce qui fait gagner du temps et uniformise le ton. Elle reste personnelle. Gardez-la claire et courte (2 000 caractères au maximum), car une consigne précise est mieux suivie qu'une consigne confuse.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Général, section « Personnalisations ».",
+              "why": "C'est ici que se règlent les préférences qui suivent votre compte."
+            },
+            {
+              "do": "Dans « Instruction pour le chat », écrivez « Réponds toujours en trois puces maximum, ton direct. »",
+              "why": "Pour fixer une règle que le Chat appliquera à vos conversations. Le champ accepte jusqu'à 2 000 caractères."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer les modifications ».",
+              "why": "Pour valider. Sans cela, rien n'est pris en compte."
+            },
+            {
+              "do": "Retournez dans le Chat, ouvrez une nouvelle conversation et posez n'importe quelle question.",
+              "why": "Pour vérifier que l'instruction s'applique."
+            }
+          ],
+          "tip": "Ouvrez une nouvelle conversation après le changement.",
+          "say": "Quand on répète toujours la même consigne, on l'écrit une fois dans « Instruction pour le chat » et on l'enregistre.",
+          "what": "Que l'instruction personnelle soit respectée dans les réponses.",
+          "more": [
+            "Demandez explicitement un long texte : qui l'emporte, votre instruction ou votre demande ?",
+            "Videz l'instruction : le comportement revient-il à la normale ?"
+          ],
+          "expect": "Les réponses suivent l'instruction. Elle est modifiable et supprimable.",
+          "shot": null
+        },
+        {
+          "id": "6.2",
+          "title": "Souvenirs",
+          "why": "Vous venez de dire à l'IA que vous travaillez pour une agence de communication à Abidjan, et vous ne voulez pas le répéter à chaque conversation. Un souvenir est une courte information que l'IA retient entre vos conversations, un fait par phrase. Vous pouvez lui demander de retenir quelque chose, lire ce qu'elle a retenu, corriger ou supprimer. La place est limitée, une jauge indique le remplissage, alors gardez des souvenirs utiles et durables plutôt que des détails passagers.",
+          "how": [
+            {
+              "do": "Écrivez au Chat « Souviens-toi que je travaille pour une agence de communication à Abidjan. »",
+              "why": "Pour demander explicitement de retenir un fait."
+            },
+            {
+              "do": "Ouvrez Paramètres › Général, section « Mémoire », puis cliquez sur « Gérer les souvenirs ».",
+              "why": "Pour ouvrir la page « Souvenirs », qui liste tout ce que l'IA a retenu. Dans la même section, les interrupteurs « Souvenirs enregistrés » et « Historique du chat » autorisent l'IA à enregistrer des souvenirs et à s'appuyer sur vos conversations récentes."
+            },
+            {
+              "do": "Repérez votre souvenir dans la liste.",
+              "why": "Pour vérifier qu'il a bien été enregistré et qu'il est formulé correctement."
+            },
+            {
+              "do": "Dans une nouvelle conversation, demandez « Où est-ce que je travaille ? »",
+              "why": "Pour constater que l'IA se sert du souvenir sans que vous le répétiez."
+            },
+            {
+              "do": "Ouvrez le menu du souvenir et choisissez « Garder dans le contexte ».",
+              "why": "Pour qu'il soit présent dans chaque conversation (« Toujours dans le contexte »), même quand la question n'a pas de rapport direct."
+            },
+            {
+              "do": "Supprimez le souvenir, puis reposez la question.",
+              "why": "Pour vérifier que l'IA l'oublie bien."
+            }
+          ],
+          "tip": "L'option « Toujours dans le contexte » garde un souvenir dans chaque conversation.",
+          "say": "Quand on veut que l'IA se souvienne, on le lui dit en une phrase, on relit la liste dans « Souvenirs » et on supprime ce qui n'est plus vrai.",
+          "what": "Que l'IA se souvienne de ce qu'on lui demande de retenir, et l'oublie sur demande.",
+          "more": [
+            "Ajoutez un souvenir à la main avec « Nouvelle mémoire ». Le champ vous demande un fait par souvenir, en une phrase.",
+            "Que dit la jauge « Mémoire remplie à % » ? Que se passe-t-il quand elle atteint 100 % ?"
+          ],
+          "expect": "Souvenir créé, utilisé, puis oublié après suppression.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Fonctionnalités activables",
+          "why": "L'IA du Chat peut utiliser des outils pour chercher sur le web, lire une page, lire vos documents, créer des médias, écrire dans le Canvas ou vous poser des questions de clarification. Chaque outil a un intérêt et un coût en crédits. La page « Fonctionnalités » vous laisse activer ou couper ceux dont vous ne voulez pas, par exemple la recherche web pour un travail confidentiel ou pour économiser des crédits. Les outils que votre forfait ne comprend pas sont proposés avec un bouton « Mettre à niveau ».",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Général, section « Préférences », et cliquez sur « Gérer » à côté de « Fonctionnalités ».",
+              "why": "Pour ouvrir la page qui liste les outils de l'IA. L'entrée « Suralimenté » du menu du modèle y mène aussi."
+            },
+            {
+              "do": "Lisez la liste des outils et leur description.",
+              "why": "Pour connaître ce que chacun apporte (Intelligence Documentaire, Recherche Web en Direct, Informations YouTube, Lecture Web Intelligente, Création média IA, Mémoire de conversation, Canvas, Questions de clarification et d'autres)."
+            },
+            {
+              "do": "Désactivez « Recherche Web en Direct » et posez une question d'actualité.",
+              "why": "Pour constater que l'IA répond sans chercher sur le web."
+            },
+            {
+              "do": "Réactivez-la et reposez la question.",
+              "why": "Pour constater que l'IA cherche de nouveau et cite des sources."
+            }
+          ],
+          "tip": "Un outil proposé avec le bouton « Mettre à niveau » n'est pas inclus dans votre forfait. L'Intelligence Documentaire est marquée « Automatique », elle reste active dès qu'une conversation contient des pièces jointes.",
+          "say": "Quand on veut contrôler ce que l'IA peut faire, on active ou on coupe ses outils dans « Fonctionnalités ».",
+          "what": "Que l'on comprenne quels outils l'IA peut utiliser et que les couper ait un effet réel.",
+          "more": [
+            "Les noms des outils sont-ils compréhensibles sans formation ?",
+            "Les outils « Ancienne recherche web » et « Ancienne lecture web » sont décrits comme des solutions de secours. À quoi servent-ils pour un utilisateur ? Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Sans l'outil, l'IA répond sans chercher sur le web. Avec, elle cite des sources.",
+          "shot": null
+        },
+        {
+          "id": "6.4",
+          "title": "Crédits et coûts",
+          "why": "Un crédit est l'unité qui mesure ce que l'IA consomme. Chaque réponse, image ou vidéo en consomme selon le modèle et la longueur du travail, dans le stock que votre forfait fournit et que l'espace de travail partage. Quand ce stock est vide, l'IA refuse de répondre jusqu'à l'ajout de crédits, d'où l'intérêt de choisir un modèle sobre pour une tâche simple. Avant l'envoi d'un message texte, le Chat n'affiche aucune estimation, et nous aimerions savoir si cela vous manque.",
+          "how": [
+            {
+              "do": "Observez les endroits où un coût est annoncé avant d'agir, comme le prix du Mode Studio ou la ligne « Coût estimé : environ N crédits » d'une demande d'autorisation d'un Agent.",
+              "why": "Ce sont les deux endroits où le Chat annonce un coût à l'avance. Pour un message texte, aucune estimation n'est affichée avant l'envoi."
+            },
+            {
+              "do": "Envoyez un message, puis ouvrez « Détails » et lisez « Utilisation » et « Utilisation par modèle ».",
+              "why": "Pour connaître le coût réel de l'échange et le comparer entre modèles."
+            },
+            {
+              "do": "Ouvrez le menu du compte en bas à gauche, puis « Facturation », ou Paramètres › Espace de travail › Journaux d'utilisation.",
+              "why": "« Facturation » montre le forfait, les crédits et les factures. Les « Journaux d'utilisation » détaillent ce qui a consommé vos crédits."
+            },
+            {
+              "do": "Si un compte de test n'a presque plus de crédits, envoyez un message et lisez le refus.",
+              "why": "Pour vérifier que l'erreur est claire, par exemple « Crédits insuffisants ou limite d'utilisation atteinte. », et qu'elle ne propose pas de réessayer pour rien."
+            },
+            {
+              "do": "Pour un Agent, regardez le bandeau au-dessus du champ quand son budget est atteint.",
+              "why": "Il dit que l'Agent est en pause et propose « Continuer », un champ « Crédits à ajouter », ou « Ajouter des crédits » quand l'espace n'a plus de crédits."
+            }
+          ],
+          "tip": "Pour tester le manque de crédits, demandez à l'équipe de recette de vider le compte de test.",
+          "say": "Quand on veut maîtriser la dépense, on choisit un modèle adapté à la tâche et on lit « Détails » et « Journaux d'utilisation » pour voir ce qui consomme.",
+          "what": "Que le coût se lise clairement avant et après l'envoi, et que le manque de crédits soit bien géré.",
+          "more": [
+            "Comparez le coût d'un petit et d'un gros modèle sur la même question.",
+            "Après le refus d'un message texte, voyez-vous un chemin vers l'ajout de crédits ? Le bouton « Ajouter des crédits » existe pour un Agent bloqué."
+          ],
+          "expect": "Le coût réel se lit dans « Détails ». Le refus est clair, non réessayable, et la phrase dit quoi faire.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Téléphone, langue, voix",
+      "lead": "Les conditions d'usage réelles.",
+      "why": "Les équipes d'agence travaillent en mobilité, dans plusieurs langues, et n'ont pas toujours les mains libres. Cette rubrique vérifie que le Chat tient dans la vraie vie, sur un téléphone au pouce, dans la langue de chacun et à la voix.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Sur téléphone",
+          "why": "Vous êtes dans le taxi après un rendez-vous client et vous voulez dicter un compte rendu ou envoyer la photo d'un tableau blanc. Le Chat doit être utilisable d'une main, sans zoom ni défilement sur le côté. Sur téléphone, le menu de gauche se range, un « + » rond en haut de l'écran crée une conversation et le champ de saisie reste en bas. Cette étape vérifie que tout cela fonctionne vraiment, clavier ouvert compris.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur votre téléphone et connectez-vous.",
+              "why": "Pour tester dans les conditions réelles."
+            },
+            {
+              "do": "Écrivez un message et envoyez-le.",
+              "why": "Pour vérifier que le champ reste visible quand le clavier s'ouvre."
+            },
+            {
+              "do": "Joignez une photo prise à l'instant avec « + » puis « Ajouter des fichiers ».",
+              "why": "Pour tester l'appareil photo ou la galerie, comme le ferait un collègue sur le terrain."
+            },
+            {
+              "do": "Changez de modèle.",
+              "why": "Pour vérifier que le menu du modèle reste lisible sur un petit écran."
+            },
+            {
+              "do": "Ouvrez le menu de navigation et une ancienne conversation.",
+              "why": "Pour vérifier qu'on retrouve son travail depuis un téléphone."
+            }
+          ],
+          "tip": "Tournez le téléphone en paysage et vérifiez que rien ne se chevauche.",
+          "say": "Quand on utilise le Chat au téléphone, on vérifie que le champ reste visible avec le clavier et que rien ne déborde.",
+          "what": "Que le Chat soit utilisable au pouce, sans zoom ni débordement.",
+          "more": [
+            "Utilisez le clavier du téléphone : le champ reste-t-il visible quand il s'ouvre ?",
+            "Joignez une photo : est-elle réduite ou refusée ?"
+          ],
+          "expect": "Tout est cliquable, rien ne déborde, le champ de saisie reste visible avec le clavier.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Changer de langue",
+          "why": "Un collègue anglophone rejoint l'équipe, ou vous préparez une présentation pour un client non francophone. Vous changez alors la langue de l'interface, c'est-à-dire des menus et des boutons. Cette langue et celle des réponses de l'IA sont deux réglages distincts, l'IA répondant en général dans la langue de votre message. Cette étape traque les textes restés dans la mauvaise langue.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Général, section « Préférences », et choisissez l'anglais dans « Langue ».",
+              "why": "Pour changer la langue d'affichage. Le choix s'applique dès que vous le sélectionnez."
+            },
+            {
+              "do": "Parcourez le Chat, le menu et les réglages en cherchant des textes restés en français.",
+              "why": "Pour repérer les traductions manquantes, qui donnent une impression d'outil inachevé."
+            },
+            {
+              "do": "Revenez en français et cherchez l'inverse.",
+              "why": "Pour vérifier que le retour à la langue d'origine est complet."
+            }
+          ],
+          "tip": "Prenez des captures des textes mélangés et collez-les dans votre retour.",
+          "say": "Quand on change la langue, on parcourt les écrans pour traquer les mélanges de langues.",
+          "what": "Que toute l'interface suive la langue choisie, sans mélange.",
+          "more": [
+            "La langue de réponse de l'IA change-t-elle avec la langue de l'interface ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Dicter un message",
+          "why": "Vous marchez entre deux salles de réunion et vous voulez noter une idée. Le micro du champ de saisie enregistre votre voix, qui est transcrite en texte et envoyée comme message, puis l'IA répond au contenu. C'est plus rapide que de taper sur un téléphone. L'enregistrement se joint comme un message vocal que vous pouvez réécouter avant d'envoyer.",
+          "how": [
+            {
+              "do": "Cliquez sur le micro dans le champ de saisie et autorisez le navigateur.",
+              "why": "Pour donner à votre navigateur la permission d'utiliser le micro."
+            },
+            {
+              "do": "Dites une phrase de 10 secondes, puis cliquez sur le carré d'arrêt.",
+              "why": "Pour terminer l'enregistrement. Pendant la prise de parole, le champ affiche « Écoute... »"
+            },
+            {
+              "do": "Écoutez l'enregistrement joint avant d'envoyer, puis envoyez.",
+              "why": "Le lecteur permet de vérifier ce que vous avez dit, et la croix « Supprimer l'enregistrement » de recommencer."
+            },
+            {
+              "do": "Lisez la réponse.",
+              "why": "Pour vérifier que l'IA a compris le contenu de votre message vocal."
+            }
+          ],
+          "tip": "Si le micro n'apparaît pas, la dictée est coupée par l'administrateur. Notez-le. Le micro n'apparaît aussi que lorsque le champ de saisie est vide.",
+          "say": "Quand on n'a pas les mains libres, on dicte son message, on le réécoute et on l'envoie.",
+          "what": "Que la dictée vocale s'enregistre, se joigne et soit comprise par l'IA.",
+          "more": [
+            "Refusez l'autorisation du micro : le message d'erreur aide-t-il ?",
+            "Parlez dans une autre langue ou avec un accent marqué."
+          ],
+          "expect": "L'enregistrement se joint comme message vocal et l'IA répond au contenu.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Cassez-le en 5 minutes",
+      "text": "Essayez de faire planter le Chat avec des textes énormes, des clics répétés, des retours arrière et plusieurs onglets ouverts. Notez tout ce qui bloque ou affiche une erreur."
+    },
+    {
+      "id": "x2",
+      "title": "Un jour de travail réel",
+      "text": "Faites une vraie tâche de votre métier avec le Chat (brief, mail client, compte rendu). Notez ce qui vous a fait gagner du temps et ce qui vous a ralenti."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant",
+      "text": "Faites utiliser le Chat à quelqu'un qui n'a rien lu, sans l'aider. Notez où il hésite."
+    },
+    {
+      "id": "x4",
+      "title": "Comparez à ce que vous connaissez",
+      "text": "Posez la même question à ChatGPT, Claude ou Gemini et à Avatawork. Qu'est-ce qui manque ? Qu'est-ce qui est mieux ?"
+    },
+    {
+      "id": "x5",
+      "title": "À deux en même temps",
+      "text": "Deux testeurs dans le même espace. Partagez, commentez, modifiez en même temps. Notez les conflits et les surprises."
+    }
+  ]
+}

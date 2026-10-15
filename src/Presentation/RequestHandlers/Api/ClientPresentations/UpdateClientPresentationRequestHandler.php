@@ -43,7 +43,8 @@ class UpdateClientPresentationRequestHandler extends ClientPresentationsApi impl
             $this->presentations,
             (string) $request->getAttribute('id'),
             $request->getAttribute(WorkspaceEntity::class),
-            $request->getAttribute(UserEntity::class)
+            $request->getAttribute(UserEntity::class),
+            \Access\Domain\ValueObjects\AccessCapability::EDIT,
         );
         $payload = (object) ($request->getParsedBody() ?: []);
 

@@ -16,6 +16,9 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Billing\Domain\Services\BillingService;
 
 class Youtube extends AbstractTool implements ToolInterface
 {
@@ -27,13 +30,13 @@ class Youtube extends AbstractTool implements ToolInterface
         private RequestFactoryInterface $requestFactory,
         private StreamFactoryInterface $streamFactory,
         private CostCalculator $calc,
-
         #[Inject('option.searchapi.api_key')]
         private ?string $apiKey = null,
-
         #[Inject('option.features.tools.youtube.is_enabled')]
         private ?bool $isEnabled = null,
-    ) {}
+        private ?BillingService $billing = null,
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -82,6 +85,18 @@ class Youtube extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        // Provider first, cost afterwards was the rule here: a workspace at
+        // zero credit could drive twenty rounds of paid calls. Check first,
+        // and hand the model a result instead of failing the whole answer.
+        try {
+            $this->billing?->assertCanConsume($workspace, new Model('searchapi'));
+        } catch (InsufficientCreditsException | UsageLimitException $error) {
+            throw new CallException(
+                'Not enough credit for YouTube lookup. Answer without it and tell the user.',
+                previous: $error
+            );
+        }
+
         $id = $params['id'] ?? '';
 
         // Get video details
@@ -99,21 +114,29 @@ class Youtube extends AbstractTool implements ToolInterface
             throw new CallException($content->error);
         }
 
-        // Get transcriptions
-        $transcriptions = $this->sendRequest(
-            'GET',
-            '/v1/search',
-            params: [
-                'engine' => 'youtube_video',
-                'video_id' => $id
-            ]
-        );
+        // Get transcriptions. This used to repeat the `youtube_video` call:
+        // the user paid two requests for one payload and never got a
+        // transcript. A video without captions must not fail the whole tool.
+        $requests = 1;
+        $content->transcripts = [];
+        try {
+            $transcriptions = $this->sendRequest(
+                'GET',
+                '/v1/search',
+                params: [
+                    'engine' => 'youtube_transcripts',
+                    'video_id' => $id
+                ]
+            );
+            $requests++;
 
-        $body = json_decode($transcriptions->getBody()->getContents());
-        $content->transcripts = $body->transcripts ?? [];
+            $body = json_decode($transcriptions->getBody()->getContents());
+            $content->transcripts = $body->transcripts ?? [];
+        } catch (CallException) {
+            $content->transcripts_unavailable = true;
+        }
 
-        // Calculate cost for 2 requests
-        $cost = $this->calc->calculate(2, new Model('searchapi'));
+        $cost = $this->calc->calculate($requests, new Model('searchapi'));
 
         $content = json_encode($content, JSON_INVALID_UTF8_SUBSTITUTE);
         if ($content === false) {

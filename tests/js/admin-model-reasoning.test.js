@@ -20,10 +20,15 @@ describe('admin model reasoning configuration', () => {
                 effort: { options: ['high'] },
             },
         };
+        const specs = {
+            reasoning_level: 4,
+            speed: 5,
+        };
 
-        setReasoningProfileEnabled(capabilities, false);
+        setReasoningProfileEnabled(capabilities, false, specs);
 
         expect(capabilities).toHaveProperty('reasoning', null);
+        expect(specs).toEqual({ speed: 5 });
     });
 
     it('requires an explicit mode after the capability is enabled', () => {
@@ -34,7 +39,7 @@ describe('admin model reasoning configuration', () => {
         expect(capabilities.reasoning).toEqual({ mode: null });
     });
 
-    it('applies Aikeedo effort defaults and keeps their canonical order', () => {
+    it('applies Portia effort defaults and keeps their canonical order', () => {
         const reasoning = { mode: 'extended' };
         applyReasoningModeDefaults(reasoning);
         expect(reasoning.effort.options).toEqual(['low', 'medium', 'high']);

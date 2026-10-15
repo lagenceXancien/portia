@@ -3,7 +3,12 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
+import {
+  WATCH_STATUS_LABELS,
+  watchOperationalLabel,
+} from './watch-labels.js';
+import { createIdempotencyKey } from './chat-utils.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -55,7 +60,73 @@ const blankLink = () => ({
   type: 'library_item',
   resource_id: '',
   title: '',
+  share_mode: 'viewer',
 });
+
+/**
+ * Mirrors WebIngestionService::MAX_URLS_PER_IMPORT. The server refuses to do
+ * more in one request, so the interface must not select more than that: the
+ * picker used to let someone choose 100 pages and silently import 25.
+ */
+const WEB_IMPORT_MAX_PER_RUN = 25;
+
+/** Mirrors the cap in WebIngestionService::searchTerms(). */
+const WEB_IMPORT_MAX_FILTERS = 5;
+
+const WEB_IMPORT_ACTIVE_JOB_STATUSES = ['pending', 'launching', 'running'];
+const WEB_IMPORT_TERMINAL_JOB_STATUSES = ['completed', 'failed'];
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const stableWebImportValue = (value) => {
+  if (Array.isArray(value)) {
+    return value.map(stableWebImportValue);
+  }
+  if (value && typeof value === 'object') {
+    return Object.keys(value)
+      .sort()
+      .reduce((normalized, key) => {
+        normalized[key] = stableWebImportValue(value[key]);
+        return normalized;
+      }, {});
+  }
+
+  return value;
+};
+
+/**
+ * A compact, non-reversible browser fingerprint. The backend still validates
+ * its own SHA-256 request fingerprint, so a browser-side collision fails
+ * closed instead of reusing an operation for different provider input.
+ */
+export function webImportRequestFingerprint(operation, payload) {
+  const serialized = JSON.stringify({
+    operation,
+    payload: stableWebImportValue(payload),
+  });
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+
+  for (let index = 0; index < serialized.length; index++) {
+    const code = serialized.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+
+  return [
+    serialized.length.toString(16),
+    (first >>> 0).toString(16).padStart(8, '0'),
+    (second >>> 0).toString(16).padStart(8, '0'),
+  ].join('-');
+}
+
+export function isWebImportJobActive(job) {
+  return WEB_IMPORT_ACTIVE_JOB_STATUSES.includes(job?.status);
+}
+
+export function isWebImportJobTerminal(job) {
+  return WEB_IMPORT_TERMINAL_JOB_STATUSES.includes(job?.status);
+}
 
 const blankWebImport = () => ({
   url: '',
@@ -63,9 +134,7 @@ const blankWebImport = () => ({
   limit: 50,
   include_subdomains: false,
   ignore_query_parameters: true,
-  create_monitor: false,
   save_initial_source: true,
-  frequency_minutes: 1440,
 });
 
 const linkResourceSources = {
@@ -89,6 +158,18 @@ const linkResourceSources = {
     endpoint: '/sources',
     params: { limit: 50, type: 'file' },
   },
+  preset: {
+    endpoint: '/promptkit/templates',
+    params: { limit: 50 },
+  },
+  canvas: {
+    endpoint: '/visual-studio/projects',
+    params: { limit: 50 },
+  },
+  voice: {
+    endpoint: '/voices',
+    params: { limit: 50 },
+  },
 };
 
 const blankPerson = () => ({
@@ -99,6 +180,9 @@ const blankPerson = () => ({
   notes: '',
   is_primary: false,
 });
+
+// The V5 head bar and Details pane read an item's `title`; a folder has a name.
+const withTitle = (folder) => (folder ? { ...folder, title: folder.name } : folder);
 
 const blankInspector = () => ({
   children: [],
@@ -130,7 +214,8 @@ export function workFolderView() {
     workSystemGenerationStep: 0,
     workSystemGenerationTimer: null,
     deletingId: null,
-    openMenuId: null,
+    trashTarget: null,
+    purgeTarget: null,
     query: '',
     creationMode: 'manual',
     workSystemStep: 1,
@@ -173,7 +258,6 @@ export function workFolderView() {
         this.isLoading = true;
         this.nextCursor = '';
         this.hasMore = false;
-        this.openMenuId = null;
       } else {
         this.isLoadingMore = true;
       }
@@ -184,19 +268,19 @@ export function workFolderView() {
             return null;
           }
 
-          const folders = response.data.data || [];
+          const folders = (response.data.data || []).map(withTitle);
           this.folders = reset ? folders : [...this.folders, ...folders];
           this.hasMore = Boolean(response.data.has_more);
           this.nextCursor = response.data.next_cursor || '';
 
-          if (reset) {
+          // The preview lives in the Details pane: only worth fetching
+          // while that pane is showing.
+          if (reset && window.sidebar?.isOpen('details')) {
             const selected = this.selectedFolderId
               ? this.folders.find((folder) => folder.id === this.selectedFolderId)
               : null;
 
             this.selectFolder(selected || this.folders[0] || null, { force: !selected });
-          } else if (!this.selectedFolder && this.folders.length > 0) {
-            this.selectFolder(this.folders[0], { force: true });
           }
 
           return null;
@@ -214,7 +298,7 @@ export function workFolderView() {
     },
 
     fetchRootFolders() {
-      api.get('/work-folders', { type: 'client', limit: 100, sort: 'name:asc' })
+      api.get('/work-folders', { type: 'client', limit: 50, sort: 'name:asc' })
         .then((response) => {
           this.rootFolders = (response.data.data || [])
             .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
@@ -223,7 +307,7 @@ export function workFolderView() {
 
     params({ reset = true } = {}) {
       const params = {
-        limit: 50,
+        limit: 20,
         include_stats: 1,
         sort: this.sort,
         view: this.view,
@@ -234,7 +318,7 @@ export function workFolderView() {
       }
 
       if (!reset && this.nextCursor) {
-        params.starting_after = this.nextCursor;
+        params.cursor = this.nextCursor;
       }
 
       return params;
@@ -244,49 +328,57 @@ export function workFolderView() {
       return [
         {
           id: 'actionable',
-          label: __('À traiter'),
+          label: __('To handle'),
           icon: 'ti ti-list-check',
-          description: __('Dossiers avec tâches ouvertes, objets ou signaux récents.'),
+          description: __('Folders with open tasks, items or recent signals.'),
         },
         {
           id: 'recent',
-          label: __('Récents'),
+          label: __('Recent'),
           icon: 'ti ti-clock',
-          description: __('Derniers dossiers actifs, du plus récent au plus ancien.'),
+          description: __('Most recently active folders, newest first.'),
         },
         {
           id: 'clients',
           label: __('Clients'),
           icon: 'ti ti-building',
-          description: __('Dossiers clients racines et leur contexte de travail.'),
+          description: __('Root client folders and their working context.'),
         },
         {
           id: 'projects',
-          label: __('Tous les projets'),
-          icon: 'ti ti-folders',
-          description: __('Tous les dossiers projet, classés ou non.'),
+          label: __('All projects'),
+          icon: 'ti ti-folder',
+          description: __('All project folders, filed or not.'),
         },
         {
           id: 'unfiled',
-          label: __('Non classés'),
+          label: __('Unfiled'),
           icon: 'ti ti-inbox',
-          description: __('Projets sans client parent à ranger plus tard.'),
+          description: __('Projects with no parent client, to file later.'),
+        },
+        {
+          id: 'shared_with_me',
+          label: __('Shared with me'),
+          icon: 'ti ti-user-share',
+          description: __('Folders you can access through direct or workspace sharing, even if their parent stays hidden.'),
+        },
+        {
+          id: 'trash',
+          label: __('Trash'),
+          icon: 'ti ti-trash',
+          description: __('Deleted folders, kept for 30 days before they’re automatically purged.'),
         },
         {
           id: 'all',
-          label: __('Tous'),
+          label: __('All'),
           icon: 'ti ti-layout-list',
-          description: __('Tous les dossiers, paginés pour garder la page rapide.'),
+          description: __('All folders, paginated to keep the page fast.'),
         },
       ];
     },
 
     currentView() {
       return this.views().find((view) => view.id === this.view) || this.views()[0];
-    },
-
-    currentViewLabel() {
-      return this.currentView().label;
     },
 
     currentViewDescription() {
@@ -313,7 +405,7 @@ export function workFolderView() {
         return 'clients';
       }
 
-      const views = ['actionable', 'recent', 'clients', 'projects', 'unfiled', 'all'];
+      const views = ['actionable', 'recent', 'clients', 'projects', 'unfiled', 'shared_with_me', 'trash', 'all'];
       return views.includes(view) ? view : 'actionable';
     },
 
@@ -357,6 +449,12 @@ export function workFolderView() {
       const changed = this.selectedFolderId !== folder.id;
       this.selectedFolderId = folder.id;
       this.selectedFolder = folder;
+
+      if (this.view === 'trash') {
+        this.inspectorLoading = false;
+        this.inspector = blankInspector();
+        return;
+      }
 
       if (changed || force) {
         this.fetchInspector(folder);
@@ -408,15 +506,6 @@ export function workFolderView() {
         });
     },
 
-    inspectorIsEmpty() {
-      return !this.inspectorLoading
-        && this.inspector.children.length === 0
-        && this.inspector.tasks.length === 0
-        && this.inspector.items.length === 0
-        && this.inspector.links.length === 0
-        && this.inspector.people.length === 0;
-    },
-
     openSelectedInChat() {
       if (!this.selectedFolderId) {
         return;
@@ -446,22 +535,12 @@ export function workFolderView() {
       return folder?.stats?.last_activity_at || folder?.updated_at || folder?.created_at || null;
     },
 
-    personInitials(person) {
-      return String(person?.name || person?.email || '?')
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part.charAt(0))
-        .join('')
-        .toUpperCase();
-    },
-
     inspectorLinkCategoryDefinitions() {
       return [
         {
           id: 'conversations',
           label: __('Conversations'),
-          description: __('Conversations de chat liées au dossier.'),
+          description: __('Chat conversations linked to the folder.'),
           icon: 'ti ti-message-circle',
           iconKey: 'chat',
           color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
@@ -469,47 +548,47 @@ export function workFolderView() {
         {
           id: 'documents',
           label: __('Documents'),
-          description: __('Documents liés au dossier.'),
-          icon: 'ti ti-writing',
+          description: __('Documents linked to the folder.'),
+          icon: 'ti ti-pencil',
           iconKey: 'writer',
           color: 'bg-linear-to-br from-[#FCBF49] to-[#F77F00]',
         },
         {
           id: 'images',
           label: __('Images'),
-          description: __('Images liées au dossier.'),
+          description: __('Images linked to the folder.'),
           icon: 'ti ti-photo',
           iconKey: 'imagine',
           color: 'bg-linear-to-br from-[#E6C0FE] to-[#984CF8]',
         },
         {
           id: 'videos',
-          label: __('Vidéos'),
-          description: __('Vidéos liées au dossier.'),
-          icon: 'ti ti-player-play',
+          label: __('Videos'),
+          description: __('Videos linked to the folder.'),
+          icon: 'ti ti-player-play-filled',
           iconKey: 'video',
           color: 'bg-linear-to-br from-[#FF188F] to-[#F38383]',
         },
         {
           id: 'transcriptions',
-          label: __('Réunions'),
-          description: __('Transcriptions, synthèses et comptes rendus liés au dossier.'),
+          label: __('Meetings'),
+          description: __('Transcriptions, summaries and meeting notes linked to the folder.'),
           icon: 'ti ti-headphones',
           iconKey: 'transcriber',
           color: 'bg-linear-to-br from-[#30C862] to-[#00A6FB]',
         },
         {
           id: 'speeches',
-          label: __('Voix off'),
-          description: __('Voix générées liées au dossier.'),
+          label: __('Voice-over'),
+          description: __('Generated voices linked to the folder.'),
           icon: 'ti ti-microphone',
           iconKey: 'voiceover',
           color: 'bg-linear-to-br from-[#BCE143] to-[#30C862]',
         },
         {
           id: 'isolated_voices',
-          label: __('Voix isolées'),
-          description: __('Voix nettoyées liées au dossier.'),
+          label: __('Isolated voices'),
+          description: __('Cleaned-up voices linked to the folder.'),
           icon: 'ti ti-wave-sine',
           iconKey: 'voice-isolator',
           color: 'bg-linear-to-br from-[#6283FB] to-[#C883F3]',
@@ -517,15 +596,15 @@ export function workFolderView() {
         {
           id: 'classifications',
           label: __('Classifications'),
-          description: __('Rapports de classification liés au dossier.'),
+          description: __('Classification reports linked to the folder.'),
           icon: 'ti ti-list-details',
           iconKey: 'classifier',
           color: 'bg-linear-to-br from-[#E562FB] to-[#F8C06D]',
         },
         {
           id: 'compositions',
-          label: __('Musiques'),
-          description: __('Musiques, effets sonores et pistes liés au dossier.'),
+          label: __('Music tracks'),
+          description: __('Music, sound effects and tracks linked to the folder.'),
           icon: 'ti ti-music',
           iconKey: 'composer',
           color: 'bg-linear-to-br from-[#600989] to-[#CF83F3]',
@@ -533,28 +612,28 @@ export function workFolderView() {
         {
           id: 'sources',
           label: __('Sources'),
-          description: __('Sources et liens de référence.'),
+          description: __('Sources and reference links.'),
           icon: 'ti ti-database',
           color: 'bg-linear-to-br from-[#64748B] to-[#111827]',
         },
         {
           id: 'assistants',
           label: __('Assistants'),
-          description: __('Assistants liés au dossier.'),
+          description: __('Assistants linked to the folder.'),
           icon: 'ti ti-robot',
           color: 'bg-linear-to-br from-[#14B8A6] to-[#0F766E]',
         },
         {
           id: 'files',
-          label: __('Fichiers'),
-          description: __('Fichiers attachés au dossier.'),
+          label: __('Files'),
+          description: __('Files attached to the folder.'),
           icon: 'ti ti-file',
           color: 'bg-linear-to-br from-[#94A3B8] to-[#475569]',
         },
         {
           id: 'library',
-          label: __('Bibliothèque'),
-          description: __('Autres éléments de bibliothèque.'),
+          label: __('Library'),
+          description: __('Other Library items.'),
           icon: 'ti ti-files',
           color: 'bg-linear-to-br from-[#A78BFA] to-[#6D28D9]',
         },
@@ -605,7 +684,7 @@ export function workFolderView() {
       return link?.resolved_title
         || link?.title
         || link?.resource_id
-        || __('Objet lié');
+        || __('Linked item');
     },
 
     inspectorLinkMeta(link) {
@@ -613,7 +692,7 @@ export function workFolderView() {
         || link?.type_label
         || this.inspectorLinkCategory(link)?.label
         || link?.type
-        || __('Objet lié');
+        || __('Linked item');
     },
 
     inspectorLinkHref(link) {
@@ -641,31 +720,6 @@ export function workFolderView() {
       return Boolean(href && href !== '#' && !href.endsWith('/'));
     },
 
-    inspectorLinkIcon(link) {
-      const object = link?.metadata?.resource_object || link?.resolved_object || '';
-
-      return {
-        document: 'ti ti-writing',
-        code_document: 'ti ti-code',
-        image: 'ti ti-photo',
-        video: 'ti ti-player-play',
-        transcription: 'ti ti-headphones',
-        conversation: 'ti ti-message-circle',
-        link_unit: 'ti ti-link',
-        file_unit: 'ti ti-file-description',
-      }[object] || this.inspectorLinkIconFallback(link?.type);
-    },
-
-    inspectorLinkIconFallback(type) {
-      return {
-        library_item: 'ti ti-files',
-        conversation: 'ti ti-messages',
-        source: 'ti ti-database',
-        assistant: 'ti ti-robot',
-        file: 'ti ti-file',
-      }[type] || 'ti ti-link';
-    },
-
     openCreate(type = 'client', parentId = '') {
       this.creationMode = 'manual';
       this.model = { ...blankFolder(), type, parent_id: parentId };
@@ -690,24 +744,14 @@ export function workFolderView() {
 
     workSystemSteps() {
       return [
-        { id: 1, label: __('Cadrage'), hint: __('Besoin'), icon: 'ti ti-target-arrow' },
-        { id: 2, label: __('Contexte'), hint: __('Contraintes'), icon: 'ti ti-adjustments-horizontal' },
-        { id: 3, label: __('Brouillon'), hint: __('Validation'), icon: 'ti ti-checkup-list' },
+        { id: 1, label: __('Scoping'), hint: __('Need'), icon: 'ti ti-target-arrow' },
+        { id: 2, label: __('Context'), hint: __('Constraints'), icon: 'ti ti-adjustments-horizontal' },
+        { id: 3, label: __('Draft'), hint: __('Approval'), icon: 'ti ti-checkup-list' },
       ];
     },
 
     setWorkSystemStep(step) {
       this.workSystemStep = Math.min(3, Math.max(1, Number(step) || 1));
-    },
-
-    workSystemProgressPercent() {
-      const totalSteps = this.workSystemSteps().length - 1;
-
-      if (totalSteps <= 0) {
-        return '0%';
-      }
-
-      return `${((this.workSystemStep - 1) / totalSteps) * 100}%`;
     },
 
     nextWorkSystemStep() {
@@ -730,8 +774,26 @@ export function workFolderView() {
       return true;
     },
 
-    toggleMenu(folder) {
-      this.openMenuId = this.openMenuId === folder.id ? null : folder.id;
+    /** Row menu "Details": preview the folder in the right-hand pane. */
+    openDetails(folder) {
+      this.selectFolder(folder);
+      window.sidebar.open('details');
+    },
+
+    /** Figures under a row's name: type, parent, and what the folder holds. */
+    rowMeta(folder) {
+      return [
+        folder.type_label || folder.type,
+        folder.parent?.name,
+        this.stat(folder, 'open_tasks_count') > 0 ? this.statLabel(folder, 'open_tasks_count', __('task'), __('tasks')) : null,
+        this.stat(folder, 'links_count') > 0 ? this.statLabel(folder, 'links_count', __('item'), __('items')) : null,
+        this.stat(folder, 'children_count') > 0 ? this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders')) : null,
+      ].filter(Boolean).join(' · ');
+    },
+
+    /** sections/empty.twig offers "reset filters" when this is true. */
+    get isFiltered() {
+      return this.query.trim() !== '';
     },
 
     create() {
@@ -745,7 +807,7 @@ export function workFolderView() {
         parent_id: this.model.type === 'project' ? this.model.parent_id : '',
       }))
         .then((response) => {
-          toast.success(__('Dossier créé.'));
+          toast.success(__('Folder created.'));
           window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
         })
         .finally(() => {
@@ -766,7 +828,7 @@ export function workFolderView() {
           this.systemDraftCatalog = response.data.catalog || [];
           this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
           this.workSystemStep = 3;
-          toast.success(__('Brouillon généré.'));
+          toast.success(__('Draft generated.'));
         })
         .finally(() => {
           this.isGeneratingSystem = false;
@@ -791,10 +853,10 @@ export function workFolderView() {
 
     workSystemGenerationMessages() {
       return [
-        __('Analyse du besoin et du contexte...'),
-        __('Identification des étapes du dossier...'),
-        __('Organisation des tâches et livrables...'),
-        __('Préparation du brouillon à valider...'),
+        __('Analyzing the need and context...'),
+        __('Identifying the folder’s steps...'),
+        __('Organizing tasks and deliverables...'),
+        __('Preparing the draft for approval...'),
       ];
     },
 
@@ -816,7 +878,7 @@ export function workFolderView() {
       this.isApplyingSystem = true;
       api.post('/work-systems', { blueprint })
         .then((response) => {
-          toast.success(__('Dossier client créé.'));
+          toast.success(__('Client folder created.'));
           window.location.href = response.data.root_folder_href || `/app/work-folders/${response.data.root_folder_id}`;
         })
         .finally(() => {
@@ -828,7 +890,7 @@ export function workFolderView() {
       try {
         return JSON.parse(this.systemBlueprintJson);
       } catch (error) {
-        toast.error(__('Le brouillon JSON est invalide.'));
+        toast.error(__('The JSON draft is invalid.'));
         return null;
       }
     },
@@ -856,19 +918,19 @@ export function workFolderView() {
     workSystemTypeLabel(type) {
       const labels = {
         phase: __('Phase'),
-        task: __('Tâche'),
+        task: __('Task'),
         checklist: __('Checklist'),
         note: __('Note'),
         document: __('Document'),
-        deliverable: __('Livrable'),
-        contact_role: __('Rôle'),
-        deadline: __('Échéance'),
-        decision: __('Décision'),
-        risk: __('Risque'),
-        resource: __('Ressource'),
+        deliverable: __('Deliverable'),
+        contact_role: __('Role'),
+        deadline: __('Due date'),
+        decision: __('Decision'),
+        risk: __('Risk'),
+        resource: __('Resource'),
       };
 
-      return labels[type] || type || __('Élément');
+      return labels[type] || type || __('Item');
     },
 
     workSystemPhases() {
@@ -898,24 +960,67 @@ export function workFolderView() {
       this.isApplyingSystem = false;
     },
 
+    confirmTrash(folder) {
+      if (this.deletingId) return;
+      this.trashTarget = folder;
+      window.modal.open('work-folder-trash-modal');
+    },
+
     deleteFolder(folder) {
-      if (this.deletingId) {
+      if (this.deletingId || !folder) {
         return;
       }
 
-      this.openMenuId = null;
       this.deletingId = folder.id;
       api.delete(`/work-folders/${folder.id}`)
         .then(() => {
+          window.modal.close();
+          this.trashTarget = null;
           this.folders = this.folders.filter((item) => item.id !== folder.id);
           if (this.selectedFolderId === folder.id) {
-            this.selectFolder(this.folders[0] || null, { force: true });
+            this.selectFolder(null);
           }
-          toast.show(__('Dossier supprimé.'), 'ti ti-trash');
+          toast.show(__('Folder deleted.'), 'ti ti-trash');
         })
         .finally(() => {
           this.deletingId = null;
         });
+    },
+
+    restoreFolder(folder) {
+      if (this.deletingId) return;
+      this.deletingId = folder.id;
+      api.post(`/access/work_folder/${folder.id}/restore`)
+        .then(() => {
+          this.folders = this.folders.filter((item) => item.id !== folder.id);
+          if (this.selectedFolderId === folder.id) {
+            this.selectFolder(null);
+          }
+          toast.success(__('Folder restored.'));
+        })
+        .finally(() => { this.deletingId = null; });
+    },
+
+    askPurgeFolder(folder) {
+      if (this.deletingId) return;
+      this.purgeTarget = folder;
+      window.modal.open('work-folder-delete-modal');
+    },
+
+    purgeFolder(folder) {
+      if (this.deletingId || !folder) return;
+      this.deletingId = folder.id;
+      api.delete(`/access/work_folder/${folder.id}/permanent`)
+        .then(() => {
+          window.modal.close();
+          this.purgeTarget = null;
+          this.folders = this.folders.filter((item) => item.id !== folder.id);
+          if (this.selectedFolderId === folder.id) {
+            this.selectFolder(null);
+          }
+          toast.show(__('Folder permanently deleted.'), 'ti ti-trash');
+        })
+        .finally(() => { this.deletingId = null; });
     },
 
     payload(model) {
@@ -929,13 +1034,17 @@ export function workFolderView() {
     },
 
     icon(folder) {
-      return folder.type === 'client' ? 'ti ti-building' : 'ti ti-folders';
+      return folder.type === 'client' ? 'ti ti-building' : 'ti ti-folder';
     },
   }));
 
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
-    folder: initialFolder,
+    folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
+    watchEnabled: Boolean(options.watchEnabled),
+    overviewEnabled: options.overviewEnabled !== false,
+    overviewController: null,
+    collectionMeta: {},
     items: [],
     links: [],
     children: [],
@@ -943,6 +1052,8 @@ export function workFolderView() {
     people: [],
     tasks: [],
     visualStudioProjects: [],
+    documents: [],
+    watches: [],
     taskLinks: {},
     childTaskCounts: {},
     childOpenTasks: [],
@@ -952,11 +1063,20 @@ export function workFolderView() {
     taskModel: blankTask(),
     taskEditModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
+    monthlyBudget: '',
+
+    /** The workspace's owner sets a client's budget (t29); the server holds the same rule. */
+    ownsWorkspace() {
+      return Alpine.store('workspace')?.owner?.id === Alpine.store('user')?.id;
+    },
     taskComposerOpen: false,
     taskFilter: 'open',
-    activePanel: 'tasks',
+    // A client holds projects, a project holds tasks: each opens on its own.
+    activePanel: initialFolder?.type === 'client' ? 'children' : 'tasks',
     isProcessing: false,
     deletingId: null,
+    pendingTaskDelete: null,
+    pendingItemDelete: null,
     childProjectModel: {
       name: '',
       summary: '',
@@ -966,27 +1086,32 @@ export function workFolderView() {
     webImportModel: blankWebImport(),
     webImportPreview: [],
     webImportSelectedUrls: [],
-    webImportJob: null,
     webImportPreviewed: false,
+    webImportJob: null,
+    webImportJobRequest: null,
+    webImportIdempotencyRequests: {},
+    webImportPollTimer: null,
     webImportLimitOptions: [10, 25, 50, 100],
+    /*
+     * Labels are translated. The search values are not: they are matched
+     * against the target site's own URLs, so they follow the language of the
+     * site being imported, not the reader's. They assume a French-language
+     * site — the shortcut simply finds nothing on an English one, and the
+     * free-text field above remains the way to search any other language.
+     */
     webImportFilterPresets: [
-      { label: 'Blog', value: 'blog' },
-      { label: 'Tarifs', value: 'tarifs' },
-      { label: 'Documentation', value: 'docs' },
-      { label: 'Actualités', value: 'actualites' },
-      { label: 'Produits', value: 'produits' },
-    ],
-    webMonitorFrequencyOptions: [
-      { label: 'Toutes les 12h', value: 720 },
-      { label: 'Chaque jour', value: 1440 },
-      { label: 'Chaque semaine', value: 10080 },
-      { label: 'Chaque mois', value: 43200 },
+      { label: __('Blog'), value: 'blog' },
+      { label: __('Pricing'), value: 'tarifs' },
+      { label: __('Documentation'), value: 'docs' },
+      { label: __('News'), value: 'actualites' },
+      { label: __('Products'), value: 'produits' },
     ],
     linkResources: [],
     linkResourceQuery: '',
     linkResourcesType: null,
     selectedLinkResourceIds: [],
     selectedLinkResourceMeta: [],
+    linkAccessPreviews: [],
     personModel: blankPerson(),
     currentItem: null,
     viewItem: null,
@@ -1004,22 +1129,22 @@ export function workFolderView() {
       people: true,
       tasks: true,
       visualStudioProjects: true,
+      documents: true,
+      watches: Boolean(options.watchEnabled),
       linkResources: false,
       presentation: false,
       webImport: false,
     },
 
     init() {
-      this.fetchItems();
-      this.fetchLinks();
-      this.fetchChildren();
-      this.fetchSiblings();
-      this.fetchPeople();
-      this.fetchTasks();
-      if (this.visualStudioEnabled) {
-        this.fetchVisualStudioProjects();
+      if (this.watchEnabled) {
+        this.fetchWatches();
+      }
+      this.fetchDocuments();
+      if (this.overviewEnabled) {
+        this.fetchOverview();
       } else {
-        this.loading.visualStudioProjects = false;
+        this.fetchLegacyOverview();
       }
       this.$watch('linkModel.type', () => {
         this.linkModel.resource_id = '';
@@ -1032,11 +1157,169 @@ export function workFolderView() {
       this.$watch('linkResourceQuery', () => {
         this.fetchLinkResources(true);
       });
+      this.$watch('selectedLinkResourceIds', () => {
+        this.previewSelectedLinkAccess();
+      });
+    },
+
+    destroy() {
+      this.overviewController?.abort();
+      this.overviewController = null;
+      this.stopWebImportPolling();
+    },
+
+    fetchOverview() {
+      this.overviewController?.abort();
+
+      const controller = new AbortController();
+      let fallbackStarted = false;
+      this.overviewController = controller;
+
+      return api.get(`/work-folders/${this.folder.id}/overview`, { limit: 20 }, {
+        signal: controller.signal,
+        errorHandler: false,
+      }).then((response) => {
+        if (controller.signal.aborted || this.overviewController !== controller) {
+          return;
+        }
+
+        const collections = response.data.collections || {};
+        const collection = (name) => collections[name] || { data: [], has_more: false, next_cursor: null };
+        const children = collection('children').data || [];
+        const tasks = collection('tasks').data || [];
+
+        this.items = collection('items').data || [];
+        this.links = collection('folder_links').data || [];
+        this.children = children;
+        this.childTaskCounts = children.reduce((counts, child) => ({
+          ...counts,
+          [child.id]: Number(child.open_tasks_count || 0),
+        }), {});
+        this.childOpenTasks = collection('child_open_tasks').data || [];
+        this.siblings = collection('siblings').data || [];
+        if (this.folder.type === 'project' && this.siblings.length === 0) {
+          this.siblings = [this.folder];
+        }
+        this.people = collection('contacts').data || [];
+        this.tasks = tasks;
+        this.taskLinks = tasks.reduce((links, task) => ({
+          ...links,
+          [task.id]: task.links || [],
+        }), {});
+        this.visualStudioProjects = collection('visual_studio_projects').data || [];
+        this.collectionMeta = Object.fromEntries(Object.entries(collections).map(([name, page]) => [
+          name,
+          {
+            hasMore: Boolean(page?.has_more),
+            nextCursor: page?.next_cursor || null,
+          },
+        ]));
+      }).catch((error) => {
+        if (error?.name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
+
+        this.overviewEnabled = false;
+        fallbackStarted = true;
+        this.fetchLegacyOverview();
+      }).finally(() => {
+        if (this.overviewController !== controller) {
+          return;
+        }
+
+        this.overviewController = null;
+        if (fallbackStarted) {
+          return;
+        }
+
+        Object.keys(this.loading).forEach((key) => {
+          if (!['linkResources', 'presentation', 'webImport', 'watches', 'documents'].includes(key)) {
+            this.loading[key] = false;
+          }
+        });
+      });
+    },
+
+    fetchLegacyOverview() {
+      this.fetchItems();
+      this.fetchLinks();
+      this.fetchChildren();
+      this.fetchSiblings();
+      this.fetchPeople();
+      this.fetchTasks();
+      if (this.visualStudioEnabled) {
+        this.fetchVisualStudioProjects();
+      } else {
+        this.loading.visualStudioProjects = false;
+      }
     },
 
     endpoint(collection, id = null) {
       const path = `/work-folders/${this.folder.id}/${collection}`;
       return id ? `${path}/${id}` : path;
+    },
+
+    // The Work Folder panel mirrors the Veille vocabulary so a user never
+    // reads a raw technical state such as `active` or `degraded`.
+    watchStatusLabel(watch) {
+      return __(WATCH_STATUS_LABELS[watch?.status] || 'Unknown status');
+    },
+
+    watchOperationalLabel(watch) {
+      return __(watchOperationalLabel(watch));
+    },
+
+    fetchWatches() {
+      this.loading.watches = true;
+      return api.get(`/work-folders/${this.folder.id}/watches`, { limit: 100 })
+        .then((response) => {
+          this.watches = response.data.data || [];
+        })
+        .catch(() => {
+          this.watches = [];
+        })
+        .finally(() => {
+          this.loading.watches = false;
+        });
+    },
+
+    // The folder's pages (e19): the Library's, filtered by folder, so the account's rights apply.
+    fetchDocuments() {
+      this.loading.documents = true;
+      return api.get('/library/documents', { work_folder: this.folder.id, sort: 'updated_at:desc', limit: 50 })
+        .then((response) => {
+          this.documents = response.data.data || [];
+        })
+        .catch(() => {
+          this.documents = [];
+        })
+        .finally(() => {
+          this.loading.documents = false;
+        });
+    },
+
+    // Held and linked pages together, the latest worked on first.
+    folderDocuments() {
+      const untitled = __('Untitled document');
+      const held = this.documents.map((page) => ({
+        id: page.id,
+        title: page.title || untitled,
+        href: `app/editor/${page.id}`,
+        updated_at: page.updated_at || page.created_at,
+        linked: false,
+      }));
+      const ids = new Set(held.map((page) => page.id));
+      const linked = this.links
+        .filter((link) => link.is_available && link.resolved_object === 'document' && !ids.has(link.resource_id))
+        .map((link) => ({
+          id: link.resource_id,
+          title: link.resolved_title || link.title || untitled,
+          href: link.href,
+          updated_at: link.updated_at,
+          linked: true,
+        }));
+
+      return [...held, ...linked].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     },
 
     clientCompanyId() {
@@ -1049,15 +1332,11 @@ export function workFolderView() {
         : null;
     },
 
-    folderDetailIcon() {
-      return this.folder.type === 'client' ? 'ti-building' : 'ti-folders';
-    },
-
     folderContextText() {
       return this.folder.client_profile?.primary_need
         || this.folder.summary
         || this.folder.client_profile?.summary
-        || __('Aucun contexte enregistré pour ce dossier.');
+        || __('No saved context for this folder.');
     },
 
     openTasksCount() {
@@ -1078,7 +1357,7 @@ export function workFolderView() {
 
     childTaskCountLabel(child) {
       const count = this.childTaskCount(child);
-      return count === 1 ? __('1 tâche') : __('%s tâches').replace('%s', count);
+      return count === 1 ? __('1 task') : __('%s tasks').replace('%s', count);
     },
 
     normalizedLabel(value) {
@@ -1086,10 +1365,6 @@ export function workFolderView() {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
-    },
-
-    childIcon(child) {
-      return this.isGeneralChild(child) ? 'ti ti-inbox' : 'ti ti-folder';
     },
 
     isGeneralChild(child) {
@@ -1114,12 +1389,8 @@ export function workFolderView() {
       return current ? [current, ...others] : others;
     },
 
-    hiddenProjectSiblingsCount() {
-      return Math.max(0, this.projectSiblings().length - this.compactProjectSiblings().length);
-    },
-
     overflowCountLabel(count) {
-      return count === 1 ? __('+ 1 autre') : __('+ %s autres').replace('%s', count);
+      return count === 1 ? __('+ 1 more') : __('+ %s more').replace('%s', count);
     },
 
     parentFolderHref() {
@@ -1134,27 +1405,10 @@ export function workFolderView() {
       return this.folder.parent?.name || __('Client');
     },
 
-    personInitials(person) {
-      const source = person?.name || person?.role || person?.email || '';
-      const initials = String(source)
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part.charAt(0).toUpperCase())
-        .join('');
-
-      return initials || 'RC';
-    },
-
     compactPeople(limit = 2) {
       return [...this.people]
         .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
         .slice(0, limit);
-    },
-
-    hiddenPeopleCount() {
-      return Math.max(0, this.people.length - this.compactPeople().length);
     },
 
     openPeopleList() {
@@ -1170,7 +1424,96 @@ export function workFolderView() {
         industry: this.folder.client_profile?.industry || '',
         primary_need: this.folder.client_profile?.primary_need || '',
       };
+      // The client's monthly budget (t29), set by the workspace's owner only; empty means none.
+      this.monthlyBudget = this.folder.client_profile?.monthly_budget ?? '';
+      // The client's brand kit (t13), edited on a copy until saved.
+      const kit = this.folder.client_profile?.brand_kit || {};
+      this.brandKitModel = {
+        colors: (kit.colors || []).map((color) => ({ ...color })),
+        fonts: (kit.fonts || []).join('\n'),
+        tagline: kit.tagline || '',
+        tone: kit.tone || '',
+        legal: kit.legal || '',
+        instructions: kit.instructions || '',
+        roles: Object.fromEntries((kit.files || []).map((file) => [file.id, file.role])),
+        loras: (kit.loras || []).map((lora) => ({ ...lora })),
+      };
+      this.loraModel = { name: '', trigger: '', files: {} };
       window.modal.open('work-folder-profile');
+      this.loadLoras();
+    },
+
+    brandKitModel: null,
+    loraModel: { name: '', trigger: '', files: {} },
+    loraEstimate: 0,
+    loraBusy: false,
+    loraTimer: null,
+
+    /** Kit photos a model can learn from: the Product and Photo roles. */
+    loraPhotos() {
+      return this.brandKitFiles().filter((link) => ['product', 'photo'].includes(this.brandKitModel?.roles[link.resource_id]));
+    },
+
+    loraChosen() {
+      return this.loraPhotos().filter((link) => this.loraModel.files[link.resource_id]).map((link) => link.resource_id);
+    },
+
+    /** The trained models, asked again every 30 s while one is still training. */
+    loadLoras() {
+      clearTimeout(this.loraTimer);
+      if (this.folder.type !== 'client') return;
+      api.get(`/work-folders/${this.folder.id}/brand-loras`)
+        .then((response) => this.showLoras(response.data))
+        .catch(() => {});
+    },
+
+    showLoras(data) {
+      this.loraEstimate = data.estimate || 0;
+      const kept = new Set((this.brandKitModel?.loras || []).map((lora) => lora.id));
+      if (this.brandKitModel) this.brandKitModel.loras = (data.data || []).filter((lora) => kept.has(lora.id) || lora.id === data.created);
+      if ((data.data || []).some((lora) => lora.status === 'training')) this.loraTimer = setTimeout(() => this.loadLoras(), 30000);
+    },
+
+    /** Saves the kit first (the server trains on the roles it holds), then starts the training. */
+    trainLora() {
+      if (this.loraBusy) return;
+      this.loraBusy = true;
+      api.patch(`/work-folders/${this.folder.id}`, this.brandKitPayload())
+        .then((response) => {
+          this.folder = withTitle(response.data);
+          return api.post(`/work-folders/${this.folder.id}/brand-loras`, { name: this.loraModel.name, trigger: this.loraModel.trigger, files: this.loraChosen() });
+        })
+        .then((response) => {
+          this.showLoras(response.data);
+          this.loraModel = { name: '', trigger: '', files: {} };
+          toast.success(__('Training started. It takes about half an hour.'));
+        })
+        .catch(() => {})
+        .finally(() => {
+          this.loraBusy = false;
+        });
+    },
+
+    /** The folder's library files that can join the kit. */
+    brandKitFiles() {
+      return (this.links || []).filter((link) => link.type === 'library_item' && link.is_available && link.resource_id);
+    },
+
+    addBrandColor() {
+      if (this.brandKitModel.colors.length < 12) this.brandKitModel.colors.push({ name: '', hex: '#000000' });
+    },
+
+    brandKitPayload() {
+      const model = this.brandKitModel;
+      if (!model || this.folder.type !== 'client') return {};
+      return { brand_kit: {
+        // Sent as typed: a code that is not hexadecimal is refused by the server, in words (not dropped without a word).
+        colors: model.colors.map((color) => ({ name: color.name, hex: String(color.hex || '').trim() })),
+        fonts: model.fonts.split('\n').map((font) => font.trim()).filter(Boolean),
+        tagline: model.tagline, tone: model.tone, legal: model.legal, instructions: model.instructions,
+        files: Object.entries(model.roles).filter(([, role]) => role).map(([id, role]) => ({ id, role })),
+        loras: model.loras.map((lora) => ({ id: lora.id })),
+      } };
     },
 
     saveFolderProfile() {
@@ -1179,14 +1522,40 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      api.patch(`/work-folders/${this.folder.id}`, this.payload(this.folderProfileModel))
+      const budget = this.folder.type === 'client' && this.ownsWorkspace()
+        ? { monthly_budget: this.monthlyBudget === '' || this.monthlyBudget === null ? null : Number(this.monthlyBudget) }
+        : {};
+      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload(), ...budget })
         .then((response) => {
-          this.folder = response.data;
+          this.folder = withTitle(response.data);
           window.modal.close('work-folder-profile');
-          toast.success(__('Dossier sauvegardé.'));
+          toast.success(__('Folder saved.'));
         })
         .finally(() => {
           this.isProcessing = false;
+        });
+    },
+
+    /** The head bar's inline rename (item-actions.js, `rename_fn`). */
+    renameFolder(item, name) {
+      return api.patch(`/work-folders/${this.folder.id}`, { name })
+        .then((response) => {
+          this.folder = withTitle(response.data);
+        })
+        .catch(() => {});
+    },
+
+    /** The head bar's Delete: to the trash, then back to the list. */
+    trashFolder() {
+      if (this.deletingId) return;
+      this.deletingId = this.folder.id;
+      api.delete(`/work-folders/${this.folder.id}`)
+        .then(() => {
+          toast.show(__('Folder deleted.'), 'ti ti-trash');
+          window.location.href = this.parentFolderHref() || '/app/work-folders';
+        })
+        .catch(() => {
+          this.deletingId = null;
         });
     },
 
@@ -1214,21 +1583,60 @@ export function workFolderView() {
       };
       this.webImportPreview = [];
       this.webImportSelectedUrls = [];
-      this.webImportJob = null;
       this.webImportPreviewed = false;
+      // A background import started earlier may still be running; picking it
+      // back up is what makes closing the modal safe.
+      this.resumeWebImportJob();
       window.modal.open('work-folder-web-import');
     },
 
     resetWebImportPreview() {
       this.webImportPreview = [];
       this.webImportSelectedUrls = [];
-      this.webImportJob = null;
       this.webImportPreviewed = false;
     },
 
-    setWebImportFilterPreset(value) {
-      this.webImportModel.search = value;
+    /**
+     * The filter field holds a comma-separated list, which is what its
+     * placeholder has always promised. Presets add and remove terms from that
+     * one list rather than replacing it, so several can be combined.
+     */
+    webImportFilterTerms() {
+      return (this.webImportModel.search || '')
+        .split(',')
+        .map((term) => term.trim())
+        .filter(Boolean);
+    },
+
+    webImportFilterActive(value) {
+      return this.webImportFilterTerms()
+        .some((term) => term.toLowerCase() === value.toLowerCase());
+    },
+
+    toggleWebImportFilterPreset(value) {
+      const terms = this.webImportFilterTerms();
+      const next = this.webImportFilterActive(value)
+        ? terms.filter((term) => term.toLowerCase() !== value.toLowerCase())
+        : [...terms, value];
+
+      this.webImportModel.search = next.join(', ');
       this.resetWebImportPreview();
+    },
+
+    clearWebImportFilters() {
+      this.webImportModel.search = '';
+      this.resetWebImportPreview();
+    },
+
+    /**
+     * Each term is a separate provider lookup, so the cost of combining them
+     * is stated rather than discovered on the bill.
+     */
+    webImportFilterHint() {
+      const count = Math.min(this.webImportFilterTerms().length, WEB_IMPORT_MAX_FILTERS);
+
+      return __('Results from the :count filters are combined, without duplicates.')
+        .replace(':count', count);
     },
 
     setWebImportLimit(value) {
@@ -1236,8 +1644,97 @@ export function workFolderView() {
       this.resetWebImportPreview();
     },
 
-    setWebMonitorFrequency(value) {
-      this.webImportModel.frequency_minutes = Number(value);
+    webImportIdempotencyStorageKey(operation) {
+      return `work-folder-web-import-idempotency:${this.folder.id}:${operation}`;
+    },
+
+    readWebImportIdempotencyRecords(operation) {
+      try {
+        const decoded = JSON.parse(
+          window.localStorage.getItem(
+            this.webImportIdempotencyStorageKey(operation)
+          ) || '{}'
+        );
+        return decoded && typeof decoded === 'object' && !Array.isArray(decoded)
+          ? decoded
+          : {};
+      } catch {
+        return {};
+      }
+    },
+
+    writeWebImportIdempotencyRecords(operation, records) {
+      try {
+        window.localStorage.setItem(
+          this.webImportIdempotencyStorageKey(operation),
+          JSON.stringify(records)
+        );
+      } catch {
+        // The in-memory copy below still keeps retries in this tab idempotent
+        // when private browsing refuses persistent storage.
+      }
+    },
+
+    webImportIdempotencyRequest(operation, payload) {
+      const fingerprint = webImportRequestFingerprint(operation, payload);
+      const memoryKey = `${operation}:${fingerprint}`;
+      const remembered = this.webImportIdempotencyRequests[memoryKey];
+      if (UUID_PATTERN.test(remembered?.key || '')) {
+        return remembered;
+      }
+
+      const records = this.readWebImportIdempotencyRecords(operation);
+      const stored = records[fingerprint];
+      if (UUID_PATTERN.test(stored?.key || '')) {
+        const request = { operation, fingerprint, key: stored.key };
+        this.webImportIdempotencyRequests[memoryKey] = request;
+        return request;
+      }
+
+      const request = {
+        operation,
+        fingerprint,
+        key: createIdempotencyKey(),
+      };
+      this.webImportIdempotencyRequests[memoryKey] = request;
+      records[fingerprint] = {
+        key: request.key,
+        created_at: Date.now(),
+      };
+      this.writeWebImportIdempotencyRecords(operation, records);
+
+      return request;
+    },
+
+    completeWebImportIdempotencyRequest(request) {
+      if (!request?.operation || !request?.fingerprint) {
+        return;
+      }
+
+      delete this.webImportIdempotencyRequests[
+        `${request.operation}:${request.fingerprint}`
+      ];
+      const records = this.readWebImportIdempotencyRecords(request.operation);
+      delete records[request.fingerprint];
+      if (Object.keys(records).length === 0) {
+        try {
+          window.localStorage.removeItem(
+            this.webImportIdempotencyStorageKey(request.operation)
+          );
+        } catch {
+          // The in-memory entry was already removed.
+        }
+        return;
+      }
+      this.writeWebImportIdempotencyRecords(request.operation, records);
+    },
+
+    webImportRequestOptions(request) {
+      return {
+        headers: {
+          'Idempotency-Key': request.key,
+        },
+      };
     },
 
     previewWebImport() {
@@ -1247,15 +1744,23 @@ export function workFolderView() {
 
       this.loading.webImport = true;
       this.webImportPreviewed = false;
-      api.post(`/work-folders/${this.folder.id}/web-import/preview`, this.payload(this.webImportModel))
+      const payload = this.payload(this.webImportModel);
+      const request = this.webImportIdempotencyRequest('preview', payload);
+
+      return api.post(
+        `/work-folders/${this.folder.id}/web-import/preview`,
+        payload,
+        this.webImportRequestOptions(request)
+      )
         .then((response) => {
+          this.completeWebImportIdempotencyRequest(request);
           this.webImportPreview = response.data.links || [];
           this.webImportSelectedUrls = this.webImportPreview
-            .slice(0, Math.min(this.webImportPreview.length, 25))
+            .slice(0, WEB_IMPORT_MAX_PER_RUN)
             .map((item) => item.url)
             .filter(Boolean);
           this.webImportPreviewed = true;
-          toast.success(__('URLs trouvees.'));
+          toast.success(__('URLs found.'));
         })
         .finally(() => {
           this.loading.webImport = false;
@@ -1279,9 +1784,269 @@ export function workFolderView() {
     },
 
     selectAllWebImportUrls() {
+      // Capped at what one run can actually import, so the button never
+      // promises more than the server will do in a single request.
       this.webImportSelectedUrls = this.webImportPreview
+        .slice(0, WEB_IMPORT_MAX_PER_RUN)
         .map((item) => item.url)
         .filter(Boolean);
+    },
+
+    /**
+     * Imports the whole site in the background instead of page by page.
+     *
+     * The reader stays free: the crawl runs at the provider, and the job id is
+     * remembered so closing the modal — or the tab — does not lose it.
+     */
+    startBackgroundWebImport() {
+      if (
+        this.loading.webImport
+        || !this.webImportModel.url.trim()
+        || this.webImportJobBlocksNewStart()
+      ) {
+        return;
+      }
+
+      this.loading.webImport = true;
+      const payload = {
+        ...this.payload(this.webImportModel),
+        confirmed_over_default_limit: true,
+      };
+      const request = this.webImportIdempotencyRequest('crawl', payload);
+
+      return api.post(
+        `/work-folders/${this.folder.id}/web-import/crawl`,
+        payload,
+        this.webImportRequestOptions(request)
+      )
+        .then((response) => {
+          this.webImportJobRequest = request;
+          const state = this.applyWebImportJobState(response.data);
+          if (state === 'active') {
+            this.pollWebImportJob();
+            toast.success(__('Import started in the background.'));
+          }
+        })
+        .finally(() => {
+          this.loading.webImport = false;
+        });
+    },
+
+    /** Survives a closed modal or a reloaded page. */
+    rememberWebImportJob(id, request = this.webImportJobRequest) {
+      try {
+        if (id) {
+          window.localStorage.setItem(this.webImportJobKey(), JSON.stringify({
+            id,
+            request: request?.operation && request?.fingerprint && request?.key
+              ? request
+              : null,
+          }));
+        } else {
+          window.localStorage.removeItem(this.webImportJobKey());
+        }
+      } catch {
+        // Private browsing refuses storage; the job still runs, it simply
+        // cannot be picked back up after a reload.
+      }
+      if (!id) {
+        this.webImportJobRequest = null;
+      }
+    },
+
+    webImportJobKey() {
+      return `work-folder-web-import-job:${this.folder.id}`;
+    },
+
+    resumeWebImportJob() {
+      let tracking = null;
+      try {
+        const raw = window.localStorage.getItem(this.webImportJobKey());
+        if (raw) {
+          try {
+            const decoded = JSON.parse(raw);
+            tracking = decoded && typeof decoded === 'object'
+              ? decoded
+              : { id: raw, request: null };
+          } catch {
+            // Backwards compatibility with the former raw-id storage format.
+            tracking = { id: raw, request: null };
+          }
+        }
+      } catch {
+        return;
+      }
+      if (!tracking?.id) {
+        return;
+      }
+      this.webImportJobRequest = tracking.request || null;
+
+      return api.get(
+        `/work-folders/${this.folder.id}/web-import/jobs/${tracking.id}`,
+        {},
+        { errorHandler: false }
+      )
+        .then((response) => {
+          const state = this.applyWebImportJobState(
+            response.data,
+            { notify: false }
+          );
+          if (state === 'active') {
+            this.pollWebImportJob();
+          }
+        })
+        .catch(() => {
+          // A network failure is not a terminal job state. Keep the durable
+          // id and request key so reopening the modal can retry safely.
+          this.stopWebImportPolling();
+        });
+    },
+
+    pollWebImportJob(delay = 2000) {
+      if (this.webImportPollTimer || !this.webImportJob?.id) {
+        return;
+      }
+
+      const tick = () => {
+        this.webImportPollTimer = null;
+        api.get(
+          `/work-folders/${this.folder.id}/web-import/jobs/${this.webImportJob.id}`,
+          {},
+          { errorHandler: false }
+        )
+          .then((response) => {
+            if (this.applyWebImportJobState(response.data) === 'active') {
+              this.pollWebImportJob(4000);
+            }
+          })
+          .catch(() => this.stopWebImportPolling());
+      };
+
+      this.webImportPollTimer = setTimeout(tick, delay);
+    },
+
+    stopWebImportPolling() {
+      if (this.webImportPollTimer) {
+        clearTimeout(this.webImportPollTimer);
+        this.webImportPollTimer = null;
+      }
+    },
+
+    webImportJobIsActive(job = this.webImportJob) {
+      return isWebImportJobActive(job);
+    },
+
+    webImportJobBlocksNewStart(job = this.webImportJob) {
+      return this.webImportJobIsActive(job)
+        || job?.status === 'blocked_credits';
+    },
+
+    applyWebImportJobState(job, { notify = true } = {}) {
+      if (!job || typeof job !== 'object') {
+        return 'unknown';
+      }
+
+      this.webImportJob = job;
+      if (this.webImportJobIsActive(job)) {
+        this.rememberWebImportJob(job.id);
+        return 'active';
+      }
+
+      this.stopWebImportPolling();
+      if (job.status === 'blocked_credits') {
+        this.rememberWebImportJob(job.id);
+        if (notify) {
+          toast.error(__('Not enough credits. Top up your balance, then resume this import.'
+          ));
+        }
+        return 'blocked';
+      }
+
+      if (!isWebImportJobTerminal(job)) {
+        // Unknown/new server states are retained and never presented as a
+        // successful import. A later explicit refresh can resolve them.
+        this.rememberWebImportJob(job.id);
+        return 'unknown';
+      }
+
+      const completedRequest = this.webImportJobRequest;
+      if (completedRequest) {
+        this.completeWebImportIdempotencyRequest(completedRequest);
+      }
+      this.rememberWebImportJob(null);
+      this.fetchLinks();
+      if (!notify) {
+        return 'terminal';
+      }
+      if (job.status === 'failed') {
+        toast.error(__('The background import failed.'));
+        return 'terminal';
+      }
+      toast.success(
+        __(':count page(s) imported.')
+          .replace(':count', job.imported_count || 0)
+      );
+      return 'terminal';
+    },
+
+    resumeBlockedWebImport() {
+      if (
+        this.loading.webImport
+        || this.webImportJob?.status !== 'blocked_credits'
+        || !this.webImportJob?.id
+      ) {
+        return;
+      }
+
+      this.loading.webImport = true;
+      return api.get(
+        `/work-folders/${this.folder.id}/web-import/jobs/${this.webImportJob.id}`,
+        {},
+        { errorHandler: false }
+      )
+        .then((response) => {
+          const state = this.applyWebImportJobState(response.data);
+          if (state === 'active') {
+            this.pollWebImportJob();
+          }
+        })
+        .finally(() => {
+          this.loading.webImport = false;
+        });
+    },
+
+    webImportJobProgress() {
+      if (this.webImportJob?.status === 'blocked_credits') {
+        return __('Paused — credit top-up required.');
+      }
+      if (this.webImportJob?.status === 'launching') {
+        return __('Starting to explore…');
+      }
+      if (this.webImportJob?.status === 'pending') {
+        return __('Import waiting to start…');
+      }
+
+      const total = Number(this.webImportJob?.total || 0);
+      const done = Number(this.webImportJob?.ingested || 0);
+      if (total <= 0) {
+        return __('Exploring the site…');
+      }
+
+      return __(':done of :total pages processed.')
+        .replace(':done', done)
+        .replace(':total', total);
+    },
+
+    /** Tells the reader when the preview holds more than one run can take. */
+    webImportOverflowNotice() {
+      const extra = this.webImportPreview.length - WEB_IMPORT_MAX_PER_RUN;
+      if (extra <= 0) {
+        return '';
+      }
+
+      return __('Import limited to :max pages per batch. Run it again to import the remaining :extra.')
+        .replace(':max', WEB_IMPORT_MAX_PER_RUN)
+        .replace(':extra', extra);
     },
 
     importSelectedWebUrls() {
@@ -1290,39 +2055,54 @@ export function workFolderView() {
       }
 
       this.loading.webImport = true;
-      api.post(`/work-folders/${this.folder.id}/web-import/crawl`, {
+      const payload = {
         ...this.payload(this.webImportModel),
         selected_urls: this.webImportSelectedUrls,
-      })
+      };
+      const request = this.webImportIdempotencyRequest(
+        'selected-import',
+        payload
+      );
+
+      return api.post(
+        `/work-folders/${this.folder.id}/web-import/crawl`,
+        payload,
+        this.webImportRequestOptions(request)
+      )
         .then((response) => {
-          if (this.webImportModel.create_monitor) {
-            return this.createWebMonitor().then(() => response);
-          }
-          return response;
-        })
-        .then((response) => {
+          this.completeWebImportIdempotencyRequest(request);
           const results = response.data.results || [];
           const created = results.filter((item) => item.status === 'created').length;
+          const failed = results.filter((item) => item.status === 'failed').length;
+          const skipped = results.filter((item) => item.status === 'skipped').length;
+
           this.fetchLinks();
+          this.webImportSelectedUrls = results
+            .filter((item) => item.status === 'skipped')
+            .map((item) => item.url);
+
+          // Anything left is kept selected so a second click resumes exactly
+          // where this run stopped; already-imported pages are deduplicated
+          // server-side, so re-running costs nothing extra.
+          if (skipped > 0) {
+            toast.error(__(':done page(s) imported, :left remaining — run it again to continue.')
+              .replace(':done', created)
+              .replace(':left', skipped));
+            return;
+          }
+
           window.modal.close('work-folder-web-import');
-          toast.success(created > 0 ? __('Sources web importees.') : __('Sources deja liees.'));
+          if (failed > 0) {
+            toast.error(__(':done page(s) imported, :failed failed.')
+              .replace(':done', created)
+              .replace(':failed', failed));
+            return;
+          }
+          toast.success(created > 0 ? __('Web sources imported.') : __('Sources already linked.'));
         })
         .finally(() => {
           this.loading.webImport = false;
         });
-    },
-
-    createWebMonitor() {
-      if (!this.webImportModel.url.trim()) {
-        return Promise.resolve(null);
-      }
-
-      return api.post(`/work-folders/${this.folder.id}/web-monitors`, this.payload({
-        url: this.webImportModel.url,
-        title: this.webImportModel.search || '',
-        frequency_minutes: this.webImportModel.frequency_minutes,
-        save_initial_source: this.webImportModel.save_initial_source,
-      }));
     },
 
     fetchItems() {
@@ -1333,7 +2113,7 @@ export function workFolderView() {
       }
 
       this.loading.items = true;
-      api.get(this.endpoint('items'), { limit: 100 })
+      api.get(this.endpoint('items'), { limit: 50 })
         .then((response) => {
           this.items = response.data.data || [];
         })
@@ -1344,7 +2124,7 @@ export function workFolderView() {
 
     fetchLinks() {
       this.loading.links = true;
-      api.get(this.endpoint('links'), { limit: 100 })
+      api.get(this.endpoint('links'), { limit: 50 })
         .then((response) => {
           this.links = response.data.data || [];
         })
@@ -1364,7 +2144,7 @@ export function workFolderView() {
       }
 
       this.loading.children = true;
-      api.get(`/work-folders/${this.folder.id}/children`, { limit: 100 })
+      api.get(`/work-folders/${this.folder.id}/children`, { limit: 50 })
         .then((response) => {
           this.children = response.data.data || [];
           this.childTaskCounts = {};
@@ -1387,7 +2167,7 @@ export function workFolderView() {
       api.get('/work-folders', {
         parent_id: this.folder.parent.id,
         type: 'project',
-        limit: 100,
+        limit: 50,
         sort: 'name:asc',
       })
         .then((response) => {
@@ -1412,7 +2192,7 @@ export function workFolderView() {
 
       this.loading.childTasks = true;
       Promise.all(this.children.map((child) => {
-        return api.get(`/work-folders/${child.id}/tasks`, { limit: 100, open: 1 })
+        return api.get(`/work-folders/${child.id}/tasks`, { limit: 50, open: 1 })
           .then((response) => {
             const tasks = (response.data.data || []).map((task) => ({
               ...task,
@@ -1453,7 +2233,7 @@ export function workFolderView() {
       }
 
       this.loading.people = true;
-      api.get(`/work-folders/${companyId}/contacts`, { limit: 100 })
+      api.get(`/work-folders/${companyId}/contacts`, { limit: 50 })
         .then((response) => {
           this.people = response.data.data || [];
         })
@@ -1470,7 +2250,7 @@ export function workFolderView() {
       }
 
       this.loading.tasks = true;
-      api.get(this.endpoint('tasks'), { limit: 100 })
+      api.get(this.endpoint('tasks'), { limit: 50 })
         .then((response) => {
           this.tasks = response.data.data || [];
           this.taskLinks = {};
@@ -1489,12 +2269,9 @@ export function workFolderView() {
       }
 
       this.loading.visualStudioProjects = true;
-      api.get('/visual-studio/projects', { limit: 100 })
+      api.get('/visual-studio/projects', { limit: 50, work_folder_id: this.folder.id })
         .then((response) => {
-          const projects = response.data.data || [];
-          this.visualStudioProjects = projects.filter((project) => {
-            return String(project?.metadata?.work_folder_id || '') === String(this.folder.id || '');
-          });
+          this.visualStudioProjects = response.data.data || [];
         })
         .finally(() => {
           this.loading.visualStudioProjects = false;
@@ -1534,7 +2311,7 @@ export function workFolderView() {
         return this.taskAttachedLinks(task).map((link) => ({
           ...link,
           task_id: task.id,
-          task_title: task.title || __('Tâche'),
+          task_title: task.title || __('Task'),
         }));
       });
     },
@@ -1589,7 +2366,7 @@ export function workFolderView() {
           this.taskDueTouched = false;
           this.taskPriorityTouched = false;
           this.taskComposerOpen = false;
-          toast.success(__('Tâche créée.'));
+          toast.success(__('Task created.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -1604,7 +2381,7 @@ export function workFolderView() {
       this.currentLink = null;
       this.currentTaskForLink = {
         id: '__draft__',
-        title: this.taskModel.title || __('Nouvelle tâche'),
+        title: this.taskModel.title || __('New task'),
         isDraft: true,
       };
       this.linkModel = blankLink();
@@ -1626,6 +2403,7 @@ export function workFolderView() {
           resource_id: link.resource_id,
           title: link.title,
           metadata: link.metadata || null,
+          share_mode: link.share_mode || 'viewer',
         }));
       }))
         .then((responses) => {
@@ -1641,7 +2419,7 @@ export function workFolderView() {
           return attached;
         })
         .catch(() => {
-          toast.error(__('La tâche a été créée, mais certains objets n’ont pas pu être attachés.'));
+          toast.error(__('The task was created, but some items couldn’t be attached.'));
           return [];
         });
     },
@@ -1696,7 +2474,7 @@ export function workFolderView() {
       };
 
       if (!payload.title) {
-        toast.error(__('Le titre de la tâche est obligatoire.'));
+        toast.error(__('The task title is required.'));
         return;
       }
 
@@ -1707,7 +2485,7 @@ export function workFolderView() {
           this.currentTask = null;
           this.taskEditModel = blankTask();
           window.modal.close('work-folder-task-edit');
-          toast.success(__('Tâche mise à jour.'));
+          toast.success(__('Task updated.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -1881,11 +2659,11 @@ export function workFolderView() {
 
     taskEmptyMessage() {
       const messages = {
-        open: __('Capturez une tâche pour lancer le travail dans un document.'),
-        today: __('Aucune tâche prévue aujourd’hui. Ajoutez une date à une tâche pour la voir ici.'),
-        upcoming: __('Les tâches avec une échéance future apparaîtront ici.'),
-        waiting: __('Les tâches en attente resteront regroupées ici.'),
-        done: __('Les tâches terminées resteront consultables ici.'),
+        open: __('Capture a task to start the work in a document.'),
+        today: __('No tasks scheduled for today. Add a date to a task to see it here.'),
+        upcoming: __('Tasks with a future due date will show up here.'),
+        waiting: __('Pending tasks will stay grouped here.'),
+        done: __('Completed tasks will remain available here.'),
       };
 
       return messages[this.taskFilter] || messages.open;
@@ -1975,14 +2753,22 @@ export function workFolderView() {
       return Number.isFinite(Number(task?.sort_order)) ? Number(task.sort_order) : 0;
     },
 
+    confirmDeleteTask(task) {
+      this.pendingTaskDelete = task;
+      window.modal.open('work-folder-task-delete-modal');
+    },
+
     deleteTask(task) {
+      if (!task || this.deletingId) return;
       this.deletingId = task.id;
       api.delete(`/work-folder-tasks/${task.id}`)
         .then(() => {
+          window.modal.close();
+          this.pendingTaskDelete = null;
           this.tasks = this.tasks.filter((current) => current.id !== task.id);
           const { [task.id]: _removed, ...links } = this.taskLinks;
           this.taskLinks = links;
-          toast.show(__('Tâche supprimée.'), 'ti ti-trash');
+          toast.show(__('Task deleted.'), 'ti ti-trash');
         })
         .finally(() => {
           this.deletingId = null;
@@ -2022,7 +2808,7 @@ export function workFolderView() {
         .then((response) => {
           this.children.unshift(response.data);
           window.modal.close('work-folder-child-project');
-          toast.success(__('Projet créé dans ce dossier client.'));
+          toast.success(__('Project created in this client folder.'));
           window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
         })
         .finally(() => {
@@ -2084,7 +2870,7 @@ export function workFolderView() {
           this.currentItem = null;
           this.itemModel = blankItem();
           window.modal.close('work-folder-item');
-          toast.success(__('Mémoire sauvegardée.'));
+          toast.success(__('Memory saved.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -2098,8 +2884,17 @@ export function workFolderView() {
         });
     },
 
+    confirmDeleteItem(item) {
+      this.pendingItemDelete = item;
+      window.modal.open('work-folder-item-delete-modal');
+    },
+
     deleteItem(item) {
-      this.deleteResource('items', item);
+      if (!item || this.deletingId) return;
+      this.deleteResource('items', item).then(() => {
+        window.modal.close();
+        this.pendingItemDelete = null;
+      }, () => {});
     },
 
     openCreateLink(task = null) {
@@ -2119,6 +2914,7 @@ export function workFolderView() {
         type: link.type || 'library_item',
         resource_id: link.resource_id || '',
         title: link.title || '',
+        share_mode: link.share_mode || 'locked',
       };
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = link.resource_id ? [link.resource_id] : [];
@@ -2139,10 +2935,11 @@ export function workFolderView() {
           resource_id: resource?.id || this.linkModel.resource_id,
           title: this.linkModel.title || this.linkResourceTitle(resource),
           metadata: resource ? this.linkResourceMetadata(resource, this.linkModel.type) : (this.currentLink.metadata || null),
+          share_mode: this.linkModel.share_mode,
         };
 
         if (!model.resource_id) {
-          toast.error(__('Sélectionnez un objet disponible.'));
+          toast.error(__('Select an available item.'));
           return;
         }
 
@@ -2152,7 +2949,7 @@ export function workFolderView() {
             this.links = this.links.map((link) => link.id === response.data.id ? response.data : link);
             this.resetLink();
             window.modal.close('work-folder-link');
-            toast.success(__('Objet lié.'));
+            toast.success(__('Item linked.'));
           })
           .finally(() => {
             this.isProcessing = false;
@@ -2172,6 +2969,7 @@ export function workFolderView() {
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = [];
       this.selectedLinkResourceMeta = [];
+      this.linkAccessPreviews = [];
     },
 
     fetchLinkResources(reset = false) {
@@ -2228,7 +3026,7 @@ export function workFolderView() {
         .filter((resource) => !this.isLinkResourceLinked(resource));
 
       if (resources.length === 0) {
-        toast.error(__('Sélectionnez au moins un objet disponible.'));
+        toast.error(__('Select at least one available item.'));
         return;
       }
 
@@ -2240,6 +3038,7 @@ export function workFolderView() {
           resource_id: resource.id,
           title: this.linkResourceTitle(resource),
           metadata: this.linkResourceMetadata(resource, this.linkModel.type),
+          share_mode: this.linkModel.share_mode,
         }));
 
         this.taskDraftLinks = [
@@ -2255,8 +3054,8 @@ export function workFolderView() {
         this.resetLink();
         window.modal.close('work-folder-link');
         toast.success(resources.length === 1
-          ? __('Objet prêt à être attaché à la tâche.')
-          : __('Objets prêts à être attachés à la tâche.'));
+          ? __('Item ready to be attached to the task.')
+          : __('Items ready to be attached to the task.'));
         return;
       }
 
@@ -2271,6 +3070,7 @@ export function workFolderView() {
           resource_id: resource.id,
           title: this.linkResourceTitle(resource),
           metadata: this.linkResourceMetadata(resource, this.linkModel.type),
+          share_mode: this.linkModel.share_mode,
         }));
       }))
         .then((responses) => {
@@ -2293,8 +3093,8 @@ export function workFolderView() {
           this.resetLink();
           window.modal.close('work-folder-link');
           toast.success(resources.length === 1
-            ? (linkedTask ? __('Objet attaché à la tâche.') : __('Objet lié.'))
-            : (linkedTask ? __('Objets attachés à la tâche.') : __('Objets liés.')));
+            ? (linkedTask ? __('Item attached to the task.') : __('Item linked.'))
+            : (linkedTask ? __('Items attached to the task.') : __('Items linked.')));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -2308,6 +3108,59 @@ export function workFolderView() {
             || this.selectedLinkResourceMeta.find((resource) => resource.id === id);
         })
         .filter(Boolean);
+    },
+
+    previewSelectedLinkAccess() {
+      const resources = this.getSelectedLinkResources();
+      if (resources.length === 0) {
+        this.linkAccessPreviews = [];
+        return Promise.resolve([]);
+      }
+
+      return Promise.all(resources.map((resource) => (
+        api.post(`/work-folders/${this.folder.id}/links/access-preview`, {
+          type: this.linkModel.type,
+          resource_id: resource.id,
+        }, { errorHandler: false }).then((response) => ({ resource, ...response.data }))
+      )))
+        .then((previews) => {
+          this.linkAccessPreviews = previews;
+          const allowedForAll = ['LOCKED', 'VIEWER', 'FOLDER_ROLE'].filter((mode) => (
+            previews.every((preview) => (preview.allowed_modes || []).includes(mode))
+          ));
+          const selected = String(this.linkModel.share_mode || '').toUpperCase();
+          if (!allowedForAll.includes(selected)) {
+            this.linkModel.share_mode = allowedForAll.includes('VIEWER') ? 'viewer' : 'locked';
+          }
+          return previews;
+        })
+        .catch(() => {
+          this.linkAccessPreviews = [];
+          this.linkModel.share_mode = 'locked';
+          return [];
+        });
+    },
+
+    linkShareModeAllowed(mode) {
+      if (this.linkAccessPreviews.length === 0) {
+        return mode === 'locked';
+      }
+      return this.linkAccessPreviews.every((preview) => (
+        (preview.allowed_modes || []).includes(String(mode).toUpperCase())
+      ));
+    },
+
+    linkAccessPreviewReady() {
+      return this.selectedLinkResourceIds.length > 0
+        && this.linkAccessPreviews.length === this.selectedLinkResourceIds.length;
+    },
+
+    linkShareModeLabel(mode) {
+      return {
+        locked: __('Locked link'),
+        viewer: __('Viewer'),
+        folder_role: __('Folder role'),
+      }[mode] || mode;
     },
 
     isLinkResourceSelected(resource) {
@@ -2413,7 +3266,7 @@ export function workFolderView() {
           this.currentPerson = null;
           this.personModel = blankPerson();
           window.modal.close('work-folder-person');
-          toast.success(__('Contact client sauvegardé.'));
+          toast.success(__('Client contact saved.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -2422,10 +3275,10 @@ export function workFolderView() {
 
     deleteResource(collection, resource) {
       this.deletingId = resource.id;
-      api.delete(this.endpoint(collection, resource.id))
+      return api.delete(this.endpoint(collection, resource.id))
         .then(() => {
           this[collection] = this[collection].filter((item) => item.id !== resource.id);
-          toast.show(__('Élément supprimé.'), 'ti ti-trash');
+          toast.show(__('Item deleted.'), 'ti ti-trash');
         })
         .finally(() => {
           this.deletingId = null;
@@ -2460,7 +3313,7 @@ export function workFolderView() {
 
     formatDate(value) {
       if (!value) {
-        return __('Aucune date');
+        return __('No date');
       }
       return new Intl.DateTimeFormat(
         document.documentElement.lang || undefined,
@@ -2470,7 +3323,7 @@ export function workFolderView() {
 
     formatDateTime(value) {
       if (!value) {
-        return __('Aucune date');
+        return __('No date');
       }
       return new Intl.DateTimeFormat(
         document.documentElement.lang || undefined,
@@ -2495,28 +3348,28 @@ export function workFolderView() {
 
     taskStatusLabel(task) {
       return {
-        todo: __('À faire'),
-        in_progress: __('En cours'),
-        waiting: __('En attente'),
-        done: __('Terminée'),
-        cancelled: __('Annulée'),
-      }[task?.status] || task?.status_label || task?.status || __('À faire');
+        todo: __('To do'),
+        in_progress: __('In progress'),
+        waiting: __('Pending'),
+        done: p__('task', 'Completed'),
+        cancelled: __('Canceled'),
+      }[task?.status] || task?.status_label || task?.status || __('To do');
     },
 
     taskPriorityLabel(task) {
       return {
-        low: __('Basse'),
-        normal: __('Normale'),
-        high: __('Haute'),
-        urgent: __('Urgente'),
-      }[task?.priority] || task?.priority_label || task?.priority || __('Normale');
+        low: __('Minor'),
+        normal: __('Normal'),
+        high: __('Major'),
+        urgent: __('Urgent'),
+      }[task?.priority] || task?.priority_label || task?.priority || __('Normal');
     },
 
     taskPriorityClass(task) {
       return {
         low: 'text-content-dimmed',
         normal: 'text-content-dimmed',
-        high: 'text-warning',
+        high: 'text-alert',
         urgent: 'text-failure',
       }[task?.priority] || 'text-content-dimmed';
     },
@@ -2526,7 +3379,7 @@ export function workFolderView() {
         low: 'ti-arrow-down',
         normal: 'ti-flag-3',
         high: 'ti-arrow-up',
-        urgent: 'ti-alert-triangle',
+        urgent: 'ti-alert-square-rounded',
       }[task?.priority] || 'ti-flag-3';
     },
 
@@ -2568,7 +3421,7 @@ export function workFolderView() {
 
     linkResourceIcon(resource) {
       if (resource?.object === 'file_unit') {
-        return 'ti ti-file-description';
+        return 'ti ti-file-text';
       }
 
       if (resource?.object === 'link_unit') {
@@ -2583,7 +3436,7 @@ export function workFolderView() {
         {
           id: 'conversations',
           label: __('Conversations'),
-          description: __('Conversations de chat liées au dossier.'),
+          description: __('Chat conversations linked to the folder.'),
           icon: 'ti ti-message-circle',
           iconKey: 'chat',
           color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
@@ -2591,47 +3444,47 @@ export function workFolderView() {
         {
           id: 'documents',
           label: __('Documents'),
-          description: __('Documents liés au dossier.'),
-          icon: 'ti ti-writing',
+          description: __('Documents linked to the folder.'),
+          icon: 'ti ti-pencil',
           iconKey: 'writer',
           color: 'bg-linear-to-br from-[#FCBF49] to-[#F77F00]',
         },
         {
           id: 'images',
           label: __('Images'),
-          description: __('Images liées au dossier.'),
+          description: __('Images linked to the folder.'),
           icon: 'ti ti-photo',
           iconKey: 'imagine',
           color: 'bg-linear-to-br from-[#E6C0FE] to-[#984CF8]',
         },
         {
           id: 'videos',
-          label: __('Vidéos'),
-          description: __('Vidéos liées au dossier.'),
-          icon: 'ti ti-player-play',
+          label: __('Videos'),
+          description: __('Videos linked to the folder.'),
+          icon: 'ti ti-player-play-filled',
           iconKey: 'video',
           color: 'bg-linear-to-br from-[#FF188F] to-[#F38383]',
         },
         {
           id: 'transcriptions',
-          label: __('Réunions'),
-          description: __('Transcriptions, synthèses et comptes rendus liés au dossier.'),
+          label: __('Meetings'),
+          description: __('Transcriptions, summaries and meeting notes linked to the folder.'),
           icon: 'ti ti-headphones',
           iconKey: 'transcriber',
           color: 'bg-linear-to-br from-[#30C862] to-[#00A6FB]',
         },
         {
           id: 'speeches',
-          label: __('Voix off'),
-          description: __('Voix générées liées au dossier.'),
+          label: __('Voice-over'),
+          description: __('Generated voices linked to the folder.'),
           icon: 'ti ti-microphone',
           iconKey: 'voiceover',
           color: 'bg-linear-to-br from-[#BCE143] to-[#30C862]',
         },
         {
           id: 'isolated_voices',
-          label: __('Voix isolées'),
-          description: __('Voix nettoyées liées au dossier.'),
+          label: __('Isolated voices'),
+          description: __('Cleaned-up voices linked to the folder.'),
           icon: 'ti ti-wave-sine',
           iconKey: 'voice-isolator',
           color: 'bg-linear-to-br from-[#6283FB] to-[#C883F3]',
@@ -2639,15 +3492,15 @@ export function workFolderView() {
         {
           id: 'classifications',
           label: __('Classifications'),
-          description: __('Rapports de classification liés au dossier.'),
+          description: __('Classification reports linked to the folder.'),
           icon: 'ti ti-list-details',
           iconKey: 'classifier',
           color: 'bg-linear-to-br from-[#E562FB] to-[#F8C06D]',
         },
         {
           id: 'compositions',
-          label: __('Musiques'),
-          description: __('Musiques, effets sonores et pistes liés au dossier.'),
+          label: __('Music tracks'),
+          description: __('Music, sound effects and tracks linked to the folder.'),
           icon: 'ti ti-music',
           iconKey: 'composer',
           color: 'bg-linear-to-br from-[#600989] to-[#CF83F3]',
@@ -2655,28 +3508,28 @@ export function workFolderView() {
         {
           id: 'sources',
           label: __('Sources'),
-          description: __('Sources et liens de référence.'),
+          description: __('Sources and reference links.'),
           icon: 'ti ti-database',
           color: 'bg-linear-to-br from-[#64748B] to-[#111827]',
         },
         {
           id: 'assistants',
           label: __('Assistants'),
-          description: __('Assistants liés au dossier.'),
+          description: __('Assistants linked to the folder.'),
           icon: 'ti ti-robot',
           color: 'bg-linear-to-br from-[#14B8A6] to-[#0F766E]',
         },
         {
           id: 'files',
-          label: __('Fichiers'),
-          description: __('Fichiers attachés au dossier.'),
+          label: __('Files'),
+          description: __('Files attached to the folder.'),
           icon: 'ti ti-file',
           color: 'bg-linear-to-br from-[#94A3B8] to-[#475569]',
         },
         {
           id: 'library',
-          label: __('Bibliothèque'),
-          description: __('Autres éléments de bibliothèque.'),
+          label: __('Library'),
+          description: __('Other Library items.'),
           icon: 'ti ti-files',
           color: 'bg-linear-to-br from-[#A78BFA] to-[#6D28D9]',
         },
@@ -2740,7 +3593,7 @@ export function workFolderView() {
     },
 
     linkCategoryCountLabel(count) {
-      return count === 1 ? __('1 objet') : `${count} ${__('objets')}`;
+      return count === 1 ? __('1 item') : `${count} ${__('items')}`;
     },
 
     linkResourceMetadata(resource, type = null) {
@@ -2825,23 +3678,23 @@ export function workFolderView() {
       const object = link?.metadata?.resource_object || link?.resolved_object || '';
 
       return {
-        document: 'ti ti-writing',
+        document: 'ti ti-pencil',
         code_document: 'ti ti-code',
         image: 'ti ti-photo',
-        video: 'ti ti-player-play',
+        video: 'ti ti-player-play-filled',
         transcription: 'ti ti-headphones',
         conversation: 'ti ti-message-circle',
         link_unit: 'ti ti-link',
-        file_unit: 'ti ti-file-description',
+        file_unit: 'ti ti-file-text',
       }[object] || this.linkIcon(link?.type);
     },
 
     memoryItemTypeLabel(item) {
       return {
         note: __('Note'),
-        task: __('Élément legacy'),
-        artifact: __('Production IA'),
-      }[item?.type] || item?.type_label || item?.type || __('Élément');
+        task: __('Legacy item'),
+        artifact: __('AI output'),
+      }[item?.type] || item?.type_label || item?.type || __('Item');
     },
 
     memoryItemDate(item) {
@@ -2898,7 +3751,7 @@ export function workFolderView() {
       const text = this.memoryItemPlainText(item);
 
       if (!text) {
-        return __('Aucun contenu.');
+        return __('No content.');
       }
 
       return text.length > 180 ? `${text.slice(0, 177)}...` : text;
@@ -2906,12 +3759,12 @@ export function workFolderView() {
 
     memoryItemModalTitle() {
       if (this.currentItem) {
-        return __('Modifier l’élément');
+        return __('Edit item');
       }
 
       return this.itemModel.type === 'artifact'
-        ? __('Ajouter une production IA')
-        : __('Ajouter une note');
+        ? __('Add an AI output')
+        : __('Add a note');
     },
 
     itemIcon(type) {

@@ -42,6 +42,14 @@
                                         "image",
                                         "all"
                                     ]
+                                },
+                                "default": {
+                                    "type": "number",
+                                    "description": "Credits per unit while the admin has set none (shown pre-filled on the Credits page)."
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "description": "Short name of the tier on the Credits page, in place of its type."
                                 }
                             },
                             "required": [
@@ -229,6 +237,14 @@
                                                     "image",
                                                     "all"
                                                 ]
+                                            },
+                                            "default": {
+                                                "type": "number",
+                                                "description": "Credits per unit while the admin has set none (shown pre-filled on the Credits page)."
+                                            },
+                                            "label": {
+                                                "type": "string",
+                                                "description": "Short name of the tier on the Credits page, in place of its type."
                                             }
                                         },
                                         "required": [

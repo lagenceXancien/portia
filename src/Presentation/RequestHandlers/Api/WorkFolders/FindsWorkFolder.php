@@ -12,6 +12,8 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 
 trait FindsWorkFolder
 {
@@ -31,11 +33,15 @@ trait FindsWorkFolder
             throw new NotFoundException(param: $attribute ?? 'id', previous: $th);
         }
 
-        if (!$folder->getWorkspace()->getId()->equals($workspace->getId())) {
+        $user = $request->getAttribute(UserEntity::class);
+        if (
+            (!$user instanceof UserEntity || $user->getRole() !== Role::ADMIN)
+            && !$folder->getWorkspace()->getId()->equals($workspace->getId())
+        ) {
             throw new NotFoundException(param: $attribute ?? 'id');
         }
 
-        $this->denyUnlessWorkFolderGranted($permission, $request, $workspace);
+        $this->denyUnlessWorkFolderGranted($permission, $request, $folder);
 
         return $folder;
     }

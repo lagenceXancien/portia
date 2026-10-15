@@ -73,6 +73,24 @@ final class InMemoryWorkFolderLinkRepository implements WorkFolderLinkRepository
         );
     }
 
+    public function filterByTasks(array $tasks): static
+    {
+        $taskIds = array_map(
+            static fn(WorkFolderTaskEntity $task): string => (string) $task->getId()->getValue(),
+            $tasks
+        );
+
+        return $this->withFilter(
+            static fn(WorkFolderLinkEntity $link): bool => $link->getTask() !== null
+                && in_array((string) $link->getTask()->getId()->getValue(), $taskIds, true)
+        );
+    }
+
+    public function withOverviewRelations(): static
+    {
+        return clone $this;
+    }
+
     public function filterByType(WorkFolderLinkType $type): static
     {
         return $this->withFilter(fn(WorkFolderLinkEntity $link): bool => $link->getType() === $type);

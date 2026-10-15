@@ -15,6 +15,7 @@
         "ext-gd": "*",
         "ext-bcmath": "*",
         "ext-sodium": "*",
+        "ext-openssl": "*",
         "psr/container": "^2.0",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
@@ -74,8 +75,10 @@
         "avatawork/default": "^2.0",
         "avatawork/loops": "^1.0",
         "avatawork/paystack": "^3.0",
+        "avatawork/ax-brain": "^0.1",
         "phpoffice/phpspreadsheet": "^5.6",
-        "league/flysystem-aws-s3-v3": "^3.29"
+        "temporal/sdk": "^2.17",
+        "league/flysystem-aws-s3-v3": "^3.35"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6",
@@ -87,15 +90,15 @@
         "symfony/var-dumper": "^6.4"
     },
     "scripts": {
-        "pre-autoload-dump": "Aws\\Script\\Composer\\Composer::removeUnusedServices",
-        "phpstan": "@php vendor/bin/phpstan analyse",
+        "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=3G",
         "phpcs": "@php vendor/bin/phpcs",
         "phpcbf": "@php vendor/bin/phpcbf -v",
         "phpmd": "@php vendor/bin/phpmd src ansi phpmd.xml --suffixes=php",
         "unit-test": "@php vendor/bin/phpunit",
         "qa:uploads": "@php scripts/audit-upload-references.php",
         "qa:sqlite": "@php scripts/verify-fresh-sqlite.php",
-        "code-coverage": "@php -d pcov.enabled=1 -d pcov.directory=src vendor/bin/phpunit",
+        "qa:watch-quota-upgrade": "@php scripts/verify-watch-quota-upgrade.php --driver=sqlite",
+        "code-coverage": "@php vendor/bin/phpunit --coverage-html coverage",
         "analyse": [
             "@phpstan",
             "@phpcs",
@@ -140,9 +143,6 @@
     "extra": {
         "paths": {
             "extensions": "extra/extensions/"
-        },
-        "aws/aws-sdk-php": [
-            "S3"
-        ]
+        }
     }
 }

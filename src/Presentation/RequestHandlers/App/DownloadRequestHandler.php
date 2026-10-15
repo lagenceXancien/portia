@@ -10,7 +10,6 @@ use File\Application\Commands\ReadFileCommand;
 use File\Domain\Exceptions\FileNotFoundException;
 use File\Domain\Repositories\FileRepositoryInterface;
 use File\Infrastructure\FileService;
-use Presentation\AccessControls\StoredFileAccessControl;
 use Presentation\Response\DownloadResponse;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\Response;
@@ -18,7 +17,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
-use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/download/[uuid:id]/[i:time]/[a:token]', method: RequestMethod::GET)]
 class DownloadRequestHandler extends AppView implements
@@ -26,8 +24,7 @@ class DownloadRequestHandler extends AppView implements
 {
     public function __construct(
         private FileService $fileService,
-        private Dispatcher $dispatcher,
-        private StoredFileAccessControl $access,
+        private Dispatcher $dispatcher
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -36,12 +33,11 @@ class DownloadRequestHandler extends AppView implements
         $time = $request->getAttribute('time');
         $token = $request->getAttribute('token');
 
-        // Validate that the link is not older than 60 minutes. A link dated
-        // in the future is refused too: it would never expire (C2-32).
+        // Validate that the link is not older than 60 minutes
         $currentTime = time();
         $linkAge = $currentTime - $time;
 
-        if ($linkAge < 0 || $linkAge > 3600) { // 3600 seconds = 60 minutes
+        if ($linkAge > 3600) { // 3600 seconds = 60 minutes
             return new RedirectResponse('/app');
         }
 
@@ -60,16 +56,6 @@ class DownloadRequestHandler extends AppView implements
         $expectedToken = hash('sha256', $time . $file->getId() . env('JWT_TOKEN'));
 
         if (!hash_equals($expectedToken, $token)) {
-            return new RedirectResponse('/app');
-        }
-
-        // The link proves nothing about who follows it: the user must be
-        // allowed to read the file through what references it (C2-32).
-        $user = $request->getAttribute(UserEntity::class);
-        if (
-            !$user instanceof UserEntity
-            || !$this->access->canRead($user, $file->getObjectKey()->value)
-        ) {
             return new RedirectResponse('/app');
         }
 

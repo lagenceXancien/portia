@@ -22,13 +22,14 @@ class AssistantRequestHandler extends AbstractAdminViewRequestHandler implements
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher,
+        private Dispatcher $dispatcher
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // L'administration garde son propre écran. Lui prêter celui de
+        // l'application chargeait un gabarit que le script admin ne connaît pas.
         $id = $request->getAttribute('id');
-
         $data = [];
 
         if ($id) {

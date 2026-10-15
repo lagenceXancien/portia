@@ -55,6 +55,13 @@ final class InMemoryWorkFolderContextBlockRepository implements WorkFolderContex
         );
     }
 
+    public function excludeExternalManagedSources(): static
+    {
+        return $this->withFilter(
+            static fn(WorkFolderContextBlockEntity $block): bool => $block->getSourceType() !== 'sharepoint_import'
+        );
+    }
+
     public function hashMapForFolder(WorkFolderEntity $folder): array
     {
         $map = [];
@@ -71,7 +78,7 @@ final class InMemoryWorkFolderContextBlockRepository implements WorkFolderContex
         $obsolete = [];
 
         foreach ($this->filterByFolder($folder) as $block) {
-            if (!isset($sourceKeys[$block->getSourceKey()])) {
+            if ($block->getSourceType() !== 'sharepoint_import' && !isset($sourceKeys[$block->getSourceKey()])) {
                 $obsolete[] = $block;
             }
         }

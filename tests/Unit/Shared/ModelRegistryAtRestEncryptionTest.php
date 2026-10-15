@@ -23,6 +23,7 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
             . '/avatawork-registry-cipher-'
             . bin2hex(random_bytes(6));
         mkdir($this->root . '/config/registry', 0700, true);
+        mkdir($this->root . '/var/registry', 0700, true);
         file_put_contents(
             $this->root . '/config/registry/base.json',
             json_encode(['directory' => []], JSON_THROW_ON_ERROR),
@@ -39,6 +40,11 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
         }
         @rmdir($this->root . '/config/registry');
         @rmdir($this->root . '/config');
+        foreach (glob($this->root . '/var/registry/*') ?: [] as $file) {
+            @unlink($file);
+        }
+        @rmdir($this->root . '/var/registry');
+        @rmdir($this->root . '/var');
         @rmdir($this->root);
     }
 
@@ -69,6 +75,23 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
             'registry-secret',
             $reloaded['directory'][0]['api_key'] ?? null,
         );
+    }
+
+    public function testEncryptedOverridesAndImportsCannotRestoreRetiredModels(): void
+    {
+        $directory = [['key' => 'custom-provider', 'custom' => true, 'api_key' => 'registry-secret', 'models' => [
+            ['key' => 'gpt-4', 'custom' => true],
+            ['key' => 'gpt-4.1-mini', 'custom' => true],
+        ]]];
+        file_put_contents($this->registryPath(), json_encode($this->cipher->encrypt(['directory' => $directory])));
+        file_put_contents($this->root . '/config/registry/import.json', json_encode(['directory' => $directory]));
+        $registry = new ModelRegistry($this->createMock(AssetHelper::class), $this->root, $this->cipher, 'prod');
+        $registry->import();
+        $registry->save();
+        $stored = json_decode(file_get_contents($this->registryPath()), true);
+        $plain = $this->cipher->decrypt($stored);
+        self::assertSame(['gpt-4.1-mini'], array_column($plain['directory'][0]['models'], 'key'));
+        self::assertSame('registry-secret', $plain['directory'][0]['api_key']);
     }
 
     public function testProductionRejectsPlaintextRegistrySecrets(): void
@@ -115,6 +138,23 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
         );
     }
 
+    public function testTheFormerLocationIsReadThenMovedToVarOnSave(): void
+    {
+        $legacy = $this->root . '/' . ModelRegistry::LEGACY;
+        file_put_contents($legacy, json_encode(['directory' => [['key' => 'moved-provider', 'custom' => true, 'models' => []]]], JSON_THROW_ON_ERROR));
+        self::assertSame($legacy, ModelRegistry::storedPath($this->root));
+
+        $registry = new ModelRegistry($this->createMock(AssetHelper::class), $this->root, $this->cipher, 'dev');
+        self::assertContains('moved-provider', array_column($registry['directory'] ?? [], 'key'));
+
+        $registry->save();
+
+        self::assertFileDoesNotExist($legacy);
+        self::assertSame($this->root . '/' . ModelRegistry::STORED, ModelRegistry::storedPath($this->root));
+        $reloaded = new ModelRegistry($this->createMock(AssetHelper::class), $this->root, $this->cipher, 'dev');
+        self::assertContains('moved-provider', array_column($reloaded['directory'] ?? [], 'key'));
+    }
+
     private function writePlaintextRegistry(): void
     {
         file_put_contents(
@@ -137,6 +177,6 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
 
     private function registryPath(): string
     {
-        return $this->root . '/config/registry/registry.json';
+        return \Shared\Infrastructure\Services\ModelRegistry::storedPath($this->root);
     }
 }

@@ -63,14 +63,14 @@ class CreateWorkFolderPresentationRequestHandler extends WorkFoldersApi implemen
                 $workspace,
                 $user,
                 $folder,
-                'Présentation - ' . $folder->getName(),
+                __('Presentation - :name', [':name' => $folder->getName()]),
                 [
                     'time' => (int) floor(microtime(true) * 1000),
                     'blocks' => [[
                         'id' => 'intro-' . bin2hex(random_bytes(6)),
                         'type' => 'header',
                         'data' => [
-                            'text' => 'Présentation - ' . $folder->getName(),
+                            'text' => __('Presentation - :name', [':name' => $folder->getName()]),
                             'level' => 1,
                         ],
                     ]],

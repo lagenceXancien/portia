@@ -25,13 +25,12 @@
 							{{ p__('label', 'API Key') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input class="pe-11 input" id="xai.api_key" name="xai[api_key]" :type="isVisible ? 'text' : 'password'" autocomplete="off" placeholder="{{ __('Include your xAI API key')|e('html_attr') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.xai.api_key ?? '' }}" required>
-
-							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'xai[api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.xai.api_key ?? '',
+							placeholder: __('Include your xAI API key')|e('html_attr'),
+							id: 'xai.api_key',
+						} only %}
 
 
 						<ul class="info mt-2">
@@ -49,7 +48,7 @@
 				<section class="flex flex-col gap-6 box" data-density="comfortable">
 					<h2>{{ p__('heading', 'Webhooks') }}</h2>
 
-					<div x-data="{isVisible: false}">
+					<div x-data="{isVisible: false, secret: '', removing: false}">
 						<div class="flex items-end gap-2 justify-between">
 							<label for="xai.webhook_secret">
 								<span class="text-failure">*</span>
@@ -66,12 +65,24 @@
 						</div>
 
 						<div class="relative mt-2">
-							<input class="pe-11 input" :type="isVisible ? 'text' : 'password'" id="xai.webhook_secret" name="xai[webhook_secret]" autocomplete="new-password" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.xai.webhook_secret ?? '' }}" x-ref="webhookSecret" required/>
+							{# Adapte sur place plutot que remplace par le composant partage :
+							   le bouton « Generer » ci-dessus ecrit dans ce champ par sa
+							   reference, et le composant ne connait pas ce geste. #}
+							<input class="pe-11 input" :type="isVisible ? 'text' : 'password'" id="xai.webhook_secret" x-model="secret" :disabled="removing" autocomplete="new-password" placeholder="{{ ((option.xai.webhook_secret ?? '') is not empty ? __('A value is saved. Leave empty to keep it.') : '')|e('html_attr') }}" x-ref="webhookSecret"/>
+
+							<input type="hidden" name="xai[webhook_secret]" :value="removing ? '' : (secret.trim() !== '' ? secret : '{{ (environment == 'demo' ? 'hidden-in-demo' : option.xai.webhook_secret ?? '')|e('js') }}')">
 
 							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
 								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
 							</button>
 						</div>
+
+						{% if (option.xai.webhook_secret ?? '') is not empty %}
+							<label class="flex gap-2 items-center mt-3 text-xs cursor-pointer text-content-dimmed">
+								<input type="checkbox" x-model="removing">
+								<span>{{ __('Remove this value') }}</span>
+							</label>
+						{% endif %}
 
 						<ul class="info mt-2">
 							<li>

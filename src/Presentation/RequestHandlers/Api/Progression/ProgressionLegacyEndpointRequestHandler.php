@@ -32,7 +32,7 @@ class ProgressionLegacyEndpointRequestHandler extends Api implements RequestHand
     {
         return new JsonResponse([
             'object' => 'coach_legacy_endpoint_removed',
-            'message' => 'Ce parcours a été remplacé par Coach.',
+            'message' => __('This learning path has been replaced by Coach.'),
         ], StatusCode::GONE);
     }
 }

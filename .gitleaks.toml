@@ -14,6 +14,12 @@ regexes = [
 ]
 
 [[allowlists]]
+description = "Generated standalone documentation bundle; its TypeScript sources remain fully scanned"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])documentation-site[\\/]Documentation-Avatawork\.html$''']
+
+[[allowlists]]
 description = "Deterministic non-secret fixtures used by security and payment tests"
 targetRules = ["generic-api-key"]
 condition = "AND"
@@ -31,14 +37,4 @@ paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/]Option[\\/]OptionSecretPolicyTest\.php
 regexTarget = "secret"
 regexes = [
   '''^sk_(?:live|test)_(?:replacement|current)$''',
-]
-
-[[allowlists]]
-description = "Deterministic non-secret password fixture used by provisioning, signup and password policy tests (C2-03, C2-25)"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/](?:User[\\/]DefaultAdminProvisionerTest|Presentation[\\/]SignupAndPasswordChangeTest|Presentation[\\/]UncommonPasswordRuleTest)\.php$''']
-regexTarget = "secret"
-regexes = [
-  '''^Correct-Horse-Battery-42$''',
 ]

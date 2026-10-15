@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Cookies;
 
+use Application;
 use DateTime;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -21,7 +22,8 @@ class UserCookie extends Cookie
      */
     public function __construct(string $value, DateTimeInterface $expiresAt)
     {
-        $secure = (new CookieSecurityPolicy())->isSecure();
+        $secure = env('ENVIRONMENT', 'install') === 'prod'
+            || Application::make('option.site.is_secure', false);
         $domain = env('COOKIE_DOMAIN', '');
         $prefix = env('COOKIE_PREFIX', '');
 
@@ -31,7 +33,7 @@ class UserCookie extends Cookie
             $expiresAt,
             '/',
             $domain,
-            secure: $secure,
+            secure: (bool) $secure,
             httpOnly: true,
             sameSite: 'lax',
         );

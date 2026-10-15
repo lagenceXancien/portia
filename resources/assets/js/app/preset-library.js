@@ -34,7 +34,7 @@ export function writerPresetLibraryView() {
     Alpine.data('writerPresetLibrary', (config = {}) => ({
         resources: [],
         params: {},
-        total: 0,
+        total: null,
         all: 0,
         isLoading: false,
         isFiltered: false,
@@ -85,7 +85,15 @@ export function writerPresetLibraryView() {
                     }
                 }
 
-                this.resources = items.filter((preset) => preset.scope === 'system');
+                // Normalised once here, so the shared V5 preset card
+                // (snippets/cards/preset.twig) can bind them as they are.
+                this.resources = items
+                    .filter((preset) => preset.scope === 'system' && preset.type !== 'style')
+                    .map((preset) => ({
+                        ...preset,
+                        image: normalizeIcon(preset.image),
+                        color: normalizeColor(preset.color),
+                    }));
                 this.refreshState();
             } catch (error) {
                 this.resources = [];
@@ -162,14 +170,6 @@ export function writerPresetLibraryView() {
 
         specialPresets() {
             return this.filteredPresets().filter((preset) => preset.category?.title === this.specialFamily);
-        },
-
-        icon(preset) {
-            return normalizeIcon(preset.image);
-        },
-
-        color(preset) {
-            return normalizeColor(preset.color);
         },
     }));
 }

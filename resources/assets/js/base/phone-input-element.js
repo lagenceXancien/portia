@@ -2,6 +2,7 @@
 
 import { AsYouType } from 'libphonenumber-js';
 import parsePhoneNumber from 'libphonenumber-js';
+import { __ } from './translate';
 
 export class PhoneInputElement extends HTMLElement {
     constructor() {
@@ -81,13 +82,13 @@ export class PhoneInputElement extends HTMLElement {
                 if (phoneNumber.isValid()) {
                     input.setCustomValidity('');
                 } else {
-                    input.setCustomValidity('Please enter a valid phone number');
+                    input.setCustomValidity(__('Please enter a valid phone number'));
                 }
             } else {
-                input.setCustomValidity('Please enter a valid phone number');
+                input.setCustomValidity(__('Please enter a valid phone number'));
             }
         } catch (error) {
-            input.setCustomValidity('Please enter a valid phone number');
+            input.setCustomValidity(__('Please enter a valid phone number'));
         }
     }
 }

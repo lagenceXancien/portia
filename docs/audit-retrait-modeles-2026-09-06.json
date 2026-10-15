@@ -1,0 +1,366 @@
+{
+  "date": "2026-09-06",
+  "scope": "Registre effectif local, identifiants publics uniquement ; aucune inférence",
+  "before": 209,
+  "after": 181,
+  "services": [
+    {
+      "service": "openai",
+      "before": 34,
+      "after": 22,
+      "removed": [
+        "gpt-3.5-turbo",
+        "gpt-4",
+        "gpt-4-turbo",
+        "gpt-4.1-nano",
+        "gpt-image-1",
+        "gpt-image-1-mini",
+        "gpt-image-1.5",
+        "o1",
+        "o3-mini",
+        "o4-mini",
+        "sora-2",
+        "sora-2-pro"
+      ],
+      "retained": [
+        "gpt-4.1",
+        "gpt-4.1-mini",
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-5.1",
+        "gpt-5.2",
+        "gpt-5.2-pro",
+        "gpt-5.4",
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.4-pro",
+        "gpt-5.5",
+        "gpt-5.5-pro",
+        "gpt-image-2",
+        "o3",
+        "o3-pro",
+        "text-embedding-3-large",
+        "text-embedding-3-small",
+        "text-embedding-ada-002",
+        "tts-1",
+        "tts-1-hd",
+        "whisper-1"
+      ]
+    },
+    {
+      "service": "cohere",
+      "before": 8,
+      "after": 8,
+      "removed": [],
+      "retained": [
+        "c4ai-aya-expanse-32b",
+        "c4ai-aya-vision-32b",
+        "command-a-03-2025",
+        "command-a-reasoning-08-2025",
+        "command-a-vision-07-2025",
+        "command-r",
+        "command-r-plus",
+        "command-r7b-12-2024"
+      ]
+    },
+    {
+      "service": "anthropic",
+      "before": 10,
+      "after": 9,
+      "removed": [
+        "claude-sonnet-4-0"
+      ],
+      "retained": [
+        "claude-fable-5",
+        "claude-haiku-4-5",
+        "claude-opus-4-5",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-sonnet-4-5",
+        "claude-sonnet-4-6",
+        "claude-sonnet-5"
+      ]
+    },
+    {
+      "service": "xai",
+      "before": 3,
+      "after": 3,
+      "removed": [],
+      "retained": [
+        "grok-4.3",
+        "grok-imagine-image",
+        "grok-imagine-video"
+      ]
+    },
+    {
+      "service": "elevenlabs",
+      "before": 4,
+      "after": 2,
+      "removed": [
+        "eleven_monolingual_v1",
+        "eleven_multilingual_v1"
+      ],
+      "retained": [
+        "eleven_multilingual_v2",
+        "eleven_turbo_v2_5"
+      ]
+    },
+    {
+      "service": "speechify",
+      "before": 3,
+      "after": 1,
+      "removed": [
+        "simba-english",
+        "simba-multilingual"
+      ],
+      "retained": [
+        "simba-turbo"
+      ]
+    },
+    {
+      "service": "gcp",
+      "before": 3,
+      "after": 3,
+      "removed": [],
+      "retained": [
+        "google-tts-premium",
+        "google-tts-standard",
+        "google-tts-studio"
+      ]
+    },
+    {
+      "service": "azure",
+      "before": 1,
+      "after": 1,
+      "removed": [],
+      "retained": [
+        "azure-tts"
+      ]
+    },
+    {
+      "service": "falai",
+      "before": 110,
+      "after": 104,
+      "removed": [
+        "decart/lucy-14b",
+        "fal-ai/imagen3",
+        "fal-ai/imagen3/fast",
+        "fal-ai/veo2",
+        "fal-ai/veo3",
+        "fal-ai/veo3/fast"
+      ],
+      "retained": [
+        "bytedance/seedance-2.0/fast/image-to-video",
+        "bytedance/seedance-2.0/fast/reference-to-video",
+        "bytedance/seedance-2.0/fast/text-to-video",
+        "bytedance/seedance-2.0/image-to-video",
+        "bytedance/seedance-2.0/reference-to-video",
+        "bytedance/seedance-2.0/text-to-video",
+        "cassetteai/music-generator",
+        "cassetteai/sound-effects-generator",
+        "fal-ai/aura-sr",
+        "fal-ai/bria/background/remove",
+        "fal-ai/bria/product-shot",
+        "fal-ai/bytedance/seedance/v1/pro",
+        "fal-ai/bytedance/seedream/v4",
+        "fal-ai/bytedance/seedream/v4.5",
+        "fal-ai/bytedance/seedream/v5/lite",
+        "fal-ai/bytedance/seedream/v5/lite/edit",
+        "fal-ai/bytedance/seedream/v5/lite/text-to-image",
+        "fal-ai/elevenlabs/music",
+        "fal-ai/elevenlabs/sound-effects/v2",
+        "fal-ai/fashn/tryon/v1.5",
+        "fal-ai/flux-2",
+        "fal-ai/flux-2-flex",
+        "fal-ai/flux-2-pro",
+        "fal-ai/flux-pro",
+        "fal-ai/flux-pro/kontext",
+        "fal-ai/flux-pro/kontext/max",
+        "fal-ai/flux-pro/v1.1",
+        "fal-ai/flux-pro/v1.1-ultra",
+        "fal-ai/flux/dev",
+        "fal-ai/flux/schnell",
+        "fal-ai/hunyuan-video",
+        "fal-ai/image-editing/face-enhancement",
+        "fal-ai/imagen4/preview",
+        "fal-ai/imagen4/preview/fast",
+        "fal-ai/imagen4/preview/ultra",
+        "fal-ai/imageutils/rembg",
+        "fal-ai/kling-image/o1",
+        "fal-ai/kling-image/v3/image-to-image",
+        "fal-ai/kling-image/v3/text-to-image",
+        "fal-ai/kling-video/lipsync/audio-to-video",
+        "fal-ai/kling-video/o1/image-to-video",
+        "fal-ai/kling-video/o1/reference-to-video",
+        "fal-ai/kling-video/o1/standard/image-to-video",
+        "fal-ai/kling-video/o1/standard/reference-to-video",
+        "fal-ai/kling-video/o1/standard/video-to-video/edit",
+        "fal-ai/kling-video/o1/standard/video-to-video/reference",
+        "fal-ai/kling-video/o1/video-to-video/edit",
+        "fal-ai/kling-video/o1/video-to-video/reference",
+        "fal-ai/kling-video/o3/4k",
+        "fal-ai/kling-video/o3/pro",
+        "fal-ai/kling-video/o3/standard",
+        "fal-ai/kling-video/v1.6/pro",
+        "fal-ai/kling-video/v1.6/standard",
+        "fal-ai/kling-video/v2.1/master",
+        "fal-ai/kling-video/v2.5-turbo/pro",
+        "fal-ai/kling-video/v2.6/pro",
+        "fal-ai/kling-video/v2/master",
+        "fal-ai/kling-video/v3/4k",
+        "fal-ai/kling-video/v3/pro",
+        "fal-ai/kling-video/v3/pro/motion-control",
+        "fal-ai/kling-video/v3/standard",
+        "fal-ai/latentsync",
+        "fal-ai/lyria2",
+        "fal-ai/lyria3",
+        "fal-ai/lyria3/pro",
+        "fal-ai/minimax/video-01",
+        "fal-ai/minimax/video-01-director",
+        "fal-ai/minimax/video-01-live",
+        "fal-ai/musetalk",
+        "fal-ai/nano-banana",
+        "fal-ai/nano-banana-pro",
+        "fal-ai/object-removal",
+        "fal-ai/pika/v2.2",
+        "fal-ai/pixverse/sound-effects",
+        "fal-ai/pixverse/swap",
+        "fal-ai/recraft/v4.1/pro/text-to-image",
+        "fal-ai/recraft/v4.1/pro/text-to-vector",
+        "fal-ai/recraft/v4.1/text-to-image",
+        "fal-ai/recraft/v4.1/text-to-vector",
+        "fal-ai/recraft/v4.1/utility/pro/text-to-image",
+        "fal-ai/recraft/v4.1/utility/text-to-image",
+        "fal-ai/retoucher",
+        "fal-ai/reve",
+        "fal-ai/sync-lipsync/v2",
+        "fal-ai/sync-lipsync/v3",
+        "fal-ai/topaz/upscale/image",
+        "fal-ai/topaz/upscale/video",
+        "fal-ai/veo3.1",
+        "fal-ai/veo3.1/fast",
+        "fal-ai/wan",
+        "fal-ai/wan-pro",
+        "fal-ai/wan/v2.2-5b",
+        "ideogram/v4",
+        "ideogram/v4/image-to-image",
+        "ideogram/v4/image-to-image/lora",
+        "ideogram/v4/lora",
+        "ideogram/v4/tiling",
+        "ideogram/v4/tiling/lora",
+        "krea/v2/large/text-to-image",
+        "krea/v2/medium/text-to-image",
+        "krea/v2/medium/turbo/text-to-image",
+        "openai/gpt-image-2",
+        "openai/gpt-image-2/edit",
+        "veed/lipsync"
+      ]
+    },
+    {
+      "service": "stabilityai",
+      "before": 6,
+      "after": 3,
+      "removed": [
+        "sd3-large",
+        "sd3-large-turbo",
+        "sd3-medium"
+      ],
+      "retained": [
+        "sd-core",
+        "sd-ultra",
+        "stable-diffusion-xl-1024-v1-0"
+      ]
+    },
+    {
+      "service": "clipdrop",
+      "before": 1,
+      "after": 1,
+      "removed": [],
+      "retained": [
+        "clipdrop"
+      ]
+    },
+    {
+      "service": "luma",
+      "before": 4,
+      "after": 2,
+      "removed": [
+        "luma/ray-2",
+        "luma/ray-flash-2"
+      ],
+      "retained": [
+        "luma/photon-1",
+        "luma/photon-flash-1"
+      ]
+    },
+    {
+      "service": "17ae7813-2f5d-4b51-95cb-5ad7930ac6f6",
+      "before": 19,
+      "after": 19,
+      "removed": [],
+      "retained": [
+        "openrouter/cohere/rerank-4-fast",
+        "openrouter/cohere/rerank-4-pro",
+        "openrouter/cohere/rerank-v3.5",
+        "openrouter/deepseek/deepseek-v4-pro",
+        "openrouter/fusion:general-budget",
+        "openrouter/fusion:general-high",
+        "openrouter/google/gemini-3.1-flash-lite",
+        "openrouter/openai/gpt-chat-latest",
+        "openrouter/perplexity/sonar",
+        "openrouter/perplexity/sonar-deep-research",
+        "openrouter/perplexity/sonar-pro-search",
+        "openrouter/~anthropic/claude-haiku-latest",
+        "openrouter/~anthropic/claude-opus-latest",
+        "openrouter/~anthropic/claude-sonnet-latest",
+        "openrouter/~google/gemini-flash-latest",
+        "openrouter/~google/gemini-pro-latest",
+        "openrouter/~moonshotai/kimi-latest",
+        "openrouter/~openai/gpt-latest",
+        "openrouter/~openai/gpt-mini-latest"
+      ]
+    },
+    {
+      "service": "capabilities",
+      "before": 3,
+      "after": 3,
+      "removed": [],
+      "retained": [
+        "searchapi",
+        "serper",
+        "web_research"
+      ]
+    }
+  ],
+  "fal_audio_metadata": [
+    {
+      "endpoint": "cassetteai/music-generator",
+      "status": "active"
+    },
+    {
+      "endpoint": "fal-ai/elevenlabs/music",
+      "status": "active"
+    },
+    {
+      "endpoint": "fal-ai/lyria2",
+      "status": "active"
+    },
+    {
+      "endpoint": "fal-ai/lyria3",
+      "status": "active"
+    },
+    {
+      "endpoint": "fal-ai/lyria3/pro",
+      "status": "active"
+    },
+    {
+      "endpoint": "cassetteai/sound-effects-generator",
+      "status": "active"
+    },
+    {
+      "endpoint": "fal-ai/elevenlabs/sound-effects/v2",
+      "status": "active"
+    }
+  ]
+}

@@ -34,7 +34,7 @@ class VisualStudioTemplateResource implements JsonSerializable
             'object' => 'visual_studio_template',
             'id' => $project->getId(),
             'title' => $project->getTitle(),
-            'description' => (string) ($metadata['template_description'] ?? 'Canva sauvegardé'),
+            'description' => (string) ($metadata['template_description'] ?? __('Saved canvas')),
             'category' => (string) ($metadata['template_category'] ?? 'custom'),
             'tags' => is_array($metadata['template_tags'] ?? null) ? array_values($metadata['template_tags']) : [],
             'nodes' => $nodes,
@@ -58,13 +58,13 @@ class VisualStudioTemplateResource implements JsonSerializable
     {
         $first = trim($user->getFirstName()->value);
         $last = trim($user->getLastName()->value);
-        $name = trim($first . ' ' . $last) ?: (string) $user->getEmail();
+        $name = trim($first . ' ' . $last) ?: 'User';
 
         return [
             'id' => (string) $user->getId(),
             'name' => $name,
             'avatar' => 'https://www.gravatar.com/avatar/'
-                . md5($user->getEmail()->value) . '?d=blank',
+                . md5((string) $user->getId()) . '?d=blank',
         ];
     }
 }

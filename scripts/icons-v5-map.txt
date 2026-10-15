@@ -1,0 +1,26 @@
+# Retour au vocabulaire d'icônes de la version 5 (décision d'Yves, 2026-09-18) :
+# statuts, alertes et cases à cocher en CARRÉS ARRONDIS, menu « … » VERTICAL.
+# C'est l'inverse des sections 1 et 2 de l'ancienne carte « ChatGPT » (icons-chatgpt-map.txt, supprimée).
+# Format : <nom Avatawork>  <nom V5>
+# Appliquer avec : php scripts/align-icons-v5.php [--dry-run]
+#
+# Les métaphores et dédoublonnages de cette ancienne carte (sections 3 et 4)
+# restent en place : ce sont des choix d'intention, pas de forme.
+
+alert-circle-filled          alert-square-rounded-filled
+alert-circle                 alert-square-rounded
+info-circle-filled           info-square-rounded-filled
+info-circle                  info-square-rounded
+help-circle-filled           help-square-rounded-filled
+help-circle                  help-square-rounded
+circle-check-filled          square-rounded-check-filled
+circle-plus-filled           square-rounded-plus-filled
+circle-plus                  square-rounded-plus
+circle-x-filled              square-rounded-x-filled
+circle-arrow-left-filled     square-rounded-arrow-left-filled
+circle-arrow-right-filled    square-rounded-arrow-right-filled
+dots                         dots-vertical
+# La case vide `circle` ne devient `square-rounded` que lorsqu'elle forme une case
+# à cocher avec `circle-check-filled` à côté : un bouton radio reste un cercle,
+# comme dans la version 5 (circle + circle-dot-filled).
+circle                       square-rounded

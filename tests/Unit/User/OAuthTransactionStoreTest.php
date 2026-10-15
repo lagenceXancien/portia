@@ -10,6 +10,13 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use User\Infrastructure\SSO\Exceptions\InvalidOAuthTransactionException;
 use User\Infrastructure\SSO\OAuthTransactionStore;
+use Microsoft\Domain\ValueObjects\MicrosoftTenantId;
+use Shared\Domain\ValueObjects\Id;
+use User\Infrastructure\SSO\OAuthTransaction;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Email;
+use User\Domain\ValueObjects\FirstName;
+use User\Domain\ValueObjects\LastName;
 
 final class OAuthTransactionStoreTest extends TestCase
 {
@@ -26,8 +33,10 @@ CREATE TABLE oauth_transaction (
     code_verifier VARCHAR(128) NOT NULL,
     nonce VARCHAR(128) DEFAULT NULL,
     browser_binding_hash VARCHAR(64) NOT NULL,
-    intent VARCHAR(8) NOT NULL,
+    intent VARCHAR(32) NOT NULL,
     link_user_id BLOB DEFAULT NULL,
+    expected_workspace_id BLOB DEFAULT NULL,
+    expected_tenant_id VARCHAR(36) DEFAULT NULL,
     created_at DATETIME NOT NULL,
     expires_at DATETIME NOT NULL
 )
@@ -115,6 +124,53 @@ SQL);
                 'SELECT COUNT(*) FROM oauth_transaction'
             ));
         }
+    }
+
+    public function testWorkspaceAndTenantBindingsSurviveOneTimeConsumption(): void
+    {
+        $workspaceId = new Id();
+        $operator = new UserEntity(new Email('operator@example.test'), new FirstName('Test'), new LastName('Operator'));
+        $tenantId = new MicrosoftTenantId('11111111-1111-4111-8111-111111111111');
+        $started = $this->store->beginWorkspaceScoped(
+            'microsoft',
+            $workspaceId,
+            $tenantId,
+            OAuthTransaction::INTENT_ENTERPRISE_ONBOARDING,
+            $operator,
+        );
+
+        $consumed = $this->store->consume(
+            $started->state,
+            'microsoft',
+            $started->browserBinding,
+        );
+
+        self::assertSame(OAuthTransaction::INTENT_ENTERPRISE_ONBOARDING, $consumed->intent);
+        self::assertTrue($operator->getId()->equals($consumed->linkUserId));
+        self::assertInstanceOf(Id::class, $consumed->expectedWorkspaceId);
+        self::assertInstanceOf(MicrosoftTenantId::class, $consumed->expectedTenantId);
+        self::assertTrue($workspaceId->equals($consumed->expectedWorkspaceId));
+        self::assertTrue($tenantId->equals($consumed->expectedTenantId));
+        $this->expectException(InvalidOAuthTransactionException::class);
+        $this->store->consume($started->state, 'microsoft', $started->browserBinding);
+    }
+
+    public function testWorkspaceMicrosoftSetupBindsOwnerAndDiscoversTenantOnlyFromSignedCallback(): void
+    {
+        $owner = new UserEntity(
+            new Email('owner@example.test'),
+            new FirstName('Owner'),
+            new LastName('Test'),
+        );
+        $workspaceId = new Id();
+        $started = $this->store->beginWorkspaceMicrosoftSetup('microsoft', $workspaceId, $owner);
+        $consumed = $this->store->consume($started->state, 'microsoft', $started->browserBinding);
+
+        self::assertSame(OAuthTransaction::INTENT_WORKSPACE_MICROSOFT_SETUP, $consumed->intent);
+        self::assertTrue($workspaceId->equals($consumed->expectedWorkspaceId));
+        self::assertTrue($owner->getId()->equals($consumed->linkUserId));
+        self::assertNull($consumed->expectedTenantId);
+        self::assertNotNull($consumed->nonce);
     }
 
     private function base64Url(string $value): string

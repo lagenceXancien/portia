@@ -38,7 +38,7 @@ final class UpdateLearningActivityRequestHandlerTest extends TestCase
 
         self::assertSame('learning_activity', $json['object']);
         self::assertArrayNotHasKey('status', $json);
-        self::assertSame('Cas pratique', $json['label']);
+        self::assertSame('Case study', $json['label']);
         self::assertSame(LearningActivityStatus::ARCHIVED, $activity->getStatus());
     }
 

@@ -18,6 +18,7 @@ use Presentation\Resources\Api\AssistantResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
+use Presentation\Validation\ValidatesUuidInput;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -29,14 +30,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 use Assistant\Domain\ValueObjects\SortParameter;
 use Shared\Domain\ValueObjects\MaxResults;
 use Shared\Domain\ValueObjects\SortDirection;
-use Ramsey\Uuid\Uuid;
 
 #[Route(path: '/', method: RequestMethod::GET)]
 class ListAssistantsRequestHandler extends AssistantApi implements
     RequestHandlerInterface
 {
+    use ValidatesUuidInput;
+
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
     ) {
     }
 
@@ -192,6 +194,14 @@ class ListAssistantsRequestHandler extends AssistantApi implements
         ListAssistantsCommand $cmd,
         object $params
     ): void {
+        if (property_exists($params, 'category') && $params->category) {
+            if (!$this->isValidUuidInput($params->category)) {
+                throw new ValidationException('Invalid category', 'category');
+            }
+
+            $cmd->setCategory($params->category);
+        }
+
         if (property_exists($params, 'sort') && $params->sort) {
             if (!is_string($params->sort)) {
                 throw new ValidationException('Invalid sort', 'sort');
@@ -226,7 +236,7 @@ class ListAssistantsRequestHandler extends AssistantApi implements
 
         $cursor = $startingAfter ?: $endingBefore;
         if ($cursor) {
-            if (!is_string($cursor) || !Uuid::isValid($cursor)) {
+            if (!$this->isValidUuidInput($cursor)) {
                 throw new ValidationException('Invalid cursor', $startingAfter
                     ? 'starting_after' : 'ending_before');
             }

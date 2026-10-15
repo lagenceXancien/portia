@@ -32,9 +32,14 @@ interface WorkFolderLinkRepositoryInterface extends RepositoryInterface
 
     public function filterByTask(WorkFolderTaskEntity $task): static;
 
+    /** @param list<WorkFolderTaskEntity> $tasks */
+    public function filterByTasks(array $tasks): static;
+
     public function filterByType(WorkFolderLinkType $type): static;
 
     public function filterByResource(WorkFolderLinkType $type, Id $resourceId): static;
+
+    public function withOverviewRelations(): static;
 
     /**
      * @return Iterator<WorkFolderLinkEntity>

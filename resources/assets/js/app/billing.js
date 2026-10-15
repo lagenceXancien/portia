@@ -5,6 +5,8 @@ import api from './api';
 import { getPlanList } from './helpers';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 function createPackList() {
     return {
         state: 'initial',
@@ -88,7 +90,7 @@ export function billingView() {
         cancelSubscription() {
             api.delete(`/billing/subscription`)
                 .then(() => {
-                    toast.success('Subscription cancelled!');
+                    toast.success(__('Subscription cancelled!'));
 
                     window.modal.close();
 

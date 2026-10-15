@@ -53,7 +53,7 @@ class DeleteWorkspaceRequestHandler extends WorkspaceApi implements
 
         try {
             $workspaceId = (string) $request->getAttribute('id');
-            $this->audit?->record(
+            $this->audit?->recordBestEffort(
                 'workspace.delete',
                 'requested',
                 'user',

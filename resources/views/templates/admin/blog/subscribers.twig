@@ -1,0 +1,118 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/blog' %}
+{% block title __('Blog subscribers') %}
+
+{% set notice_messages = {
+  'status-updated': __('Subscriber status updated.'),
+  'missing-consent': __('First confirm that you have consent from the imported contacts.'),
+  'empty-import': __('No usable email address was found in the import.')
+} %}
+
+{% block template %}
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h1>{{ __('Subscribers') }}</h1>
+      <p class="mt-2 text-content-dimmed">
+        {{ __('Manage your mailing list, CSV imports and subscription statuses.') }}
+      </p>
+    </div>
+
+    <a href="/admin/blog/subscribers/export" class="button button-outline">{{ __('Export as CSV') }}</a>
+  </div>
+
+  {% if notice and notice starts with 'imported-' %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ __(':count subscribers imported.')|replace({':count': notice|split('-')|last}) }}
+    </div>
+  {% elseif notice and notice_messages[notice] is defined %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ notice_messages[notice] }}
+    </div>
+  {% endif %}
+
+  <form method="get" action="/admin/blog/subscribers" class="box grid gap-4 md:grid-cols-4">
+    <div class="md:col-span-3">
+      <label for="q">{{ __('Search subscribers') }}</label>
+      <input id="q" type="text" name="q" value="{{ filters.q }}" class="input mt-2" placeholder="{{ __('Search by email') }}">
+    </div>
+
+    <div>
+      <label for="status">{{ __('Status') }}</label>
+      <select id="status" name="status" class="input mt-2">
+        <option value="">{{ __('All') }}</option>
+        <option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>{{ __('Pending') }}</option>
+        <option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>{{ __('Active') }}</option>
+        <option value="unsubscribed" {{ filters.status == 'unsubscribed' ? 'selected' : '' }}>{{ __('Unsubscribed') }}</option>
+        <option value="bounced" {{ filters.status == 'bounced' ? 'selected' : '' }}>{{ __('Bounced') }}</option>
+        <option value="suppressed" {{ filters.status == 'suppressed' ? 'selected' : '' }}>{{ __('Suppressed') }}</option>
+      </select>
+    </div>
+
+    <div class="md:col-span-4 flex justify-end gap-3">
+      <a href="/admin/blog/subscribers" class="button button-outline">{{ __('Reset') }}</a>
+      <button class="button button-accent" type="submit">{{ __('Filter') }}</button>
+    </div>
+  </form>
+
+  <form method="post" action="/admin/blog/subscribers/import" enctype="multipart/form-data" class="box grid gap-4">
+    <h2>{{ __('Import subscribers') }}</h2>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <div>
+        <label for="csv_file">{{ __('CSV file') }}</label>
+        <input id="csv_file" type="file" name="csv_file" class="input mt-2" accept=".csv,text/csv">
+      </div>
+
+      <div>
+        <label for="csv_content">{{ __('Or paste a list of emails') }}</label>
+        <textarea id="csv_content" name="csv_content" class="input mt-2 min-h-32" placeholder="email@example.com"></textarea>
+      </div>
+    </div>
+
+    <label class="flex items-start gap-3">
+      <input type="checkbox" name="consent_confirmed" value="1" class="mt-1">
+      <span class="text-sm text-content-dimmed">
+        {{ __('I confirm these contacts have consented to receive emails from Avatawork.') }}
+      </span>
+    </label>
+
+    <div class="flex justify-end">
+      <button type="submit" class="button button-accent">{{ __('Import') }}</button>
+    </div>
+  </form>
+
+  <div class="flex flex-col gap-3">
+    {% for subscriber in subscribers %}
+      <article class="box flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div class="font-medium">{{ subscriber.email }}</div>
+          <div class="mt-1 text-sm text-content-dimmed">
+            {{ subscriber.status.value }} • {{ subscriber.source ?: __('manual') }}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="active">
+            <button type="submit" class="button button-outline button-sm">{{ __('Activate') }}</button>
+          </form>
+
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="unsubscribed">
+            <button type="submit" class="button button-outline button-sm">{{ __('Unsubscribe') }}</button>
+          </form>
+
+          <form method="post" action="/admin/blog/subscribers/{{ subscriber.id }}/status">
+            <input type="hidden" name="status" value="suppressed">
+            <button type="submit" class="button button-outline button-sm">{{ __('Suppress') }}</button>
+          </form>
+        </div>
+      </article>
+    {% else %}
+      <div class="box text-content-dimmed">{{ __('No subscribers found.') }}</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

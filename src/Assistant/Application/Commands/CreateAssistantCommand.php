@@ -13,6 +13,7 @@ use Assistant\Domain\ValueObjects\Description;
 use Assistant\Domain\ValueObjects\Expertise;
 use Assistant\Domain\ValueObjects\Name;
 use Assistant\Domain\ValueObjects\Status;
+use Category\Domain\Entities\CategoryEntity;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Attributes\Handler;
 use User\Domain\Entities\UserEntity;
@@ -22,13 +23,14 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class CreateAssistantCommand
 {
     public Name $name;
-    public Visibility $visibility = Visibility::PUBLIC;
+    public Visibility $visibility = Visibility::PRIVATE;
     public ?Expertise $expertise = null;
     public ?Description $description = null;
     public ?Instructions $instructions = null;
     public ?AvatarUrl $avatar = null;
     public ?Status $status = null;
     public ?Model $model = null;
+    public null|Id|CategoryEntity $category = null;
 
     public null|Id|WorkspaceEntity $workspace = null;
     public null|Id|UserEntity $user = null;
@@ -79,4 +81,10 @@ class CreateAssistantCommand
             ? $visibility : Visibility::from($visibility);
     }
 
+    public function setCategory(null|string|Id|CategoryEntity $category): void
+    {
+        $this->category = is_string($category)
+            ? new Id($category)
+            : $category;
+    }
 }

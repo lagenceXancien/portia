@@ -4,28 +4,19 @@ declare(strict_types=1);
 
 namespace Ai\Application\CommandHandlers;
 
+use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateTranscriptionCommand;
+use Ai\Application\Services\AudioTranscriptionService;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
-use Ai\Domain\Title\TitleServiceInterface;
-use Ai\Domain\Transcription\TranscriptionServiceInterface;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\Services\CreditReservationService;
 use Billing\Domain\ValueObjects\CreditCount;
-use File\Domain\Entities\FileEntity;
-use File\Domain\ValueObjects\ObjectKey;
-use File\Domain\ValueObjects\Size;
-use File\Domain\ValueObjects\Storage;
-use File\Domain\ValueObjects\Url;
-use Psr\Http\Message\StreamFactoryInterface;
-use Shared\Infrastructure\FileSystem\CdnInterface;
-use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
-use Shared\Infrastructure\Uploads\UploadKind;
-use Shared\Infrastructure\Uploads\UploadPolicy;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ramsey\Uuid\Uuid;
 use Throwable;
@@ -37,17 +28,17 @@ use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 class GenerateTranscriptionCommandHandler
 {
     public function __construct(
+        private Titler $titler,
         private AiServiceFactoryInterface $factory,
         private WorkspaceRepositoryInterface $wsRepo,
         private UserRepositoryInterface $userRepo,
         private LibraryItemRepositoryInterface $repo,
-        private CdnInterface $cdn,
-        private StreamFactoryInterface $streamFactory,
         private BillingService $billing,
-        private ?PrivateStorageInterface $privateStorage = null,
-        private ?UploadPolicy $uploadPolicy = null,
+        private AudioTranscriptionService $audio,
         private ?CreditReservationService $reservations = null,
         private ?CostCalculator $costCalculator = null,
+        private ?\Ai\Application\Services\ModelGate $models = null,
+        private PrivateModeContext $privateMode = new PrivateModeContext(),
     ) {
     }
 
@@ -62,117 +53,62 @@ class GenerateTranscriptionCommandHandler
             : $this->userRepo->ofId($cmd->user);
 
         $this->billing->assertCanConsume($ws, $cmd->model);
+        $this->models?->assertUsable($cmd->model);
 
-        $upload = $this->uploadPolicy?->validate($cmd->file, UploadKind::AUDIO);
-        if ($upload !== null) {
-            $ext = $upload->extension;
-            $contents = $upload->contents;
-            $size = $upload->size;
-        } else {
-            $ext = strtolower(pathinfo((string) $cmd->file->getClientFilename(), PATHINFO_EXTENSION));
-            $stream = $cmd->file->getStream();
-            $stream->rewind();
-            $contents = $stream->getContents();
-            $size = $cmd->file->getSize();
-        }
-
-        $private = $this->privateStorage !== null;
-        $name = $private
-            ? 'transcriptions/' . Uuid::uuid4()->toString() . '.' . $ext
-            : $this->cdn->generatePath($ext, $ws, $user);
-        ($private ? $this->privateStorage : $this->cdn)->write($name, $contents);
-
+        // Ranger l'audio, le transcrire et le facturer vit dans un seul
+        // service, partagé avec la dictée du chat et du mode agent. Ce qui
+        // suit — le titre, l'entité de transcription — appartient à cette
+        // application, et à elle seule.
         $correlation = Uuid::uuid7()->toString();
-        $transcriptionReservation = null;
+        $audio = $this->audio->transcribe(
+            $cmd->file,
+            $ws,
+            $cmd->model,
+            'transcription',
+            'transcriptions',
+            $correlation,
+            $user,
+            $cmd->params,
+            meeting: true,
+        );
+
         $titleReservation = null;
-
         try {
-            $transcriptionReservation = $this->reserve(
-                $ws,
-                $cmd->model,
-                'transcription',
-                $correlation
-            );
-            $service = $this->factory->create(
-                TranscriptionServiceInterface::class,
-                $cmd->model
-            );
-
-            $resp = $service->generateTranscription(
-                $cmd->model,
-                $this->streamFactory->createStream($contents),
-                array_merge(
-                    $cmd->params,
-                    [
-                        'filename' => $upload?->filename
-                            ?? (string) $cmd->file->getClientFilename(),
-                        'mime_type' => $upload
-                            ? $this->providerAudioMimeType(
-                                $upload->extension,
-                                $upload->mimeType,
-                            )
-                            : (string) $cmd->file->getClientMediaType(),
-                    ]
-                )
-            );
-
-            $this->settle($transcriptionReservation, $ws, $resp->cost, $cmd->model);
-
-            $titleModel = $ws->getSubscription()
-                ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                : new Model('gpt-3.5-turbo');
+            $titleModel = $this->titler->getModel();
             $titleReservation = $this->reserve($ws, $titleModel, 'title', $correlation);
-            $service = $this->factory->create(
-                TitleServiceInterface::class,
-                $titleModel
-            );
-
-            $content = new Content($resp->transcription->text);
-            $titleResp = $service->generateTitle(
-                $content,
-                $titleModel
+            $titleResp = $this->titler->generate(
+                new Content($audio->transcription->text),
+                $user->getLanguage()
             );
             $this->settle($titleReservation, $ws, $titleResp->cost, $titleModel);
-
-            $file = new FileEntity(
-                new Storage($private
-                    ? PrivateStorageInterface::LOOKUP_KEY
-                    : $this->cdn->getAdapterLookupKey()),
-                new ObjectKey($name),
-                $private ? new Url() : new Url($this->cdn->getUrl($name)),
-                new Size($size)
-            );
-
-        /** @var CreditCount */
-            $cost = $resp->cost;
-            $cost = new CreditCount(
-                (float) $cost->value + (float) $titleResp->cost->value
-            );
 
             $entity = new TranscriptionEntity(
                 $ws,
                 $user,
-                $file,
+                $audio->file,
                 $titleResp->title,
-                $resp->transcription,
+                $audio->transcription,
                 $cmd->model,
                 RequestParams::fromArray($cmd->params),
-                $cost
+                new CreditCount(
+                    (float) $audio->cost->value + (float) $titleResp->cost->value
+                )
             );
 
+            $this->privateMode->apply($entity);
             $this->repo->add($entity);
             if ($this->reservations === null) {
-                $this->billing->consume($ws, $resp->cost, $cmd->model);
+                $this->billing->consume($ws, $audio->cost, $cmd->model);
                 $this->billing->consume($ws, $titleResp->cost, $titleModel);
             }
 
             return $entity;
         } catch (Throwable $th) {
-            $this->reservations?->release($transcriptionReservation, $ws);
+            // La transcription est passée, pas la suite : l'audio rangé pour
+            // elle n'a plus de raison d'exister.
             $this->reservations?->release($titleReservation, $ws);
-            if (($private ? $this->privateStorage : $this->cdn)->fileExists($name)) {
-                ($private ? $this->privateStorage : $this->cdn)->delete($name);
-            }
+            $audio->discard();
+
             throw $th;
         }
     }
@@ -203,18 +139,5 @@ class GenerateTranscriptionCommandHandler
         Model $model,
     ): void {
         $this->reservations?->settle($reservation, $workspace, $cost, $model);
-    }
-
-    private function providerAudioMimeType(
-        string $extension,
-        string $detectedMimeType,
-    ): string {
-        return match ($extension) {
-            'webm' => 'audio/webm',
-            'm4a' => 'audio/mp4',
-            'mp3', 'mpeg', 'mpga' => 'audio/mpeg',
-            'flac' => 'audio/flac',
-            default => $detectedMimeType,
-        };
     }
 }

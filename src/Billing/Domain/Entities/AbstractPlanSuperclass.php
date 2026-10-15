@@ -59,8 +59,18 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'updated_at', nullable: true)]
     protected ?DateTimeInterface $updatedAt = null;
 
+    /** @var array<string,mixed>|null */
     #[ORM\Column(type: Types::JSON, name: "config", nullable: true)]
-    protected null|array|PlanConfig $config = null;
+    protected ?array $config = null;
+
+    /**
+     * Deliberately not mapped.
+     *
+     * Caching the value object in the mapped field made a plain read look like a
+     * write to Doctrine, so every authenticated request flushed the plan and its
+     * PreUpdate hook restamped `updated_at` — leaving that column meaningless.
+     */
+    protected ?PlanConfig $configCache = null;
 
     public function getId(): Id
     {
@@ -119,11 +129,7 @@ abstract class AbstractPlanSuperclass
 
     public function getConfig(): PlanConfig
     {
-        if (!$this->config instanceof PlanConfig) {
-            $this->config = new PlanConfig($this->config);
-        }
-
-        return $this->config;
+        return $this->configCache ??= new PlanConfig($this->config);
     }
 
     #[ORM\PreUpdate]

@@ -6,8 +6,8 @@
 	x-cloak
 	x-transition.opacity
 	@click="scrollToBottom()"
-	aria-label="{{ __('Aller en bas') }}"
-	x-tooltip.raw="{{ __('Aller en bas') }}">
+	aria-label="{{ __('Jump to bottom') }}"
+	x-tooltip.raw="{{ __('Jump to bottom') }}">
 	<template x-if="getLastMessage()?.isProcessing">
 		{% include "snippets/typing.twig" with {size: '20px'} %}
 	</template>

@@ -24,12 +24,14 @@ enum TranscriptionWorkspaceAction: string
 
     public function label(): string
     {
-        return match ($this) {
-            self::SUMMARY => 'Résumé',
-            self::ACTION_ITEMS => 'Actions à faire',
-            self::MEETING_NOTES => 'Compte rendu',
-            self::FOLLOW_UP_EMAIL => 'Email de suivi',
+        $label = match ($this) {
+            self::SUMMARY => 'Summary',
+            self::ACTION_ITEMS => 'Action items',
+            self::MEETING_NOTES => 'Meeting notes',
+            self::FOLLOW_UP_EMAIL => 'Follow-up email',
         };
+
+        return function_exists('__') ? __($label) : $label;
     }
 
     public function promptTask(): string
@@ -66,9 +68,15 @@ enum TranscriptionWorkspaceAction: string
                 '# Compte rendu',
                 '## Contexte',
                 '## Discussion',
+                '## Participants',
                 '## Décisions',
                 '## Actions à faire',
                 '## Questions',
+                // 28/09 (t05) : responsables et échéances, comme la liste d'actions ; les voix sont séparées.
+                'Sous « Participants », liste les intervenants (Intervenant A, B…) et leur rôle quand la transcription le dit. '
+                    . 'Donne le nom d’un intervenant seulement s’il est prononcé dans la transcription ; sinon garde « Intervenant A ».',
+                'Sous « Actions à faire », un tableau Markdown : | Action | Responsable | Échéance | Moment |. '
+                    . 'Le responsable est l’intervenant qui s’engage ; « Non précisé » quand le responsable ou l’échéance manque.',
                 'Utilise les timestamps pour les décisions, les actions et les affirmations importantes quand c’est utile.',
             ]),
 

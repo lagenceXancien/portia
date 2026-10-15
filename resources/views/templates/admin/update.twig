@@ -91,9 +91,7 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 
-				<button class="flex items-center justify-center w-8 h-8 border border-transparent rounded-full bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div>

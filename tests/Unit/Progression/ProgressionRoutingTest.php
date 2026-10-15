@@ -13,6 +13,7 @@ use Presentation\RequestHandlers\Api\Progression\ProgressionLegacyEndpointReques
 use Presentation\RequestHandlers\App\Account\AccountView;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
+use Shared\Infrastructure\I18n\LocaleSettings;
 
 final class ProgressionRoutingTest extends TestCase
 {
@@ -45,11 +46,12 @@ final class ProgressionRoutingTest extends TestCase
 
     public function testLegacyProgressionAccountViewRedirectsToCoach(): void
     {
-        $response = (new AccountView())->handle(
+        $response = (new AccountView($this->createMock(LocaleSettings::class)))->handle(
             $this->request('/app/account/progression')->withAttribute('name', 'progression')
         );
 
-        self::assertSame(302, $response->getStatusCode());
+        // Portia 5 moved the account pages and redirects every legacy URL permanently.
+        self::assertSame(301, $response->getStatusCode());
         self::assertSame('/app/coach', $response->getHeaderLine('Location'));
     }
 

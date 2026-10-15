@@ -40,7 +40,10 @@ class LocalCdnAdapter extends LocalFileSystemAdapter implements
             ),
             linkHandling: FlysystemLocalAdapter::SKIP_LINKS,
         );
-        $this->base = ($isSecure ? 'https://' : 'http://') . trim($domain, '/');
+        $domain = trim($domain, "/ \t\n\r\0\x0B");
+        $this->base = $domain === ''
+            ? ''
+            : ($isSecure ? 'https://' : 'http://') . $domain;
     }
 
     #[Override]
@@ -59,10 +62,6 @@ class LocalCdnAdapter extends LocalFileSystemAdapter implements
     #[Override]
     public function getUrl(string $path): string
     {
-        if (is_null($this->base)) {
-            return '';
-        }
-
         return $this->base
             . '/uploads/'
             . preg_replace('/(\/+)/', '/', trim($path, '/'));

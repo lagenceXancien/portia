@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\WorkFolders\Links;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderLinkResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
@@ -32,17 +33,17 @@ class ListWorkFolderLinksRequestHandler extends WorkFolderLinksApi implements Re
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_READ);
-        $params = (object) $request->getQueryParams();
-        $links = $this->links->filterByFolder($folder)->filterFolderLevel();
+        $pagination = CollectionCursorPagination::fromParams($request->getQueryParams());
+        $links = $this->links
+            ->filterByFolder($folder)
+            ->filterFolderLevel()
+            ->setMaxResults(new MaxResults($pagination->fetchLimit()));
+        $page = $pagination->page($links->recentFirst());
 
-        if (property_exists($params, 'limit')) {
-            $links = $links->setMaxResults(new MaxResults(max(1, (int) $params->limit)));
-        }
-
-        $res = new ListResource();
+        $res = new ListResource(meta: $page['meta']);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        foreach ($links->recentFirst() as $link) {
+        foreach ($page['items'] as $link) {
             $res->pushData(new WorkFolderLinkResource(
                 $link,
                 $this->resolver->resolve($link, $user)

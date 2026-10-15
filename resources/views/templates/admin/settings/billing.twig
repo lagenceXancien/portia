@@ -65,7 +65,7 @@
 									{{ __('Enabled') }}
 								</span>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							</label>
 						</div>
@@ -254,7 +254,7 @@
 										{{ __('Enabled') }}
 									</span>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
 							</div>
 
@@ -286,13 +286,39 @@
 										{{ p__('input-value', 'Enabled') }}
 									</span>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
 							</div>
 
 							<ul class="info mt-2">
 								<li>
 									{{ p__('label', "Controls whether workspaces are charged for automatic title generation. When enabled, title generation incurs a cost. When disabled, it's provided free of charge.") }}
+								</li>
+							</ul>
+						</div>
+
+						<div class="box">
+							<div class="flex gap-2 items-center p-3 rounded-lg bg-intermediate">
+								{{ p__('label', 'Charge for prompt enhancement') }}
+
+								<label class="inline-flex gap-2 items-center ms-auto cursor-pointer">
+									<input type="checkbox" name="billing[charge_for_prompt_composer]" class="hidden peer" {{ option.billing.charge_for_prompt_composer|default(true) ? 'checked' : '' }}>
+
+									<span class="text-content-dimmed peer-checked:hidden">
+										{{ p__('input-value', 'Disabled') }}
+									</span>
+
+									<span class="hidden text-success peer-checked:inline">
+										{{ p__('input-value', 'Enabled') }}
+									</span>
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</label>
+							</div>
+
+							<ul class="info mt-2">
+								<li>
+									{{ p__('label', "Controls whether workspaces are charged for enhancing a prompt, and for the composer's Surprise me. When enabled, each one incurs a cost. When disabled, they're provided free of charge.") }}
 								</li>
 							</ul>
 						</div>
@@ -312,7 +338,7 @@
 										{{ p__('input-value', 'Enabled') }}
 									</span>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
 							</div>
 
@@ -338,7 +364,7 @@
 										{{ p__('input-value', 'Enabled') }}
 									</span>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
 							</div>
 
@@ -379,7 +405,7 @@
 							<label class="inline-flex gap-2 items-center mt-3 cursor-pointer">
 								<input type="checkbox" name="billing[trial_without_payment]" class="hidden peer" value="1" {{ option.billing.trial_without_payment is defined and option.billing.trial_without_payment ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:text-success">
 									{{ p__('label', 'Trial without payment')}}
@@ -554,7 +580,7 @@
 									{{ __('Enabled') }}
 								</span>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							</label>
 						</div>

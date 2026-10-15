@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Application;
+
+use AgentWork\Infrastructure\Persistence\MissionStore;
+use Presentation\Security\CanonicalPublicUrl;
+use Shared\Infrastructure\Email\EmailService;
+use Shared\Infrastructure\I18n\LocaleTranslator;
+
+/**
+ * Une routine qui s'arrête le dit. Sans cela, elle passait « À vérifier » sur
+ * une page que personne n'ouvre, et le travail cessait sans bruit (audit du 23/09).
+ */
+final class RoutineAlerts
+{
+    /** Reasons that skip one run without stopping the routine. */
+    private const SKIPS = ['routine_daily_limit', 'connector_missing'];
+
+    public function __construct(private MissionStore $store, private MissionAccess $access, private EmailService $email, private CanonicalPublicUrl $urls, private LocaleTranslator $locales, private ?\Shared\Infrastructure\Notifications\Notifications $notifications = null) {}
+
+    /** La fin d'une exécution : son résumé d'une ligne, et sa conversation. */
+    public function finished(array $trigger, array $mission, string $outcome, string $summary): void
+    {
+        try {
+            [, $user] = $this->access->identities($trigger);
+            $conversation = $mission['payload']['conversation_id'] ?? null;
+            $locale = $user->getLanguage()->value;
+            // Écrit dans la langue du destinataire, pas dans celle du worker.
+            [$name, $outcomeText, $summary] = $this->locales->within($locale, function () use ($trigger, $outcome, $summary): array {
+                $outcomes = [
+                    'delivered' => __('delivered'), 'answered' => __('finished, no file'), 'budget' => __('stopped at its budget'),
+                    'failed' => __('failed'), 'cancelled' => __('stopped'),
+                    'not_done' => __('finished without being able to do the work'), 'delivered_budget' => __('delivered, then stopped at its budget'),
+                ];
+                return [
+                    (string) ($trigger['payload']['label'] ?? '') ?: __('Your routine'),
+                    $outcomes[$outcome] ?? __('finished'),
+                    $summary !== '' ? $summary : (isset($outcomes[$outcome]) ? __('Run :outcome.', [':outcome' => $outcomes[$outcome]]) : __('Run finished.')),
+                ];
+            });
+            // In the bell first (e21): an e-mail that fails must not take the line with it.
+            $this->notifications?->notify(
+                (string) $user->getId(),
+                (string) $trigger['workspace_id'],
+                'routine',
+                $this->locales->within($locale, fn (): string => __('Your routine “:name”: :outcome.', [':name' => $name, ':outcome' => $outcomeText])),
+                is_string($conversation) ? '/app/chat/' . $conversation : '/app/routines',
+                $summary
+            );
+            $this->email->sendTemplate($user->requireContactEmail()->value, '@emails/routine-finished.twig', [
+                'locale' => $locale,
+                'name' => $name,
+                'summary' => $summary,
+                'outcome' => $outcomeText,
+                'run_url' => $this->urls->forPath(is_string($conversation) ? '/app/chat/' . $conversation : '/app/routines'),
+            ]);
+        } catch (\Throwable $error) {
+            error_log('routine notice: ' . $error->getMessage());
+        }
+    }
+
+    /**
+     * Une fois par routine, par raison et par jour : un arrêt n'inonde pas la boîte de réception. $episode remplace le
+     * jour quand l'arrêt dure (un connecteur débranché : un seul avis jusqu'à ce qu'il revienne) ; $detail le nomme.
+     */
+    public function stopped(array $trigger, string $reason, ?string $episode = null, string $detail = ''): void
+    {
+        try {
+            $key = 'routine-stopped:' . $trigger['id'] . ':' . $reason . ':' . ($episode ?? date('Y-m-d'));
+            if ($this->store->byKey('routine_alert', $trigger['workspace_id'], $key)) { return; }
+            $this->store->create('routine_alert', $trigger['workspace_id'], $trigger['owner_id'], $key, ['reason' => $reason], $trigger['id'], 'done');
+            [, $user] = $this->access->identities($trigger);
+            $locale = $user->getLanguage()->value;
+            [$name, $reasonText] = $this->locales->within($locale, function () use ($trigger, $reason, $detail): array {
+                $reasons = [
+                    'insufficient_credits' => __('the workspace balance no longer covers a run'),
+                    'credit_cap_exceeds_balance' => __('the workspace balance no longer covers a run'),
+                    'mandate_requires_renewal' => __('its authorization has expired'),
+                    'agent_not_available' => __('its Agent is no longer available'),
+                    'agent_republication_required' => __('its Agent must be republished by your administrator'),
+                    'model_not_in_plan' => __('its Agent’s model is no longer in your plan'),
+                    'agent_unattended_not_allowed' => __('its Agent can no longer run on its own'),
+                    'routine_daily_limit' => __('the workspace has reached the number of routine runs allowed per day; it will resume at its next scheduled time'),
+                    'connector_missing' => __(':names is disconnected; it will resume by itself once it is reconnected', [':names' => $detail]),
+                ];
+                return [(string) ($trigger['payload']['label'] ?? '') ?: __('Your routine'), $reasons[$reason] ?? __('an error interrupted it')];
+            });
+            // The day's limit and a missing connector skip a run; the routine itself goes on (r03).
+            $skipped = in_array($reason, self::SKIPS, true);
+            $this->notifications?->notify(
+                (string) $user->getId(),
+                (string) $trigger['workspace_id'],
+                'routine',
+                $this->locales->within($locale, fn (): string => $skipped
+                    ? __('Your routine “:name” skipped a run: :reason.', [':name' => $name, ':reason' => $reasonText])
+                    : __('Your routine “:name” no longer runs: :reason.', [':name' => $name, ':reason' => $reasonText])),
+                // The routine itself, to resume or fix it (r06).
+                '/app/routines?routine_id=' . rawurlencode((string) $trigger['id'])
+            );
+            $this->email->sendTemplate($user->requireContactEmail()->value, '@emails/routine-stopped.twig', [
+                'locale' => $locale,
+                'name' => $name,
+                'reason' => $reasonText,
+                'skipped' => $skipped,
+                'routines_url' => $this->urls->forPath('/app/routines?routine_id=' . rawurlencode((string) $trigger['id'])),
+            ]);
+        } catch (\Throwable $error) {
+            // Prévenir ne doit jamais empêcher les autres routines de partir.
+            error_log('routine alert: ' . $error->getMessage());
+        }
+    }
+}

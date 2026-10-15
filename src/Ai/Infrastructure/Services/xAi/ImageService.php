@@ -66,7 +66,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         }
 
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
         $endpoint = '/v1/images/generations';
@@ -122,7 +122,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         $storedParams = $params;
         unset($storedParams['images']);
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         try {
             $this->em->flush(); // Persist the credit reservation.
@@ -182,7 +182,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
                 (float) $inputCost->value + (float) $outputCost->value,
             );
         } else {
-            $cost = $this->calc->calculate(1, $model);
+            $cost = $this->calc->calculate(1, $model, params: $params);
         }
 
         $img = imagecreatefromstring($content);
@@ -221,7 +221,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         try {
             $this->cdn->write($name, $content);

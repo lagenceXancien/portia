@@ -7,6 +7,8 @@ namespace Ai\Domain\ValueObjects\Stream;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\ImageEntity;
+use Ai\Domain\Entities\SpeechEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Override;
 
@@ -39,6 +41,8 @@ final class LibraryItemPart extends AbstractStreamPart
             $item instanceof ImageEntity => 'image',
             $item instanceof VideoEntity => 'video',
             $item instanceof DocumentEntity => 'document',
+            $item instanceof SpeechEntity => 'speech',
+            $item instanceof TranscriptionEntity => 'transcription',
             default => 'library_item',
         };
     }

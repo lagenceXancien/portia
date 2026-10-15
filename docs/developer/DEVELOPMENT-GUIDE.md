@@ -92,7 +92,7 @@ Tests minimaux : base fraîche, upgrade, rollback documenté et requête avec is
 - Alpine.js : état et interactions locales.
 - module lazy/custom element : expérience riche isolée réutilisable.
 - React : surface graphique complexe déjà dans cet écosystème, notamment Visual Studio.
-- Editor.js : documents composés de blocs.
+- Tiptap : documents composés de blocs.
 
 Éviter d'introduire une seconde implémentation du même état entre Twig, Alpine et React. Définir un propriétaire et un contrat de données.
 
@@ -110,7 +110,7 @@ Un changement de bundle doit être vérifié avec HMR et avec les assets compil�
 
 ### 6.3 Éditeur et Presenter
 
-Les documents structurés utilisent Editor.js et des blocs spécialisés. Lorsqu'un type de contenu doit être réutilisé dans Presenter :
+Les documents structurés utilisent Tiptap et des blocs spécialisés. Lorsqu'un type de contenu doit être réutilisé dans Presenter :
 
 - conserver une représentation structurée, pas une capture ou une carte aplatie ;
 - rendre nativement les blocs textuels compatibles ;
@@ -198,7 +198,7 @@ composer phpmd
 composer analyse
 ```
 
-`composer analyse` agrège PHPStan, PHPCS, PHMD et PHPUnit. PHPStan est au niveau 5 avec certaines exclusions historiques, notamment une partie de Presentation. Une exclusion n'autorise pas à augmenter la dette.
+`composer analyse` agrège PHPStan, PHPCS, PHMD et PHPUnit. PHPStan est au niveau 5 ; `src/Presentation` en est exclu entièrement (exclusion historique). Une exclusion n'autorise pas à augmenter la dette.
 
 Vérifications ciblées :
 
@@ -206,15 +206,6 @@ Vérifications ciblées :
 composer qa:uploads
 composer qa:sqlite
 ```
-
-Tests d'intégration sur MySQL (base vide et migrée, variables `DB_*` renseignées) :
-
-```bash
-php bin/console migrations:migrate --no-interaction
-php vendor/bin/phpunit --configuration phpunit.mysql.xml
-```
-
-Ces tests ne font pas partie de `composer unit-test`. La CI les exécute dans le job `mysql-integration`, sur la même image MySQL que la production. Voir [docs/infrastructure/DATABASE.md](../infrastructure/DATABASE.md).
 
 ### JavaScript
 

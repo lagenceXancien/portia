@@ -64,6 +64,21 @@ final class WorkSystemBlueprintValidatorTest extends TestCase
         self::assertSame('intake', $blueprint['blocks'][2]['parent_key']);
     }
 
+    public function testAParentNamedByThePhaseTitleJoinsThatPhase(): void
+    {
+        // L'agent a écrit parent_key « Recette agent », sans clé de phase (17/09).
+        $blueprint = $this->validator()->validate([
+            'title' => 'Mise à jour',
+            'blocks' => [
+                ['type' => BlockRegistry::PHASE, 'title' => 'Recette agent'],
+                ['type' => BlockRegistry::TASK, 'title' => 'Relance 2', 'parent_key' => 'recette AGENT'],
+            ],
+        ]);
+
+        self::assertCount(2, $blueprint['blocks']);
+        self::assertSame($blueprint['blocks'][0]['key'], $blueprint['blocks'][1]['parent_key']);
+    }
+
     public function testRejectsUnknownBlockTypes(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Repositories\DoctrineOrm;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\ClassificationEntity;
-use Ai\Domain\Entities\CodeDocumentEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
@@ -21,6 +21,7 @@ use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ExternalId;
 use Ai\Domain\ValueObjects\ItemType;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\PrivateSessionId;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
 use Ai\Domain\ValueObjects\SortParameter;
@@ -122,7 +123,10 @@ class LibraryItemRepository extends AbstractRepository implements
 
         return $this->filter(static function (
             QueryBuilder $qb
-        ) use ($id, $visibility) {
+        ) use (
+            $id,
+            $visibility
+) {
             if (
                 $visibility instanceof WorkspaceEntity
                 || $visibility instanceof Id
@@ -144,17 +148,17 @@ class LibraryItemRepository extends AbstractRepository implements
                     ->setParameter(
                         ':user',
                         $id->getValue()->getBytes(),
-                        Types::STRING
+                        Types::BINARY
                     )
                     ->setParameter(
                         ':visibility',
                         Visibility::WORKSPACE->value,
-                        Types::STRING
+                        Types::SMALLINT
                     )
                     ->setParameter(
                         ':workspace',
                         $wsid->getValue()->getBytes(),
-                        Types::STRING
+                        Types::BINARY
                     );
 
                 return;
@@ -164,8 +168,41 @@ class LibraryItemRepository extends AbstractRepository implements
                 ->setParameter(
                     ':user',
                     $id->getValue()->getBytes(),
-                    Types::STRING
+                    Types::BINARY
                 );
+        });
+    }
+
+    #[Override]
+    /**
+     * Les crÃ©ations publiÃ©es, tous espaces confondus : la page Explorer.
+     * MÃªme rÃ¨gle que les assistants publics.
+     */
+    public function filterPublic(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.visibility = :public_visibility')
+                ->andWhere(self::ALIAS . '.workspace IS NOT NULL')
+                ->andWhere(self::ALIAS . '.user IS NOT NULL')
+                ->setParameter(':public_visibility', Visibility::PUBLIC->value, Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function filterByCommunity(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.isCommunity = :isCommunity')
+                ->setParameter(':isCommunity', true, Types::BOOLEAN);
+        });
+    }
+
+    #[Override]
+    public function filterByPinned(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.isPinned = :isPinned')
+                ->setParameter(':isPinned', true, Types::BOOLEAN);
         });
     }
 
@@ -181,7 +218,25 @@ class LibraryItemRepository extends AbstractRepository implements
                 ->setParameter(
                     ':workspace',
                     $id->getValue()->getBytes(),
-                    Types::STRING
+                    Types::BINARY
+                );
+        });
+    }
+
+    #[Override]
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->filter(static function (QueryBuilder $qb) use ($ids) {
+            if ($ids === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+            $qb->andWhere(self::ALIAS . '.id.value IN (:accessIds)')
+                ->setParameter(
+                    'accessIds',
+                    array_map(static fn(Id $id): string => $id->getValue()->getBytes(), $ids),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
                 );
         });
     }
@@ -204,9 +259,6 @@ class LibraryItemRepository extends AbstractRepository implements
             match ($type) {
                 ItemType::DOCUMENT => $qb->resetDQLPart('from')
                     ->from(DocumentEntity::class, self::ALIAS),
-
-                ItemType::CODE_DOCUMENT => $qb->resetDQLPart('from')
-                    ->from(CodeDocumentEntity::class, self::ALIAS),
 
                 ItemType::IMAGE => $qb->resetDQLPart('from')
                     ->from(ImageEntity::class, self::ALIAS),
@@ -235,11 +287,11 @@ class LibraryItemRepository extends AbstractRepository implements
                 ItemType::MEMORY => $qb->resetDQLPart('from')
                     ->from(MemoryEntity::class, self::ALIAS),
 
+                ItemType::ARTIFACT => $qb->resetDQLPart('from')
+                    ->from(ArtifactEntity::class, self::ALIAS),
+
                 default => null,
             };
-
-            $qb->andWhere(self::ALIAS . ' INSTANCE OF :type')
-                ->setParameter(':type', $type->value, Types::STRING);
         });
     }
 
@@ -256,18 +308,63 @@ class LibraryItemRepository extends AbstractRepository implements
         });
     }
 
+    /**
+     * The items in the trash only (e22). The base query leaves them out, so its
+     * conditions are set again: to be asked before any other filter.
+     */
+    #[Override]
+    public function filterTrashed(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->resetDQLPart('where')
+                ->andWhere(self::ALIAS . '.deletedAt IS NOT NULL');
+        });
+    }
+
     #[Override]
     public function excludeMetaKey(string $key): static
     {
         $needle = sprintf('"%s"', addcslashes($key, '"\\'));
+        // One parameter per key: a shared name kept only the last key excluded.
+        $parameter = 'excludedMetaKey' . substr(md5($key), 0, 8);
 
-        return $this->filter(static function (QueryBuilder $qb) use ($needle) {
+        return $this->filter(static function (QueryBuilder $qb) use ($needle, $parameter) {
             $qb->andWhere(
                 $qb->expr()->orX(
                     self::ALIAS . '.meta.data IS NULL',
-                    self::ALIAS . '.meta.data NOT LIKE :excludedMetaKey'
+                    self::ALIAS . '.meta.data NOT LIKE :' . $parameter
                 )
-            )->setParameter(':excludedMetaKey', '%' . $needle . '%', Types::STRING);
+            )->setParameter(':' . $parameter, '%' . $needle . '%', Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function withMetaKey(string $key): static
+    {
+        // The same LIKE scan as excludeMetaKey; the colon keeps "montage" from matching "montages".
+        $needle = sprintf('"%s":', addcslashes($key, '"\\%_'));
+
+        return $this->filter(static function (QueryBuilder $qb) use ($needle) {
+            $qb->andWhere(self::ALIAS . '.meta.data LIKE :withMetaKey')
+                ->setParameter(':withMetaKey', '%' . $needle . '%', Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function filterByMetaValue(string $key, string $value): static
+    {
+        // Meta is a JSON blob, so this is the same LIKE scan excludeMetaKey
+        // already relies on — narrow enough because every caller also filters
+        // by user, workspace and type first.
+        $needle = sprintf(
+            '"%s":"%s"',
+            addcslashes($key, '"\\'),
+            addcslashes($value, '"\\')
+        );
+
+        return $this->filter(static function (QueryBuilder $qb) use ($needle) {
+            $qb->andWhere(self::ALIAS . '.meta.data LIKE :metaValue')
+                ->setParameter(':metaValue', '%' . $needle . '%', Types::STRING);
         });
     }
 
@@ -292,11 +389,41 @@ class LibraryItemRepository extends AbstractRepository implements
     #[Override]
     public function search(string $terms): static
     {
+        // A media's prompt as its JSON request stores it: accents as é, slashes as \/.
+        $prompt = addcslashes(substr((string) json_encode($terms), 1, -1), '\\');
+
         return $this->filter(
-            static function (QueryBuilder $qb) use ($terms) {
+            static function (QueryBuilder $qb) use ($terms, $prompt) {
+                // The title, a document's text (e22) or a media's prompt. A document's
+                // content is a subclass field: asked through its own entity.
+                // ponytail: LIKE scans, no full-text index; add one when a Library outgrows it.
                 $qb->andWhere(
                     $qb->expr()->orX(
-                        self::ALIAS . '.title.value LIKE :search'
+                        self::ALIAS . '.title.value LIKE :search',
+                        self::ALIAS . '.id.value IN (SELECT searched.id.value FROM ' . DocumentEntity::class . ' searched WHERE searched.content.value LIKE :search)',
+                        self::ALIAS . '.requestParams LIKE :prompt'
+                    )
+                )
+                    ->setParameter('search', '%' . $terms . '%')
+                    ->setParameter('prompt', '%' . $prompt . '%');
+            }
+        );
+    }
+
+    #[Override]
+    public function searchMemoryContent(string $terms): static
+    {
+        return $this->filter(
+            static function (QueryBuilder $qb) use ($terms) {
+                // Meme idiome que filterByType() : on repointe le FROM sur la
+                // sous-classe, faute de quoi `content` n'existe pas en DQL.
+                $qb->resetDQLPart('from')
+                    ->from(MemoryEntity::class, self::ALIAS);
+
+                $qb->andWhere(
+                    $qb->expr()->orX(
+                        self::ALIAS . '.title.value LIKE :search',
+                        self::ALIAS . '.content.value LIKE :search'
                     )
                 )->setParameter('search', '%' . $terms . '%');
             }
@@ -304,10 +431,41 @@ class LibraryItemRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function filterByMemoryHash(string $hash): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($hash) {
+            $qb->resetDQLPart('from')
+                ->from(MemoryEntity::class, self::ALIAS);
+
+            $qb->andWhere(self::ALIAS . '.memoryHash = :memoryHash')
+                ->setParameter(':memoryHash', $hash, Types::STRING);
+        });
+    }
+
+    #[Override]
     public function excludeTemporary(): static
     {
         return $this->filter(static function (QueryBuilder $qb) {
             $qb->andWhere(self::ALIAS . '.expiresAt IS NULL');
+        });
+    }
+
+    #[Override]
+    public function filterByPrivateSession(PrivateSessionId $session): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($session) {
+            if ($session->value === null) {
+                // No session yet: nothing can belong to it.
+                $qb->andWhere('1 = 0');
+                return;
+            }
+
+            $qb->andWhere(self::ALIAS . '.privateSession.value = :privateSession')
+                ->setParameter(
+                    ':privateSession',
+                    $session->value->getBytes(),
+                    Types::STRING
+                );
         });
     }
 
@@ -349,6 +507,7 @@ class LibraryItemRepository extends AbstractRepository implements
             SortParameter::CREATED_AT => 'createdAt',
             SortParameter::UPDATED_AT => 'updatedAt',
             SortParameter::TITLE => 'title.value',
+            SortParameter::COMMUNITY_SHARED_AT => 'communitySharedAt',
             default => null,
         };
     }
@@ -367,6 +526,7 @@ class LibraryItemRepository extends AbstractRepository implements
             SortParameter::CREATED_AT => $cursor->getCreatedAt(),
             SortParameter::UPDATED_AT => $cursor->getUpdatedAt(),
             SortParameter::TITLE => method_exists($cursor, 'getTitle') ? $cursor->getTitle()->value : null,
+            SortParameter::COMMUNITY_SHARED_AT => $cursor->getCommunitySharedAt(),
             default => null
         };
     }

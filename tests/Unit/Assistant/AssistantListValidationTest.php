@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Assistants\CountAssistantsRequestHandler;
 use Presentation\RequestHandlers\Api\Assistants\ListAssistantsRequestHandler;
 use Presentation\RequestHandlers\Api\Sources\ListSources;
+use Presentation\Services\CountResponseFactory;
 use Presentation\Validation\ValidationException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
@@ -48,7 +49,8 @@ final class AssistantListValidationTest extends TestCase
                 $this->createMock(Dispatcher::class)
             ),
             new CountAssistantsRequestHandler(
-                $this->createMock(Dispatcher::class)
+                $this->createMock(Dispatcher::class),
+                new CountResponseFactory(),
             ),
         ];
 

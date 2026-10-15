@@ -12,6 +12,7 @@ use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\PresetOutputTemplateResource;
 use Presentation\Response\JsonResponse;
 use Preset\Application\Commands\ReadPresetCommand;
+use Preset\Application\Services\OutputTemplateInventoryBackfill;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Exceptions\PresetNotFoundException;
 use Psr\Http\Message\ResponseInterface;
@@ -26,6 +27,7 @@ class ListOutputTemplatesRequestHandler extends TemplateApi implements RequestHa
     public function __construct(
         private Dispatcher $dispatcher,
         private PresetAccessControl $ac,
+        private OutputTemplateInventoryBackfill $backfill,
     ) {
     }
 
@@ -37,11 +39,14 @@ class ListOutputTemplatesRequestHandler extends TemplateApi implements RequestHa
 
         $this->ac->denyUnlessGranted(Permission::PRESET_USE, $user, $preset);
 
+        $templates = iterator_to_array($preset->getOutputTemplates(), false);
+        $this->backfill->backfill($templates);
+
         return new JsonResponse([
             'object' => 'preset_output_template_list',
             'data' => array_values(array_map(
                 static fn($template): PresetOutputTemplateResource => new PresetOutputTemplateResource($template),
-                iterator_to_array($preset->getOutputTemplates(), false)
+                $templates
             )),
         ]);
     }

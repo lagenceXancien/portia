@@ -70,9 +70,10 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             throw new NotFoundException(previous: $th);
         } catch (OwnedWorkspaceCapException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: 'The owned workspace limit has been reached.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
+                previous: $th,
+                errorCode: 'owned_workspace_cap',
             );
         }
 
@@ -84,7 +85,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
                 continue;
             }
 
-            $this->audit?->record(
+            $this->audit?->recordBestEffort(
                 'workspace.byok_change',
                 'success',
                 'user',
@@ -100,7 +101,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
         }
 
         if (property_exists($payload, 'owner_id')) {
-            $this->audit?->record(
+            $this->audit?->recordBestEffort(
                 'workspace.owner_change',
                 'success',
                 'user',

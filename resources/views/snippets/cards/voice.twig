@@ -66,16 +66,24 @@
 				</div>
 			</div>
 
-			<template x-if="voice.user && (voice.user.id == $store.user.id || $store.user.id == $store.workspace.owner.id)">
+			<template x-if="voice.access?.capabilities?.share || (voice.user && (voice.user.id == $store.user.id || $store.user.id == $store.workspace.owner.id))">
 				<div class="relative z-50" @click.outside="$refs.context.removeAttribute('data-open')">
-
-					<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-						<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-					</button>
+					{% include "snippets/context-menu-trigger.twig" with {
+						menu_ref: 'context',
+						label: __('Actions')
+					} only %}
 
 					<div class="menu" x-ref="context">
 						<ul>
-							<template x-if="voice.user.id == $store.user.id">
+							<template x-if="voice.access?.capabilities?.share">
+								<li>
+									<button type="button" class="menu-item" @click="$refs.context.removeAttribute('data-open'); window.openResourceAccessPanel('voice', voice.id)">
+										<i class="text-base ti ti-share-2"></i>
+										{{ p__('button', 'Share') }}
+									</button>
+								</li>
+							</template>
+							<template x-if="voice.user?.id == $store.user.id">
 								<li>
 									<button type="button" class="menu-item" @click="currentResource=null; $nextTick(() => { currentResource = voice; modal.open('voice-edit-modal'); })">
 										<i class="text-base ti ti-pencil"></i>
@@ -122,7 +130,7 @@
 						<div class="flex items-center group">
 							<template x-for="locale, i in voice.supported_languages">
 								<template x-if="i < 3">
-									<x-avatar class="border-2 transition-all cursor-pointer border-main hover:border-line avatar-xs" :class="i > 0 ? '-ms-2 group-hover:ms-0' : null" x-tooltip="locale.name || locale.code" :src="`https://flagcdn.com/${locale.country_code.toLowerCase()}.svg`"></x-avatar>
+									<x-avatar class="border-2 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] cursor-pointer border-main hover:border-line avatar-xs" :class="i > 0 ? '-ms-2 group-hover:ms-0' : null" x-tooltip="locale.name || locale.code" :src="`https://flagcdn.com/${locale.country_code.toLowerCase()}.svg`"></x-avatar>
 								</template>
 							</template>
 
@@ -167,16 +175,16 @@
 		<div class="flex flex-col gap-6">
 			<template x-if="$store.workspace.subscription?.plan.config.models !== null && !$store.workspace.subscription?.plan.config.models[voice.model]">
 				<div class="flex gap-2 items-center text-xs text-content-dimmed">
-					<i class="text-base ti ti-lock-up"></i>
+					<i class="text-base ti ti-lock"></i>
 
-					{{ __('Not availabe in your plan') }}
+					{{ __('Not available in your plan') }}
 				</div>
 			</template>
 
 			<div class="hidden mt-auto md:block">
 				<template x-if="$store.workspace.subscription?.plan.config.models !== null && !$store.workspace.subscription?.plan.config.models[voice.model]">
 					<a href="app/billing" class="w-full button button-outline">
-						<i class="ti ti-lock-up"></i>
+						<i class="ti ti-lock"></i>
 						{{ p__('button', 'Upgrade plan') }}
 					</a>
 				</template>

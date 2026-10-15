@@ -26,7 +26,7 @@
   </div>
 
   <p style="margin:24px 0 0;">
-    <a href="{{ post_url }}" class="button">Lire sur le site</a>
+    <a href="{{ post_url }}" class="button">{{ __('Read on the site') }}</a>
   </p>
 
   {% if site.footerText %}
@@ -37,12 +37,12 @@
 
   {% if unsubscribe_url %}
     <p style="margin:16px 0 0;color:#6B7280;font-size:13px;">
-      Vous recevez cet e-mail parce que vous etes abonne a {{ site.title }}.
-      <a href="{{ unsubscribe_url }}">Se desabonner</a>
+      {{ __('You’re receiving this email because you subscribed to :site.')|replace({':site': site.title}) }}
+      <a href="{{ unsubscribe_url }}">{{ __('Unsubscribe from the newsletter') }}</a>
     </p>
   {% elseif is_test|default(false) %}
     <p style="margin:16px 0 0;color:#6B7280;font-size:13px;">
-      Ceci est un e-mail de test envoye depuis l'espace d'administration.
+      {{ __('This is a test email sent from the admin area.') }}
     </p>
   {% endif %}
 {% endblock %}

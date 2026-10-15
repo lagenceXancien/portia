@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace Preset\Application\CommandHandlers;
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessQueryScope;
 use Preset\Application\Commands\ListPresetsCommand;
 use Preset\Domain\Exceptions\PresetNotFoundException;
 use Preset\Domain\Repositories\PresetRepositoryInterface;
 use Shared\Domain\ValueObjects\CursorDirection;
 use Traversable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ListPresetsCommandHandler
 {
     public function __construct(
-        private PresetRepositoryInterface $repo
-    ) {}
+        private PresetRepositoryInterface $repo,
+        private ?AccessQueryScope $accessScope = null,
+    ) {
+    }
 
     /**
      * @throws PresetNotFoundException
@@ -32,7 +39,19 @@ class ListPresetsCommandHandler
             $presets = $presets->filterByScope($cmd->scope);
         }
 
-        if ($cmd->sharedWithWorkspace && $cmd->workspace) {
+        if (
+            $cmd->workspace instanceof WorkspaceEntity
+            && $cmd->user instanceof UserEntity
+            && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            && $this->accessScope !== null
+        ) {
+            $presets = $presets->filterById(
+                $this->accessScope->ids(ResourceType::PRESET, $cmd->user, $cmd->workspace),
+            );
+            $presets = $cmd->sharedWithWorkspace
+                ? $presets->filterByWorkspace($cmd->workspace)->excludeOwnedBy($cmd->user)
+                : $presets->filterByWorkspace($cmd->workspace)->filterByUser($cmd->user);
+        } elseif ($cmd->sharedWithWorkspace && $cmd->workspace) {
             $presets = $presets->filterSharedWithWorkspace($cmd->workspace);
         } else {
             if ($cmd->workspace) {

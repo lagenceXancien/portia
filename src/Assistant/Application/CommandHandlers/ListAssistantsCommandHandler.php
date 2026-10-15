@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace Assistant\Application\CommandHandlers;
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessQueryScope;
 use Assistant\Application\Commands\ListAssistantsCommand;
+use Assistant\Domain\Scope;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\Exceptions\AssistantNotFoundException;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use Shared\Domain\ValueObjects\CursorDirection;
 use Traversable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ListAssistantsCommandHandler
 {
     public function __construct(
-        private AssistantRepositoryInterface $repo
-    ) {}
+        private AssistantRepositoryInterface $repo,
+        private ?AccessQueryScope $accessScope = null,
+    ) {
+    }
 
     /**
      * @return Traversable<AssistantEntity>
@@ -29,13 +37,43 @@ class ListAssistantsCommandHandler
 
         $assistants = $this->repo;
 
-        if ($cmd->scope) {
+        if (
+            AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            && $this->accessScope !== null
+            && $cmd->user instanceof UserEntity
+            && $cmd->workspace instanceof WorkspaceEntity
+        ) {
+            if ($cmd->scope === Scope::COMMUNITY) {
+                // Community assistants are an external/public projection. They
+                // remain discoverable without manufacturing an internal role.
+                $assistants = $assistants->filterByAccessScope(
+                    Scope::COMMUNITY,
+                    $cmd->user,
+                    $cmd->workspace,
+                );
+            } else {
+                $assistants = $assistants->filterById(
+                    $this->accessScope->ids(ResourceType::ASSISTANT, $cmd->user, $cmd->workspace),
+                );
+                $assistants = match ($cmd->scope) {
+                    Scope::PRIVATE => $assistants->filterByUser($cmd->user)->filterByWorkspace($cmd->workspace),
+                    Scope::TEAM => $assistants->filterByWorkspace($cmd->workspace)->excludeOwnedBy($cmd->user),
+                    Scope::SYSTEM => $assistants->filterByAccessScope(Scope::SYSTEM),
+                    default => $assistants,
+                };
+            }
+            $cmdScopeApplied = true;
+        } else {
+            $cmdScopeApplied = false;
+        }
+
+        if (!$cmdScopeApplied && $cmd->scope) {
             $assistants = $assistants->filterByAccessScope(
                 $cmd->scope,
                 $cmd->user,
                 $cmd->workspace
             );
-        } else {
+        } elseif (!$cmdScopeApplied) {
             if ($cmd->workspace) {
                 $assistants = $assistants->filterByWorkspace($cmd->workspace);
             }
@@ -57,6 +95,10 @@ class ListAssistantsCommandHandler
 
         if ($cmd->query) {
             $assistants = $assistants->search($cmd->query);
+        }
+
+        if ($cmd->category) {
+            $assistants = $assistants->filterByCategory($cmd->category);
         }
 
         if ($cmd->maxResults) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Custom;
 
+use Ai\Infrastructure\Services\Tools\HandoverTools;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\ValueObjects\Model;
@@ -12,13 +13,18 @@ use Ai\Domain\ValueObjects\Quote;
 use Ai\Domain\ValueObjects\Stream\ReasoningDeltaPart;
 use Ai\Domain\ValueObjects\Stream\ReasoningSectionStartPart;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
+use Ai\Domain\ValueObjects\Parts\TextPart;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Domain\ValueObjects\Stream\ToolCallPart;
 use Ai\Domain\ValueObjects\Stream\ToolResultPart;
 use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\CallException;
+use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolResponseStream;
 use Billing\Domain\ValueObjects\CreditCount;
 use File\Infrastructure\FileService;
@@ -28,6 +34,11 @@ use Gioni06\Gpt3Tokenizer\Gpt3Tokenizer;
 use Override;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
+use Ai\Domain\Exceptions\GenerationCancelledException;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Psr\Http\Client\NetworkExceptionInterface;
+use Psr\Log\LoggerInterface;
 
 class MessageService extends AbstractBaseService implements
     MessageServiceInterface
@@ -47,10 +58,12 @@ class MessageService extends AbstractBaseService implements
         private CostCalculator $calc,
         private FileService $fs,
         private ToolCollection $tools,
+        private PersonalizationBuilder $personalization,
         private Helper $helper,
         ModelRegistry $registry,
         #[Inject('option.features.chat.max_tool_rounds')]
         private int $maxToolRounds = 8,
+        private ?LoggerInterface $logger = null,
     ) {
         parent::__construct(
             $registry,
@@ -68,12 +81,14 @@ class MessageService extends AbstractBaseService implements
         MessageEntity $message,
         ?array $params = null,
     ): Generator {
+        $knowledgeCitations = new \Ai\Application\Services\WorkspaceKnowledgeCitationScope();
         $inputTokensCount = 0;
         $outputTokensCount = 0;
         $toolCost = new CreditCount(0);
         $messages = $this->buildMessageHistory(
             $message,
-            128000
+            128000,
+            model: $model,
         );
 
         $config = $this->getModelConfig($model);
@@ -95,15 +110,19 @@ class MessageService extends AbstractBaseService implements
                 ? ($reasoningProfile['mode'] ?? 'intrinsic')
                 : 'intrinsic';
 
+            $effort = $this->resolveReasoningEffort($params['reasoning'] ?? null);
+
             if ($mode !== 'intrinsic') {
-                $body['reasoning_effort'] = $this->resolveReasoningEffort(
-                    $params['reasoning'] ?? null
-                );
+                $body['reasoning_effort'] = $effort;
+            } elseif ($effort !== 'none' && !empty($reasoningProfile['effort']['options'])) {
+                // Always thinks, but at the level asked (13/10: Claude Opus latest via OpenRouter,
+                // 228 reasoning tokens at low, 2 000 at max, still thinking at none).
+                $body['reasoning_effort'] = $effort;
             }
         }
 
         if ($config && ($config['capabilities']['function_calling'] ?? false)) {
-            $tools = $this->getTools($message);
+            $tools = $this->getTools($message, $model);
             if ($tools) {
                 $body['tools'] = $tools;
                 $body['tool_choice'] = 'auto';
@@ -152,7 +171,12 @@ class MessageService extends AbstractBaseService implements
 
         $continue = true;
         $toolRounds = 0;
+        $finalRound = false;
+        $handedOver = false;
+        $nudged = false;
+        $suspended = null;
         while ($continue) {
+            $wroteText = false;
             $calls = [];
             $isReasoning = false;
             $reasoningContent = '';
@@ -231,6 +255,7 @@ class MessageService extends AbstractBaseService implements
                                     $reasoningContent .= $token;
                                     yield new ReasoningDeltaPart($token, 0);
                                 } else {
+                                    $wroteText = $wroteText || trim($token) !== '';
                                     yield new TextDeltaPart($token);
                                 }
                             }
@@ -286,7 +311,7 @@ class MessageService extends AbstractBaseService implements
                     }
 
                     break;
-                } catch (ApiException $th) {
+                } catch (ApiException | NetworkExceptionInterface $th) {
                     if ($this->shouldRetryStream($th, $receivedData, $streamAttempts)) {
                         $streamAttempts++;
                         usleep(250000 * $streamAttempts);
@@ -306,8 +331,42 @@ class MessageService extends AbstractBaseService implements
                 }
             }
 
+            // A turn must never end in silence (04/10, « comment on the first
+            // project »: tools read, then a last round that asked for one more
+            // read, and the person saw nothing). One more request, no tools,
+            // asking for the answer or for what blocked it.
+            $silent = !$wroteText && $toolRounds > 0
+                && (!$calls || ($finalRound && ($handedOver || !HandoverTools::only($calls))));
+            if ($silent && !$nudged) {
+                $nudged = true;
+                $finalRound = true;
+                unset($body['tools'], $body['tool_choice']);
+                $body['messages'][] = ['role' => 'user', 'content' => 'Answer me now in plain text, in my language, from what you already found. '
+                    . 'If you could not do what I asked, say what blocked you and what I can do. Do not call any tool.'];
+                continue;
+            }
+
+            if ($calls && $finalRound) {
+                // Past the cap only a hand-over may still run, once: any other tool, it stops with what it has.
+                if ($handedOver || !HandoverTools::only($calls)) {
+                    break;
+                }
+                $handedOver = true;
+                unset($body['tools'], $body['tool_choice']);
+            } elseif ($calls && ++$toolRounds > max(1, min(20, $this->maxToolRounds, (int) ($params['max_tool_rounds'] ?? $this->maxToolRounds)))) {
+                // Cap reached: one more request with only the hand-over tools, so the model answers from what it
+                // gathered, hands the work to an Agent or asks (agent-08, 02/10: eight connectors read, then silence).
+                $handover = HandoverTools::keep($body['tools'] ?? []);
+                if ($handover !== []) {
+                    $body['tools'] = $handover;
+                } else {
+                    unset($body['tools'], $body['tool_choice']);
+                }
+                $finalRound = true;
+                continue;
+            }
+
             if ($calls) {
-                // $body['messages'] = []; // Clear messages
                 $body['messages'][] = $this->createAssistantToolMessage(
                     $calls,
                     $reasoningContent,
@@ -315,19 +374,36 @@ class MessageService extends AbstractBaseService implements
                 );
             }
 
-            if ($calls && ++$toolRounds > max(1, min(20, $this->maxToolRounds))) {
-                throw new \RuntimeException('Maximum tool execution rounds exceeded.');
-            }
-
             $continue = false;
+            $executedCalls = 0;
+            $interactive = [];
+
+            // Two passes. Order within a batch is the model's, not ours, so an
+            // interactive call sitting first must not cost the model the tools
+            // it asked for alongside it: resolve everything resolvable here,
+            // suspend afterwards.
             foreach ($calls as $call) {
+                $tool = $this->tools->find($call->function->name);
+
+                if ($tool instanceof InteractiveToolInterface) {
+                    $interactive[] = [
+                        'id' => (string) ($call->id ?? uniqid('call_', true)),
+                        'name' => (string) $call->function->name,
+                        'params' => json_decode($call->function->arguments ?? '{}', true) ?? [],
+                    ];
+                    continue;
+                }
+
                 $callId = (string) ($call->id ?? uniqid('call_', true));
                 $arguments = json_decode($call->function->arguments ?? '{}', true) ?? [];
                 yield new ToolCallPart($callId, $call->function->name, $arguments);
 
-                $tool = $this->tools->find($call->function->name);
-                if (!$tool) {
-                    $content = 'The requested tool is not available.';
+                if (!$tool || ++$executedCalls > ToolCollection::MAX_CALLS_PER_TURN) {
+                    $content = $tool
+                        ? 'Skipped: at most ' . ToolCollection::MAX_CALLS_PER_TURN
+                            . ' tool calls per turn. Ask again for the rest if still needed.'
+                        : 'The requested tool is not available.';
+                    $content = $knowledgeCitations->normalize($call->function->name, $content);
                     yield new ToolResultPart(
                         $callId,
                         $call->function->name,
@@ -345,7 +421,9 @@ class MessageService extends AbstractBaseService implements
 
                 $handledInUi = false;
                 try {
-                    $cr = $tool->call(
+                    $cr = $tool instanceof MessageContextToolInterface
+                        ? $tool->callForMessage($message, $model, $message->getAssistant(), $arguments)
+                        : $tool->call(
                         $message->getConversation(),
                         $message->getConversation()->getWorkspace(),
                         $message->getUser() ?? $message->getConversation()->getUser(),
@@ -376,13 +454,29 @@ class MessageService extends AbstractBaseService implements
 
                     yield from (new ToolResponseStream())->attachments($cr);
 
-                    $content = $cr->content;
+                    $content = ToolCollection::clip($cr->content);
                 } catch (CallException $th) {
                     $handledInUi = $th->isHandledInUi();
 
                     $content = $th->getMessage();
+                } catch (GenerationCancelledException | InsufficientCreditsException | UsageLimitException $th) {
+                    // The client hung up, or billing said no: not a tool failure.
+                    throw $th;
+                } catch (Throwable $th) {
+                    // A broken tool must not cost the user the whole answer: hand
+                    // the model a failure result and let it finish with what it has.
+                    $this->logger?->error('Chat tool call failed.', [
+                        'tool' => $call->function->name,
+                        'exception' => $th,
+                    ]);
+                    $content = sprintf(
+                        'The "%s" tool failed and returned no result. '
+                            . 'Answer with what you already have and tell the user it was unavailable.',
+                        $call->function->name
+                    );
                 }
 
+                $content = $knowledgeCitations->normalize($call->function->name, $content);
                 yield new ToolResultPart(
                     $callId,
                     $call->function->name,
@@ -403,6 +497,15 @@ class MessageService extends AbstractBaseService implements
 
                 $continue = true;
             }
+
+            if ($interactive) {
+                // The user resolves this one. Break out so the usage below is
+                // still reported, then hand the call to the UI and end the
+                // turn. Only the first suspends — a message carries at most one
+                // pending interactive part.
+                $suspended = $interactive[0];
+                break;
+            }
         }
 
         $inputCost = $this->calc->calculate(
@@ -417,6 +520,16 @@ class MessageService extends AbstractBaseService implements
             CostCalculator::OUTPUT
         );
 
+        if ($suspended) {
+            // Persist the call pending. The answer arrives as a separate
+            // request that resumes generation from this message.
+            yield new ToolCallPart(
+                $suspended['id'],
+                $suspended['name'],
+                $suspended['params']
+            );
+        }
+
         return new CreditCount(
             (float) ($inputCost->value ?? 0)
             + (float) ($outputCost->value ?? 0)
@@ -424,11 +537,115 @@ class MessageService extends AbstractBaseService implements
         );
     }
 
+    /**
+     * Splits an assistant turn's tool calls into the call list and the matching
+     * tool messages, in the shape this service already speaks mid-loop.
+     *
+     * Without this the history carries text only, so a tool call and its result
+     * vanish on the next turn — which breaks any tool whose answer has to
+     * survive into a later turn, clarifying questions above all.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
+     */
+    /**
+     * Un tour assistant avec outils, rejoué dans l'ordre où il s'est produit :
+     * texte et appels, leurs résultats, puis le texte écrit après eux. Tout
+     * rassembler dans un seul message plaçait la réponse finale avant les
+     * résultats qui la fondent (vu avec call_agent, 22/09).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function toolTurn(MessageEntity $message): array
+    {
+        $turn = [];
+        $text = '';
+        $calls = [];
+        $results = [];
+        $flush = function () use (&$turn, &$text, &$calls, &$results): void {
+            if ($calls !== []) {
+                // Le texte et les appels d'une même étape restent un seul
+                // message : deux messages assistant de suite feraient intervenir
+                // la réparation d'alternance plus bas.
+                $turn[] = ['role' => 'assistant', 'content' => $text !== '' ? $text : null, 'tool_calls' => $calls];
+                array_push($turn, ...$results);
+            } elseif ($text !== '') {
+                $turn[] = ['role' => 'assistant', 'content' => $text];
+            }
+            $text = '';
+            $calls = [];
+            $results = [];
+        };
+
+        foreach ($message->getParts()->all() as $part) {
+            if ($part instanceof TextPart && trim($part->text) !== '') {
+                if ($results !== []) { $flush(); }
+                $text .= ($text !== '' ? "\n\n" : '') . $part->text;
+            } elseif ($part instanceof ToolPart && $part->result !== null) {
+                $calls[] = ['id' => $part->id, 'type' => 'function', 'function' => ['name' => $part->name, 'arguments' => self::arguments($part->params)]];
+                $results[] = ['role' => 'tool', 'content' => $part->result, 'tool_call_id' => $part->id];
+            }
+        }
+        $flush();
+
+        return $turn;
+    }
+
+    /**
+     * A call's arguments as the provider expects them: an object, even empty.
+     * json_encode([]) gives « [] », which Gemini refuses for the whole request
+     * (04/10: « Unknown name args … cannot start list » when the chat resumed
+     * after a refused action).
+     */
+    private static function arguments(mixed $params): string
+    {
+        return is_array($params) && $params === [] ? '{}' : (string) json_encode($params, JSON_UNESCAPED_UNICODE);
+    }
+
+    private function expandToolParts(MessageEntity $message): array
+    {
+        if ($message->getRole()->value !== 'assistant') {
+            return [[], []];
+        }
+
+        $calls = [];
+        $results = [];
+
+        foreach ($message->getParts()->all() as $part) {
+            if (!$part instanceof ToolPart) {
+                continue;
+            }
+
+            // A call still waiting on the user has no result yet. Sending it
+            // without one leaves the model waiting too.
+            if ($part->result === null) {
+                continue;
+            }
+
+            $calls[] = [
+                'id' => $part->id,
+                'type' => 'function',
+                'function' => [
+                    'name' => $part->name,
+                    'arguments' => self::arguments($part->params),
+                ],
+            ];
+
+            $results[] = [
+                'role' => 'tool',
+                'content' => $part->result,
+                'tool_call_id' => $part->id,
+            ];
+        }
+
+        return [$calls, $results];
+    }
+
     private function buildMessageHistory(
         MessageEntity $message,
         int $maxContextTokens,
         int $maxMessages = 20,
-        int $maxImages = 2
+        int $maxImages = 2,
+        ?Model $model = null,
     ): array {
         $messages = [];
         $current = $message;
@@ -436,14 +653,16 @@ class MessageService extends AbstractBaseService implements
 
         $imageCount = 0;
         while (true) {
-            $plain = $current->getText();
+            [$toolCalls] = $this->expandToolParts($current);
+            $plain = $current->getModelText();
             if ($plain) {
-                if ($current->getQuote()->value) {
-                    array_unshift(
-                        $messages,
-                        $this->generateQuoteMessage($current->getQuote())
-                    );
-                }
+                // The quoted passage belongs to the turn it was written on.
+                // Emitting it as its own system entry lost that: every system
+                // entry is hoisted into a single preamble further down, so the
+                // passage ended up thousands of tokens above the question about
+                // it — and every earlier quote piled up there too. Carrying it
+                // in the message text is what the Anthropic builder already does.
+                $plain = $this->withQuote($plain, $current->getQuote());
 
                 $tokens = 0;
 
@@ -497,10 +716,18 @@ class MessageService extends AbstractBaseService implements
 
                 $inputTokensCount += $tokens;
 
-                array_unshift($messages, [
-                    'role' => $current->getRole()->value,
-                    'content' => $content
-                ]);
+                if ($toolCalls) {
+                    // Le texte suit ses appels dans l'ordre où il a été écrit.
+                    array_splice($messages, 0, 0, $this->toolTurn($current));
+                } else {
+                    array_unshift($messages, [
+                        'role' => $current->getRole()->value,
+                        'content' => $content
+                    ]);
+                }
+            } elseif ($toolCalls) {
+                // An assistant turn can be nothing but a tool call.
+                array_splice($messages, 0, 0, $this->toolTurn($current));
             }
 
             if (count($messages) >= $maxMessages) {
@@ -515,6 +742,14 @@ class MessageService extends AbstractBaseService implements
             break;
         }
 
+        $personalization = $this->personalization->build($message);
+        if ($personalization) {
+            array_unshift($messages, [
+                'role' => 'system',
+                'content' => $personalization
+            ]);
+        }
+
         $assistant = $message->getAssistant();
         if ($assistant) {
             if ($assistant->getInstructions()->value) {
@@ -526,7 +761,7 @@ class MessageService extends AbstractBaseService implements
         }
 
         // Add system instructions from tools
-        foreach ($this->tools->getSystemInstructionsForMessage($message) as $instructions) {
+        foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
             $messages[] = [
                 'role' => 'system',
                 'content' => $instructions
@@ -534,11 +769,15 @@ class MessageService extends AbstractBaseService implements
         }
 
         // Combine all system messages
+        /** @var list<string> $systemMessages */
         $systemMessages = [];
         $nonSystemMessages = [];
 
         foreach ($messages as $msg) {
-            if ($msg['role'] === 'system') {
+            // Only ever built from strings above, but a user turn carries an
+            // array of content parts — say so, so the implode below stays
+            // provably safe.
+            if ($msg['role'] === 'system' && is_string($msg['content'])) {
                 $systemMessages[] = $msg['content'];
             } else {
                 $nonSystemMessages[] = $msg;
@@ -553,53 +792,66 @@ class MessageService extends AbstractBaseService implements
             ];
         }
 
-        // Process non-system messages with alternating roles
+        return $this->appendAlternatingMessages(
+            $finalMessages,
+            $nonSystemMessages
+        );
+    }
+
+    /**
+     * @param list<array{role: string, content: mixed}> $messages
+     * @param list<array{role: string, content: mixed}> $sequence
+     *
+     * @return list<array{role: string, content: mixed}>
+     */
+    private function appendAlternatingMessages(
+        array $messages,
+        array $sequence
+    ): array {
         $lastRole = null;
-        foreach ($nonSystemMessages as $msg) {
-            // Tool messages don't break the alternating pattern
-            if ($msg['role'] === 'tool') {
-                $finalMessages[] = $msg;
+        foreach ($sequence as $message) {
+            // Tool results belong to the preceding assistant turn and must not
+            // alter the user/assistant alternation state.
+            if ($message['role'] === 'tool') {
+                $messages[] = $message;
                 continue;
             }
 
-            if ($lastRole === $msg['role'] && $lastRole !== 'tool') {
-                // If we have consecutive messages of the same role,
-                // insert an intermediary message
-                if ($msg['role'] === 'user') {
-                    $finalMessages[] = [
-                        'role' => 'assistant',
-                        'content' => 'Please continue.'
-                    ];
-                } else {
-                    $finalMessages[] = [
-                        'role' => 'user',
-                        'content' => 'Please continue.'
-                    ];
-                }
+            if ($lastRole === $message['role']) {
+                $messages[] = [
+                    'role' => $message['role'] === 'user'
+                        ? 'assistant'
+                        : 'user',
+                    'content' => 'Please continue.'
+                ];
             }
 
-            $finalMessages[] = $msg;
-            $lastRole = $msg['role'];
+            $messages[] = $message;
+            $lastRole = $message['role'];
         }
 
-        // Ensure the last message is from the user
-        $lastMessage = end($finalMessages);
+        // Custom chat-completion endpoints expect a user turn last.
+        $lastMessage = end($messages);
         if ($lastMessage && $lastMessage['role'] !== 'user') {
-            $finalMessages[] = [
+            $messages[] = [
                 'role' => 'user',
                 'content' => 'Please continue.'
             ];
         }
 
-        return $finalMessages;
+        return $messages;
     }
 
-    private function generateQuoteMessage(Quote $quote): array
+    /** Appends the quoted passage to the message it was written alongside. */
+    private function withQuote(string $text, Quote $quote): string
     {
-        return [
-            'role' => 'system',
-            'content' => 'The user is referring to this in particular:\n' . $quote->value
-        ];
+        if (!$quote->value) {
+            return $text;
+        }
+
+        return $text
+            . "\n\nThe user is referring to this in particular:\n"
+            . $quote->value;
     }
 
     private function calcualteImageToken(int $width, int $height): int
@@ -883,11 +1135,11 @@ class MessageService extends AbstractBaseService implements
         return $message;
     }
 
-    private function getTools(MessageEntity $message): array
+    private function getTools(MessageEntity $message, ?Model $model = null): array
     {
         $tools = [];
 
-        foreach ($this->tools->getToolsForMessage($message) as $key => $tool) {
+        foreach ($this->tools->getToolsForMessage($message, $model) as $key => $tool) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [
@@ -907,12 +1159,18 @@ class MessageService extends AbstractBaseService implements
     }
 
     private function shouldRetryStream(
-        ApiException $exception,
+        ApiException|NetworkExceptionInterface $exception,
         bool $receivedData,
         int $attempts
     ): bool {
         if ($receivedData || $attempts >= 2) {
             return false;
+        }
+
+        // Nothing reached the user yet, so a dropped connection (OpenRouter's
+        // HTTP/2 PROTOCOL_ERROR resets) is safe to send again.
+        if ($exception instanceof NetworkExceptionInterface) {
+            return true;
         }
 
         $message = strtolower($exception->getMessage());

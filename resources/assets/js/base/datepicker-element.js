@@ -3,10 +3,15 @@
 import Alpine from 'alpinejs';
 import {
     datePickerDateFromTimestamp,
+    datePickerFieldValue,
     datePickerTimeFromDate,
     datePickerTimestamp,
     normalizeDatePickerTime,
+    pickerAttribute,
+    placeFloatingMenu,
 } from './datepicker-utils';
+// The time under the calendar is the app's clock picker, not the browser's.
+import './timepicker-element.js';
 
 Alpine.data('datepicker', (options = {}) => ({
     options: {
@@ -68,7 +73,8 @@ Alpine.data('datepicker', (options = {}) => ({
     handleFocusOut() {
         setTimeout(() => {
             const activeElement = document.activeElement;
-            if (!this.$root.contains(activeElement) && !this.$refs.menu?.contains(activeElement)) {
+            if (!this.$root.contains(activeElement) && !this.$refs.menu?.contains(activeElement)
+                && !activeElement?.closest?.('[data-timepicker-menu]')) {
                 this.closeDatepicker();
             }
         }, 0);
@@ -109,53 +115,7 @@ Alpine.data('datepicker', (options = {}) => ({
     },
 
     positionDatepicker() {
-        const input = this.$refs.input;
-        const menu = this.$refs.menu;
-
-        if (!input || !menu) {
-            return;
-        }
-
-        const inputRect = input.getBoundingClientRect();
-        const gap = 8;
-        const viewportPadding = 16;
-        const maxViewportWidth = Math.max(0, window.innerWidth - (viewportPadding * 2));
-        const menuWidth = Math.min(288, maxViewportWidth);
-        const availableBelow = window.innerHeight - inputRect.bottom - gap - viewportPadding;
-        const availableAbove = inputRect.top - gap - viewportPadding;
-        const naturalHeight = menu.scrollHeight || menu.offsetHeight || 320;
-        const openUp = availableBelow < naturalHeight && availableAbove > availableBelow;
-        const availableHeight = Math.max(
-            160,
-            Math.min(naturalHeight, openUp ? availableAbove : availableBelow)
-        );
-        const preferredLeft = inputRect.left;
-        const shiftedLeft = inputRect.right - menuWidth;
-        const left = Math.min(
-            Math.max(
-                preferredLeft + menuWidth <= window.innerWidth - viewportPadding
-                    ? preferredLeft
-                    : shiftedLeft,
-                viewportPadding
-            ),
-            Math.max(viewportPadding, window.innerWidth - viewportPadding - menuWidth)
-        );
-        const top = openUp
-            ? Math.max(viewportPadding, inputRect.top - gap - availableHeight)
-            : Math.min(inputRect.bottom + gap, window.innerHeight - viewportPadding - availableHeight);
-
-        Object.assign(menu.style, {
-            position: 'fixed',
-            left: `${Math.round(left)}px`,
-            top: `${Math.round(top)}px`,
-            right: 'auto',
-            bottom: 'auto',
-            width: `${Math.round(menuWidth)}px`,
-            maxHeight: `${Math.round(availableHeight)}px`,
-            marginTop: '0',
-            transform: 'none',
-            zIndex: '1200',
-        });
+        placeFloatingMenu(this.$refs.input, this.$refs.menu);
     },
 
     getMonthName(month) {
@@ -242,6 +202,11 @@ Alpine.data('datepicker', (options = {}) => ({
         if (this.selectedDate) {
             this.setValue(this.selectedDate);
         }
+    },
+
+    /** What a plain form posts under the element's `name`. */
+    fieldValue() {
+        return this.selectedDate ? datePickerFieldValue(this.selectedDate, this.options.withTime, this.selectedTime) : '';
     },
 
     formatValue(localDate) {
@@ -361,7 +326,8 @@ export class DatePickerElement extends HTMLElement {
         'lang',
         'with-time',
         'time-label',
-        'confirm-label'
+        'confirm-label',
+        'name'
     ];
 
     constructor() {
@@ -406,6 +372,7 @@ export class DatePickerElement extends HTMLElement {
             withTime: this.hasAttribute('with-time'),
             timeLabel: this.getAttribute('time-label') || 'Time',
             confirmLabel: this.getAttribute('confirm-label') || 'OK',
+            name: this.getAttribute('name') || null,
         };
     }
 
@@ -417,6 +384,7 @@ export class DatePickerElement extends HTMLElement {
             <div class="relative" data-datepicker-root x-data='datepicker(${data})' @mousedown.window="handlePointerDown($event)" @focusout="handleFocusOut" @resize.window="showDatepicker && positionDatepicker()" @scroll.window="showDatepicker && positionDatepicker()">
                 <div class="relative">
                     <input type="text" id="${this.id || ''}" class="pe-11 cursor-pointer input" readonly x-ref="input" :placeholder="options.placeholder" @focus="openDatepicker()" @click="openDatepicker()" x-model="datepickerValue"/>
+                    ${this.options.name ? `<input type="hidden" name="${pickerAttribute(this.options.name)}" :value="fieldValue()">` : ''}
                     <template x-if="options.value">
                         <button type="button" @click="clearValue()" class="block absolute end-3 top-1/2 text-xl -translate-y-1/2 ti ti-x text-content-dimmed hover:text-content"></button>
                     </template>
@@ -468,10 +436,7 @@ export class DatePickerElement extends HTMLElement {
                                     <div class="flex gap-2 items-end border-t border-line pt-3">
                                         <label class="grid grow gap-1 text-xs text-content-dimmed">
                                             <span x-text="options.timeLabel"></span>
-                                            <span class="relative block">
-                                                <i class="ti ti-clock absolute start-3 top-1/2 -translate-y-1/2 text-lg pointer-events-none"></i>
-                                                <input type="time" class="input h-10 ps-10" x-model="selectedTime" @input="setTime($event.target.value)" :disabled="!selectedDate" :aria-label="options.timeLabel">
-                                            </span>
+                                            <x-timepicker class="block text-base text-content" :data-value="selectedTime" :disabled="!selectedDate" @change="setTime($el.getValue())"></x-timepicker>
                                         </label>
                                         <button type="button" class="button button-sm button-accent h-10" @click="closeDatepicker()" :disabled="!selectedDate" x-text="options.confirmLabel"></button>
                                     </div>

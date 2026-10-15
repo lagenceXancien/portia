@@ -1,0 +1,1021 @@
+{
+  "id": "audio",
+  "title": "Musique et voix",
+  "intro": "Dans une agence, le son fait la moitié d'une vidéo. Une musique d'ambiance donne le ton d'un film de présentation, un bruitage (une porte qui claque, un public qui applaudit) rend une scène vivante, une voix off lit le message du client, et une interview tournée dans une rue bruyante doit être nettoyée avant d'être montée. Ce module regroupe les outils qui fabriquent et réparent ce son. Le studio « Musique » compose des musiques et des effets sonores à partir d'une description écrite. L'« Isolateur de voix » nettoie un enregistrement pour ne garder que la voix. Le studio « Voix off » lit un texte avec une voix de synthèse, et peut, si votre espace l'autorise, utiliser une voix clonée. Les créations se retrouvent ensuite dans la Bibliothèque, dans les cartes « Musiques », « Voix isolées » et « Voix off ». Ce cahier est à la fois un test et un tutoriel. Vous parcourez chaque écran, vous vérifiez que l'outil fait ce qu'il annonce, et vous comprenez à quoi sert chaque rubrique et chaque clic, pour pouvoir ensuite former vos collègues. Presque tout se teste sans rien dépenser. Seules cinq étapes lancent une fabrication (3.2, 3.4, 3.5, 5.3 et 6.2), et elles se font toujours en version courte. Comptez 2 heures pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com (passez d'abord le Module 0 « Premiers pas » si ce n'est pas fait), avec des crédits. Un crédit est l'unité qui sert à payer une fabrication. Avant de commencer, relevez votre solde dans Facturation. Les fabrications de son consomment de vrais crédits, voici donc la règle d'or. Prenez toujours la durée la plus courte proposée, le texte le plus court possible, et parmi les modèles que vous comparez, celui dont l'estimation affichée à l'écran est la plus basse. Les modèles et les prix de la recette sont réglés sur le serveur, ce cahier ne vous dit donc pas quel modèle choisir, c'est à vous de comparer les nombres. Fixez-vous une limite de cinq fabrications payantes pour tout le cahier et notez-les au fur et à mesure. Côté vie privée, n'utilisez jamais la voix d'un client ou d'un collègue sans son accord écrit, et ne clonez jamais la voix d'une personne réelle sans son accord explicite. Pour l'isolateur, préparez un enregistrement de 10 à 15 secondes qui vous appartient (votre propre voix au téléphone, avec un ventilateur ou la rue en fond). Prévoyez aussi un casque ou des haut-parleurs, une fenêtre large (au moins 1 100 pixels, sinon les puces de réglage disparaissent), un téléphone, un collègue pour le partage, et si l'équipe de recette peut en préparer un, un compte presque vide de crédits ainsi qu'un compte dont le forfait ne contient pas la musique.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Premier contact avec le studio Musique",
+      "lead": "On ouvre le studio, on repère ses zones, on passe d'un studio à l'autre. Rien de payant ici.",
+      "why": "C'est la rubrique que vous montrerez en premier à un collègue qui doit trouver une musique pour la vidéo d'un client. Avant de produire quoi que ce soit, il faut savoir où l'on est, où l'on écrit et comment on envoie. Dix minutes ici évitent de chercher les commandes quand le client attend.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le studio Musique",
+          "why": "Le studio Musique est l'atelier où l'on fabrique un morceau (une piste, c'est-à-dire un fichier sonore) ou un effet sonore (un bruitage court) à partir d'une description écrite. On y va dès qu'un projet a besoin d'un habillage sonore, par exemple la musique d'un teaser. Repérer ses zones tout de suite évite de chercher plus tard. Le champ du bas sert à décrire le son voulu. Les onglets du haut donnent accès à vos créations passées et à la Bibliothèque. Si un lien « Configurer les modèles » remplace le champ, votre compte n'a aucun modèle audio disponible, et il n'y a rien d'autre à faire que le signaler.",
+          "what": "Que l'écran d'accueil du studio Musique s'affiche sans erreur et qu'on comprenne où écrire et comment envoyer.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, section des applications, cliquez sur « Musique ».",
+              "why": "C'est l'entrée habituelle du studio. Si la ligne est grisée, votre forfait ne l'inclut pas (étape 7.1)."
+            },
+            {
+              "do": "Regardez l'écran sans cliquer. Vous devez voir le titre « Musique », la phrase « Décrivez un morceau, un genre ou une ambiance : le modèle le compose. » et, en bas, le champ de saisie.",
+              "why": "Ce champ est l'endroit le plus important de l'écran, c'est là que vous reviendrez à chaque fabrication."
+            },
+            {
+              "do": "Repérez en haut au centre les onglets « Créations » et « Bibliothèque », et en haut à droite les icônes « Éditeur de prompt », « Réglages » et « Mode atelier ».",
+              "why": "« Créations » liste vos sons passés. « Bibliothèque » ouvre la page qui range tout. « Réglages » affiche tous les choix dans un panneau à droite. « Mode atelier » ouvre ensemble vos créations et ce panneau."
+            },
+            {
+              "do": "Repérez sous le champ la ligne de puces (petits boutons de réglage) et, à droite, la flèche d'envoi grisée.",
+              "why": "Les puces choisissent ce que l'on fabrique, le modèle et la durée. La flèche reste grisée tant qu'il manque la description."
+            }
+          ],
+          "tip": "Si la page vous renvoie à l'accueil de l'application, notez-le aussi, c'est que le studio est fermé pour votre compte.",
+          "say": "Retenez que le studio Musique tient en trois zones, le champ de saisie en bas, les puces de réglage juste dessous et les onglets en haut.",
+          "more": [
+            "Rechargez la page avec F5. L'écran est-il identique ?",
+            "Rétrécissez la fenêtre. Quelles puces disparaissent, et à partir de quelle largeur ? Le code les masque sous 1 024 pixels, vérifiez-le.",
+            "Sans rien lire de ce cahier, devinez à quoi servent les icônes en haut à droite. Notez ce que vous avez compris."
+          ],
+          "expect": "Page « Musique » complète, aucune erreur, champ de saisie prêt à écrire, flèche d'envoi grisée tant qu'il n'y a pas de texte.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Passer d'un studio à l'autre",
+          "why": "Un projet d'agence mélange image, vidéo et son. Plutôt que de recopier votre texte d'un écran à l'autre, le menu du nom du studio vous emmène dans le studio voisin en emportant la description déjà écrite. C'est pratique quand une idée peut devenir une image, une vidéo ou une ambiance sonore. Ce menu ne propose que trois studios, Image, Vidéo et Musique. L'isolateur de voix et la voix off s'ouvrent par le menu de gauche.",
+          "what": "Que le menu du nom du studio permette de changer de studio en emportant son texte, et que le « + » du menu de gauche propose aussi la musique et la voix off.",
+          "how": [
+            {
+              "do": "Dans le champ, écrivez « Ambiance chaleureuse de hall d'hôtel, piano doux ».",
+              "why": "Pour avoir un texte à transporter et vérifier qu'il ne se perd pas en route."
+            },
+            {
+              "do": "En haut à gauche, cliquez sur le nom « Musique » (petite flèche vers le bas). Un menu propose Image, Vidéo et Musique.",
+              "why": "Ce menu est le raccourci entre les trois studios. Il évite de repasser par le menu de gauche."
+            },
+            {
+              "do": "Choisissez « Vidéo ». Le texte doit se retrouver dans le champ du Studio Vidéo. Ne lancez rien.",
+              "why": "Le menu confie votre texte au studio suivant juste avant de changer de page, c'est ce qui vous fait gagner la ressaisie."
+            },
+            {
+              "do": "Revenez à « Musique » par le même menu, puis cliquez sur le « + » en haut du menu de gauche et repérez « Musique » et « Voix off » dans la liste.",
+              "why": "Pour vérifier l'aller-retour, et pour connaître l'autre porte d'entrée, celle qui permet de créer n'importe quoi depuis n'importe où."
+            }
+          ],
+          "tip": "Le texte voyage quand vous passez par ce menu. Fermez-le avec la touche Échap si vous changez d'avis.",
+          "say": "Quand vous voulez essayer la même idée dans un autre studio, passez par le nom du studio en haut à gauche, votre texte vous suit.",
+          "more": [
+            "Faites la même chose avec un champ vide. Rien de bizarre ne doit apparaître.",
+            "Utilisez le bouton Précédent du navigateur après avoir changé de studio. Que devient votre texte ?",
+            "Cherchez « Isolateur de voix » dans le menu du nom du studio. Il n'y est pas d'après le code, est-ce gênant pour vous ?"
+          ],
+          "expect": "Le texte est repris dans l'autre studio. Le menu se ferme au clic ailleurs ou avec Échap. Le « + » liste « Musique » et « Voix off » si votre forfait les ouvre.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Préparer : outil, modèle, durée, prix",
+      "lead": "On choisit ce qu'on fabrique, avec quel moteur, pour combien de temps, et on lit le prix avant d'envoyer. Rien de payant ici.",
+      "why": "Avant de lancer une musique pour un client, une agence doit savoir ce qu'elle commande et ce que ça coûte. Cette rubrique apprend à régler le studio, à comparer les modèles et à lire l'estimation en crédits. C'est ce qui évite de découvrir après coup qu'une musique de trois minutes a vidé le budget du mois.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Choisir entre Musique et Effets sonores",
+          "why": "Le studio fabrique deux familles de sons. La musique est un morceau (ambiance, rythme, parfois chanté). Un effet sonore, ou bruitage, est un bruit court et précis, comme des pas, une sonnerie ou une foule. La puce « Outil » choisit la famille, et elle filtre la liste des modèles (les moteurs d'IA qui fabriquent le son) en conséquence. Une bonne habitude de formation consiste à toujours vérifier cette puce avant d'écrire, car un bruitage demandé à un moteur de musique donne rarement ce que l'on attend.",
+          "what": "Que la puce « Outil » change le texte d'aide du champ et la liste des modèles.",
+          "how": [
+            {
+              "do": "Cliquez sur la puce « Outil » à gauche sous le champ. Elle affiche le nom de l'outil actif, par exemple « Musique ».",
+              "why": "C'est l'endroit où l'on dit ce que l'on veut fabriquer. La puce n'apparaît que s'il existe plusieurs choix."
+            },
+            {
+              "do": "Choisissez « Effets sonores ». Lisez le texte d'aide du champ, il doit devenir « Décrivez le son, l’action ou l’ambiance à créer... ».",
+              "why": "Le texte d'aide s'adapte pour vous guider vers une bonne description."
+            },
+            {
+              "do": "Choisissez « Tous », puis ouvrez la liste des modèles (étape suivante) et notez ce qu'elle contient.",
+              "why": "« Tous » mélange musiques et bruitages. Les deux familles ont des durées et des réglages différents."
+            },
+            {
+              "do": "Revenez sur « Musique ».",
+              "why": "Pour repartir de l'état normal avant les étapes suivantes."
+            }
+          ],
+          "tip": "Si la puce « Outil » n'existe pas chez vous, notez-le : il n'y a probablement qu'une famille de modèles pour votre forfait.",
+          "say": "Avant d'écrire, regardez la puce Outil pour savoir si vous demandez une musique ou un bruitage.",
+          "more": [
+            "Changez d'outil avec un texte déjà écrit. Le texte reste-t-il ?",
+            "Changez d'outil plusieurs fois très vite. Le modèle affiché reste-t-il cohérent avec l'outil ?",
+            "Ouvrez le panneau « Réglages » (icône en haut à droite). La ligne « Outil » suit-elle votre choix de la puce ?"
+          ],
+          "expect": "Le texte d'aide du champ et la liste des modèles suivent l'outil choisi.",
+          "shot": null
+        },
+        {
+          "id": "2.2",
+          "title": "Choisir un modèle",
+          "why": "Un modèle est le moteur d'IA qui fabrique le son. Chaque modèle a son style, ses réglages, ses durées possibles et son prix. La fenêtre des modèles les présente sous forme de cartes avec leur nom, leur fournisseur et une courte description. Choisir en connaissance de cause évite de prendre un moteur trop cher pour un simple essai, ou trop limité pour une vraie livraison. Une carte grisée porte la mention « Mettre à niveau le forfait » : le modèle existe, mais votre forfait (l'abonnement de l'espace) ne l'ouvre pas.",
+          "what": "Que la fenêtre des modèles s'ouvre, que la recherche et le choix fonctionnent, et que les modèles fermés par le forfait soient signalés.",
+          "how": [
+            {
+              "do": "Cliquez sur le nom du modèle sous le champ (celui qui porte les deux petites flèches).",
+              "why": "C'est la porte d'entrée de la fenêtre « Modes & Modèles »."
+            },
+            {
+              "do": "Dans « Rechercher des modèles », tapez un mot (par exemple « effets »), puis effacez-le.",
+              "why": "Pour vérifier que la recherche filtre sur le nom, le fournisseur et la description, et qu'on retrouve la liste complète ensuite."
+            },
+            {
+              "do": "Survolez une carte. Repérez l'épingle « Épingler », la flèche « Voir les détails du modèle » et, selon les modèles, les icônes « Expérimental » ou « Optimisé pour la vitesse ».",
+              "why": "L'épingle garde vos modèles favoris sous la main. Les icônes préviennent qu'un modèle est encore en test ou privilégie la rapidité."
+            },
+            {
+              "do": "Cliquez sur une carte pour la choisir. La fenêtre se ferme et le nom du modèle change sous le champ.",
+              "why": "Changer de modèle remet les réglages à leurs valeurs de départ. C'est normal, mais il faut le savoir pour ne pas croire qu'un réglage a disparu."
+            },
+            {
+              "do": "Si une carte est grisée avec « Mettre à niveau le forfait », cliquez dessus. Vous devez arriver sur Facturation.",
+              "why": "Pour vérifier que le blocage mène directement à l'endroit où l'on peut agir."
+            }
+          ],
+          "tip": "Les épingles et le dernier modèle utilisé sont gardés dans votre navigateur, pas dans votre compte. Sur un autre ordinateur, vous repartirez de zéro.",
+          "say": "Ouvrez la fenêtre des modèles quand vous hésitez, chaque carte dit qui fabrique le son et si votre forfait l'ouvre.",
+          "more": [
+            "Tapez une recherche qui ne donne rien. Le message est-il clair ?",
+            "Épinglez un modèle, rechargez la page, ouvrez la fenêtre : l'épingle est-elle toujours là ?",
+            "Ouvrez « Voir les détails du modèle ». Comprenez-vous la page, sans aide ?"
+          ],
+          "expect": "Une grille de cartes, une recherche qui filtre, un choix qui se reflète sous le champ, et un lien vers Facturation sur chaque carte fermée.",
+          "shot": "2.2"
+        },
+        {
+          "id": "2.3",
+          "title": "Régler la durée et les options",
+          "why": "La durée est la longueur du son demandé. C'est le réglage qui pèse le plus sur le prix, puisque le code facture au nombre de secondes pour la plupart des modèles audio. Selon le modèle, les choix vont de quelques secondes (bruitage) à plusieurs minutes (musique), ou n'existent pas du tout. D'autres options apparaissent : « Instrumental » (sans chant ni paroles), « Boucle » (un son conçu pour se répéter sans coupure), « Format de fichier » (MP3 léger, WAV plus lourd mais sans compression) et « Graine » (un nombre qui permet de refaire un résultat identique). Les puces en montrent quelques-unes, l'engrenage ouvre toutes les autres.",
+          "what": "Que les puces et la fenêtre « Options » montrent les mêmes réglages, que « Réinitialiser » remette les valeurs de départ, et que la durée la plus courte soit trouvable.",
+          "how": [
+            {
+              "do": "Sur un écran large, regardez les puces à droite du nom du modèle (Durée, et selon le modèle Instrumental, Format de fichier...). Cliquez sur « Durée » et choisissez la valeur la plus courte.",
+              "why": "La durée la plus courte limite la dépense de vos essais."
+            },
+            {
+              "do": "Cliquez sur l'engrenage (infobulle « Afficher les options liées au modèle »). La fenêtre « Options » s'ouvre.",
+              "why": "Elle liste tous les réglages du modèle, y compris ceux que les puces ne montrent pas. Un point rouge sur l'engrenage signale qu'un réglage a bougé."
+            },
+            {
+              "do": "Dans « Options », modifiez un réglage, puis cliquez sur « Réinitialiser ».",
+              "why": "Pour vérifier que l'on peut toujours revenir aux valeurs de départ sans tout reprendre."
+            },
+            {
+              "do": "Cliquez sur « Confirmer », puis ouvrez le panneau « Réglages » (icône en haut à droite). Vérifiez que les choix sont les mêmes.",
+              "why": "Les puces, la fenêtre et le panneau pilotent les mêmes valeurs. Si l'un change, les autres doivent suivre."
+            },
+            {
+              "do": "Si le modèle propose « Instrumental », basculez-le et observez le texte d'aide du champ.",
+              "why": "Instrumental coupé, le champ demande de décrire aussi les paroles. Instrumental activé, il ne demande que la musique."
+            }
+          ],
+          "tip": "Un réglage laissé sur « Automatique » ou sans valeur signifie que le fournisseur décide. Pour un essai à budget serré, fixez au contraire la durée vous-même.",
+          "say": "Quand vous voulez maîtriser le prix, fixez vous-même la durée avant d'envoyer, c'est elle qui coûte.",
+          "more": [
+            "Choisissez la durée la plus longue sans envoyer. Le nombre de crédits bouge-t-il (étape 2.4) ?",
+            "Changez de modèle après avoir réglé la durée. Les réglages sont-ils remis à zéro, et vous prévient-on ?",
+            "Sous 1 024 pixels de large, les puces disparaissent. Retrouvez-vous les mêmes choix par l'engrenage ?"
+          ],
+          "expect": "Les réglages sont cohérents entre puces, fenêtre « Options » et panneau « Réglages », et « Réinitialiser » fonctionne.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Lire l'estimation en crédits et le bouton d'envoi",
+          "why": "Avant de lancer, le studio affiche à droite du champ une petite pile de pièces suivie d'un nombre. C'est l'estimation de ce que la fabrication va coûter, en crédits. L'infobulle parle d'un minimum, donc le coût final peut être différent. Votre solde se consulte dans Facturation. Lire ce nombre avant chaque envoi évite les mauvaises surprises. La flèche d'envoi reste grisée tant qu'il manque la description, et son infobulle dit pourquoi, au lieu de laisser croire que l'outil est cassé.",
+          "what": "Que l'estimation avant l'envoi existe, se comprenne seule, et que le bouton grisé explique ce qui manque.",
+          "how": [
+            {
+              "do": "Champ vide, survolez la flèche d'envoi grisée. L'infobulle doit dire « Décrivez la musique à composer ».",
+              "why": "Pour vérifier que l'outil nomme ce qui manque, sans vous laisser deviner."
+            },
+            {
+              "do": "Écrivez « Musique douce pour un hall d'hôtel ». La flèche doit s'activer.",
+              "why": "Une description courte suffit pour activer l'envoi."
+            },
+            {
+              "do": "Repérez le nombre à côté de la pile de pièces et lisez l'infobulle « Crédits minimum requis pour utiliser ce modèle ».",
+              "why": "C'est le prix à connaître avant de cliquer."
+            },
+            {
+              "do": "Changez de modèle deux ou trois fois et notez chaque nombre. Puis changez la durée (la plus courte, puis la plus longue) sans envoyer et notez si le nombre bouge.",
+              "why": "Pour comparer les moteurs et voir si l'estimation suit vos réglages, ce que le code ne garantit pas pour la musique."
+            },
+            {
+              "do": "Ouvrez le menu de votre profil, « Facturation », et notez « Total des crédits restants ».",
+              "why": "Sans ce chiffre de départ, vous ne pourrez pas vérifier ce qui a été débité à l'étape 3.3."
+            }
+          ],
+          "tip": "Prenez une capture du nombre avant d'envoyer. Si aucun nombre n'apparaît, notez-le : le modèle n'a pas de prix, ou le compte n'affiche pas les crédits. Si la flèche est remplacée par un cadenas, c'est que le modèle n'est pas dans votre forfait.",
+          "say": "Quand vous êtes sur le point de lancer, lisez le nombre à côté de la pile de pièces, c'est ce que vous allez payer au minimum.",
+          "more": [
+            "Passez de la durée la plus courte à la plus longue. Si le nombre ne change pas, notez-le sans conclure : le coût réel peut quand même dépendre de la durée.",
+            "Écrivez une description de plusieurs lignes. Qu'indique le studio quand la longueur maximale du modèle est atteinte ?",
+            "Appuyez sur Entrée avec le champ vide, puis avec du texte, sans envoyer de vraie demande payante. Que se passe-t-il ?"
+          ],
+          "expect": "Un nombre de crédits visible avant l'envoi (si le modèle a un prix), une infobulle compréhensible, et un bouton d'envoi qui explique pourquoi il est grisé.",
+          "shot": "2.4"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Fabriquer, écouter, varier",
+      "lead": "On écrit une bonne description, on lance une courte fabrication, on écoute, on varie. C'est ici que les crédits se dépensent.",
+      "why": "C'est le coeur du travail. Un client demande une ambiance pour son film, vous proposez un morceau, il répond « plus lent, avec de la guitare ». Cette rubrique apprend à décrire un son, à lancer une fabrication courte, à écouter le résultat et à le faire évoluer sans tout recommencer. Toutes les fabrications se font en version courte et vous en notez le prix.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Écrire une bonne description sonore",
+          "why": "On appelle cette description une invite (ou prompt musical) : le texte que l'IA lit pour savoir quoi fabriquer. Pour une musique, une bonne invite dit le genre, l'ambiance, les instruments, le rythme et l'usage prévu. Plus elle est précise, moins on gaspille de crédits en essais. Les messages d'erreur du studio recommandent d'éviter les noms d'artistes réels et les paroles protégées, et de décrire plutôt le genre, l'époque, les instruments et l'ambiance. À la différence du studio Image, la musique n'a ni « Surprenez-moi » ni « Améliorer » d'après le code.",
+          "what": "Que le champ accepte une description, que le texte d'aide soit utile et que l'Éditeur de prompt soit trouvable. Aucune génération ici.",
+          "how": [
+            {
+              "do": "Choisissez l'outil « Musique » et la durée la plus courte.",
+              "why": "Pour que la description que vous écrivez soit prête à l'envoi dans l'étape suivante."
+            },
+            {
+              "do": "Écrivez « Musique instrumentale douce pour une vidéo de présentation d'hôtel à Abidjan, piano et guitare acoustique, tempo lent, ambiance chaleureuse. ».",
+              "why": "Cette invite donne un usage, un genre, des instruments, un rythme et une ambiance. Chaque élément réduit le hasard."
+            },
+            {
+              "do": "Relisez-la en vous demandant s'il manque le genre, les instruments, le rythme, l'ambiance ou l'usage.",
+              "why": "C'est la grille de contrôle à transmettre à vos collègues."
+            },
+            {
+              "do": "Cliquez sur l'icône « Éditeur de prompt » en haut à droite et regardez ce qu'elle propose. Fermez sans rien appliquer.",
+              "why": "C'est un panneau de discussion qui aide à reformuler une invite. Cet usage est à préciser avec l'équipe produit, notez si son utilisation coûte des crédits."
+            },
+            {
+              "do": "Ne lancez pas encore. Gardez le texte pour l'étape 3.2.",
+              "why": "L'envoi est payant et se fait à l'étape suivante, après relecture du prix."
+            }
+          ],
+          "tip": "N'écrivez jamais le nom d'un artiste connu ni des paroles d'une chanson existante. Décrivez le style avec des mots à vous.",
+          "say": "Quand vous décrivez un son, donnez le genre, l'ambiance, les instruments, le rythme et l'usage, jamais un nom d'artiste.",
+          "more": [
+            "Écrivez la description en anglais, puis en français. Les deux sont-elles acceptées par le champ ?",
+            "Collez un texte très long. La longueur maximale dépend du modèle (d'après le catalogue, entre 800 et 2 000 caractères), que fait le champ au-delà ?",
+            "Appuyez sur Maj+Entrée dans le champ. Obtenez-vous un retour à la ligne, sans envoi ?"
+          ],
+          "expect": "Une description saisie, aucune fabrication lancée, et une idée claire de ce qui fait une bonne invite.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Lancer une première musique courte (payant)",
+          "why": "C'est le moment où l'IA compose. L'envoi débite des crédits, d'après le code après la création du fichier sonore, donc une fabrication qui échoue avant d'aboutir ne devrait pas être facturée, ce que vous vérifierez dans Facturation. Pendant l'attente, le studio affiche « Composition en cours... » et prévient que cela peut prendre plusieurs minutes. Contrairement aux vidéos, il ne dit pas que vous pouvez quitter la page, et il n'y a pas de bouton pour annuler : restez donc sur l'écran.",
+          "what": "Que l'envoi lance bien la fabrication, que l'attente soit expliquée, et que le résultat arrive avec la bonne adresse.",
+          "how": [
+            {
+              "do": "Vérifiez que le modèle est celui dont l'estimation est la plus basse parmi ceux que vous avez comparés, que la durée est la plus courte, que votre invite est en place, et notez le nombre de crédits affiché.",
+              "why": "Parce qu'une fois lancée, la fabrication ne s'annule pas."
+            },
+            {
+              "do": "Cliquez sur la flèche d'envoi (ou appuyez sur Entrée).",
+              "why": "C'est l'action payante du cahier. Les deux gestes font la même chose."
+            },
+            {
+              "do": "Observez l'écran « Composition en cours... » et sa phrase « La génération peut prendre plusieurs minutes. Veuillez patienter. ». Ne quittez pas la page.",
+              "why": "Pour vérifier que l'attente est expliquée et que le studio ne donne pas l'impression d'avoir planté."
+            },
+            {
+              "do": "Attendez la fin. L'adresse du navigateur change et se termine par un identifiant.",
+              "why": "Cet identifiant est celui de votre musique, il permet de la retrouver ou de la partager."
+            }
+          ],
+          "tip": "Le premier clic après le chargement d'une page n'est parfois pas pris en compte. Si rien ne se passe, vérifiez que « Composition en cours... » est bien affiché avant de recliquer, pour ne pas payer deux fois.",
+          "say": "Quand vous lancez une fabrication sonore, restez sur la page jusqu'au résultat et notez le prix avant de cliquer.",
+          "more": [
+            "Cliquez deux fois très vite sur la flèche. Le code ignore le second envoi pendant le premier, le constatez-vous ?",
+            "Pendant l'attente, rechargez la page avec F5 (une seule fois, sur une durée courte). La musique apparaît-elle quand même dans « Créations » ? Constatez et notez.",
+            "Coupez le Wi-Fi pendant l'attente. Quel message s'affiche, et votre texte est-il conservé dans le champ ?"
+          ],
+          "expect": "L'écran d'attente apparaît, puis le résultat s'ouvre à une adresse propre, et le solde baisse d'un montant proche de l'estimation.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Écouter et lire le résultat",
+          "why": "Une fois la musique prête, l'écran devient un petit poste d'écoute. Vous y trouvez un lecteur avec la forme d'onde, la durée, un bouton de téléchargement, parfois une jaquette (image de couverture) et des paroles, et la description utilisée, que l'on peut copier d'un clic. Écouter tout de suite avec un casque, c'est le seul vrai test de qualité, aucun chiffre ne remplace l'oreille. Le panneau « Détails » indique ensuite ce que la fabrication a coûté, et le poids du fichier.",
+          "what": "Que le lecteur joue le son, que la durée corresponde à la demande, et que le coût réel se retrouve dans « Détails ».",
+          "how": [
+            {
+              "do": "Cliquez sur le bouton lecture du lecteur et écoutez au moins dix secondes avec un casque.",
+              "why": "Le jugement d'un son se fait à l'oreille. Notez si le style correspond à la description."
+            },
+            {
+              "do": "Regardez la durée affichée à droite du lecteur et comparez-la avec la durée demandée.",
+              "why": "Pour repérer un écart entre ce qui a été commandé et ce qui est livré."
+            },
+            {
+              "do": "S'il y a des paroles, repérez-les sous le lecteur et testez « Copier ». Cliquez ensuite sur la description affichée en dessous, le toast doit dire « Invite copiée dans le presse-papiers ».",
+              "why": "Copier la description permet de la réutiliser ou de la transmettre à un collègue."
+            },
+            {
+              "do": "Cliquez sur le menu « Options » (les trois points en haut à droite) puis « Détails ». Lisez « Utilisation » (en crédits) et « Taille du fichier ».",
+              "why": "Pour comparer le prix réel à l'estimation lue à l'étape 2.4."
+            },
+            {
+              "do": "Ouvrez Facturation et comparez « Total des crédits restants » avec la valeur relevée avant l'envoi.",
+              "why": "C'est la preuve que le débit correspond à ce qui a été annoncé."
+            }
+          ],
+          "tip": "Notez trois chiffres, l'estimation, l'utilisation affichée dans « Détails » et la baisse du solde. S'ils ne se ressemblent pas, c'est un point à signaler.",
+          "say": "Quand une musique arrive, écoutez-la au casque, puis vérifiez dans Détails ce qu'elle a coûté.",
+          "more": [
+            "La musique démarre-t-elle sans attendre, ou le lecteur reste-t-il longtemps en chargement ?",
+            "Ouvrez la page dans un deuxième onglet du navigateur. Le lecteur y fonctionne-t-il aussi ?",
+            "Mettez en pause, changez de page, revenez par la Bibliothèque. Le son reprend-il bien du début ?"
+          ],
+          "expect": "Un lecteur qui joue, une durée cohérente, une invite copiable, un coût visible dans « Détails » proche de l'estimation.",
+          "shot": "3.3"
+        },
+        {
+          "id": "3.4",
+          "title": "Varier avec Remixer ou repartir avec Nouveau (payant en option)",
+          "why": "Un client ne valide presque jamais le premier essai. « Remixer » ramène dans le champ la même description, le même modèle et les mêmes réglages, sans rien lancer, pour que vous changiez un seul élément et compariez. « Nouveau » repart d'un écran vide. Varier un élément à la fois permet de comprendre ce qui change le résultat, au lieu de tout modifier et de ne rien comprendre.",
+          "what": "Que Remixer reprenne la description et les réglages sans débiter, et que Nouveau vide l'écran.",
+          "how": [
+            {
+              "do": "Sous le lecteur, repérez la ligne « Que souhaitez-vous faire ? » et survolez « Remixer ». L'infobulle dit « Réutiliser cette invite, ce modèle et ces paramètres ».",
+              "why": "Pour savoir ce que le bouton fait avant de cliquer."
+            },
+            {
+              "do": "Cliquez sur « Remixer ». Vérifiez que la description, le modèle et la durée sont revenus. Notez que le solde de crédits n'a pas bougé.",
+              "why": "Remixer prépare la prochaine fabrication, il ne la lance pas."
+            },
+            {
+              "do": "Changez un seul mot, par exemple remplacez « piano » par « violoncelle ».",
+              "why": "Un seul changement à la fois, sinon on ne sait plus ce qui a produit la différence."
+            },
+            {
+              "do": "Facultatif, payant : relancez avec la même durée courte, puis écoutez les deux versions l'une après l'autre.",
+              "why": "Pour sentir l'effet du mot changé. Cette variation compte dans vos cinq fabrications."
+            },
+            {
+              "do": "Cliquez sur « Nouveau » (infobulle « Composer une nouvelle musique »).",
+              "why": "Pour vérifier que l'écran se vide et que le réglage retrouve ses valeurs de départ."
+            }
+          ],
+          "tip": "Après un envoi réussi, le champ se vide. Si vous voulez réutiliser la description, passez par Remixer plutôt que de la retaper.",
+          "say": "Quand un client demande une variante, cliquez sur Remixer et changez un seul élément à la fois.",
+          "more": [
+            "Remixez une musique créée avec un modèle que vous avez ensuite changé. Le studio le rétablit-il ?",
+            "Remixez, puis passez à l'outil « Effets sonores ». La description est-elle conservée ?",
+            "Remixez deux fois de suite sans envoyer. Rien ne doit être débité."
+          ],
+          "expect": "Remixer remet invite, modèle et réglages sans coût, Nouveau vide l'écran, et la variante payante apparaît à côté de la première.",
+          "shot": null
+        },
+        {
+          "id": "3.5",
+          "title": "Fabriquer un effet sonore court (payant)",
+          "why": "Un effet sonore se commande comme une musique, mais il est bref et précis. Une agence s'en sert pour souligner une transition, une ouverture de porte, un clic de bouton dans une vidéo de démonstration. Les durées vont de quelques secondes, et la longueur maximale de la description est plus courte que pour une musique (800 caractères d'après le catalogue). Certains modèles proposent « Boucle » pour produire un son qui peut se répéter sans coupure audible.",
+          "what": "Que l'outil « Effets sonores » produise un son court fidèle à la description, avec sa propre durée et son propre prix.",
+          "how": [
+            {
+              "do": "Choisissez l'outil « Effets sonores », puis la durée la plus courte proposée.",
+              "why": "Un bruitage coûte peu quand il est court, c'est le meilleur terrain d'essai."
+            },
+            {
+              "do": "Écrivez « Une porte en bois qui se ferme dans une pièce vide, léger écho ».",
+              "why": "Un bruitage se décrit avec la matière, le lieu et l'action."
+            },
+            {
+              "do": "Notez le nombre de crédits affiché, puis cliquez sur la flèche d'envoi.",
+              "why": "Parce que c'est une fabrication payante, comptée dans vos cinq."
+            },
+            {
+              "do": "Écoutez le résultat, comparez sa durée à celle demandée, et ouvrez « Détails » pour lire l'utilisation.",
+              "why": "Pour vérifier que durée et prix correspondent à ce qui a été annoncé."
+            }
+          ],
+          "tip": "Un bruitage trop long se coupe au montage. Commandez toujours court, vous pourrez le répéter.",
+          "say": "Pour un bruitage, décrivez la matière, le lieu et l'action, et demandez la durée la plus courte.",
+          "more": [
+            "Si l'option « Boucle » existe, activez-la et écoutez la fin du son suivie de son début. Est-ce fluide ?",
+            "Demandez un son avec un fond de voix. Le résultat est-il cohérent avec la description ?",
+            "Écrivez la description dans une autre langue. Le résultat change-t-il ?"
+          ],
+          "expect": "Un son court, de la bonne durée, avec un coût visible dans « Détails ».",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Garder, retrouver, partager",
+      "lead": "Télécharger, renommer, retrouver dans Créations et dans la Bibliothèque, partager, supprimer.",
+      "why": "Une musique n'a de valeur que si on la retrouve et si on peut la livrer. Dans une agence, le fichier part chez le monteur, le titre doit parler à l'équipe et le client doit parfois écouter la proposition. Cette rubrique vérifie que le son ne se perd pas et que le partage respecte les droits de chacun.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Télécharger et renommer",
+          "why": "Télécharger, c'est enregistrer le fichier sonore sur votre ordinateur pour le donner au monteur ou le glisser dans un logiciel de montage. Le format dépend du modèle : MP3 (léger, suffisant pour une proposition) ou WAV (non compressé, plus lourd, préféré pour une livraison finale). Renommer sert à retrouver le morceau : sans titre, la musique s'affiche comme « Ressource sans titre » dans la barre du haut et « Musique sans titre » dans la Bibliothèque. Les droits d'utilisation des sons générés dans des films clients sont à préciser avec l'équipe produit avant toute diffusion.",
+          "what": "Que le fichier téléchargé se lise hors du navigateur, que le titre se modifie et se conserve.",
+          "how": [
+            {
+              "do": "Sur le lecteur, cliquez sur l'icône de téléchargement à droite.",
+              "why": "C'est le raccourci le plus rapide pour récupérer le fichier."
+            },
+            {
+              "do": "Ouvrez le menu « Options » (les trois points en haut à droite) et repérez « Télécharger l’audio ». S'il y a une jaquette, repérez aussi « Télécharger l’image de couverture ».",
+              "why": "Le même fichier est proposé aux deux endroits, la jaquette est une image à part."
+            },
+            {
+              "do": "Ouvrez le fichier téléchargé avec le lecteur de votre ordinateur. Vérifiez qu'il joue, que la durée est la même et notez son format.",
+              "why": "Un fichier qui ne s'ouvre qu'en ligne ne sert à rien au monteur."
+            },
+            {
+              "do": "Cliquez sur le titre en haut à gauche, tapez « Essai hôtel court » puis Entrée. Pour annuler, Échap.",
+              "why": "Un titre parlant évite de rechercher un fichier par sa date."
+            },
+            {
+              "do": "Rechargez la page avec F5.",
+              "why": "Pour vérifier que le titre est bien enregistré, pas seulement affiché."
+            }
+          ],
+          "tip": "Prenez l'habitude de nommer chaque son avec le client et l'usage, par exemple « Hotel_Abidjan_ambiance_30s ».",
+          "say": "Quand une musique vous plaît, renommez-la tout de suite et téléchargez-la, avant qu'elle ne se noie dans la liste.",
+          "more": [
+            "Le menu « Options » est-il le même pour un effet sonore ?",
+            "Si le modèle propose un format de fichier, comparez la taille d'un MP3 et d'un WAV de même durée (étape 2.3).",
+            "Si le mode privé est actif, cette musique est-elle gardée ? Le code indique que l'écran Musique n'est pas couvert par le mode privé, constatez et notez."
+          ],
+          "expect": "Un fichier lisible hors du navigateur, un titre modifiable qui se conserve après rechargement.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Retrouver dans Créations et dans la Bibliothèque",
+          "why": "Il y a deux façons de retrouver ce que vous avez fabriqué. L'onglet « Créations » du studio affiche un fil de vos sons avec un lecteur directement dans la liste, une recherche, et un bouton « Utiliser comme départ ». La Bibliothèque range tout dans des cartes, dont « Musiques », qui rassemble musiques, effets sonores et pistes. Le fonctionnement général de la Bibliothèque est testé dans son propre cahier. Ici, on vérifie seulement que ce que vous venez de fabriquer y est, bien nommé, avec le bon modèle et le bon coût.",
+          "what": "Que la musique créée se retrouve à l'identique dans Créations et dans la carte « Musiques » de la Bibliothèque.",
+          "how": [
+            {
+              "do": "En haut au centre du studio, cliquez sur l'onglet « Créations ». Écoutez un morceau directement dans la liste et testez « Rechercher... » avec un mot du titre.",
+              "why": "C'est le chemin le plus court pour reprendre un travail de la veille."
+            },
+            {
+              "do": "Cliquez sur l'onglet « Bibliothèque » (ou ouvrez la Bibliothèque dans le menu de gauche) puis sur la carte « Musiques ».",
+              "why": "C'est le rangement permanent, partagé par tous vos outils."
+            },
+            {
+              "do": "Repérez votre musique dans la liste : jaquette, titre, date, modèle, crédits, lecteur. Lisez le total « Total N musiques ».",
+              "why": "Pour vérifier que les informations sont complètes et correspondent à ce que vous avez noté."
+            },
+            {
+              "do": "Cliquez sur « Actions » à droite de la ligne et lisez les entrées : « Ouvrir dans le studio », « Renommer », « Télécharger », « Lier à un dossier », « Partager », « Ouvrir dans un nouvel onglet », « Supprimer ».",
+              "why": "Pour connaître les actions possibles sans quitter la liste."
+            },
+            {
+              "do": "Cliquez sur le titre de la musique. Le studio doit s'ouvrir sur cette musique.",
+              "why": "Pour vérifier que la liste et le studio mènent au même fichier."
+            }
+          ],
+          "tip": "Si une ligne affiche « Fichier audio indisponible », notez le titre : le fichier a disparu côté serveur.",
+          "say": "Pour retrouver un son, passez par Créations pour le travail récent et par la carte Musiques pour l'archive.",
+          "more": [
+            "Combien de lignes sont chargées d'un coup ? Si le bouton « Charger plus » apparaît, que se passe-t-il au clic ?",
+            "Cherchez un mot qui n'existe pas. Le message d'une liste vide est-il clair ?",
+            "Votre musique est-elle aussi visible dans la carte « Musiques » d'un collègue qui n'a pas reçu l'accès ? Elle ne doit pas l'être."
+          ],
+          "expect": "La musique créée apparaît dans Créations et dans la carte « Musiques », avec son titre, son modèle et son coût, et un clic mène au studio.",
+          "shot": "4.2"
+        },
+        {
+          "id": "4.3",
+          "title": "Partager avec un collègue",
+          "why": "Le partage décide qui peut écouter et réutiliser un son. Il sert à faire passer une proposition de brouillon personnel à ressource d'équipe, ou à la montrer à un client. La fenêtre « Qui a accès » propose des niveaux, du plus étroit au plus large. Le partage avec la communauté est réservé aux images et aux vidéos d'après le code, il ne devrait donc pas être proposé pour une musique. Un lien public rend le son accessible à toute personne qui possède l'adresse, ce qui sort de l'agence.",
+          "what": "Que le partage suive les droits, qu'un collègue voie bien ce que vous avez ouvert, et que les options inadaptées au son soient absentes.",
+          "how": [
+            {
+              "do": "Sur une musique terminée, cliquez sur l'icône « Partager » en haut. La fenêtre « Qui a accès » s'ouvre.",
+              "why": "C'est le seul endroit où régler la diffusion d'un son."
+            },
+            {
+              "do": "Lisez les niveaux proposés (« Vous seul », les personnes invitées, tout l'espace de travail) et notez les options en dessous, lien public, communauté.",
+              "why": "Pour savoir ce qui est possible avant de choisir, et constater si « Partager avec la communauté » apparaît pour une musique."
+            },
+            {
+              "do": "Choisissez « Tout l'espace de travail ».",
+              "why": "Pour ouvrir le son à vos collègues de l'espace."
+            },
+            {
+              "do": "Demandez à un collègue d'ouvrir la carte « Musiques » de sa Bibliothèque. Notez ce qu'il peut faire : écouter, télécharger, renommer, supprimer.",
+              "why": "Pour constater que les droits suivent bien le choix de partage."
+            },
+            {
+              "do": "Repassez sur « Vous seul » et demandez-lui de recharger sa Bibliothèque.",
+              "why": "Pour vérifier que l'accès disparaît vraiment, sans délai ni résidu."
+            }
+          ],
+          "tip": "À faire à deux. N'activez pas « Lien public » sans l'accord de l'équipe de recette, il rend le son visible bien au-delà de l'agence.",
+          "say": "Quand vous partagez un son, choisissez le niveau le plus étroit qui suffit.",
+          "more": [
+            "Un collègue peut-il supprimer votre musique ? Devrait-il pouvoir le faire ?",
+            "Cherchez une action grisée ou absente chez le collègue et lisez son infobulle.",
+            "Après avoir repassé sur « Vous seul », le lien d'adresse du studio fonctionne-t-il encore chez lui ?"
+          ],
+          "expect": "Les droits suivent le choix de partage, sans délai ni accès résiduel, et la communauté n'est pas proposée pour un son.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Supprimer une musique de test",
+          "why": "Supprimer sert à ne pas encombrer la Bibliothèque de brouillons, et à retirer un son devenu inutile. La suppression est définitive d'après la fenêtre de confirmation. Rien dans le code n'indique un remboursement des crédits dépensés, ce que vous pouvez vérifier dans Facturation. Ne supprimez que vos propres essais.",
+          "what": "Que la suppression demande une confirmation claire, retire bien le son partout et ne touche pas aux autres.",
+          "how": [
+            {
+              "do": "Ouvrez une de vos musiques de test, puis le menu « Options » (les trois points) et cliquez sur « Supprimer » (en rouge).",
+              "why": "Le rouge signale une action sans retour."
+            },
+            {
+              "do": "Lisez la fenêtre « Supprimer la musique ». Elle demande « Voulez-vous vraiment supprimer cette composition ? » et précise que tout sera supprimé définitivement.",
+              "why": "Pour vérifier que l'avertissement est compréhensible."
+            },
+            {
+              "do": "Cliquez sur Annuler une première fois, vérifiez que rien n'a changé, puis recommencez et confirmez.",
+              "why": "Pour tester les deux issues de la fenêtre."
+            },
+            {
+              "do": "Vérifiez le message « La musique a été supprimée. », le retour à l'accueil du studio, puis l'absence du son dans Créations et dans la carte « Musiques ».",
+              "why": "La suppression doit être complète, sans ligne fantôme."
+            },
+            {
+              "do": "Comparez votre solde dans Facturation avec celui d'avant la suppression.",
+              "why": "Pour constater si supprimer rembourse quelque chose."
+            }
+          ],
+          "tip": "Ne supprimez que ce que vous avez vous-même créé pour le test.",
+          "say": "Avant de supprimer, lisez la fenêtre : un son supprimé ne revient pas, et rien n'indique que les crédits soient rendus.",
+          "more": [
+            "Supprimez depuis la liste de la Bibliothèque plutôt que depuis le studio. Le message est-il le même ?",
+            "Supprimez un son qu'un collègue venait d'ouvrir. Que voit-il en rechargeant ?",
+            "Utilisez le retour arrière du navigateur après la suppression. L'adresse du son supprimé affiche-t-elle une erreur ou revient-elle au studio ?"
+          ],
+          "expect": "Une confirmation claire, un message de succès, un son qui disparaît de tous les endroits, et un solde que vous avez comparé avant et après.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "L'Isolateur de voix",
+      "lead": "On nettoie un enregistrement pour ne garder que la voix. Une seule étape de cette rubrique consomme des crédits.",
+      "why": "Une interview tournée dans la rue, un message vocal enregistré près d'une climatisation ou une réunion captée au téléphone contiennent du bruit de fond (circulation, ventilateur, brouhaha) qui gêne le montage. L'isolateur sert à récupérer une voix propre avant de la mettre dans une vidéo. Cette rubrique apprend à choisir un bon fichier, à lancer le nettoyage, à comparer avant et après, et à retrouver le résultat.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Ouvrir l'isolateur et comprendre ce qu'il fait",
+          "why": "L'isolateur de voix prend un enregistrement sonore et en produit une version où le bruit de fond est réduit. Une voix isolée est le résultat : une piste contenant la voix nettoyée. D'après le code, l'outil rend une seule piste, la voix nettoyée, et garde l'original à côté. Il ne livre pas le bruit à part. L'écran ne propose aucun réglage et n'affiche aucune estimation de crédits avant l'envoi. Si le forfait ne l'ouvre pas, l'entrée du menu est grisée et le bouton d'envoi est remplacé par un cadenas.",
+          "what": "Que l'écran d'accueil de l'isolateur s'affiche, que la zone de dépôt soit compréhensible et que les types de fichiers acceptés soient annoncés.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, cliquez sur « Isolateur de voix ».",
+              "why": "Si la ligne est grisée avec un cadenas, notez ce que l'infobulle dit au survol, voir l'étape 7.1."
+            },
+            {
+              "do": "Lisez le titre « Isolateur de voix » et la phrase « Isolez la voix du bruit de fond. ».",
+              "why": "C'est la promesse de l'outil. Vous la comparerez au résultat à l'étape 5.3."
+            },
+            {
+              "do": "En bas, repérez la zone « Glissez-déposez ou téléchargez le fichier ici » et la liste des formats annoncés (flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav ou webm).",
+              "why": "Ce sont les seuls types acceptés. Un mp4 peut être un fichier vidéo dont on garde le son."
+            },
+            {
+              "do": "Cherchez à l'écran une mention de taille maximale, de durée maximale ou de coût. Notez ce que vous trouvez.",
+              "why": "Le code limite à 25 Mo côté serveur, mais l'écran ne l'annonce pas. Votre note dit si l'information manque aux utilisateurs."
+            }
+          ],
+          "tip": "Le cas d'une musique de fond sous une voix est à préciser avec l'équipe produit : constatez et notez si elle disparaît aussi.",
+          "say": "Retenez que l'isolateur garde la voix et en réduit le bruit, il ne sépare pas la musique et la voix en deux pistes.",
+          "more": [
+            "Passez la souris sur le bouton d'envoi. Que dit l'infobulle si le forfait ne l'ouvre pas ?",
+            "Cherchez comment revenir à la liste de vos voix isolées depuis cet écran.",
+            "Ouvrez l'écran sur téléphone. La zone de dépôt reste-t-elle utilisable ?"
+          ],
+          "expect": "Un écran propre avec la zone de dépôt, la liste des formats, un bouton d'envoi ou un cadenas selon le forfait.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Préparer un fichier et tester les refus",
+          "why": "Le résultat dépend du fichier. Un enregistrement très court, très bruité ou dans un format inattendu donne des surprises. Avant de dépenser des crédits, il faut savoir ce que l'outil accepte et comment il refuse. D'après le code, la vérification du type et de la taille se fait avant l'envoi au fournisseur de l'isolation, donc un fichier refusé ne devrait rien coûter. Les messages de refus sont à lire de près, notamment leur langue.",
+          "what": "Que le dépôt d'un bon fichier affiche un lecteur, et que les mauvais fichiers soient refusés avec un message compréhensible.",
+          "how": [
+            {
+              "do": "Préparez un enregistrement de 10 à 15 secondes qui vous appartient, par exemple votre voix au téléphone avec un ventilateur en fond.",
+              "why": "Court, il coûte peu. À vous, il respecte la vie privée de chacun."
+            },
+            {
+              "do": "Cliquez sur la zone (ou glissez le fichier dessus). Le fichier doit apparaître avec une icône, une onde et un bouton lecture.",
+              "why": "Pour vérifier que le fichier est bien pris en compte avant l'envoi et pour pouvoir l'écouter."
+            },
+            {
+              "do": "Survolez l'icône du fichier et cliquez sur la croix pour le retirer. Remettez-le ensuite.",
+              "why": "Pour vérifier qu'on peut se raviser avant d'envoyer."
+            },
+            {
+              "do": "Essayez de déposer un fichier qui n'est pas du son (un PDF ou une image) en le glissant sur la zone, puis cliquez sur la flèche d'envoi. Notez le message et sa langue.",
+              "why": "Pour vérifier que le refus est clair. Le sélecteur de fichiers filtre déjà, mais le glisser-déposer peut faire autrement."
+            },
+            {
+              "do": "Si vous avez un fichier son de plus de 25 Mo, essayez-le aussi. Sinon, notez que vous n'avez pas pu tester.",
+              "why": "Le code fixe cette limite, l'écran ne l'annonce pas."
+            }
+          ],
+          "tip": "N'utilisez jamais d'enregistrement de client, de collègue ou de réunion réelle sans accord de la personne.",
+          "say": "Avant d'isoler, vérifiez que le fichier est court, à vous, et dans un format de la liste.",
+          "more": [
+            "Déposez un fichier de 0 octet ou illisible. Quel message obtenez-vous ?",
+            "Déposez deux fichiers à la fois. Que fait l'écran ?",
+            "Renommez un fichier texte en .mp3 et essayez-le. Est-il refusé ?"
+          ],
+          "expect": "Un bon fichier s'affiche avec son lecteur, un mauvais fichier est refusé avec un message, et aucun crédit n'est débité pour un refus.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Isoler la voix et comparer (payant)",
+          "why": "C'est le moment où l'outil travaille. L'écran montre des barres grises en attente, puis un lecteur avec le son nettoyé. La case « Voir l'audio original » affiche, juste dessous, le fichier de départ, ce qui permet d'écouter l'avant et l'après l'un après l'autre. Le prix n'est pas annoncé avant l'envoi : il se découvre après, dans le panneau « Détails » et dans Facturation. C'est pourquoi on n'envoie qu'un fichier de quelques secondes.",
+          "what": "Que le résultat arrive, que la voix soit plus nette et que l'original reste consultable.",
+          "how": [
+            {
+              "do": "Notez votre solde dans Facturation, puis déposez votre fichier de 10 à 15 secondes.",
+              "why": "Parce qu'aucune estimation n'est donnée avant l'envoi."
+            },
+            {
+              "do": "Cliquez sur la flèche d'envoi en bas à droite. Observez l'écran d'attente.",
+              "why": "C'est l'action payante. Ne quittez pas la page."
+            },
+            {
+              "do": "Quand le résultat arrive, écoutez-le avec un casque. Cochez ensuite « Voir l'audio original » et écoutez l'« Audio original » juste dessous.",
+              "why": "Pour comparer, c'est la seule vraie évaluation."
+            },
+            {
+              "do": "Jugez trois choses : le bruit de fond est-il réduit, la voix reste-t-elle naturelle, la durée est-elle la même ?",
+              "why": "Ce sont les trois critères de qualité à transmettre à vos collègues."
+            },
+            {
+              "do": "Ouvrez Facturation et notez ce qui a été débité.",
+              "why": "Pour savoir ce que coûte un nettoyage de cette durée."
+            }
+          ],
+          "tip": "Si la voix sonne métallique ou si une partie manque, notez la minute précise et le type de bruit de fond.",
+          "say": "Quand vous nettoyez une voix, écoutez toujours l'original à côté du résultat avant de décider.",
+          "more": [
+            "Que se passe-t-il si vous quittez la page pendant le traitement ? Constatez et notez.",
+            "Cliquez deux fois sur la flèche. Le second envoi est-il ignoré ?",
+            "Isolez un fichier sans bruit de fond. Le résultat est-il identique à l'original ?"
+          ],
+          "expect": "Un lecteur « Audio isolé », un original consultable, une voix plus nette, et un débit visible dans Facturation.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Retrouver, télécharger et supprimer une voix isolée",
+          "why": "Une voix isolée n'est utile que si on peut la récupérer pour le montage. Le menu du haut propose le téléchargement des deux fichiers, le résultat et l'original. Le panneau « Détails » compare les tailles. La carte « Voix isolées » de la Bibliothèque garde l'historique. L'original est conservé avec le résultat : à la fin du test, il vaut mieux supprimer la voix isolée, ce qui supprime aussi les fichiers associés d'après la fenêtre de confirmation.",
+          "what": "Que les deux fichiers se téléchargent, que le titre reprenne le nom du fichier envoyé, que la Bibliothèque liste la voix isolée et que la suppression fonctionne.",
+          "how": [
+            {
+              "do": "Cliquez sur le menu « Options » (les trois points en haut à droite), puis sur « Audio isolé » pour télécharger le résultat, et « Fichier original » pour l'original.",
+              "why": "Pour récupérer les deux fichiers sans repasser par l'écran."
+            },
+            {
+              "do": "Ouvrez « Détails ». Lisez « Utilisation », « Fichier d'entrée » et « Fichier de sortie ».",
+              "why": "Pour comparer le coût et le poids avant et après."
+            },
+            {
+              "do": "Ouvrez la Bibliothèque, carte « Voix isolées ». Repérez votre ligne, notez l'en-tête de colonne et le texte de la liste.",
+              "why": "Pour vérifier que le titre est celui du fichier envoyé et que les libellés de la liste correspondent au contenu."
+            },
+            {
+              "do": "Dans le menu « Actions » de la ligne, cliquez sur « Supprimer » et confirmez dans la fenêtre « Supprimer la voix isolée ».",
+              "why": "Pour nettoyer votre essai et tester la suppression."
+            },
+            {
+              "do": "Vérifiez que la ligne a disparu et que le bouton « Nouvelle isolation » du menu de gauche ramène à l'écran d'accueil de l'isolateur.",
+              "why": "Pour terminer le cycle complet."
+            }
+          ],
+          "tip": "Si l'en-tête de la liste ou ses messages vides parlent de « discours » ou d'un autre mot qui ne correspond pas, notez-le.",
+          "say": "Pensez à supprimer vos voix isolées de test, l'original reste stocké tant qu'elles existent.",
+          "more": [
+            "Les deux téléchargements ont-ils des noms de fichier compréhensibles ?",
+            "Renommez la voix isolée depuis la Bibliothèque. Le nouveau titre est-il visible dans l'isolateur ?",
+            "Une voix isolée peut-elle être partagée avec un collègue ? Cherchez l'entrée « Partager »."
+          ],
+          "expect": "Deux fichiers téléchargés, des tailles lisibles, une ligne dans « Voix isolées », puis sa disparition après suppression.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Voix off et voix clonées",
+      "lead": "On choisit une voix de synthèse, on lui fait lire un texte, on retrouve le résultat. Le clonage de voix se lit et se contrôle, on ne le lance qu'avec votre propre voix.",
+      "why": "Une voix off est la voix qui lit le message d'une vidéo. Quand le comédien n'est pas disponible, ou pour un essai avant l'enregistrement définitif, on la fait lire par une voix de synthèse, c'est-à-dire fabriquée par l'IA. Cette rubrique parcourt le choix de la voix, la lecture d'un texte court et le clonage, qui crée une voix à l'image d'une vraie personne et qui demande des précautions particulières.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Choisir une voix",
+          "why": "Chaque voix de synthèse a un nom, un genre, un âge, un accent, des langues et un échantillon à écouter. La liste se filtre par langue, accent, cas d'utilisation, ton, âge et genre. Écouter l'échantillon avant de choisir évite de découvrir, après avoir payé, que la voix ne convient pas au ton de la marque. Une voix dont le modèle n'est pas dans votre forfait est marquée « Non disponible dans votre forfait » et son bouton mène à Facturation.",
+          "what": "Que la liste s'affiche, que les filtres et les échantillons fonctionnent et que le bouton « Utiliser cette voix » mène au studio.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, cliquez sur « Voix off ». Vous arrivez sur la liste des voix.",
+              "why": "L'entrée mène d'abord au choix de la voix, car c'est la première étape d'une voix off."
+            },
+            {
+              "do": "Lisez le titre « Voix off » et sa phrase d'aide. Ouvrez les filtres, choisissez une langue puis un genre.",
+              "why": "Pour vérifier que les filtres réduisent bien la liste."
+            },
+            {
+              "do": "Sur une carte, cliquez sur le bouton lecture de l'échantillon et écoutez.",
+              "why": "L'oreille juge mieux que la description. Si une carte affiche « Aucun aperçu disponible », notez-la."
+            },
+            {
+              "do": "Repérez sur une carte les pastilles « Public », « Espace de travail » ou « Privé » et les langues.",
+              "why": "La pastille dit qui peut utiliser la voix. Les langues disent ce que la voix sait lire."
+            },
+            {
+              "do": "Cliquez sur « Utiliser cette voix ». Le studio de voix off s'ouvre avec cette voix choisie.",
+              "why": "C'est le passage de la liste au travail."
+            }
+          ],
+          "tip": "Si une carte propose « Mettre à niveau le forfait », cliquez dessus, vous devez arriver sur Facturation.",
+          "say": "Écoutez toujours l'échantillon avant de choisir une voix, c'est gratuit.",
+          "more": [
+            "Combinez trois filtres qui ne donnent aucun résultat. Le message est-il clair ?",
+            "Lancez deux échantillons à la suite. Le premier s'arrête-t-il ?",
+            "Sur téléphone, toute la carte est cliquable. Le constatez-vous ?"
+          ],
+          "expect": "Une liste filtrable de voix avec échantillons, des pastilles de partage, et un bouton qui ouvre le studio avec la voix choisie.",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Lire un texte court et retrouver la voix off (payant)",
+          "why": "Dans le studio de voix off, vous écrivez le texte à faire lire. Le prix se calcule d'après le nombre de caractères de ce texte et le modèle de la voix : il apparaît à côté de la pile de pièces dès que vous écrivez. Il n'y a pas de longueur maximale affichée, le prix monte donc avec la longueur. Le résultat s'écoute, se copie et se télécharge. Il est rangé dans la carte « Voix off » de la Bibliothèque. Le titre de l'écran avant le résultat dit « Discours », un mot qui ne correspond pas au reste du produit.",
+          "what": "Que le prix suive le texte, que la voix lise correctement, et que le résultat se retrouve dans la Bibliothèque.",
+          "how": [
+            {
+              "do": "Dans le champ « Tapez une invite ici... », écrivez « Bienvenue à l'hôtel. Votre séjour commence ici. ».",
+              "why": "Un texte de moins de 60 caractères coûte peu."
+            },
+            {
+              "do": "Repérez le nombre à côté de la pile de pièces et lisez l'infobulle « Crédits pour ce texte avec cette voix ». Ajoutez une phrase et vérifiez qu'il augmente, puis retirez-la.",
+              "why": "Pour comprendre que le prix suit le texte."
+            },
+            {
+              "do": "Cliquez sur la flèche d'envoi. Attendez le résultat.",
+              "why": "C'est une fabrication payante, comptée dans vos cinq."
+            },
+            {
+              "do": "Écoutez, puis testez « Copier » sous le texte, et le menu « Options » › « Télécharger le fichier ».",
+              "why": "Pour vérifier que le texte et le son se récupèrent."
+            },
+            {
+              "do": "Ouvrez la Bibliothèque, carte « Voix off », et retrouvez votre voix off. Notez les mots utilisés dans la liste.",
+              "why": "Pour vérifier le rangement et la cohérence du vocabulaire (voix off, discours, transcriptions)."
+            }
+          ],
+          "tip": "Cliquez sur le nom de la voix au-dessus du champ pour en changer sans perdre votre texte, et sur l'icône d'information pour voir les langues qu'elle sait lire.",
+          "say": "Pour une voix off, écrivez d'abord un texte court : le prix suit le nombre de caractères.",
+          "more": [
+            "Faites lire un texte dans une langue que la voix ne liste pas. Que se passe-t-il ?",
+            "Écrivez des chiffres, une adresse web et un sigle. Comment sont-ils prononcés ?",
+            "Collez un texte très long sans l'envoyer. Que devient le prix affiché ?"
+          ],
+          "expect": "Un prix qui suit le texte, une voix off qui joue, un fichier téléchargeable, une ligne dans la carte « Voix off ».",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Lire et contrôler le clonage de voix",
+          "why": "Une voix clonée est une voix de synthèse fabriquée à partir de l'enregistrement d'une vraie personne. Elle peut ensuite lire n'importe quel texte avec le timbre de cette personne. C'est puissant et risqué : cloner la voix de quelqu'un sans son accord est interdit. C'est pourquoi l'écran demande de cocher une déclaration de consentement avant de cloner, et que le serveur la conserve comme preuve. Le bouton « Clonez votre voix » n'apparaît que si votre espace l'autorise. Dans cette étape, vous lisez, vérifiez les garde-fous, et ne clonez que votre propre voix, avec l'accord de l'équipe de recette.",
+          "what": "Que la fenêtre de clonage explique ses limites, exige le consentement et que la limite de voix clonées de l'espace soit visible.",
+          "how": [
+            {
+              "do": "Sur la liste « Voix off », cherchez le bouton « Clonez votre voix ». S'il est absent, notez-le et passez à l'étape suivante. S'il est grisé avec un cadenas, survolez-le.",
+              "why": "L'infobulle « Limite de voix clonées atteinte pour l'espace de travail. » explique le blocage."
+            },
+            {
+              "do": "Cliquez sur « Clonez votre voix ». Lisez la fenêtre « Clonage vocal instantané », puis la mention « Fichier audio ou vidéo, jusqu'à 5 Mo et 1 minute de durée ».",
+              "why": "Pour connaître les limites avant d'enregistrer."
+            },
+            {
+              "do": "Repérez le bouton « Enregistrer l'audio ». Ne l'utilisez que pour votre propre voix.",
+              "why": "L'enregistrement s'arrête seul au bout de 30 secondes d'après le code."
+            },
+            {
+              "do": "Lisez la déclaration « Je confirme par la présente ce qui suit : » et ses points (voix à vous ou accord écrit, majeur, pas une personnalité politique, mention que le contenu est généré par l'IA).",
+              "why": "C'est ce que chaque utilisateur s'engage à respecter. Vous devez pouvoir l'expliquer à vos collègues."
+            },
+            {
+              "do": "Ne cochez rien et cliquez sur « Cloner la voix » avec les champs vides. Notez ce qui est exigé. Fermez la fenêtre.",
+              "why": "Pour vérifier que rien ne part sans nom, langue, genre, fichier et consentement."
+            }
+          ],
+          "tip": "Ne clonez jamais la voix d'un client, d'un collègue absent ou d'une personnalité. Pour un vrai essai de clonage, utilisez votre voix seulement, et seulement si l'équipe de recette vous l'a demandé.",
+          "say": "Retenez qu'on ne clone qu'une voix dont on a l'accord écrit, et que l'écran le fait cocher.",
+          "more": [
+            "Après un clonage réussi, vérifiez dans le menu de la voix que son audience par défaut est « Privé », et ne la passez jamais en « Public ».",
+            "Déposez un fichier de plus de 5 Mo. Le message est-il en français ?",
+            "Annulez en milieu de formulaire puis rouvrez-le. Vos saisies sont-elles conservées ?"
+          ],
+          "expect": "Une fenêtre qui explique ses limites, un consentement obligatoire, une limite de voix clonées visible, et aucune voix créée sans votre accord.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Forfait, erreurs, téléphone, langue",
+      "lead": "Les conditions d'usage réelles : ce qui est fermé, ce qui échoue, le petit écran, l'anglais.",
+      "why": "Dans la vraie vie, les collègues ne travaillent pas tous de la même façon. Certains ont un forfait limité, d'autres manquent de crédits au pire moment, beaucoup valident sur téléphone et l'agence travaille en plusieurs langues. Cette rubrique vérifie que les studios audio restent cohérents et expliquent ce qui ne marche pas.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Forfait et entrées grisées",
+          "why": "Un forfait est l'abonnement qui détermine les outils et les modèles auxquels vous avez accès. Ce qu'il ne permet pas doit se voir et s'expliquer. Dans le code, une entrée du menu qui n'est pas dans le forfait reste visible mais grisée, avec un cadenas et l'infobulle « Non inclus dans votre forfait » qui n'apparaissent qu'au survol. À l'intérieur du studio, la flèche d'envoi est remplacée par un cadenas qui mène à Facturation. L'entrée « Voix off » ne figure pas dans la liste des entrées grisées d'après le code : elle reste normale et c'est son bouton d'envoi qui se bloque.",
+          "what": "Que ce que le forfait ne permet pas soit visible, expliqué, et mène à Facturation.",
+          "how": [
+            {
+              "do": "Avec un compte dont le forfait est limité, repérez dans le menu de gauche « Musique », « Isolateur de voix » et « Voix off ». Notez ceux qui sont grisés.",
+              "why": "Pour voir ce que le forfait ferme."
+            },
+            {
+              "do": "Survolez une entrée grisée. Notez exactement ce que dit l'infobulle.",
+              "why": "Pour vérifier que le blocage est expliqué par une phrase, pas par un silence."
+            },
+            {
+              "do": "Cliquez sur l'entrée grisée. Le studio s'ouvre-t-il ? Passez la souris sur le cadenas qui remplace la flèche d'envoi et notez l'infobulle.",
+              "why": "Pour constater ce que voit un utilisateur qui insiste."
+            },
+            {
+              "do": "Dans la fenêtre des modèles, cliquez sur une carte grisée « Mettre à niveau le forfait ».",
+              "why": "Pour vérifier qu'on arrive sur Facturation."
+            },
+            {
+              "do": "Notez par écrit tout texte qui explique le blocage, ou son absence.",
+              "why": "Votre note aide l'équipe produit à décider s'il faut afficher une explication visible sans survol."
+            }
+          ],
+          "tip": "Sur téléphone, il n'y a pas de survol : vérifiez si l'explication est lisible autrement.",
+          "say": "Quand un outil est grisé, c'est le forfait qui ne l'ouvre pas, survolez-le pour lire la raison.",
+          "more": [
+            "Comparez avec un compte dont le forfait ouvre tout. Les entrées sont-elles normales ?",
+            "Le cadenas mène-t-il au bon endroit pour demander une mise à niveau ?",
+            "Un collègue sans droit de partage voit-il l'icône « Partager » ? Notez ce qu'il voit."
+          ],
+          "expect": "Les verrous sont accompagnés d'une explication et mènent à Facturation. L'absence d'explication visible sans survol est notée.",
+          "shot": "7.1"
+        },
+        {
+          "id": "7.2",
+          "title": "Crédits insuffisants, refus et échecs",
+          "why": "Un son peut ne pas partir pour trois raisons. Vous n'avez plus assez de crédits, la demande est refusée par le contrôle de sécurité du modèle, ou le fournisseur échoue. Dans chaque cas, le message doit être en français, poli, clair, et dire quoi faire. D'après le code, le message de crédits de l'isolateur donne les chiffres et renvoie vers Facturation, tandis que ceux de la musique et de la voix off sont un texte plus court. Les messages d'échec de la musique sont écrits avec « tu » dans le catalogue français alors que le reste vouvoie.",
+          "what": "Que chaque cas affiche un message en français, vouvoyant, sans jargon, qui dit quoi faire, et que le texte saisi reste dans le champ.",
+          "how": [
+            {
+              "do": "Avec un compte presque vide de crédits (préparé par l'équipe de recette), écrivez une description et cliquez sur la flèche d'envoi. Notez le message mot pour mot et sa langue.",
+              "why": "Pour voir ce que lit un utilisateur à court de crédits."
+            },
+            {
+              "do": "Refaites le test dans l'isolateur de voix avec un petit fichier. Comparez le message avec le précédent.",
+              "why": "Les deux outils n'utilisent pas le même chemin d'erreur d'après le code."
+            },
+            {
+              "do": "Avec un compte qui a des crédits, écrivez une description qui cite un artiste réel connu, durée la plus courte, et envoyez. Si elle est refusée, notez le message. Si elle est acceptée, notez-le et passez.",
+              "why": "Pour voir le message de refus de sécurité. Attention, une demande acceptée consomme des crédits."
+            },
+            {
+              "do": "Après chaque échec, vérifiez que la description est toujours dans le champ et que le solde n'a pas bougé.",
+              "why": "Un échec ne doit ni vous faire perdre votre texte ni vous coûter."
+            }
+          ],
+          "tip": "Ne cherchez pas à provoquer volontairement des contenus choquants. Si un refus survient, notez le message et passez.",
+          "say": "Quand un son échoue, lisez le message, il dit s'il faut changer la description, le modèle ou recharger le compte.",
+          "more": [
+            "Coupez le réseau avant l'envoi. Que se passe-t-il ?",
+            "Si vous obtenez « Insufficient credits » ou un autre texte en anglais, notez-le : le catalogue français ne contient pas cette phrase exacte.",
+            "Notez si un bouton « Ajouter des crédits » ou un lien vers Facturation est proposé dans le message."
+          ],
+          "expect": "Des messages compréhensibles, vouvoyants, avec un renvoi vers Facturation pour les crédits, le texte conservé et aucun débit sur un échec.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Sur téléphone",
+          "why": "Beaucoup de validations se font sur téléphone, dans le train ou chez le client. Sous 1 024 pixels de large, les puces de réglage disparaissent et tous les choix passent par l'engrenage. L'écoute est le test le plus important : un son qui ne se lit pas sur un téléphone est inutilisable en réunion.",
+          "what": "Que les trois outils restent utilisables sur téléphone et que les lecteurs jouent le son.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur téléphone, connectez-vous, ouvrez « Musique ».",
+              "why": "Pour partir de l'usage réel."
+            },
+            {
+              "do": "Cherchez les réglages. Ouvrez l'engrenage et vérifiez que durée et modèle sont accessibles.",
+              "why": "Les puces n'existent plus sur petit écran, l'engrenage les remplace."
+            },
+            {
+              "do": "Ouvrez une musique de test dans la Bibliothèque et jouez-la avec le son du téléphone.",
+              "why": "Pour vérifier le lecteur au doigt."
+            },
+            {
+              "do": "Ouvrez l'isolateur de voix : la zone de dépôt permet-elle de choisir un fichier du téléphone ? N'envoyez rien.",
+              "why": "Pour vérifier l'accès aux fichiers sur mobile."
+            },
+            {
+              "do": "Ouvrez la liste des voix de « Voix off » et lancez un échantillon.",
+              "why": "Pour vérifier que les cartes sont cliquables et lisibles."
+            }
+          ],
+          "tip": "Tournez le téléphone en paysage si l'écran vous paraît trop serré.",
+          "say": "Sur téléphone, les réglages passent par l'engrenage et les lecteurs fonctionnent comme sur ordinateur.",
+          "more": [
+            "Le bouton d'actions de la liste de la Bibliothèque est-il atteignable au doigt ?",
+            "Les textes sont-ils coupés ou illisibles ?",
+            "Déconnectez le Wi-Fi puis revenez : l'écran garde-t-il son état ?"
+          ],
+          "expect": "Les trois outils s'utilisent sur téléphone, les lecteurs jouent le son, et les réglages restent accessibles par l'engrenage.",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "Changer la langue de l'interface",
+          "why": "L'agence travaille en français et en anglais. Les textes de l'application suivent la langue du compte (Réglages, Général, Langue). Cette étape vérifie que les trois studios et les messages basculent bien, sans mélange de langues. Elle sert aussi à repérer les phrases qui restent en anglais dans une interface française.",
+          "what": "Que les libellés des studios audio changent de langue et qu'aucune phrase ne reste dans la mauvaise langue.",
+          "how": [
+            {
+              "do": "Ouvrez Réglages, Général, et passez la langue en anglais. Enregistrez.",
+              "why": "Pour voir le même écran dans l'autre langue."
+            },
+            {
+              "do": "Ouvrez « Music », « Voice isolator » et « Voice-over » et relevez les titres, les boutons et les infobulles.",
+              "why": "Pour vérifier que tout a bien basculé."
+            },
+            {
+              "do": "Repassez en français. Parcourez de nouveau les trois studios et notez les phrases restées en anglais ou en tutoiement.",
+              "why": "Pour repérer les oublis de traduction."
+            },
+            {
+              "do": "Remettez la langue d'origine de votre compte.",
+              "why": "Pour que les autres tests ne soient pas faussés."
+            }
+          ],
+          "tip": "Les noms de modèles et de voix restent dans leur langue d'origine, c'est normal.",
+          "say": "Si une phrase de l'interface reste dans la mauvaise langue, notez l'écran et la phrase exacte.",
+          "more": [
+            "Les langues des voix de synthèse sont-elles des noms de langue traduits ?",
+            "Les messages d'erreur sont-ils traduits ?",
+            "La langue choisie reste-t-elle après déconnexion ?"
+          ],
+          "expect": "Les trois studios changent entièrement de langue, et les phrases restées dans l'autre langue sont notées avec leur écran.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Cassez-le en 5 minutes sans rien dépenser",
+      "text": "Essayez de faire planter les trois outils sans lancer de fabrication payante, avec des textes énormes, des clics répétés sur les puces, des changements de modèle à la chaîne, des fichiers de mauvais type déposés dans l'isolateur, plusieurs onglets ouverts. Notez tout ce qui bloque ou affiche une erreur."
+    },
+    {
+      "id": "x2",
+      "title": "Habiller la vidéo d'un client",
+      "text": "Imaginez une vidéo de présentation de 30 secondes pour un client. Fabriquez en version courte une ambiance musicale, un bruitage et une phrase de voix off. Fixez-vous trois fabrications au plus, et notez les crédits dépensés pour chaque."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant",
+      "text": "Faites utiliser le studio Musique à quelqu'un qui n'a rien lu, sans l'aider, pour obtenir un son court. Notez où il hésite, surtout devant le choix du modèle, de la durée, du prix et de la différence entre musique et effet sonore."
+    },
+    {
+      "id": "x4",
+      "title": "Nettoyer une interview",
+      "text": "Avec un enregistrement de 15 secondes qui vous appartient et un fond sonore gênant, utilisez l'isolateur de voix. Écoutez l'avant et l'après et notez si vous accepteriez ce résultat dans une vidéo livrée. Précisez le type de bruit de fond."
+    },
+    {
+      "id": "x5",
+      "title": "À deux en même temps",
+      "text": "Deux testeurs dans le même espace. Chacun fabrique un son court, le partage, ouvre celui de l'autre depuis sa Bibliothèque et tente de le renommer ou de le supprimer. Notez qui voit quoi, comment le solde de crédits évolue, et les surprises."
+    }
+  ]
+}

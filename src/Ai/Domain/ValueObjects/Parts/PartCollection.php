@@ -49,6 +49,7 @@ final class PartCollection implements JsonSerializable
     {
         return match ($row['type']) {
             'text' => TextPart::fromArray($row),
+            'preset' => PresetPart::fromArray($row),
             'reasoning', 'thinking' => ReasoningPart::fromArray($row),
             'tool', 'tool_call' => ToolPart::fromArray($row),
             'file', 'library_item' => FilePart::fromArray($row),
@@ -125,12 +126,42 @@ final class PartCollection implements JsonSerializable
         return $this;
     }
 
+    /**
+     * The text a human should see for this message.
+     *
+     * A PresetPart contributes its answers summary, never its prompt. That is
+     * what keeps the preset template out of MessageEntity::getText() and so out
+     * of MessageResource['content'], the conversation titler and the
+     * chat_history tool. Use toModelText() for the text the model reads.
+     */
     public function toPlainText(): ?string
+    {
+        return $this->collectText(false);
+    }
+
+    /**
+     * The text the model should read. Identical to toPlainText() except that a
+     * PresetPart yields its filled template.
+     */
+    public function toModelText(): ?string
+    {
+        return $this->collectText(true);
+    }
+
+    private function collectText(bool $forModel): ?string
     {
         $chunks = [];
         foreach ($this->parts as $part) {
-            if ($part instanceof TextPart && $part->text !== '') {
-                $chunks[] = $part->text;
+            if ($part instanceof PresetPart) {
+                $text = $forModel ? $part->text : $part->getSummaryText();
+            } elseif ($part instanceof TextPart) {
+                $text = $part->text;
+            } else {
+                continue;
+            }
+
+            if ($text !== '') {
+                $chunks[] = $text;
             }
         }
 
@@ -149,9 +180,16 @@ final class PartCollection implements JsonSerializable
         return array_map(fn(MessagePartInterface $p) => $p->toArray(), $this->parts);
     }
 
+    /**
+     * The public shape, which is not the stored shape: each part decides what
+     * it exposes. PresetPart uses this to withhold its prompt.
+     */
     #[Override]
     public function jsonSerialize(): array
     {
-        return $this->toArray();
+        return array_map(
+            fn(MessagePartInterface $p) => $p->jsonSerialize(),
+            $this->parts
+        );
     }
 }

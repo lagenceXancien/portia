@@ -36,8 +36,9 @@ list("categories",
 			</a>
 		</div>
 
-		<a href="admin/categories/new" class="hidden md:flex button button-accent button-sm">
+		<a data-shortcut="create" href="admin/categories/new" class="hidden md:flex button button-accent button-sm">
 			{{ p__('button', 'Create new category') }}
+			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
 	</div>
 
@@ -107,6 +108,15 @@ list("categories",
 						<div>
 							<div class="font-bold" x-text="category.title"></div>
 
+							<div class="flex gap-1 mt-1">
+								<template x-if="category.is_for_promptkit">
+									<span class="badge badge-outline text-[10px]">PromptKit</span>
+								</template>
+								<template x-if="category.is_for_assistants">
+									<span class="badge badge-outline text-[10px]">{{ p__('label', 'Assistants') }}</span>
+								</template>
+							</div>
+
 							<div class="text-content-dimmed md:hidden">
 								<x-time :datetime="category.created_at" data-type="date"></x-time>
 							</div>
@@ -148,8 +158,10 @@ list("categories",
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
-  message: __('Do you really want to delete :title from categories?'),
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete category'),
+  message: __('Do you really want to delete :title?'),
+  details: __('This category will be permanently deleted. This action cannot be reverted once confirmed.'),
   title: 'currentResource.title'
 } %}
 {% endblock %}

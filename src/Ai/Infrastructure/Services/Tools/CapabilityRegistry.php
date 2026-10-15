@@ -22,6 +22,15 @@ final class CapabilityRegistry
     public function all(): array
     {
         return [
+            'workspace_knowledge' => [
+                'label' => 'Agency knowledge',
+                'description' => 'Search authorized agency workspace knowledge.',
+                'icon' => 'bulb',
+                'tool_keys' => ['search_workspace_knowledge'],
+                'requires_context' => false,
+                'plan_key' => 'search_workspace_knowledge',
+                'feature_key' => 'search_workspace_knowledge',
+            ],
             'assistant_knowledge' => [
                 'label' => 'Assistant knowledge',
                 'description' => 'Search the assistant knowledge base.',
@@ -53,7 +62,7 @@ final class CapabilityRegistry
                 'label' => 'Editor document context',
                 'description' => 'Read the selected editor document context.',
                 'icon' => 'file-text',
-                'tool_keys' => [EditorDocumentContext::LOOKUP_KEY],
+                'tool_keys' => [EditorDocumentContext::LOOKUP_KEY, EditorDocumentEdit::LOOKUP_KEY],
                 'requires_context' => true,
                 'plan_key' => null,
                 'feature_key' => null,
@@ -139,14 +148,22 @@ final class CapabilityRegistry
                 'plan_key' => Youtube::LOOKUP_KEY,
                 'feature_key' => Youtube::LOOKUP_KEY,
             ],
-            'generate_image' => [
-                'label' => 'Image generation',
-                'description' => 'Generate images.',
+            // Version 5 gates the chat image tool under generate_media.
+            'generate_media' => [
+                'label' => 'Media generation',
+                'description' => 'Generate images, videos, voice-overs, music and sound effects, and transcribe audio.',
                 'icon' => 'photo',
-                'tool_keys' => [GenerateImage::LOOKUP_KEY],
+                'tool_keys' => [
+                    GenerateImage::LOOKUP_KEY,
+                    GenerateVideo::LOOKUP_KEY,
+                    GenerateSpeech::LOOKUP_KEY,
+                    GenerateMusic::LOOKUP_KEY,
+                    Transcribe::LOOKUP_KEY,
+                    PickVoice::LOOKUP_KEY,
+                ],
                 'requires_context' => false,
-                'plan_key' => GenerateImage::LOOKUP_KEY,
-                'feature_key' => GenerateImage::LOOKUP_KEY,
+                'plan_key' => 'generate_media',
+                'feature_key' => 'generate_media',
             ],
             'generate_document' => [
                 'label' => 'Document generation',
@@ -168,16 +185,28 @@ final class CapabilityRegistry
             ],
             'memory' => [
                 'label' => 'Memory',
-                'description' => 'Read, save, and use chat memory.',
-                'icon' => 'brain',
+                'description' => 'Remember, recall, and forget facts about the user.',
+                'icon' => 'bulb',
                 'tool_keys' => [
                     GetMemory::LOOKUP_KEY,
                     SaveMemory::LOOKUP_KEY,
-                    ChatHistory::LOOKUP_KEY,
+                    ForgetMemory::LOOKUP_KEY,
                 ],
                 'requires_context' => false,
                 'plan_key' => 'memory',
                 'feature_key' => 'memory',
+            ],
+            // Relire des conversations n'est pas se souvenir de faits : deux
+            // mecanismes, deux durees de vie, deux implications de
+            // confidentialite. Ils se vendent donc separement.
+            'chat_history' => [
+                'label' => 'Chat history',
+                'description' => 'Read back past conversations.',
+                'icon' => 'history',
+                'tool_keys' => [ChatHistory::LOOKUP_KEY],
+                'requires_context' => false,
+                'plan_key' => 'chat_history',
+                'feature_key' => 'chat_history',
             ],
         ];
     }
@@ -355,6 +384,13 @@ final class CapabilityRegistry
 
         if (is_bool($value)) {
             return $value;
+        }
+
+        // L'historique vivait sous l'interrupteur « memoire ». Tant que le
+        // sien n'a jamais ete enregistre, il en herite plutot que de
+        // disparaitre au deploiement.
+        if ($featureKey === 'chat_history') {
+            return $this->isFeatureEnabled('memory', $featureTools);
         }
 
         return $default;

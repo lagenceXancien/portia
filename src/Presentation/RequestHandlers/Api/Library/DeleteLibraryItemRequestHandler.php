@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Library;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessResourceResolver;
 use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Http\Message\RequestMethod;
@@ -30,7 +34,9 @@ class DeleteLibraryItemRequestHandler extends LibraryApi implements
 {
     public function __construct(
         private LibraryItemAccessControl $ac,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?AccessResourceResolver $resolver = null,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -43,6 +49,18 @@ class DeleteLibraryItemRequestHandler extends LibraryApi implements
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->validateRequest($request);
+
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            $resolver = $this->resolver
+                ?? throw new \LogicException('Access resource resolver is unavailable.');
+            $resource = $resolver->resolve(
+                ResourceType::LIBRARY_ITEM,
+                new \Shared\Domain\ValueObjects\Id((string) $request->getAttribute('id')),
+            );
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($request->getAttribute(UserEntity::class), $resource);
+            return new EmptyResponse();
+        }
 
         $cmd = new DeleteLibraryItemCommand($request->getAttribute("id"));
 

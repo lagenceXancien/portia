@@ -7,6 +7,10 @@ namespace ClientPresentation\Application\Services;
 final class ClientPresentationTemplateCatalog
 {
     /**
+     * Runs in a web request only (list and apply handlers): the starter
+     * blocks are written in the person's language when a template is
+     * applied, then stored as their own content.
+     *
      * @return array<int,array<string,mixed>>
      */
     public function all(): array
@@ -14,81 +18,81 @@ final class ClientPresentationTemplateCatalog
         return [
             $this->template(
                 'project_presentation',
-                'Présentation projet',
-                'Structure claire pour présenter le contexte, les objectifs, les livrables et les prochaines étapes.',
+                __('Project presentation'),
+                __('A clear structure to present the context, goals, deliverables, and next steps.'),
                 'briefcase',
                 [
-                    $this->header('Présentation projet', 1),
-                    $this->paragraph('Présentez le contexte du dossier, les objectifs du client et les enjeux principaux.'),
-                    $this->header('Objectifs', 2),
-                    $this->list(['Objectif principal', 'Livrables attendus', 'Critères de réussite']),
-                    $this->header('Assets sélectionnés', 2),
-                    $this->paragraph('Glissez ici les images, vidéos, documents ou livrables à présenter.'),
-                    $this->header('Prochaines étapes', 2),
-                    $this->list(['Validation client', 'Corrections éventuelles', 'Date de livraison']),
+                    $this->header(__('Project presentation'), 1),
+                    $this->hint(__('Present the folder’s context, the client’s goals, and what’s at stake.')),
+                    $this->header(__('Goals'), 2),
+                    $this->hint(__('The main goal, the expected deliverables and the success criteria.')),
+                    $this->header(__('Selected assets'), 2),
+                    $this->hint(__('Drag the images, videos, documents, or deliverables to present here.')),
+                    $this->header(__('Next steps'), 2),
+                    $this->hint(__('Client approval, possible revisions and the delivery date.')),
                 ]
             ),
             $this->template(
                 'creative_delivery',
-                'Livraison créative',
-                'Pensé pour présenter des visuels, vidéos, variantes créatives et notes de production.',
+                __('Creative delivery'),
+                __('Built to present visuals, videos, creative variants, and production notes.'),
                 'palette',
                 [
-                    $this->header('Livraison créative', 1),
-                    $this->paragraph('Ajoutez une courte note d’intention et le périmètre de la livraison.'),
-                    $this->header('Sélection principale', 2),
-                    $this->paragraph('Glissez les assets finalisés dans cette section.'),
-                    $this->header('Variantes et options', 2),
-                    $this->paragraph('Présentez les alternatives utiles ou les pistes non retenues.'),
-                    $this->quote('Merci de commenter directement les assets concernés pour centraliser les retours.'),
+                    $this->header(__('Creative delivery'), 1),
+                    $this->hint(__('Add a short statement of intent and the scope of the delivery.')),
+                    $this->header(__('Main selection'), 2),
+                    $this->hint(__('Drag the final assets into this section.')),
+                    $this->header(__('Variants and options'), 2),
+                    $this->hint(__('Present useful alternatives or directions you didn’t pursue.')),
+                    $this->quote(__('Please comment directly on the relevant assets so all feedback stays in one place.')),
                 ]
             ),
             $this->template(
                 'client_proposal',
-                'Proposition client',
-                'Format proposition avec promesse, périmètre, livrables, calendrier et décision attendue.',
+                __('Client proposal'),
+                __('Proposal format with promise, scope, deliverables, timeline, and expected decision.'),
                 'file-invoice',
                 [
-                    $this->header('Proposition client', 1),
-                    $this->paragraph('Résumez l’opportunité, le besoin client et la solution proposée.'),
-                    $this->header('Périmètre proposé', 2),
-                    $this->list(['Livrable 1', 'Livrable 2', 'Livrable 3']),
-                    $this->header('Calendrier', 2),
-                    $this->paragraph('Indiquez les jalons clés, dépendances et dates importantes.'),
-                    $this->header('Décision attendue', 2),
-                    $this->paragraph('Expliquez clairement ce que le client doit valider.'),
+                    $this->header(__('Client proposal'), 1),
+                    $this->hint(__('Summarize the opportunity, the client’s need, and the proposed solution.')),
+                    $this->header(__('Proposed scope'), 2),
+                    $this->hint(__('The deliverables you propose, one per line.')),
+                    $this->header(__('Timeline'), 2),
+                    $this->hint(__('List the key milestones, dependencies, and important dates.')),
+                    $this->header(__('Expected decision'), 2),
+                    $this->hint(__('Explain clearly what the client needs to approve.')),
                 ]
             ),
             $this->template(
                 'progress_report',
-                'Rapport d’avancement',
-                'Pour montrer ce qui a été fait, ce qui reste à faire et les décisions bloquantes.',
+                __('Progress report'),
+                __('To show what’s done, what’s left, and the blocking decisions.'),
                 'chart-line',
                 [
-                    $this->header('Rapport d’avancement', 1),
-                    $this->paragraph('Synthèse courte de la période couverte par ce rapport.'),
-                    $this->header('Fait', 2),
-                    $this->list(['Travail terminé', 'Assets livrés', 'Décisions prises']),
-                    $this->header('En cours', 2),
-                    $this->list(['Tâches actives', 'Points à surveiller']),
-                    $this->header('À valider', 2),
-                    $this->paragraph('Listez les arbitrages ou validations nécessaires côté client.'),
+                    $this->header(__('Progress report'), 1),
+                    $this->hint(__('A short summary of the period this report covers.')),
+                    $this->header(__('Done so far'), 2),
+                    $this->hint(__('Completed work, delivered assets and decisions made.')),
+                    $this->header(__('In progress'), 2),
+                    $this->hint(__('Active tasks and points to watch.')),
+                    $this->header(__('To approve'), 2),
+                    $this->hint(__('List the decisions or approvals needed from the client.')),
                 ]
             ),
             $this->template(
                 'asset_gallery',
-                'Galerie d’assets',
-                'Une présentation simple centrée sur les images, vidéos, documents et livrables.',
+                __('Asset gallery'),
+                __('A simple presentation focused on images, videos, documents, and deliverables.'),
                 'layout-grid',
                 [
-                    $this->header('Galerie d’assets', 1),
-                    $this->paragraph('Glissez les assets du dossier dans l’ordre de lecture souhaité.'),
+                    $this->header(__('Asset gallery'), 1),
+                    $this->hint(__('Drag the folder’s assets into the order you want them read.')),
                     $this->header('Images', 2),
-                    $this->paragraph('Déposez ici les visuels à inspecter.'),
-                    $this->header('Vidéos', 2),
-                    $this->paragraph('Déposez ici les vidéos à visionner.'),
+                    $this->hint(__('Drop the visuals to review here.')),
+                    $this->header(__('Videos'), 2),
+                    $this->hint(__('Drop the videos to watch here.')),
                     $this->header('Documents', 2),
-                    $this->paragraph('Déposez ici les fichiers ou notes de référence.'),
+                    $this->hint(__('Drop reference files or notes here.')),
                 ]
             ),
         ];
@@ -132,12 +136,13 @@ final class ClientPresentationTemplateCatalog
         ];
     }
 
-    private function paragraph(string $text): array
+    /** An empty line showing, in grey, what to write there; typing replaces it. */
+    private function hint(string $text): array
     {
         return [
             'id' => $this->id('paragraph'),
             'type' => 'paragraph',
-            'data' => ['text' => $text],
+            'data' => ['text' => '', 'hint' => $text],
         ];
     }
 
@@ -149,29 +154,6 @@ final class ClientPresentationTemplateCatalog
             'data' => [
                 'text' => $text,
                 'caption' => '',
-            ],
-        ];
-    }
-
-    /**
-     * @param array<int,string> $items
-     */
-    private function list(array $items): array
-    {
-        return [
-            'id' => $this->id('list'),
-            'type' => 'list',
-            'data' => [
-                'style' => 'unordered',
-                'meta' => new \stdClass(),
-                'items' => array_map(
-                    static fn (string $item): array => [
-                        'content' => $item,
-                        'meta' => new \stdClass(),
-                        'items' => [],
-                    ],
-                    $items
-                ),
             ],
         ];
     }

@@ -35,6 +35,10 @@ class ListCategoriesCommandHandler
             $categories = $categories->search($cmd->query);
         }
 
+        if ($cmd->target) {
+            $categories = $categories->filterByTarget($cmd->target);
+        }
+
         if ($cmd->maxResults) {
             $categories = $categories->setMaxResults($cmd->maxResults);
         }

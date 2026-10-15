@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function workspace() {
     Alpine.data('workspace', (workspace = null, user = null) => ({
         workspace: workspace,
@@ -13,6 +15,7 @@ export function workspace() {
         currentResource: null,
         openaiApiKey: '',
         anthropicApiKey: '',
+        pendingKeyProvider: null,
 
         voices: [],
         voiceCount: 0,
@@ -31,7 +34,7 @@ export function workspace() {
             this.isSwithcing = id;
 
             api.post('/account/workspace', { id: id }).then(() => {
-                toast.defer('Workspace switched!');
+                toast.defer(__('Workspace switched!'));
                 window.location.reload();
             });
         },
@@ -49,7 +52,7 @@ export function workspace() {
                     this.$store.workspace = ws;
                     this.isProcessing = false;
 
-                    toast.success('Workspace name updated!');
+                    toast.success(__('Workspace name updated!'));
 
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);
@@ -74,7 +77,7 @@ export function workspace() {
             }
 
             if (!Object.keys(payload).length) {
-                toast.show('Enter a replacement key or use Delete.');
+                toast.show(__('Enter a replacement key or use Delete.'));
                 return;
             }
 
@@ -87,7 +90,7 @@ export function workspace() {
                     this.anthropicApiKey = '';
                     this.isProcessing = false;
 
-                    toast.success('Changes saved successfully!');
+                    toast.success(__('Changes saved successfully!'));
                 }).catch(() => this.isProcessing = false);
         },
 
@@ -95,17 +98,15 @@ export function workspace() {
             if (this.isProcessing || !['openai', 'anthropic'].includes(provider)) {
                 return;
             }
-            if (!window.confirm('Delete this workspace key?')) {
-                return;
-            }
-
             this.isProcessing = true;
             api.patch(`/workspaces/${id}`, {
                 [`${provider}_api_key_action`]: 'delete',
             }).then(response => {
                 this.$store.workspace = response.data;
                 this.isProcessing = false;
-                toast.success('Workspace key deleted.');
+                this.pendingKeyProvider = null;
+                window.modal.close();
+                toast.success(__('Workspace key deleted.'));
             }).catch(() => this.isProcessing = false);
         },
 
@@ -118,7 +119,7 @@ export function workspace() {
 
             api.post(`/workspaces`, { name: name })
                 .then(() => {
-                    toast.defer('Workspace created!');
+                    toast.defer(__('Workspace created!'));
                     window.location = '/app/workspace'
                 }).catch(error => this.isProcessing = false);
         },
@@ -133,11 +134,11 @@ export function workspace() {
                     response.json()
                         .then(ws => {
                             this.$store.workspace = ws;
-                            toast.success('Member removed!');
+                            toast.success(__('Member removed!'));
                         })
                         .catch(error => {
                             toast.show(
-                                'Leaving workspace...',
+                                __('Leaving workspace...'),
                                 'ti ti-progress'
                             );
 
@@ -155,7 +156,7 @@ export function workspace() {
                     this.isProcessing = false;
                     this.$store.workspace = ws;
 
-                    toast.success('Invitation sent!');
+                    toast.success(__('Invitation sent!'));
 
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);
@@ -170,7 +171,7 @@ export function workspace() {
                     this.isProcessing = false;
                     this.$store.workspace = ws;
 
-                    toast.success('Invitation removed!');
+                    toast.success(__('Invitation removed!'));
                 }).catch(error => this.isProcessing = false);
         },
 
@@ -179,7 +180,7 @@ export function workspace() {
 
             api.delete(`/workspaces/${wsid}`)
                 .then(() => {
-                    toast.defer('Workspace deleted!', 'ti ti-trash');
+                    toast.defer(__('Workspace deleted!'), 'ti ti-trash');
                     window.location.reload();
                 }).catch(error => this.isProcessing = false);
         },
@@ -193,7 +194,7 @@ export function workspace() {
                     this.isProcessing = false;
                     this.$store.workspace = ws;
 
-                    toast.success('Workspace ownership transferred!');
+                    toast.success(__('Workspace ownership transferred!'));
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);
         },

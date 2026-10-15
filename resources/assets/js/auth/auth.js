@@ -6,6 +6,7 @@ import helper from '../redirect';
 import { toast } from '../base/toast';
 import { ApiError } from '../api';
 import { getCookie } from '../helpers';
+import { __ } from '../base/translate';
 
 export function authView() {
     Alpine.data('auth', (appPath = '/app') => ({
@@ -72,11 +73,11 @@ export function authView() {
                         let msg = null;
 
                         if (error.response.status == 401) {
-                            msg = "Invalid credentials. Please try again.";
+                            msg = __("Invalid credentials. Please try again.");
                         }
 
                         if (error.response.status == 409 && error.response.data.param == 'email') {
-                            msg = "The email you entered is already taken.";
+                            msg = __("The email you entered is already taken.");
                         }
 
                         if (msg) {

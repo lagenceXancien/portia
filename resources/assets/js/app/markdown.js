@@ -1,12 +1,12 @@
 'use strict';
 
 import { Remarkable } from 'remarkable';
-import hljs from 'highlight.js'
+import { getHighlighter, normalizeHighlightLanguage } from '../base/highlight.js';
 import { linkify } from 'remarkable/linkify';
 import katex from 'katex';
+import { __ } from '../base/translate.js';
 
-hljs.configure({ ignoreUnescapedHTML: true });
-hljs.safeMode();
+const hljs = getHighlighter();
 
 
 const rkatex = (md) => {
@@ -142,15 +142,12 @@ var md = new Remarkable({
     // Highlighter function. Should return escaped HTML,
     // or '' if the source string is not changed
     highlight: function (str, lang) {
-        if (lang && hljs.getLanguage(lang)) {
+        const normalized = normalizeHighlightLanguage(lang);
+        if (normalized && hljs.getLanguage(normalized)) {
             try {
-                return hljs.highlight(str, { language: lang }).value;
+                return hljs.highlight(str, { language: normalized }).value;
             } catch (err) { }
         }
-
-        try {
-            return hljs.highlightAuto(str).value;
-        } catch (err) { }
 
         return ''; // use external default escaping
     }
@@ -159,7 +156,7 @@ var md = new Remarkable({
 md.use(linkify);
 md.use(rkatex);
 
-export function markdownToHtml(text, animate = false) {
+export function markdownToHtml(text, animate = false, scope = '') {
     // Preprocess the text to handle KaTeX blocks
     text = preprocessKaTeX(text);
 
@@ -169,6 +166,8 @@ export function markdownToHtml(text, animate = false) {
     let elem = document.createElement('div');
     elem.innerHTML = html;
     sanitizeRenderedMarkdown(elem);
+    scopeFootnotes(elem, scope);
+    labelFootnoteBackrefs(elem);
 
     // Ensure all links have target="_blank" and utm_source parameter
     const currentDomain = window.location.hostname;
@@ -253,6 +252,82 @@ export function markdownToHtml(text, animate = false) {
     });
 
     return elem.innerHTML;
+}
+
+/** `fn1`, `fnref1`, `fnref1:1` — everything Remarkable's footnote rule emits. */
+export const FOOTNOTE_ID = /^fn(ref)?\d+(:\d+)?$/;
+
+/**
+ * The renaming rule, kept pure so it can be exercised without a DOM.
+ *
+ * Anything that is not a footnote id is returned untouched, so this is safe to
+ * run over every id and href in the tree.
+ */
+export function scopedFootnoteId(id, scope) {
+    if (!scope || !FOOTNOTE_ID.test(id)) {
+        return id;
+    }
+
+    // The colon is legal in an id but not in a CSS selector, so
+    // `querySelector('#fnref1:1')` throws. Drop it while we are here.
+    return id.replace(':', '-') + '-' + scope;
+}
+
+/**
+ * Make footnote anchors resolve inside their own block.
+ *
+ * Remarkable numbers footnotes from 1 per render and writes the result straight
+ * into the document as `id="fn1"` / `id="fnref1"`. Those are document-wide, so
+ * the second answer in a conversation that cites sources reuses ids the first
+ * one already took — and `getElementById` always returns the first. Clicking
+ * `[1]` anywhere jumped to the earliest answer's source list. Two chat
+ * instances on one page, as with the floating panel, make it worse still.
+ *
+ * The scope must be stable across re-renders: this HTML is diffed by morphdom
+ * on every streamed chunk, and ids that changed each pass would churn the DOM.
+ */
+function scopeFootnotes(root, scope) {
+    if (!scope) {
+        return;
+    }
+
+    root.querySelectorAll('[id]').forEach((element) => {
+        const id = element.getAttribute('id');
+        element.setAttribute('id', scopedFootnoteId(id, scope));
+    });
+
+    root.querySelectorAll('a[href^="#"]').forEach((link) => {
+        const target = link.getAttribute('href').slice(1);
+        link.setAttribute('href', '#' + scopedFootnoteId(target, scope));
+    });
+}
+
+/**
+ * Tell repeated back-references apart.
+ *
+ * A source cited five times got five identical `↩` in a row, so the reader
+ * could neither tell them apart nor guess what they were. Numbering them makes
+ * each one point somewhere nameable; a single one needs no number.
+ */
+function labelFootnoteBackrefs(root) {
+    root.querySelectorAll('.footnote-item').forEach((item) => {
+        const backrefs = item.querySelectorAll('.footnote-backref');
+
+        backrefs.forEach((backref, index) => {
+            const position = index + 1;
+
+            backref.setAttribute(
+                'aria-label',
+                backrefs.length > 1
+                    ? __('Back to footnote reference :position').replace(':position', position)
+                    : __('Back to footnote reference')
+            );
+
+            if (backrefs.length > 1) {
+                backref.textContent = '↩' + position;
+            }
+        });
+    });
 }
 
 function sanitizeRenderedMarkdown(root) {

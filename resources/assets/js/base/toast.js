@@ -1,6 +1,10 @@
 `use strict`;
 
-import { __ } from "./translate";
+import { __ } from './translate';
+
+// Side-effect import: keeps the server-message catalog in the bundle so
+// the extractor finds those strings. See server-messages.js.
+import './server-messages';
 
 export class Toast extends HTMLElement {
     constructor() {
@@ -33,10 +37,13 @@ export class Toast extends HTMLElement {
                 icon = 'ti ti-square-rounded-x-filled';
             }
 
-            this.innerHTML = `<i class="text-2xl transition-all delay-100 translate-y-2 rotate-45 opacity-0 group-data-open/toast:rotate-0 group-data-open/toast:translate-y-0 group-data-open/toast:opacity-100 ${icon}"></i>`
+            this.innerHTML = `<i class="text-2xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] delay-100 translate-y-2 rotate-45 opacity-0 group-data-open/toast:rotate-0 group-data-open/toast:translate-y-0 group-data-open/toast:opacity-100 ${icon}"></i>`
         }
 
         let el = document.createElement('div');
+
+        // Callers pass an already-translated string; this only does anything
+        // for messages that came from the server. See server-messages.js.
         el.innerHTML = __(message);
 
         this.appendChild(el);

@@ -11,7 +11,7 @@ list("/library/speeches",
 {{ strings|json_encode|raw }})
 {% endset %}
 
-{% block title p__('title', 'Voix off')|title %}
+{% block title p__('title', 'Voice-overs')|title %}
 
 {% block template %}
 	{# Header #}
@@ -21,23 +21,23 @@ list("/library/speeches",
 			<i class="ti ti-chevron-right"></i>
 		</a>
 
-		<h1>{{ p__('heading', 'Voix off') }}</h1>
+		<h1>{{ p__('heading', 'Voice-overs') }}</h1>
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
-  total: __("Total :count transcriptions"),
+	{% include "/snippets/filters.twig" with {
+  total: __("Total :count voice-overs"),
   sort: [
     {
       value: null,
       label: p__('label', 'Default')
     },
-  
+
     {
       value: 'created_at',
       label: p__('label', 'Date')
     },
-  
+
     {
       value: 'title',
       label: p__('label', 'Title')
@@ -93,37 +93,15 @@ list("/library/speeches",
 					</div>
 
 					<div class="justify-self-end md:col-span-1">
-						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+						<div class="relative">
+						    {% include 'snippets/context-menu-trigger.twig' with {
+						        on_click: "toggleMenu(doc, $event, 'end')",
+						        aria_expanded: "menu?.id === doc.id",
+						        label: __('Actions'),
+						        stop: true,
 
-							<button @click="$refs.context.toggleAttribute('data-open')">
-								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-							</button>
-
-							<div class="z-10 menu" x-ref="context">
-								<ul>
-									<li>
-										<a :href="`app/voiceover/${doc.id}`" class="menu-item">
-											<i class="ti ti-pencil"></i>
-											{{ __('Edit') }}
-										</a>
-									</li>
-
-
-									<li>
-										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
-											<i class="ti ti-folder-symlink"></i>
-											{{ p__("button", "Lier à un dossier") }}
-										</button>
-									</li>
-
-									<li>
-										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
-											<i class="ti ti-trash"></i>
-											{{ __('Delete') }}
-										</button>
-									</li>
-								</ul>
-							</div>
+						        test_id: 'library-media-actions'
+						    } only %}
 						</div>
 					</div>
 				</li>
@@ -131,9 +109,11 @@ list("/library/speeches",
 		</ul>
 	</div>
 
+	{% include "snippets/library/media-menu.twig" %}
 	{% include "snippets/library/work-folder-link-modal.twig" %}
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete speech'),
   message: __('Do you really want to delete the speech?'),
   title: 'currentResource.title',
   details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')

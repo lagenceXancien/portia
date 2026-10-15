@@ -26,7 +26,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 
 #[Route(
-    path: '/library/[conversations|transcriptions|isolated-voices:type]'
+    path: '/library/[conversations|transcriptions|isolated-voices|documents:type]'
         . '/[uuid:itemId]/files/[uuid:fileId]/content',
     method: RequestMethod::GET,
 )]
@@ -76,9 +76,24 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         }
 
         return new PrivateFileResponse(
-            $this->files->getFileContents($file),
-            basename($file->getObjectKey()->value),
+            $item instanceof \Ai\Domain\Entities\DocumentEntity ? $this->files->getFileStream($file) : $this->files->getFileContents($file),
+            self::filename($item, basename($file->getObjectKey()->value)),
         );
+    }
+
+    /**
+     * La clé de stockage est en ASCII ; le titre d'un fichier déposé ou livré
+     * garde son nom d'origine (« synthèse.md »). Le titre n'est repris que s'il
+     * porte la même extension : un titre libre ne devient pas un nom de fichier.
+     */
+    public static function filename(AbstractLibraryItemEntity $item, string $key): string
+    {
+        $title = trim((string) $item->getTitle()->value);
+        $extension = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+
+        return $title !== '' && $extension !== '' && strtolower(pathinfo($title, PATHINFO_EXTENSION)) === $extension
+            ? $title
+            : $key;
     }
 
     private function matchesType(
@@ -86,6 +101,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         string $type,
     ): bool {
         return match ($type) {
+            'documents' => $item instanceof \Ai\Domain\Entities\DocumentEntity,
             'conversations' => $item instanceof ConversationEntity,
             'transcriptions' => $item instanceof TranscriptionEntity,
             'isolated-voices' => $item instanceof IsolatedVoiceEntity,

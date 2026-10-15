@@ -77,17 +77,19 @@ final class ClientPresentationPublicAccessTest extends TestCase
         self::assertArrayNotHasKey('recipients', $resource);
         self::assertArrayNotHasKey('workspace_id', $resource);
         self::assertArrayNotHasKey('user_id', $resource);
-        self::assertArrayNotHasKey('href', $resource['folder']);
+        self::assertArrayNotHasKey('folder', $resource);
         self::assertArrayNotHasKey('author_email', $resource['comments'][0]);
 
         $asset = $resource['content']['blocks'][1]['data'];
-        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/preview?s=', $asset['preview_url']);
-        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/thumbnail?s=', $asset['thumbnail_url']);
-        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/download?s=', $asset['download_url']);
+        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/preview?e=', $asset['preview_url']);
+        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/thumbnail?e=', $asset['thumbnail_url']);
+        self::assertStringStartsWith('/p/' . $presentation->getPublicToken() . '/assets/asset-block/download?e=', $asset['download_url']);
 
         $encoded = json_encode($resource, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('localhost', $encoded);
         self::assertStringNotContainsString('/app/work-folders/private', $encoded);
+        self::assertStringNotContainsString('file-123', $encoded);
+        self::assertStringNotContainsString('library:123', $encoded);
         self::assertStringNotContainsString('password_hash', $encoded);
 
         $html = (new ClientPresentationRenderer())->exportHtml(
@@ -96,9 +98,31 @@ final class ClientPresentationPublicAccessTest extends TestCase
             ['branding_title' => 'Client preview']
         );
 
-        self::assertStringContainsString('/p/' . $presentation->getPublicToken() . '/assets/asset-block/preview?s=', $html);
+        self::assertStringContainsString('/p/' . $presentation->getPublicToken() . '/assets/asset-block/preview?e=', $html);
         self::assertStringNotContainsString('localhost', $html);
         self::assertStringNotContainsString('/app/library/private', $html);
+    }
+
+    /** Audit Infosoluces C2-33 : un lien de fichier valait pour toujours, sans le mot de passe. */
+    public function testAFileLinkExpiresAndDiesWhenThePasswordChanges(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
+        $presentation = new ClientPresentationEntity($workspace, $user, $folder, 'Client deck', ['blocks' => []]);
+        $presentation->setMetadata(['share' => ['password_hash' => password_hash('first', PASSWORD_DEFAULT)]]);
+        $presentation->publish();
+        $service = new ClientPresentationPublicAccess();
+        $expires = time() + 3600;
+        $signature = $service->signature($presentation, 'block', 'preview', 'file-1', $expires);
+
+        self::assertTrue($service->signatureMatches($presentation, 'block', 'preview', 'file-1', $signature, $expires));
+        self::assertFalse($service->signatureMatches($presentation, 'block', 'preview', 'file-1', $signature, $expires + 1));
+
+        $past = time() - 1;
+        self::assertFalse($service->signatureMatches($presentation, 'block', 'preview', 'file-1', $service->signature($presentation, 'block', 'preview', 'file-1', $past), $past));
+
+        $presentation->setMetadata(['share' => ['password_hash' => password_hash('second', PASSWORD_DEFAULT)]]);
+        self::assertFalse($service->signatureMatches($presentation, 'block', 'preview', 'file-1', $signature, $expires));
     }
 
     public function testCommentTargetsMustMatchExistingAssetBlocks(): void

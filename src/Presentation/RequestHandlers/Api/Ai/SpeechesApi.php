@@ -14,11 +14,14 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\VoiceAccessControl;
+use Presentation\Exceptions\AiProviderException;
+use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\SpeechResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -39,6 +42,7 @@ class SpeechesApi extends AiServicesApi implements
         private Dispatcher $dispatcher,
         private VoiceRepositoyInterface $voiceRepo,
         private VoiceAccessControl $voiceAccessControl,
+        private ?\Presentation\Services\StudioFeatureGate $features = null,
     ) {
     }
 
@@ -49,6 +53,8 @@ class SpeechesApi extends AiServicesApi implements
 
         /** @var WorkspaceEntity */
         $ws = $request->getAttribute(WorkspaceEntity::class);
+        // Closed by the plan, closed here too, not only on its page (r01).
+        $this->features?->assert($ws, 'voiceover');
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
@@ -96,9 +102,10 @@ class SpeechesApi extends AiServicesApi implements
             );
         } catch (ModelNotAccessibleException $th) {
             throw new HttpException(
-                $th->getMessage(),
+                'Selected model is not available for this workspace.',
                 StatusCode::FORBIDDEN,
-                previous: $th
+                previous: $th,
+                errorCode: 'model_not_accessible',
             );
         } catch (VoiceNotAccessibleException $th) {
             throw new HttpException(
@@ -107,10 +114,9 @@ class SpeechesApi extends AiServicesApi implements
                 previous: $th
             );
         } catch (ApiException $th) {
-            throw new UnprocessableEntityException(
-                $th->getMessage(),
-                previous: $th
-            );
+            throw new AiProviderException($th);
+        } catch (ClientExceptionInterface $th) {
+            throw new AiProviderUnreachableException($th);
         }
 
         return new JsonResponse(

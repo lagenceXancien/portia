@@ -4,7 +4,6 @@ namespace Ai\Domain\Entities;
 
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
-use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -50,7 +49,7 @@ class IsolatedVoiceEntity extends AbstractLibraryItemEntity
 
         $this->inputFile = $inputFile;
         $this->outputFile = $outputFile;
-        $this->state = State::COMPLETED;
+        $this->markCompleted();
     }
 
     public function getInputFile(): FileEntity
@@ -66,6 +65,7 @@ class IsolatedVoiceEntity extends AbstractLibraryItemEntity
     #[Override]
     public function getFiles(): Traversable
     {
+        yield from parent::getFiles();
         yield $this->inputFile;
         yield $this->outputFile;
     }

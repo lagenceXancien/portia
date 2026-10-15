@@ -22,14 +22,22 @@ use UnexpectedValueException;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\UserNotFoundException;
+use Microsoft\Application\Security\MicrosoftWorkspaceSessionContext;
+use Microsoft\Application\Security\MicrosoftWorkspaceSessionGuard;
+use Shared\Domain\ValueObjects\Id;
 
 class UserJwt
 {
+    public const AUTHN_LOCAL = 'local';
+    public const AUTHN_MICROSOFT = 'microsoft';
     public const TTL_SHORT = 7200; // 2 hours
     public const TTL_LONG = 604800; // 7 days
+    /** A short session lasts 2 h after the last activity, never more than this after logging in (t28). */
+    public const SHORT_SESSION_MAX = 43200; // 12 hours
 
     private DateTimeInterface $expiresAt;
     private ?string $csrfHash;
+    private int $issuedAt;
 
     /**
      * @param string $jwt
@@ -82,12 +90,52 @@ class UserJwt
             throw new UnexpectedValueException('JWT session has been revoked.');
         }
 
+        $authnSource = isset($payload->authn_source) && is_string($payload->authn_source)
+            ? $payload->authn_source
+            : self::AUTHN_LOCAL;
+        $microsoftContext = null;
+        if ($authnSource === self::AUTHN_MICROSOFT) {
+            try {
+                $legacyMicrosoftSessionEnabled = (bool) Application::make(
+                    'option.microsoft.sso.workspace_session_legacy',
+                );
+            } catch (\Throwable) {
+                $legacyMicrosoftSessionEnabled = true;
+            }
+            if (!$legacyMicrosoftSessionEnabled) {
+                throw new UnexpectedValueException('Legacy Microsoft workspace sessions are disabled.');
+            }
+            foreach (['identity_ref', 'workspace_ref', 'connection_ref', 'iav', 'mav', 'cav', 'wav'] as $claim) {
+                if (!isset($payload->{$claim})) {
+                    throw new UnexpectedValueException('Microsoft JWT authorization claims are incomplete.');
+                }
+            }
+            $microsoftContext = new MicrosoftWorkspaceSessionContext(
+                new Id((string) $payload->identity_ref),
+                new Id((string) $payload->workspace_ref),
+                new Id((string) $payload->connection_ref),
+                (int) $payload->iav,
+                (int) $payload->mav,
+                (int) $payload->cav,
+                (int) $payload->wav,
+            );
+            Application::make(MicrosoftWorkspaceSessionGuard::class)->assertValid(
+                $user,
+                $microsoftContext,
+            );
+        } elseif ($authnSource !== self::AUTHN_LOCAL) {
+            throw new UnexpectedValueException('Unknown JWT authentication source.');
+        }
+
         return new UserJwt(
             $user,
             $exp,
             csrfHash: isset($payload->csrf_hash) && is_string($payload->csrf_hash)
                 ? $payload->csrf_hash
-                : null
+                : null,
+            authnSource: $authnSource,
+            microsoftContext: $microsoftContext,
+            issuedAt: (int) $payload->iat,
         );
     }
 
@@ -101,13 +149,23 @@ class UserJwt
         DateTimeInterface|int $expiresAt = self::TTL_SHORT,
         ?string $csrfToken = null,
         ?string $csrfHash = null,
+        private string $authnSource = self::AUTHN_LOCAL,
+        private ?MicrosoftWorkspaceSessionContext $microsoftContext = null,
+        ?int $issuedAt = null,
     ) {
+        if ($this->authnSource === self::AUTHN_MICROSOFT && $expiresAt === self::TTL_LONG) {
+            throw new InvalidArgumentException('Microsoft sessions cannot use the long TTL.');
+        }
+        if (($this->authnSource === self::AUTHN_MICROSOFT) !== ($this->microsoftContext !== null)) {
+            throw new InvalidArgumentException('Microsoft sessions require a complete authorization context.');
+        }
         $this->expiresAt = $expiresAt instanceof DateTimeInterface
             ? $expiresAt
             : new DateTimeImmutable('+' . $expiresAt . ' seconds');
         $this->csrfHash = $csrfHash ?? (
             $csrfToken !== null ? hash('sha256', $csrfToken) : null
         );
+        $this->issuedAt = $issuedAt ?? time();
     }
 
     public function getExpiresAt(): DateTimeInterface
@@ -123,6 +181,33 @@ class UserJwt
     }
 
     /**
+     * The same session with a later end, for someone still working (t28: Yves was sent back to
+     * the login page every 2 h in the middle of the recette). Only a short session past half its
+     * life is renewed, and never beyond 12 h after logging in: « iat » stays the login time, so the
+     * recent-login checks keep their meaning. Null when there is nothing to renew.
+     */
+    public function renewed(?int $now = null): ?self
+    {
+        $now ??= time();
+        $end = $this->expiresAt->getTimestamp();
+        if ($end - $this->issuedAt > self::SHORT_SESSION_MAX || $end - $now > intdiv(self::TTL_SHORT, 2)) {
+            return null;
+        }
+        $later = min($now + self::TTL_SHORT, $this->issuedAt + self::SHORT_SESSION_MAX);
+        if ($later <= $end) {
+            return null;
+        }
+
+        return new self($this->user, new DateTimeImmutable('@' . $later), csrfHash: $this->csrfHash,
+            authnSource: $this->authnSource, microsoftContext: $this->microsoftContext, issuedAt: $this->issuedAt);
+    }
+
+    public function wasIssuedWithin(int $seconds): bool
+    {
+        return $seconds > 0 && $this->issuedAt >= time() - $seconds;
+    }
+
+    /**
      * @return string
      * @throws DomainException
      */
@@ -132,11 +217,24 @@ class UserJwt
 
         $payload = [
             'sub' => (string) $u->getId()->getValue(),
-            'iat' => time(),
+            'iat' => $this->issuedAt,
             'jti' => Uuid::uuid4()->toString(),
             'sv' => $u->getSessionVersion(),
+            'authn_source' => $this->authnSource,
             'exp' => $this->expiresAt->getTimestamp(),
         ];
+
+        if ($this->microsoftContext !== null) {
+            $payload += [
+                'identity_ref' => (string) $this->microsoftContext->identityId->getValue(),
+                'workspace_ref' => (string) $this->microsoftContext->workspaceId->getValue(),
+                'connection_ref' => (string) $this->microsoftContext->connectionId->getValue(),
+                'iav' => $this->microsoftContext->identityAuthzVersion,
+                'mav' => $this->microsoftContext->membershipAuthzVersion,
+                'cav' => $this->microsoftContext->connectionAuthzVersion,
+                'wav' => $this->microsoftContext->workspaceAuthzVersion,
+            ];
+        }
 
         if ($this->csrfHash !== null) {
             $payload['csrf_hash'] = $this->csrfHash;

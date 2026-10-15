@@ -36,9 +36,10 @@ plugins({{ strings|json_encode|raw }},
 			</a>
 		</div>
 
-		<a href="admin/themes/new" class="hidden md:flex button button-accent button-sm">
+		<a data-shortcut="create" href="admin/themes/new" class="hidden md:flex button button-accent button-sm">
 			<i class="text-lg ti ti-square-rounded-plus"></i>
 			{{ p__('button', 'Install theme') }}
+			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
 	</div>
 
@@ -92,7 +93,7 @@ plugins({{ strings|json_encode|raw }},
 								<template x-if="theme.default_url">
 									<a :href="theme.default_url" class="font-bold text-content group flex items-center">
 										<span x-text="theme.title || theme.name" class="group-hover:underline"></span>
-										<i class="ti ti-chevron-right text-content-dimmed group-hover:text-content group-hover:translate-x-1 transition-all"></i>
+										<i class="ti ti-chevron-right text-content-dimmed group-hover:text-content group-hover:translate-x-1 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility]"></i>
 									</a>
 								</template>
 
@@ -197,8 +198,10 @@ plugins({{ strings|json_encode|raw }},
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete theme'),
   message: __('Do you really want to delete :title theme?'),
+  details: __('This theme will be permanently deleted. This action cannot be reverted once confirmed.'),
   title: '`${currentResource.title}`'
 } %}
 {% endblock %}

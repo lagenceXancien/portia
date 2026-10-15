@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Preset\Application\CommandHandlers;
 
 use Category\Application\Commands\ReadCategoryCommand;
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Target;
 use Preset\Application\Commands\CreatePresetCommand;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Events\PresetCreatedEvent;
-use Preset\Domain\Exceptions\LockedPresetException;
 use Preset\Domain\Exceptions\TemplateExistsException;
 use Preset\Domain\Repositories\PresetRepositoryInterface;
 use Preset\Domain\ValueObjects\Scope;
@@ -30,7 +31,6 @@ class CreatePresetCommandHandler
 
     /**
      * @throws NoHandlerFoundException
-     * @throws LockedPresetException
      * @throws TemplateExistsException
      */
     public function handle(CreatePresetCommand $cmd): PresetEntity
@@ -43,6 +43,13 @@ class CreatePresetCommandHandler
             );
 
             $category = $this->bus->dispatch($command);
+
+            if (!$category->supports(Target::PROMPTKIT)) {
+                throw new CategoryNotAvailableForTargetException(
+                    Target::PROMPTKIT
+                );
+            }
+
             $preset->setCategory($category);
         }
 
@@ -70,12 +77,12 @@ class CreatePresetCommandHandler
             $preset->setScope($cmd->scope);
         }
 
-        if ($cmd->settings !== null) {
-            $preset->setSettings($cmd->settings);
+        if ($cmd->model) {
+            $preset->setModel($cmd->model);
         }
 
-        if ($cmd->defaultModel) {
-            $preset->setDefaultModel($cmd->defaultModel);
+        if ($cmd->settings !== null) {
+            $preset->setSettings($cmd->settings);
         }
 
         if ($preset->getScope() === Scope::SYSTEM) {
@@ -84,8 +91,18 @@ class CreatePresetCommandHandler
             $preset->setOwner($cmd->workspace, $cmd->user);
         }
 
-        if ($cmd->lock === true) {
-            $preset->lock();
+        if ($cmd->lock !== null) {
+            $preset->setLocked($cmd->lock);
+        }
+
+        // Cascaded from the preset, so the objects are persisted by the same
+        // flush that writes it.
+        if ($cmd->previewFile) {
+            $preset->setPreviewFile($cmd->previewFile);
+        }
+
+        if ($cmd->hoverFile) {
+            $preset->setHoverFile($cmd->hoverFile);
         }
 
         $first = $this->repo->sort(SortDirection::ASC, SortParameter::POSITION)
@@ -97,10 +114,14 @@ class CreatePresetCommandHandler
             $preset->placeBetween(null, $first);
         }
 
-        // System catalog imports stay idempotent. Personal and workspace
-        // PromptKit templates may legitimately reuse the same prompt text.
+        // Writer prompts must stay unique -- the wizard resolves a preset by
+        // its template. Image/video templates carry no such constraint: they
+        // are addressed by id, and two of them may legitimately share phrasing.
+        // Only the system catalog is held to it (imports stay idempotent);
+        // personal and workspace PromptKit templates may reuse a prompt.
         if (
-            $preset->getScope() === Scope::SYSTEM
+            !$preset->getType()->isTemplate()
+            && $preset->getScope() === Scope::SYSTEM
             && $this->repo->ofTemplate($preset->getTemplate())
         ) {
             throw new TemplateExistsException($preset->getTemplate());

@@ -1,21 +1,25 @@
 'use strict';
 
+import '../../css/editor.css';
+import '../../css/chat-narrow.css';
+import '../../css/code.css';
 import Alpine from 'alpinejs';
-import EditorJS from '@editorjs/editorjs';
-import Header from '@editorjs/header';
-import List from '@editorjs/list';
-import Quote from '@editorjs/quote';
-import CodeTool from '@editorjs/code';
-import Table from '@editorjs/table';
-import Marker from '@editorjs/marker';
-import Underline from '@editorjs/underline';
-import InlineCode from '@editorjs/inline-code';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
-import { EditorHistory } from './editor-history';
-import { inlineAiStreamDelta } from './editor-inline-ai';
+import { BlockEditor } from './block-editor';
+import { AssetNode, ASSET_BLOCK, assetBlockData, assetMarkdown, assetStoredData, nativeBlocksForAsset } from './editor-asset-block';
+import { libraryAttachmentsMethods } from './library-attachments';
+import { isFailed, isInFlight } from './item-state';
+import { InstructionsNode, INSTRUCTIONS_BLOCK } from './editor-instructions-block';
+import { ActionNode, ACTION_BLOCK } from './editor-action-block';
+import { ChartNode, CHART_BLOCK, chartStoredData } from './editor-chart-block';
+import { blockChanges, wordDiff, wordDiffFragment } from './editor-word-diff';
+import { assetIcon } from './asset-card';
+import { inlineAiStreamDelta, normalizeInlineAiOutput } from './editor-inline-ai';
+import { resizablePanel } from '../base/panel-resize.js';
+import { applyStudioAnnotations } from './studio-handoff.js';
 
 const AUTOSAVE_DELAY = 900;
 const AUTOSAVE_MAX_DELAY = 30000;
@@ -73,183 +77,6 @@ const EDITOR_TRANSLATE_LANGUAGES = [
     { code: 'sw', name: __('Swahili'), native: 'Kiswahili' },
 ];
 
-const editorCommands = {
-    comment: {
-        icon: 'ti-message-plus',
-        label: __('Comment'),
-        shortcut: '⌘⇧M',
-        contexts: ['block', 'selection', 'topbar'],
-    },
-    ask_ai: {
-        icon: 'ti-sparkles',
-        label: __('Ask AI'),
-        shortcut: '⌘J',
-        contexts: ['block', 'selection', 'slash'],
-    },
-    copy: {
-        icon: 'ti-copy',
-        label: __('Copy Markdown'),
-        contexts: ['topbar'],
-    },
-    download: {
-        icon: 'ti-download',
-        label: __('Download Markdown'),
-        contexts: ['topbar'],
-    },
-};
-
-function tablerIcon(name) {
-    return `<i class="ti ${name}" aria-hidden="true"></i>`;
-}
-
-class AvataworkBlockTune {
-    static get isTune() {
-        return true;
-    }
-
-    constructor({ api, block, config }) {
-        this.api = api;
-        this.block = block;
-        this.config = config || {};
-    }
-
-    run(command, payload = {}) {
-        this.config.onCommand?.(command, {
-            source: 'block-tune',
-            api: this.api,
-            block: this.block,
-            ...payload,
-        });
-    }
-
-    render() {
-        return [
-            {
-                icon: tablerIcon(editorCommands.comment.icon),
-                label: editorCommands.comment.label,
-                closeOnActivate: true,
-                onActivate: () => this.run('comment'),
-            },
-            {
-                icon: tablerIcon(editorCommands.ask_ai.icon),
-                label: editorCommands.ask_ai.label,
-                closeOnActivate: true,
-                onActivate: () => this.run('ask_ai'),
-            },
-        ];
-    }
-}
-
-class AvataworkInlineCommandTool {
-    static get isInline() {
-        return true;
-    }
-
-    constructor({ api, config }) {
-        this.api = api;
-        this.config = config || {};
-        this.button = null;
-    }
-
-    render() {
-        this.button = document.createElement('button');
-        this.button.type = 'button';
-        this.button.classList.add(this.api.styles.inlineToolButton);
-        this.button.innerHTML = tablerIcon(this.config.icon || 'ti-dots');
-        this.button.setAttribute('aria-label', this.config.label || '');
-        return this.button;
-    }
-
-    surround(range) {
-        this.config.onCommand?.(this.config.command, {
-            source: 'inline-toolbar',
-            range: range?.cloneRange?.() || null,
-        });
-    }
-
-    checkState() {
-        this.button?.classList.remove(this.api.styles.inlineToolButtonActive);
-    }
-}
-
-class AvataworkInlineAiTool extends AvataworkInlineCommandTool {
-    static get title() {
-        return __('Ask AI');
-    }
-}
-
-class AvataworkInlineCommentTool extends AvataworkInlineCommandTool {
-    static get title() {
-        return __('Comment');
-    }
-}
-
-class AvataworkInlineCopyTool extends AvataworkInlineCommandTool {
-    static get title() {
-        return __('Copy');
-    }
-}
-
-class AvataworkAiCommandTool {
-    static get toolbox() {
-        return {
-            icon: tablerIcon('ti-file-text-spark'),
-            title: __('Ask AI'),
-        };
-    }
-
-    static get isReadOnlySupported() {
-        return true;
-    }
-
-    constructor({ api, block, config }) {
-        this.api = api;
-        this.block = block;
-        this.config = config || {};
-        this.opened = false;
-    }
-
-    render() {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'avata-editor-ai-transient';
-        wrapper.textContent = __('Opening AI commands...');
-        this.openTransient();
-        return wrapper;
-    }
-
-    openTransient() {
-        if (this.opened) {
-            return;
-        }
-
-        this.opened = true;
-
-        setTimeout(() => {
-            this.config.onCommand?.('ask_ai', {
-                source: 'toolbox',
-                block: this.block,
-            });
-
-            const index = this.api.blocks.getCurrentBlockIndex();
-            if (index >= 0) {
-                this.api.blocks.delete(index);
-            }
-        }, 0);
-    }
-
-    rendered() {
-        this.openTransient();
-    }
-
-    save() {
-        return {};
-    }
-
-    validate() {
-        return true;
-    }
-}
-
 function stripTags(value = '') {
     const div = document.createElement('div');
     div.innerHTML = String(value);
@@ -273,7 +100,9 @@ function htmlToMarkdown(value = '') {
     text = text.replace(/<\s*mark\b[^>]*>(.*?)<\s*\/\s*mark\s*>/gis, '==$1==');
     text = text.replace(/<\s*a\b[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\s*\/\s*a\s*>/gis, '[$2]($1)');
     text = text.replace(/<br\s*\/?>/gi, '\n');
-    return stripTags(text).trim();
+    // Underline has no Markdown: it stays as <u>, which the import reads back (r09).
+    text = text.replace(/<\s*u\s*>(.*?)<\s*\/\s*u\s*>/gis, '\u0001$1\u0002');
+    return stripTags(text).replace(/\u0001/g, '<u>').replace(/\u0002/g, '</u>').trim();
 }
 
 function markdownInlineToHtml(value = '') {
@@ -284,22 +113,28 @@ function markdownInlineToHtml(value = '') {
     text = text.replace(/\*(.+?)\*/g, '<i>$1</i>');
     text = text.replace(/`(.+?)`/g, '<code>$1</code>');
     text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    // What the export writes, read back (r09): strike, highlight, underline.
+    text = text.replace(/~~(.+?)~~/g, '<s>$1</s>');
+    text = text.replace(/==(.+?)==/g, '<mark>$1</mark>');
+    text = text.replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/g, '<u>$1</u>');
     return text;
 }
 
-function normalizeInlineAiOutput(value = '') {
-    let text = String(value || '').replace(/\r\n/g, '\n').trim();
+function listToMarkdown(items, style, depth = 0) {
+    return (Array.isArray(items) ? items : []).flatMap((item, index) => {
+        const content = typeof item === 'object' && item !== null
+            ? (item.content || item.text || '')
+            : item;
+        const marker = style === 'ordered' ? `${index + 1}.` : '-';
+        const box = style === 'checklist'
+            ? `[${(item?.meta?.checked ?? item?.checked) ? 'x' : ' '}] `
+            : '';
 
-    text = text.replace(/^```(?:markdown|md|text)?\s*\n([\s\S]*?)\n```$/i, '$1').trim();
-    text = text.replace(/^(?:contenu|content|result|résultat|reponse|réponse|texte|output)\s*:\s*/i, '').trimStart();
-    text = text.replace(/^(?:voici|here is|here's)\s+(?:le\s+)?(?:texte|contenu|résultat|result|content)\s*:?\s*/i, '').trimStart();
-    text = text.replace(/^(?:voici|here is|here's)[^\n:]{0,120}:\s*/i, '').trimStart();
-
-    if (/^(?:contenu|content|result|résultat|reponse|réponse|texte|output)\s*:?\s*$/i.test(text)) {
-        return '';
-    }
-
-    return text;
+        return [
+            `${'    '.repeat(depth)}${marker} ${box}${htmlToMarkdown(content)}`,
+            ...listToMarkdown(item?.items, style, depth + 1),
+        ];
+    });
 }
 
 function editorDataToMarkdown(data = {}) {
@@ -313,20 +148,11 @@ function editorDataToMarkdown(data = {}) {
 
         if (type === 'header') {
             const level = Math.max(1, Math.min(3, Number(data.level || 2)));
-            markdown = `${'#'.repeat(level)} ${htmlToMarkdown(data.text || '')}`;
+            const text = htmlToMarkdown(data.text || '');
+            // A template's heading not written yet.
+            markdown = text.trim() ? `${'#'.repeat(level)} ${text}` : '';
         } else if (type === 'list') {
-            const items = Array.isArray(data.items) ? data.items : [];
-            const ordered = data.style === 'ordered';
-            markdown = items.map((item, index) => {
-                const content = typeof item === 'object'
-                    ? (item.content || item.text || '')
-                    : item;
-                if (data.style === 'checklist') {
-                    const checked = Boolean(item?.meta?.checked ?? item?.checked);
-                    return `- [${checked ? 'x' : ' '}] ${htmlToMarkdown(content)}`;
-                }
-                return `${ordered ? `${index + 1}.` : '-'} ${htmlToMarkdown(content)}`;
-            }).join('\n');
+            markdown = listToMarkdown(data.items, data.style).join('\n');
         } else if (type === 'checklist') {
             const items = Array.isArray(data.items) ? data.items : [];
             markdown = items.map((item) => {
@@ -339,19 +165,22 @@ function editorDataToMarkdown(data = {}) {
                 lines.push(`> - ${htmlToMarkdown(data.caption)}`);
             }
             markdown = lines.join('\n');
+        } else if (type === 'avataworkAsset') {
+            markdown = assetMarkdown(data);
+        } else if (type === 'instructions' || type === 'action' || type === 'chart') {
+            // For the AI, not the page's content (e13, e14).
+            markdown = '';
         } else if (type === 'code') {
             markdown = `\`\`\`\n${String(data.code || '').trimEnd()}\n\`\`\``;
         } else if (type === 'table') {
             const rows = Array.isArray(data.content) ? data.content : [];
-            const [header, ...body] = rows;
-            if (Array.isArray(header) && header.length > 0) {
+            const width = Math.max(0, ...rows.map(row => (Array.isArray(row) ? row.length : 0)));
+            if (width > 0) {
                 const clean = (cell) => htmlToMarkdown(cell || '').replace(/\|/g, '\\|');
-                const separator = header.map(() => '---');
-                markdown = [
-                    `| ${header.map(clean).join(' | ')} |`,
-                    `| ${separator.join(' | ')} |`,
-                    ...body.map(row => `| ${header.map((_, index) => clean(row?.[index] || '')).join(' | ')} |`),
-                ].join('\n');
+                const line = row => `| ${Array.from({ length: width }, (_, index) => clean(row?.[index] || '')).join(' | ')} |`;
+                // Markdown needs a header row: a table without headings gets an empty one (r09).
+                const [header, ...body] = data.withHeadings ? rows : [[], ...rows];
+                markdown = [line(header), `| ${Array(width).fill('---').join(' | ')} |`, ...body.map(line)].join('\n');
             }
         } else if (type === 'delimiter') {
             markdown = '---';
@@ -373,6 +202,20 @@ function markdownToEditorData(markdown = '') {
     let paragraph = [];
     let code = [];
     let inCode = false;
+    let table = [];
+
+    // A run of « | a | b | » lines is a table (r09); an empty header row means no headings.
+    const pushTable = () => {
+        if (table.length === 0) return;
+        const cells = line => line.replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(cell => markdownInlineToHtml(cell.trim().replace(/\\\|/g, '|')));
+        const separator = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+        const rows = table.filter((line, index) => !(index === 1 && separator.test(line))).map(cells);
+        const hasSeparator = table.length > 1 && separator.test(table[1]);
+        const withHeadings = hasSeparator && rows[0].some(cell => cell !== '');
+        const content = hasSeparator && !withHeadings ? rows.slice(1) : rows;
+        if (content.length) blocks.push({ type: 'table', data: { withHeadings, content } });
+        table = [];
+    };
 
     const pushParagraph = () => {
         if (paragraph.length === 0) return;
@@ -385,6 +228,13 @@ function markdownToEditorData(markdown = '') {
 
     lines.forEach((line) => {
         const trimmed = line.trim();
+
+        if (!inCode && trimmed.length > 1 && trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            pushParagraph();
+            table.push(trimmed);
+            return;
+        }
+        pushTable();
 
         if (trimmed.startsWith('```')) {
             if (inCode) {
@@ -436,14 +286,11 @@ function markdownToEditorData(markdown = '') {
         if (checklist) {
             pushParagraph();
             blocks.push({
-                type: 'list',
+                type: 'checklist',
                 data: {
-                    style: 'checklist',
-                    meta: {},
                     items: [{
-                        content: markdownInlineToHtml(checklist[2]),
-                        meta: { checked: checklist[1].toLowerCase() === 'x' },
-                        items: [],
+                        text: markdownInlineToHtml(checklist[2]),
+                        checked: checklist[1].toLowerCase() === 'x',
                     }],
                 },
             });
@@ -470,14 +317,19 @@ function markdownToEditorData(markdown = '') {
     if (inCode) {
         blocks.push({ type: 'code', data: { code: code.join('\n') } });
     }
+    pushTable();
     pushParagraph();
 
-    return {
+    // One list per run of list lines, not one per line.
+    return compactListBlocks({
         time: Date.now(),
         blocks,
         version: '2.0.0',
-    };
+    });
 }
+
+// For the import and export round trip's test (r09).
+export { markdownToEditorData, editorDataToMarkdown };
 
 function blankEditorData() {
     return {
@@ -557,7 +409,8 @@ function sanitizeEditorBlock(block) {
 
     if (type === 'paragraph') {
         const text = String(data.text || '');
-        return hasInlineContent(text)
+        // A template's empty line stays, with its grey hint.
+        return hasInlineContent(text) || data.hint
             ? { ...block, data: { ...data, text } }
             : null;
     }
@@ -565,13 +418,17 @@ function sanitizeEditorBlock(block) {
     if (type === 'header') {
         const text = String(data.text || '');
         const level = Math.max(1, Math.min(3, Number(data.level || 2)));
-        return hasInlineContent(text)
+        return hasInlineContent(text) || data.hint
             ? { ...block, data: { ...data, text, level } }
             : null;
     }
 
+    if (type === 'list' && data.style === 'checklist') {
+        return sanitizeEditorBlock({ ...block, type: 'checklist' });
+    }
+
     if (type === 'list') {
-        const style = ['ordered', 'unordered', 'checklist'].includes(data.style) ? data.style : 'unordered';
+        const style = data.style === 'ordered' ? 'ordered' : 'unordered';
         const items = Array.isArray(data.items)
             ? data.items.map(item => normalizeListItem(item, style)).filter(Boolean)
             : [];
@@ -596,23 +453,19 @@ function sanitizeEditorBlock(block) {
     }
 
     if (type === 'checklist') {
-        const items = Array.isArray(data.items)
-            ? data.items
-                .map((item) => ({
-                    content: String(item?.content ?? item?.text ?? ''),
-                    meta: { checked: Boolean(item?.meta?.checked ?? item?.checked) },
-                    items: [],
-                }))
-                .filter((item) => hasInlineContent(item.content))
-            : [];
+        // One flat shape, the server's: `{ text, checked }`.
+        const items = (Array.isArray(data.items) ? data.items : [])
+            .map(item => ({
+                text: String(item?.text ?? item?.content ?? (typeof item === 'string' ? item : '')),
+                checked: Boolean(item?.checked ?? item?.meta?.checked),
+            }))
+            .filter(item => hasInlineContent(item.text));
+
         if (items.length === 0) {
             return null;
         }
 
-        const normalized = {
-            type: 'list',
-            data: { style: 'checklist', meta: {}, items },
-        };
+        const normalized = { type: 'checklist', data: { items } };
 
         if (block.id) {
             normalized.id = block.id;
@@ -647,6 +500,30 @@ function sanitizeEditorBlock(block) {
         return { ...block, data };
     }
 
+    if (type === 'avataworkAsset') {
+        const stored = assetStoredData(data);
+        return stored ? { ...(block.id ? { id: block.id } : {}), type, data: stored } : null;
+    }
+
+    // A chart of a table of the page (e11): which table, the kind, the columns shown.
+    if (type === 'chart') {
+        const stored = chartStoredData(data);
+        return stored ? { ...(block.id ? { id: block.id } : {}), type, data: stored } : null;
+    }
+
+    // An action of the page (e14): the request it sends.
+    // Kept while empty: a block just placed, not yet written, vanished on the next save (r29).
+    if (type === 'action') {
+        const text = String(data.text || '');
+        return { ...(block.id ? { id: block.id } : {}), type, data: { text } };
+    }
+
+    // The page's instructions for the AI (e13): its text, and whether it is folded.
+    if (type === 'instructions') {
+        const text = String(data.text || '');
+        return { ...(block.id ? { id: block.id } : {}), type, data: { text, ...(data.collapsed ? { collapsed: true } : {}) } };
+    }
+
     return null;
 }
 
@@ -670,11 +547,12 @@ function compactListBlocks(data) {
 
     blocks.forEach((block) => {
         const previous = compacted[compacted.length - 1];
-        if (
-            previous?.type === 'list'
-            && block?.type === 'list'
-            && previous.data?.style === block.data?.style
-        ) {
+        const sameList = previous && previous.type === block?.type && (
+            block.type === 'checklist'
+            || (block.type === 'list' && previous.data?.style === block.data?.style)
+        );
+
+        if (sameList) {
             previous.data.items = [
                 ...(previous.data.items || []),
                 ...(block.data.items || []),
@@ -686,6 +564,41 @@ function compactListBlocks(data) {
     });
 
     return { ...data, blocks: compacted };
+}
+
+/** The text of the heading a document opens with, or ''. */
+function openingHeading(data) {
+    const first = data?.blocks?.[0];
+
+    return first?.type === 'header' ? stripTags(first.data?.text || '').trim().slice(0, 255) : '';
+}
+
+/** "Marie Dupont" → "MD". */
+function initials(name) {
+    return String(name || '?').trim().split(/\s+/).slice(0, 2)
+        .map(word => Array.from(word)[0] || '')
+        .join('')
+        .toUpperCase();
+}
+
+/** "5 minutes ago", in the page's language. */
+function relativeTime(value) {
+    const seconds = (new Date(value).getTime() - Date.now()) / 1000;
+
+    if (!Number.isFinite(seconds)) {
+        return '';
+    }
+
+    const format = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' });
+    const units = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
+    const [unit, size] = units.find(([, length]) => Math.abs(seconds) >= length) || ['second', 1];
+
+    return format.format(Math.round(seconds / size), unit);
+}
+
+/** A stored document as the editor takes it: known blocks only, one list per run of items. */
+function editorValue(value) {
+    return sanitizeEditorData(compactListBlocks(value || blankEditorData()));
 }
 
 function editorStorageKey(documentId, suffix) {
@@ -724,187 +637,80 @@ function getSelectionNode(node) {
         : node;
 }
 
-function closestBlockElement(holder, node) {
-    const element = getSelectionNode(node);
-
-    if (!holder || !element || !holder.contains(element)) {
-        return null;
-    }
-
-    return element.closest('.ce-block');
-}
-
-function rangeIntersectsElement(range, element) {
-    if (!range || !element) {
-        return false;
-    }
-
-    const node = getSelectionNode(range.commonAncestorContainer);
-
-    if (node && element.contains(node)) {
-        return true;
-    }
-
-    try {
-        return range.intersectsNode(element);
-    } catch (error) {
-        return false;
-    }
-}
-
-function selectionBlockRangeFromRange(holder, range) {
-    if (!holder || !range) {
-        return null;
-    }
-
-    const blocks = Array.from(holder.querySelectorAll('.ce-block'));
-    const intersecting = [];
-
-    blocks.forEach((block, index) => {
-        try {
-            if (range.intersectsNode(block)) {
-                intersecting.push(index);
-            }
-        } catch (error) {
-            // Some browser-created ranges can briefly reference detached nodes.
-        }
-    });
-
-    if (intersecting.length > 0) {
-        return {
-            start: Math.min(...intersecting),
-            end: Math.max(...intersecting),
-        };
-    }
-
-    const startBlock = closestBlockElement(holder, range.startContainer);
-    const endBlock = closestBlockElement(holder, range.endContainer);
-    const startIndex = blocks.indexOf(startBlock);
-    const endIndex = blocks.indexOf(endBlock);
-
-    if (startIndex < 0 || endIndex < 0) {
-        return null;
-    }
-
-    return {
-        start: Math.min(startIndex, endIndex),
-        end: Math.max(startIndex, endIndex),
-    };
-}
-
-function selectionBlockRange(holder, selection = window.getSelection()) {
-    if (!selection || selection.rangeCount === 0 || !holder) {
-        return null;
-    }
-
-    const blocks = Array.from(holder.querySelectorAll('.ce-block'));
-    const anchorBlock = closestBlockElement(holder, selection.anchorNode);
-    const focusBlock = closestBlockElement(holder, selection.focusNode);
-    const anchorIndex = blocks.indexOf(anchorBlock);
-    const focusIndex = blocks.indexOf(focusBlock);
-
-    if (anchorIndex < 0 || focusIndex < 0) {
-        return selectionBlockRangeFromRange(holder, selection.getRangeAt(0));
-    }
-
-    return {
-        start: Math.min(anchorIndex, focusIndex),
-        end: Math.max(anchorIndex, focusIndex),
-    };
-}
-
 function normalizeCommentText(value = '') {
     return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-function commentTextRoot(blockElement) {
-    return blockElement?.querySelector('.ce-block__content') || blockElement || null;
-}
-
-function commentTextMap(root) {
-    const map = [];
+/**
+ * A block's text as comments address it: a run of whitespace counts once, and
+ * every character keeps its position in the document.
+ */
+function blockTextMap(block) {
+    const positions = [];
     let normalized = '';
     let lastWasSpace = true;
 
-    if (!root) {
-        return { normalized, map };
-    }
+    block.node.descendants((node, offset) => {
+        if (!node.isText) {
+            return true;
+        }
 
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-            const parent = node.parentElement;
-            if (!parent || parent.closest('.avata-editor-comment-bubble, .ce-toolbar, .ce-popover, .ce-settings')) {
-                return NodeFilter.FILTER_REJECT;
-            }
+        const start = block.pos + 1 + offset;
 
-            return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-        },
-    });
-
-    while (walker.nextNode()) {
-        const node = walker.currentNode;
-        const text = node.nodeValue || '';
-
-        for (let offset = 0; offset < text.length; offset += 1) {
-            const char = text[offset];
+        for (let index = 0; index < node.text.length; index += 1) {
+            const char = node.text[index];
 
             if (/\s/.test(char)) {
                 if (!lastWasSpace) {
                     normalized += ' ';
-                    map.push({ node, offset });
+                    positions.push(start + index);
                     lastWasSpace = true;
                 }
                 continue;
             }
 
             normalized += char;
-            map.push({ node, offset });
+            positions.push(start + index);
             lastWasSpace = false;
         }
-    }
+
+        return false;
+    });
 
     if (normalized.endsWith(' ')) {
         normalized = normalized.slice(0, -1);
-        map.pop();
+        positions.pop();
     }
 
-    return { normalized, map };
+    return { normalized, positions };
 }
 
-function rangeFromCommentMap(map, start, end) {
-    const safeStart = Math.max(0, Math.floor(start));
-    const safeEnd = Math.min(map.length, Math.floor(end));
-
-    if (safeEnd <= safeStart || !map[safeStart] || !map[safeEnd - 1]) {
-        return null;
-    }
-
-    const range = document.createRange();
-    const startRef = map[safeStart];
-    const endRef = map[safeEnd - 1];
-    range.setStart(startRef.node, startRef.offset);
-    range.setEnd(endRef.node, endRef.offset + 1);
-
-    return range;
-}
-
-function findCommentRange(blockElement, comment = {}) {
-    const root = commentTextRoot(blockElement);
-    const { normalized, map } = commentTextMap(root);
+/** Where a comment's excerpt sits in a block now, as document positions. */
+function locateCommentRange(block, comment = {}) {
+    const { normalized, positions } = blockTextMap(block);
     const excerpt = normalizeCommentText(comment.excerpt);
 
-    if (!excerpt || map.length === 0) {
+    if (!excerpt || positions.length === 0) {
         return null;
     }
 
-    const rangeStart = Number(comment.range?.start);
-    const rangeEnd = Number(comment.range?.end);
+    const at = (start, end) => (
+        end > start && positions[start] !== undefined && positions[end - 1] !== undefined
+            ? { from: positions[start], to: positions[end - 1] + 1 }
+            : null
+    );
+    const start = Math.floor(Number(comment.range?.start));
+    const end = Math.floor(Number(comment.range?.end));
 
-    if (Number.isFinite(rangeStart) && Number.isFinite(rangeEnd) && rangeEnd > rangeStart) {
-        const ranged = rangeFromCommentMap(map, rangeStart, rangeEnd);
-        if (ranged) {
-            return ranged;
-        }
+    // The stored offsets hold as long as the text before them has not moved.
+    if (
+        Number.isFinite(start)
+        && Number.isFinite(end)
+        && start >= 0
+        && end > start
+        && normalized.slice(start, end) === excerpt.slice(0, end - start)
+    ) {
+        return at(start, Math.min(end, positions.length));
     }
 
     const candidates = [
@@ -921,11 +727,21 @@ function findCommentRange(blockElement, comment = {}) {
         }
 
         if (index >= 0) {
-            return rangeFromCommentMap(map, index, index + candidate.length);
+            return at(index, index + candidate.length);
         }
     }
 
     return null;
+}
+
+/** A selection inside one block, as offsets in that block's comment text. */
+function commentRangeMeta(block, range) {
+    const { positions } = blockTextMap(block);
+    const start = positions.findIndex(position => position >= range.from);
+    const stop = positions.findIndex(position => position >= range.to);
+    const end = stop < 0 ? positions.length : stop;
+
+    return start >= 0 && end > start ? { start, end } : null;
 }
 
 function commentBlockIndex(comment = {}) {
@@ -938,186 +754,55 @@ function commentBlockId(comment = {}) {
     return String(comment.block_id ?? comment.target?.block_id ?? '').trim();
 }
 
-function commentMatchesBlock(comment = {}, blockId = '', index = 0, range = null) {
-    const storedBlockId = commentBlockId(comment);
-    if (storedBlockId && storedBlockId === blockId) {
-        return true;
+/**
+ * The block a comment is anchored to, and its excerpt's range while the text
+ * still holds it. A block merged away or rewritten is found again by the
+ * excerpt, the stored place first.
+ */
+function locateComment(blocks, comment) {
+    const id = commentBlockId(comment);
+    const own = id ? blocks.find(block => block.node.attrs.blockId === id) : null;
+
+    if (own) {
+        return { block: own, range: locateCommentRange(own, comment) };
     }
 
-    const storedIndex = commentBlockIndex(comment);
-    if (storedIndex !== null && storedIndex === index) {
-        return true;
-    }
+    const stored = blocks[commentBlockIndex(comment) ?? -1] || null;
 
-    const hasStoredAnchor = Boolean(storedBlockId) || storedIndex !== null;
+    for (const block of [stored, ...blocks]) {
+        const range = block ? locateCommentRange(block, comment) : null;
 
-    return !hasStoredAnchor && Boolean(normalizeCommentText(comment.excerpt) && range);
-}
-
-function selectedCommentRangeMeta(root, range) {
-    const excerpt = normalizeCommentText(range?.toString() || '');
-
-    if (!root || !range || !excerpt) {
-        return null;
-    }
-
-    try {
-        const before = document.createRange();
-        before.selectNodeContents(root);
-        before.setEnd(range.startContainer, range.startOffset);
-        const start = String(before.toString() || '')
-            .replace(/\s+/g, ' ')
-            .trimStart()
-            .length;
-
-        return {
-            start,
-            end: start + excerpt.length,
-        };
-    } catch {
-        return null;
-    }
-}
-
-function clearCommentHighlights() {
-    if (window.CSS?.highlights) {
-        CSS.highlights.delete('avata-editor-comment-marker');
-        CSS.highlights.delete('avata-editor-comment-marker-active');
-    }
-}
-
-function clearAiSelectionHighlight() {
-    window.CSS?.highlights?.delete('avata-editor-ai-selection');
-}
-
-function highlightAiSelection(range) {
-    clearAiSelectionHighlight();
-
-    if (!range || !window.CSS?.highlights || typeof window.Highlight !== 'function') {
-        return;
-    }
-
-    try {
-        CSS.highlights.set('avata-editor-ai-selection', new Highlight(range));
-    } catch {
-        // The saved range can briefly reference a node Editor.js just replaced.
-    }
-}
-
-function clearCommentDomMarkers(holder) {
-    holder?.querySelectorAll('.avata-editor-comment-marker').forEach((marker) => {
-        const parent = marker.parentNode;
-        if (!parent) return;
-
-        while (marker.firstChild) {
-            parent.insertBefore(marker.firstChild, marker);
-        }
-
-        marker.remove();
-        parent.normalize();
-    });
-
-    clearCommentHighlights();
-}
-
-function wrapCommentRange(range, isActive = false, commentId = null) {
-    if (!range || range.collapsed) return;
-
-    const marker = document.createElement('span');
-    marker.className = `avata-editor-comment-marker${isActive ? ' is-active' : ''}`;
-    marker.dataset.editorCommentMarker = 'true';
-    if (commentId) {
-        marker.dataset.commentId = commentId;
-    }
-
-    if (
-        range.startContainer === range.endContainer
-        && range.startContainer.nodeType === Node.TEXT_NODE
-    ) {
-        try {
-            const textNode = range.startContainer;
-            const parent = textNode.parentNode;
-            const tail = textNode.splitText(range.endOffset);
-            const selected = textNode.splitText(range.startOffset);
-
-            marker.appendChild(selected);
-            parent.insertBefore(marker, tail);
-            return;
-        } catch {
-            // Fall through to the range-based wrapper for complex editor DOM.
+        if (range) {
+            return { block, range };
         }
     }
 
-    try {
-        range.surroundContents(marker);
-    } catch {
-        try {
-            const fragment = range.extractContents();
-            marker.appendChild(fragment);
-            range.insertNode(marker);
-        } catch {
-            marker.remove();
-        }
-    }
+    return stored ? { block: stored, range: null } : null;
 }
 
-function applyCommentHighlights(commentRanges) {
-    clearCommentHighlights();
-
-    commentRanges.forEach(({ range, comment, isActive }) => {
-        wrapCommentRange(range, isActive, comment?.id || null);
-    });
-}
-
-function commentButtonTop(blockElement, ranges = []) {
-    const blockRect = blockElement.getBoundingClientRect();
-    const range = ranges[0] || null;
-    const rect = range
-        ? Array.from(range.getClientRects()).find(item => item.width > 0 || item.height > 0)
-        : null;
-
-    if (!rect) {
-        return 0;
-    }
-
-    return Math.max(0, rect.top - blockRect.top - 2);
-}
-
-function selectedInlineHtml(markdown) {
-    return markdownInlineToHtml(markdown).replace(/\n/g, '<br>');
-}
-
-function unwrapElement(element) {
-    if (!element?.parentNode) return;
-
-    const parent = element.parentNode;
-    while (element.firstChild) {
-        parent.insertBefore(element.firstChild, element);
-    }
-
-    element.remove();
-    parent.normalize?.();
-}
-
-function editorAiDraftHtml(markdown) {
-    return selectedInlineHtml(markdown).trim();
-}
-
-function uniqueId(prefix = 'id') {
-    if (window.crypto?.randomUUID) {
-        return `${prefix}-${window.crypto.randomUUID()}`;
-    }
-
-    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
+const EMPTY_SELECTION = Object.freeze({
+    range: null,
+    text: '',
+    blockIndex: -1,
+    blockStart: -1,
+    blockEnd: -1,
+    isMultiBlock: false,
+    rect: null,
+});
 
 export function editorView() {
-    Alpine.data('editorView', (initialDocument = null, services = [], model = null) => ({
+    Alpine.data('editorView', (initialDocument = null, services = [], model = null, options = {}) => ({
         document: initialDocument,
         services,
         model,
+        // The server's rule for resolving a thread (r10): a manager, when access is enforced.
+        canModerateComments: options.canModerateComments !== false,
+        editingCommentId: null,
+        commentEditDraft: '',
+        commentDeleteArmed: null,
         editor: null,
         conversation: null,
+        conversationLoading: null,
         conversationLoadFailed: false,
         contextEnabled: true,
         isCreating: false,
@@ -1127,13 +812,18 @@ export function editorView() {
         saveTimer: null,
         retryTimer: null,
         retryAttempt: 0,
-        isDecoratingComments: false,
-        decoratingCommentsUntil: 0,
         commentMarkerClicksBound: false,
         commentPanelDismissalBound: false,
-        toolboxCommandClicksBound: false,
-        toolboxObserver: null,
-        lastToolboxAiOpenAt: 0,
+        // Rail markers beside the text, placed by renderCommentBubbles().
+        commentBubbles: [],
+        presenceBadges: [],
+        overlayFrame: null,
+        agentFlashTimer: null,
+        historyTick: 0,
+        // The heading the title was last taken from (see titleFromHeading).
+        headingTitle: '',
+        // Below 1024px the side chat is a sheet the person opens.
+        chatOpen: false,
         saveAgain: false,
         isOnline: navigator.onLine,
         conflict: null,
@@ -1147,20 +837,36 @@ export function editorView() {
         collaborationSessions: [],
         collaborationTimer: null,
         collaborationPollTimer: null,
-        selectedText: '',
-        selectionCaptureEventsBound: false,
-        selectionCaptureFrame: null,
-        multiBlockInlineTimer: null,
-        editorHistory: new EditorHistory(100),
-        editorHistoryTimer: null,
-        isApplyingHistory: false,
-        isSteppingHistory: false,
+        collaborationFingerprint: '',
+        collaborationErrorCount: 0,
         reviewState: { comments: [], suggestions: [] },
         reviewVersion: 0,
         reviewLoaded: false,
-        revisionsOpen: false,
+        reviewLoading: null,
+        pendingRevision: null,
+        restoringRevision: false,
         revisionsLoading: false,
         revisions: [],
+        revisionsNextOffset: null,
+        // The Activity pane (e20): a page a Routine wrote, and the version being compared.
+        revisionsRoutine: null,
+        activityRevision: null,
+        activityComparison: null,
+        activityComparing: false,
+        folderPages: [],
+        folderPagesLoading: false,
+        presenting: false,
+        // A render being annotated (e26): its card, and the numbered points with their remarks.
+        annotation: null,
+        // The Routines that keep this page up to date (e18).
+        pageRoutines: [],
+        routineStarting: null,
+        // « Edit the film » (e24): the page's shots, voices and music, in its order.
+        filmMedia: [],
+        filmMounting: false,
+        // « @ » in a comment (e21): who may be named, and the list under the field.
+        mentionPeople: null,
+        commentMention: null,
         commentComposerOpen: false,
         commentDraft: '',
         commentTarget: null,
@@ -1187,56 +893,19 @@ export function editorView() {
         aiPopoverPosition: { top: 160, left: 24 },
         aiAbortController: null,
         aiOpenedAt: 0,
+        importingFile: false,
         floatingListenersBound: false,
+        // The Library picker of « / From the Library » (media-library-picker-modal.twig).
+        libraryPicker: { label: '', kind: 'images', multiple: true, remaining: 12, items: [], selected: [], loading: false, loaded: false },
+        libraryTargetBlock: null,
+        folderAssets: null,
+        // « / Create an image | a video »: the Studio's box at the foot of the page (e06, e07).
+        docStudio: { kind: null, services: {}, loading: false, blockId: null, blockIndex: null, prompt: '', frame: null, workflow: null, source: null, replace: false },
+        libraryReplace: false,
+        // The folder's instructions, shown in the page (e13); the AI reads them on the server.
+        folderInstructions: null,
+        followingMedia: null,
         floatingRepositionFrame: null,
-
-        toolLabels: {
-            editor_document_context: __('Document context'),
-            generate_image: __('Generated image'),
-            generate_document: __('Generated document'),
-            generate_pdf: __('Generated PDF'),
-            web_scrap: __('Scraped website'),
-            web_read: __('Read web page'),
-            web_extract: __('Extracted web data'),
-            site_map: __('Mapped website'),
-            site_crawl: __('Crawled website'),
-            web_monitor: __('Checked web monitor'),
-            google_search: __('Searched Google'),
-            web_search: __('Searched web'),
-            youtube: __('Retrieved YouTube video'),
-            embedding_search: __('Searched uploaded files'),
-            key_facts: __('Retrieved key facts'),
-            get_memory: __('Retrieved memories'),
-            save_memory: __('Updated memory'),
-            chat_history: __('Retrieved chat history'),
-            knowledge_base: __('Searched knowledge base'),
-            client_context: __('Retrieved client context'),
-            work_folder_context: __('Retrieved work folder context'),
-        },
-
-        toolProcessingLabels: {
-            editor_document_context: __('Reading document...'),
-            generate_image: __('Generating image...'),
-            generate_document: __('Generating document...'),
-            generate_pdf: __('Generating PDF...'),
-            web_scrap: __('Scraping website...'),
-            web_read: __('Reading web page...'),
-            web_extract: __('Extracting web data...'),
-            site_map: __('Mapping website...'),
-            site_crawl: __('Crawling website...'),
-            web_monitor: __('Checking web monitor...'),
-            google_search: __('Searching Google...'),
-            web_search: __('Searching web...'),
-            youtube: __('Retrieving YouTube video...'),
-            embedding_search: __('Searching uploaded files...'),
-            key_facts: __('Retrieving key facts...'),
-            get_memory: __('Retrieving memories...'),
-            save_memory: __('Saving memory...'),
-            chat_history: __('Retrieving chat history...'),
-            knowledge_base: __('Searching knowledge base...'),
-            client_context: __('Retrieving client context...'),
-            work_folder_context: __('Retrieving work folder context...'),
-        },
 
         async init() {
             this.tabId = currentTabId();
@@ -1247,20 +916,55 @@ export function editorView() {
             window.addEventListener('editor-replace-selection', (event) => {
                 this.replaceSelection(event.detail?.content || '');
             });
+            window.addEventListener('editor-document-agent-edit', (event) => {
+                this.applyAgentEdit(event.detail || {});
+            });
+            window.addEventListener('editor-ask-chat', () => {
+                this.chatOpen = true;
+            });
             window.addEventListener('avatawork:embedded-chat-model-selected', (event) => {
                 const selectedModel = event.detail?.model;
                 if (this.isAvailableEditorModel(selectedModel)) {
                     this.model = selectedModel;
                 }
             });
-            this.bindSelectionCaptureEvents();
             document.addEventListener('keydown', (event) => this.handleEditorShortcut(event));
             window.addEventListener('online', () => this.handleOnline());
             window.addEventListener('offline', () => this.handleOffline());
             window.addEventListener('storage', (event) => this.handleStorageEvent(event));
-            window.addEventListener('beforeunload', () => this.stopCollaboration());
-            window.addEventListener('avatawork:sidebar-layout-changed', () => this.handleEditorLayoutChanged());
+            window.addEventListener('pagehide', () => {
+                // Writing still waiting for its save would die with the page:
+                // it goes in the queue the next page takes back.
+                // ponytail: it waits in this browser until the document is
+                // opened again; a keepalive save would deliver it now, for
+                // bodies under 64 KB.
+                if (this.saveState === 'dirty') {
+                    this.queueSave(this.buildSavePayload());
+                }
+                this.stopCollaboration();
+            });
+            window.addEventListener('avatawork:bfcache-restored', () => {
+                this.startCollaboration();
+                this.flushQueuedSave();
+            });
+            // Either sidebar opening or closing resizes the content column;
+            // re-lay out once the slide has settled.
+            let layoutTimer = null;
+            new ResizeObserver(() => {
+                clearTimeout(layoutTimer);
+                layoutTimer = setTimeout(() => this.handleEditorLayoutChanged(), 150);
+            }).observe(document.getElementById('content') || document.body);
+            this._onVisibilityChange = () => {
+                if (document.hidden) {
+                    this.pauseCollaboration();
+                } else {
+                    this.startCollaboration();
+                }
+            };
+            document.addEventListener('visibilitychange', this._onVisibilityChange);
             this.$watch('activeCommentId', () => this.renderCommentBubbles());
+            // The chat is sized with the handle on its edge, as the montage editor's panel (02/10).
+            resizablePanel({ handle: this.$refs.chatResizer, property: '--editor-chat-width', key: 'avatawork:editor:chat-width', min: 320, free: 560 });
 
             if (!this.document?.id) {
                 await this.createDocument();
@@ -1273,19 +977,16 @@ export function editorView() {
             await this.$nextTick();
             this.bindCommentMarkerClicks();
             this.bindCommentPanelDismissal();
-            this.bindToolboxCommandClicks();
             this.bindFloatingPanelReposition();
             this.mountEditor();
-            this.loadConversation();
-            this.loadReview();
+            void this.loadConversation();
             this.startCollaboration();
-            this.flushQueuedSave();
+            this.restoreQueuedSave();
         },
 
         handleEditorLayoutChanged() {
             this.repositionFloatingPanels();
             this.queueCommentBubbleRender();
-            this.renderCollaborationBubbles();
         },
 
         primeReviewFromDocument() {
@@ -1305,13 +1006,24 @@ export function editorView() {
         },
 
         handleEditorShortcut(event) {
-            if (!this.editor || event.defaultPrevented) return;
+            if (!this.editor) return;
 
+            // Before the check below: ProseMirror claims Escape for itself.
             if (event.key === 'Escape' && (this.commentComposerOpen || this.activeComment)) {
                 event.preventDefault();
                 this.closeCommentPanels();
                 return;
             }
+
+            // The AI panel closes with Escape too (02/10: only a click elsewhere did); a draft waiting stays.
+            if (event.key === 'Escape' && this.aiPopoverOpen && !this.aiIsGenerating && !this.aiDraftActive) {
+                event.preventDefault();
+                this.closeAiPopover();
+                this.editor.tiptap.commands.focus();
+                return;
+            }
+
+            if (event.defaultPrevented) return;
 
             const target = event.target;
             const selection = window.getSelection();
@@ -1347,40 +1059,27 @@ export function editorView() {
             }
         },
 
-        scheduleEditorHistoryCapture() {
-            if (this.isApplyingHistory || !this.editor) {
-                return;
-            }
-
-            clearTimeout(this.editorHistoryTimer);
-            this.editorHistoryTimer = setTimeout(
-                () => this.captureEditorHistory(),
-                250
-            );
-        },
-
-        async captureEditorHistory() {
-            if (this.isApplyingHistory || !this.editor) {
-                return;
-            }
-
-            clearTimeout(this.editorHistoryTimer);
-            this.editorHistoryTimer = null;
-
-            try {
-                const value = sanitizeEditorData(compactListBlocks(await this.editor.save()));
-                this.editorHistory.push(value);
-            } catch (error) {
-                console.warn('Unable to capture Editor.js history snapshot', error);
-            }
-        },
-
         get canUndo() {
-            return Boolean(this.editor && !this.isSteppingHistory && this.editorHistory.canUndo);
+            // Read so the head bar looks again after every edit.
+            void this.historyTick;
+            return Boolean(this.canEditDocument && this.editor?.canUndo());
         },
 
         get canRedo() {
-            return Boolean(this.editor && !this.isSteppingHistory && this.editorHistory.canRedo);
+            void this.historyTick;
+            return Boolean(this.canEditDocument && this.editor?.canRedo());
+        },
+
+        get canEditDocument() {
+            return this.document?.access?.capabilities?.edit !== false;
+        },
+
+        get canCommentDocument() {
+            return this.document?.access?.capabilities?.comment !== false;
+        },
+
+        get canShareDocument() {
+            return this.document?.access?.capabilities?.share !== false;
         },
 
         undo() {
@@ -1391,34 +1090,15 @@ export function editorView() {
             return this.stepEditorHistory('redo');
         },
 
-        async stepEditorHistory(direction = 'undo') {
-            if (!this.editor || this.isSteppingHistory) {
+        stepEditorHistory(direction = 'undo') {
+            if (!this.editor || !this.canEditDocument) {
                 return;
             }
 
-            this.isSteppingHistory = true;
-
-            try {
-                await this.editor.isReady;
-                await this.captureEditorHistory();
-                const value = direction === 'redo'
-                    ? this.editorHistory.redo()
-                    : this.editorHistory.undo();
-
-                if (!value) {
-                    return;
-                }
-
-                this.isApplyingHistory = true;
-                clearAiSelectionHighlight();
-                await this.editor.render(value);
-                this.selectedText = '';
-                this.refreshCharacterCountFromDom();
-                this.scheduleSave();
-                await this.renderCommentBubbles();
-            } finally {
-                this.isApplyingHistory = false;
-                this.isSteppingHistory = false;
+            if (direction === 'redo') {
+                this.editor.redo();
+            } else {
+                this.editor.undo();
             }
         },
 
@@ -1451,6 +1131,16 @@ export function editorView() {
 
         get unresolvedComments() {
             return this.comments.filter(comment => !comment.resolved_at);
+        },
+
+        get resolvedComments() {
+            return this.comments.filter(comment => comment.resolved_at);
+        },
+
+        /** The thread's author: the one who can edit or delete it (r10), as the server checks. */
+        commentIsMine(comment) {
+            const author = comment?.messages?.[0]?.author?.id;
+            return Boolean(author) && author === this.currentUserSnapshot().id;
         },
 
         get activeComment() {
@@ -1499,13 +1189,17 @@ export function editorView() {
         },
 
         get aiDraftActive() {
-            return !!this.aiDraft?.element?.isConnected;
+            return Boolean(this.aiDraft);
         },
 
         get availableEditorModels() {
             return (this.services || [])
                 .flatMap(service => service.models || [])
                 .filter(model => model?.key && model.granted !== false);
+        },
+
+        get editorModelName() {
+            return this.availableEditorModels.find(model => model.key === this.model)?.name || '';
         },
 
         isAvailableEditorModel(key) {
@@ -1612,10 +1306,12 @@ export function editorView() {
             const hour = 60 * minute;
             const day = 24 * hour;
 
-            if (elapsed < minute) return '<1m';
-            if (elapsed < hour) return `${Math.floor(elapsed / minute)}m`;
-            if (elapsed < day) return `${Math.floor(elapsed / hour)}h`;
-            return `${Math.floor(elapsed / day)}d`;
+            // In the page's language (r10): « <1m », « 2d » were written in English.
+            const format = new Intl.RelativeTimeFormat(globalThis.document?.documentElement.lang || undefined, { numeric: 'auto', style: 'short' });
+            if (elapsed < minute) return format.format(0, 'minute');
+            if (elapsed < hour) return format.format(-Math.floor(elapsed / minute), 'minute');
+            if (elapsed < day) return format.format(-Math.floor(elapsed / hour), 'hour');
+            return format.format(-Math.floor(elapsed / day), 'day');
         },
 
         bindCommentMarkerClicks() {
@@ -1624,21 +1320,19 @@ export function editorView() {
             }
 
             this.commentMarkerClicksBound = true;
-            this.$refs.holder.addEventListener('pointerdown', (event) => {
+            this.$refs.holder.addEventListener('click', (event) => {
                 const marker = event.target.closest?.('.avata-editor-comment-marker');
                 const commentId = marker?.dataset.commentId;
 
-                if (!commentId) {
+                // A click reads the thread; a drag across commented text is a selection.
+                if (!commentId || !window.getSelection()?.isCollapsed) {
                     return;
                 }
 
-                event.preventDefault();
-                event.stopPropagation();
-                event.stopImmediatePropagation();
                 this.openActiveComment(commentId, {
                     rect: marker.getBoundingClientRect(),
                 });
-            }, true);
+            });
         },
 
         bindCommentPanelDismissal() {
@@ -1701,10 +1395,7 @@ export function editorView() {
                 '[data-editor-comment-trigger]',
                 '.avata-editor-comment-bubble',
                 '.avata-editor-comment-marker',
-                '.ce-inline-toolbar',
-                '.ce-toolbar',
-                '.ce-popover',
-                '.ce-settings',
+                '.avata-editor-chrome',
                 '.modal',
                 'modal-element',
             ].join(','))) {
@@ -1724,75 +1415,6 @@ export function editorView() {
 
             window.addEventListener('resize', queue, { passive: true });
             window.addEventListener('scroll', queue, { passive: true, capture: true });
-        },
-
-        bindSelectionCaptureEvents() {
-            if (this.selectionCaptureEventsBound) {
-                return;
-            }
-
-            this.selectionCaptureEventsBound = true;
-            const queue = () => this.queueSelectionCapture();
-
-            document.addEventListener('selectionchange', queue);
-            document.addEventListener('pointerup', queue, true);
-            document.addEventListener('mouseup', queue, true);
-            document.addEventListener('keyup', queue, true);
-        },
-
-        queueSelectionCapture() {
-            if (this.selectionCaptureFrame) {
-                window.cancelAnimationFrame(this.selectionCaptureFrame);
-            }
-
-            this.selectionCaptureFrame = window.requestAnimationFrame(() => {
-                this.selectionCaptureFrame = null;
-                this.captureSelection();
-            });
-        },
-
-        cancelMultiBlockInlineToolbar() {
-            if (!this.multiBlockInlineTimer) {
-                return;
-            }
-
-            window.clearTimeout(this.multiBlockInlineTimer);
-            this.multiBlockInlineTimer = null;
-        },
-
-        queueMultiBlockInlineToolbar(snapshot = null) {
-            if (!this.editor?.inlineToolbar || !snapshot?.text?.trim()) {
-                return;
-            }
-
-            this.cancelMultiBlockInlineToolbar();
-            this.multiBlockInlineTimer = window.setTimeout(async () => {
-                this.multiBlockInlineTimer = null;
-
-                const latest = this.selectionSnapshot();
-
-                if (!latest.text.trim() || !latest.isMultiBlock) {
-                    return;
-                }
-
-                if (document.querySelector('.ce-inline-toolbar .ce-popover--opened')) {
-                    return;
-                }
-
-                try {
-                    await this.editor.isReady;
-
-                    const selection = window.getSelection();
-                    const anchorNode = getSelectionNode(selection?.anchorNode || latest.range?.startContainer);
-                    const anchorBlock = closestBlockElement(this.$refs.holder, anchorNode)
-                        || this.blockElementFromIndex(latest.blockStart);
-
-                    this.editor.moduleInstances?.BlockManager?.setCurrentBlockByChildNode?.(anchorBlock || anchorNode);
-                    await this.editor.inlineToolbar.open();
-                } catch (error) {
-                    console.warn('Unable to open Editor.js inline toolbar for multi-block selection', error);
-                }
-            }, 120);
         },
 
         queueFloatingPanelReposition() {
@@ -1820,97 +1442,24 @@ export function editorView() {
             }
         },
 
-        bindToolboxCommandClicks() {
-            if (this.toolboxCommandClicksBound || !this.$refs.holder) {
-                return;
-            }
-
-            this.toolboxCommandClicksBound = true;
-            document.addEventListener('pointerdown', (event) => this.openAiFromToolboxEvent(event), true);
-            document.addEventListener('mousedown', (event) => this.openAiFromToolboxEvent(event), true);
-            document.addEventListener('mouseup', (event) => this.openAiFromToolboxEvent(event), true);
-            document.addEventListener('click', (event) => this.openAiFromToolboxEvent(event), true);
-
-            this.toolboxObserver = new MutationObserver(() => this.wireAiToolboxItems());
-            this.toolboxObserver.observe(document.body, { childList: true, subtree: true });
-            this.wireAiToolboxItems();
-        },
-
-        wireAiToolboxItems() {
-            document.querySelectorAll('.ce-popover-item[data-item-name="aiCommand"]').forEach((item) => {
-                const handler = (event) => this.openAiFromToolboxEvent(event);
-                item.onpointerdown = handler;
-                item.onmousedown = handler;
-                item.onmouseup = handler;
-                item.onclick = handler;
-
-                if (item.dataset.avataAiBound === 'true') {
-                    return;
-                }
-
-                item.dataset.avataAiBound = 'true';
-                item.addEventListener('pointerdown', handler, true);
-                item.addEventListener('mousedown', handler, true);
-                item.addEventListener('mouseup', handler, true);
-                item.addEventListener('click', handler, true);
-            });
-        },
-
-        openAiFromToolboxEvent(event) {
-            const target = getSelectionNode(event.target);
-            const item = target?.closest?.('.ce-popover-item[data-item-name="aiCommand"]');
-
-            if (!item || !this.$refs.holder?.contains(item)) {
-                return;
-            }
-
-            const now = Date.now();
-            if (now - this.lastToolboxAiOpenAt < 350) {
-                return;
-            }
-
-            this.lastToolboxAiOpenAt = now;
-            const rect = item.getBoundingClientRect();
-
-            setTimeout(() => {
-                if (!this.aiPopoverOpen) {
-                    this.runEditorCommand('ask_ai', { source: 'toolbox', rect });
-                }
-
-                this.removeTransientAiBlocks();
-            }, 120);
-        },
-
-        removeTransientAiBlocks() {
-            if (!this.editor || !this.$refs.holder) {
-                return;
-            }
-
-            const blocks = Array.from(this.$refs.holder.querySelectorAll('.ce-block'));
-            const indexes = Array.from(this.$refs.holder.querySelectorAll('.avata-editor-ai-transient'))
-                .map(element => blocks.indexOf(element.closest('.ce-block')))
-                .filter(index => index >= 0)
-                .sort((a, b) => b - a);
-
-            indexes.forEach((index) => {
-                this.editor.blocks.delete(index);
-            });
-        },
-
         async createDocument() {
             if (this.isCreating) return;
             this.isCreating = true;
 
             try {
+                // « New document » on a folder's page creates the page in that folder (e19).
+                const folder = new URLSearchParams(window.location.search).get('folder');
                 const response = await api.post('/editor/documents', {
                     title: null,
                     content: '',
                     editor_value: blankEditorData(),
+                    ...(folder ? { work_folder_id: folder } : {}),
                 });
                 this.document = response.data;
                 this.updateCharacterCount(this.document.content || '');
                 const url = new URL(window.location.href);
                 url.pathname = `/app/editor/${this.document.id}`;
+                url.searchParams.delete('folder');
                 window.history.replaceState({}, '', url);
                 this.preparePersistence();
             } finally {
@@ -1937,21 +1486,23 @@ export function editorView() {
         },
 
         startCollaboration() {
-            if (!this.document?.id) return;
+            if (!this.document?.id || document.hidden) return;
 
-            clearInterval(this.collaborationTimer);
-            clearInterval(this.collaborationPollTimer);
+            this.pauseCollaboration();
             this.sendPresence();
             this.loadCollaboration();
             this.collaborationTimer = setInterval(() => this.sendPresence(), 15000);
-            this.collaborationPollTimer = setInterval(() => this.loadCollaboration(), 10000);
+        },
+
+        pauseCollaboration() {
+            clearInterval(this.collaborationTimer);
+            clearTimeout(this.collaborationPollTimer);
+            this.collaborationTimer = null;
+            this.collaborationPollTimer = null;
         },
 
         stopCollaboration() {
-            clearInterval(this.collaborationTimer);
-            clearInterval(this.collaborationPollTimer);
-            this.collaborationTimer = null;
-            this.collaborationPollTimer = null;
+            this.pauseCollaboration();
 
             if (!this.document?.id || !this.tabId) {
                 return;
@@ -1969,13 +1520,28 @@ export function editorView() {
         },
 
         async loadCollaboration() {
-            if (!this.document?.id) return;
+            if (!this.document?.id || document.hidden) return;
+
+            let nextDelay = 10000;
 
             try {
                 const response = await api.get(`/editor/documents/${this.document.id}/collaboration`);
+                const fingerprint = JSON.stringify(response.data?.sessions || []);
+                if (fingerprint === this.collaborationFingerprint) {
+                    nextDelay = 30000;
+                }
+                this.collaborationFingerprint = fingerprint;
+                this.collaborationErrorCount = 0;
                 this.applyCollaborationState(response.data);
             } catch (error) {
                 console.error(error);
+                this.collaborationErrorCount += 1;
+                nextDelay = 60000;
+            } finally {
+                if (!document.hidden && this.document?.id) {
+                    clearTimeout(this.collaborationPollTimer);
+                    this.collaborationPollTimer = setTimeout(() => this.loadCollaboration(), nextDelay);
+                }
             }
         },
 
@@ -1999,40 +1565,26 @@ export function editorView() {
                 selection_excerpt: '',
             };
 
-            if (!this.editor || !this.$refs.holder) {
+            if (!this.editor) {
                 return payload;
             }
 
-            await this.editor.isReady;
-
-            const selection = window.getSelection();
-            const selectedNode = selection?.rangeCount ? getSelectionNode(selection.anchorNode) : null;
-            const hasEditorFocus = this.$refs.holder.contains(document.activeElement)
-                || this.$refs.holder.contains(selectedNode);
-            const range = selectionBlockRange(this.$refs.holder, selection);
-            let index = range?.start ?? this.editor.blocks.getCurrentBlockIndex();
-
-            if (index < 0) {
-                return payload;
-            }
-
-            clearCommentDomMarkers(this.$refs.holder);
-            const data = sanitizeEditorData(compactListBlocks(await this.editor.save()));
-            const block = data.blocks?.[index] || null;
+            const index = this.editor.currentBlockIndex();
+            const block = this.editor.blockAt(index);
 
             if (!block) {
-                await this.renderCommentBubbles();
                 return payload;
             }
 
-            payload.mode = hasEditorFocus ? 'editing' : 'viewing';
-            payload.focused_block_id = block.id || `block-${index}`;
-            payload.selection_excerpt = (selection?.toString?.() || editorDataToMarkdown({
-                ...blankEditorData(),
-                blocks: [block],
-            })).slice(0, 220);
+            const range = this.editor.selectionRange();
 
-            await this.renderCommentBubbles();
+            payload.mode = this.editor.hasFocus() ? 'editing' : 'viewing';
+            payload.focused_block_id = block.node.attrs.blockId || `block-${index}`;
+            payload.selection_excerpt = (
+                (range && range.to > range.from ? this.editor.textBetween(range.from, range.to) : '')
+                || block.node.textContent
+            ).slice(0, 220);
+
             return payload;
         },
 
@@ -2044,249 +1596,859 @@ export function editorView() {
         mountEditor() {
             if (!this.$refs.holder || this.editor || !this.document) return;
 
-            this.editor = new EditorJS({
+            const value = editorValue(this.document.editor?.value);
+
+            this.editor = new BlockEditor({
                 holder: this.$refs.holder,
-                data: sanitizeEditorData(this.document.editor?.value || blankEditorData()),
-                autofocus: true,
-                placeholder: __('Start writing...'),
-                i18n: {
-                    messages: {
-                        ui: {
-                            blockTunes: {
-                                toggler: {
-                                    'Click to tune': __('Open block menu'),
-                                    'or drag to move': __('Drag to move'),
-                                },
-                            },
-                            inlineToolbar: {
-                                converter: {
-                                    'Convert to': __('Convert to'),
-                                },
-                            },
-                            toolbar: {
-                                toolbox: {
-                                    Add: __('Add'),
-                                },
-                            },
-                            popover: {
-                                Filter: __('Filter'),
-                                'Nothing found': __('Nothing found'),
-                                'Convert to': __('Convert to'),
-                                'Insert below': __('Insérer en dessous'),
-                            },
-                        },
-                        toolNames: {
-                            Text: __('Text'),
-                            Heading: __('Heading'),
-                            'Unordered List': __('Unordered List'),
-                            'Ordered List': __('Ordered List'),
-                            Checklist: __('Checklist'),
-                            avataworkInlineAi: __('Ask AI'),
-                            avataworkInlineComment: __('Comment'),
-                            avataworkInlineCopy: __('Copy'),
-                        },
-                        tools: {
-                            list: {
-                                Unordered: __('Unordered'),
-                                Ordered: __('Ordered'),
-                                Checklist: __('Checklist'),
-                                'Start with': __('Start with'),
-                                'Counter type': __('Counter type'),
-                            },
-                            quote: {
-                                'Align Left': __('Align Left'),
-                                'Align Center': __('Align Center'),
-                            },
-                            table: {
-                                'Add row above': __('Ajouter une ligne au-dessus'),
-                                'Add row below': __('Insérer en dessous'),
-                                'Insert below': __('Insérer en dessous'),
-                                'Delete row': __('Supprimer la ligne'),
-                                'Add column to left': __('Ajouter une colonne à gauche'),
-                                'Add column to right': __('Ajouter une colonne à droite'),
-                                'Delete column': __('Supprimer la colonne'),
-                                'With headings': __('Avec en-têtes'),
-                                'Without headings': __('Sans en-têtes'),
-                                Heading: __('En-tête'),
-                            },
-                        },
-                        blockTunes: {
-                            delete: {
-                                Delete: __('Delete'),
-                                'Click to delete': __('Delete block?'),
-                            },
-                            moveUp: {
-                                'Move up': __('Move up'),
-                            },
-                            moveDown: {
-                                'Move down': __('Move down'),
-                            },
-                        },
-                    },
-                },
-                inlineToolbar: [
-                    'bold',
-                    'italic',
-                    'link',
-                    'marker',
-                    'inlineCode',
-                    'underline',
-                    'avataworkInlineAi',
-                    'avataworkInlineComment',
-                    'avataworkInlineCopy',
-                ],
-                tunes: ['avataworkBlockTune'],
-                tools: {
-                    avataworkBlockTune: {
-                        class: AvataworkBlockTune,
-                        config: {
-                            onCommand: (command, context = {}) => this.runEditorCommand(command, context),
-                        },
-                    },
-                    avataworkInlineAi: {
-                        class: AvataworkInlineAiTool,
-                        toolbox: { title: __('Ask AI') },
-                        config: {
-                            command: 'ask_ai',
-                            icon: 'ti-sparkles',
-                            label: __('Ask AI'),
-                            onCommand: (command, context = {}) => this.runEditorCommand(command, context),
-                        },
-                    },
-                    avataworkInlineComment: {
-                        class: AvataworkInlineCommentTool,
-                        toolbox: { title: __('Comment') },
-                        config: {
-                            command: 'comment',
-                            icon: 'ti-message-plus',
-                            label: __('Comment'),
-                            onCommand: (command, context = {}) => this.runEditorCommand(command, context),
-                        },
-                    },
-                    avataworkInlineCopy: {
-                        class: AvataworkInlineCopyTool,
-                        toolbox: { title: __('Copy') },
-                        config: {
-                            command: 'copy_selection',
-                            icon: 'ti-copy',
-                            label: __('Copy'),
-                            onCommand: (command, context = {}) => this.runEditorCommand(command, context),
-                        },
-                    },
-                    aiCommand: {
-                        class: AvataworkAiCommandTool,
-                        config: {
-                            onCommand: (command, context = {}) => this.runEditorCommand(command, context),
-                        },
-                    },
-                    header: {
-                        class: Header,
-                        inlineToolbar: true,
-                        config: {
-                            levels: [1, 2, 3],
-                            defaultLevel: 2,
-                        },
-                    },
-                    list: {
-                        class: List,
-                        inlineToolbar: true,
-                        config: {
-                            defaultStyle: 'unordered',
-                        },
-                    },
-                    quote: {
-                        class: Quote,
-                        inlineToolbar: true,
-                        config: {
-                            quotePlaceholder: '',
-                            captionPlaceholder: '',
-                        },
-                    },
-                    code: CodeTool,
-                    table: {
-                        class: Table,
-                        inlineToolbar: true,
-                        config: {
-                            rows: 2,
-                            cols: 3,
-                        },
-                    },
-                    marker: Marker,
-                    underline: Underline,
-                    inlineCode: InlineCode,
-                },
+                data: value,
+                autofocus: this.canEditDocument,
+                readOnly: !this.canEditDocument,
+                placeholder: ({ editor }) => (
+                    editor.isEmpty ? __('Start writing...') : __('Type / to insert a block')
+                ),
+                commands: this.editorCommandItems(),
+                // The media block of the Presenter: the same card, the same stored shape.
+                customBlocks: { avataworkAsset: ASSET_BLOCK, instructions: INSTRUCTIONS_BLOCK, action: ACTION_BLOCK, chart: CHART_BLOCK },
+                extensions: [AssetNode, InstructionsNode, ActionNode, ChartNode],
+                describeBlock: index => this.blockAuthorLabel(this.editor?.blockId(index)),
+                markBlock: index => this.blockAuthorMark(this.editor?.blockId(index)),
+                // "@" in the text (e19): a page, put in as a link to it.
+                mention: query => this.pageChoices(query).then(pages => pages.map(page => ({
+                    title: page.title || __('Untitled document'),
+                    href: `/app/editor/${page.id}`,
+                }))),
                 onChange: () => {
-                    if (
-                        this.isApplyingRemote
-                        || this.isApplyingHistory
-                        || this.isDecoratingComments
-                        || this.aiDraftActive
-                        || Date.now() < this.decoratingCommentsUntil
-                    ) {
+                    if (!this.canEditDocument || this.isApplyingRemote) {
                         return;
                     }
 
                     this.refreshCharacterCountFromDom();
-                    this.scheduleEditorHistoryCapture();
                     this.saveState = 'dirty';
                     this.scheduleSave();
                 },
-                onReady: () => {
-                    this.bindToolboxCommandClicks();
-                    this.editorHistory.reset(
-                        sanitizeEditorData(this.document.editor?.value || blankEditorData())
-                    );
-                    this.lastSavedContent = this.document.content || '';
-                    this.updateCharacterCount(
-                        this.document.content
-                        || editorDataToMarkdown(sanitizeEditorData(this.document.editor?.value || blankEditorData()))
-                    );
-                    this.renderCommentBubbles();
+                onTransaction: ({ docChanged }) => {
+                    // The first transactions run inside the constructor.
+                    if (!this.editor || !docChanged) {
+                        return;
+                    }
+
+                    this.historyTick += 1;
+                    this.queueOverlayRefresh();
                 },
+            });
+            this.lastSavedContent = this.document.content || '';
+            this.updateCharacterCount(this.document.content || editorDataToMarkdown(value));
+            this.headingTitle = openingHeading(value);
+            this.renderCommentBubbles();
+            // A picture or a shot still being made when the page was left.
+            if (this.canEditDocument) this.followMedia();
+            this.loadFolderInstructions();
+            this.loadPageRoutines();
+            // A link to a block (e19) or to a comment's thread (e21): the page opens on it.
+            this.$nextTick(() => this.openFromAddress());
+            window.addEventListener('hashchange', () => this.openFromAddress());
+            // « + › Image » (e23) and the like: in a document, the Studio opens in the page as a block.
+            window.addEventListener('avata-new', (event) => {
+                const kind = { image: 'image', video: 'video', music: 'music', voiceover: 'voice', meeting: 'meeting' }[event.detail?.kind];
+                if (!kind || !this.canEditDocument || !this.editor) return;
+                event.preventDefault();
+                this.openDocumentStudio(kind, this.editor.currentBlockIndex());
+            });
+            // An action of the page sent to its chat; the answer is written under it (e14).
+            this.$refs.holder.addEventListener('avata-action-run', (event) => {
+                const { text, blockId } = event.detail || {};
+                if (!this.canEditDocument) return;
+                this.chatOpen = true;
+                window.dispatchEvent(new CustomEvent('editor-ask-chat', {
+                    detail: {
+                        prompt: blockId
+                            ? `${text}\n\n${__('Add the result to the page right after this action (block :id), without replacing it.').replace(':id', blockId)}`
+                            : text,
+                        send: true,
+                    },
+                }));
+            });
+            this.$refs.holder.addEventListener('avata-asset-action', (event) => {
+                const card = event.target.closest?.('.avata-presentation-asset');
+                const index = card ? this.editor.state.doc.resolve(this.editor.view.posAtDOM(card, 0)).index(0) : null;
+                const { action, data } = event.detail || {};
+                if (!Number.isInteger(index)) return;
+                if (action === 'animate') {
+                    this.openDocumentStudio('video', index, { frame: data?.library_item_id });
+                } else if (action === 'edit' || action === 'remix') {
+                    // The Studio's own Edit (brush included) or Remix (its recipe again), on this media (e10).
+                    // An edit takes the card's place; a remix goes under it, as a variant.
+                    this.openDocumentStudio(data.asset_type === 'video' ? 'video' : 'image', index, {
+                        source: { id: data.library_item_id, gesture: action },
+                        replace: action === 'edit',
+                    });
+                } else if (action === 'annotate') {
+                    this.annotation = { index, data, notes: [] };
+                    window.modal.open('editor-annotate-modal');
+                } else if (action === 'replace') {
+                    this.openDocumentLibraryPicker(index, { replace: true });
+                } else if (action === 'isolate') {
+                    this.isolateVoice(index, data);
+                } else if (action === 'version-previous' || action === 'version-next') {
+                    const versions = data.versions || [];
+                    const target = versions[versions.indexOf(data.library_item_id) + (action === 'version-next' ? 1 : -1)];
+                    if (target) this.showVersion(index, target);
+                }
             });
         },
 
-        updateCharacterCount(content = '') {
-            this.characterCount = String(content || '').length;
+        /** Nothing written yet: the page offers the AI, a file or a template. */
+        get documentIsBlank() {
+            void this.historyTick;
+            const doc = this.editor?.state.doc;
+
+            return Boolean(this.canEditDocument && doc)
+                && doc.childCount === 1
+                && doc.firstChild.type.name === 'paragraph'
+                && doc.firstChild.content.size === 0
+                && !doc.firstChild.attrs.hint;
         },
 
-        refreshCharacterCountFromDom() {
-            const blocks = Array.from(this.$refs.holder?.querySelectorAll('.ce-block__content') || []);
+        // The catalogue the page came with (e15): the platform's templates and the admin's.
+        get documentTemplates() {
+            if (!this._templates) {
+                try {
+                    this._templates = JSON.parse(window.document.getElementById('editor-document-templates')?.textContent || '[]');
+                } catch {
+                    this._templates = [];
+                }
+            }
+            return this._templates;
+        },
 
-            if (blocks.length === 0) {
-                this.updateCharacterCount(this.document?.content || '');
+        templateToFill: null,
+
+        /** A template that can fill itself first says what the AI will do and its price (e15). */
+        async chooseDocumentTemplate(template) {
+            if (!template.instruction) {
+                this.applyDocumentTemplate(template);
                 return;
             }
 
-            const content = blocks
-                .map(block => block.innerText || '')
-                .join('\n\n')
-                .trim();
-
-            this.updateCharacterCount(content);
+            this.templateToFill = { ...template, estimate: null };
+            window.modal.open('editor-template-fill');
+            const response = await api.get('/editor/documents/templates', { model: this.model || '' }).catch(() => null);
+            const priced = (response?.data?.data || []).find(item => item.key === template.key);
+            if (this.templateToFill?.key === template.key) {
+                this.templateToFill = { ...this.templateToFill, estimate: priced?.estimate || null };
+            }
         },
 
-        async currentEditorData() {
-            clearCommentDomMarkers(this.$refs.holder);
-            const editorValue = await this.editor.save();
-            const compacted = sanitizeEditorData(compactListBlocks(editorValue));
-            await this.renderCommentBubbles();
-            return compacted;
+        writeWithAi() {
+            this.openAiPopover('custom', { source: 'start', blockIndex: 0 });
         },
 
-        blockIndexFromContext(data, context = {}) {
-            const blocks = Array.isArray(data?.blocks) ? data.blocks : [];
-            const blockId = context.block?.id || context.block?.holder?.dataset?.id || null;
+        /** The whole template, as one step undo takes back; the caret in its title. */
+        applyDocumentTemplate(template, { fill = false } = {}) {
+            if (!this.editor || !this.canEditDocument) return;
 
-            if (blockId) {
-                const found = blocks.findIndex(block => block.id === blockId);
-                if (found >= 0) {
-                    return found;
+            window.modal?.close?.();
+            this.templateToFill = null;
+            this.editor.replaceBlocks(0, this.editor.blocks.getBlocksCount() - 1, template.blocks);
+            this.editor.tiptap.commands.focus('start');
+
+            // « Fill with AI »: the document's agent writes the parts from the folder, in the page.
+            if (fill && template.instruction) {
+                this.chatOpen = true;
+                window.dispatchEvent(new CustomEvent('editor-ask-chat', {
+                    detail: { prompt: `${template.instruction}\n\n${__('Write it in the page, part by part.')}`, send: true },
+                }));
+            }
+        },
+
+        async importDocumentFile(event) {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+
+            if (!file || !this.editor || !this.canEditDocument) return;
+
+            this.importingFile = true;
+            try {
+                const form = new FormData();
+                form.append('file', file);
+                const response = await api.post(`/editor/documents/${this.document.id}/import`, form);
+                const blocks = markdownToEditorData(response.data?.markdown || '').blocks;
+
+                this.editor.replaceBlocks(0, this.editor.blocks.getBlocksCount() - 1, blocks);
+                this.editor.tiptap.commands.focus('start');
+                // Cut at 200,000 characters (r09): said, not left to be found at the end.
+                if (response.data?.truncated) toast.error(__('The file was long: only its first 200,000 characters were imported.'));
+            } catch {
+                // The server says why; the api helper has shown it.
+            } finally {
+                this.importingFile = false;
+            }
+        },
+
+        /**
+         * An untitled document takes the name of the heading it opens with,
+         * and keeps following it until the person renames it.
+         */
+        titleFromHeading(data) {
+            const heading = openingHeading(data);
+            const current = String(this.document.title || '').trim();
+
+            if (heading && heading !== current && (current === '' || current === this.headingTitle)) {
+                this.document.title = heading;
+            }
+
+            this.headingTitle = heading;
+        },
+
+        /** What the editor offers on a selection, in a block's menu and after "/". */
+        editorCommandItems() {
+            const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+            const run = command => context => this.runEditorCommand(command, context);
+            const commands = [{
+                id: 'ask_ai',
+                icon: 'ti-sparkles',
+                label: __('Ask AI'),
+                shortcut: `${mod}J`,
+                contexts: ['selection', 'block', 'slash'],
+                prominent: true,
+                run: run('ask_ai'),
+            }];
+
+            if (this.canCommentDocument) {
+                commands.push({
+                    id: 'comment',
+                    icon: 'ti-message-plus',
+                    label: __('Comment'),
+                    shortcut: `${mod}⇧M`,
+                    contexts: ['selection', 'block'],
+                    run: run('comment'),
+                });
+            }
+
+            if (this.canEditDocument) {
+                commands.push({
+                    id: 'folder_asset',
+                    icon: 'ti-folder',
+                    label: __('Folder asset'),
+                    contexts: ['slash'],
+                    emptyLabel: __('No assets available.'),
+                    run: ({ blockIndex }) => this.folderAssetEntries(blockIndex),
+                }, {
+                    id: 'library_asset',
+                    icon: 'ti-photo',
+                    label: __('From the Library'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => this.openDocumentLibraryPicker(blockIndex),
+                }, {
+                    id: 'create_image',
+                    icon: 'ti-photo-plus',
+                    label: __('Create an image'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => { this.openDocumentStudio('image', blockIndex); },
+                }, {
+                    id: 'create_video',
+                    icon: 'ti-video-plus',
+                    label: __('Create a video'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => { this.openDocumentStudio('video', blockIndex); },
+                }, {
+                    id: 'create_music',
+                    icon: 'ti-music',
+                    label: __('Create a music'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => { this.openDocumentStudio('music', blockIndex); },
+                }, {
+                    id: 'create_sound_effect',
+                    icon: 'ti-wave-sine',
+                    label: __('Create a sound effect'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => { this.openDocumentStudio('music', blockIndex, { workflow: 'audio.sound-effect' }); },
+                }, {
+                    id: 'instructions',
+                    icon: 'ti-sparkles',
+                    label: __('Instructions for the AI'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => {
+                        // Only one: the page's instructions are one text.
+                        const existing = this.editor.saveSync().blocks.findIndex(block => block.type === 'instructions');
+                        if (existing >= 0) {
+                            toast.show(__('This page already has its instructions: write in them.'), 'ti ti-sparkles');
+                            return;
+                        }
+                        this.placeBlocks([{ type: 'instructions', data: { text: '' } }], blockIndex);
+                    },
+                }, {
+                    id: 'action',
+                    icon: 'ti-bolt',
+                    label: __('Action'),
+                    contexts: ['slash'],
+                    // A request kept in the page, run with one click (e14).
+                    run: ({ blockIndex }) => {
+                        this.placeBlocks([{ type: 'action', data: { text: '' } }], blockIndex);
+                    },
+                }, {
+                    id: 'chart',
+                    icon: 'ti-chart-bar',
+                    label: __('Chart'),
+                    contexts: ['slash'],
+                    // The table above (or the page's first one) drawn as bars, under the line (e11).
+                    run: ({ blockIndex }) => {
+                        const tables = [];
+                        this.editor.state.doc.forEach((node, offset, index) => {
+                            if (node.type.name === 'table') tables.push(index);
+                        });
+                        const table = [...tables].reverse().find(index => index <= blockIndex) ?? tables[0];
+                        const source = table !== undefined ? this.editor.blockId(table) : null;
+                        if (!source) {
+                            toast.show(__('Add a table first: the chart draws its numbers.'), 'ti ti-table');
+                            return;
+                        }
+                        this.placeBlocks([{ type: 'chart', data: { source, kind: 'bar' } }], blockIndex);
+                    },
+                }, {
+                    id: 'page_link',
+                    icon: 'ti-file-symlink',
+                    label: __('Link to a page'),
+                    contexts: ['slash'],
+                    emptyLabel: __('No page found'),
+                    // A card naming another page, its title kept current by the server (e19).
+                    run: ({ blockIndex }) => this.pageChoices().then(pages => pages.map(page => ({
+                        icon: 'ti-file-text',
+                        label: page.title || __('Untitled document'),
+                        run: () => this.placeBlocks([{
+                            type: 'avataworkAsset',
+                            data: assetStoredData({
+                                asset_id: `library:${page.id}`,
+                                library_item_id: page.id,
+                                asset_type: 'document',
+                                presentation_mode: 'attachment',
+                                layout: 'card',
+                                title: page.title || __('Untitled document'),
+                                source: 'library_item',
+                            }),
+                        }], blockIndex),
+                    }))),
+                }, {
+                    id: 'record_meeting',
+                    icon: 'ti-users',
+                    label: __('Record a meeting'),
+                    contexts: ['slash'],
+                    run: ({ blockIndex }) => { this.openDocumentStudio('meeting', blockIndex); },
+                }, {
+                    id: 'create_voice',
+                    icon: 'ti-microphone',
+                    label: __('Create a voice-over'),
+                    contexts: ['slash', 'selection'],
+                    // On a selection, its words are read; the sound goes under the paragraph.
+                    run: ({ blockIndex }) => {
+                        const range = this.editor.selectionRange();
+                        const text = range && range.to > range.from ? this.editor.textBetween(range.from, range.to).trim() : '';
+                        this.openDocumentStudio('voice', blockIndex ?? this.editor.currentBlockIndex(), { prompt: text || null });
+                    },
+                });
+            }
+
+            commands.push({
+                id: 'copy_block_link',
+                icon: 'ti-link',
+                label: __('Copy block link'),
+                contexts: ['block'],
+                run: ({ blockIndex }) => this.copyBlockLink(blockIndex),
+            }, {
+                id: 'copy_selection',
+                icon: 'ti-copy',
+                label: __('Copy'),
+                contexts: ['selection'],
+                run: run('copy_selection'),
+            });
+
+            return commands;
+        },
+
+        // The page's text when it is open, never its Markdown: the « Characters »
+        // tile counted the text while typing and the Markdown signs after a save (r29).
+        updateCharacterCount(content = '') {
+            this.characterCount = (this.editor ? this.editor.text().trim() : String(content || '')).length;
+        },
+
+        refreshCharacterCountFromDom() {
+            this.updateCharacterCount(
+                this.editor ? this.editor.text().trim() : this.document?.content || ''
+            );
+        },
+
+        /** The items of the document's folder, as the « / » menu's list (asked once). */
+        async folderAssetEntries(blockIndex) {
+            if (this.folderAssets === null) {
+                try {
+                    const response = await api.get(`/editor/documents/${this.document.id}/assets`);
+                    this.folderAssets = response.data?.data || [];
+                } catch {
+                    return [];
                 }
             }
 
-            const current = this.editor?.blocks?.getCurrentBlockIndex?.() ?? -1;
-            return current >= 0 ? current : 0;
+            return this.folderAssets.map(asset => ({
+                icon: assetIcon(asset.type),
+                label: asset.title,
+                run: () => this.insertAssets([asset], blockIndex),
+            }));
+        },
+
+        openDocumentLibraryPicker(blockIndex, { replace = false } = {}) {
+            this.libraryTargetBlock = blockIndex;
+            // « Replace… » on a media of the page: what is picked takes its place (e10).
+            this.libraryReplace = replace;
+            this.libraryPicker.label = __('Images, videos and sounds to place in the document');
+            this.libraryPicker.selected = [];
+            window.modal.open('editor-library');
+            if (!this.libraryPicker.loaded) {
+                this.fetchReferenceLibrary();
+            }
+        },
+
+        // The picker's lists, tabs and selection are the chat's (library-attachments.js).
+        fetchReferenceLibrary: libraryAttachmentsMethods.fetchReferenceLibrary,
+        switchLibraryKind: libraryAttachmentsMethods.switchLibraryKind,
+        isReferenceLibrarySelected: libraryAttachmentsMethods.isReferenceLibrarySelected,
+        toggleReferenceLibraryItem: libraryAttachmentsMethods.toggleReferenceLibraryItem,
+
+        async confirmReferenceLibrary() {
+            const ids = this.libraryPicker.selected.map(item => item.id);
+            this.libraryPicker.selected = [];
+            window.modal.close();
+
+            if (ids.length === 0) return;
+
+            const response = await api.get(`/editor/documents/${this.document.id}/assets`, { items: ids.join(',') });
+            // In the order they were picked.
+            const assets = response.data?.data || [];
+            const byId = new Map(assets.map(asset => [asset.metadata?.library_item_id, asset]));
+            this.insertAssets(ids.map(id => byId.get(id)).filter(Boolean), this.libraryTargetBlock, { replace: this.libraryReplace });
+            this.libraryReplace = false;
+        },
+
+        /**
+         * Place assets where the person was writing: a media block each, or a
+         * text item as its content (as in the Presenter). An empty line gives
+         * its place; otherwise they go under the block.
+         */
+        insertAssets(assets, blockIndex = null, { replace = false } = {}) {
+            if (!this.editor || !this.canEditDocument || assets.length === 0) return;
+
+            const blocks = assets.flatMap((asset) => {
+                const native = nativeBlocksForAsset(asset);
+                if (native.length > 0) return native;
+
+                const data = assetStoredData({
+                    ...assetBlockData(asset),
+                    // A folder's link names a Library item only when it is one.
+                    library_item_id: asset.metadata?.library_item_id
+                        || (asset.source === 'library_item' ? asset.metadata?.resource_id : '')
+                        || '',
+                });
+                return data ? [{ type: 'avataworkAsset', data }] : [];
+            });
+            this.placeBlocks(blocks, blockIndex, { replace });
+        },
+
+        /** Blocks where the person was writing: an empty line gives its place, otherwise under the block. */
+        placeBlocks(blocks, blockIndex = null, { replace = false } = {}) {
+            if (!this.editor || blocks.length === 0) return;
+
+            const count = this.editor.blocks.getBlocksCount();
+            const index = Number.isInteger(blockIndex) && blockIndex >= 0 ? Math.min(blockIndex, count - 1) : count - 1;
+            const current = this.editor.blockAt(index);
+
+            if (replace || (current?.node.type.name === 'paragraph' && current.node.content.size === 0)) {
+                this.editor.replaceBlocks(index, index, blocks, { focus: true });
+            } else {
+                this.editor.insertBlocks(index + 1, blocks, { focus: true });
+            }
+        },
+
+        /**
+         * « / Create an image » and « / Create a video » (e06, e07): the Studio's
+         * own box (media-composer.twig: its models, styles, settings and price)
+         * at the foot of the page, as in the Studio. The Studio sends it; what it
+         * makes lands where « / » was typed, joins the document's folder and
+         * stays in the Library and the Studio.
+         */
+        async openDocumentStudio(kind, blockIndex = null, { frame = null, prompt = null, workflow = null, source = null, replace = false } = {}) {
+            if (!this.editor || !this.canEditDocument) return;
+
+            const index = Number.isInteger(blockIndex) ? blockIndex : this.editor.currentBlockIndex();
+            const textOf = i => (this.editor.blockAt(i)?.node.textContent || '').trim();
+            // The line itself, or the paragraph above it: what the shot is.
+            this.docStudio = {
+                ...this.docStudio,
+                kind,
+                blockId: this.editor.blockId(index),
+                blockIndex: index,
+                // A media retouched brings its own recipe: no prompt from the page.
+                prompt: source ? '' : (prompt || textOf(index) || textOf(index - 1)),
+                frame,
+                workflow,
+                source,
+                replace,
+            };
+
+            if (!this.docStudio.services[kind]) {
+                this.docStudio.loading = true;
+                try {
+                    const [services] = await Promise.all([
+                        // The voice-over box picks its voice itself; the meeting capture needs no model.
+                        ['voice', 'meeting'].includes(kind) ? true : api.get(`/studio-models/${kind}`).then(response => response.data?.data || []),
+                        {
+                            image: () => import('./imagine.js').then(({ imagineView }) => imagineView()),
+                            video: () => import('./video.js').then(({ videoView }) => videoView()),
+                            music: () => import('./composer.js').then(({ composerView }) => composerView()),
+                            voice: () => import('./voiceover.js').then(({ voiceover }) => voiceover()),
+                            meeting: () => import('./transcriber.js').then(({ transcriberView }) => transcriberView()),
+                        }[kind](),
+                    ]);
+                    // The Music studio reads its models in the shape its page builds (as the edit editor does).
+                    this.docStudio.services = { ...this.docStudio.services, [kind]: kind === 'music'
+                        ? services.map(s => ({ ...s, is_available: true, models: s.models.map(m => ({ ...m, is_available: true, is_enabled: m.granted })) }))
+                        : services };
+                } catch {
+                    toast.error(__('The Studio could not open here.'));
+                    this.docStudio.kind = null;
+                    return;
+                } finally {
+                    this.docStudio.loading = false;
+                }
+            }
+
+            this.$nextTick(() => this.$nextTick(() => this.prepareDocumentStudio()));
+        },
+
+        /** The box handed what the line says, and its creation handed back to the page. */
+        prepareDocumentStudio() {
+            const el = this.$root.querySelector('[data-doc-studio-island]');
+            const island = el ? Alpine.$data(el) : null;
+            if (!island) return;
+
+            if (this.docStudio.workflow && typeof island.selectWorkflow === 'function') {
+                island.selectWorkflow(this.docStudio.workflow);
+            }
+            if (this.docStudio.prompt) {
+                island.prompt = this.docStudio.prompt;
+            }
+            // Edit or Remix of a media of the page: the Studio's own gestures on it.
+            if (this.docStudio.source) {
+                const { id, gesture, notes } = this.docStudio.source;
+                const kind = this.docStudio.kind;
+                api.get(`/library/${kind === 'video' ? 'videos' : 'images'}/${id}`)
+                    .then((response) => {
+                        island.preview = response.data;
+                        island[gesture === 'edit' ? 'actionEdit' : 'actionRemix']?.();
+                        if (notes?.length) this.$nextTick(() => this.applyAnnotations(island, notes, kind));
+                    })
+                    .catch(() => toast.error(__('This media cannot be found or is no longer accessible.')));
+            }
+            // « Animate into video » on an image of the page: the Studio's own image → video handoff.
+            if (this.docStudio.frame && typeof island.attachHandoffImage === 'function') {
+                island.attachHandoffImage(this.docStudio.frame);
+            }
+            island.onGenerated = item => this.documentStudioCreated(item);
+            this.$nextTick(() => el.querySelector('[contenteditable]')?.focus());
+        },
+
+        closeDocumentStudio() {
+            this.docStudio.kind = null;
+        },
+
+        /** The Studio accepted the job: its block takes the line now, the picture follows when made. */
+        documentStudioCreated(item) {
+            if (item.object === 'transcription') {
+                this.writeMeetingNotes(item);
+                return;
+            }
+
+            // A music, a sound effect or a voice-over is a sound.
+            const kind = { image: 'image', video: 'video' }[item.object] || 'audio';
+            const found = this.docStudio.blockId ? this.editor.blockIndexById(this.docStudio.blockId) : -1;
+            const data = assetStoredData({
+                asset_id: `library:${item.id}`,
+                library_item_id: item.id,
+                asset_type: kind,
+                presentation_mode: 'media',
+                title: String(item.title || item.params?.prompt || this.docStudio.prompt || '').slice(0, 120)
+                    || { video: __('Video'), image: __('Image') }[kind] || __('Audio'),
+            });
+
+            const replace = this.docStudio.replace;
+            const target = found >= 0 ? found : this.docStudio.blockIndex;
+            // An edit is a new version of the card: the ones before stay one step back (e10).
+            if (replace && data) {
+                const before = this.editor.blockAt(target)?.node.attrs.data || {};
+                data.versions = [...new Set([...(before.versions || [before.library_item_id]), item.id].filter(Boolean))].slice(-12);
+            }
+            this.closeDocumentStudio();
+            this.placeBlocks([{ type: 'avataworkAsset', data }], target, { replace });
+            this.fileInDocumentFolder(item);
+            // A music or a voice-over comes back made: its file at once.
+            this.followMedia(isInFlight(item.state) ? 5000 : 0);
+        },
+
+        /**
+         * A meeting recorded or imported from the page (e09): its notes (the
+         * Meetings action « meeting notes », same prompt and price) are written
+         * at the line, and the transcription, kept in the Library, is linked
+         * under them.
+         */
+        async writeMeetingNotes(transcription) {
+            const found = this.docStudio.blockId ? this.editor.blockIndexById(this.docStudio.blockId) : -1;
+            const index = found >= 0 ? found : this.docStudio.blockIndex;
+            const link = {
+                type: 'avataworkAsset',
+                data: assetStoredData({
+                    asset_id: `library:${transcription.id}`,
+                    library_item_id: transcription.id,
+                    asset_type: 'transcription',
+                    presentation_mode: 'attachment',
+                    title: String(transcription.title || '').slice(0, 120) || __('Meeting'),
+                    preview_url: `/app/transcriber/${transcription.id}`,
+                }),
+            };
+
+            this.closeDocumentStudio();
+            this.fileInDocumentFolder(transcription);
+            toast.show(__('Writing the meeting notes…'), 'ti ti-users');
+
+            try {
+                const response = await api.post(`/library/transcriptions/${transcription.id}/actions`, {
+                    action: 'meeting_notes',
+                    into_page: true,
+                }, { errorHandler: false });
+                // A section of the page, not a page: its headings go one level down.
+                const notes = (response.data?.editor_value?.blocks || []).map(block => (block.type === 'header'
+                    ? { ...block, data: { ...block.data, level: Math.min(3, Number(block.data?.level || 2) + 1) } }
+                    : block));
+                this.placeBlocks([...notes, link], index);
+            } catch {
+                toast.error(__('The notes could not be written; the transcription is in your Library.'));
+                this.placeBlocks([link], index);
+            }
+        },
+
+        /** The client folder's instructions and kit, as the AI reads them with this page (e13). */
+        async loadFolderInstructions() {
+            const folderId = this.document?.work_folder?.id;
+            if (!folderId) return;
+
+            const folder = await api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            const kit = folder?.client_profile?.brand_kit || {};
+            const lines = [
+                kit.instructions,
+                kit.tone && `${__('Tone')} : ${kit.tone}`,
+                kit.tagline && `${__('Signature')} : « ${kit.tagline} »`,
+                kit.legal && `${__('Legal lines')} : ${kit.legal}`,
+            ].filter(Boolean);
+            this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
+        },
+
+        /** What is made from the page joins the document's folder, as the Studio's « Link to a folder ». */
+        fileInDocumentFolder(item) {
+            const folderId = this.document?.work_folder?.id;
+            if (!folderId) return;
+
+            api.post(`/work-folders/${folderId}/links`, {
+                type: 'library_item',
+                resource_id: item.id,
+                title: String(item.title || item.params?.prompt || '').slice(0, 120) || undefined,
+            }, { errorHandler: false }).catch(() => {});
+        },
+
+        /**
+         * Media still being made (made here, or before a reload) are read again
+         * every five seconds, as the Studio does, until ready: the block then
+         * takes its file. A failed one leaves the page, and says so.
+         */
+        followMedia(delay = 5000) {
+            if (this.followingMedia || !this.editor) return;
+
+            const pending = () => {
+                const found = [];
+                this.editor.state.doc.forEach((node) => {
+                    const data = node.type.name === 'avataworkAsset' ? node.attrs.data || {} : null;
+                    if (data?.library_item_id && ['image', 'video', 'audio'].includes(data.asset_type) && !data.preview_url) {
+                        found.push(data);
+                    }
+                });
+                return found;
+            };
+
+            const tick = async () => {
+                const waiting = pending();
+                if (waiting.length === 0 || !this.editor) {
+                    this.followingMedia = null;
+                    return;
+                }
+
+                // Those made: their file, in one read.
+                const response = await api.get(`/editor/documents/${this.document.id}/assets`, {
+                    items: waiting.map(data => data.library_item_id).join(','),
+                }).catch(() => null);
+                const ready = new Map((response?.data?.data || [])
+                    .filter(asset => asset.preview_url || asset.thumbnail_url)
+                    .map(asset => [asset.metadata?.library_item_id, asset]));
+
+                for (const data of waiting) {
+                    const asset = ready.get(data.library_item_id);
+                    if (asset) {
+                        this.updateMediaBlock(data.library_item_id, assetBlockData(asset));
+                        continue;
+                    }
+
+                    // A picture or a shot may fail at the provider: it says so in its state.
+                    if (data.asset_type === 'audio') continue;
+                    const kind = data.asset_type === 'video' ? 'videos' : 'images';
+                    const item = await api.get(`/library/${kind}/${data.library_item_id}`)
+                        .then(result => result.data)
+                        .catch(() => null);
+                    if (item && isFailed(item.state)) {
+                        this.retryMedia(data, item);
+                    }
+                }
+
+                this.followingMedia = setTimeout(tick, 5000);
+            };
+
+            this.followingMedia = setTimeout(tick, delay);
+        },
+
+        /** The block of a Library item, given its file: its card is drawn again. */
+        updateMediaBlock(itemId, fields) {
+            const tr = this.editor.state.tr;
+            this.editor.state.doc.forEach((node, offset) => {
+                if (node.type.name === 'avataworkAsset' && node.attrs.data?.library_item_id === itemId) {
+                    // Its title and caption stay the person's; the file is the item's.
+                    const { preview_url, thumbnail_url, width, height, file_id, cover_file_id } = fields;
+                    tr.setNodeAttribute(offset, 'data', assetStoredData({ ...node.attrs.data, preview_url, thumbnail_url, width, height, file_id, cover_file_id }));
+                }
+            });
+            if (tr.docChanged) this.editor.view.dispatch(tr);
+        },
+
+        /** One of the card's versions, read again with the reader's rights; its title and caption stay the person's. */
+        async showVersion(index, itemId) {
+            const response = await api.get(`/editor/documents/${this.document.id}/assets`, { items: itemId }).catch(() => null);
+            const asset = response?.data?.data?.[0];
+            const block = this.editor.blockAt(index);
+            if (!asset || !block) {
+                toast.error(__('This media cannot be found or is no longer accessible.'));
+                return;
+            }
+
+            const fields = assetBlockData(asset);
+            const { preview_url, thumbnail_url, width, height, file_id, cover_file_id } = fields;
+            this.editor.view.dispatch(this.editor.state.tr.setNodeAttribute(block.pos, 'data', assetStoredData({
+                ...block.node.attrs.data,
+                asset_id: `library:${itemId}`,
+                library_item_id: itemId,
+                preview_url, thumbnail_url, width, height, file_id, cover_file_id,
+            })));
+        },
+
+        /**
+         * « Isolate the voice » on a sound or a video of the
+         * page (e10): the Voice isolator's engine on the item where it is stored.
+         * A sound gets it as its new version; a video gets it as a sound under it.
+         */
+        async isolateVoice(index, data) {
+            if (!Alpine.store('workspace')?.subscription?.plan?.config?.voice_isolator?.is_enabled) {
+                toast.show(__('Upgrade your plan'), 'ti ti-lock');
+                return;
+            }
+
+            toast.show(__('Isolating the voice…'), 'ti ti-wave-sine');
+            try {
+                const form = new FormData();
+                form.append('library_item_id', data.library_item_id);
+                const voice = (await api.post('/ai/isolated-voices', form, { errorHandler: false })).data;
+                const response = await api.get(`/editor/documents/${this.document.id}/assets`, { items: voice.id });
+                const asset = response.data?.data?.[0];
+                if (!asset) throw new Error();
+
+                const block = this.editor.blockAt(index);
+                if (data.asset_type === 'audio' && block) {
+                    const versions = [...new Set([...(data.versions || [data.library_item_id]), voice.id])].slice(-12);
+                    const { preview_url, thumbnail_url, file_id } = assetBlockData(asset);
+                    this.editor.view.dispatch(this.editor.state.tr.setNodeAttribute(block.pos, 'data', assetStoredData({
+                        ...block.node.attrs.data, asset_id: `library:${voice.id}`, library_item_id: voice.id, preview_url, thumbnail_url, file_id, versions,
+                    })));
+                } else {
+                    this.placeBlocks([{ type: 'avataworkAsset', data: assetStoredData({ ...assetBlockData(asset), library_item_id: voice.id }) }], index);
+                }
+                this.fileInDocumentFolder(voice);
+            } catch (error) {
+                toast.error(error?.response?.data?.message || __('The voice could not be isolated.'));
+            }
+        },
+
+        /** A failed creation leaves its line, and the box comes back there with the same prompt: « Retry ». */
+        retryMedia(data, item) {
+            let index = -1;
+            this.editor.state.doc.forEach((node, _offset, i) => {
+                if (index < 0 && node.type.name === 'avataworkAsset' && node.attrs.data?.library_item_id === data.library_item_id) {
+                    index = i;
+                }
+            });
+            this.removeMediaBlock(data.library_item_id);
+            toast.error(__('The creation did not work out; no credits were used.'));
+
+            if (index >= 0 && !this.docStudio.kind) {
+                this.editor.insertBlocks(index, [{ type: 'paragraph', data: { text: '' } }]);
+                this.openDocumentStudio(data.asset_type === 'video' ? 'video' : 'image', index, { prompt: item.params?.prompt || null });
+            }
+        },
+
+        /** An image of the page dropped on the video box: the start frame, then the end frame (e07). */
+        async dropPageImage(event) {
+            if (this.docStudio.kind !== 'video') return;
+
+            const html = event.dataTransfer?.getData('text/html') || '';
+            const template = document.createElement('template');
+            template.innerHTML = html;
+            const card = template.content.querySelector('[data-library-item-id][data-asset-type="image"]');
+            if (!card) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            const el = this.$root.querySelector('[data-doc-studio-island]');
+            const island = el ? Alpine.$data(el) : null;
+            const id = card.dataset.libraryItemId;
+            if (!island) return;
+
+            // The first, by the Studio's own handoff (it picks a model that takes a frame).
+            if ((island.frameItems || []).length === 0) {
+                island.attachHandoffImage(id);
+                return;
+            }
+
+            const resource = await api.get(`/library/images/${id}`).then(response => response.data).catch(() => null);
+            if (resource?.output_file?.url) {
+                island.frameItems = [...island.frameItems.filter(entry => entry.resource?.id !== id), { source: 'library', resource }];
+            }
+        },
+
+        removeMediaBlock(itemId) {
+            const tr = this.editor.state.tr;
+            const found = [];
+            this.editor.state.doc.forEach((node, offset) => {
+                if (node.type.name === 'avataworkAsset' && node.attrs.data?.library_item_id === itemId) {
+                    found.push([offset, offset + node.nodeSize]);
+                }
+            });
+            found.reverse().forEach(([from, to]) => tr.delete(from, to));
+            if (tr.docChanged) this.editor.view.dispatch(tr);
+        },
+
+        currentEditorData() {
+            return sanitizeEditorData(compactListBlocks(this.editor.saveSync()));
         },
 
         blockMarkdown(block) {
@@ -2298,11 +2460,20 @@ export function editorView() {
             await this.editor.isReady;
 
             if (command === 'comment') {
+                if (!this.canCommentDocument) {
+                    toast.error(__('You can read this document, not comment on it.'));
+                    return;
+                }
                 await this.openCommentComposer(context);
                 return;
             }
 
             if (command === 'ask_ai') {
+                // Its answer is written in the page, which a reader can't change.
+                if (!this.canEditDocument) {
+                    toast.error(__('You can read this document, not edit it: ask the chat instead.'));
+                    return;
+                }
                 await this.openAiPopover('custom', context);
                 return;
             }
@@ -2322,80 +2493,59 @@ export function editorView() {
             }
         },
 
+        /**
+         * The selected text and the blocks it spans. A command run from a
+         * block's menu is about that block, whatever is selected elsewhere.
+         */
         selectionSnapshot(context = {}) {
             if (context.selectionSnapshot) {
-                return {
-                    ...context.selectionSnapshot,
-                    range: context.selectionSnapshot.range?.cloneRange?.() || null,
-                };
+                return context.selectionSnapshot;
             }
 
-            const holder = this.$refs.holder;
-            const selection = window.getSelection();
-            let range = context.range?.cloneRange?.() || null;
-
-            if (
-                !range
-                && selection
-                && selection.rangeCount > 0
-                && !selection.isCollapsed
-            ) {
-                const candidate = selection.getRangeAt(0);
-                const node = getSelectionNode(candidate.commonAncestorContainer);
-
-                if (holder?.contains(node) || rangeIntersectsElement(candidate, holder)) {
-                    range = candidate.cloneRange();
-                }
+            if (!this.editor || context.source === 'block') {
+                return EMPTY_SELECTION;
             }
 
-            if (!range || !rangeIntersectsElement(range, holder)) {
-                return {
-                    range: null,
-                    text: '',
-                    blockIndex: -1,
-                    blockStart: -1,
-                    blockEnd: -1,
-                    isMultiBlock: false,
-                    rect: null,
-                };
+            const range = context.range || this.editor.selectionRange();
+
+            if (!range || range.to <= range.from) {
+                return EMPTY_SELECTION;
             }
 
-            const node = getSelectionNode(range.commonAncestorContainer);
-            const blocks = Array.from(holder?.querySelectorAll('.ce-block') || []);
-            const blockRange = context.blockRange
-                || (selection && selection.rangeCount > 0 ? selectionBlockRange(holder, selection) : null)
-                || selectionBlockRangeFromRange(holder, range);
-            const blockElement = blockRange
-                ? blocks[blockRange.start] || null
-                : closestBlockElement(holder, node);
-            const blockIndex = blockRange?.start ?? blocks.indexOf(blockElement);
-            const rect = Array.from(range.getClientRects()).find(item => item.width > 0 || item.height > 0)
-                || range.getBoundingClientRect?.()
-                || null;
+            const text = this.editor.textBetween(range.from, range.to);
+
+            if (!text.trim()) {
+                return EMPTY_SELECTION;
+            }
+
+            const blocks = this.editor.blockRange(range.from, range.to);
 
             return {
-                range,
-                text: range.toString(),
-                blockIndex,
-                blockStart: blockRange?.start ?? blockIndex,
-                blockEnd: blockRange?.end ?? blockIndex,
-                isMultiBlock: !!blockRange && blockRange.end > blockRange.start,
-                rect,
+                range: { from: range.from, to: range.to },
+                text,
+                blockIndex: blocks.start,
+                blockStart: blocks.start,
+                blockEnd: blocks.end,
+                isMultiBlock: blocks.end > blocks.start,
+                rect: this.editor.rangeRect(range),
             };
         },
 
+        /** The block a command is about: the selection's first, the menu's, or the caret's. */
+        commandBlockIndex(snapshot, context = {}) {
+            const index = snapshot.blockIndex >= 0
+                ? snapshot.blockIndex
+                : (Number.isInteger(context.blockIndex) ? context.blockIndex : this.editor.currentBlockIndex());
+
+            return Math.max(0, Math.min(index, this.editor.blocks.getBlocksCount() - 1));
+        },
+
         blockElementFromIndex(index = 0) {
-            return this.$refs.holder?.querySelectorAll('.ce-block')?.[index] || null;
+            return this.editor?.blockElement(index) || null;
         },
 
         visibleRangeRect(range) {
-            if (!range) {
-                return null;
-            }
-
-            return Array.from(range.getClientRects?.() || []).find(rect => rect.width > 0 || rect.height > 0)
-                || range.getBoundingClientRect?.()
-                || null;
+            return range && this.editor ? this.editor.rangeRect(range) : null;
         },
 
         normalizeFloatingRect(rect) {
@@ -2477,11 +2627,15 @@ export function editorView() {
 
         floatingPanelSize(selector, fallbackWidth = 432, fallbackHeight = 360) {
             const panel = selector ? document.querySelector(selector) : null;
-            const rect = panel?.getBoundingClientRect?.() || null;
+            // The size it is laid out at, not the one on screen: while it opens, the panel is
+            // scaled down (x-transition), and placed by that smaller size it ended past the
+            // screen's edge on a phone (02/10).
+            const width = panel?.offsetWidth || 0;
+            const height = panel?.offsetHeight || 0;
 
             return {
-                width: rect?.width > 0 ? rect.width : fallbackWidth,
-                height: rect?.height > 0 ? rect.height : fallbackHeight,
+                width: width > 0 ? width : fallbackWidth,
+                height: height > 0 ? height : fallbackHeight,
             };
         },
 
@@ -2517,10 +2671,12 @@ export function editorView() {
                     };
                 }
 
+                // Left of the passage, within the edges too: on a phone the passage can reach the
+                // right edge, and the card ended past it (02/10: 29..380 px on a 375 px screen).
                 if (anchor.left - gap - panelWidth >= bounds.left) {
                     return {
                         top: Math.round(sideTop),
-                        left: Math.round(anchor.left - gap - panelWidth),
+                        left: Math.round(clampLeft(anchor.left - gap - panelWidth)),
                     };
                 }
 
@@ -2572,7 +2728,7 @@ export function editorView() {
                     ? CSS.escape(commentId)
                     : String(commentId).replace(/"/g, '\\"');
                 const marker = this.$refs.holder?.querySelector?.(`.avata-editor-comment-marker[data-comment-id="${safeCommentId}"]`);
-                const bubble = this.$refs.holder?.querySelector?.(`.avata-editor-comment-bubble[data-comment-id="${safeCommentId}"]`);
+                const bubble = document.querySelector(`.avata-editor-comment-bubble[data-comment-id="${safeCommentId}"]`);
                 const rect = marker?.getBoundingClientRect?.() || bubble?.getBoundingClientRect?.() || null;
 
                 if (rect) {
@@ -2667,46 +2823,24 @@ export function editorView() {
         async openAiPopover(action = 'custom', context = {}) {
             if (!this.editor) return;
 
-            await this.editor.isReady;
+            await Promise.all([this.editor.isReady, this.loadConversation()]);
             this.discardAiDraft({ keepPopover: true, keepResult: false, silent: true });
             const snapshot = this.selectionSnapshot(context);
-            const rangeMeta = !snapshot.isMultiBlock && snapshot.blockIndex >= 0
-                ? selectedCommentRangeMeta(
-                    commentTextRoot(this.blockElementFromIndex(snapshot.blockIndex)),
-                    snapshot.range
-                )
-                : null;
-            const data = await this.currentEditorData();
-
-            if (rangeMeta && snapshot.blockIndex >= 0) {
-                const root = commentTextRoot(this.blockElementFromIndex(snapshot.blockIndex));
-                const { map } = commentTextMap(root);
-                const restoredRange = rangeFromCommentMap(map, rangeMeta.start, rangeMeta.end);
-
-                if (restoredRange) {
-                    snapshot.range = restoredRange;
-                    snapshot.rect = this.visibleRangeRect(restoredRange);
-                }
-            }
-            let index = snapshot.blockIndex >= 0
-                ? snapshot.blockIndex
-                : this.blockIndexFromContext(data, context);
-
-            index = Math.max(0, Math.min(index, Math.max(0, (data.blocks || []).length - 1)));
-            const block = data.blocks?.[index] || null;
+            const index = this.commandBlockIndex(snapshot, context);
+            const block = this.editor.blockData(index);
 
             this.aiTarget = {
                 source: context.source || 'editor',
                 action,
                 blockIndex: index,
                 blockId: block?.id || null,
-                selection: snapshot.text || this.selectedText || '',
+                selection: snapshot.text,
                 range: snapshot.range,
-                isMultiBlock: snapshot.isMultiBlock || false,
-                blockStart: snapshot.blockStart ?? index,
-                blockEnd: snapshot.blockEnd ?? index,
+                isMultiBlock: snapshot.isMultiBlock,
+                blockStart: snapshot.blockStart >= 0 ? snapshot.blockStart : index,
+                blockEnd: snapshot.blockEnd >= 0 ? snapshot.blockEnd : index,
                 blockMarkdown: this.blockMarkdown(block),
-                documentMarkdown: editorDataToMarkdown(data),
+                documentMarkdown: editorDataToMarkdown(this.currentEditorData()),
             };
             this.aiAction = action;
             this.aiPrompt = '';
@@ -2719,7 +2853,11 @@ export function editorView() {
             this.commentComposerOpen = false;
             this.aiOpenedAt = Date.now();
             this.aiPopoverOpen = true;
-            highlightAiSelection(snapshot.range);
+            // Painted over the text, and carried along by later edits: the
+            // selection itself is lost once the prompt takes the focus.
+            this.editor.setOverlay('ai-selection', snapshot.range
+                ? [{ ...snapshot.range, class: 'avata-editor-ai-selection' }]
+                : null);
             this.positionAiPopover({ ...context, selectionSnapshot: snapshot, blockIndex: index });
 
             this.$nextTick(() => {
@@ -2732,7 +2870,7 @@ export function editorView() {
             this.stopInlineAi(false);
             this.discardAiDraft({ keepPopover: true, keepResult: false, silent: true });
             this.aiPopoverOpen = false;
-            clearAiSelectionHighlight();
+            this.editor?.setOverlay('ai-selection', null);
             this.aiPrompt = '';
             this.aiError = '';
             this.aiStatus = 'idle';
@@ -2754,199 +2892,175 @@ export function editorView() {
             }
         },
 
-        aiDraftTarget() {
-            const holder = this.$refs.holder;
+        /**
+         * Where the AI's text goes and what it replaces, read from the document
+         * as it is now: the target was chosen before the text came back.
+         */
+        aiDraftPlan(markdown = '') {
             const target = this.aiTarget;
-            const blockIndex = Math.max(0, Number(target?.blockIndex || 0));
-            const blockElement = this.blockElementFromIndex(blockIndex);
-            const range = target?.range?.cloneRange?.() || null;
-            const selected = !!(target?.selection && range);
-            const mode = this.aiAction === 'continue'
-                ? 'continue'
-                : (selected ? 'replace-selection' : 'replace-block');
+            const blocks = markdownToEditorData(markdown).blocks;
 
-            if (!holder || !blockElement || target?.isMultiBlock) {
+            if (!this.editor || !target || blocks.length === 0) {
                 return null;
             }
 
-            if (selected) {
-                const startElement = getSelectionNode(range.startContainer);
-                const endElement = getSelectionNode(range.endContainer);
-                const startEditable = startElement?.closest?.('[contenteditable="true"]') || null;
-                const endEditable = endElement?.closest?.('[contenteditable="true"]') || null;
+            const selection = target.range ? this.editor.overlayRange('ai-selection') : null;
+            const block = this.editor.blockAt(selection
+                ? this.editor.blockRange(selection.from, selection.to).end
+                : (target.blockId ? this.editor.blockIndexById(target.blockId) : target.blockIndex));
 
-                if (
-                    !startEditable
-                    || startEditable !== endEditable
-                    || !holder.contains(startEditable)
-                ) {
-                    return null;
+            if (!block || (target.range && !selection)) {
+                return null;
+            }
+
+            // One paragraph reads as a sentence: it stays in the block it lands in.
+            const inline = blocks.length === 1 && blocks[0].type === 'paragraph';
+            const end = block.pos + block.node.nodeSize;
+
+            if (this.aiAction === 'continue') {
+                if (inline && block.node.isTextblock) {
+                    const spaced = block.node.textContent && !/\s$/.test(block.node.textContent);
+                    const tail = [{ type: 'paragraph', data: { text: `${spaced ? ' ' : ''}${blocks[0].data.text}` } }];
+
+                    return {
+                        inline,
+                        blocks: tail,
+                        at: end - 1,
+                        apply: () => this.editor.replaceRange({ from: end - 1, to: end - 1 }, tail),
+                    };
                 }
 
                 return {
-                    blockElement,
-                    blockIndex,
-                    editable: startEditable,
-                    mode,
-                    range,
+                    inline: false,
+                    blocks,
+                    at: end,
+                    apply: () => this.editor.insertBlocks(block.index + 1, blocks, { focus: true }),
                 };
             }
 
-            const editable = blockElement.querySelector('[contenteditable="true"]');
+            const range = selection
+                || (inline && block.node.isTextblock ? { from: block.pos + 1, to: end - 1 } : null);
 
-            if (!editable || !holder.contains(editable)) {
-                return null;
+            if (range) {
+                if (inline) {
+                    // The model trims its answer: the spaces that framed the
+                    // selection stay, or two words would run together.
+                    const original = this.editor.textBetween(range.from, range.to);
+                    const text = blocks[0].data.text;
+                    blocks[0] = {
+                        ...blocks[0],
+                        data: {
+                            ...blocks[0].data,
+                            text: `${/^\s/.test(original) && !/^\s/.test(text) ? ' ' : ''}${text}${/\s$/.test(original) && !/\s$/.test(text) ? ' ' : ''}`,
+                        },
+                    };
+                }
+
+                return {
+                    inline,
+                    blocks,
+                    at: range.from,
+                    hidden: { from: range.from, to: range.to },
+                    apply: () => this.editor.replaceRange(range, blocks),
+                };
             }
 
             return {
-                blockElement,
-                blockIndex,
-                editable,
-                mode,
-                range: null,
+                inline: false,
+                blocks,
+                at: block.pos,
+                hidden: { node: block.pos },
+                apply: () => this.editor.replaceBlocks(block.index, block.index, blocks, { focus: true }),
             };
         },
 
+        /**
+         * Show the AI's text where it would go, over the document and not in
+         * it: nothing is written, saved or undoable until it is accepted.
+         */
         renderAiDraft(markdown = '') {
-            const content = editorAiDraftHtml(markdown);
+            const plan = this.aiDraftPlan(markdown);
 
-            if (!content) {
+            if (!plan) {
                 return false;
             }
 
-            if (this.aiDraftActive) {
-                this.aiDraft.element.innerHTML = content;
-                this.aiDraft.markdown = markdown;
-                this.positionAiPopover();
-                return true;
+            const tag = plan.inline ? 'SPAN' : 'DIV';
+            const element = this.aiDraft?.element?.tagName === tag
+                ? this.aiDraft.element
+                : Object.assign(document.createElement(tag), {
+                    className: `avata-editor-ai-draft${plan.inline ? '' : ' is-block'}`,
+                });
+
+            element.replaceChildren(this.editor.renderBlocks(plan.blocks, { inline: plan.inline }));
+
+            // What the retouch changes, word by word, until the person asks for the result (e17).
+            const before = plan.hidden ? this.editor.textBetween(plan.hidden.from, plan.hidden.to) : '';
+            const parts = before.trim() ? wordDiff(before, element.textContent) : null;
+            this.aiDraftHasChanges = Boolean(parts?.some(part => part.type !== 'same'));
+            if (this.aiDraftHasChanges && this.aiShowChanges) {
+                const holder = document.createElement(plan.inline ? 'span' : 'p');
+                holder.append(wordDiffFragment(parts));
+                element.replaceChildren(holder);
             }
 
-            const target = this.aiDraftTarget();
-
-            if (!target) {
-                return false;
-            }
-
-            const draft = document.createElement('span');
-            draft.className = 'avata-editor-ai-draft';
-            draft.dataset.editorAiDraft = 'true';
-            draft.contentEditable = 'false';
-            draft.innerHTML = content;
-
-            const pendingSave = !!this.saveTimer || ['dirty', 'queued', 'retrying', 'offline', 'error'].includes(this.saveState);
-            clearTimeout(this.saveTimer);
-            this.saveTimer = null;
-
-            const originalHtml = target.editable.innerHTML;
-
-            try {
-                if (target.mode === 'continue') {
-                    const range = target.range || document.createRange();
-
-                    if (!target.range) {
-                        range.selectNodeContents(target.editable);
-                        range.collapse(false);
-                    } else {
-                        range.collapse(false);
-                    }
-
-                    const needsSpace = target.editable.textContent
-                        && !/\s$/.test(target.editable.textContent);
-
-                    if (needsSpace) {
-                        const spacer = document.createTextNode(' ');
-                        range.insertNode(spacer);
-                        range.setStartAfter(spacer);
-                        range.collapse(true);
-                    }
-
-                    range.insertNode(draft);
-                } else if (target.mode === 'replace-selection' && target.range) {
-                    target.range.deleteContents();
-                    target.range.insertNode(draft);
-                } else {
-                    target.editable.innerHTML = '';
-                    target.editable.appendChild(draft);
-                }
-            } catch (error) {
-                target.editable.innerHTML = originalHtml;
-                console.error(error);
-                return false;
-            }
-
-            this.aiDraft = {
-                element: draft,
-                targetElement: target.editable,
-                originalHtml,
-                blockIndex: target.blockIndex,
-                mode: target.mode,
-                markdown,
-                pendingSave,
-            };
-
-            this.refreshCharacterCountFromDom();
+            this.editor.setOverlay('ai-draft', [
+                ...(plan.hidden ? [{ ...plan.hidden, class: 'avata-editor-ai-replaced' }] : []),
+                { widget: plan.at, dom: element, side: plan.hidden ? -1 : 1, key: `ai-draft-${tag}` },
+            ]);
+            this.aiDraft = { element, markdown };
             this.positionAiPopover();
+            // Once more when the popover has shrunk to its draft menu.
+            this.$nextTick?.(() => this.positionAiPopover());
             return true;
         },
 
-        discardAiDraft({ keepPopover = false, keepResult = false, silent = false } = {}) {
-            const draft = this.aiDraft;
+        // A retouch is shown as its changes first; « See the result » shows the text as it will read (e17).
+        aiShowChanges: true,
+        aiDraftHasChanges: false,
 
-            if (draft?.targetElement?.isConnected) {
-                draft.targetElement.innerHTML = draft.originalHtml || '';
+        toggleAiChanges() {
+            this.aiShowChanges = !this.aiShowChanges;
+            if (this.aiDraft) this.renderAiDraft(this.aiDraft.markdown);
+        },
+
+        discardAiDraft({ keepPopover = false, keepResult = false } = {}) {
+            if (this.aiDraft) {
+                this.editor?.setOverlay('ai-draft', null);
+                this.aiDraft = null;
             }
-
-            const pendingSave = !!draft?.pendingSave;
-            this.aiDraft = null;
 
             if (!keepResult) {
                 this.aiResult = '';
             }
 
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
-
             if (!keepPopover) {
-                this.aiPopoverOpen = false;
-                this.aiPrompt = '';
-                this.aiError = '';
-                this.aiStatus = 'idle';
+                this.closeAiPopover();
             }
-
-            if (pendingSave && !this.aiDraftActive) {
-                this.scheduleSave();
-            }
-
         },
 
-        async acceptAiDraft() {
-            if (!this.aiDraftActive) {
-                await this.applyAiResult('replace');
-                return;
-            }
+        /** Write the draft into the document, as one step that undo takes back. */
+        acceptAiDraft() {
+            const plan = this.aiDraftPlan(this.aiDraft?.markdown || this.aiResult);
 
-            const draft = this.aiDraft;
-            unwrapElement(draft.element);
-            this.aiDraft = null;
-            this.aiPopoverOpen = false;
-            clearAiSelectionHighlight();
-            this.aiPrompt = '';
-            this.aiError = '';
-            this.aiStatus = 'idle';
-            this.aiTarget = null;
-            this.scheduleSave();
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
+            this.discardAiDraft({ keepPopover: true, keepResult: true });
+            plan?.apply();
+            this.closeAiPopover();
         },
 
-        async insertAiDraftBelow() {
+        insertAiDraftBelow() {
             const markdown = String(this.aiResult || this.aiDraft?.markdown || '').trim();
-            const index = this.aiDraft?.blockIndex ?? this.aiTarget?.blockIndex ?? null;
+            const target = this.aiTarget;
 
-            if (!markdown) return;
+            if (!markdown || !this.editor || !target) return;
 
-            this.discardAiDraft({ keepPopover: true, keepResult: true, silent: true });
-            await this.insertMarkdownAt(index, markdown);
+            const selection = target.range ? this.editor.overlayRange('ai-selection') : null;
+            const index = selection
+                ? this.editor.blockRange(selection.from, selection.to).end
+                : (target.blockId ? this.editor.blockIndexById(target.blockId) : target.blockIndex);
+
+            this.discardAiDraft({ keepPopover: true, keepResult: true });
+            this.insertMarkdownAt(index >= 0 ? index : null, markdown);
             this.closeAiPopover();
         },
 
@@ -3116,84 +3230,31 @@ export function editorView() {
             }
         },
 
-        async insertMarkdownAt(index = null, markdown = '') {
-            if (!this.editor || !markdown.trim()) return;
+        insertMarkdownAt(index = null, markdown = '') {
+            if (!this.editor || !this.canEditDocument || !markdown.trim()) return;
 
-            await this.editor.isReady;
-            const data = markdownToEditorData(markdown);
-            const blocks = Array.isArray(data.blocks) ? data.blocks : [];
-            const baseIndex = Number.isFinite(Number(index))
-                ? Number(index)
-                : this.editor.blocks.getCurrentBlockIndex();
-            const safeIndex = Math.max(-1, Math.min(baseIndex, this.editor.blocks.getBlocksCount() - 1));
-
-            blocks.forEach((block, offset) => {
-                this.editor.blocks.insert(block.type, block.data || {}, {}, safeIndex + 1 + offset, true);
-            });
-
-            this.scheduleSave();
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
-        },
-
-        async replaceBlockWithMarkdown(index = 0, markdown = '') {
-            if (!this.editor || !markdown.trim()) return;
-
-            await this.editor.isReady;
-            const data = markdownToEditorData(markdown);
-            const blocks = Array.isArray(data.blocks) ? data.blocks : [];
             const count = this.editor.blocks.getBlocksCount();
-            const safeIndex = Math.max(0, Math.min(Number(index) || 0, Math.max(0, count - 1)));
+            const base = Number.isFinite(Number(index)) && index !== null
+                ? Number(index)
+                : this.editor.currentBlockIndex();
 
-            if (count > 0) {
-                this.editor.blocks.delete(safeIndex);
-            }
-
-            if (blocks.length === 0) {
-                this.editor.blocks.insert('paragraph', { text: '' }, {}, safeIndex, true);
-            } else {
-                blocks.forEach((block, offset) => {
-                    this.editor.blocks.insert(block.type, block.data || {}, {}, safeIndex + offset, offset === 0);
-                });
-            }
-
-            this.scheduleSave();
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
+            this.editor.insertBlocks(
+                Math.max(-1, Math.min(base, count - 1)) + 1,
+                markdownToEditorData(markdown).blocks,
+                { focus: true }
+            );
         },
 
-        async applyAiResult(mode = null) {
-            const markdown = String(this.aiResult || '').trim();
-            if (!markdown || !this.aiTarget) return;
+        /** The footer of a result that could not be shown in place. */
+        applyAiResult(mode = null) {
+            if (!String(this.aiResult || '').trim() || !this.aiTarget) return;
 
-            const action = this.aiAction || this.aiTarget.action || 'custom';
-            const applyMode = mode || (action === 'continue' ? 'insert' : 'replace');
-
-            if (this.aiDraftActive && applyMode === 'replace') {
-                await this.acceptAiDraft();
+            if (mode === 'insert') {
+                this.insertAiDraftBelow();
                 return;
             }
 
-            if (this.aiDraftActive && applyMode === 'insert') {
-                await this.insertAiDraftBelow();
-                return;
-            }
-
-            if (applyMode === 'insert') {
-                await this.insertMarkdownAt(this.aiTarget.blockIndex, markdown);
-                toast.success(__('Inserted into document.'));
-                this.closeAiPopover();
-                return;
-            }
-
-            if (this.aiTarget.selection) {
-                await this.replaceSelection(markdown, this.aiTarget);
-            } else {
-                await this.replaceBlockWithMarkdown(this.aiTarget.blockIndex, markdown);
-                toast.success(__('Block replaced.'));
-            }
-
-            this.closeAiPopover();
+            this.acceptAiDraft();
         },
 
         async copyAiResult() {
@@ -3231,23 +3292,13 @@ export function editorView() {
                 return;
             }
 
-            if (this.aiDraftActive) {
-                this.saveState = 'dirty';
-                return;
-            }
-
             clearTimeout(this.saveTimer);
             this.saveState = 'dirty';
             this.saveTimer = setTimeout(() => this.save(), AUTOSAVE_DELAY);
         },
 
         async save() {
-            if (!this.editor || !this.document?.id) return;
-
-            if (this.aiDraftActive) {
-                this.saveState = 'dirty';
-                return;
-            }
+            if (!this.canEditDocument || !this.editor || !this.document?.id) return;
 
             if (this.conflict) {
                 this.saveState = 'conflict';
@@ -3285,19 +3336,17 @@ export function editorView() {
             }
         },
 
-        async buildSavePayload() {
-            if (this.aiDraftActive) {
-                throw new Error('Cannot save while an AI draft is pending.');
-            }
-
-            clearCommentDomMarkers(this.$refs.holder);
-            const editorValue = await this.editor.save();
-            const compacted = sanitizeEditorData(compactListBlocks(editorValue));
+        // Synchronous: the page that is being left builds one too (pagehide).
+        buildSavePayload() {
+            const compacted = this.currentEditorData();
+            this.titleFromHeading(compacted);
             const markdown = editorDataToMarkdown(compacted);
             this.updateCharacterCount(markdown);
 
             return {
-                title: this.document.title || null,
+                // The server refuses more than 255 characters (422, never retried): a long
+                // pasted title or opening heading left the page « Save error » (r29).
+                title: String(this.document.title || '').slice(0, 255) || null,
                 content: markdown,
                 editor_value: compacted,
                 base_editor_value: this.lastSavedEditorValue || this.document.editor?.value || blankEditorData(),
@@ -3331,15 +3380,11 @@ export function editorView() {
         },
 
         async handleSaveError(error) {
+            // The server merges whatever it can; what it refuses, the person
+            // settles. Sending this page's text again on the newer version
+            // would undo what the server has had since.
             if (error?.response?.status === 409) {
-                const remoteDocument = error.response.data?.document || null;
-                const conflicts = error.response.data?.conflicts || [];
-
-                if (await this.tryRebaseAndSave(remoteDocument, conflicts)) {
-                    return;
-                }
-
-                this.handleConflict(remoteDocument, conflicts);
+                this.handleConflict(error.response.data?.document || null, error.response.data?.conflicts || []);
                 return;
             }
 
@@ -3353,37 +3398,6 @@ export function editorView() {
 
             console.error(error);
             this.saveState = 'error';
-        },
-
-        async tryRebaseAndSave(remoteDocument, conflicts = []) {
-            if (!remoteDocument || (Array.isArray(conflicts) && conflicts.length > 0)) {
-                return false;
-            }
-
-            const localTitle = this.document?.title || null;
-            this.document = {
-                ...remoteDocument,
-                title: localTitle ?? remoteDocument.title,
-            };
-            this.lastSavedContent = remoteDocument.content || '';
-            this.lastSavedEditorValue = sanitizeEditorData(remoteDocument.editor?.value || blankEditorData());
-
-            try {
-                const payload = await this.buildSavePayload();
-                const response = await api.patch(`/editor/documents/${this.document.id}`, payload);
-                await this.applySaveResponse(response.data);
-                return true;
-            } catch (retryError) {
-                if (retryError?.response?.status === 409) {
-                    this.handleConflict(
-                        retryError.response.data?.document || remoteDocument,
-                        retryError.response.data?.conflicts || []
-                    );
-                    return true;
-                }
-
-                throw retryError;
-            }
         },
 
         queueSave(payload, attempt = 0) {
@@ -3438,6 +3452,31 @@ export function editorView() {
             this.retryTimer = setTimeout(() => this.flushQueuedSave(), saveRetryDelay(this.retryAttempt));
         },
 
+        /**
+         * A save an earlier page could not finish (left with the save on its
+         * way, or cut off by the network) waits in the queue. This page takes
+         * that writing back as its own unsaved change, on the version it was
+         * written from, and saves it as usual: the server merges it with what
+         * it has had since, and the page shows what is kept.
+         */
+        restoreQueuedSave() {
+            const payload = this.readQueuedSave()?.payload;
+
+            if (!payload?.editor_value || !this.editor || !this.canEditDocument) {
+                return;
+            }
+
+            // Already shown: the server had it when this page was made.
+            if (!this.editor.syncBlocks(editorValue(payload.editor_value).blocks)) {
+                this.clearQueuedSave();
+                return;
+            }
+
+            // The change above has scheduled its save, which reads these.
+            this.document.editor = { ...this.document.editor, version: Number(payload.editor_version) || 0 };
+            this.lastSavedEditorValue = sanitizeEditorData(payload.base_editor_value);
+        },
+
         async flushQueuedSave() {
             const queued = this.readQueuedSave();
 
@@ -3465,14 +3504,7 @@ export function editorView() {
                 await this.applySaveResponse(response.data);
             } catch (error) {
                 if (error?.response?.status === 409) {
-                    const remoteDocument = error.response.data?.document || null;
-                    const conflicts = error.response.data?.conflicts || [];
-
-                    if (await this.tryRebaseAndSave(remoteDocument, conflicts)) {
-                        return;
-                    }
-
-                    this.handleConflict(remoteDocument, conflicts);
+                    this.handleConflict(error.response.data?.document || null, error.response.data?.conflicts || []);
                     return;
                 }
 
@@ -3551,6 +3583,60 @@ export function editorView() {
             this.applyRemoteDocument(message.document);
         },
 
+        /**
+         * The side chat's assistant wrote in this document on the server.
+         * The page takes its text as one step undo takes back, and shows
+         * which blocks moved.
+         */
+        async applyAgentEdit(edit = {}) {
+            if (!this.editor || !edit.success || String(edit.document_id) !== String(this.document?.id)) {
+                return;
+            }
+
+            if (this.saveState !== 'saved' || this.isSaving) {
+                // Unsaved writing goes through the save, which merges it with
+                // the assistant's change block by block.
+                await this.save();
+            } else {
+                const response = await api.get(`/editor/documents/${this.document.id}`);
+                const remote = response.data;
+
+                this.document = remote;
+                this.lastSavedContent = remote.content || '';
+                this.lastSavedEditorValue = sanitizeEditorData(remote.editor?.value || blankEditorData());
+                this.lastBroadcastVersion = Number(remote.editor?.version || 0);
+                this.editor.quietly(() => this.editor.syncBlocks(editorValue(remote.editor?.value).blocks));
+                this.historyTick += 1;
+                this.updateCharacterCount(this.lastSavedContent);
+                this.saveState = 'saved';
+                this.broadcastDocumentSaved(remote);
+            }
+
+            this.flashAgentBlocks(edit.changed_block_ids);
+            // A media the assistant placed while it is still being made gets its file when ready (e12).
+            this.followMedia();
+            toast.success(edit.summary || __('The assistant edited the document.'));
+        },
+
+        /** A glow on what the assistant just wrote, and the first of it in view. */
+        flashAgentBlocks(ids = [], { block: where = 'nearest' } = {}) {
+            const blocks = (Array.isArray(ids) ? ids : [])
+                .map(id => this.editor.blockAt(this.editor.blockIndexById(id)))
+                .filter(Boolean);
+
+            if (blocks.length === 0) {
+                return;
+            }
+
+            this.editor.setOverlay('agent', blocks.map(block => ({
+                node: block.pos,
+                class: 'avata-editor-agent-written',
+            })));
+            this.editor.blockElement(blocks[0].index)?.scrollIntoView({ block: where, behavior: 'smooth' });
+            clearTimeout(this.agentFlashTimer);
+            this.agentFlashTimer = setTimeout(() => this.editor?.setOverlay('agent', null), 2800);
+        },
+
         async applyRemoteDocument(document) {
             if (!document) return;
 
@@ -3565,9 +3651,13 @@ export function editorView() {
                 this.isApplyingRemote = true;
 
                 try {
-                    const value = sanitizeEditorData(document.editor.value);
-                    await this.editor.render(value);
-                    this.editorHistory.reset(value);
+                    // The inline AI's target points into the text being replaced.
+                    if (this.aiPopoverOpen) {
+                        this.closeAiPopover();
+                    }
+
+                    await this.editor.render(editorValue(document.editor.value));
+                    this.historyTick += 1;
                 } finally {
                     this.isApplyingRemote = false;
                 }
@@ -3612,57 +3702,80 @@ export function editorView() {
 
         async loadConversation() {
             if (!this.document?.id) return;
+            if (this.conversation || this.conversationLoading) {
+                return this.conversationLoading;
+            }
 
             this.conversationLoadFailed = false;
 
-            try {
-                const response = await api.post(
+            this.conversationLoading = api.post(
                     `/editor/documents/${this.document.id}/conversation`,
                     {},
                     { errorHandler: false }
-                );
-                this.conversation = response.data;
-                this.contextEnabled = this.conversation?.meta?.editor_document_context_enabled !== false;
-            } catch (error) {
-                this.conversationLoadFailed = true;
-                console.error(error);
-            }
+                )
+                .then((response) => {
+                    this.conversation = response.data;
+                    this.contextEnabled = this.conversation?.meta?.editor_document_context_enabled !== false;
+                    return this.conversation;
+                })
+                .catch((error) => {
+                    this.conversationLoadFailed = true;
+                    console.error(error);
+                    return null;
+                })
+                .finally(() => {
+                    this.conversationLoading = null;
+                });
+
+            return this.conversationLoading;
         },
 
         async loadReview() {
             if (!this.document?.id) return;
-
-            try {
-                const response = await api.get(`/editor/documents/${this.document.id}/review`);
-                this.reviewState = {
-                    comments: [],
-                    suggestions: [],
-                    ...(response.data.state || {}),
-                };
-                this.reviewVersion = response.data.version || 0;
-                this.reviewLoaded = true;
-                this.queueCommentBubbleRender();
-            } catch (error) {
-                console.error(error);
+            if (this.reviewLoaded || this.reviewLoading) {
+                return this.reviewLoading;
             }
+
+            this.reviewLoading = api.get(`/editor/documents/${this.document.id}/review`)
+                .then((response) => {
+                    this.reviewState = {
+                        comments: [],
+                        suggestions: [],
+                        ...(response.data.state || {}),
+                    };
+                    this.reviewVersion = response.data.version || 0;
+                    this.reviewLoaded = true;
+                    this.queueCommentBubbleRender();
+                    return this.reviewState;
+                })
+                .catch((error) => {
+                    console.error(error);
+                    return null;
+                })
+                .finally(() => {
+                    this.reviewLoading = null;
+                });
+
+            return this.reviewLoading;
         },
 
         queueCommentBubbleRender() {
-            const render = () => this.renderCommentBubbles();
+            this.renderCommentBubbles();
+            // Once more when fonts and the sidebars have settled.
+            window.setTimeout(() => this.renderCommentBubbles(), 250);
+        },
 
-            render();
-
-            window.requestAnimationFrame?.(() => render());
-            window.setTimeout(() => render(), 250);
-            window.setTimeout(() => render(), 1000);
-            window.setTimeout(() => render(), 3000);
-
-            if (document.readyState !== 'complete') {
-                window.addEventListener('load', () => {
-                    render();
-                    window.setTimeout(() => render(), 250);
-                }, { once: true });
+        /** After an edit: markers and rail follow the text, once per frame. */
+        queueOverlayRefresh() {
+            if (this.overlayFrame) {
+                return;
             }
+
+            this.overlayFrame = window.requestAnimationFrame(() => {
+                this.overlayFrame = null;
+                this.renderCommentBubbles();
+                this.queueFloatingPanelReposition();
+            });
         },
 
         async saveReviewState() {
@@ -3725,21 +3838,254 @@ export function editorView() {
             }
         },
 
-        async toggleRevisions() {
-            this.revisionsOpen = !this.revisionsOpen;
+        /**
+         * « Present to the client » (e25): the page, saved, becomes a presentation
+         * of its folder, and the client's view opens in a new tab — opened on the
+         * click, or the browser would take it for a pop-up.
+         */
+        async presentDocument(mode = 'new') {
+            if (!this.document?.id || this.presenting) return;
 
-            if (this.revisionsOpen) {
-                await this.loadRevisions();
+            const tab = window.open('', '_blank');
+            this.presenting = true;
+            try {
+                if (this.saveState === 'dirty') {
+                    clearTimeout(this.saveTimer);
+                    await this.save();
+                }
+                const response = await api.post(`/editor/documents/${this.document.id}/present`, { mode });
+                window.modal.close();
+                toast.success(mode === 'append' && !response.data.appended
+                    ? __('This folder had no presentation yet: a new one was made with this page.')
+                    : __('The presentation is ready: here is what the client will see.'));
+                // No new tab (blocked): the preview takes this one, the page is saved.
+                if (tab) tab.location.href = response.data.preview_url;
+                else window.location.href = response.data.preview_url;
+            } catch {
+                tab?.close();
+                toast.error(__('Could not make the presentation.'));
+            } finally {
+                this.presenting = false;
             }
         },
 
-        async loadRevisions() {
+        /** The Routines that write in this page (e18): theirs, set on the Routines page. */
+        async loadPageRoutines() {
+            if (!this.document?.id) return;
+            try {
+                const response = await api.get('/missions/triggers', {}, { errorHandler: false });
+                this.pageRoutines = (response.data?.data || [])
+                    .filter(trigger => trigger.payload?.mission?.document_id === this.document.id && trigger.status !== 'deleted');
+            } catch {
+                this.pageRoutines = [];
+            }
+        },
+
+        pageRoutineWhen(routine) {
+            if (routine.status !== 'active') return __('Paused');
+            const next = Number(routine.next_at || routine.payload?.next_at);
+            return next && next < 4102444800 ? __('Next run :when').replace(':when', relativeTime(next * 1000)) : '';
+        },
+
+        /** « Run now »: the run writes in the page, which shows it when it lands. */
+        async runPageRoutine(routine) {
+            // Starting takes a few seconds: the button turns while it does, and a second
+            // click does not pay for a second run.
+            if (this.routineStarting) return;
+            this.routineStarting = routine.id;
+            try {
+                await api.post(`/missions/triggers/${routine.id}/run`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-clock-play');
+            } catch {
+                toast.error(__('Could not run the Routine.'));
+            } finally {
+                this.routineStarting = null;
+            }
+        },
+
+        async togglePageRoutine(routine) {
+            const action = routine.status === 'active' ? 'pause' : 'resume';
+            try {
+                await api.post(`/missions/triggers/${routine.id}/${action}`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+                await this.loadPageRoutines();
+            } catch {
+                toast.error(__('Could not change the Routine.'));
+            }
+        },
+
+        /** A point on the render being annotated (e26), where it was clicked, its remark to write. */
+        addAnnotation(event) {
+            if (!this.annotation || this.annotation.notes.length >= 8) return;
+            const box = event.currentTarget.getBoundingClientRect();
+            const clamp = value => Math.min(1, Math.max(0, value));
+            this.annotation.notes.push({
+                key: Date.now(),
+                x: clamp((event.clientX - box.left) / box.width),
+                y: clamp((event.clientY - box.top) / box.height),
+                text: '',
+            });
+            this.$nextTick(() => this.$root.querySelector('[data-annotation-note]:last-of-type input')?.focus());
+        },
+
+        /** The remarks go to the Studio as a retouch: the image's own Edit (brush), or a new take of the video. */
+        sendAnnotations() {
+            const { index, data } = this.annotation || {};
+            const notes = (this.annotation?.notes || [])
+                .filter(note => note.text.trim())
+                .map(({ x, y, text }) => ({ x, y, text: text.trim() }));
+            if (!data || notes.length === 0) return;
+
+            window.modal.close();
+            this.annotation = null;
+            const image = data.asset_type !== 'video';
+            this.openDocumentStudio(image ? 'image' : 'video', index, {
+                source: { id: data.library_item_id, gesture: image ? 'edit' : 'remix', notes },
+                replace: image,
+            });
+        },
+
+        /** The annotation in the Studio box (e26), as the Image studio does it for a client's points. */
+        applyAnnotations(island, notes, kind) {
+            applyStudioAnnotations(island, notes, kind);
+        },
+
+        /** « Edit the film » (e24): the page's finished media, in the page's order, all ticked. */
+        openMountFilm() {
+            const kinds = { video: __('Video'), audio: __('Sound'), image: __('Image') };
+            this.filmMedia = (this.editor?.saveSync().blocks || [])
+                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && kinds[block.data.asset_type] && block.data.preview_url)
+                .map(block => ({
+                    id: block.data.library_item_id,
+                    title: block.data.title || kinds[block.data.asset_type],
+                    kind: block.data.asset_type,
+                    label: kinds[block.data.asset_type],
+                    url: block.data.preview_url,
+                    thumb: block.data.thumbnail_url || '',
+                    checked: true,
+                }));
+            window.modal.open('editor-mount-modal');
+            // A film already edited (by the page, an Agent or the chat) is not a shot of the next one: the server knows them.
+            if (this.filmMedia.some(media => media.kind === 'video')) {
+                api.get(`/editor/documents/${this.document.id}/assets`, { items: this.filmMedia.map(media => media.id).join(',') })
+                    .then(({ data }) => {
+                        const films = new Set((data?.data || []).filter(asset => asset.edited_film).map(asset => asset.metadata?.library_item_id));
+                        this.filmMedia.forEach((media) => { if (films.has(media.id)) media.checked = false; });
+                    })
+                    .catch(() => {});
+            }
+        },
+
+        /**
+         * The film without an Agent (e24): edited by the server in the page's order,
+         * placed at the end of the page with the way to its edit in the montage editor.
+         */
+        async mountFilm() {
+            const items = this.filmMedia.filter(media => media.checked).map(media => media.id);
+            if (items.length === 0 || this.filmMounting) return;
+
+            this.filmMounting = true;
+            try {
+                const response = await api.post(`/editor/documents/${this.document.id}/film`, { items });
+                const { block, edit_url: editUrl } = response.data || {};
+                const link = document.createElement('a');
+                link.href = editUrl;
+                link.textContent = __('Open the film in the montage editor');
+                const blocks = [
+                    ...(block ? [{ type: 'avataworkAsset', data: assetStoredData(block) }] : []),
+                    ...(editUrl ? [{ type: 'paragraph', data: { text: link.outerHTML } }] : []),
+                ];
+                window.modal.close();
+                this.placeBlocks(blocks, this.editor.state.doc.childCount - 1);
+                toast.success(__('The film is edited and placed at the end of the page.'));
+            } catch (error) {
+                console.error(error);
+            } finally {
+                this.filmMounting = false;
+            }
+        },
+
+        /**
+         * The request goes to the page's chat with its media attached, in order:
+         * the chat hands it to an Agent (call_agent), whose card says the price
+         * before anything runs. It waits there to be sent, not sent for the person.
+         */
+        askToMountFilm() {
+            const chosen = this.filmMedia.filter(media => media.checked).slice(0, 10);
+            if (chosen.length === 0) return;
+
+            const text = editorDataToMarkdown({
+                blocks: this.editor.saveSync().blocks.filter(block => ['paragraph', 'header', 'list', 'quote'].includes(block.type)),
+            }).trim().slice(0, 3000);
+            const prompt = [
+                __('Edit a film from the attached media, in this order, without generating anything:'),
+                ...chosen.map((media, index) => `${index + 1}. « ${media.title} » (${media.label})`),
+                text ? `${__('What the page says, to follow:')}\n${text}` : '',
+                __('Once the film is rendered, put it at the end of this document.'),
+            ].filter(Boolean).join('\n');
+
+            window.modal.close();
+            this.chatOpen = true;
+            window.dispatchEvent(new CustomEvent('editor-ask-chat', {
+                detail: { prompt, library: chosen.map(({ id, url, title, kind }) => ({ id, url, title, kind })) },
+            }));
+            toast.show(__('The request is ready in the chat: send it to hand the edit to an Agent.'), 'ti ti-movie');
+        },
+
+        /** Pages to link to (e19): the folder's first, then the latest worked on; never this one. */
+        async pageChoices(query = '') {
+            const ask = params => api.get('/library/documents', { sort: 'updated_at:desc', limit: 8, ...(query ? { query } : {}), ...params })
+                .then(response => response.data?.data || [])
+                .catch(() => []);
+            const folderId = this.document?.work_folder?.id;
+            const [inFolder, others] = await Promise.all([folderId ? ask({ work_folder: folderId }) : [], ask({})]);
+            const seen = new Set([this.document?.id]);
+
+            return [...inFolder, ...others].filter(page => !seen.has(page.id) && seen.add(page.id)).slice(0, 10);
+        },
+
+        /** The block's address (e19): the page opens on it. */
+        async copyBlockLink(index) {
+            const id = this.editor?.blockId(index);
+            if (!id || !this.document?.id) return;
+
+            const url = new URL(`/app/editor/${this.document.id}`, window.location.origin);
+            url.hash = `block-${id}`;
+            try {
+                await navigator.clipboard.writeText(url.href);
+                toast.show(__('Link to the block copied.'), 'ti ti-link');
+            } catch {
+                toast.error(__('Could not copy the link.'));
+            }
+        },
+
+        // The pages of the document's folder (e19), for the « Folder › » menu of the head bar.
+        async loadFolderPages() {
+            const folderId = this.document?.work_folder?.id;
+            if (!folderId || this.folderPagesLoading) return;
+
+            this.folderPagesLoading = true;
+            try {
+                const response = await api.get('/library/documents', { work_folder: folderId, sort: 'updated_at:desc', limit: 50 });
+                this.folderPages = Array.isArray(response.data?.data) ? response.data.data : [];
+            } catch {
+                this.folderPages = [];
+            } finally {
+                this.folderPagesLoading = false;
+            }
+        },
+
+        /** `more`: the next, older page (r29), after the one shown. */
+        async loadRevisions(more = false) {
             if (!this.document?.id || this.revisionsLoading) return;
+            if (more && this.revisionsNextOffset === null) return;
 
             this.revisionsLoading = true;
             try {
-                const response = await api.get(`/editor/documents/${this.document.id}/revisions`);
-                this.revisions = Array.isArray(response.data?.data) ? response.data.data : [];
+                const response = await api.get(`/editor/documents/${this.document.id}/revisions`, more ? { offset: this.revisionsNextOffset } : {});
+                const page = Array.isArray(response.data?.data) ? response.data.data : [];
+                this.revisions = more ? this.revisions.concat(page) : page;
+                this.revisionsNextOffset = response.data?.next_offset ?? null;
+                this.revisionsRoutine = response.data?.routine || null;
             } catch (error) {
                 console.error(error);
                 toast.error(__('Could not load history.'));
@@ -3748,82 +4094,183 @@ export function editorView() {
             }
         },
 
-        async restoreRevision(revision) {
-            if (!revision?.id || !confirm(__('Restore this document version?'))) return;
+        // Confirmed in a V5 modal (editor-restore-revision-modal), not window.confirm.
+        /**
+         * Delete from the head bar's "…" menu (head.twig `remove_fn`). The
+         * open document is gone, so stop saving it and leave for the place it
+         * came from.
+         */
+        removeDocument(item) {
+            if (!item?.id) return;
 
+            this.isRemoving = true;
+            clearTimeout(this.saveTimer);
+            this.stopCollaboration();
+
+            api.delete(`/library/documents/${item.id}`)
+                .then(() => {
+                    this.clearQueuedSave();
+                    toast.defer(__('Item has been deleted successfully.'));
+                    window.location.href = item.work_folder?.href || '/app/library/documents';
+                })
+                .catch(() => {
+                    this.isRemoving = false;
+                    this.startCollaboration();
+                });
+        },
+
+        /** The document's activity (e20), in the right panel beside its Details. */
+        openActivity() {
+            this.activityRevision = null;
+            this.activityComparison = null;
+            window.sidebar?.toggle('activity');
+            if (window.sidebar?.isOpen('activity')) this.loadRevisions();
+        },
+
+        /** Who made a version: a person, the assistant on their say-so, a restore. */
+        revisionOrigin(revision) {
+            const name = this.collaboratorName({ user: revision?.user });
+
+            return {
+                agent: __('Assistant · authorized by :name'),
+                routine: __('Routine · authorized by :name'),
+                restore: __('Restored by :name'),
+            }[revision?.reason]?.replace(':name', name) || name;
+        },
+
+        revisionWhen(revision) {
+            return relativeTime(Number(revision?.created_at) * 1000);
+        },
+
+        revisionChangesLabel(revision) {
+            const { added = 0, removed = 0, changed = 0 } = revision?.changes || {};
+            const count = added + removed + changed;
+
+            if (count === 0) return __('No change to the blocks');
+            return count === 1 ? __('1 block touched') : __(':count blocks touched').replace(':count', count);
+        },
+
+        /** A version against the one before it, both as this person may see them. */
+        async compareRevision(revision) {
+            if (!revision?.id || this.activityComparing) return;
+
+            this.activityRevision = revision;
+            this.activityComparing = true;
             try {
-                const response = await api.post(`/editor/documents/${this.document.id}/revisions/${revision.id}/restore`);
-                this.revisionsOpen = false;
-                await this.applyRemoteDocument(response.data);
-                toast.success(__('Version restored.'));
-            } catch (error) {
-                console.error(error);
-                toast.error(__('Could not restore version.'));
+                const response = await api.get(`/editor/documents/${this.document.id}/revisions/${revision.id}`);
+                const data = response.data || {};
+                const before = data.previous?.title ?? data.title;
+                this.activityComparison = {
+                    first: !data.previous,
+                    rows: blockChanges(data.previous?.value?.blocks || [], data.value?.blocks || []),
+                    title: (before || '') !== (data.title || '') ? { before: before || '', after: data.title || '' } : null,
+                };
+            } catch {
+                this.activityRevision = null;
+                toast.error(__('Could not load this version.'));
+            } finally {
+                this.activityComparing = false;
             }
         },
 
-        captureSelection() {
-            if (!this.$refs.holder) return;
+        /** What the version changed, block by block, the blocks left alone folded into a line. */
+        renderRevisionChanges(element) {
+            element.replaceChildren();
+            const comparison = this.activityComparison;
+            if (!comparison || !this.editor) return;
 
-            const snapshot = this.selectionSnapshot();
+            const text = (block) => {
+                const holder = document.createElement('div');
+                holder.append(this.editor.renderBlocks([block]));
+                // A list's items, a table's rows: one per line.
+                holder.querySelectorAll('p, li, h1, h2, h3, blockquote, pre, tr').forEach(element => element.append('\n'));
+                return holder.textContent.replace(/\n{2,}/g, '\n').trim();
+            };
+            const card = (content) => {
+                const box = document.createElement('div');
+                box.className = 'rounded-xl border border-line-dimmed p-3 whitespace-pre-line break-words';
+                box.append(content);
+                element.append(box);
+            };
+            let same = 0;
+            const fold = () => {
+                if (same === 0) return;
+                const line = document.createElement('p');
+                line.className = 'px-1 text-xs text-content-dimmed';
+                line.textContent = same === 1 ? __('1 unchanged block') : __(':count unchanged blocks').replace(':count', same);
+                element.append(line);
+                same = 0;
+            };
 
-            if (!snapshot.range || !snapshot.text.trim()) {
-                this.selectedText = '';
-                this.cancelMultiBlockInlineToolbar();
-                return;
+            if (comparison.title) {
+                card(wordDiffFragment(wordDiff(comparison.title.before, comparison.title.after) || [{ type: 'added', text: comparison.title.after }]));
             }
+            comparison.rows.forEach((row) => {
+                if (row.type === 'same') {
+                    same += 1;
+                    return;
+                }
 
-            this.selectedText = snapshot.text;
+                fold();
+                const after = text(row.block);
+                const parts = row.type === 'changed' ? wordDiff(text(row.before), after) : [{ type: row.type, text: after }];
+                card(wordDiffFragment(parts || [{ type: 'added', text: after }]));
+            });
+            fold();
+        },
 
-            if (snapshot.isMultiBlock) {
-                this.queueMultiBlockInlineToolbar(snapshot);
-            } else {
-                this.cancelMultiBlockInlineToolbar();
+        askRestoreRevision(revision) {
+            if (!revision?.id) return;
+            this.pendingRevision = revision;
+            window.modal.open('editor-restore-revision-modal');
+        },
+
+        async restoreRevision(revision) {
+            if (!revision?.id || this.restoringRevision) return;
+
+            this.restoringRevision = true;
+            try {
+                const response = await api.post(`/editor/documents/${this.document.id}/revisions/${revision.id}/restore`);
+                window.modal.close();
+                this.pendingRevision = null;
+                await this.applyRemoteDocument(response.data);
+                toast.success(__('Version restored.'));
+                this.activityRevision = null;
+                this.activityComparison = null;
+                if (window.sidebar?.isOpen('activity')) this.loadRevisions();
+            } catch (error) {
+                console.error(error);
+                toast.error(__('Could not restore version.'));
+            } finally {
+                this.restoringRevision = false;
             }
         },
 
         async openCommentComposer(context = {}) {
             if (!this.editor) return;
 
-            const requestId = this.commentOpenRequestId + 1;
-            this.commentOpenRequestId = requestId;
+            this.commentOpenRequestId += 1;
 
-            await this.editor.isReady;
-            const saved = await this.editor.save();
-
-            if (requestId !== this.commentOpenRequestId) {
-                return;
-            }
-
-            const selection = window.getSelection();
             const snapshot = this.selectionSnapshot(context);
-            const blockRange = snapshot.blockStart >= 0
-                ? { start: snapshot.blockStart, end: snapshot.blockEnd }
-                : selectionBlockRange(this.$refs.holder);
-            let index = blockRange?.start ?? this.editor.blocks.getCurrentBlockIndex();
+            const index = this.commandBlockIndex(snapshot, context);
 
-            if (index < 0) {
-                index = 0;
-            }
+            // Keys typed from now on belong to the comment, never to the text
+            // still selected under it.
+            this.editor.view.dom.blur();
 
-            const block = saved.blocks?.[index] || null;
-            const blockElement = this.$refs.holder.querySelectorAll('.ce-block')?.[index] || null;
-            const selectionRange = snapshot.range
-                || (selection && selection.rangeCount > 0 && !selection.isCollapsed
-                    ? selection.getRangeAt(0)
-                    : null);
-            const isMultiBlock = snapshot.isMultiBlock || (blockRange && blockRange.end > blockRange.start);
-            const excerpt = snapshot.text
-                || this.selectedText
-                || htmlToMarkdown(block?.data?.text || block?.data?.code || block?.data?.caption || '')
-                || __('Block');
+            // The card opens at once and takes the keys; waiting for the
+            // thread list first let a quick typist write over the selection.
+            void this.loadReview();
+
+            const block = this.editor.blockAt(index);
+            const excerpt = normalizeCommentText(snapshot.text || block?.node.textContent || '') || __('Block');
 
             this.commentTarget = {
-                block_id: block?.id || `block-${index}`,
+                block_id: block?.node.attrs.blockId || `block-${index}`,
                 block_index: index,
                 excerpt: excerpt.slice(0, 240),
-                range: selectionRange && !isMultiBlock
-                    ? selectedCommentRangeMeta(commentTextRoot(blockElement), selectionRange)
+                range: block && snapshot.range && !snapshot.isMultiBlock
+                    ? commentRangeMeta(block, snapshot.range)
                     : null,
             };
             this.commentDraft = '';
@@ -3831,7 +4278,6 @@ export function editorView() {
             const anchor = {
                 event: context.event,
                 rect: context.rect || snapshot.rect,
-                range: selectionRange || context.range || null,
                 blockIndex: index,
             };
             this.commentPanelAnchor = {
@@ -3843,7 +4289,23 @@ export function editorView() {
             this.$nextTick(() => {
                 this.resizeVisibleCommentTextareas();
                 this.positionCommentPanel(anchor);
+                this.focusWhenShown('.avata-editor-comment-composer textarea');
             });
+        },
+
+        /** Focus a field once its panel has finished appearing (x-show transitions). */
+        focusWhenShown(selector, attempts = 20) {
+            const field = this.$root.querySelector(selector);
+
+            if (!field || attempts <= 0) {
+                return;
+            }
+
+            field.focus({ preventScroll: true });
+
+            if (document.activeElement !== field) {
+                window.setTimeout(() => this.focusWhenShown(selector, attempts - 1), 25);
+            }
         },
 
         closeCommentComposer() {
@@ -3862,6 +4324,89 @@ export function editorView() {
         closeCommentPanels() {
             this.closeCommentComposer();
             this.closeActiveComment();
+        },
+
+        /** `#block-…` lights the block (e19); `#comment-…` opens its thread, as a mention's link does (e21). */
+        async openFromAddress() {
+            const hash = decodeURIComponent(window.location.hash.slice(1));
+            if (!this.editor || !hash) return;
+
+            if (hash.startsWith('block-')) {
+                this.flashAgentBlocks([hash.slice(6)], { block: 'center' });
+                return;
+            }
+
+            if (hash.startsWith('comment-')) {
+                await this.loadReview();
+                const comment = this.comments.find(item => item.id === hash.slice(8));
+                if (!comment) return;
+
+                const index = comment.block_id ? this.editor.blockIndexById(comment.block_id) : comment.block_index;
+                this.editor.blockElement(index)?.scrollIntoView({ block: 'center' });
+                this.$nextTick(() => this.openActiveComment(comment.id));
+            }
+        },
+
+        /** « @ » in a comment (e21): the people who can read the page, and the Assistant (e16). */
+        async updateCommentMention(event, field) {
+            const element = event.target;
+            const match = /(^|\s)@([^\s@]{0,24})$/u.exec(element.value.slice(0, element.selectionStart));
+            if (!match) {
+                this.commentMention = null;
+                return;
+            }
+
+            this.mentionPeople ??= await api.get(`/editor/documents/${this.document.id}/people`)
+                .then(response => response.data?.data || [])
+                .catch(() => []);
+            const query = match[2].toLowerCase();
+            const people = [
+                ...(this.canEditDocument ? [{ id: 'assistant', name: __('Assistant') }] : []),
+                ...this.mentionPeople,
+            ].filter(person => person.name.toLowerCase().includes(query)).slice(0, 6);
+
+            this.commentMention = people.length > 0
+                ? { field, element, start: element.selectionStart - match[2].length - 1, end: element.selectionStart, people, active: 0 }
+                : null;
+        },
+
+        pickCommentMention(person) {
+            const mention = this.commentMention;
+            if (!mention || !person) return;
+
+            const value = mention.element.value;
+            const next = `${value.slice(0, mention.start)}@${person.name} ${value.slice(mention.end)}`;
+            if (mention.field === 'comment') {
+                this.commentDraft = next;
+            } else {
+                this.replyDrafts[mention.field] = next;
+            }
+            this.commentMention = null;
+            this.$nextTick(() => {
+                const at = mention.start + person.name.length + 2;
+                mention.element.focus();
+                mention.element.setSelectionRange(at, at);
+            });
+        },
+
+        /** The mention list takes the arrows, Enter and Escape while it is open. */
+        commentMentionKey(event) {
+            const mention = this.commentMention;
+            if (!mention) return false;
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                mention.active = (mention.active + (event.key === 'ArrowDown' ? 1 : -1) + mention.people.length) % mention.people.length;
+            } else if (event.key === 'Enter' || event.key === 'Tab') {
+                this.pickCommentMention(mention.people[mention.active]);
+            } else if (event.key === 'Escape') {
+                this.commentMention = null;
+            } else {
+                return false;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            return true;
         },
 
         openActiveComment(commentId, anchor = {}) {
@@ -3919,6 +4464,8 @@ export function editorView() {
         },
 
         submitCommentOnEnter(event, type = 'comment', comment = null) {
+            if (this.commentMentionKey(event)) return;
+
             const isEnter = event.key === 'Enter'
                 || event.key === 'NumpadEnter'
                 || event.code === 'Enter'
@@ -3954,6 +4501,10 @@ export function editorView() {
 
         async addComment() {
             if (!this.commentDraft.trim() || !this.commentTarget) return;
+            if (!this.canCommentDocument) {
+                toast.error(__('You can read this document, not comment on it.'));
+                return;
+            }
 
             const target = { ...this.commentTarget };
             const text = this.commentDraft.trim();
@@ -3976,13 +4527,43 @@ export function editorView() {
                     commentId: comment?.id || null,
                     blockIndex: comment?.block_index ?? target.block_index,
                 }));
+                this.askAssistantInComment(target, text);
             } catch (error) {
                 console.error(error);
                 toast.error(__('Could not add comment.'));
             }
         },
 
+        /**
+         * « @Assistant » in a comment or a reply (e16): the remark goes to the AI
+         * on the passage the thread is about, and its draft opens there, as « Ask
+         * AI » does: Accept, Discard, Insert below.
+         */
+        async askAssistantInComment(target = {}, text = '') {
+            const mention = /(^|\s)@(assistant|ia|ai)\b/iu;
+            if (!mention.test(text) || !this.canEditDocument || !this.editor) return;
+
+            const byId = target.block_id ? this.editor.blockIndexById(target.block_id) : -1;
+            const block = this.editor.blockAt(byId >= 0 ? byId : Number(target.block_index));
+            if (!block) return;
+
+            // The passage commented, or the whole block.
+            const { positions } = blockTextMap(block);
+            const range = target.range || {};
+            const from = positions[range.start] ?? block.pos + 1;
+            const to = positions[range.end - 1] !== undefined ? positions[range.end - 1] + 1 : block.pos + block.node.nodeSize - 1;
+            this.editor.tiptap.commands.setTextSelection({ from, to });
+
+            // The thread steps aside for the draft; it stays in the comments.
+            this.closeCommentPanels();
+            await this.openAiPopover('custom', { source: 'comment' });
+            this.aiPrompt = text.replace(mention, ' ').trim();
+            await this.generateInlineAi('custom');
+        },
+
         async addCommentReply(comment) {
+            if (!this.canCommentDocument) return;
+
             const text = String(this.replyDrafts[comment.id] || '').trim();
             if (!text) return;
 
@@ -3995,6 +4576,7 @@ export function editorView() {
                 );
                 this.applyReviewResponse(response.data);
                 this.activeCommentId = comment.id;
+                this.askAssistantInComment(comment.target || comment, text);
             } catch (error) {
                 this.replyDrafts[comment.id] = text;
                 console.error(error);
@@ -4019,231 +4601,246 @@ export function editorView() {
             }
         },
 
-        async renderCommentBubbles() {
-            if (!this.editor || !this.$refs.holder || !this.reviewLoaded) return;
-            if (this.aiDraftActive) return;
-
-            await this.editor.isReady;
-            this.isDecoratingComments = true;
-
+        /** A resolved thread comes back to the page (r10): the server could, no screen did. */
+        async reopenComment(comment) {
+            if (!comment) return;
             try {
-                clearCommentDomMarkers(this.$refs.holder);
-                const saved = await this.editor.save();
-                const blocks = Array.from(this.$refs.holder.querySelectorAll('.ce-block'));
-                this.$refs.holder.querySelectorAll('.avata-editor-comment-bubble').forEach(button => button.remove());
-                const commentRanges = [];
-                const renderedCommentIds = new Set();
-                blocks.forEach(block => {
-                    block.classList.remove('avata-editor-commented-block', 'avata-editor-commented-block-active');
-                });
-
-                blocks.forEach((blockElement, index) => {
-                    const blockId = saved.blocks?.[index]?.id || `block-${index}`;
-                    const matchedComments = this.unresolvedComments
-                        .filter(comment => !renderedCommentIds.has(comment.id))
-                        .map(comment => {
-                            const range = findCommentRange(blockElement, comment);
-
-                            return commentMatchesBlock(comment, blockId, index, range)
-                                ? { comment, range }
-                                : null;
-                        })
-                        .filter(Boolean);
-                    const comments = matchedComments.map(({ comment }) => comment);
-
-                    if (comments.length === 0) {
-                        return;
-                    }
-
-                    const isActive = comments.some(comment => comment.id === this.activeCommentId);
-                    const blockRanges = matchedComments.map(({ comment, range }) => {
-                        renderedCommentIds.add(comment.id);
-
-                        if (range) {
-                            commentRanges.push({
-                                range,
-                                comment,
-                                isActive: comment.id === this.activeCommentId,
-                            });
-                        }
-
-                        return range;
-                    }).filter(Boolean);
-
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = `avata-editor-comment-bubble${isActive ? ' is-active' : ''}`;
-                    button.style.top = `${commentButtonTop(blockElement, blockRanges)}px`;
-                    button.dataset.commentId = comments[0].id;
-                    button.setAttribute('aria-label', `${comments.length} comment${comments.length > 1 ? 's' : ''}`);
-                    button.innerHTML = `<span class="ti ti-message-plus" aria-hidden="true"></span><span class="avata-editor-comment-count">${comments.length}</span>`;
-                    button.addEventListener('click', (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        event.stopImmediatePropagation();
-                        this.openActiveComment(comments[0].id, {
-                            rect: button.getBoundingClientRect(),
-                            event,
-                            blockIndex: index,
-                        });
-                    });
-                    blockElement.appendChild(button);
-                });
-
-                applyCommentHighlights(commentRanges);
-                this.decoratingCommentsUntil = Date.now() + 2000;
-                await this.renderCollaborationBubbles();
-            } finally {
-                this.isDecoratingComments = false;
+                const response = await api.patch(`/editor/documents/${this.document.id}/review/comments/${encodeURIComponent(comment.id)}`, { resolved: false });
+                this.applyReviewResponse(response.data);
+                toast.success(__('Comment reopened.'));
+            } catch (error) {
+                console.error(error);
+                toast.error(__('Could not reopen the comment.'));
             }
         },
 
-        async renderCollaborationBubbles() {
-            if (!this.editor || !this.$refs.holder || this.aiDraftActive) return;
+        startEditComment(comment) {
+            this.editingCommentId = comment.id;
+            this.commentEditDraft = comment.messages?.[0]?.text || '';
+        },
 
-            await this.editor.isReady;
+        cancelEditComment() {
+            this.editingCommentId = null;
+            this.commentEditDraft = '';
+        },
 
-            const blocks = Array.from(this.$refs.holder.querySelectorAll('.ce-block'));
-            this.$refs.holder.querySelectorAll('.avata-editor-presence-badge').forEach(badge => badge.remove());
-
-            if (this.remoteEditingSessions.length === 0 || blocks.length === 0) {
-                return;
-            }
-
-            let data = null;
+        async saveEditComment(comment) {
+            const text = this.commentEditDraft.trim();
+            if (!comment || !text) return;
             try {
-                data = sanitizeEditorData(compactListBlocks(await this.editor.save()));
+                const response = await api.patch(`/editor/documents/${this.document.id}/review/comments/${encodeURIComponent(comment.id)}`, { text });
+                this.applyReviewResponse(response.data);
+                this.cancelEditComment();
             } catch (error) {
+                console.error(error);
+                toast.error(__('Could not save the comment.'));
+            }
+        },
+
+        /** Two clicks, the second on « Delete? »: a thread and its replies go for good. */
+        async deleteComment(comment) {
+            if (!comment) return;
+            if (this.commentDeleteArmed !== comment.id) {
+                this.commentDeleteArmed = comment.id;
+                setTimeout(() => { if (this.commentDeleteArmed === comment.id) this.commentDeleteArmed = null; }, 6000);
+                return;
+            }
+            this.commentDeleteArmed = null;
+            try {
+                const response = await api.delete(`/editor/documents/${this.document.id}/review/comments/${encodeURIComponent(comment.id)}`);
+                this.applyReviewResponse(response.data);
+                this.activeCommentId = null;
+                this.commentPanelAnchor = null;
+                toast.success(__('Comment deleted.'));
+            } catch (error) {
+                console.error(error);
+                toast.error(__('Could not delete the comment.'));
+            }
+        },
+
+        /**
+         * Paint the open comments over the text they quote and place their
+         * rail buttons. The markers are decorations: the document, its saved
+         * form and its history never contain them.
+         */
+        renderCommentBubbles() {
+            if (!this.editor) return;
+
+            if (this.editor.view.composing) {
+                // Repainting under an input method would cancel the composition.
+                window.setTimeout(() => this.queueOverlayRefresh(), 300);
                 return;
             }
 
-            const sessionsByBlock = this.remoteEditingSessions.reduce((map, session) => {
-                const id = session.focused_block_id;
-                map[id] = map[id] || [];
-                map[id].push(session);
-                return map;
-            }, {});
+            this.renderAttribution();
 
-            blocks.forEach((blockElement, index) => {
-                const blockId = data.blocks?.[index]?.id || `block-${index}`;
-                const sessions = sessionsByBlock[blockId] || [];
+            if (!this.reviewLoaded) return;
 
-                if (sessions.length === 0) {
+            const blocks = this.editor.allBlocks();
+            const markers = [];
+            const groups = new Map();
+
+            this.unresolvedComments.forEach((comment) => {
+                const found = locateComment(blocks, comment);
+
+                if (!found) {
                     return;
                 }
 
-                const primary = sessions[0];
-                const badge = document.createElement('div');
-                badge.className = 'avata-editor-presence-badge';
-                badge.title = sessions.length === 1
-                    ? `${this.collaboratorName(primary)} ${__('is editing this block')}`
-                    : `${sessions.length} ${__('collaborators are editing this block')}`;
-                badge.innerHTML = `
-                    <span class="avata-editor-presence-dot">${this.collaboratorInitials(primary)}</span>
-                    <span class="avata-editor-presence-label">${this.escapeHtml(this.collaboratorName(primary))}</span>
-                `;
-                blockElement.appendChild(badge);
+                const active = comment.id === this.activeCommentId;
+
+                if (found.range) {
+                    markers.push({
+                        ...found.range,
+                        class: `avata-editor-comment-marker${active ? ' is-active' : ''}`,
+                        attrs: { 'data-comment-id': comment.id },
+                    });
+                }
+
+                const group = groups.get(found.block.index) || {
+                    id: comment.id,
+                    blockIndex: found.block.index,
+                    at: found.range?.from ?? null,
+                    count: 0,
+                    active: false,
+                };
+
+                group.count += 1;
+                group.active = group.active || active;
+                groups.set(found.block.index, group);
             });
-        },
 
-        escapeHtml(value = '') {
-            const node = document.createElement('div');
-            node.textContent = String(value || '');
-            return node.innerHTML;
-        },
-
-        async insertMarkdown(markdown) {
-            if (!this.editor || !markdown.trim()) return;
-
-            await this.editor.isReady;
-            const data = markdownToEditorData(markdown);
-            const blocks = Array.isArray(data.blocks) ? data.blocks : [];
-            let index = selectionBlockRange(this.$refs.holder)?.end ?? this.editor.blocks.getCurrentBlockIndex();
-            if (index < 0) {
-                index = this.editor.blocks.getBlocksCount() - 1;
+            if (markers.length > 0 || this.editor.overlayRange('comments')) {
+                this.editor.setOverlay('comments', markers.length > 0 ? markers : null);
             }
 
-            blocks.forEach((block, offset) => {
-                this.editor.blocks.insert(block.type, block.data || {}, {}, index + 1 + offset, true);
+            this.commentBubbles = Array.from(groups.values(), group => ({
+                ...group,
+                top: this.railTop(group.blockIndex, group.at),
+            }));
+            this.renderCollaborationBubbles();
+        },
+
+        /** A thin mark in the margin of every block the assistant wrote last. */
+        renderAttribution() {
+            const authors = this.document?.editor?.authors || {};
+            const marks = this.editor.allBlocks()
+                .filter(({ node }) => ['agent', 'routine'].includes(authors[node.attrs.blockId]?.kind))
+                .map(({ pos }) => ({ node: pos, class: 'avata-editor-by-agent' }));
+
+            if (marks.length > 0 || this.editor.overlayRange('authors')) {
+                this.editor.setOverlay('authors', marks.length > 0 ? marks : null);
+            }
+        },
+
+        /**
+         * Beside the block on hover: who wrote it last, when it is someone
+         * else than the reader (initials) or the assistant (its mark).
+         */
+        blockAuthorMark(id) {
+            const author = id ? this.document?.editor?.authors?.[id] : null;
+            const mine = author?.kind === 'user' && String(author.user_id) === String(this.currentUserSnapshot().id);
+
+            if (!author || mine) {
+                return null;
+            }
+
+            return {
+                icon: { agent: 'ti-sparkles', routine: 'ti-clock-play' }[author.kind] || null,
+                text: initials(author.name),
+                label: this.blockAuthorLabel(id),
+            };
+        },
+
+        /** "Written by the assistant · 5 minutes ago", for the block's menu. */
+        blockAuthorLabel(id) {
+            const author = id ? this.document?.editor?.authors?.[id] : null;
+
+            if (!author) {
+                return null;
+            }
+
+            // A Routine writes for whoever signed it (e18).
+            const who = {
+                agent: __('Written by the assistant'),
+                routine: __('Written by the Routine “:name”').replace(':name', author.name || __('Routine')),
+            }[author.kind] || __('Written by :name').replace(':name', author.name || __('Collaborator'));
+
+            return [who, relativeTime(author.at)].filter(Boolean).join(' · ');
+        },
+
+        renderCollaborationBubbles() {
+            if (!this.editor) return;
+
+            const groups = new Map();
+
+            this.remoteEditingSessions.forEach((session) => {
+                const id = String(session.focused_block_id);
+                const index = /^block-\d+$/.test(id) ? Number(id.slice(6)) : this.editor.blockIndexById(id);
+
+                if (this.editor.blockAt(index)) {
+                    groups.set(index, [...(groups.get(index) || []), session]);
+                }
             });
 
-            this.scheduleSave();
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
+            this.presenceBadges = Array.from(groups, ([index, sessions]) => ({
+                key: index,
+                top: this.railTop(index),
+                initials: this.collaboratorInitials(sessions[0]),
+                name: this.collaboratorName(sessions[0]),
+                title: sessions.length === 1
+                    ? `${this.collaboratorName(sessions[0])} ${__('is editing this block')}`
+                    : `${sessions.length} ${__('collaborators are editing this block')}`,
+            }));
+        },
+
+        /** How far down the editor a rail marker sits: beside a position in the text, or its block. */
+        railTop(blockIndex, position = null) {
+            const holder = this.$refs.holder;
+            const element = this.editor.blockElement(blockIndex);
+
+            if (!holder || !element) {
+                return 0;
+            }
+
+            const top = position === null
+                ? element.getBoundingClientRect().top
+                : this.editor.view.coordsAtPos(position).top;
+
+            return Math.round(top - holder.getBoundingClientRect().top);
+        },
+
+        insertMarkdown(markdown) {
+            if (!this.editor || !this.canEditDocument || !markdown.trim()) return;
+
+            const range = this.editor.selectionRange();
+
+            this.insertMarkdownAt(
+                range ? this.editor.blockRange(range.from, range.to).end : this.editor.blocks.getBlocksCount() - 1,
+                markdown
+            );
             toast.success(__('Inserted into document.'));
         },
 
-        async replaceSelection(markdown, target = null) {
-            if (!this.editor || !markdown.trim()) return;
+        replaceSelection(markdown) {
+            if (!this.editor || !this.canEditDocument || !markdown.trim()) return;
 
-            await this.editor.isReady;
-            const selection = window.getSelection();
-            const targetRange = target?.range?.cloneRange?.() || null;
-            const range = targetRange
-                || (selection && selection.rangeCount > 0 && !selection.isCollapsed
-                    ? selection.getRangeAt(0)
-                    : null);
-            const blockRange = target && target.blockStart >= 0
-                ? {
-                    start: Number(target.blockStart),
-                    end: Number(target.blockEnd ?? target.blockStart),
-                }
-                : selectionBlockRange(this.$refs.holder, selection);
-            const selectedBlocks = markdownToEditorData(markdown).blocks || [];
+            const blocks = markdownToEditorData(markdown).blocks;
+            const range = this.editor.selectionRange();
 
-            if (range && !range.collapsed) {
-                const node = getSelectionNode(range.commonAncestorContainer);
-
-                if (this.$refs.holder.contains(node) && blockRange && blockRange.start === blockRange.end && selectedBlocks.length === 1) {
-                    range.deleteContents();
-                    range.insertNode(range.createContextualFragment(selectedInlineHtml(markdown)));
-                    selection.removeAllRanges();
-                    this.scheduleSave();
-                    this.refreshCharacterCountFromDom();
-                    this.renderCommentBubbles();
-                    toast.success(__('Selection replaced.'));
-                    return;
-                }
+            if (range && range.to > range.from) {
+                this.editor.replaceRange(range, blocks);
+            } else {
+                // Nothing selected: the block the caret is in.
+                const index = this.editor.currentBlockIndex();
+                this.editor.replaceBlocks(index, index, blocks, { focus: true });
             }
 
-            if (blockRange && (target?.isMultiBlock || (selection && !selection.isCollapsed))) {
-                for (let index = blockRange.end; index >= blockRange.start; index -= 1) {
-                    this.editor.blocks.delete(index);
-                }
-
-                selectedBlocks.forEach((block, offset) => {
-                    this.editor.blocks.insert(block.type, block.data || {}, {}, blockRange.start + offset, true);
-                });
-
-                selection?.removeAllRanges();
-                this.scheduleSave();
-                this.refreshCharacterCountFromDom();
-                this.renderCommentBubbles();
-                toast.success(__('Selection replaced.'));
-                return;
-            }
-
-            const index = Number.isFinite(Number(target?.blockIndex))
-                ? Number(target.blockIndex)
-                : this.editor.blocks.getCurrentBlockIndex();
-            if (index >= 0) {
-                this.editor.blocks.delete(index);
-            }
-
-            const data = markdownToEditorData(markdown);
-            (data.blocks || []).forEach((block, offset) => {
-                this.editor.blocks.insert(block.type, block.data || {}, {}, Math.max(index, 0) + offset, true);
-            });
-
-            this.scheduleSave();
-            this.refreshCharacterCountFromDom();
-            this.renderCommentBubbles();
             toast.success(__('Selection replaced.'));
         },
 
         async copySelection(context = {}) {
-            const snapshot = this.selectionSnapshot(context);
-            const text = snapshot.text || this.selectedText || '';
+            const text = this.selectionSnapshot(context).text;
 
             if (!text.trim()) {
                 return;
@@ -4255,8 +4852,7 @@ export function editorView() {
 
         async copyMarkdown() {
             if (this.editor) {
-                const data = await this.editor.save();
-                this.document.content = editorDataToMarkdown(compactListBlocks(data));
+                this.document.content = editorDataToMarkdown(this.currentEditorData());
                 this.updateCharacterCount(this.document.content);
             }
 
@@ -4266,8 +4862,7 @@ export function editorView() {
 
         async downloadMarkdown() {
             if (this.editor) {
-                const data = await this.editor.save();
-                this.document.content = editorDataToMarkdown(compactListBlocks(data));
+                this.document.content = editorDataToMarkdown(this.currentEditorData());
                 this.updateCharacterCount(this.document.content);
             }
 

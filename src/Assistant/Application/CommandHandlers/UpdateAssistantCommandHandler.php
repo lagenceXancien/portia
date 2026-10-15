@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Assistant\Application\CommandHandlers;
 
+use Category\Domain\Repositories\CategoryRepositoryInterface;
 use Assistant\Application\Commands\UpdateAssistantCommand;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\Exceptions\AssistantNotFoundException;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
+use Category\Domain\Entities\CategoryEntity;
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Target;
+use Shared\Domain\ValueObjects\Id;
 
 class UpdateAssistantCommandHandler
 {
     public function __construct(
-        private AssistantRepositoryInterface $repo
+        private AssistantRepositoryInterface $repo,
+        private CategoryRepositoryInterface $categories,
     ) {}
 
     /**
@@ -53,6 +59,25 @@ class UpdateAssistantCommandHandler
 
         if ($cmd->visibility) {
             $assistant->setVisibility($cmd->visibility);
+        }
+
+        if ($cmd->categoryChanged) {
+            $category = $cmd->category;
+
+            if ($category instanceof Id) {
+                $category = $this->categories->ofId($category);
+            }
+
+            if (
+                $category instanceof CategoryEntity
+                && !$category->supports(Target::ASSISTANTS)
+            ) {
+                throw new CategoryNotAvailableForTargetException(
+                    Target::ASSISTANTS
+                );
+            }
+
+            $assistant->setCategory($category);
         }
 
         if ($cmd->before || $cmd->after) {

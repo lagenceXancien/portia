@@ -34,7 +34,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="site[user_accounts_enabled]" class="hidden peer" {{ option.site.user_accounts_enabled is not defined or option.site.user_accounts_enabled ? 'checked' : '' }} @change="user_accounts_enabled = $el.checked">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ __('Disabled') }}
@@ -60,7 +60,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="site[allow_account_deletion]" class="hidden peer" {{ option.site.allow_account_deletion|default(false) ? 'checked' : '' }}>
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ __('Disabled') }}
@@ -189,7 +189,7 @@
 							<label class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" name="site[user_signup_enabled]" class="hidden peer" {{ option.site.user_signup_enabled is not defined or option.site.user_signup_enabled ? 'checked' : '' }} @change="user_signup_enabled = $el.checked">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ __('Disabled') }}
@@ -263,7 +263,7 @@
 									<label class="inline-flex gap-2 items-center mt-3 cursor-pointer">
 										<input type="checkbox" name="site[disposable_emails]" class="hidden peer" value="1" {{ option.site.disposable_emails|default(false) ? 'checked' : '' }}>
 
-										<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+										<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 										<span class="text-content-dimmed peer-checked:text-success">
 											{{ p__('label', 'Disposable email domains')}}
@@ -309,6 +309,7 @@
 					</label>
 
 					<input type="number" id="workspace-cap" name="site[workspace_cap]" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="1" value="{{ option.site.workspace_cap ?? '' }}"/>
+					<small class="mt-2 block text-content-dimmed">{{ __('1 = Personal only. Grant 2 or more to users allowed to create shared workspaces.') }}</small>
 
 					<ul class="info mt-2">
 						<li>

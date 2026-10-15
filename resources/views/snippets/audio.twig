@@ -1,12 +1,12 @@
-<div class="flex gap-4 items-center p-2 box bg-main {{ src is not defined ? 'animate-pulse' : '' }}">
-	<span class="flex justify-center items-center size-10 rounded-lg bg-intermediate text-intermediate-content">
+<div class="flex gap-4 items-center p-2 box bg-line-super-dimmed border-line {{ src is not defined ? 'animate-pulse' : '' }}">
+	<span class="flex justify-center items-center size-10 rounded-lg bg-main text-intermediate-content border-line border">
 		<i class="text-2xl ti ti-music"></i>
 	</span>
 
 	<div class="grow">
 		{% if src is defined %}
 			<x-wave :src="{{ src }}" class="flex gap-2 items-center group" {{ attributes|default('')|raw }}>
-				<button type="button" play-pause class="text-content-dimmed">
+				<button type="button" play-pause class="text-content-dimmed flex items-center justify-center">
 					<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
 					<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
 
@@ -60,11 +60,11 @@
 
 	{% if download|default(false) %}
 		{% if src is defined %}
-			<a :href="{{ src }}" target="_blank" download class="flex size-10 items-center justify-center transition-all text-content-dimmed hover:text-content">
+			<a :href="{{ src }}" target="_blank" download class="flex size-10 items-center justify-center transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] text-content-dimmed hover:text-content">
 				<i class="text-2xl ti ti-download"></i>
 			</a>
 		{% else %}
-			<span class="flex size-10 items-center justify-center transition-all text-content-dimmed hover:text-content">
+			<span class="flex size-10 items-center justify-center transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] text-content-dimmed hover:text-content">
 				<i class="text-2xl ti ti-download"></i>
 			</span>
 		{% endif %}

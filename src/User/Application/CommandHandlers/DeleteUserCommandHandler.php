@@ -36,7 +36,7 @@ class DeleteUserCommandHandler
             }
         }
 
-        return $this->orchestrator->request(
+        return $this->orchestrator->eraseImmediately(
             $user,
             $cmd->actor,
             $cmd->actor === null ? 'system' : 'admin',

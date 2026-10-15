@@ -72,7 +72,7 @@ class CreateTranscriptionWorkFolderMemoryRequestHandler extends LibraryApi imple
         }
 
         $folder = $this->readWorkFolder((string) $payload->work_folder_id, $workspace);
-        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder->getWorkspace());
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
         try {
             $item = $this->service->createMemoryItem(

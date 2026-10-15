@@ -1,0 +1,431 @@
+import { randomBytes } from 'node:crypto';
+import { createWriteStream, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { mkdtemp, rm, mkdir, copyFile, readFile, writeFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer as createPortProbe } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import process from 'node:process';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const mysql = process.env.AVATAWORK_MYSQL_QUALIFICATION === '1';
+if (mysql && (process.env.DB_NAME !== 'avatawork_test' || process.env.DB_HOST !== '127.0.0.1' || process.env.ENVIRONMENT !== 'test')) {
+  throw new Error('Only the disposable local MySQL database is supported.');
+}
+const require = createRequire(import.meta.url);
+const php = process.env.PHP_BINARY || 'php';
+const scratch = await mkdtemp(join(tmpdir(), 'avatawork-release-e2e-'));
+const databasePath = join(scratch, 'release.sqlite');
+const storageState = resolve(
+  root,
+  'test-results/release-authenticated/storage-state.json',
+);
+const email = `release-e2e-${Date.now()}@example.test`;
+const password = `R-${randomBytes(24).toString('base64url')}!9`;
+const jwtToken = randomBytes(32).toString('base64url');
+const encryptionKey = randomBytes(32).toString('base64');
+const auditKey = randomBytes(32).toString('base64');
+const providerApiKey = randomBytes(32).toString('base64url');
+const providerRequests = [];
+
+let appServer;
+let providerServer;
+let exitCode = 1;
+const serverOutput = [];
+const testOutput = [];
+
+try {
+  await mkdir(join(scratch, 'config/registry'), { recursive: true });
+  await mkdir(join(scratch, 'runtime'), { recursive: true });
+  await mkdir(join(scratch, 'uploads'), { recursive: true });
+  await copyFile(join(root, 'config/registry/base.json'), join(scratch, 'config/registry/base.json'));
+  const registryPath = join(scratch, 'config/registry/base.json');
+  const registry = JSON.parse(await readFile(registryPath, 'utf8'));
+  registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
+  await writeFile(registryPath, JSON.stringify(registry));
+  await rm(storageState, { force: true });
+
+  providerServer = createServer(async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    if (request.headers.cookie) {
+      respondJson(response, 400, {
+        success: false,
+        error: 'Browser cookies must never reach a data provider.',
+      });
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/__stats') {
+      respondJson(response, 200, {
+        total: providerRequests.length,
+        paths: providerRequests,
+      });
+      return;
+    }
+
+    providerRequests.push(`${request.method} ${url.pathname}`);
+    if (request.method === 'POST' && url.pathname === '/v2/map') {
+      respondJson(response, 200, {
+        success: true,
+        data: {
+          links: [{
+            url: 'https://example.com/release-e2e',
+            title: 'Release E2E',
+          }],
+        },
+        creditsUsed: 1,
+      });
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v2/scrape') {
+      respondJson(response, 200, {
+        success: true,
+        data: {
+          markdown: '# Release E2E\n\nDeterministic provider content.',
+          metadata: {
+            title: 'Release E2E',
+            sourceURL: 'https://example.com/release-e2e',
+          },
+        },
+        creditsUsed: 1,
+      });
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v2/crawl') {
+      respondJson(response, 200, {
+        success: true,
+        id: 'release-e2e-crawl',
+        creditsUsed: 0,
+      });
+      return;
+    }
+
+    if (
+      request.method === 'GET'
+      && url.pathname === '/v2/crawl/release-e2e-crawl'
+    ) {
+      respondJson(response, 200, {
+        success: true,
+        status: 'completed',
+        data: [],
+        creditsUsed: 0,
+      });
+      return;
+    }
+
+    respondJson(response, 404, {
+      success: false,
+      error: 'Unknown deterministic provider route.',
+    });
+  });
+  await listen(providerServer);
+  const providerAddress = providerServer.address();
+  if (!providerAddress || typeof providerAddress === 'string') {
+    throw new Error('Unable to resolve the deterministic provider address.');
+  }
+  const providerBaseUrl =
+    `http://127.0.0.1:${providerAddress.port}`;
+
+  const appPort = await freePort();
+  const baseUrl = `http://127.0.0.1:${appPort}`;
+  const runtimeEnvironment = {
+    ...process.env,
+    AVATAWORK_E2E_SQLITE_PATH: databasePath,
+    AVATAWORK_E2E_EMAIL: email,
+    AVATAWORK_E2E_PASSWORD: password,
+    AVATAWORK_E2E_PROVIDER_BASE_URL: providerBaseUrl,
+    AVATAWORK_E2E_PROVIDER_API_KEY: providerApiKey,
+    AVATAWORK_E2E_BASE_URL: baseUrl,
+    AVATAWORK_E2E_STORAGE_STATE: storageState,
+    AVATAWORK_E2E_RELEASE_AUTHENTICATED: '1',
+    AVATAWORK_E2E_REGISTRY_ROOT: scratch,
+    AVATAWORK_E2E_RUNTIME_ROOT: join(scratch, 'runtime'),
+    DB_DRIVER: mysql ? 'mysql' : 'sqlite',
+    SQLITE_PATH: databasePath,
+    ENVIRONMENT: 'test',
+    DEBUG: 'false',
+    // Exercise the application caches too, exclusively inside the disposable runtime.
+    CACHE: 'true',
+    PRIVATE_STORAGE_DRIVER: process.env.AVATAWORK_E2E_S3 === '1' ? 's3' : 'local',
+    AGENT_WORK_PROFILE: join(scratch, 'mission-profile.json'),
+    AVATAWORK_E2E_DETERMINISTIC_AGENTS: '1',
+    ACCESS_POLICY_MODE: 'enforce',
+    AVATAWORK_E2E_DETERMINISTIC_AI: '1',
+    AVATAWORK_E2E_DETERMINISTIC_WATCH: '1',
+    WATCH_ORCHESTRATOR: 'local',
+    JWT_TOKEN: jwtToken,
+    BYOK_KEK_KEYRING: JSON.stringify({ 1: encryptionKey }),
+    BYOK_KEK_CURRENT_VERSION: '1',
+    // Every login writes an audit entry, and the trail refuses to record
+    // without a keyring. A fresh checkout has none, so the endpoint answered
+    // 500 where the suite expects a plain 401.
+    AUDIT_LOG_HMAC_KEYS: JSON.stringify({ 1: auditKey }),
+    AUDIT_LOG_HMAC_CURRENT_VERSION: '1',
+  };
+
+  const bootstrap = spawnSync(
+    php,
+    [
+      '-d',
+      'variables_order=EGPCS',
+      'scripts/bootstrap-release-e2e.php',
+    ],
+    {
+      cwd: root,
+      env: runtimeEnvironment,
+      encoding: 'utf8',
+      timeout: mysql ? 300_000 : 120_000,
+    },
+  );
+  if (bootstrap.error || bootstrap.status !== 0) {
+    throw new Error(
+      bootstrap.error?.message
+        || bootstrap.stderr
+        || 'Release E2E bootstrap failed.',
+    );
+  }
+
+  const fixtureResult = JSON.parse(bootstrap.stdout.trim().split(/\r?\n/).at(-1));
+  if (fixtureResult.mission_credit_checks !== 12) throw new Error('Persisted mission credit checks did not finish.');
+  console.log(`Mission credits: 12 persisted ${mysql ? 'MySQL' : 'SQLite'} checks passed (local simulated costs).`);
+  if (!fixtureResult.mission_settlement_races?.settle15 || !fixtureResult.mission_settlement_races?.release) throw new Error('Settlement race checks did not finish.');
+  console.log('Mission settlement races: ' + JSON.stringify(fixtureResult.mission_settlement_races));
+  testOutput.push(JSON.stringify({ database: mysql ? 'mysql' : 'sqlite', simulated_provider: true,
+    persisted_billing_checks: fixtureResult.mission_credit_checks, settlement_races: fixtureResult.mission_settlement_races }) + '\n');
+  runtimeEnvironment.AVATAWORK_E2E_MISSION_SOURCE_ID = fixtureResult.mission_source_id;
+
+  appServer = spawn(
+    php,
+    [
+      '-d',
+      'variables_order=EGPCS',
+      '-d',
+      'opcache.enable_cli=1',
+      '-d',
+      `upload_tmp_dir="${join(scratch, 'uploads').replaceAll('\\', '/')}"`,
+      '-d',
+      'display_errors=0',
+      '-S',
+      `127.0.0.1:${appPort}`,
+      '-t',
+      'public',
+      'tests/e2e/php-router.php',
+    ],
+    {
+      cwd: root,
+      env: runtimeEnvironment,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  // La sortie du serveur n'existait qu'en mémoire, et seulement jusqu'au
+  // démarrage : une exception survenue pendant les scénarios ne laissait que
+  // « unexpected_error » et un identifiant de corrélation sans destination.
+  const serverLogPath = join(root, 'test-results', 'release-authenticated-server.log');
+  mkdirSync(dirname(serverLogPath), { recursive: true });
+  const serverLog = createWriteStream(serverLogPath, { flags: 'w' });
+  const keep = (chunk) => { serverOutput.push(String(chunk)); serverLog.write(chunk); };
+  appServer.stdout.on('data', keep);
+  appServer.stderr.on('data', keep);
+  await waitForApplication(baseUrl, appServer, serverOutput);
+
+  const playwrightCli = require.resolve('@playwright/test/cli');
+  const publicResult = await runPlaywright(
+    playwrightCli,
+    'release-public',
+    {
+      ...runtimeEnvironment,
+      AVATAWORK_E2E_JUNIT_OUTPUT:
+        'test-results/release-public.xml',
+    },
+  );
+  if (publicResult.error) {
+    throw publicResult.error;
+  }
+  if ((publicResult.status ?? 1) !== 0) {
+    exitCode = publicResult.status ?? 1;
+  } else {
+    // Le téléphone d'abord : la barre latérale du suivi disparaît sous `xl` et
+    // une commande hors de l'écran ne se voit qu'ici. Il passe avant les autres
+    // parce que ceux-ci dépensent le crédit de l'espace, et qu'un refus de
+    // crédits ne dirait rien de l'écran. Un rejeu filtré (AVATAWORK_E2E_GREP)
+    // vise un scénario du projet authentifié : il ne repasse pas par le téléphone.
+    const mobileResult = process.env.AVATAWORK_E2E_GREP ? { status: 0 } : await runPlaywright(
+      playwrightCli,
+      'release-authenticated-mobile',
+      {
+        ...runtimeEnvironment,
+        AVATAWORK_E2E_JUNIT_OUTPUT:
+          'test-results/release-authenticated-mobile.xml',
+      },
+    );
+    if (mobileResult.error) {
+      throw mobileResult.error;
+    }
+    exitCode = mobileResult.status ?? 1;
+
+    if (exitCode === 0) {
+      const authenticatedResult = await runPlaywright(
+        playwrightCli,
+        'release-authenticated',
+        {
+          ...runtimeEnvironment,
+          AVATAWORK_E2E_JUNIT_OUTPUT:
+            'test-results/release-authenticated.xml',
+        },
+      );
+      if (authenticatedResult.error) {
+        throw authenticatedResult.error;
+      }
+      exitCode = authenticatedResult.status ?? 1;
+    }
+  }
+} finally {
+  await mkdir(join(root, 'var/reports'), { recursive: true });
+  await writeFile(join(root, `var/reports/agents-api-authenticated-${mysql ? 'mysql' : 'sqlite'}-tests.txt`), testOutput.join('') + `\nExit code: ${exitCode}\n`);
+  await writeFile(join(root, 'var/reports/agents-api-authenticated-server.txt'), serverOutput.join(''));
+  const failures = [];
+  for (const entry of await readdir(join(scratch, 'runtime/log'), { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile() || !entry.name.endsWith('.log')) continue;
+    const log = await readFile(join(scratch, 'runtime/log', entry.name), 'utf8');
+    // Preserve only exception summaries from this disposable harness, never complete logs or request bodies.
+    for (const line of log.split(/\r?\n/)) {
+      if (line.includes('Unhandled request exception')) failures.push(line.split('[stacktrace]')[0].slice(0, 5000));
+    }
+  }
+  await writeFile(join(root, `var/reports/agents-api-authenticated-${mysql ? 'mysql' : 'sqlite'}-errors.txt`), failures.join('\n'));
+  if (appServer && appServer.exitCode === null) {
+    appServer.kill();
+  }
+  if (providerServer) {
+    await new Promise((resolveClose) => providerServer.close(resolveClose));
+  }
+  await rm(storageState, { force: true });
+
+  const resolvedScratch = resolve(scratch);
+  const resolvedTemporaryRoot = resolve(tmpdir()) + sep;
+  if (!resolvedScratch.startsWith(resolvedTemporaryRoot)) {
+    throw new Error('Refusing to remove an E2E path outside the temp root.');
+  }
+  await rm(resolvedScratch, { recursive: true, force: true });
+}
+
+process.exit(exitCode);
+
+function runPlaywright(playwrightCli, project, environment) {
+  return new Promise((resolveRun) => {
+    const child = spawn(
+      process.execPath,
+      [
+        playwrightCli,
+        'test',
+        `--project=${project}`,
+        // Filtre facultatif, pour rejouer un seul scénario pendant un diagnostic.
+        // Il ne s'applique qu'au projet authentifié : les autres n'ont pas de
+        // scénario correspondant et échoueraient sur « No tests found ».
+        ...(process.env.AVATAWORK_E2E_GREP && project === 'release-authenticated'
+            ? ['--grep', process.env.AVATAWORK_E2E_GREP]
+            : []),
+      ],
+      {
+        cwd: root,
+        env: environment,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    child.stdout.on('data', chunk => { testOutput.push(String(chunk)); process.stdout.write(chunk); });
+    child.stderr.on('data', chunk => { testOutput.push(String(chunk)); process.stderr.write(chunk); });
+    let error;
+    const timeout = setTimeout(() => {
+      error = new Error(
+        `Playwright project "${project}" exceeded the 10 minute timeout.`,
+      );
+      child.kill();
+    }, 600_000);
+
+    child.once('error', (spawnError) => {
+      error = spawnError;
+    });
+    child.once('close', (status, signal) => {
+      clearTimeout(timeout);
+      resolveRun({
+        error,
+        status,
+        signal,
+      });
+    });
+  });
+}
+
+function respondJson(response, status, payload) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+  });
+  response.end(JSON.stringify(payload));
+}
+
+function listen(server) {
+  return new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', rejectListen);
+      resolveListen();
+    });
+  });
+}
+
+function freePort() {
+  return new Promise((resolvePort, rejectPort) => {
+    const probe = createPortProbe();
+    probe.once('error', rejectPort);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      if (!address || typeof address === 'string') {
+        probe.close();
+        rejectPort(new Error('Unable to reserve an application port.'));
+        return;
+      }
+      const { port } = address;
+      probe.close((error) => {
+        if (error) {
+          rejectPort(error);
+        } else {
+          resolvePort(port);
+        }
+      });
+    });
+  });
+}
+
+async function waitForApplication(baseUrl, server, output) {
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) {
+      throw new Error(
+        `Release E2E server exited early.\n${output.join('')}`,
+      );
+    }
+
+    try {
+      const response = await fetch(`${baseUrl}/login`, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (response.status < 500) {
+        return;
+      }
+    } catch {
+      // The server may still be booting.
+    }
+
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
+  }
+
+  throw new Error(
+    `Release E2E server did not become ready.\n${output.join('')}`,
+  );
+}

@@ -15,11 +15,13 @@ use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\ReadWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 class WorkspaceAccessControl
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?WorkspaceMembershipRepositoryInterface $memberships = null,
     ) {
     }
 
@@ -47,13 +49,23 @@ class WorkspaceAccessControl
             $workspace = $this->getWorkspace($workspace);
         }
 
-        if (!$workspace->hasUser($user)) {
+        $membership = $this->memberships?->findForWorkspaceAndUser(
+            $workspace->getId(),
+            $user->getId(),
+        );
+        $isOwner = $workspace->getOwner()->getId()->equals($user->getId());
+        $isMember = $isOwner || ($membership === null
+            ? $workspace->hasUser($user)
+            : $membership->isActive());
+
+        if (!$isMember) {
             throw new NotFoundException();
         }
 
         $isGranted = match ($permission) {
             Permission::WORKSPACE_READ => true,
             Permission::WORKSPACE_MANAGE => $this->canManage($user, $workspace),
+            Permission::WORKSPACE_OWNER => $isOwner,
             default => false
         };
 
@@ -68,12 +80,24 @@ class WorkspaceAccessControl
     {
         if (
             $workspace->getOwner()->getId()->getValue()->toString()
-            !== $user->getId()->getValue()->toString()
+            === $user->getId()->getValue()->toString()
         ) {
-            return false;
+            return true;
         }
 
-        return true;
+        $membership = $this->memberships?->findForWorkspaceAndUser(
+            $workspace->getId(),
+            $user->getId(),
+        );
+
+        return $membership !== null
+            && $membership->isActive()
+            && $membership->getRole()->canManage();
+    }
+
+    public function canManageWorkspace(UserEntity $user, WorkspaceEntity $workspace): bool
+    {
+        return $this->canManage($user, $workspace);
     }
 
     /**

@@ -1,0 +1,100 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/blog' %}
+{% block title __('Blog posts') %}
+
+{% set notice_messages = {
+  deleted: __('Post deleted.'),
+  saved: __('Draft saved.'),
+  published: __('Post published.'),
+  scheduled: __('Post scheduled.')
+} %}
+
+{% block template %}
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h1>{{ __('Posts') }}</h1>
+      <p class="mt-2 text-content-dimmed">
+        {{ __('Manage all your articles, tutorials and news.') }}
+      </p>
+    </div>
+
+    <a href="/admin/blog/posts/new" class="button button-accent">{{ __('New post') }}</a>
+  </div>
+
+  {% if notice and notice_messages[notice] is defined %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ notice_messages[notice] }}
+    </div>
+  {% endif %}
+
+  <form method="get" action="/admin/blog/posts" class="box grid gap-4 md:grid-cols-4">
+    <div class="md:col-span-2">
+      <label for="q">{{ __('Search posts') }}</label>
+      <input id="q" type="text" name="q" value="{{ filters.q }}" class="input mt-2" placeholder="{{ __('Search by title or excerpt') }}">
+    </div>
+
+    <div>
+      <label for="status">{{ __('Status') }}</label>
+      <select id="status" name="status" class="input mt-2">
+        <option value="">{{ __('All') }}</option>
+        <option value="draft" {{ filters.status == 'draft' ? 'selected' : '' }}>{{ __('Draft') }}</option>
+        <option value="scheduled" {{ filters.status == 'scheduled' ? 'selected' : '' }}>{{ __('Scheduled') }}</option>
+        <option value="published" {{ filters.status == 'published' ? 'selected' : '' }}>{{ __('Live') }}</option>
+        <option value="archived" {{ filters.status == 'archived' ? 'selected' : '' }}>{{ __('In archive') }}</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="type">{{ __('Type') }}</label>
+      <select id="type" name="type" class="input mt-2">
+        <option value="">{{ __('All') }}</option>
+        <option value="article" {{ filters.type == 'article' ? 'selected' : '' }}>{{ __('Article') }}</option>
+        <option value="tutorial" {{ filters.type == 'tutorial' ? 'selected' : '' }}>{{ __('Tutorial') }}</option>
+        <option value="news" {{ filters.type == 'news' ? 'selected' : '' }}>{{ __('News post') }}</option>
+      </select>
+    </div>
+
+    <div class="md:col-span-4 flex justify-end gap-3">
+      <a href="/admin/blog/posts" class="button button-outline">{{ __('Reset') }}</a>
+      <button class="button button-accent" type="submit">{{ __('Filter') }}</button>
+    </div>
+  </form>
+
+  <div class="flex flex-col gap-3">
+    {% for post in posts %}
+      <article class="box flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="/admin/blog/posts/{{ post.id }}" class="font-semibold hover:no-underline">
+              {{ post.title ?: __('Untitled post') }}
+            </a>
+            <span class="badge">{{ post.postType.value }}</span>
+            <span class="badge">{{ post.status.value }}</span>
+            <span class="badge">{{ post.deliveryMode.value }}</span>
+          </div>
+
+          {% if post.excerpt %}
+            <p class="mt-2 text-content-dimmed">{{ post.excerpt }}</p>
+          {% endif %}
+
+          <div class="mt-3 text-xs text-content-dimmed">
+            {{ __('Slug:') }} {{ post.slug ?: '-' }} • {{ __('Views:') }} {{ post.viewCount }} •
+            {{ __('Updated:') }} {{ post.updatedAt ? post.updatedAt|date('d/m/Y H:i') : post.createdAt|date('d/m/Y H:i') }}
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <a href="/admin/blog/posts/{{ post.id }}" class="button button-outline button-sm">{{ __('Edit') }}</a>
+          {% if post.status.value == 'published' %}
+            <a href="/blog/{{ post.slug }}" target="_blank" rel="noreferrer" class="button button-outline button-sm">{{ __('Open') }}</a>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="box text-content-dimmed">{{ __('No posts found.') }}</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

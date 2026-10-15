@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { filesize } from "filesize";
 
+import { __ } from '../base/translate';
+
 export function pluginView() {
     Alpine.data('plugin', () => ({
         file: null,
@@ -30,7 +32,7 @@ export function pluginView() {
             try {
                 var resp = await api.post(`/plugins`, data);
             } catch (error) {
-                let msg = 'An unexpected error occurred! Please try again later!';
+                let msg = __('An unexpected error occurred! Please try again later!');
 
                 if (error.response && error.response.data.message) {
                     msg = error.response.data.message;
@@ -43,12 +45,12 @@ export function pluginView() {
             }
 
             if (resp.data.type === 'theme') {
-                toast.defer('Theme installed successfully!');
+                toast.defer(__('Theme installed successfully!'));
                 window.location.href = `admin/themes/`;
                 return;
             }
 
-            toast.defer('Plugin installed successfully!');
+            toast.defer(__('Plugin installed successfully!'));
             window.location.href = `admin/plugins/`;
         }
     }));

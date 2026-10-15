@@ -7,21 +7,9 @@ namespace Shared\Infrastructure\Documents;
 use JsonException;
 use RuntimeException;
 use ZipArchive;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class XlsxGenerator
 {
-    public function __construct(
-        private ?SafeFileRemover $files = null,
-    ) {
-    }
-
-    private function files(): SafeFileRemover
-    {
-        return $this->files ??= new SafeFileRemover();
-    }
-
     public function generate(string $title, string $content, ?array $sheets = null): string
     {
         $workbookSheets = $this->normalizeSheets($title, $content, $sheets);
@@ -80,8 +68,11 @@ class XlsxGenerator
             );
         }
 
+        // Une variable, pas un littéral : le paramètre est passé par référence
+        // et « [] » faisait planter tout export de texte (audit C2-22).
+        $used = [];
         return $rows === [] ? [] : [[
-            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
+            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $used),
             'rows' => $rows,
         ]];
     }
@@ -132,8 +123,9 @@ class XlsxGenerator
 
         if ($this->isList($decoded)) {
             $rows = $this->rowsFromValue($decoded);
+            $used = [];
             return $rows === [] ? [] : [[
-                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
+                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $used),
                 'rows' => $rows,
             ]];
         }
@@ -361,14 +353,14 @@ XML;
             throw new RuntimeException('ZipArchive extension is required to generate XLSX files.');
         }
 
-        $path = $this->files()->temporaryFile($prefix);
+        $path = tempnam(sys_get_temp_dir(), $prefix);
         if ($path === false) {
             throw new RuntimeException('Unable to prepare the XLSX archive.');
         }
 
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
-            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
+            @unlink($path);
             throw new RuntimeException('Unable to open the XLSX archive for writing.');
         }
 
@@ -388,7 +380,7 @@ XML;
             if ($isOpen) {
                 @$zip->close();
             }
-            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
+            @unlink($path);
         }
     }
 
@@ -399,17 +391,6 @@ XML;
             return trim($m[1]);
         }
         return $content;
-    }
-
-    /**
-     * A fresh, writable list for a single-sheet workbook: a literal cannot
-     * be passed by reference, which crashed every textual export (C2-22).
-     *
-     * @return array<int,string>
-     */
-    private function noSheetNames(): array
-    {
-        return [];
     }
 
     private function uniqueSheetName(string $name, array &$used): string

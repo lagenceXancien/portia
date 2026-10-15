@@ -57,15 +57,57 @@ class CompositionService implements CompositionServiceInterface
     ): Traversable {
         $this->parseDirectory();
 
-        $card = $this->models[$model->value] ?? null;
-        if (!$card) {
-            throw new DomainException('Unsupported model: ' . $model->value);
+        $queued = $this->submit($model, $params);
+        for ($i = 0; $i < 180; $i++) {
+            $composition = $this->collect($model, $params, $queued);
+            if ($composition !== null) {
+                yield $composition;
+                return;
+            }
+
+            sleep(2);
         }
 
+        throw new ApiException('Fal AI composition did not finish in time.');
+    }
+
+    /**
+     * Envoie la génération sans attendre son résultat.
+     *
+     * Ce qu'il faut garder pour la relever ensuite (collect) : la réponse de fal,
+     * ses adresses de file, et les unités qu'il a annoncées. Un Agent ne peut pas
+     * attendre six minutes dans une action ; le studio, lui, boucle sur collect.
+     *
+     * @return array{payload:array<string,mixed>,units:?float}
+     */
+    public function submit(Model $model, array $params = []): array
+    {
+        $card = $this->card($model);
         [$endpoint, $body] = $this->buildRequestPayload($card, $model, $params);
 
         $response = $this->client->sendRequest('POST', $endpoint, $body);
-        $payload = $this->resolveResultPayload($response);
+        $payload = $this->decodeResponse($response);
+        if ($this->extractFile($payload, ['audio_file', 'audio', 'file']) === []) {
+            $this->throwIfProviderFailed($payload);
+        }
+
+        return ['payload' => json_decode((string) json_encode($payload), true), 'units' => $this->billableUnits($response)];
+    }
+
+    /**
+     * Relève une fois ce que submit a envoyé : null tant que fal travaille.
+     *
+     * @param array{payload:array<string,mixed>,units:?float} $queued
+     */
+    public function collect(Model $model, array $params, array $queued): ?CompositionResponse
+    {
+        $card = $this->card($model);
+        $payload = json_decode((string) json_encode($queued['payload']));
+        $payload = $this->resultPayload($payload instanceof \stdClass ? $payload : new \stdClass());
+        if ($payload === null) {
+            return null;
+        }
+
         $audio = $this->extractFile($payload, ['audio_file', 'audio', 'file']);
         $audioUrl = trim((string) ($audio['url'] ?? ''));
 
@@ -74,10 +116,10 @@ class CompositionService implements CompositionServiceInterface
         }
 
         $audioResponse = $this->mediaFetcher->fetchFalAudio($audioUrl);
-        $units = $this->billableUnits($response) ?? $this->durationUnits($params, $card);
+        $units = $queued['units'] ?? $this->durationUnits($params, $card);
         $cost = $units > 0 ? $this->calc->calculate($units, $model) : $this->calc->estimate($model);
 
-        yield new CompositionResponse(
+        return new CompositionResponse(
             $this->streamFactory->createStream($audioResponse->body),
             $cost,
             null,
@@ -86,6 +128,23 @@ class CompositionService implements CompositionServiceInterface
             $this->extensionFromContentType($audioResponse->contentType),
             $audioResponse->contentType,
         );
+    }
+
+    /** Les unités que fal facturera pour ces réglages : la durée demandée, en secondes. */
+    public function units(Model $model, array $params): float
+    {
+        return $this->durationUnits($params, $this->card($model));
+    }
+
+    private function card(Model $model): array
+    {
+        $this->parseDirectory();
+        $card = $this->models[$model->value] ?? null;
+        if (!$card) {
+            throw new DomainException('Unsupported model: ' . $model->value);
+        }
+
+        return $card;
     }
 
     /**
@@ -141,13 +200,18 @@ class CompositionService implements CompositionServiceInterface
             }
         }
 
+        // A music in sections carries its own lengths: ElevenLabs refuses the prompt-only fields beside it,
+        // even their defaults (t17, 30/09: « music_length_ms cannot be used with composition_plan »).
+        if (isset($body['composition_plan'])) {
+            unset($body['prompt'], $body['music_length_ms'], $body['force_instrumental']);
+        }
+
         return [$endpoint, $body];
     }
 
-    private function resolveResultPayload(ResponseInterface $response): object
+    /** Le résultat de fal s'il est prêt, null s'il travaille encore ; une erreur s'il a échoué. */
+    private function resultPayload(object $payload): ?object
     {
-        $payload = $this->decodeResponse($response);
-
         if ($this->extractFile($payload, ['audio_file', 'audio', 'file']) !== []) {
             return $payload;
         }
@@ -161,41 +225,37 @@ class CompositionService implements CompositionServiceInterface
             return $payload;
         }
 
-        for ($i = 0; $i < 180; $i++) {
-            if ($statusUrl !== '') {
-                $status = $this->decodeResponse($this->client->sendQueueRequest('GET', $statusUrl));
-                $state = strtoupper((string) ($status->status ?? ''));
+        if ($statusUrl !== '') {
+            $status = $this->decodeResponse($this->client->sendQueueRequest('GET', $statusUrl));
+            $state = strtoupper((string) ($status->status ?? ''));
 
-                if (in_array($state, ['FAILED', 'ERROR'], true)) {
-                    throw new ApiException($this->client->normalizeProviderError(
-                        $status->error ?? $status->detail ?? $status->message ?? null,
-                        'Fal AI composition failed.'
-                    ));
-                }
+            if (in_array($state, ['FAILED', 'ERROR'], true)) {
+                throw new ApiException($this->client->normalizeProviderError(
+                    $status->error ?? $status->detail ?? $status->message ?? null,
+                    'Fal AI composition failed.'
+                ));
+            }
 
-                if (isset($status->response_url)) {
-                    $responseUrl = trim((string) $status->response_url);
-                }
+            if (isset($status->response_url)) {
+                $responseUrl = trim((string) $status->response_url);
+            }
 
-                if (in_array($state, ['COMPLETED', 'OK', 'SUCCESS'], true) && $responseUrl !== '') {
-                    $result = $this->decodeResponse($this->client->sendQueueRequest('GET', $responseUrl));
-                    $this->throwIfProviderFailed($result);
-
-                    return $result;
-                }
-            } elseif ($responseUrl !== '') {
+            if (in_array($state, ['COMPLETED', 'OK', 'SUCCESS'], true) && $responseUrl !== '') {
                 $result = $this->decodeResponse($this->client->sendQueueRequest('GET', $responseUrl));
                 $this->throwIfProviderFailed($result);
 
-                if ($this->extractFile($result, ['audio_file', 'audio', 'file']) !== []) {
-                    return $result;
-                }
+                return $result;
             }
+        } elseif ($responseUrl !== '') {
+            $result = $this->decodeResponse($this->client->sendQueueRequest('GET', $responseUrl));
+            $this->throwIfProviderFailed($result);
 
-            sleep(2);
+            if ($this->extractFile($result, ['audio_file', 'audio', 'file']) !== []) {
+                return $result;
+            }
         }
 
-        throw new ApiException('Fal AI composition did not finish in time.');
+        return null;
     }
 
     private function decodeResponse(ResponseInterface $response): object
@@ -255,6 +315,11 @@ class CompositionService implements CompositionServiceInterface
         }
 
         $allowed = array_map(static fn(array $option): mixed => $option['value'] ?? null, $config['options'] ?? []);
+        // Les options sont des préréglages ; une plage min/max déclarée admet toute valeur entre les deux
+        // (recette 27/09 : 20 s demandées hors préréglages, champ retiré, 2 min 30 composées, 20 s facturées).
+        if (isset($config['min'], $config['max']) && is_numeric($value)) {
+            return $this->castParamValue(max($config['min'], min($config['max'], $value)), (string) ($config['type'] ?? 'string'));
+        }
         if ($allowed && !in_array($value, $allowed, false)) {
             return null;
         }
@@ -340,6 +405,16 @@ class CompositionService implements CompositionServiceInterface
 
         if (isset($params['music_length_ms']) && is_numeric($params['music_length_ms'])) {
             return max(1.0, ((float) $params['music_length_ms']) / 1000);
+        }
+
+        // A music in sections (t17) lasts their sum; a sound effect, its own length (it was priced as 1 s).
+        $plan = is_string($params['composition_plan'] ?? null) ? json_decode($params['composition_plan'], true) : ($params['composition_plan'] ?? null);
+        if (is_array($plan)) {
+            $ms = array_sum(array_map(fn ($part) => is_array($part) ? (float) ($part['duration_ms'] ?? 0) : 0.0, $plan['chunks'] ?? $plan['sections'] ?? []));
+            if ($ms > 0) { return max(1.0, $ms / 1000); }
+        }
+        if (isset($params['duration_seconds']) && is_numeric($params['duration_seconds'])) {
+            return max(1.0, (float) $params['duration_seconds']);
         }
 
         $configuredDuration = $card['config']['duration_seconds'] ?? null;

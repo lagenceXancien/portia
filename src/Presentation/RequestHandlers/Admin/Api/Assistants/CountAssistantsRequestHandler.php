@@ -15,11 +15,15 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Presentation\Response\JsonResponse;
 use Presentation\Resources\CountResource;
+use Presentation\Validation\ValidationException;
+use Presentation\Validation\ValidatesUuidInput;
 
 #[Route(path: '/count', method: RequestMethod::GET)]
 class CountAssistantsRequestHandler extends AssistantsApi implements
     RequestHandlerInterface
 {
+    use ValidatesUuidInput;
+
     public function __construct(
         private Dispatcher $dispatcher
     ) {}
@@ -55,6 +59,14 @@ class CountAssistantsRequestHandler extends AssistantsApi implements
 
         if (property_exists($params, 'query') && $params->query) {
             $cmd->query = $params->query;
+        }
+
+        if (property_exists($params, 'category') && $params->category) {
+            if (!$this->isValidUuidInput($params->category)) {
+                throw new ValidationException('Invalid category', 'category');
+            }
+
+            $cmd->setCategory($params->category);
         }
 
         $count = $this->dispatcher->dispatch($cmd);

@@ -43,11 +43,13 @@ implements RequestHandlerInterface
             $cmd->status = Status::from((int) $params->status);
         }
 
-        if (property_exists($params, 'type')) {
+        // Clearing the filter sends an empty value, which Type::from would
+        // throw on.
+        if (property_exists($params, 'type') && $params->type !== '') {
             $cmd->type = Type::from($params->type);
         }
 
-        if (property_exists($params, 'is_locked')) {
+        if (property_exists($params, 'is_locked') && $params->is_locked !== '') {
             $cmd->isLocked = (bool) $params->is_locked;
         }
 

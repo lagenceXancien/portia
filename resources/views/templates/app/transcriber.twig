@@ -1,66 +1,36 @@
 {% extends "/layouts/main.twig" %}
-{% set mobile_head_button = {
+{% set new_button = {
+  label: p__('button', 'New transcription'),
   link: 'app/transcriber'
 } %}
 
 {% set active_menu = '/app/transcriber' %}
+{% set head = {
+	delete_modal: 'delete-modal',
+	own_delete_modal: false,
+	actions: '/snippets/head/transcriber.twig',
+} %}
+{% set recents = {
+	label: p__('nav', 'Transcriber'),
+	item_url: 'app/transcriber',
+	library_url: 'app/library/transcriptions',
+	api_type: 'transcriptions',
+	select: true,
+} %}
 {% set xdata %}
-transcriber({{ (transcription ?? null )|json_encode()|raw }})
+transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|default(26214400) }}, {{ credits_per_minute|default(null)|json_encode|raw }})
 {% endset %}
-{% block title p__('title', 'Réunions')|title %}
+{% block title p__('title', 'Meetings')|title %}
 
-{% block sidebar %}
-	<div class="hidden group-data-[key=history]/sidebar:block">
-		<div class="flex items-center justify-between p-4 border-b border-line sticky top-0 bg-main z-10">
-			<h2>{{ p__('heading', 'Historique') }}</h2>
-
-			<button type="button" class="text-content-dimmed hover:text-content" @click="sidebar.close()" x-tooltip.raw.placement.left="{{ __('Fermer') }}">
-				<i class="text-2xl ti ti-x"></i>
-			</button>
-		</div>
-
-		<div>
-			<template x-for="i in history" :key="i.id">
-				<a :href="`app/transcriber/${i.id}`" class="flex gap-2 items-center p-4 border-b border-line-dimmed hover:bg-line-dimmed/50" :class="preview && preview.id == i.id ? 'bg-line-dimmed/50' : ''" @click.prevent="select(i)">
-					<x-avatar :title="i.title" class="shrink-0"></x-avatar>
-
-					<div class="overflow-hidden">
-						<div x-text="i.title || `{{ __('Ressource sans titre') }}`" class="overflow-hidden text-sm text-ellipsis text-nowrap max-w-full" :class="i.title ? '' : 'text-content-dimmed'"></div>
-
-						<div class="flex">
-							<x-time :datetime="i.created_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-						</div>
-					</div>
-				</a>
-			</template>
-
-			<template x-if="!historyLoaded">
-				<div class="my-8 flex justify-center">
-					<button type="button" @click="fetchHistory()" class="font-semibold hover:underline text-sm">
-						{{ __('Charger plus') }}
-					</button>
-				</div>
-			</template>
-
-			<template x-if="historyLoaded && history.length === 0">
-				<div class="p-4 text-content-dimmed">
-					{{ __('Aucune transcription pour le moment') }}
-				</div>
-			</template>
-		</div>
-	</div>
+{% block head %}
+	{% include "/snippets/head.twig" with {ref: 'preview'} %}
 {% endblock %}
 
-{% block toolbar %}
-	<div class="absolute z-10 top-4 end-10 hidden md:flex gap-2 transition-all ease-in">
-		<a href="app/transcriber" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Nouvelle transcription') }}">
-			<i class="text-2xl ti ti-square-rounded-plus"></i>
-		</a>
-
-		<a href="app/library/transcriptions" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Historique') }}" @click.prevent="sidebar.open('history')">
-			<i class="text-2xl ti ti-file-stack"></i>
-		</a>
-	</div>
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {
+		ref: 'preview',
+		insights: '/snippets/details/transcriber.twig',
+	} %}
 {% endblock %}
 
 {% block template %}
@@ -74,9 +44,11 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 						{% include "snippets/icons/transcriber.twig" %}
 					</div>
 
-					<h1 class="mt-6">{{ p__('heading', 'Réunions') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Meetings') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
-						{{ __('Transcrivez précisément la parole en texte.') }}</p>
+						{{ __('Accurately transcribe speech to text.') }}</p>
+
+					{% include "/snippets/private-note.twig" %}
 				</div>
 			</template>
 
@@ -88,9 +60,9 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 							</span>
 
 							<div>
-								<h1 class="text-xl">{{ p__('heading', 'Enregistrement en cours') }}</h1>
+								<h1 class="text-xl">{{ p__('heading', 'Recording in progress') }}</h1>
 								<p class="text-sm text-content-dimmed">
-									{{ __('Posez des marqueurs et prenez des notes — ils seront reliés à la transcription.') }}
+									{{ __('Add markers and take notes — they’ll be linked to the transcript.') }}
 								</p>
 							</div>
 						</div>
@@ -98,7 +70,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 						<div class="flex flex-wrap gap-2">
 							<button type="button" class="button button-sm button-outline disabled:opacity-50 disabled:cursor-not-allowed" @click="addMarker('decision')" :disabled="isPaused">
 								<i class="ti ti-flag-3"></i>
-								{{ __('Décision') }}
+								{{ __('Decision') }}
 							</button>
 
 							<button type="button" class="button button-sm button-outline disabled:opacity-50 disabled:cursor-not-allowed" @click="addMarker('action')" :disabled="isPaused">
@@ -133,14 +105,14 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 
 						<div>
 							<label class="text-sm text-content-dimmed">{{ p__('label', 'Notes') }}</label>
-							<textarea x-model="captureNotes" rows="5" class="mt-2 input" placeholder="{{ __('Notes de réunion, points clés, à faire…') }}"></textarea>
+							<textarea x-model="captureNotes" rows="5" class="mt-2 input" placeholder="{{ __('Meeting notes, key points, to-dos…') }}"></textarea>
 						</div>
 
 							<template x-if="liveSpeechSupported()">
 								<div class="flex flex-col gap-2">
 									<button type="button" @click="toggleLiveCaptions()" class="flex gap-1.5 items-center self-start px-2.5 py-1 text-sm rounded-lg border transition-colors" :class="liveCaptionsEnabled ? 'border-line bg-intermediate text-content' : 'border-line text-content-dimmed hover:text-content'">
 										<i class="text-base ti ti-badge-cc"></i>
-										{{ __('Légendes en direct') }}
+										{{ __('Live captions') }}
 									</button>
 
 									<template x-if="liveCaptionsEnabled">
@@ -149,7 +121,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 											<span class="text-content-dimmed" x-text="liveInterim"></span>
 
 											<template x-if="!liveCaptions && !liveInterim">
-												<span class="text-content-dimmed">{{ __('En écoute…') }}</span>
+												<span class="text-content-dimmed">{{ __('Listening…') }}</span>
 											</template>
 										</div>
 									</template>
@@ -223,24 +195,14 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 			</template>
 
 			<template x-if="preview && !isProcessing">
-				<div class="flex flex-col gap-4">
-					<div class="grow">
-						<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="preview.title">
-							<textarea placeholder="{{ __('Ressource sans titre') }}" autocomplete="off" x-model="preview.title" rows="1" @input.debounce.750ms="save(preview)" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
-						</div>
-
-						<div class="mt-1">
-							<x-uuid x-text="preview.id"></x-uuid>
-						</div>
-					</div>
-
+				<div class="flex flex-col gap-2">
 					{% include "snippets/audio.twig" with {src: 'preview.input_file.url', attributes: 'x-ref="previewWave" @audioprocess="previewTime = $event.detail.time"'} %}
 
 						<template x-if="transcriptionMarkers(preview).length || transcriptionNotes(preview).trim()">
 							<div class="flex flex-col gap-3 p-4 box">
 								<div class="flex gap-2 items-center text-sm font-semibold">
 									<i class="text-content-dimmed ti ti-clipboard-text"></i>
-									{{ p__('heading', 'Notes & marqueurs') }}
+									{{ p__('heading', 'Notes & markers') }}
 								</div>
 
 								<template x-if="transcriptionMarkers(preview).length">
@@ -266,144 +228,19 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 							</div>
 						</template>
 
-					<div class="flex gap-4 items-center">
-						<div class="flex gap-4 items-center me-auto">
-							{% include "snippets/audience.twig" %}
-
-							<span class="hidden gap-1 items-center text-sm md:flex text-content-dimmed">
-								<i class="text-base ti ti-language"></i>
-								<span x-text="preview.content.language" class="capitalize"></span>
-							</span>
-
-							<span class="hidden gap-1 items-center text-sm md:flex text-content-dimmed">
-								{% set count %}
-								<span x-text="Math.round(preview.content.duration)"></span>
-								{% endset %}
-
-								<i class="text-base ti ti-clock"></i>
-								{{ __(":count seconds", {':count': count})|raw }}
-							</span>
-
-							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-								<span class="flex gap-1 items-center text-sm text-content-dimmed">
-									<i class="text-base ti ti-coins"></i>
-									<x-credit :data-value="preview && preview.cost" format="{{ __(":count credits") }}"></x-credit>
-								</span>
-							{% endif %}
-						</div>
-
-						<label class="flex gap-1 items-center text-content-dimmed">
-							<input type="checkbox" class="hidden peer" x-model="viewSegments">
-
-							<span class="font-normal select-none">{{ p__('button', 'Voir les segments') }}</span>
-
-							<i class="text-xl ti ti-square-rounded peer-checked:hidden"></i>
-							<i class="hidden text-xl ti ti-square-rounded-check-filled peer-checked:block"></i>
-
-						</label>
-
-						<div class="relative" @click.outside="$refs.downloadOptions.removeAttribute('data-open')">
-
-							<button type="button" @click="$refs.downloadOptions.toggleAttribute('data-open')" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content">
-								<i class="text-xl ti ti-download"></i>
-							</button>
-
-							<div class="menu" x-ref="downloadOptions" @click="$el.removeAttribute('data-open')">
-								<ul>
-									<li>
-										<a :href="preview.input_file.url" target="_blank" download class="menu-item">
-											<i class="text-content-dimmed ti ti-music"></i>
-											{{ p__('button', 'Télécharger le fichier') }}
-										</a>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="download(preview, 'vtt')">
-											<span class="text-xs text-content-super-dimmed">.vtt</span>
-											{{ p__('button', 'WebVTT') }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="download(preview, 'srt')">
-											<span class="text-xs text-content-super-dimmed">.srt</span>
-											{{ p__('button', 'SRT') }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="download(preview, 'text')">
-											<span class="text-xs text-content-super-dimmed">.txt</span>
-											{{ p__('button', 'Text') }}
-										</button>
-									</li>
-								</ul>
-							</div>
-						</div>
-
-						<div class="relative" @click.outside="$refs.transcriptActions.removeAttribute('data-open')">
-							<button type="button" @click="$refs.transcriptActions.toggleAttribute('data-open')" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Actions de transcription') }}">
-								<i class="text-xl ti ti-sparkles"></i>
-							</button>
-
-							<div class="menu" x-ref="transcriptActions" @click="$el.removeAttribute('data-open')">
-								<ul>
-									<li>
-										<button type="button" class="menu-item" @click="runTranscriptionAction(preview, 'summary')" :disabled="activeTranscriptionAction !== null">
-											<i class="ti" :class="activeTranscriptionAction === 'summary' ? 'ti-loader animate-spin' : 'ti-notes'"></i>
-											{{ p__("button", "Résumer") }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="runTranscriptionAction(preview, 'action_items')" :disabled="activeTranscriptionAction !== null">
-											<i class="ti" :class="activeTranscriptionAction === 'action_items' ? 'ti-loader animate-spin' : 'ti-list-check'"></i>
-											{{ p__("button", "Actions à faire") }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="runTranscriptionAction(preview, 'meeting_notes')" :disabled="activeTranscriptionAction !== null">
-											<i class="ti" :class="activeTranscriptionAction === 'meeting_notes' ? 'ti-loader animate-spin' : 'ti-clipboard-text'"></i>
-											{{ p__("button", "Compte rendu") }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="runTranscriptionAction(preview, 'follow_up_email')" :disabled="activeTranscriptionAction !== null">
-											<i class="ti" :class="activeTranscriptionAction === 'follow_up_email' ? 'ti-loader animate-spin' : 'ti-mail-forward'"></i>
-											{{ p__("button", "Email de suivi") }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="openWorkFolderLink(preview)">
-											<i class="ti ti-folder-symlink"></i>
-											{{ p__("button", "Lier à un dossier") }}
-										</button>
-									</li>
-
-									<li>
-										<button type="button" class="menu-item" @click="openWorkFolderMemoryModal(preview)" :disabled="isSavingWorkFolderMemory">
-											<i class="ti" :class="isSavingWorkFolderMemory ? 'ti-loader animate-spin' : 'ti-notes'"></i>
-											{{ p__("button", "Résumer dans la mémoire") }}
-										</button>
-									</li>
-								</ul>
-							</div>
-						</div>
-
-						<button type="button" @click="openInEditor(preview)" :disabled="isOpeningEditor" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content disabled:opacity-50" x-tooltip.raw="{{ __('Ouvrir dans l’éditeur') }}">
-							<i class="text-xl ti ti-file-text-spark"></i>
-						</button>
-
-						<button @click="modal.open('delete-modal');" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content group">
-							<i class="text-xl ti ti-trash group-hover:text-failure"></i>
-						</button>
-					</div>
-
 					<template x-if="viewSegments">
-						<div class="flex flex-col gap-4 mt-4">
+						<div class="flex flex-col gap-4 box" data-density="comfortable">
+							{# Name the voices once; the notes and exports use the names (t05). #}
+							<div class="flex flex-wrap gap-2 items-end mb-4" x-show="speakers().length">
+								<template x-for="speaker in speakers()" :key="speaker">
+									<div class="flex flex-col gap-1">
+										<label class="text-xs text-content-dimmed" :for="`speaker-${speaker}`" x-text="`{{ __('Speaker :name')|e('js') }}`.replace(':name', speaker)"></label>
+										<input type="text" class="input input-sm w-40" maxlength="60" :id="`speaker-${speaker}`"
+											:value="preview.meta?.speakers?.[speaker] || ''" placeholder="{{ __('Name')|e('html_attr') }}"
+											@change="renameSpeaker(speaker, $event.target.value)">
+									</div>
+								</template>
+							</div>
 							<template x-for="segment in preview.content.segments">
 								<div class="flex gap-4 items-start group" :selected="previewTime >= segment.start && previewTime <= segment.end">
 									<button type="button" class="w-10 mt-1 text-xs text-end text-content-dimmed hover:text-content group-[[selected]]:text-content" @click="$refs.previewWave.seekTo(segment.start)" x-text="getReadableDuration(segment.start)">
@@ -411,6 +248,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 									</button>
 
 									<div class="grow">
+										<div class="text-xs font-semibold text-content-dimmed" x-show="segment.speaker" x-text="speakerLabel(segment.speaker)"></div>
 										<x-copy :data-copy="segment.text" class="cursor-pointer hover:text-content-dimmed active:text-content-super-dimmed">
 											<mark class="group-[[selected]]:bg-content group-[[selected]]:text-main bg-transparent text-content p-1" x-text="segment.text"></mark>
 										</x-copy>
@@ -421,11 +259,11 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 					</template>
 
 					<template x-if="!viewSegments">
-						<div class="flex flex-col gap-4 mt-4 box" data-density="comfortable">
+						<div class="flex flex-col gap-4 box" data-density="comfortable">
 							<div class="editor" x-text="preview.content.text"></div>
 
 							<div class="flex">
-								<x-copy :data-copy="preview.content.text" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content">
+								<x-copy :data-copy="preview.content.text" class="flex gap-1 items-center text-sm transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] text-content-dimmed hover:text-content">
 									<i class="text-xl ti ti-copy"></i>
 
 									<span class="hidden md:inline">{{ p__('button', 'Copy') }}</span>
@@ -433,66 +271,47 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 							</div>
 						</div>
 					</template>
+
+					<div>
+						<label class="flex gap-1 items-center text-content-dimmed">
+							<input type="checkbox" class="hidden peer" x-model="viewSegments">
+
+							<i class="text-xl ti ti-square-rounded peer-checked:hidden"></i>
+							<i class="hidden text-xl ti ti-square-rounded-check-filled peer-checked:block"></i>
+
+							<span class="font-normal select-none">{{ p__('button', 'View segments') }}</span>
+						</label>
+					</div>
 				</div>
 			</template>
 		</div>
 	</div>
 
-	<modal-element name="delete-modal">
-		<template x-if="preview">
-			<form class="flex flex-col gap-6 items-center modal" @submit.prevent="remove(preview);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
+	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
 
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Voulez-vous vraiment supprimer cette transcription ?') }}
-					</div>
-
-					<p class="text-sm text-content-dimmed">
-						{{ __('Tous les contenus et fichiers associés seront supprimés définitivement. Cette action est irréversible une fois confirmée.') }}
-					</p>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'Non, annuler') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isDeleting">
-						{% include "/snippets/spinner.twig" %}
-
-						{{ p__('button', 'Oui, supprimer') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete transcription'),
+		resource: 'preview',
+		action: 'remove(preview)',
+		message: __('Do you really want to delete the transcription?'),
+		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	} %}
 
 	<modal-element name="link-work-folder-modal">
 		<template x-if="preview">
 			<x-form>
 				<form class="flex flex-col gap-6 modal" @submit.prevent="linkWorkFolder(preview)">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__("heading", "Lier à un dossier") }}</h2>
+						<h2 class="text-xl">{{ p__("heading", "Link to a folder") }}</h2>
 
-						<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-							<i class="text-xl ti ti-x"></i>
-						</button>
+						{% include "snippets/modal-close.twig" %}
 					</div>
 
 					<div class="grid gap-4">
 						<div>
-							<label for="transcript-work-folder-link-folder">{{ p__('label', 'Dossier') }}</label>
+							<label for="transcript-work-folder-link-folder">{{ p__('label', 'Folder') }}</label>
 							<select id="transcript-work-folder-link-folder" class="mt-2 input" required x-model="workFolderLink.folder_id" :disabled="isLoadingWorkFolders || workFolders.length === 0">
-								<option value="">{{ p__('input-value', 'Choisir un dossier') }}</option>
+								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
 									<option :value="folder.id" x-text="folder.parent ? `${folder.parent.name} / ${folder.name}` : folder.name"></option>
@@ -501,25 +320,25 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 						</div>
 
 						<div>
-							<label for="transcript-work-folder-link-title">{{ p__('label', 'Titre') }}</label>
-							<input id="transcript-work-folder-link-title" type="text" class="mt-2 input" required x-model="workFolderLink.title" placeholder="{{ __('ex. Entretien client du 14 juin') }}">
+							<label for="transcript-work-folder-link-title">{{ p__('label', 'Title') }}</label>
+							<input id="transcript-work-folder-link-title" type="text" class="mt-2 input" required x-model="workFolderLink.title" placeholder="{{ __('e.g. Client interview, June 14') }}">
 						</div>
 
 						<template x-if="!isLoadingWorkFolders && workFolders.length === 0">
 							<div class="text-sm text-content-dimmed">
-								{{ __("Crée un dossier avant de lier cette transcription.") }}
+								{{ __("Create a folder before linking this transcription.") }}
 							</div>
 						</template>
 					</div>
 
 					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
 						<a href="/app/work-folders" class="justify-center w-full button button-outline sm:w-auto">
-							{{ p__('button', 'Dossiers') }}
+							{{ p__('button', 'Folders') }}
 						</a>
 
 						<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderLink.folder_id || !workFolderLink.title">
 							{% include "/snippets/spinner.twig" %}
-							<span>{{ p__('button', 'Lier') }}</span>
+							<span>{{ p__('button', 'Link') }}</span>
 						</button>
 					</div>
 				</form>
@@ -532,22 +351,20 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 			<x-form>
 				<form class="flex flex-col gap-6 modal" @submit.prevent="saveWorkFolderMemory(preview)">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__("heading", "Résumer dans la mémoire") }}</h2>
+						<h2 class="text-xl">{{ p__("heading", "Summarize to memory") }}</h2>
 
-						<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-							<i class="text-xl ti ti-x"></i>
-						</button>
+						{% include "snippets/modal-close.twig" %}
 					</div>
 
 					<p class="text-sm text-content-dimmed">
-						{{ __("Avatawork va transformer la transcription brute en synthèse claire avant ajout dans la mémoire du dossier.") }}
+						{{ __("Avatawork will turn the raw transcript into a clear summary before adding it to the folder’s memory.") }}
 					</p>
 
 					<div class="grid gap-4">
 						<div>
-							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Dossier') }}</label>
+							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Folder') }}</label>
 							<select id="transcript-work-folder-memory-folder" class="mt-2 input" required x-model="workFolderMemory.folder_id" :disabled="isLoadingWorkFolders || workFolders.length === 0">
-								<option value="">{{ p__('input-value', 'Choisir un dossier') }}</option>
+								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
 									<option :value="folder.id" x-text="folder.parent ? `${folder.parent.name} / ${folder.name}` : folder.name"></option>
@@ -556,25 +373,25 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 						</div>
 
 						<div>
-							<label for="transcript-work-folder-memory-title">{{ p__('label', 'Titre') }}</label>
-							<input id="transcript-work-folder-memory-title" type="text" class="mt-2 input" required x-model="workFolderMemory.title" placeholder="{{ __('ex. Synthèse de réunion client') }}">
+							<label for="transcript-work-folder-memory-title">{{ p__('label', 'Title') }}</label>
+							<input id="transcript-work-folder-memory-title" type="text" class="mt-2 input" required x-model="workFolderMemory.title" placeholder="{{ __('e.g. Client meeting summary') }}">
 						</div>
 
 						<template x-if="!isLoadingWorkFolders && workFolders.length === 0">
 							<div class="text-sm text-content-dimmed">
-								{{ __("Crée un dossier avant enregistrement de cette synthèse.") }}
+								{{ __("Create a folder before saving this summary.") }}
 							</div>
 						</template>
 					</div>
 
 					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
 						<a href="/app/work-folders" class="justify-center w-full button button-outline sm:w-auto">
-							{{ p__('button', 'Dossiers') }}
+							{{ p__('button', 'Folders') }}
 						</a>
 
 						<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isSavingWorkFolderMemory" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderMemory.folder_id || !workFolderMemory.title">
 							{% include "/snippets/spinner.twig" %}
-							<span>{{ p__("button", "Résumer et enregistrer") }}</span>
+							<span>{{ p__("button", "Summarize and save") }}</span>
 						</button>
 					</div>
 				</form>
@@ -588,157 +405,13 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }})
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="bg-main">
-			<x-form>
-				<form @submit.prevent="{{ workspace.subscription.plan.config.transcriber.is_enabled is defined and workspace.subscription.plan.config.transcriber.is_enabled ? 'submit($el)' : '' }}">
-					<div class="relative p-0.5 rounded-3xl bg-line-dimmed focus-within:bg-linear-to-br focus-within:from-gradient-from focus-within:to-gradient-to">
-						<div class="flex flex-col gap-2 p-2 rounded-[1.375rem] bg-main">
-								<div class="flex gap-1 self-start p-1 rounded-xl border border-line" x-show="!file && !isRecording">
-									<button type="button" @click="setCaptureMode('upload')" class="flex gap-1.5 items-center px-2.5 py-1 text-sm rounded-lg transition-colors" :class="captureMode === 'upload' ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'">
-										<i class="text-base ti ti-upload"></i>
-										<span>{{ p__('button', 'Importer') }}</span>
-									</button>
-
-									<button type="button" @click="setCaptureMode('mic')" class="flex gap-1.5 items-center px-2.5 py-1 text-sm rounded-lg transition-colors" :class="captureMode === 'mic' ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'">
-										<i class="text-base ti ti-microphone"></i>
-										<span>{{ p__('button', 'Micro') }}</span>
-									</button>
-									<button type="button" @click="setCaptureMode('online')" class="flex gap-1.5 items-center px-2.5 py-1 text-sm rounded-lg transition-colors" :class="captureMode === 'online' ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'">
-										<i class="text-base ti ti-broadcast"></i>
-										<span>{{ p__('button', 'Réunion en ligne') }}</span>
-									</button>
-								</div>
-
-								<div class="flex gap-2 items-end">
-							<x-dropzone>
-								<input type="file" @change="selectFile($refs.file.files[0])" name="file" accept=".flac,.mp3,.mp4,.mpeg,.mpga,.m4a,.ogg,.wav,.webm" class="hidden" x-ref="file">
-
-								<div class="flex flex-col gap-6 items-center">
-									<i class="text-6xl ti ti-upload text-content-dimmed"></i>
-									<div class="flex flex-col gap-2 text-center">
-										<h2>{{ p__('heading', 'Déposez le fichier ici') }}</h2>
-										<p class="text-sm text-content-dimmed">
-											{{ __('flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm') }}
-										</p>
-									</div>
-								</div>
-							</x-dropzone>
-
-							<div class="grow">
-								<template x-if="!file && !isRecording && captureMode === 'upload'">
-									<button type="button" class="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden" @click="$refs.file.click()">
-										<i class="text-2xl -rotate-45 ti ti-paperclip"></i>
-
-										<div>
-											<div>{{ __('Glissez-déposez ou importez un fichier ici') }}</div>
-											<div class="text-xs text-content-dimmed">
-												{{ __('flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm') }}
-											</div>
-										</div>
-									</button>
-								</template>
-
-								<template x-if="!file && !isRecording && captureMode === 'mic'">
-										<button type="button" class="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden" @click="startRecording()">
-											<i class="text-2xl ti ti-microphone"></i>
-
-											<div>
-												<div>{{ __("Démarrer l'enregistrement") }}</div>
-												<div class="text-xs text-content-dimmed">
-													{{ __('Capturer une réunion en présentiel depuis votre micro') }}
-												</div>
-											</div>
-										</button>
-									</template>
-
-									<template x-if="!file && !isRecording && captureMode === 'online'">
-										<button type="button" class="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden" @click="startOnlineCapture()">
-											<i class="text-2xl ti ti-broadcast"></i>
-
-											<div>
-												<div>{{ __('Capturer une réunion en ligne') }}</div>
-												<div class="text-xs text-content-dimmed">
-													{{ __("Audio d'un onglet (Meet, Zoom, Teams) + votre micro") }}
-												</div>
-											</div>
-										</button>
-									</template>
-
-									<template x-if="isRecording">
-										<div class="flex gap-3 items-center w-full">
-											<span class="flex gap-2 items-center text-sm whitespace-nowrap">
-												<i class="ti ti-circle-filled text-failure animate-pulse"></i>
-												<span x-text="recordingTime" class="tabular-nums">00:00</span>
-											</span>
-
-											<div class="overflow-hidden grow h-1.5 rounded-full bg-line">
-												<div class="h-full transition-all duration-100 bg-content" :style="`width: ${Math.round(recordingLevel * 100)}%`"></div>
-											</div>
-
-											<button type="button" class="text-content-dimmed hover:text-content" @click="isPaused ? resumeRecording() : pauseRecording()" x-tooltip.raw="{{ __('Pause / reprise') }}">
-												<i class="text-2xl ti" :class="isPaused ? 'ti-player-play-filled' : 'ti-player-pause-filled'"></i>
-											</button>
-
-											<button type="button" class="p-0 w-10 h-10 rounded-[0.875rem] button button-accent" @click="stopRecording()" x-tooltip.raw="{{ __("Arrêter l'enregistrement") }}">
-												<i class="ti ti-player-stop-filled"></i>
-											</button>
-										</div>
-									</template>
-
-									<template x-if="file">
-									<div class="flex gap-2 items-center">
-										<button type="button" class="relative p-0 w-10 h-10 button button-dimmed group shrink-0 rounded-[0.875rem]" @click="discardRecordedFile()">
-											<i class="text-2xl ti ti-music"></i>
-
-											<div class="hidden absolute top-0 left-0 justify-center items-center w-full h-full rounded-[0.875rem] bg-content/50 text-main group-hover:flex">
-												<i class="text-base rounded-full ti ti-circle-x-filled bg-content"></i>
-											</div>
-										</button>
-
-										<div class="grow">
-											<x-wave :src="URL.createObjectURL(file)" class="flex gap-2 items-center group">
-												<button type="button" play-pause class="text-content-dimmed">
-													<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
-													<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
-
-													<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="20px" height="20px" viewbox="0 0 50 50" style="enable-background:new 0 0 50 50;" class="hidden group-[[state=loading]]:block group-[[state=loaded]]:block" xml:space="preserve">
-														<path fill="currentColor" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z">
-															<animateTransform attributetype="xml" attributename="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatcount="indefinite"></animateTransform>
-														</path>
-													</svg>
-												</button>
-
-												<div class="h-10 grow" wave></div>
-
-												<span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">
-													00:00
-												</span>
-											</x-wave>
-										</div>
-									</div>
-								</template>
-							</div>
-
-							<div class="ms-auto shrink-0" x-show="file">
-								{% if workspace.subscription.plan.config.transcriber.is_enabled is defined and workspace.subscription.plan.config.transcriber.is_enabled %}
-									<button type="submit" :processing="isProcessing" class="p-0 w-10 h-10 rounded-[0.875rem] button button-accent">
-
-										{% include "/snippets/spinner.twig" %}
-
-										<template x-if="!isProcessing">
-											<i class="ti ti-arrow-up"></i>
-										</template>
-									</button>
-								{% else %}
-									<a href="app/billing" class="p-0 w-10 h-10 rounded-[0.875rem] button button-dimmed" x-tooltip.raw="{{ __('Changer de forfait') }}">
-										<i class="ti ti-lock-up"></i>
-									</a>
-								{% endif %}
-							</div>
-							</div>
-						</div>
-					</div>
-				</form>
-			</x-form>
+			<div class="flex flex-wrap gap-3 items-center mb-4 box" x-show="recovered" x-cloak role="status">
+				<i class="ti ti-microphone text-content-dimmed"></i>
+				<span class="text-sm grow" x-text="`{{ __('An interrupted recording of :min min was found in this browser.')|e('js') }}`.replace(':min', Math.max(1, Math.round((recovered?.seconds || 0) / 60)))"></span>
+				<button type="button" class="button button-outline button-sm" @click="discardRecovered()">{{ __('Delete') }}</button>
+				<button type="button" class="button button-accent button-sm" @click="recover()">{{ __('Recover') }}</button>
+			</div>
+			{% include "/snippets/audio-capture.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

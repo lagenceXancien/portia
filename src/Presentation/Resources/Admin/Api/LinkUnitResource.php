@@ -23,6 +23,7 @@ class LinkUnitResource implements JsonSerializable
             'id' => $u->getId(),
             'title' => $u->getTitle(),
             'created_at' => new DateTimeResource($u->getCreatedAt()),
+            'indexed' => $u->isIndexed(),
             'updated_at' => new DateTimeResource($u->getUpdatedAt()),
             'url' => $u->getUrl()
         ];

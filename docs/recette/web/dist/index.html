@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Recette Portia</title>
+<script>window.CAHIER_API='api.php'</script></head><body>
+
+<style>
+/* Page d'accueil de la recette : un parcours de modules, l'avancement agrégé, les retours bloquants.
+   Page statique : les chiffres sont une photo des retours à la date indiquée, relue par Claude sur demande.
+   Même style que les cahiers : accroche, pastilles, l'essentiel visible, le reste replié. */
+:root{
+  --bg:#f6f6f7; --surface:#fff; --surface-2:#f0f0f2; --line:#e3e3e7; --line-2:#cfcfd6;
+  --fg:#17171a; --fg-2:#55555e; --fg-3:#80808a;
+  --accent:#d6173f; --accent-fg:#fff;
+  --ok:#14804a; --ok-bg:#e3f5ea; --warn:#9a6200; --warn-bg:#fdf1d8; --ko:#c0182e; --ko-bg:#fde6e9; --block:#4a4a55; --block-bg:#e8e8ec;
+  --font:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-d:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);padding-inline:16px;padding-block:0 64px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin-inline:auto;display:grid;gap:40px}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* en-tête : même grammaire que les cahiers */
+.top{padding-top:28px;display:grid;gap:14px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.1}
+.hook{max-width:60ch;margin:0;font-size:clamp(17px,2.2vw,20px);line-height:1.45}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--fg-2)}
+.how3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none;max-width:860px;counter-reset:h}
+.how3 li{padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2);counter-increment:h}
+.how3 li::before{content:counter(h);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fg);color:var(--bg);font:600 12px var(--mono);margin-right:8px}
+.how3 b{color:var(--fg);font-weight:600}
+.kit{max-width:72ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.kit b{color:var(--fg);font-weight:600}
+.gorow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none;font-size:15px}
+.cta:hover{opacity:.9}
+.stamp{font:500 12px var(--mono);color:var(--fg-3)}
+.role{max-width:72ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.role b{color:var(--fg);font-weight:600}
+.deep summary{cursor:pointer;font-size:13.5px;color:var(--fg-2);padding:6px 0;list-style:none;display:inline-flex;gap:6px;align-items:center}
+.deep summary::before{content:'+';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);font-size:12px;line-height:1}
+.deep[open] summary::before{content:'–'}
+.deep summary::-webkit-details-marker{display:none}
+
+h2{font-size:24px}
+.sec{display:grid;gap:14px}
+.sec>p{margin:0;color:var(--fg-2);max-width:68ch}
+
+/* parcours */
+.mods{display:grid;gap:12px}
+.mod{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px 16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.n{width:44px;height:44px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;font:600 16px var(--mono);color:var(--fg-2)}
+.mod h3{font-size:19px}
+.mod p{margin:2px 0 0;color:var(--fg-2);font-size:14px;max-width:64ch}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tags span{padding:2px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--fg-3)}
+.go{display:inline-flex;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);white-space:nowrap;font-size:14px}
+.go:hover{background:var(--surface-2)}
+.mod.first .go{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.meta{grid-column:2 / -1;display:grid;gap:8px}
+.bar{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.b-ok{background:var(--ok)}.b-warn{background:var(--warn)}.b-ko{background:var(--ko)}.b-block{background:var(--block)}
+.stats{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.stats b{color:var(--fg);font-weight:600}
+
+/* retours */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
+.p-ko{background:var(--ko-bg);color:var(--ko)}.p-block{background:var(--block-bg);color:var(--block)}
+.empty{padding:18px;color:var(--fg-3);text-align:center;font-size:14px}
+.rules{display:grid;gap:8px;margin:8px 0 0;padding-left:20px;max-width:70ch;font-size:14px}
+.rules li{color:var(--fg-2)}
+.rules b{color:var(--fg)}
+@media (max-width:720px){
+  .how3{grid-template-columns:minmax(0,1fr)}
+  .mod{grid-template-columns:44px minmax(0,1fr)}
+  .mod .go{grid-column:1 / -1;justify-content:center}
+  .meta{grid-column:1 / -1}
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">Cahiers de recette · recette.avatawork.com</div>
+    <h1>Recette Portia</h1>
+    <p class="hook">Avant que toute l'agence l'utilise, on a besoin de vos yeux : essayez chaque module comme au quotidien et dites-nous ce qui marche, ce qui accroche.</p>
+    <ul class="facts" id="facts"></ul>
+    <ol class="how3">
+      <li><b>Ouvrez un module</b>, en commençant par le Chat.</li>
+      <li><b>Suivez les gestes</b> de chaque étape, la capture montre ce que vous devez voir.</li>
+      <li><b>Cliquez OK, Remarque ou KO.</b> C'est enregistré tout seul.</li>
+    </ol>
+    <p class="kit"><b>À savoir :</b> les crédits de l'espace sont partagés par tous les testeurs. Prenez toujours le modèle le moins cher, et aucune vidéo sans l'accord de l'équipe de recette.</p>
+    <div class="gorow">
+      <a class="cta" id="cta" href="#" target="_blank" rel="noopener">Commencer par le Chat →</a>
+      <span class="stamp" id="stamp"></span>
+    </div>
+    <p class="role"><b>Vous êtes parmi les premiers à l'utiliser.</b> Chaque avis décide de ce qu'on corrige avant le lancement. Et vous saurez ensuite le montrer à vos collègues.</p>
+    <details class="deep">
+      <summary>Les règles de la recette</summary>
+      <ul class="rules">
+        <li><b>Les générations coûtent des crédits réels.</b> Choisissez toujours le modèle dont l'estimation affichée est la plus basse.</li>
+        <li><b>Pas de vidéo sans accord.</b> Une vidéo courte peut coûter plusieurs centaines de crédits.</li>
+        <li><b>Rien en lien public</b>, et pas de partage avec la communauté pendant la recette.</li>
+        <li><b>Un défaut ?</b> KO, la gravité, ce que vous attendiez, et une capture collée avec Ctrl + V.</li>
+        <li><b>Une étape inutile ou incompréhensible ?</b> Une Remarque : c'est un retour précieux, vous devrez l'expliquer à d'autres.</li>
+        <li><b>Documents fictifs uniquement</b> : jamais un document ou un visuel client.</li>
+      </ul>
+    </details>
+  </header>
+
+  <section class="sec">
+    <h2>Le parcours</h2>
+    <div class="mods" id="mods"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Retours à traiter</h2>
+    <p>Les étapes déclarées KO ou bloquées, les plus graves d'abord.</p>
+    <div class="tw" id="kos"></div>
+  </section>
+</div>
+
+<script type="application/json" id="data">{"at":"2026-10-14T12:19:10.806Z","modules":[{"id":"chat","title":"Chat","url":"chat.html","titles":{"0.1":"Reconnaître son espace de travail","0.2":"Voir ce que le forfait ouvre","1.1":"Ouvrir le Chat","1.2":"Envoyer un premier message","1.3":"Repartir d'une page blanche","1.4":"Choisir un modèle","1.5":"Réflexion approfondie","2.1":"Arrêter et régénérer","2.2":"Modifier un message envoyé","2.3":"Réutiliser une réponse","2.4":"Rebondir sur un passage","2.5":"Quand ça se passe mal","3.1":"Joindre une image","3.2":"Joindre un document ou un enregistrement","3.3":"Les limites et les refus","3.4":"Joindre depuis la Bibliothèque","4.1":"Travailler dans un dossier","4.2":"Utiliser un assistant","4.3":"Instruction pour le chat","4.4":"Souvenirs","5.1":"Créer une image avec le Mode Studio","5.2":"Le Canvas","5.3":"Savoir quand passer la main à un Agent","6.1":"Connecter un compte depuis l'accueil du Chat","6.2":"Décider ce que l'IA peut faire avec le compte","6.3":"Répondre à la demande d'accord","6.4":"Déconnecter un compte","7.1":"Renommer, épingler, marquer non lu","7.2":"Retrouver une conversation","7.3":"Supprimer une conversation","7.4":"Détails et coût d'une conversation","7.5":"Partager une conversation","7.6":"Le mode privé","8.1":"Choisir les outils de l'IA","8.2":"Crédits et coûts","8.3":"Changer de langue","8.4":"Sur téléphone","8.5":"Dicter un message"},"blurb":"Parler à l'IA, joindre des fichiers, confier un travail, régler son compte.","hook":"Le Chat, c'est l'assistant de tous les jours : un brief, un mail client, dix idées de posts en quelques secondes. Testez-le comme vous vous en serviriez demain.","cost":"Coût : très faible","mins":114,"phases":9,"steps":38,"hours":2.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"image","title":"Studio Image","url":"image.html","titles":{"1.1":"Ouvrir le Studio Image","1.2":"Générer une première image, à petit prix","1.3":"Quitter pendant l'attente","2.1":"Choisir un modèle","2.2":"Format, nombre d'images, qualité et variantes","2.3":"Appliquer un style","2.4":"Créer son propre style","2.5":"Les aides à l'écriture","3.1":"Ajouter une image de référence depuis l'ordinateur","3.2":"Joindre une image déjà créée","3.3":"Retoucher avec « Modifier »","3.4":"Le pinceau","3.5":"Partir d'un modèle prêt à l'emploi","3.6":"Les outils spécialisés","4.1":"Nouveau, Remixer, Modifier","4.2":"Télécharger, copier, agrandir, Détails","4.3":"Donner son avis sur un résultat","4.4":"Passer à la vidéo","4.5":"Depuis le Chat et vers le Chat","5.1":"L'onglet Créations","5.2":"Le mode atelier","5.3":"Renommer et supprimer","5.4":"Partager une image","6.1":"Créer une image en mode privé","6.2":"Enregistrer ou laisser expirer","7.1":"L'estimation avant l'envoi","7.2":"Le débit réel","7.3":"Quand l'envoi est impossible","7.4":"Quand une génération échoue ou que les crédits manquent","7.5":"Droits et forfaits","8.1":"Sur téléphone","8.2":"Changer de langue"},"blurb":"Créer, retoucher et retrouver des images.","hook":"Créer, retoucher et décliner un visuel sans quitter Portia. À vous de juger si un visuel client pourrait sortir d'ici.","cost":"Coût : ≈ 30 crédits","mins":96,"phases":8,"steps":32,"hours":2,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"video","title":"Studio Vidéo","url":"video.html","titles":{"1.1":"Ouvrir le Studio Vidéo","1.2":"Passer d'un studio à l'autre","1.3":"Un bouton d'envoi qui explique pourquoi il est grisé","1.4":"Le panneau Réglages et le mode atelier","2.1":"Choisir un outil puis un modèle","2.2":"Durée, format et résolution","2.3":"Options avancées et Réinitialiser","3.1":"Écrire l'invite et ses aides","3.2":"Les styles","3.3":"Le Cinéma","3.4":"Les modèles de départ","4.1":"Ajouter une image depuis l'ordinateur","4.2":"Ajouter une image depuis la Bibliothèque ou les Créations","4.3":"« Animer en vidéo » depuis le Studio Image","5.1":"Lire l'estimation avant d'envoyer","5.2":"Lancer une génération courte","5.3":"Quitter la page et revenir","5.4":"Le débit après coup","5.5":"Quand la génération échoue ou est refusée","5.6":"Crédits insuffisants","6.1":"Lire, télécharger, renommer","6.2":"Nouveau, Remixer et donner son avis","6.3":"Modifier et améliorer une vidéo","6.4":"Retrouver, rechercher, supprimer","7.1":"Ouvrir un montage avec « Monter en vidéo »","7.2":"Se repérer dans l'éditeur","7.3":"Assembler les plans : ordre, découpe, transitions, format","7.4":"Titres et sous-titres","7.5":"Le son : voix off, musique, niveau","7.6":"Le brouillon : enregistré tout seul, repris à la réouverture","7.7":"Rendre le film, le voir, le livrer","7.8":"Retrouver ou jeter un brouillon dans la Bibliothèque","8.1":"Le Mode Vidéo dans le Chat","8.2":"Forfait, droits et partage","8.3":"Sur téléphone","8.4":"Changer de langue"},"blurb":"Créer des vidéos, du texte ou d'une image, et les monter.","hook":"De l'idée au film monté : générer des plans, les assembler, rendre le film. Le montage est gratuit, profitez-en.","cost":"Coût : nul sans génération","mins":108,"phases":8,"steps":36,"hours":2.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"audio","title":"Musique et voix","url":"audio.html","titles":{"1.1":"Ouvrir le studio Musique","1.2":"Passer d'un studio à l'autre","2.1":"Choisir entre Musique et Effets sonores","2.2":"Choisir un modèle","2.3":"Régler la durée, les options et la graine","2.4":"Relever le solde, faute de prix affiché","3.1":"Écrire une bonne description sonore","3.2":"Lancer une première musique courte (payant, environ 5,5 crédits)","3.3":"Écouter le résultat et lire ce qu'il a coûté","3.4":"Varier avec Remixer ou repartir avec Nouveau (payant en option)","3.5":"Fabriquer un effet sonore court (payant, à relever)","4.1":"Renommer et télécharger","4.2":"Retrouver dans Créations et dans la Bibliothèque","4.3":"Partager avec un collègue","4.4":"Supprimer une musique de test","5.1":"Ouvrir l'isolateur et lire ce qu'il promet","5.2":"Déposer un fichier et l'écouter, sans envoyer","5.3":"La carte « Voix isolées » de la Bibliothèque","6.1":"Constater que Voix off est fermée partout","7.1":"Forfait et entrées grisées","7.2":"Échecs, refus et crédits épuisés","7.3":"Sur téléphone","7.4":"Changer la langue de l'interface","7.5":"Le mode privé et les écrans audio"},"blurb":"Composer de la musique, nettoyer une voix, gérer les voix off.","hook":"Une musique d'ambiance pour un film, une voix nettoyée pour un podcast : vérifiez que c'est simple et que ça sonne bien.","cost":"Coût : ≈ 10 crédits","mins":72,"phases":7,"steps":24,"hours":1.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"promptkit","title":"PromptKit","url":"promptkit.html","titles":{"1.1":"Ouvrir PromptKit et lire la page","1.2":"Chercher, filtrer et trier les modèles","1.3":"Qui voit quoi : modèles du système, les vôtres, ceux de l'équipe","2.1":"Créer un modèle simple avec des champs","2.2":"Laisser l'IA écrire la consigne","2.3":"Joindre un modèle de sortie (la mise en page de l'agence)","2.4":"Modifier, régler, désactiver et supprimer un modèle","3.1":"Répondre aux questions du modèle","3.2":"Vérifier ses réponses et lancer la génération","3.3":"Lire le résultat dans le Chat","3.4":"Copier, télécharger ou exporter le résultat","3.5":"Retoucher le texte dans le Canvas","4.1":"Les portes d'entrée de l'éditeur","4.2":"Démarrer un nouveau document sans page blanche","4.3":"Écrire et mettre en forme","4.4":"L'enregistrement automatique, annuler et rétablir","5.1":"Demander à l'IA sur un passage","5.2":"Relire, accepter ou refuser la proposition","5.3":"Converser avec l'IA du document","6.1":"Retrouver et restaurer une version","6.2":"Commenter un passage","6.3":"Partager le document et vérifier les droits","7.1":"Le menu « … » du document","7.2":"Retrouver, renommer et ranger un document","7.3":"Supprimer un document et la corbeille","7.4":"Deux onglets, conflit et coupure de réseau","7.5":"Sur téléphone, dans une autre langue et en mode privé","7.6":"Bilan des crédits consommés"},"blurb":"Rédiger avec des modèles, puis retoucher dans l'éditeur de documents.","hook":"Des modèles prêts à l'emploi pour écrire vite et bien, puis l'éditeur pour peaufiner à plusieurs. Le duo de la production de contenus.","cost":"Coût : 2 ou 3 générations","mins":84,"phases":7,"steps":28,"hours":2,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"bibliotheque","title":"Bibliothèque","url":"bibliotheque.html","titles":{"1.1":"Ouvrir la Bibliothèque","1.2":"Parcourir les Images","1.3":"Les listes de conversations, documents et musiques","1.4":"Quand il n'y a encore rien","2.1":"Rechercher","2.2":"Trier","2.3":"Beaucoup d'éléments","2.4":"Vidéos : Toutes, Montages et Brouillons","3.1":"Ouvrir un élément","3.2":"Le menu des trois points d'une image","3.3":"Télécharger et copier","3.4":"Renommer","3.5":"Supprimer une image","3.6":"Conversations et documents : épingler, ranger, supprimer","4.1":"Joindre depuis la Bibliothèque au Chat","4.2":"Animer une image, rouvrir dans un Studio","4.3":"Monter en vidéo avec une sélection","4.4":"Reprendre ou abandonner un montage inachevé","4.5":"Du Studio à la Bibliothèque et retour","5.1":"Partager avec l'espace de travail","5.2":"Ce que le collègue peut faire","5.3":"Reprendre le partage","6.1":"Quand ça se passe mal","6.2":"Le mode privé (si votre espace le propose)","6.3":"Sur téléphone","6.4":"Changer de langue"},"blurb":"Retrouver, partager et réutiliser tout ce que vous avez créé.","hook":"Tout ce que vous créez arrive ici. Retrouver un visuel en dix secondes, le partager, le remonter en vidéo : c'est ce qu'on vérifie.","cost":"Coût : gratuit","mins":78,"phases":6,"steps":26,"hours":1.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"sources-assistants","title":"Sources et Assistants","url":"sources-assistants.html","titles":{"1.1":"Repérer Sources, Assistants et Dossiers dans le menu","1.2":"Distinguer source, assistant, dossier, souvenir et instruction personnelle","2.1":"Lire la liste des sources","2.2":"Ajouter des fichiers","2.3":"Ajouter un lien","2.4":"Lire l'état d'une source, la télécharger, relancer l'indexation","2.5":"Renommer une source et choisir qui la voit","2.6":"Supprimer une source","3.1":"Lire la page Assistants","3.2":"Créer un assistant et soigner son identité","3.3":"Écrire une consigne efficace","3.4":"Choisir le modèle conseillé, la visibilité, puis créer","3.5":"Modifier un assistant et améliorer sa consigne","4.1":"Joindre des sources à l'assistant","4.2":"Vérifier que l'assistant s'appuie vraiment sur ses documents","4.3":"Quand l'information manque dans les documents","4.4":"Détacher, remplacer et protéger une source utilisée","5.1":"Lancer l'assistant depuis sa carte","5.2":"Choisir un assistant depuis le Chat et comprendre l'ordre des consignes","5.3":"Partager un assistant et voir ce que voit un collègue","5.4":"Publier un assistant : réservé aux administrateurs","5.5":"Supprimer un assistant","6.1":"Lire l'état des connaissances de l'espace","6.2":"Relier son compte Microsoft","6.3":"Ce que fait le propriétaire de l'espace","6.4":"Interroger les connaissances de l'agence dans le Chat","7.1":"Lier la charte et l'assistant au dossier du client","7.2":"Utiliser le dossier comme contexte dans le Chat","8.1":"Formats, tailles, fichiers vides et liens morts","8.2":"Plafond d'assistants et droits du forfait","8.3":"Raccourcis clavier","8.4":"Sur téléphone et en anglais"},"blurb":"Donner à l'IA vos documents de référence et créer des assistants préréglés.","hook":"Donnez à l'IA vos documents de référence et créez des assistants qui travaillent à votre façon. C'est ce qui rend les réponses vraiment utiles.","cost":"Coût : \u003c 1 crédit","mins":96,"phases":8,"steps":32,"hours":2,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"agents","title":"Agents","url":"agents.html","titles":{"1.1":"Repérer les Agents sur l'accueil","1.2":"Choisir un Agent avec le menu « + »","1.3":"Appeler un Agent avec « @ »","1.4":"Confier une première petite tâche","1.5":"Laisser le Chat décider (Automatique)","2.1":"Régler ce que l'Agent peut faire sans demander","2.2":"La carte « Lancer » et son budget maximum","2.3":"Autoriser une action","2.4":"Refuser, modifier, autoriser pour tout le travail","2.5":"Répondre aux questions de l'Agent","2.6":"Demander un plan d'abord, puis approuver ou refuser","3.1":"Suivre le coût d'un travail","3.2":"Atteindre le budget maximum","3.3":"Quand les crédits de l'espace sont épuisés","4.1":"Arrêter un travail","4.2":"Reprendre un travail arrêté","4.3":"Écrire pendant que l'Agent travaille","4.4":"Fermer l'onglet et lancer plusieurs travaux","5.1":"Ouvrir le panneau Travail","5.2":"Retrouver et ouvrir un livrable","5.3":"Demander une nouvelle version","5.4":"Partager un livrable avec l'espace","5.5":"Joindre une vidéo ou un son de la Bibliothèque à l'Agent","5.6":"Donner un dossier de travail à l'Agent","6.1":"Demander une répétition depuis le Chat","6.2":"Activer, retrouver et mettre en pause","7.1":"Savoir quels connecteurs un Agent utilisera","7.2":"Régler ce qu'un connecteur peut faire","7.3":"Un Agent qui veut utiliser un connecteur","7.4":"La carte d'un connecteur dans le Chat, et « Toujours autoriser »","7.5":"Le web des Agents","8.1":"Quand les Agents sont absents","8.2":"Ce qui dépend de l'administration","8.3":"Quand un Agent n'est plus disponible","8.4":"Langue, vocabulaire et téléphone"},"blurb":"Confier un vrai travail à un Agent, avec un budget et des accords.","hook":"Confiez un vrai travail à un Agent : il planifie, vous demande votre accord, livre. Votre rôle : vérifier qu'on peut lui faire confiance.","cost":"Coût : 40 à 100 crédits par travail","mins":105,"phases":8,"steps":35,"hours":2.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"routines","title":"Routines","url":"routines.html","titles":{"1.1":"Trouver la page Routines et lire ses repères","1.2":"Distinguer les deux sortes de routines et parcourir les modèles","1.3":"Poser ses garde-fous avant d'essayer","2.1":"Reconnaître la carte « À activer »","2.2":"Personnaliser la proposition dans Routines","2.3":"Activer une proposition et la retrouver dans Routines","3.1":"Ouvrir le formulaire et décrire le travail","3.2":"Choisir le rythme","3.3":"Fixer le budget maximum par exécution","3.4":"Choisir les connecteurs","3.5":"Régler les notifications","3.6":"Créer la routine et la retrouver dans la liste","3.7":"Reconnaître les autres déclencheurs (usage avancé)","4.1":"Lancer une fois maintenant","4.2":"Lire l'historique des exécutions","4.3":"Ouvrir la conversation d'une exécution et lire son livrable","4.4":"Recevoir la notification (cloche et e-mail)","5.1":"Retrouver une routine par recherche, filtre et tri","5.2":"Mettre en pause et réactiver","5.3":"Modifier une routine","5.4":"Supprimer la routine d'essai","6.1":"Quand le budget est atteint, l'exécution s'arrête au plafond","6.2":"Limites du forfait et messages de refus","6.3":"Reconnaître une routine arrêtée","6.4":"Ce que voit un collègue","7.1":"Vérifier la langue et le vocabulaire","7.2":"Utiliser les Routines sur téléphone"},"blurb":"Faire refaire un travail à un Agent à intervalles réguliers.","hook":"Faites refaire un travail chaque lundi sans y penser. Vérifiez que c'est clair à programmer, et facile à arrêter.","cost":"Coût : ≈ 20 crédits","mins":81,"phases":7,"steps":27,"hours":2,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}},{"id":"reglages","title":"Réglages et administration","url":"reglages.html","titles":{"1.1":"Ouvrir le menu du compte et lire chaque entrée","1.2":"Parcourir la carte des Paramètres et son menu latéral","2.1":"Parcourir la page Général, changer l'apparence et la langue","2.2":"Écrire son instruction pour le chat et son nom d'appel","2.3":"Régler la mémoire et gérer la page Souvenirs","2.4":"Choisir les outils de l'IA dans Fonctionnalités","2.5":"Régler ses raccourcis clavier","3.1":"Lire la page Compte (profil, e-mail, identifiant)","3.2":"Lire la page Sécurité sans rien modifier","3.3":"Lire la page Connexion et partage","3.4":"Repérer la page Clés API sans rien créer","4.1":"Lire l'Aperçu de l'espace de travail comme un membre","4.2":"Changer d'espace de travail","4.3":"Comparer la vue d'un membre et celle du propriétaire","4.4":"Lire la consommation par membre et par type (propriétaire)","4.5":"Parcourir les autres cartes de l'Aperçu (propriétaire)","5.1":"Inviter un membre de test (propriétaire)","5.2":"Comprendre un refus (autre compte ou adresse non vérifiée)","5.3":"Accepter une invitation (la personne invitée)","5.4":"Renvoyer, copier ou supprimer une invitation (propriétaire)","5.5":"Retirer un membre ou quitter l'espace (lire sans confirmer)","6.1":"Lire la page Facturation (forfait, crédits par mois, utilisation)","6.2":"Comprendre les crédits d'utilisation et le manque de crédits","6.3":"Lire les journaux d'utilisation","7.1":"Ouvrir la page Connecteurs et distinguer ses deux moitiés","7.2":"Lire « Les vôtres » et la fiche du connecteur de l'espace","7.3":"Parcourir les applications et en connecter une de test","7.4":"Choisir action par action ce que l'IA peut faire","7.5":"Se connecter au serveur de l'espace et régler ses outils","7.6":"Déconnecter, et savoir ce que gère le propriétaire","8.1":"Lire la cloche des notifications","8.2":"Lire l'Aperçu de l'affiliation","8.3":"Lire les Versements de l'affiliation","8.4":"Ce que vous ne voyez pas (la zone d'administration)"},"blurb":"Régler son compte, gérer l'espace de travail, l'équipe et les crédits.","hook":"Votre compte, votre équipe, vos crédits, vos connecteurs : les réglages dont dépend tout le reste. Testez-les avant d'en avoir besoin.","cost":"Coût : gratuit","mins":102,"phases":8,"steps":34,"hours":2.5,"stats":{"testers":0,"ok":0,"remark":0,"ko":0,"block":0}}],"kos":[]}</script>
+<script>
+(function(){
+  var D = JSON.parse(document.getElementById('data').textContent);
+  function el(t,a,k){var e=document.createElement(t);if(a)for(var x in a){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else e.setAttribute(x,a[x])}(k||[]).forEach(function(c){if(c)e.appendChild(c)});return e}
+  function dur(m){return m>=60?'≈ '+(Math.round(m/30)/2).toString().replace('.',',')+' h':'≈ '+m+' min'}
+  var d = new Date(D.at);
+  document.getElementById('stamp').textContent = 'Retours au ' + d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'}) + ', ' + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+
+  var totalMin = D.modules.reduce(function(a,m){return a+m.mins},0);
+  var testers = D.modules.reduce(function(a,m){return Math.max(a,m.stats.testers)},0);
+  ['10 modules', dur(totalMin)+' au total, à se partager', 'Rubriques de ≈ 15 min', testers ? testers+' testeur'+(testers>1?'s':'')+' en route' : 'Aucun testeur encore : soyez le premier']
+    .forEach(function(t){document.getElementById('facts').appendChild(el('li',{text:t}))});
+  if (D.modules[0]) document.getElementById('cta').setAttribute('href', D.modules[0].url);
+
+  var mods = document.getElementById('mods');
+  function renderMods(){ mods.innerHTML='';
+  D.modules.forEach(function(m,i){
+    var s = m.stats, answered = s.ok+s.remark+s.ko+s.block;
+    var row = el('div',{class:'mod'+(i===0?' first':'')});
+    row.appendChild(el('div',{class:'n',text:String(i+1)}));
+    var tags = el('div',{class:'tags'},[el('span',{text:dur(m.mins)}),el('span',{text:m.steps+' étapes'})].concat(m.cost?[el('span',{text:m.cost})]:[]));
+    row.appendChild(el('div',null,[el('h3',{text:m.title}),el('p',{text:m.hook}),tags]));
+    row.appendChild(el('a',{class:'go',href:m.url,target:'_blank',rel:'noopener',text:answered?'Continuer →':'Commencer →'}));
+    if (answered) {
+      var base = m.steps*Math.max(1,s.testers);
+      var bar = el('div',{class:'bar',role:'img','aria-label':answered+' étapes traitées sur '+base});
+      [['ok','ok'],['warn','remark'],['ko','ko'],['block','block']].forEach(function(p){bar.appendChild(el('i',{class:'b-'+p[0],style:'width:'+(100*s[p[1]]/base)+'%'}))});
+      var st = el('div',{class:'stats'},[
+        el('span',null,[el('b',{text:String(s.testers)}),document.createTextNode(s.testers>1?' testeurs':' testeur')]),
+        el('span',null,[el('b',{text:String(s.ok)}),document.createTextNode(' OK')]),
+        el('span',null,[el('b',{text:String(s.remark)}),document.createTextNode(' remarques')]),
+        el('span',null,[el('b',{text:String(s.ko)}),document.createTextNode(' KO')]),
+        el('span',null,[el('b',{text:String(s.block)}),document.createTextNode(' bloquées')])
+      ]);
+      row.appendChild(el('div',{class:'meta'},[bar,st]));
+    }
+    mods.appendChild(row);
+  });
+  if (window.CAHIER_API) [].forEach.call(document.querySelectorAll('a[target]'),function(a){a.removeAttribute('target')});
+  }
+  renderMods();
+
+  var kos = document.getElementById('kos');
+  function renderKos(){ kos.innerHTML='';
+  if(!D.kos.length){ kos.appendChild(el('div',{class:'empty',text:'Aucun retour KO ou bloquant pour l\'instant.'})); }
+  else{
+    var t = el('table'), h = el('tr');
+    ['Gravité','Module','Étape','Retour','Testeur'].forEach(function(x){h.appendChild(el('th',{text:x}))});
+    t.appendChild(el('thead',null,[h]));
+    var tb = el('tbody');
+    D.kos.forEach(function(k){
+      var cls = k.status==='block'?'p-block':'p-ko', lab = k.status==='block'?'Bloqué':'KO';
+      var r = el('tr');
+      r.appendChild(el('td',null,[el('span',{class:'pill '+cls,text:lab+(k.severity?' · '+k.severity:'')})]));
+      r.appendChild(el('td',{text:k.module}));
+      r.appendChild(el('td',{text:k.step+' '+k.title}));
+      r.appendChild(el('td',{text:k.comment||'(sans commentaire)'}));
+      r.appendChild(el('td',{text:k.who}));
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); kos.appendChild(t);
+  }
+  }
+  renderKos();
+
+  /* version web : retours lus en direct sur le serveur de recette */
+  if (window.CAHIER_API) {
+    var stamp=document.getElementById('stamp');
+    var rank={block:0,ko:1}, sev={bloquant:0,'gênant':1,mineur:2};
+    var refresh=function(){
+      fetch(window.CAHIER_API+'?all=1').then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){
+        var rows=j.rows||[], kosL=[], all=new Set();
+        D.modules.forEach(function(m){
+          var s={testers:0,ok:0,remark:0,ko:0,block:0}, seen=new Set();
+          rows.forEach(function(x){
+            if(x.mod!==m.id||!m.titles[x.step]) return;
+            seen.add(x.uid); all.add(x.uid);
+            if(s[x.status]!==undefined&&x.status!=='testers') s[x.status]++;
+            if(x.status==='ko'||x.status==='block') kosL.push({module:m.title,step:x.step,title:m.titles[x.step],status:x.status,severity:x.severity||'',comment:x.comment||'',who:x.name||'Testeur'});
+          });
+          s.testers=seen.size; m.stats=s;
+        });
+        kosL.sort(function(a,b){return rank[a.status]-rank[b.status]||(sev[a.severity]??3)-(sev[b.severity]??3)});
+        D.kos=kosL; renderMods(); renderKos();
+        var f=document.getElementById('facts').lastChild; if(f) f.textContent = all.size ? all.size+' testeur'+(all.size>1?'s':'')+' en route' : 'Aucun testeur encore : soyez le premier';
+        stamp.textContent='Avancement en direct · mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+      }).catch(function(){stamp.textContent='Avancement indisponible pour le moment.'});
+    };
+    refresh(); setInterval(refresh,30000);
+  }
+})();
+</script>
+
+</body></html>

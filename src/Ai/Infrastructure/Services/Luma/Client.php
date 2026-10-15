@@ -100,14 +100,8 @@ class Client
             );
             $body = json_decode($contents);
 
-            // "detail" is a string or an object with a message (C2-23): a
-            // quota answer used to crash the exception itself.
-            $detail = $body->detail ?? null;
-            $detail = is_object($detail) ? ($detail->message ?? null) : $detail;
-            $msg = is_string($detail) && $detail !== ''
-                ? $detail
-                : ($body ? 'Unexpected error occurred while communicating with Luma API' : $contents);
-            throw new ApiException((string) $msg . ' // ' . $code);
+            $msg = $body ? ($body->detail ?? 'Unexpected error occurred while communicating with Luma API') : $contents;
+            throw new ApiException($msg);
         }
 
         return $resp;

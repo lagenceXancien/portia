@@ -116,7 +116,6 @@ final class PayPalWebhookRequestValidator
 
         if (
             !is_object($event)
-            || !$this->hasEventId($event)
             || !is_string($event->event_type ?? null)
             || strlen($event->event_type) > 150
             || !is_object($event->resource ?? null)
@@ -130,14 +129,6 @@ final class PayPalWebhookRequestValidator
 
         /** @var array<string,mixed> $webhookEvent */
         return [$event, $webhookEvent];
-    }
-
-    /** The event id is what the replay protection remembers (C2-34): it is required. */
-    private function hasEventId(object $event): bool
-    {
-        $eventId = $event->id ?? null;
-
-        return is_string($eventId) && $eventId !== '' && strlen($eventId) <= 255;
     }
 
     /** @param array<string,mixed> $webhookEvent */

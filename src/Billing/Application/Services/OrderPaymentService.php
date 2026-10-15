@@ -8,7 +8,6 @@ use Billing\Application\Commands\CancelSubscriptionCommand;
 use Billing\Application\Commands\FulfillOrderCommand;
 use Billing\Application\Commands\PayOrderCommand;
 use Billing\Domain\Entities\OrderEntity;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 use Billing\Domain\ValueObjects\OrderStatus;
 use Billing\Domain\ValueObjects\PaymentGateway;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
@@ -29,8 +28,6 @@ use Shared\Infrastructure\Audit\SecurityAuditTrail;
  */
 final class OrderPaymentService
 {
-    private WorkspaceCreditLedger $ledger;
-
     private OrderPaymentTransaction $transaction;
 
     public function __construct(
@@ -41,9 +38,6 @@ final class OrderPaymentService
         private bool $offlinePaymentsEnabled = false,
         ?SecurityAuditTrail $audit = null,
     ) {
-        // Credits granted by the fulfilment change the workspace balance:
-        // they go through the credit ledger, under the row lock (C2-31).
-        $this->ledger = new WorkspaceCreditLedger($em);
         $this->transaction = new OrderPaymentTransaction(
             $dispatcher,
             $em,
@@ -383,8 +377,6 @@ final class OrderPaymentService
             );
         }
 
-        $this->ledger->apply($workspace, function () use ($order): void {
-            $this->dispatcher->dispatch(new FulfillOrderCommand($order));
-        });
+        $this->dispatcher->dispatch(new FulfillOrderCommand($order));
     }
 }

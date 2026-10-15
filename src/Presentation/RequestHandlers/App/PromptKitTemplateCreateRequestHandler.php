@@ -9,6 +9,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
+use Preset\Application\Services\OutputTemplateDataBuilder;
 use Preset\Application\Services\PromptKitPlanService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -50,6 +51,7 @@ class PromptKitTemplateCreateRequestHandler extends AppView implements RequestHa
                 'llm'
             ),
             'workspace_templates_enabled' => $this->plans->allowsWorkspaceTemplates($workspace),
+            'output_template_system_fields' => OutputTemplateDataBuilder::SYSTEM_FIELDS,
             'custom_templates_limit' => $this->plans->getCustomTemplatesLimit($workspace),
             'custom_templates_count' => $this->plans->countOwnedTemplates($workspace, $user),
         ]);

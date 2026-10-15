@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\WorkFolders\WebMonitors;
 
 use Ai\Application\Services\WebIngestionService;
-use Ai\Domain\Entities\WebMonitorEntity;
-use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
-use Ai\Infrastructure\Services\WebResearch\WebResearchRequestException;
-use Ai\Infrastructure\Services\WebResearch\WebResearchUrlGuard;
+use DomainException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use InvalidArgumentException;
 use Override;
 use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\HttpException;
@@ -21,6 +19,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use Watch\Application\Migration\LegacyWebMonitorFacade;
+use Watch\Application\Services\WatchQuotaExceededException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 
 #[Route(path: '/', method: RequestMethod::POST)]
@@ -29,10 +29,10 @@ final class CreateWorkFolderWebMonitorRequestHandler extends WorkFolderWebMonito
     public function __construct(
         private Validator $validator,
         private WorkFolderRepositoryInterface $folders,
-        private WebMonitorRepositoryInterface $monitors,
-        private WebResearchUrlGuard $urlGuard,
+        private LegacyWebMonitorFacade $facade,
         private WebIngestionService $ingestion,
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -49,52 +49,41 @@ final class CreateWorkFolderWebMonitorRequestHandler extends WorkFolderWebMonito
         $payload = (array) $request->getParsedBody();
 
         try {
-            $url = $this->urlGuard->assertPublicHttpUrl((string) $payload['url']);
-        } catch (WebResearchRequestException $exception) {
-            throw new HttpException($exception->getMessage(), StatusCode::UNPROCESSABLE_ENTITY, previous: $exception);
+            $watch = $this->facade->create(
+                $folder,
+                $user,
+                (string) $payload['url'],
+                trim((string) ($payload['title'] ?? '')) ?: null,
+                max(15, min((int) ($payload['frequency_minutes'] ?? 1440), 43200)),
+            );
+        } catch (WatchQuotaExceededException $exception) {
+            throw new HttpException(
+                'The watch limit for this plan has been reached.',
+                StatusCode::TOO_MANY_REQUESTS,
+                previous: $exception,
+                errorCode: $exception->quotaCode,
+                details: $exception->details(),
+            );
+        } catch (InvalidArgumentException | DomainException $exception) {
+            throw new HttpException(
+                'The Watch configuration is invalid.',
+                StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $exception,
+                errorCode: 'watch_invalid_configuration',
+            );
         }
-
-        $monitor = new WebMonitorEntity(
-            $folder->getWorkspace(),
-            $user,
-            $url,
-            trim((string) ($payload['title'] ?? '')) ?: null,
-            max(15, min((int) ($payload['frequency_minutes'] ?? 1440), 43200)),
-            ['source' => 'work_folder_web_monitor'],
-            $folder
-        );
-
-        $this->monitors->add($monitor);
 
         $initialResults = [];
         if (($payload['save_initial_source'] ?? true) !== false) {
-            $initialResults = $this->ingestion->importUrls($folder, $user, [$url], [
-                'origin' => 'web_monitor',
-                'monitor_id' => (string) $monitor->getId(),
+            $initialResults = $this->ingestion->importUrls($folder, $user, [(string) $payload['url']], [
+                'origin' => 'watch',
+                'watch_id' => (string) $watch->getId(),
             ]);
         }
 
-        $this->monitors->flush();
-
         return new JsonResponse([
-            'monitor' => $this->monitorPayload($monitor),
+            'monitor' => $this->facade->payload($watch),
             'initial_sources' => $initialResults,
         ], StatusCode::CREATED);
-    }
-
-    /**
-     * @return array<string,mixed>
-     */
-    private function monitorPayload(WebMonitorEntity $monitor): array
-    {
-        return [
-            'id' => (string) $monitor->getId(),
-            'url' => $monitor->getUrl(),
-            'title' => $monitor->getTitle(),
-            'frequency_minutes' => $monitor->getFrequencyMinutes(),
-            'status' => $monitor->getStatus(),
-            'next_check_at' => $monitor->getNextCheckAt()->getTimestamp(),
-            'metadata' => $monitor->getMetadata() ?? [],
-        ];
     }
 }

@@ -7,11 +7,13 @@ namespace Shared\Infrastructure\Providers;
 use Application;
 use Easy\Container\Attributes\Inject;
 use Monolog\Handler\RotatingFileHandler;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\Processor\PsrLogMessageProcessor;
 use Psr\Log\LoggerInterface;
 use Shared\Infrastructure\ServiceProviderInterface;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
 
 class LoggerServiceProvider implements ServiceProviderInterface
 {
@@ -22,6 +24,7 @@ class LoggerServiceProvider implements ServiceProviderInterface
     public function __construct(
         #[Inject('config.dirs.log')]
         private string $logDir,
+        private PerformanceRecorder $performance,
     ) {
     }
 
@@ -47,6 +50,19 @@ class LoggerServiceProvider implements ServiceProviderInterface
         ));
 
         $logger->pushProcessor(new PsrLogMessageProcessor());
+
+        $performanceHandler = new RotatingFileHandler(
+            $this->logDir . '/performance.log',
+            $maxFiles,
+            Level::Info,
+        );
+        $performanceHandler->setFormatter(new JsonFormatter(
+            JsonFormatter::BATCH_MODE_JSON,
+            true,
+        ));
+        $performanceLogger = new Logger('performance');
+        $performanceLogger->pushHandler($performanceHandler);
+        $this->performance->attachLogger($performanceLogger);
 
         $app->set(LoggerInterface::class, $logger);
     }

@@ -4,9 +4,7 @@
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add files') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button" :disabled="isProcessing">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
 			</div>
 
 			<div class="flex flex-col gap-4">
@@ -25,13 +23,13 @@
 					</div>
 
 					<p class="text-xs text-content-dimmed">
-						{{ p__('info', 'Supported file types: pdf, csv, json, txt, xml, doc, docx, odt') }}
+						{{ p__('info', 'Supported file types: pdf, doc, docx, odt, txt, md, csv, json, xml, yaml') }}
 					</p>
 
 					<button type="button" class="absolute inset-0 z-10" @click="$refs.file.click()"></button>
 
 					<x-dropzone>
-						<input type="file" @change="pushFiles($refs.file.files)" name="file" multiple class="hidden" x-ref="file" accept=".pdf,.json,.csv,text/*,.doc,.docx,.odt,.xml,.yml,.yaml">
+						<input type="file" @change="pushFiles($refs.file.files)" name="file" multiple class="hidden" x-ref="file" accept=".pdf,.doc,.docx,.odt,.txt,.md,.csv,.json,.xml,.yml,.yaml,text/*">
 
 						<div class="flex flex-col gap-6 items-center">
 							<i class="text-6xl ti ti-upload text-content-dimmed"></i>
@@ -39,7 +37,7 @@
 								<h2>{{ p__('heading', 'Drop files here') }}</h2>
 
 								<div class="text-sm text-content-dimmed">
-									{{ p__('info', 'Supported file types: pdf, csv, json, txt, doc, docx, odt') }}
+									{{ p__('info', 'Supported file types: pdf, doc, docx, odt, txt, md, csv, json, xml, yaml') }}
 								</div>
 							</div>
 						</div>
@@ -51,7 +49,7 @@
 						<template x-for="file in resources.filter(r => r.type === 'file')">
 							<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'error'].includes(file.status) ? 'opacity-50 hover:opacity-100' : null" :key="file.id">
 								<div class="flex justify-center items-center w-10 h-10 shrink-0">
-									<i class="text-2xl ti ti-file-description"></i>
+									<i class="text-2xl ti ti-file-text"></i>
 								</div>
 
 								<div class="min-w-0 grow">
@@ -119,9 +117,7 @@
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add links') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button" :disabled="isProcessing">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
 			</div>
 
 			<div class="flex flex-col gap-4">
@@ -202,9 +198,7 @@
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Select documents') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button" :disabled="isProcessing">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" with { disabled: 'isProcessing' } %}
 			</div>
 
 			<div class="flex flex-col gap-2">
@@ -245,6 +239,10 @@
 
 									<div class="mt-1 text-xs text-content-dimmed [&>*]:before:content-['·'] [&>*]:before:mx-1  [&>*]:first:before:hidden">
 										<x-time :datetime="item.created_at" data-type="date"></x-time>
+
+										<template x-if="item.indexed === false">
+											<span class="text-alert">{{ __('Needs reindexing') }}</span>
+										</template>
 
 										<template x-if="item.object == 'file_unit'">
 											<span class="uppercase" x-text="item.file.extension"></span>

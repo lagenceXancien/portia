@@ -1,11 +1,20 @@
 <x-form>
-	<form class="flex flex-col gap-6" @submit.prevent="install()">
-		<div class="flex items-center gap-2">
-			<button type="button" @click="view('db')" :disabled="isProcessing" class="inline-flex items-center gap-1 text-sm rounded-lg text-content-dimmed hover:text-content">
-				<i class="text-2xl ti ti-square-rounded-arrow-left-filled"></i>
-			</button>
+	<form class="flex flex-col gap-6" @submit.prevent="viewSeeds()">
+		<div class="flex flex-col gap-2">
+			<div>
+				<button type="button" @click="view('db')" :disabled="isProcessing" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					Back
+					<i class="ti ti-chevron-right"></i>
+				</button>
+			</div>
 
-			<h1>Account details</h1>
+			<div class="flex flex-col gap-1">
+				<h1>Account details</h1>
+				<p class="text-sm text-content-dimmed">
+					Create the administrator account you will use to sign in and manage
+					Avatawork.
+				</p>
+			</div>
 		</div>
 
 		<div class="grid grid-cols-2 gap-6">
@@ -36,7 +45,7 @@
 
 		<div>
 			<button type="submit" class="w-full button group" :processing="isProcessing">
-				Finish installation
+				Continue
 				<i class="ti ti-square-rounded-arrow-right-filled group-[[processing]]:hidden"></i>
 
 				<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="24px" height="24px" viewbox="0 0 50 50" style="enable-background:new 0 0 50 50;" class="spinner" xml:space="preserve">

@@ -13,6 +13,7 @@ use Presentation\Resources\DateTimeResource;
 class IsolatedVoiceResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(private IsolatedVoiceEntity $voice)
     {
@@ -28,6 +29,8 @@ class IsolatedVoiceResource implements JsonSerializable
             'id' => $i->getId(),
             'model' => $i->getModel(),
             'visibility' => $i->getVisibility(),
+            'is_temporary' => $i->isTemporary(),
+            'expires_at' => new DateTimeResource($i->getExpiresAt()),
             'cost' => $i->getCost(),
             'created_at' => new DateTimeResource($i->getCreatedAt()),
             'updated_at' => new DateTimeResource($i->getUpdatedAt()),
@@ -39,7 +42,10 @@ class IsolatedVoiceResource implements JsonSerializable
             ),
             'output_file' => new FileResource($i->getOutputFile()),
             'title' => $i->getTitle(),
+            'state' => $i->getState(),
             'user' => new UserResource($i->getUser()),
+            // The viewer's rights, for the Library's menu (r14), as the other items carry them.
+            ...$this->resourceAccessEnvelope($i),
         ];
     }
 }

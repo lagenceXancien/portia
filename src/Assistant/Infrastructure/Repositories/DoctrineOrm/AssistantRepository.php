@@ -13,6 +13,7 @@ use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
 use Assistant\Domain\ValueObjects\SortParameter;
 use Assistant\Domain\ValueObjects\Status;
+use Category\Domain\Entities\CategoryEntity;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -96,6 +97,36 @@ class AssistantRepository extends AbstractRepository implements
                 ->setParameter(
                     ':workspace',
                     $id->getValue()->getBytes(),
+                    Types::STRING
+                );
+        });
+    }
+
+    public function filterByCategory(Id|CategoryEntity $category): static
+    {
+        $id = $category instanceof CategoryEntity
+            ? $category->getId()
+            : $category;
+
+        return $this->filter(static function (QueryBuilder $qb) use ($id) {
+            $qb->andWhere(self::ALIAS . '.category = :category')
+                ->setParameter(
+                    ':category',
+                    $id->getValue()->getBytes(),
+                    Types::STRING
+                );
+        });
+    }
+
+    #[Override]
+    public function excludeOwnedBy(Id|UserEntity $user): static
+    {
+        $userId = $user instanceof UserEntity ? $user->getId() : $user;
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.user IS NULL OR ' . self::ALIAS . '.user != :excludedUser')
+                ->setParameter(
+                    'excludedUser',
+                    $userId->getValue()->getBytes(),
                     Types::STRING
                 );
         });

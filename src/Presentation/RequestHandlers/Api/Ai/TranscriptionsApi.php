@@ -32,6 +32,7 @@ class TranscriptionsApi extends AiServicesApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
+        private ?\Presentation\Services\StudioFeatureGate $features = null,
     ) {
     }
 
@@ -42,13 +43,18 @@ class TranscriptionsApi extends AiServicesApi implements
 
         /** @var WorkspaceEntity */
         $ws = $request->getAttribute(WorkspaceEntity::class);
+        // Closed by the plan, closed here too, not only on its page (r01).
+        $this->features?->assert($ws, 'transcriber');
 
         $this->validateRequest($request);
+        // Once received, the meeting is transcribed and kept even if the tab closes meanwhile (t05).
+        ignore_user_abort(true);
 
         /** @var UploadedFileInterface */
         $file = $request->getUploadedFiles()['file'];
         $payload = (object) ($request->getParsedBody() ?: []);
-        $model = trim((string) ($payload->model ?? '')) ?: 'whisper-1';
+        // Réunions tells the speakers apart by default (t05, 28/09).
+        $model = trim((string) ($payload->model ?? '')) ?: \Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE;
 
         $cmd = new GenerateTranscriptionCommand(
             $ws,
@@ -62,21 +68,25 @@ class TranscriptionsApi extends AiServicesApi implements
             $transcription = $this->dispatcher->dispatch($cmd);
         } catch (InsufficientCreditsException $th) {
             throw new HttpException(
-                'Insufficient credits',
-                StatusCode::FORBIDDEN
+                message: 'Insufficient credits to perform this operation.',
+                statusCode: StatusCode::FORBIDDEN,
+                previous: $th,
+                errorCode: 'insufficient_credits',
             );
         } catch (ModelNotAccessibleException $th) {
             throw new HttpException(
-                $th->getMessage(),
-                StatusCode::FORBIDDEN,
-                previous: $th
+                message: 'The selected transcription model is not available.',
+                statusCode: StatusCode::FORBIDDEN,
+                previous: $th,
+                errorCode: 'model_not_accessible',
             );
         } catch (UploadValidationException $th) {
             throw new HttpException(
-                $th->getMessage(),
-                StatusCode::UNPROCESSABLE_ENTITY,
+                message: 'The uploaded audio file is invalid.',
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 param: 'file',
                 previous: $th,
+                errorCode: 'upload_invalid',
             );
         } catch (ApiException $th) {
             throw new HttpException(

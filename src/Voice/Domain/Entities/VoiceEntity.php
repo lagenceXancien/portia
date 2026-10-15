@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Voice\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Visibility;
 use DateTime;
@@ -33,6 +34,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class VoiceEntity
 {
+    use TrashableResource;
+
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -113,6 +116,8 @@ class VoiceEntity
         $this->externalId = $externalId;
         $this->sampleUrl = $sampleUrl;
         $this->createdAt = new DateTimeImmutable();
+        // Provider voices begin as system catalog entries. Cloned voices are
+        // explicitly switched to PRIVATE by CreateVoiceCommand.
         $this->visibility = Visibility::PUBLIC;
         $this->position = new Position();
     }

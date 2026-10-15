@@ -26,9 +26,14 @@ class Parts implements JsonSerializable
         return PartCollection::fromArray($this->data);
     }
 
+    /**
+     * Goes through the collection rather than returning the stored array: the
+     * stored shape may hold data a part withholds from its public shape (see
+     * PresetPart).
+     */
     #[Override]
     public function jsonSerialize(): ?array
     {
-        return $this->data;
+        return $this->data === null ? null : $this->toCollection()->jsonSerialize();
     }
 }

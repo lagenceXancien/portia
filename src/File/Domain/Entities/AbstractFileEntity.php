@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use File\Domain\ValueObjects\Meta;
 use File\Domain\ValueObjects\ObjectKey;
 use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
@@ -44,6 +45,9 @@ abstract class AbstractFileEntity
     #[ORM\Embedded(class: Size::class, columnPrefix: false)]
     private Size $size;
 
+    #[ORM\Embedded(class: Meta::class, columnPrefix: false)]
+    private Meta $meta;
+
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
@@ -64,7 +68,7 @@ abstract class AbstractFileEntity
         $this->objectKey = $objectKey;
         $this->url = $url;
         $this->size = $size;
-        ;
+        $this->meta = new Meta();
 
         $this->createdAt = new DateTimeImmutable();
     }
@@ -112,6 +116,29 @@ abstract class AbstractFileEntity
         $this->storage = $storage;
         $this->objectKey = $objectKey;
         $this->url = $url ?? new Url();
+
+        return $this;
+    }
+
+    public function hasMeta(string $key): bool
+    {
+        return array_key_exists($key, $this->meta->data ?? []);
+    }
+
+    public function getMeta(?string $key = null): mixed
+    {
+        if ($key === null) {
+            return $this->meta;
+        }
+
+        return $this->meta->data[$key] ?? null;
+    }
+
+    public function addMeta(string $key, mixed $value): self
+    {
+        $data = $this->meta->data ?? [];
+        $data[$key] = $value;
+        $this->meta = new Meta($data);
 
         return $this;
     }

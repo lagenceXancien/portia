@@ -11,6 +11,7 @@ use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
 use Preset\Application\Commands\ReadPresetCommand;
 use Preset\Domain\Exceptions\PresetNotFoundException;
+use Preset\Domain\ValueObjects\Type;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -39,8 +40,15 @@ class PresetRequestHandler extends AbstractAdminViewRequestHandler implements
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $id = $request->getAttribute('id');
+        $params = (object) $request->getQueryParams();
 
         $data = [];
+
+        // What a new preset starts as. The form lets the admin change it
+        // before saving; `?type=` only sets the starting point, so a link can
+        // still drop someone straight into the right kind of form.
+        $data['type'] = Type::tryFrom((string) ($params->type ?? ''))
+            ?? Type::COMPLETION;
 
         if ($id) {
             $cmd = new ReadPresetCommand($id);
@@ -52,6 +60,7 @@ class PresetRequestHandler extends AbstractAdminViewRequestHandler implements
             }
 
             $data['preset'] = new PresetResource($plan);
+            $data['type'] = $plan->getType();
         }
 
         return new ViewResponse(

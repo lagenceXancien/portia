@@ -1,0 +1,1373 @@
+# Writer templates shipped with the app.
+# Ids are fixed: the importer upserts on them, so re-running is safe.
+# Derived from category + title -- two titles repeat across categories.
+-
+  id: 08a92106-a8b5-5fa3-ba48-3aa523ff263e
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Générateur d’articles"
+  description: "Des articles documentés et engageants, sans effort."
+  color: '#4287f5'
+  image: edit
+  template: "Write an article about { topic | placeholder: Le sujet de votre choix | info: Les points importants à couvrir | label: Sujet }.\nInclude relevant statistics (add the links of the sources you use) and consider diverse perspectives. \nWrite it in a { language } language by using {tone} voice tone and mention the source links in the end.\n"
+-
+  id: 6bc8bfc6-c06d-587b-b2f2-99f7500bc317
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Idées d’articles et de blog"
+  description: "Des sujets d’articles et de blog pour attirer du trafic, générer des contacts et vendre davantage."
+  color: '#F5D98B'
+  image: bulb
+  template: "Write an article and blog post ideas about { topic | multiline | placeholder: Le thème des articles | info: Précisions sur les sujets voulus | label: Thème }. Use following keywords: { keywords | placeholder: IA générative, création de contenu, SEO | label: Mots-clés }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 6650e1d4-7b34-5e82-87a9-da5585b8ae0c
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Article Outlines'
+  description: 'Detailed article outlines that assisting you in producing consistently improved content.'
+  color: '#FF5733'
+  image: border-corners
+  template: "Write an article outline about { topic | multiline | placeholder:Your choosen topic | info:The main subject of the article }. Use following keywords: { keywords | placeholder: AI Writer, AI Copywriting tools, SEO }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: a67a72e2-d4c1-5ec4-8d8a-bf6ddcc3c299
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Article Intros'
+  description: "Attractive article and blog introductions that engage your audience's interest."
+  color: '#4F75E6'
+  image: float-none
+  template: "Write an article/blog intro about { topic | multiline | placeholder:Your choosen topic | info:The main subject of the article/blog }. Use following keywords: { keywords | placeholder: Enter keywords } { words_length | type:enum | options: 0-100 words, 100-150 words, 150-200 words, 200-250 words }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ca08bcb7-0876-5a01-96af-f445dba7a22b
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Blog Outline'
+  description: 'Develop structured and engaging blog outlines.'
+  color: '#e57373'
+  image: book
+  template: "Create a blog outline about { topic | placeholder:Your chosen topic | info:The main subject of the blog }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\nOptional details: { optional_details | multiline | optional | placeholder:Additional details | info:Additional details about the blog outline | value: Focus on [a unique perspective] to guide the reader on how to [achieve a particular goal]. }.\n"
+-
+  id: 7209a5f3-19fe-57e8-adab-bba1ebc26306
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Blog Titles'
+  description: 'Blog titles to boost traffic and engagement.'
+  color: '#FFA124'
+  image: typography
+  template: "Write a blog titles about { topic | multiline | placeholder:Type your blog idea | info:The main idea of the your blog }.\nAdditional instructions: - Write it in { language }\n"
+-
+  id: bbc4bd57-cc8b-5f19-83ac-a9d2e306a35a
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Article de blog"
+  description: "Des articles de blog engageants et informatifs."
+  color: '#9c27b0'
+  image: file-text
+  template: "Write a blog about { topic | placeholder: Le sujet de votre choix | info: Le thème principal de l’article | label: Sujet }.\nMake sure to focus on { key_points | multiline | placeholder: Les idées importantes | info: Les points que vous voulez mettre en avant | label: Points clés }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: aaf8dae4-4283-50dc-a067-3e9107e730ca
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Blog Post Conclusion Paragraph'
+  description: 'Wrap up your blog posts with a engaging closing paragraph.'
+  color: '#6B2ED5'
+  image: flag
+  template: "Write a blog post conclusion paragraph about { topic | multiline | placeholder:Type your main points of your post | info:The main points or outline of the blog post }. Use following call to action: { call_to_action | placeholder: What type of car do you have? Let me know in the comments below! }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 8328182a-16e5-5a8d-a8d0-e10122775cde
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'One-Shot Blog Post'
+  description: 'Generate a full blog post with intro, body, and conclusion.'
+  color: '#FF6C80'
+  image: bolt
+  template: "Write an one-shot full blog post with intro, body and conclusion about { topic | multiline | placeholder:Type your blog topic | info:The main topic of the blog }. Use following intended audience: { intended_audience | placeholder: CEO's, CMO's, CIO's }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 57fff6b8-6657-5fe0-adbd-e8f0fcb8f07c
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Paragraph Generator'
+  description: 'Generate paragraphs that will captivate your readers.'
+  color: '#2E8E9C'
+  image: pilcrow
+  template: "Write a paragraph about { topic | multiline | placeholder:Type paragraph topic | info:The main topic of the paragraph }. Use following keywords: { keywords | placeholder: vegetables, healthy | info:Separate keywords with a comma. Do not use a space after the comma. }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: b4ed8e7a-80ee-58de-a4e0-a4cd79f1c68e
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Conclusion Writer'
+  description: 'Powerful conclusion copy that will make a reader take action.'
+  color: '#FFB42E'
+  image: flag-3
+  template: "Write a conclusion content about { content | multiline | placeholder:Your article here | info:The article that would like to write a conclusion about }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 46636ea8-9e98-53f8-b12d-129fe5b245ae
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Améliorer un texte"
+  description: "Réécrire un texte pour le rendre plus intéressant, créatif et engageant."
+  color: '#5D38A7'
+  image: sparkles
+  template: "Rewrite following content to make it more interesting, creative, and engaging: { content | multiline | placeholder: Votre texte ici | info: Le texte à améliorer | label: Texte }. Use following type of content: { type_of_content | placeholder: Par exemple : article, publicité, e-mail | info: Le type de contenu que vous voulez obtenir | label: Type de contenu }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 77f3f856-6b5d-56ce-a0e5-7261f3d53b71
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Text Extender'
+  description: 'Extend short sentences into more descriptive and interesting ones.'
+  color: '#FF8A5E'
+  image: text-wrap-disabled
+  template: "Extend following content more descriptive and interesting one: { text | multiline | placeholder:Your text here | info:Text that you would like to expand. }. Use following keywords: { keywords | placeholder: daily routines, life hacks | info:Separate keywords with a comma. Do not use a space after the comma. }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 42b435f8-2518-5335-9189-cd355dda2644
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Content Shorten'
+  description: 'Short your content in a different voice and style to appeal to different readers.'
+  color: '#4C94F0'
+  image: text-wrap
+  template: "To describe with less and specific words following content: { content | multiline | placeholder:Your text here | info:The text that you would like to shorten. }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 7459433f-a1ee-5b26-9d91-29147d3814b5
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Résumer un texte"
+  description: "Les points essentiels d’un texte."
+  color: '#FF533A'
+  image: wand
+  template: "Get the key points from the following text: { text | multiline | placeholder: Votre texte ici | info: Le texte dont vous voulez les points essentiels | label: Texte }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 8c1bee4f-a127-519b-b721-c8488d832629
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Écrire une histoire"
+  description: "Des histoires captivantes et persuasives qui retiennent l’attention."
+  color: '#3177A0'
+  image: article
+  template: "Write engaging and persuasive story about { description | multiline | placeholder: Décrivez votre histoire | label: Votre histoire }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: dc93cbd5-69b7-5e89-9602-be853c9e4f78
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Personal Bio Writer'
+  description: 'Perfect personal bio copy that shows your expertise and brings you more customers.'
+  color: '#FFA654'
+  image: user-square-rounded
+  template: "Write Bio for { select_platform | type:enum | options: Resume, Twitter, Instagram, LinkedIn } by considering following info: \n{ infromation | multiline | placeholder:Type something about yourself | info:Give some details about yourself. These will be included in the generated bio. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 3de20fd8-bf02-5b6f-8218-b8730695153a
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Traduire"
+  description: "Votre texte traduit dans la langue de votre choix."
+  color: '#795BF2'
+  image: language
+  template: "Translate following text to { language }:\n{ text | multiline | placeholder: Votre texte ici | label: Texte }\n"
+-
+  id: 94200625-32a0-574c-8b15-bf68ba948f46
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Bullet Point Answers'
+  description: "Precise and informative answers that provide quick and valuable points to your customers' questions."
+  color: '#FF8765'
+  image: list-check
+  template: "Write bullet point answers for following question:\n{ question | multiline | placeholder:What is benefits of Computer Era? | info:Ask your question here }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: c6ea5b86-a300-515e-a2c8-8a7732813b48
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Passive to Active Voice'
+  description: 'Easy and quick solution to converting your passive voice sentences into active voice sentences.'
+  color: '#409DD8'
+  image: transform
+  template: "Transform the following passive voice sentences into active voice sentences, maintaining the same lines:\n{ sentences | multiline | placeholder:Your text here | info:Type your passive voice sentences and let our generator to convert to active voice sentences. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 01a9f766-05fb-59af-a387-8ab702788232
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: Definition
+  description: "A definition for a word, phrase, or acronym that's used often by your target buyers."
+  color: '#FF6E4D'
+  image: book-2
+  template: "Write definition and show some examples of following keywords:\n{ keyword | multiline | placeholder:Noun | info:Type your keyword here which our generator provide definition of your keyword. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: a5882966-4302-5aed-b815-3dd6bac9715b
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: Answers
+  description: 'Quality answers to any questions or concerns that your audience might have.'
+  color: '#478CBF'
+  image: message
+  template: "Write answer with 2 or 3 lines to following question:\n{ question | multiline | placeholder:What are some tips of the marketing? | info:Type your question here. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 5201e6f3-e6b7-5f81-a30d-421dad92c668
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Pros and Cons'
+  description: 'List of the main benefits versus the most common problems and concerns.'
+  color: '#FF4E27'
+  image: plus-minus
+  template: "Provide the pros and cons of the following paragraph:\n{ content | multiline | placeholder:Your content here }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 74b2edb5-6e33-5fdb-b783-94576044ddbb
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: Questions
+  description: 'A tool to create engaging questions and polls that increase audience participation and engagement.'
+  color: '#3564B8'
+  image: help
+  template: "Generate engaging questions based on the following paragraph:\n{ content | multiline | placeholder:Your content here }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: b660ae05-571a-520c-8e02-36d224e7e4fe
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Rewrite with Keywords'
+  description: 'Rewrite your existing content to include more keywords and boost your search engine rankings.'
+  color: '#FFAF51'
+  image: float-none
+  template: "Rewrite the following article:\n{ article | multiline | placeholder:Your content here } Use following keywords: { keywords | placeholder: daily routines, life hacks | info:Separate keywords with a comma. Do not use a space after the comma. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 38ad918e-9664-53fe-8ab6-702b51b22dd8
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Explain to Child'
+  description: 'Rephrase text to make it easier to read and understand.'
+  color: '#AA54E6'
+  image: horse-toy
+  template: "Explain following text to child, rewrite it more easier to read and understand:\n{ your_text | multiline | placeholder:Your text here } Use following grade level: { grade_levels | placeholder: 5 }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 062854f6-2c01-5f0e-b689-15ecdb81a8a9
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: Listicle
+  description: 'Generate a numbered list based on a topic. Perfect for filling in detail of a blog post.'
+  color: '#FF5F46'
+  image: list-numbers
+  template: "Generate a numbered list based on a following topic:\n{ topic | multiline | placeholder:Your topic here } Using following count of paragraph to create: { list_count | placeholder: How many paragraphs do you want? }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 29023039-7b4e-5801-80c6-f3668d405812
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Changer le ton"
+  description: "Adapter le ton d’un texte à votre public et à votre message."
+  color: '#5890D0'
+  image: exchange
+  template: "Change the tone of voice following content:\n{ content | multiline | placeholder: Votre texte ici | label: Texte }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e1c57eae-92a5-5df1-a9b9-e18a0a1bc7f7
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Song Lyrics Generator'
+  description: 'Unique song lyrics that will be perfect for your next hit song.'
+  color: '#FF9B56'
+  image: music
+  template: "Generate unique song lyrics for the following topic:\n{ topic | multiline | placeholder:Always believe you | info:Type your topic for generate music lyrics. } Using following genre: { genre | placeholder: Rock }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: ad9953d5-307c-54f3-8a9b-545e2e9db8fa
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Review Responder'
+  description: 'Automatically create personalized replies for reviews.'
+  color: '#6E49F4'
+  image: message-2-star
+  template: "Generate short respond for following customer's review:\n{ customer's_review | multiline | placeholder:Place your customer's review here } Using following review type: { review_type | placeholder:Positive | info:Positive, Negative or Positive }\nUsing following customer name: { customer_name | placeholder:Michael } Using following responder company name: { company_name | placeholder:Avatawork | info:Type your company name here. }\nUsing following company's contact if need help: { company's_contact | placeholder:support@avatawork.com | info:Type your company's support email or phone number }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: b83042f4-64f9-5c0a-84e7-75f3a54ddf15
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Noms de produit"
+  description: "Des noms et des slogans accrocheurs pour votre produit ou service."
+  color: '#FF7C62'
+  image: forms
+  template: "Generate 5 product names and slogans for following product description:\n{ description | multiline | placeholder: Décrivez votre produit ou service | label: Produit ou service } Using following keywords: { keywords | placeholder: Marketing,Rédaction,Réseaux sociaux | info: Séparez les mots-clés par une virgule, sans espace après. | label: Mots-clés }\nUsing following structure: Product name - Slogan\nAdditional instructions: - Write it in { language }\n"
+-
+  id: aae79ee8-88a9-530b-852c-3652630e17ad
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Analogy Maker'
+  description: 'Unique analogies that make your sales pitch more memorable and engaging.'
+  color: '#478DBD'
+  image: spacing-horizontal
+  template: "Create analogy content from the following content:\n{ content | multiline | placeholder:Your content here }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 75fc7c8d-a94b-508d-9c45-eb30cd5370b0
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Keywords Extractor'
+  description: 'Keywords extracted from content that you can use for your optimization, SEO, or content creation purposes.'
+  color: '#FF582E'
+  image: input-search
+  template: "Extract most specific 5 keywords from following content:\n{ content | multiline | placeholder:Your content here }\nFollow the following structure to generated result: keyword, keyword, keyword\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 81135537-92a6-57bf-9631-8b09caddc233
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Product Brochure'
+  description: 'Craft compelling brochures to showcase your product.'
+  color: '#9e9e9e'
+  image: news
+  template: "Create a brochure outlining the features and benefits of { product_name | placeholder:White sneakers | info:The name of your product }. Include customer testimonials and a call to action.\nProduct details:  { product_details | multiline | placeholder:Key specifications and features | info:Important details about the product }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 342a576b-5b38-5f6a-beb1-acb3a7ed8f3f
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Fiches produit"
+  description: "Des descriptions de produit qui donnent envie."
+  color: '#673ab7'
+  image: file-text
+  template: "Craft an irresistible product description that highlights the benefits of { product_name | placeholder: Baskets blanches | info: Le nom du produit | label: Nom du produit }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e5c89f9e-b07b-5eec-8559-bc7686fbfd96
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Réécrire un texte"
+  description: "Un texte amélioré par une nouvelle version."
+  color: '#2196f3'
+  image: restore
+  template: "Revise the given content to improve its clarity, conciseness, and overall quality.\nInstructions: 1. Read the original content carefully to understand its message and purpose. 2. Identify any areas that need improvement, such as grammar, word choice, or sentence structure. 3. Consider the target audience and adjust the tone, style, and level of formality accordingly. 4. Rewrite the content, ensuring that the revised version maintains the original meaning and intent. 5. Use clear and concise language, avoiding unnecessary jargon or complex terms. 6. Break down lengthy sentences into shorter, more digestible ones. 7. Check the revised content for coherence and flow, ensuring that the ideas are logically organized. 8. Proofread the final version to correct any remaining errors or inconsistencies.\nOriginal content: { content | multiline | placeholder: Le texte d’origine ici | info: Le texte à réviser | label: Texte d’origine }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 8980e49e-f012-5aac-8c39-bd3e278ff478
+  type: completion
+  status: 0
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: 'Short Summary'
+  description: 'Craft concise and impactful summaries.'
+  color: '#607d8b'
+  image: info-circle
+  template: "Write a 50-word summary that encapsulates { topic_or_keyword | multiline | placeholder:The main topic or keyword | info:The core subject you're summarizing }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 7dcbda45-7d54-5cf0-81f9-7d31431bb6a5
+  type: completion
+  status: 1
+  category: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Guide pas à pas"
+  description: "Des guides complets et faciles à suivre."
+  color: '#795548'
+  image: list
+  template: "Create a step-by-step guide to instruct how to { topic | multiline | placeholder: Réaliser une tâche précise | info: Ce que le lecteur doit pouvoir accomplir | label: Objectif }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 81a854e6-e54b-515d-97b1-b1f6384eb8d4
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Publicité Facebook"
+  description: "Des textes de publicité Facebook qui convertissent."
+  color: '#2196f3'
+  image: brand-facebook
+  template: "Create 3 variations of effective ad copy to promote { product | placeholder: Le nom de votre produit | info: Ce que vous proposez | label: Produit } for { audience | placeholder: Votre public cible | info: Les clients que vous visez | label: Public visé }.\nMake sure they are { content_tone | option: persuasive,playful,emotional | info: Le ton de l’annonce | label: Ton | placeholder: persuasif, ludique ou émotionnel | options: persuasif,ludique,émotionnel } and mention these benefits:\n{ benefit_1 | multiline | placeholder: Avantage 1 | info: Le premier avantage | label: Avantage 1 }\n{ benefit_2 | multiline | placeholder: Avantage 2 | info: Le deuxième avantage | label: Avantage 2 }\n{ benefit_3 | multiline | placeholder: Avantage 3 | info: Le troisième avantage | label: Avantage 3 }\nFinish with a call to action saying { CTA | placeholder: Cliquez pour en savoir plus | info: Ce que vous voulez que les gens fassent | label: Appel à l’action }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: f0556ada-ad38-5b91-90df-885ae094781b
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Publicité Facebook (PAS)"
+  description: "Des publicités Facebook selon la méthode Problème, Agitation, Solution."
+  color: '#f44336'
+  image: brand-facebook
+  template: "Product Name: { product_name | placeholder: Le nom de votre produit | info: Ce que vous proposez | label: Nom du produit }\nProduct Description: { description | multiline | placeholder: La description de votre produit | info: Les informations clés sur votre produit | label: Description }\nWrite a PAS for the product:\nConvert the Problem Agitate Solution into Facebook ad copy:\nWrite a Facebook ad headline.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 8e96cdfa-c9cd-571c-b71a-f0bf380de3f4
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Titres de publicité Facebook"
+  description: "Des titres de publicité Facebook qui arrêtent le défilement."
+  color: '#ff5722'
+  image: ad-circle
+  template: "Brainstorm 20 compelling headlines for a Facebook ad promoting { product_description | multiline | placeholder: La description de votre produit | info: Ce que vous proposez | label: Description du produit } for { audience | placeholder: Votre public cible | info: Les clients que vous visez | label: Public visé }. Format the output as a table.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 3634896f-0a37-5cbb-b811-8358558dde6a
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Script vidéo Facebook"
+  description: "Des scripts de publicité vidéo pour Facebook."
+  color: '#e91e63'
+  image: player-play
+  template: "Write a Facebook ad video script for { product_description | multiline | placeholder: La description de votre produit | info: Ce que vous proposez | label: Description du produit } that speaks directly to { audience | placeholder: Votre public cible | info: Les clients que vous visez | label: Public visé } and addresses their pain points and desires.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: de5154f4-7c06-554d-ac0f-54ad343590c8
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Google Ads"
+  description: "Des annonces Google Ads efficaces."
+  color: '#4caf50'
+  image: brand-google
+  template: "Create 10 Google ads (a headline and a description) for { product_description | multiline | placeholder: La description de votre produit | info: Ce que vous proposez | label: Description du produit } targeting the keyword { keyword | placeholder: Votre mot-clé cible | info: Le mot-clé visé | label: Mot-clé }.\nThe headline of the ad needs to be under 30 characters. The description needs to be under 90 characters. Format the output as a table.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: f470fba4-0919-51f2-a916-983dfa780d50
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Annonce texte LinkedIn"
+  description: "Des annonces texte LinkedIn pour toucher le bon public professionnel."
+  color: '#0e76a8'
+  image: brand-linkedin
+  template: "Create LinkedIn text ads for following description: { background_info | multiline | placeholder: Présentez votre entreprise ou votre produit, avec tous les éléments à mentionner. | label: Votre entreprise ou produit } Using following Intended Audience: { intended_audience | placeholder: Startups de la tech | label: Public visé }\nMust follow the following needs: The headline of the ad needs to be under 25 characters. The description needs to be under 75 characters.\nFollow the following structure: Headline: Description: Call-to-Action text:\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 311393a6-8b09-5dd5-b20c-16c0c1720b2a
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Annonce image LinkedIn"
+  description: "Des annonces image LinkedIn pour toucher le bon public professionnel."
+  color: '#0e76a8'
+  image: brand-linkedin
+  template: "Create LinkedIn Single Image Ads for following description: { background_info | multiline | placeholder: Présentez votre entreprise ou votre produit, avec tous les éléments à mentionner. | label: Votre entreprise ou produit } Using following Intended Audience: { intended_audience | placeholder: Startups de la tech | label: Public visé }\nMust follow the following needs: The Ad Name of the ad need to be under 255 chracters and optional filed. The headline of the ad needs to be under 70 characters. The Introductory Text needs to be under 150 characters. The description needs to be under 70 characters.\nFollow the following structure: Ad Name: Headline: Introductory Text: Description: Call-to-Action text:\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 0a6f7ea9-06f8-546f-8ecb-3ed4f6de0cce
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Publicité LinkedIn"
+  description: "Des annonces qui attirent le bon public et le mènent vers votre offre."
+  color: '#0e76a8'
+  image: brand-linkedin
+  template: "Create LinkedIn ads for following product description: { background_info | multiline | placeholder: Présentez votre entreprise ou votre produit, avec tous les éléments à mentionner. | label: Votre entreprise ou produit } Use following target keywords: { target_keywords | placeholder: Rédaction,Marketing,Copywriting | info: Séparez les mots-clés par une virgule, sans espace après. | label: Mots-clés } Using following discount code: { discount | placeholder: -30 % avec le code LINK30 | info: Votre code promo, si vous en avez un. | label: Offre ou code promo }\nFollow the following structure: Headline: Description: CTA Button:\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 4aff8cea-5d07-5f21-b53f-07069914de1e
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Description d’annonce LinkedIn"
+  description: "Des descriptions d’annonce professionnelles qui mettent votre produit en valeur."
+  color: '#0e76a8'
+  image: brand-linkedin
+  template: "Create LinkedIn Ad Description for following product description: { background_info | multiline | placeholder: Présentez votre entreprise ou votre produit, avec tous les éléments à mentionner. | label: Votre entreprise ou produit } Use following target keywords: { target_keywords | placeholder: Rédaction,Marketing,Copywriting | info: Séparez les mots-clés par une virgule, sans espace après. | label: Mots-clés }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ce4bfb3e-76b5-5f72-b7ea-73247321e780
+  type: completion
+  status: 1
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Titre d’annonce LinkedIn"
+  description: "Des titres d’annonce LinkedIn qui donnent envie de cliquer."
+  color: '#0e76a8'
+  image: brand-linkedin
+  template: "Create LinkedIn Ad Headline for following product description: { background_info | multiline | placeholder: Présentez votre entreprise ou votre produit, avec tous les éléments à mentionner. | label: Votre entreprise ou produit } Use following target keywords: { target_keywords | placeholder: Rédaction,Marketing,Copywriting | info: Séparez les mots-clés par une virgule, sans espace après. | label: Mots-clés } Using following discount code: { discount | placeholder: -30 % avec le code LINK30 | info: Votre code promo, si vous en avez un. | label: Offre ou code promo }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 4d0fd011-07ab-5e35-9904-3b214be314f7
+  type: completion
+  status: 0
+  category: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: 'App and SMS Notifications'
+  description: 'Notification messages for your apps, websites, and mobile devices that keep users coming back for more.'
+  color: '#1E6CB5'
+  image: bell
+  template: "Create 5 App or SMS notification texts for following description: { description | multiline | placeholder: Your content here }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 699d50d9-cdf3-5b23-bd11-b5ce0fd46d96
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Reframing Business Perspectives'
+  description: 'Utilize the technique of Reframing Business Perspectives to analyze critical business decisions. View the issue from diverse angles and question existing assumptions.'
+  color: '#FF9900'
+  image: alt
+  template: "Apply Reframing Business Perspectives to analyze { business_decision | multiline | placeholder: the introduction of a new product line | info: Describe the business decision that needs analysis }. Look at the problem from different angles, challenging the existing beliefs.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 705f332a-311a-549f-b949-85ce9c8f19b7
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Behavioral Economics Principles'
+  description: 'Utilize Behavioral Economics Principles to analyze important business decisions. Explore the influence of cognitive, emotional, and social factors on economic choices.'
+  color: '#FFCC00'
+  image: activity
+  template: "Apply Behavioral Economics Principles to analyze { business_decision | multiline | placeholder: consumer purchasing behavior for a new product | info: Describe the specific business decision for analysis }. Consider how cognitive, emotional, and social factors affect economic decisions.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 08995c06-f6d1-5965-bbdd-a8381dca4bc8
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Blue Ocean Strategy'
+  description: 'Implement the Blue Ocean Strategy to assess significant business decisions. Emphasize the creation of new market space rather than competing in existing industries.'
+  color: '#005B80'
+  image: anchor
+  template: "Apply the Blue Ocean Strategy to evaluate { business_decision | multiline | placeholder: the launch of a disruptive product | info: Provide details about the specific business decision }. Focus on creating uncontested market space rather than competing in existing industries.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 263e5c89-16d8-5bb4-8828-c377e6f2aab0
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Écosystème de marque"
+  description: "Penser une décision à travers l’écosystème de la marque : produits, services et partenaires reliés entre eux."
+  color: '#4CAF50'
+  image: leaf
+  template: "Utilize Brand Ecosystem Development to assess { business_decision | multiline | placeholder: L’ouverture à de nouveaux marchés | info: Le contexte de la décision à évaluer | label: Décision à étudier }. Build a network of interrelated products, services, and stakeholders.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 4f8c25b1-57fe-5141-bb32-83f83dde3301
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Comportement des consommateurs"
+  description: "Étudier une décision sous l’angle des consommateurs : leurs motivations psychologiques, personnelles et sociales."
+  color: '#FF5733'
+  image: user
+  template: "Use Consumer Behavior Analysis to evaluate { business_decision | multiline | placeholder: Le changement d’identité d’un produit | info: La décision que vous analysez | label: Décision à étudier }. Dive into the psychological, personal, and social influences on consumer choices.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 01a12c15-2c79-50d7-ac27-5f978aecf0b9
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Cost-Benefit Analysis'
+  description: 'Utilize Cost-Benefit Analysis to evaluate significant business decisions. Examine the anticipated trade-off between benefits and costs, considering potential risks and uncertainties.'
+  color: '#8E44AD'
+  image: chart-bar
+  template: "Apply Cost-Benefit Analysis to assess { business_decision | multiline | placeholder: implementing a new technology infrastructure | info: Describe the specific business decision you're analyzing }. Analyze the expected balance of benefits and costs, including possible risk and uncertainties.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 210b3722-8198-5953-aaf1-b795d21f70fb
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Customer Lifetime Value'
+  description: 'Evaluate important business decisions by utilizing Customer Lifetime Value. Examine the enduring value of customers to align acquisition, retention, and monetization strategies.'
+  color: '#3498DB'
+  image: currency-dollar
+  template: "Assess { business_decision | multiline | placeholder: implementing a loyalty program | info: Describe the specific business decision you're assessing } by considering Customer Lifetime Value. Analyze the long-term value of customers to understand how acquisition, retention, and monetization strategies align.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ab2c4664-2b07-5e6c-800f-0476a4f35143
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Personas clients"
+  description: "Des profils de clients types, détaillés, pour éclairer une décision."
+  color: '#FF5733'
+  image: users
+  template: "Utilize Customer Persona Building to evaluate { business_decision | multiline | placeholder: Le lancement d’une nouvelle gamme | info: La décision que vous évaluez | label: Décision à étudier }. Define specific customer archetypes with detailed attributes and needs.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 1766041a-b8dd-58e1-85aa-e8e29926245d
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Disruptive Innovation'
+  description: 'Utilize Disruptive Innovation to evaluate significant business decisions. Explore the potential impact of revolutionary changes in technology or methodology on your industry or market.'
+  color: '#E74C3C'
+  image: bolt
+  template: "Apply Disruptive Innovation to assess { business_decision | multiline | placeholder: adopting blockchain technology | info: Describe the specific business decision you're evaluating }. Consider how groundbreaking changes in technology or methodology might impact your industry or market.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 3f2c33b3-c00b-55ca-8a6f-f1571f6d1e3a
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Double Loop Learning'
+  description: 'Apply Double Loop Learning to assess important business decisions. Reflect not only on solutions, but also on underlying assumptions and beliefs, fostering adaptive learning.'
+  color: '#27AE60'
+  image: rotate-clockwise-2
+  template: "Use Double Loop Learning to evaluate { business_decision | multiline | placeholder: changing the company's communication strategy | info: Describe the specific business decision you're evaluating }. Reflect not just on solutions, but on underlying assumptions and beliefs, encouraging adaptive learning.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: a44e4021-1383-53b5-942a-ee9a650f8289
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Eisenhower Matrix'
+  description: 'Utilize the Eisenhower Matrix to assess significant business decisions. Categorize tasks or elements based on urgency and importance to enhance effective prioritization.'
+  color: '#3498DB'
+  image: square-check-filled
+  template: "Use the Eisenhower Matrix to evaluate { business_decision | multiline | placeholder: the implementation of a new project | info: Describe the specific business decision you're assessing }. Categorize tasks or elements based on urgency and importance to prioritize effectively.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 624f3b50-0bfe-555b-825f-25938a8c531b
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Emotional Intelligence'
+  description: "Assess significant business decisions with Emotional Intelligence in mind. Recognize and manage both your own and others' emotions to make more empathetic and effective choices."
+  color: '#FF5733'
+  image: heart
+  template: "Evaluate { business_decision | multiline | placeholder: team restructuring | info: Describe the specific business decision you're evaluating } with Emotional Intelligence in mind. Recognize and manage both your own and others' emotions to make more empathetic and effective decisions.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ac9d55bb-9799-5e0c-b583-dc9c300f6d00
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Freemium Business Model'
+  description: 'Utilize the Freemium Business Model to evaluate significant business decisions. Investigate the possibility of offering basic services for free while charging for premium features.'
+  color: '#27AE60'
+  image: currency-dollar
+  template: "Apply the Freemium Business Model to { business_decision | multiline | placeholder: launching a new software product | info: Describe the specific business decision you're evaluating }. Explore offering basic services for free while charging for premium features.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 830211a4-64af-5491-92d7-937e24be5533
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Heuristics and Decision Trees'
+  description: 'Analyze important business decisions using Heuristics and Decision Trees. Construct simplified models to grasp complex issues and identify optimal paths.'
+  color: '#9B59B6'
+  image: git-branch
+  template: "Evaluate { business_decision | multiline | placeholder: supply chain optimization | info: Describe the specific business decision you're evaluating } using Heuristics and Decision Trees. Create simplified models to understand complex problems and find optimal paths.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: daf2ea02-452a-5aed-a385-3e5098fb2788
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Hyper-Personalization Strategy'
+  description: 'Utilize the Hyper-Personalization Strategy to assess significant business decisions. Harness data and AI to deliver an exceedingly personalized experience.'
+  color: '#3498DB'
+  image: user-check
+  template: "Use Hyper-Personalization Strategy to evaluate { business_decision | multiline | placeholder: enhancing the customer onboarding process | info: Describe the specific business decision you're evaluating }. Leverage data and AI to provide an extremely personalized experience.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 30a2b093-20b5-5752-b978-474db4818366
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Innovation Ambition Matrix'
+  description: 'Assess significant business decisions using the Innovation Ambition Matrix. Plot initiatives on a matrix to balance core enhancements, adjacent opportunities, and transformational innovations.'
+  color: '#9B59B6'
+  image: layout-grid
+  template: "Evaluate { business_decision | multiline | placeholder: the expansion into new markets | info: Describe the specific business decision you're evaluating } through the Innovation Ambition Matrix. Plot initiatives on a matrix to balance core enhancements, adjacent opportunities, and transformational innovations.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 2868761f-6a3b-5037-aff7-f39d28288262
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Jobs to Be Done Framework'
+  description: 'Analyze significant business decisions using the Jobs to Be Done Framework. Concentrate on understanding the problems customers aim to solve.'
+  color: '#E74C3C'
+  image: target
+  template: "Assess { business_decision | multiline | placeholder: the redesign of the user interface | info: Describe the specific business decision you're evaluating } by applying the Jobs to Be Done Framework. Focus on the problems customers are trying to solve.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e6984448-b3f0-58b2-9c7c-eb55d3a18047
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Kano Model Analysis'
+  description: 'Assess important business decisions using the Kano Model Analysis. Prioritize customer needs into basic, performance, and excitement categories.'
+  color: '#8E44AD'
+  image: trending-up
+  template: "Evaluate { business_decision | multiline | placeholder: new feature development | info: Describe the specific business decision you're evaluating } using the Kano Model Analysis. Prioritize customer needs into basic, performance, and excitement categories.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 2d56ac21-2320-5856-ad67-5fa0721c1160
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Lean Startup Principles'
+  description: 'Apply Lean Startup Principles to assess significant business decisions. Prioritize the development of a minimum viable product, measure its success, and learn from the outcomes.'
+  color: '#27AE60'
+  image: cpu
+  template: "Apply Lean Startup Principles to { business_decision | multiline | placeholder: introducing a new service | info: Describe the specific business decision you're evaluating }. Focus on creating a minimum viable product, measuring its success, and learning from the results.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 07d00108-5c77-5e41-97df-51cae97fbd9c
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Long Tail Strategy'
+  description: 'Examine significant business decisions with a focus on the Long Tail Strategy. Consider how catering to niche markets or products might contribute to overall success.'
+  color: '#E74C3C'
+  image: box
+  template: "Analyze { business_decision | multiline | placeholder: expanding product offerings | info: Describe the specific business decision you're analyzing } focusing on the Long Tail Strategy. Consider how niche markets or products may contribute to overall success.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e9989b2a-4acf-5cd2-9923-7de723496d80
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Network Effects'
+  description: 'Analyze significant business decisions by understanding Network Effects. Consider how the value of a product or service increases as more people use it.'
+  color: '#3498DB'
+  image: share-2
+  template: "Analyze { business_decision | multiline | placeholder: launching a new social media platform | info: Describe the specific business decision you're analyzing } through the understanding of Network Effects. Consider how the value of a product or service increases as more people use it.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 818e6b5f-05ad-532d-aa12-142d5f057c67
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Pre-Mortem Analysis'
+  description: 'Apply Pre-Mortem Analysis to evaluate significant business decisions. Envision a future failure of the decision and work backward to identify potential causes and mitigation strategies.'
+  color: '#E74C3C'
+  image: trending-down
+  template: "Utilize Pre-Mortem Analysis to assess { business_decision | multiline | placeholder: the launch of a new marketing campaign | info: Describe the specific business decision you're assessing }. Imagine a future failure of the decision and work backward to identify potential causes and mitigation strategies.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e5e7579a-0105-532c-ae38-983d1e6d775f
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Prospect Theory'
+  description: 'Apply Prospect Theory to evaluate significant business decisions. Understand how people perceive gains and losses, and how that perception can influence decision-making.'
+  color: '#8E44AD'
+  image: activity
+  template: "Utilize Prospect Theory to assess { business_decision | multiline | placeholder: pricing strategy for a new product | info: Describe the specific business decision you're evaluating }. Understand how people perceive gains and losses and how that can influence decision-making.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: f44f2432-a2e3-5665-90d8-0277ad62f5fc
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Pygmalion Effect'
+  description: 'Utilize the Pygmalion Effect to assess significant business decisions. Recognize how expectations can impact outcomes, whether positively or negatively.'
+  color: '#FF5733'
+  image: mood-smile
+  template: "Apply the Pygmalion Effect to analyze { business_decision | multiline | placeholder: employee training program | info: Describe the specific business decision you're evaluating }. Recognize how expectations can influence outcomes, both positively and negatively.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 4dce13c9-95d0-5bff-a635-681abf993a33
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Resource-Based View'
+  description: "Utilize the Resource-Based View to assess significant business decisions. Focus on leveraging the company's internal strengths and weaknesses in relation to external opportunities and threats."
+  color: '#3498DB'
+  image: database
+  template: "Apply the Resource-Based View to evaluate { business_decision | multiline | placeholder: entering a new market segment | info: Describe the specific business decision you're evaluating }. Focus on leveraging the company's internal strengths and weaknesses in relation to external opportunities and threats.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: af569d8f-3232-55f2-ac8c-63456ee9b807
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Risk-Reward Analysis'
+  description: 'Analyze significant business decisions using Risk-Reward Analysis. Evaluate the potential risks against the potential rewards to understand the balance and make an informed decision.'
+  color: '#E74C3C'
+  image: chart-bar
+  template: "Analyze { business_decision | multiline | placeholder: launching a new product line | info: Describe the specific business decision you're analyzing } through Risk-Reward Analysis. Evaluate the potential risks against the potential rewards to understand the balance and make an informed decision.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e6959b48-d95e-51c5-9d7f-198a7e8ef2fb
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Scenario Planning'
+  description: 'Utilize Scenario Planning to evaluate significant business decisions. Create different future scenarios and analyze how the decision performs in each to identify potential risks and opportunities.'
+  color: '#27AE60'
+  image: trending-up
+  template: "Apply Scenario Planning to assess { business_decision | multiline | placeholder: expanding into new markets | info: Describe the specific business decision you're evaluating }. Create different future scenarios and analyze how the decision performs in each to identify potential risks and opportunities.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 345a8bfa-f08c-5f82-a3a2-4d3b44e0efaf
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Six Thinking Hats'
+  description: 'Evaluate significant business decisions using the Six Thinking Hats method. Analyze the decision from different perspectives such as logical, emotional, cautious, creative, and more.'
+  color: '#FFC300'
+  image: activity
+  template: "Evaluate { business_decision | multiline | placeholder: a potential business partnership | info: Describe the specific business decision you're evaluating } through the Six Thinking Hats method. Analyze the decision from different perspectives such as logical, emotional, cautious, creative, and more.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ccaecbb3-ca7f-5488-b126-07086b18f27b
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Temporal Discounting'
+  description: 'Utilize Temporal Discounting to assess significant business decisions. Consider how the value of outcomes changes over time and how that might influence the decision-making process.'
+  color: '#FF5733'
+  image: clock
+  template: "Use Temporal Discounting to analyze { business_decision | multiline | placeholder: a long-term investment | info: Describe the specific business decision you're analyzing }. Consider how the value of outcomes changes over time and how that might influence the decision-making process.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: baba4e06-6007-522f-9a34-50e7a043329e
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'The Five Whys Technique'
+  description: "Apply the Five Whys Technique to assess significant business decisions. Ask 'why?' multiple times to uncover the root cause of problems or challenges."
+  color: '#3498DB'
+  image: help-circle
+  template: "Utilize the Five Whys Technique to analyze { business_decision | multiline | placeholder: a recent project delay | info: Describe the specific business decision you're analyzing }. Ask 'why?' multiple times to get to the root cause of problems or challenges.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 2e6b8b01-4653-5407-ac3f-d0d8897f5844
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'OODA Loop Analysis'
+  description: 'Utilize the OODA Loop to assess significant business decisions. Cycle through observing the situation, orienting yourself, making a decision, and taking action, then repeat as necessary.'
+  color: '#E74C3C'
+  image: rotate
+  template: "Use the OODA Loop to evaluate { business_decision | multiline | placeholder: a competitive response strategy | info: Describe the specific business decision you're evaluating }. Cycle through observing the situation, orienting yourself, making a decision, and taking action, then repeating as necessary.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 470bd116-9044-5c6c-a55c-909c95adec6e
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Value Chain Analysis'
+  description: 'Apply Value Chain Analysis to assess significant business decisions. Examine all the activities performed by a company to create value and find opportunities for competitive advantage.'
+  color: '#8E44AD'
+  image: clipboard
+  template: "Apply Value Chain Analysis to evaluate { business_decision | multiline | placeholder: optimizing supply chain processes | info: Describe the specific business decision you're evaluating }. Examine all the activities performed by a company to create value and find opportunities for competitive advantage.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 75798951-32bd-5570-9706-5957c0cbc3bd
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Viral Loop Strategy'
+  description: 'Utilize the Viral Loop Strategy to evaluate significant business decisions. Construct a process where existing users help in recruiting new ones.'
+  color: '#27AE60'
+  image: activity
+  template: "Use Viral Loop Strategy to assess { business_decision | multiline | placeholder: user onboarding process | info: Describe the specific business decision you're evaluating }. Construct a process where existing users help in recruiting new ones.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 38282a11-60e2-52a3-a35b-58cec16e0cdd
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Étude de cas client"
+  description: "Des études de cas qui racontent la réussite d’un client."
+  color: '#9c27b0'
+  image: users
+  template: "Write a customer case study highlighting how { company_name | placeholder: Entreprise XYZ | info: Le nom de l’entreprise cliente | label: Client } used { product_name | placeholder: Produit ABC | info: Le nom du produit | label: Produit } to achieve success. Include customer quotes, customer success metrics, and visual elements.\nCase details:\n{ additional_case_details | placeholder: Les détails du projet | info: Ce qui a fait la réussite | label: Détails du cas }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: cf7f904c-1852-5fe0-833b-ed65f92f39ea
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Invitation à un événement"
+  description: "Des e-mails d’invitation qui donnent envie de venir."
+  color: '#673ab7'
+  image: calendar-event
+  template: "Write a persuasive email to increase attendance at our upcoming event about { event_theme | placeholder: Les dernières tendances de la tech | info: Le thème de l’événement | label: Thème de l’événement }.\nHere are additional details about the event to include:\n{ additional_event_details | info: Date, lieu, programme… | label: Détails pratiques }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 81d341c2-8249-5197-83e9-8b1bf05cd87f
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Internal Memos'
+  description: 'Draft effective internal memos for communication.'
+  color: '#2196f3'
+  image: book
+  template: "Write an internal memo to {department | label: Department/team | placeholder:the Marketing Department | info:the specific department or team } regarding { topic | placeholder:the upcoming product launch | info:the topic of the memo }.\nIn the memo, explain { key_details | multiline | placeholder:the objectives of the launch, target audience, key features, and expected outcomes | info:the key details } and the desired outcome. Provide an action plan with clear steps and timeline.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 4fcb9993-e612-5bad-85ae-98f0670b56a4
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Proposer un sujet à un journaliste"
+  description: "Des propositions de sujet efficaces pour la presse."
+  color: '#f44336'
+  image: news
+  template: "Pitch a story to { reporter | label: Journaliste ou média | placeholder: Awa Koné, Fraternité Matin | info: Le nom du journaliste ou du média }.\nStory details:  { story_details | multiline | info: Ce que vous voulez raconter | label: Le sujet proposé }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ae60b971-43d5-50b4-9a98-0d68ce62782e
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Communiqué de presse"
+  description: "Des communiqués de presse pour vos annonces."
+  color: '#ff9800'
+  image: article
+  template: "Instructions:\nWrite a press release for { company | label: Entreprise ou organisation | placeholder: XYZ Solutions | info: Le nom de votre entreprise ou organisation } announcing a recent achievement or milestone. Begin with a concise and attention-grabbing headline that summarizes the main news. In the opening paragraph, provide a brief overview of the announcement and its significance. In the following paragraphs, provide more details about the achievement, including any relevant statistics or data. Use quotes from company representatives or experts to add credibility and context to the announcement. End the press release with a brief company description and contact information for media inquiries.\nRemember to keep the press release concise, informative, and engaging, highlighting the key takeaways and benefits of the announcement.\nPress release details:\n{ press_release_details | multiline | info: Ce que le communiqué doit annoncer | label: Contenu de l’annonce }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 15532b14-2942-5886-addf-a5b764cb5a32
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Product Brochure'
+  description: 'Design effective product brochures for marketing.'
+  color: '#00bcd4'
+  image: file-text
+  template: "Create a brochure outlining the features and benefits of { product | placeholder:our latest product offering | info:the name of your product }. Include customer testimonials and a call to action.\nProduct details: \n{ details | multiline | label: Product details | info:Details about the product features, benefits, and customer testimonials }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 6ae2375a-1805-5366-ab54-05bf2731aed0
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Linkedin Connection Invite Message'
+  description: 'Craft compelling LinkedIn connection invite messages.'
+  color: '#4caf50'
+  image: brand-linkedin
+  template: "You are a recruiter trying to attract top talent.\nYou came across this LinkedIn profile { url | label: LinkedIn profile URL | placeholder:https://www.linkedin.com/in/john-doe/ | info:the URL of the LinkedIn profile }.\nYou have to pitch them and you can't write more than 500 characters.\nYour message should include:\n- the name of the company they're currently working for - praise for their areas of expertise - why they would be a good fit as a { role | label: Role you are hiring for | placeholder:Senior Software Engineer | info:the role you're hiring for } - some exciting news about { company_url | label: Company URL }\nThe message should be exciting and make them want to learn more about the opportunity.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e3816192-4b51-580f-b71b-b50c7617031e
+  type: completion
+  status: 1
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Présentation d’entreprise"
+  description: "Une présentation courte et juste de l’entreprise, pour parler à votre public."
+  color: '#FFB44C'
+  image: building
+  template: "Write short Bio for { select_platform | type:enum | options: Site web, X, Instagram, LinkedIn | label: Support } by considering following company: { company_name | placeholder: Le nom de votre entreprise | label: Nom de l’entreprise }\nUsing following company information:  { company_infromation | multiline | placeholder: Quelques mots sur votre entreprise | label: À propos de l’entreprise }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: d6806bd1-48ed-55ee-8e91-009b4c3ca37e
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Company Mission Writer'
+  description: "A clear and concise statement of your company's goals and purpose."
+  color: '#9E4BF1'
+  image: currency
+  template: "Write short company mission for following company: { company_name | placeholder:Your company name here }\nUsing following company information:  { company_infromation | multiline | placeholder:Type something about your company }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 1b02788a-5a41-514e-b92f-1fc8a75e1a87
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Company Vision Writer'
+  description: 'A vision that attracts the right people, clients, and employees.'
+  color: '#FF7D6A'
+  image: focus
+  template: "Write short company vision for following company: { company_name | placeholder:Your company name here }\nUsing following company information:  { company_infromation | multiline | placeholder:Type something about your company }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: c1b83e0a-1a3d-5c35-98e9-5f0b4201ec5b
+  type: completion
+  status: 0
+  category: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: 'Job Description Writer'
+  description: 'Generate job descriptions for any position in your company.'
+  color: '#3F75AF'
+  image: layout-distribute-horizontal
+  template: "Write a Job Description using following Job Title: { job_title | placeholder:Product Designer }\nUsing following company name:  { company_name | placeholder:Your company name here }\nUsing following company description:  { company_description | multiline | placeholder:Type something about your company }\nUsing following important requirements: { important_requirements | multiline | placeholder:Enter important requirements}\nUsing following additional information: { additional_informtions | multiline | placeholder:Enter additional informations}\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 0044f0f9-2da4-5283-89f4-82134498c812
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: '3 Step Outreach Sequence'
+  description: 'Create effective 3 step outreach sequences.'
+  color: '#8bc34a'
+  image: heart-handshake
+  template: "Generate a 3-step outreach sequence for { company_url | label: Company URL } selling to { target_customer | placeholder:prospective clients in the healthcare industry | info:the target customer segment }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 49820681-dc73-536f-a5d9-68fcf425a6e9
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Analyze Industry Trends'
+  description: 'Analyze industry trends and present findings.'
+  color: '#673ab7'
+  image: chart-line
+  template: "Analyze the industry trends for { industry | placeholder:the technology sector | info:the specific industry you're analyzing } in the { country | label: Country/region | placeholder:United States | info:the country/region you're focusing on } for the past 12 months and compare it to the same period last year.\nPresent your findings in a report.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: d8ec7879-5dc4-5474-87a2-80c97d4afd82
+  type: completion
+  status: 1
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: "Problèmes des clients"
+  description: "Les problèmes et les mots de vos clients cibles."
+  color: '#ff5722'
+  image: brain
+  template: "Act as a { target_persona | placeholder: Dirigeant de petite entreprise | info: Le profil de client visé | label: Client cible }. \nWhat pain points do they face and what language would they use for { goals | label: Ses objectifs | placeholder: Gagner des clients, augmenter son chiffre d’affaires, simplifier son organisation | info: Ce qu’il cherche à atteindre }?\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: a76fb61b-6e0e-51f6-9ab7-4845bdc9f68d
+  type: completion
+  status: 1
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: "Analyse concurrentielle"
+  description: "Les forces et les faiblesses de l’offre d’un concurrent."
+  color: '#3498DB'
+  image: chart-bar
+  template: "Conduct a full analysis of { competitor_company_name | placeholder: Entreprise XYZ | info: Le nom de l’entreprise concurrente | label: Concurrent } and identify the competitive advantages and disadvantages of their product.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 833aff30-b7f8-567c-984a-4804a6ed06ab
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Linkedin Boolean Search'
+  description: 'Conduct more targeted searches on LinkedIn Sales Navigator using boolean search techniques. Boolean searches allow you to combine keywords and operators to find specific profiles that match your criteria.'
+  color: '#4287f5'
+  image: user
+  template: "Write me a boolean search on variations of { roles | placeholder: job titles | info: Specify the job titles you're interested in } that I can plug into Sales Navigator search.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 1f5ad43e-795e-5e25-b9ae-581c783d101c
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Personalized Cold Email From LinkedIn Profile'
+  description: 'Craft effective personalized cold emails using LinkedIn profile information to engage potential clients.'
+  color: '#FF5733'
+  image: at
+  template: "Write a personalized cold email to { linkedin_profile_url | placeholder: the prospect's LinkedIn profile URL | info: Provide the LinkedIn profile URL of the recipient } selling { product_description | multiline | placeholder: your cutting-edge product | info: Describe your innovative product offering }.\nMake sure the first 7 words of the email catch the reader's attention. Make the email 4-6 sentences.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 0bfd201d-9b75-5dc1-8a5e-b5c39dfd4a6c
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Research Prospect From Linkedin'
+  description: 'Gather insightful information about potential leads from their LinkedIn profiles to tailor your sales approach effectively.'
+  color: '#59A14F'
+  image: search
+  template: "Summarize { linkedin_profile_url | placeholder: the prospect's LinkedIn profile | info: Provide the LinkedIn profile URL of the potential lead } into 10 bullet points, brainstorming the pain points they might have around { topic | placeholder: your product's value proposition | info: Understand the unique challenges your product solves }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 11b2620f-858c-55ad-9fed-24da3f6b01ff
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Amazon Product Features'
+  description: 'Advantages and features of your products that will make them irresistible to shoppers.'
+  color: '#ff9900'
+  image: brand-amazon
+  template: "Write product features of following product for amazon.com: { produc_name | placeholder:Macbook Pro 14' | info:Type your product name here } Using following product description: {product_description | multiline | placeholder:Product description here} Using following target keywords: { target_keywords | placeholder: Desinging, Video Editing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\n\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 5b9556ee-f3bc-5a57-b6b7-99164f59fc0f
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Amazon Product Titles'
+  description: 'Product titles that will make your product stand out in a sea of competition.'
+  color: '#ff9900'
+  image: brand-amazon
+  template: "Write 5 product titles of following product for amazon.com: { produc_name | placeholder:Macbook Pro 14' | info:Type your product name here } Using following product description: {product_description | multiline | placeholder:Product description here} Using following keywords: { keywords | placeholder: Desinging, Video Editing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\n\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 2333ffdd-a572-5086-a3ed-c7a54add6eb3
+  type: completion
+  status: 0
+  category: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: 'Amazon Product Descriptions'
+  description: 'Descriptions for Amazon products that rank on the first page of the search results.'
+  color: '#ff9900'
+  image: brand-amazon
+  template: "Write short description of following product for amazon.com: { produc_name | placeholder:Macbook Pro 14' | info:Type your product name here } Using following product description: {product_description | multiline | placeholder:Product description here} Using following target keywords: { target_keywords | placeholder: Desinging, Video Editing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\n\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e78bc2d8-771d-5f8e-939a-408fd4b4986c
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "E-mail AIDA"
+  description: "Des campagnes e-mail selon la méthode Attention, Intérêt, Désir, Action."
+  color: '#ff9800'
+  image: mail
+  template: "Using the 'Attention-Interest-Desire-Action' framework, write an email marketing campaign that highlights the { features | multiline | placeholder: Ce qui le distingue | info: Ses qualités propres | label: Caractéristiques } of our { product | label: Il s’agit d’un | options: produit,service | placeholder: produit ou service } and explains how these { advantages | placeholder: Ses avantages | label: Avantages } can be helpful to { customer_persona | placeholder: Notre public cible | info: Les clients que vous visez | label: Public visé }.\nElaborate on the { benefits | label: Bénéfices pour le client | multiline | placeholder: Ce que le client y gagne } of our product and how it can positively impact the reader.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 91950031-f48d-5780-bc63-440620d77d7e
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "Objets d’e-mail"
+  description: "Des objets d’e-mail qui donnent envie d’ouvrir."
+  color: '#673ab7'
+  image: mail
+  template: "Develop five subject lines for a cold email offering { name | label: Produit ou service | placeholder: Le nom de votre produit ou service | info: Ce que vous proposez } to a potential client.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: aaf3f81f-d90a-5f4e-8036-020dbe5113a4
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "E-mail CAB"
+  description: "Des campagnes e-mail selon la méthode Caractéristiques, Avantages, Bénéfices."
+  color: '#e91e63'
+  image: mail
+  template: "Using the 'Features-Advantages-Benefits' framework, please write an email marketing campaign that highlights the { features | multiline | placeholder: Ce qui le distingue | info: Ses qualités propres | label: Caractéristiques } of our { product | label: Il s’agit d’un | options: produit,service | placeholder: produit ou service } and explains how these { advantages | placeholder: Ses avantages | label: Avantages } can be helpful to { customer_persona | placeholder: Notre public cible | info: Les clients que vous visez | label: Public visé }.\nElaborate on the { benefits | label: Bénéfices pour le client | multiline | placeholder: Ce que le client y gagne | info: L’effet positif pour lui } of our product and how it can positively impact the reader.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 78f302e7-340a-5dc1-9f90-356b4879989c
+  type: completion
+  status: 0
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: 'Newsletter From Recent News'
+  description: 'Craft engaging newsletters from recent news.'
+  color: '#009688'
+  image: news
+  template: "Find recent news about {topic_or_event | placeholder:a current event or topic | info:the subject you're focusing on} and then turn it into a long-form newsletter consisting of a subject line, intro, body paragraph, bullet point list, and a conclusion.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e7ee884c-1ade-5722-9101-e5b50b08910c
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "Idées de newsletter"
+  description: "Des pistes pour une newsletter qui compte."
+  color: '#03a9f4'
+  image: bulb
+  template: "What are the top trends in { industry | placeholder: Votre secteur | info: Le domaine dans lequel vous travaillez | label: Secteur } that I can include in my next newsletter focused on { details_about_newsletter | multiline | placeholder: Le sujet précis | info: Ce dont la newsletter doit parler | label: Sujet de la newsletter }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: f940c876-4a0d-5594-b654-cb838bd15cc6
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "E-mail PAS"
+  description: "Des campagnes e-mail selon la méthode Problème, Agitation, Solution."
+  color: '#ffeb3b'
+  image: mail
+  template: "Using the 'Pain-Agitate-Solution' framework, please write an email marketing campaign that highlights the { features | multiline | placeholder: Ce qui le distingue | info: Ses qualités propres | label: Caractéristiques } of our { product | label: Il s’agit d’un | options: produit,service | placeholder: produit ou service | info: Ce que vous proposez } and explains how these { advantages | placeholder: Ses avantages | info: Ses avantages | label: Avantages } can be helpful to { customer_persona | placeholder: Notre public cible | info: Les clients que vous visez | label: Public visé }.\nElaborate on the { benefits | label: Bénéfices pour le client | multiline | placeholder: Ce que le client y gagne | info: L’effet positif pour lui } of our product and how it can positively impact the reader.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 9e7acc13-190d-5a82-8c75-cc9ac343f1be
+  type: completion
+  status: 0
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: 'Backlink Outreach Email'
+  description: 'Reach out to other websites for link exchange opportunities.'
+  color: '#6ac259'
+  image: mail
+  template: "Write a link-exchange outreach email on behalf of { name | placeholder: John Doe | info: Name of the person who will write the email } from { company | placeholder: Acme SEO Services | info: Name of the company that the person who will write the email works for } to ask for a backlink from their { website_url | placeholder:example.com | info: Their Website URL } to { your_website_url | placeholder:yourwebsite.com | info: Company's Website URL}.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: d020d47b-9ea7-5c2f-90bb-2bd7f7089f09
+  type: completion
+  status: 1
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "Rédiger un e-mail"
+  description: "Des e-mails professionnels pour engager prospects et clients."
+  color: '#FF823B'
+  image: mail
+  template: "Write short email to following recipient: { name | placeholder: Aminata Diallo | info: Le nom de la personne qui recevra l’e-mail | label: Destinataire } Using following recipient position: { position | placeholder: Directrice marketing | info: Son poste | label: Fonction du destinataire } Using following description: { description | placeholder: Proposer un rendez-vous pour présenter notre offre vidéo. | info: Ce que l’e-mail doit dire | label: Objet de l’e-mail }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 339b8a5a-ca9e-5e7c-95bd-c44988de761e
+  type: completion
+  status: 0
+  category: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: 'Personalized Cold Emails'
+  description: 'Write cold emails that actually work and get responses.'
+  color: '#3473A4'
+  image: mail-cog
+  template: "Write personalized short cold email without benefits that send from: { from | placeholder: Erlich Bachman | info: Type your or company name } This email send to: { to | placeholder: John Doe | info: Type recipient name } Using following goal text: { goal | placeholder:Following up on an email we sent earlier } Using following scenario: { scenario | placeholder:AI software that helps businesses to manage their customers and leads over the chatbots. }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: dc7d92a7-7bbe-55bf-ab7d-d731867384eb
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Légendes de publication"
+  description: "Des légendes qui font réagir votre communauté."
+  color: '#FFB366'
+  image: text-caption
+  template: "Write a catchy caption about { theme | placeholder: Notre nouvelle collection | info: Ce que la publication montre | label: Sujet de la publication } and infuse it with playful language. Engage users by asking them questions, incorporating emojis, and concluding with three relevant hashtags.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 30560120-9660-55ff-9706-6c0180709197
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Calendrier éditorial"
+  description: "Un calendrier de publications structuré pour vos réseaux sociaux."
+  color: '#6E8CD5'
+  image: calendar
+  template: "Generate a content calendar about { topic | placeholder: Le lancement de notre produit | info: Ce que le calendrier doit couvrir | label: Sujet }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 556b3480-53fd-54b9-9af1-9a5596cd3ae5
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Accroches"
+  description: "Des accroches qui donnent plus d’impact à vos publications."
+  color: '#F28888'
+  image: news
+  template: "Write 5 attention-grabbing headlines for a { platform | placeholder: Instagram | info: Le réseau visé | label: Réseau social } post on { topic | placeholder: Des conseils pour bien manger | info: Le thème de la publication | label: Sujet } for { audience | placeholder: Des cadres pressés | info: Les personnes que vous voulez toucher | label: Public visé }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 40fbba68-38b4-5680-8609-f00998855017
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Légendes Instagram"
+  description: "Des légendes Instagram qui mettent votre produit en valeur et parlent à votre public."
+  color: '#E973A8'
+  image: brand-instagram
+  template: "Write 5 variations of Instagram captions for { product | placeholder: Nos bijoux faits main | info: Ce qui rend votre produit unique | label: Produit }.\nUse friendly, human-like language that appeals to { target_audience | placeholder: Les passionnés de mode | info: Les personnes que vous voulez toucher | label: Public visé }.\nEmphasize the unique qualities of { product | placeholder: these exquisite pieces | info: Highlight the distinct features of your jewelry line },\nuse ample emojis, and don't sound too promotional.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 9b95a85d-6150-5f01-b073-fa17e73ca72a
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Publication LinkedIn"
+  description: "Une publication LinkedIn qui capte l’attention et raconte une histoire."
+  color: '#0077B5'
+  image: brand-linkedin
+  template: "Create a narrative LinkedIn post using immersive writing about { topic | placeholder: L’avenir du télétravail | info: Le sujet de la publication | label: Sujet }.\nDetails:\n{ details | multiline | placeholder: - Les avantages\\n- L’effet sur la culture d’entreprise\\n- Les défis et les solutions | info: Les points clés, en liste à puces | label: Points à aborder }\nUse a mix of short and long sentences. Make it punchy and dramatic.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 963fea3a-cbc9-5a03-98fa-df6d3b02c88a
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Script TikTok"
+  description: "Un script de vidéo TikTok qui accroche et donne envie de regarder jusqu’au bout."
+  color: '#69C9D0'
+  image: brand-tiktok
+  template: "Write a super engaging TikTok video script on { topic | placeholder: Trois astuces de cuisine rapides | info: Le sujet de la vidéo | label: Sujet }. Each sentence should catch the viewer's attention to make them keep watching.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 16d00611-2d11-5001-909d-b2d7d701f493
+  type: completion
+  status: 0
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: 'Give a Controversial Opinion on [topic], Then Turn It into a Twitter Thread'
+  description: 'Express a thought-provoking opinion on a particular topic and craft it into a Twitter thread to spark meaningful discussions.'
+  color: '#000000'
+  image: brand-x
+  template: "Give a controversial opinion on { topic | placeholder: the role of AI in job automation | info: Choose your topic, e.g., the role of AI in job automation }, then turn it into a Twitter thread.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 41a85cbd-7932-5f60-9a20-9aa7bcb9e9c5
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Description YouTube"
+  description: "Une description de vidéo YouTube courte et convaincante."
+  color: '#FF0000'
+  image: brand-youtube
+  template: "Write a 100-word YouTube video description that compels [audience]\nto watch a video on { topic | placeholder: Bien cadrer ses photos | info: Le sujet de la vidéo | label: Sujet de la vidéo }\nand mentions the following keywords:\n{ keywords | multiline | placeholder: photographie, réglages, composition | info: Les mots-clés liés à la vidéo | label: Mots-clés }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 837742b7-c293-54bb-9c44-8ebe7c9f4e3e
+  type: completion
+  status: 0
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: 'Google My Business - Event Post'
+  description: 'Generate event details for your Google My Business event posts'
+  color: '#4285F4'
+  image: brand-google
+  template: "Generate short event details for Google My Business - Event Posts using following event informations: { tell_us_about_your_event | placeholder: Yoga class on our outdoor patio. Free pint of beer and socializing afterward. Saturday Mar 27th 5-9pm. }\nFollow the following structure: Event name: Event details:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e6ab1781-e4f6-50bc-a2d2-f687b5821bf9
+  type: completion
+  status: 0
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: 'Google My Business - Offer Post'
+  description: 'Generate offer details for your Google My Business offer posts'
+  color: '#4285F4'
+  image: brand-google
+  template: "Generate short offer details for Google My Business - Offer Posts using following offer informations: { tell_us_about_your_offer | placeholder: Free seats up to 100 teammates }\nUsing following company name: { company_name | placeholder: Slack | info: Type your company or product name }\nFollow the following structure: Offer title: Offer details:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 9a36ce27-cf52-5e7c-97f3-3497bf23fc60
+  type: completion
+  status: 0
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: 'Google My Business - Product Description'
+  description: 'Generate product descriptions for your Google My Business'
+  color: '#4285F4'
+  image: brand-google
+  template: "Generate short product description for Google My Business using following product name: { company_name | placeholder: Slack | info: Type your company or product name }\nUsing following product description: { tell_us_about_your_offer | placeholder: Free seats up to 100 teammates }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: f301393e-c584-57d3-9cd1-3c5bec55afd5
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Publications X"
+  description: "Des publications pour X qui ont des chances d’être partagées."
+  color: '#000000'
+  image: brand-x
+  template: "Write short viral tweets for Twitter using following informations: { what_is_your_tweet_about? | placeholder: Votre sujet ici | label: Sujet de la publication }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 0e21c71a-5990-5e52-a275-ea5bcb706ec0
+  type: completion
+  status: 1
+  category: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Épingle Pinterest"
+  description: "Des titres et descriptions d’épingles qui attirent clics et visites."
+  color: '#E60023'
+  image: brand-pinterest
+  template: "Create great Pinterest pin title and description about following information: { tell_us_about_the_pin | placeholder: Des offres de voyage abordables | label: Sujet de l’épingle }\nUsing following keywords: { keywords | placeholder: Italie,France | info: Séparez les mots-clés par une virgule, sans espace après. | label: Mots-clés }\nUsing following product name: { company_name | placeholder: Évasion | info: Le nom de votre entreprise ou produit | label: Entreprise ou produit }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: a630b718-4681-552b-b272-e13ece398d8d
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Customer Case Study'
+  description: 'Create compelling customer success stories.'
+  color: '#00bcd4'
+  image: users
+  template: "Write a customer case study highlighting how { company_name | placeholder:Acme Inc. } used { product_name | placeholder:Product X } to achieve success. Include customer quotes, success metrics, and visual elements.\nCase details: { additional_case_details | multiline | placeholder:Notable challenges faced and solutions implemented | info:The additional details of the case study }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: b47c0d7d-303e-5899-ac45-36f615f7e2d3
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Questions fréquentes (FAQ)"
+  description: "Une FAQ complète, pensée pour le référencement."
+  color: '#ff9800'
+  image: help-circle
+  template: "Create a list of { count | label: Nombre de questions | placeholder: 10 | info: Combien de questions créer | value: 10 } frequently asked questions about { keywords | multiline | placeholder: Vos mots-clés | info: Les mots-clés à couvrir | label: Mots-clés } and provide answers for each one of them considering the SERP and rich result guidelines.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 32024eec-a3ef-57a6-9475-292080948f21
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Titres d’article"
+  description: "Des titres d’article efficaces et accrocheurs."
+  color: '#03a9f4'
+  image: heading
+  template: "Generate 10 attention-grabbing headlines for an article about { topic | placeholder: Le sujet de votre choix | info: Le thème principal de l’article | label: Sujet }.\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: e0b26d00-b356-5d69-b2c9-1b48df1f2426
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Page d’atterrissage"
+  description: "Les textes d’une page d’atterrissage convaincante."
+  color: '#4caf50'
+  image: copy
+  template: "Create website copy about { about | label: Sujet de la page | placeholder: Votre produit ou service | info: Ce que la page doit présenter }.\nFollow the following structure:\nHero\nSubheader\nCall to action\nTagline\nH2\nParagraph\nH2\nParagraph\nH2\nParagraph\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 18f85792-8583-551e-83e2-ea3946f5def9
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Proposition de valeur"
+  description: "Une phrase claire et forte qui dit ce que votre offre apporte."
+  color: '#FFA437'
+  image: current-location
+  template: "Describe the following sentence with less and specific words:\n{ description | multiline | placeholder: Décrivez votre produit | label: Votre offre }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 24bb9eec-4257-5f38-9a4d-6e80e7801e72
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Homepage - Title and Meta Descriptions'
+  description: 'Write SEO optimized title tags and meta descriptions for homepages that will rank well on Google.'
+  color: '#7A61F5'
+  image: seo
+  template: "Write SEO optimized title tag and meta description for homepages that will rank well on Google for following product: { product_name | placeholder:Slack | info: Type your company or product name}\nUsing following product description: { product_description | multiline | placeholder:Describe your product }\nUsing following keywords: { keywords | placeholder: Marketing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\nFollow the following structure: Title Tag: Meta Description:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 8db03e38-18dd-53d5-b038-8cc950994942
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Services Page - Title and Meta Descriptions'
+  description: 'Write SEO optimized title tags and meta descriptions for services page that will rank well on Google.'
+  color: '#FF885B'
+  image: seo
+  template: "Write SEO optimized title tag and meta description for services page that will rank well on Google for following product: { product_name | placeholder:Slack | info: Type your company or product name}\nUsing following product description: { product_description | multiline | placeholder:Describe your product }\nUsing following keywords: { keywords | placeholder: Marketing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\nFollow the following structure: Title Tag: Meta Description:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 87bd5884-b688-551b-a125-29a07b5fc9b1
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Blog Post - Title and Meta Descriptions'
+  description: 'Write SEO optimized title tags and meta descriptions for blog posts that will rank well on Google.'
+  color: '#437CC7'
+  image: seo
+  template: "Write SEO optimized title tag and meta description for blog post that will rank well on Google for following company: { product_name | placeholder:Slack | info: Type your company or product name}\nUsing following blog post title: { blog_post_title | multiline | placeholder:Your blog post title here}\nUsing following blog post description: { blog_post_description | multiline | placeholder:Your content here }\nUsing following keywords: { keywords | placeholder: Marketing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\nFollow the following structure: Title Tag: Meta Description:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 3d94e04d-069a-5f79-a666-0210a68deee8
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Product Page - Title and Meta Descriptions'
+  description: 'Write SEO optimized title tags and meta descriptions that will rank well on Google for product pages.'
+  color: '#FF6530'
+  image: seo
+  template: "Write SEO optimized title tag and meta description for product page that will rank well on Google for following company: { company_name | placeholder:your company name here }\nUsing following product name: { product_name | placeholder:Your product name here }\nUsing following product description: { product_description | multiline | placeholder:Describe your product }\nUsing following keywords: { keywords | placeholder: Marketing, Copywriting | info:Separate keywords with a comma. Do not use a space after the comma. }\nFollow the following structure: Title Tag: Meta Description:\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: ab8f8f82-5c71-50a8-beb9-2678639b9cff
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Sous-titre de page"
+  description: "Des sous-titres (H2) informatifs pour vos sites et pages d’atterrissage."
+  color: '#4678C2'
+  image: h-2
+  template: "Create 3 delightfully informative sub-headlines (H2) for websites and landing pages using following product description: { product_description | multiline | placeholder: Décrivez votre produit | label: Description du produit }\nUsing following company name: { company_name | placeholder: Le nom de votre entreprise | label: Nom de l’entreprise }\nUsing following Headline: { headline | placeholder: Votre titre | info: Le titre sous lequel ira ce sous-titre | label: Titre principal }\nAdditional instructions: - Write it in { language } language by using {tone} voice tone.\n"
+-
+  id: 748a377b-bd75-5937-a9cb-cf99d42a057d
+  type: completion
+  status: 0
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: 'Landing Page Headline Writer'
+  description: 'Unique and catchy headlines that are perfect for your product or service.'
+  color: '#FFA14B'
+  image: heading
+  template: "Generate landing page headline for following product: { product_name | placeholder:Product name here | info:Type your company, product or service name here }\nUsing following product description: { product_description | multiline | placeholder:Describe your product }\nAdditional instructions: - Write it in { language }\n"
+-
+  id: 02a814dd-a4b1-5cb0-a2f1-6476afde7e84
+  type: completion
+  status: 1
+  category: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Appel à l’action"
+  description: "Des appels à l’action qui font passer à l’acte et augmentent vos ventes."
+  color: '#8247F2'
+  image: box-align-top
+  template: "Generate 3 short and specific call-to-action text for following description: { description | multiline | placeholder: Votre texte ici | info: Décrivez votre activité, produit ou service | label: Votre activité }\nAdditional instructions: - Write it in { language }\n"

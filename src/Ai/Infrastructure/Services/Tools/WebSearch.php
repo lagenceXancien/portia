@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\MessageRole;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -19,6 +20,9 @@ use Easy\Container\Attributes\Inject;
 use Override;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Billing\Domain\Services\BillingService;
 
 final class WebSearch extends AbstractTool implements ToolInterface
 {
@@ -31,16 +35,15 @@ final class WebSearch extends AbstractTool implements ToolInterface
         private WebResearchProviderInterface $provider,
         private WebResearchResultNormalizer $normalizer,
         private CostCalculator $calc,
-
         #[Inject('option.features.tools.web_search.is_enabled')]
         private ?bool $isEnabled = null,
-
         #[Inject('option.web_research.defaults.search_limit')]
         private ?int $defaultLimit = null,
-
         #[Inject('option.web_research.defaults.region_profile')]
         private ?string $defaultRegionProfile = 'ci_africa_world',
-    ) {}
+        private ?BillingService $billing = null,
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -55,7 +58,9 @@ final class WebSearch extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
         $date = $this->currentDateContext();
 
@@ -149,6 +154,18 @@ final class WebSearch extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        // Provider first, cost afterwards was the rule here: a workspace at
+        // zero credit could drive twenty rounds of paid calls. Check first,
+        // and hand the model a result instead of failing the whole answer.
+        try {
+            $this->billing?->assertCanConsume($workspace, new Model('web_research'));
+        } catch (InsufficientCreditsException | UsageLimitException $error) {
+            throw new CallException(
+                'Not enough credit for web search. Answer without it and tell the user.',
+                previous: $error
+            );
+        }
+
         $query = trim((string) ($params['query'] ?? ''));
         if ($query === '') {
             throw new CallException('Missing parameter: query');

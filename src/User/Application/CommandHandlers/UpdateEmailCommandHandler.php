@@ -32,7 +32,7 @@ class UpdateEmailCommandHandler
             ? $cmd->id
             : $this->repo->ofUniqueKey($cmd->id);
 
-        if ($cmd->email->value === $user->getEmail()->value) {
+        if ($cmd->email->value === $user->getEmail()?->value) {
             return $user;
         }
 
@@ -42,10 +42,10 @@ class UpdateEmailCommandHandler
         );
 
         try {
-            $otherUser = $this->repo->ofEmail($user->getEmail());
+            $otherUser = $this->repo->ofEmail($cmd->email);
 
             if ($otherUser->getId() != $user->getId()) {
-                throw new EmailTakenException($user->getEmail());
+                throw new EmailTakenException($cmd->email);
             }
         } catch (UserNotFoundException $th) {
             // Do nothing

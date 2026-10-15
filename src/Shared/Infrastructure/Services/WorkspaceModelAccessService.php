@@ -60,10 +60,16 @@ class WorkspaceModelAccessService
         return $keys;
     }
 
+    /**
+     * @param bool $offStillRuns An Agent runs on its provider's own runtime, not on the
+     *     registry's chat service: its model may be switched off for the chat (15/10, all
+     *     text through OpenRouter) and still be granted to the workspace.
+     */
     public function isAccessible(
         WorkspaceEntity $workspace,
         string|Model $model,
-        ?string $type = null
+        ?string $type = null,
+        bool $offStillRuns = false,
     ): bool {
         $key = $model instanceof Model ? $model->value : $model;
 
@@ -82,7 +88,7 @@ class WorkspaceModelAccessService
                     continue;
                 }
 
-                if (!($candidate['enabled'] ?? false)) {
+                if (!$offStillRuns && !($candidate['enabled'] ?? false)) {
                     return false;
                 }
 

@@ -1,25 +1,28 @@
 <x-form>
-    <form class="flex flex-col gap-8" @submit.prevent="viewRequirement()">
-        <h1>Avatawork Installation</h1>
+	<form class="flex flex-col gap-6" @submit.prevent="viewRequirement()">
+		<div class="flex flex-col gap-1">
+			<h1>Welcome to Avatawork</h1>
+			<p class="text-sm text-content-dimmed">
+				Let's get your AI platform up and running.
+			</p>
+		</div>
 
-        <p class="text-intermediate-content">
-            Welcome! Avatawork is an AI Powered Content Platform (web application)
-            that allows
-            you generate blogs, social media content, marketing emails,
-            programming
-            codes, images and more.
-        </p>
+		<p class="text-intermediate-content">
+			Avatawork is a SaaS-ready AI platform. Chat with leading AI models, write
+			content, generate images and videos, create voiceovers, transcribe
+			audio, and build custom assistants and chatbots — all in one place.
+		</p>
 
-        <p class="flex items-center gap-2 text-sm text-intermediate-content">
-            Installation process is very easy and it takes less than a minute!
-            <i class="text-xl ti ti-sparkles text-success"></i>
-        </p>
+		<p class="text-sm text-intermediate-content">
+			<i class="ti ti-sparkles text-success"></i>
+			Setup only takes a few minutes: check the server,
+			connect the database, create your account and pick starter content.
+		</p>
 
-        <button type="submit" class="w-full button group"
-            :processing="isProcessing">
-            {% include "snippets/spinner.twig" %}
+		<button type="submit" class="w-full button group" :processing="isProcessing">
+			{% include "snippets/spinner.twig" %}
 
-            Start installation
-        </button>
-    </form>
+			Start installation
+		</button>
+	</form>
 </x-form>

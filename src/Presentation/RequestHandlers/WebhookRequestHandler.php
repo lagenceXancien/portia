@@ -26,7 +26,8 @@ class WebhookRequestHandler implements RequestHandlerInterface
     public function __construct(
         private PaymentGatewayFactoryInterface $factory,
         private ContainerInterface $container
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -41,8 +42,14 @@ class WebhookRequestHandler implements RequestHandlerInterface
 
         try {
             $handler->handle($request);
-        } catch (WebhookException $th) {
-            return new JsonResponse(['error' => $th->getMessage()], StatusCode::BAD_REQUEST);
+        } catch (WebhookException) {
+            return new JsonResponse(
+                [
+                    'code' => 'invalid_webhook',
+                    'error' => 'Webhook request was rejected.',
+                ],
+                StatusCode::BAD_REQUEST,
+            );
         }
 
         return new EmptyResponse();

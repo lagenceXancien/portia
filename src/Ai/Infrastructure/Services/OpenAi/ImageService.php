@@ -13,6 +13,7 @@ use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\InputMediaStore;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,8 +33,6 @@ use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
@@ -41,10 +40,11 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         private Client $client,
         private CostCalculator $calc,
         private CdnInterface $cdn,
+        private InputMediaStore $inputs,
         private ModelRegistry $registry,
         private BillingService $billing,
         private EntityManagerInterface $em,
-        private SafeFileRemover $files,
+
         #[Inject('option.features.is_safety_enabled')]
         private bool $checkSafety = true
     ) {
@@ -66,7 +66,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         }
 
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
         $estimate = $this->calc->estimate($model, CostCalculator::OUTPUT);
@@ -94,12 +94,11 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
             $data['style'] = $params['style'];
         }
 
-        if ($model->value === 'gpt-image-1') {
+        if (str_starts_with($model->value, 'gpt-image-')) {
             $data['moderation'] = $this->checkSafety ? 'auto' : 'low';
         }
 
         $resources = [];
-        $temporaryPaths = [];
         if (
             isset($params['images'])
             && is_array($params['images'])
@@ -107,18 +106,15 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         ) {
             /** @var UploadedFileInterface $image */
             foreach ($params['images'] as $image) {
-                $filename = (string) $image->getClientFilename();
-                $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-                // The extension comes from the client: keep it out of the
-                // temporary path unless it is a plain short token.
-                if (preg_match('/\A[a-z0-9]{1,8}\z/', $ext) !== 1) {
-                    $ext = 'bin';
-                }
-                $path = $this->files->temporaryDirectory() . '/' . uniqid('openai-input-', true) . '.' . $ext;
-                $image->moveTo($path);
-                $temporaryPaths[] = $path;
+                // Read back off the CDN rather than moveTo()-ing the upload
+                // into a temp file: the move is destructive, and the copy the
+                // command handler already made is right there.
+                $key = $this->inputs
+                    ->store($image, $workspace, $user)
+                    ->getObjectKey()
+                    ->value;
 
-                $resource = fopen($path, 'r');
+                $resource = $this->cdn->readStream($key);
                 $resources[] = $resource;
 
                 $data['image[]'] = $resource;
@@ -142,20 +138,13 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
             try {
                 fclose($resource);
             } catch (Throwable $th) {
-                // Failed to close the resource; the file is removed below anyway.
+                // Failed to close the handle, this is not a big deal, so we
+                // can ignore it
             }
-        }
-        foreach ($temporaryPaths as $temporaryPath) {
-            $this->files->removeFile(
-                $temporaryPath,
-                FileRemovalPurpose::TEMPORARY,
-                (string) $user->getId()->getValue(),
-                (string) $workspace->getId()->getValue(),
-            );
         }
 
         if (!isset($resp->data) || !is_array($resp->data) || count($resp->data) === 0) {
-            throw new DomainException('Failed to generate image');
+            throw new DomainException('Image generation failed.');
         }
 
         $content = base64_decode($resp->data[0]->b64_json);
@@ -197,7 +186,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         return $entity;
     }

@@ -1,0 +1,155 @@
+{% extends "/layouts/main.twig" %}
+
+{% set active_menu = '/admin/blog' %}
+{% block title 'Blog & newsletter' %}
+
+{% set notices = {
+  saved: __('Publishing settings saved.'),
+  published: __('Post published.'),
+  scheduled: __('Post scheduled.')
+} %}
+
+{% block template %}
+<div class="flex flex-col gap-8">
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div class="max-w-3xl">
+      <h1>Blog & newsletter</h1>
+      <p class="mt-2 text-content-dimmed">
+        {{ __('Publish your articles, tutorials and news on the web, then send them to your subscribers, all from one place.') }}
+      </p>
+    </div>
+
+    <div class="flex gap-3">
+      <a href="/blog" target="_blank" rel="noreferrer" class="button button-outline">
+        {{ __('View public blog') }}
+      </a>
+      <a href="/admin/blog/posts/new" class="button button-accent">
+        {{ __('New post') }}
+      </a>
+    </div>
+  </div>
+
+  {% if notice and notices[notice] is defined %}
+    <div class="box border-success/20 bg-success/5 text-success">
+      {{ notices[notice] }}
+    </div>
+  {% endif %}
+
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Published posts') }}</div>
+      <div class="mt-2 text-3xl font-bold">{{ stats.total_posts }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Drafts') }}</div>
+      <div class="mt-2 text-3xl font-bold">{{ stats.draft_posts }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Scheduled posts') }}</div>
+      <div class="mt-2 text-3xl font-bold">{{ stats.scheduled_posts }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Active subscribers') }}</div>
+      <div class="mt-2 text-3xl font-bold">{{ stats.total_subscribers }}</div>
+    </section>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('New subscribers (7 days)') }}</div>
+      <div class="mt-2 text-2xl font-semibold">{{ stats.new_subscribers_7d }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('New subscribers (30 days)') }}</div>
+      <div class="mt-2 text-2xl font-semibold">{{ stats.new_subscribers_30d }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Unsubscribes (30 days)') }}</div>
+      <div class="mt-2 text-2xl font-semibold">{{ stats.unsubscribes_30d }}</div>
+    </section>
+
+    <section class="box">
+      <div class="text-sm text-content-dimmed">{{ __('Newsletter sends') }}</div>
+      <div class="mt-2 text-2xl font-semibold">{{ stats.total_sends }}</div>
+    </section>
+  </div>
+
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <section class="box">
+      <div class="flex items-center justify-between gap-4">
+        <h2>{{ __('Recent posts') }}</h2>
+        <a href="/admin/blog/posts" class="text-sm text-content-dimmed hover:text-content">{{ __('See all') }}</a>
+      </div>
+
+      <div class="mt-4 flex flex-col gap-3">
+        {% for post in recent_posts %}
+          <a href="/admin/blog/posts/{{ post.id }}" class="flex flex-col gap-3 rounded-2xl border border-line p-4 hover:no-underline hover:bg-main/50 md:flex-row md:items-center md:justify-between">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="font-medium">{{ post.title ?: __('Untitled post') }}</div>
+                <span class="badge">{{ post.postType.value }}</span>
+                <span class="badge">{{ post.status.value }}</span>
+              </div>
+
+              {% if post.excerpt %}
+                <div class="mt-2 text-sm text-content-dimmed line-clamp-2">{{ post.excerpt }}</div>
+              {% endif %}
+            </div>
+
+            <div class="text-sm text-content-dimmed md:text-right">
+              {{ post.updatedAt ? post.updatedAt|date('d/m/Y H:i') : post.createdAt|date('d/m/Y H:i') }}
+            </div>
+          </a>
+        {% else %}
+          <div class="text-content-dimmed">{{ __('No posts yet.') }}</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="flex flex-col gap-6">
+      <section class="box">
+        <div class="flex items-center justify-between gap-4">
+          <h2>{{ __('Recent sends') }}</h2>
+          <a href="/admin/blog/subscribers" class="text-sm text-content-dimmed hover:text-content">{{ __('Subscribers') }}</a>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3">
+          {% for send in recent_sends %}
+            <div class="rounded-2xl border border-line p-4">
+              <div class="font-medium">{{ send.post.title ?: __('Untitled post') }}</div>
+              <div class="mt-1 text-sm text-content-dimmed">
+                {{ send.status.value }} • {{ send.sentCount }}/{{ send.recipientsCount }}
+              </div>
+              <div class="mt-1 text-xs text-content-dimmed">
+                {{ send.createdAt|date('d/m/Y H:i') }}
+              </div>
+            </div>
+          {% else %}
+            <div class="text-content-dimmed">{{ __('No sends yet.') }}</div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="box">
+        <h2>{{ __('Publishing') }}</h2>
+        <div class="mt-3 text-sm text-content-dimmed">
+          <div class="font-medium text-content">{{ publication_site.title }}</div>
+          {% if publication_site.description %}
+            <div class="mt-2">{{ publication_site.description }}</div>
+          {% endif %}
+        </div>
+
+        <div class="mt-4 flex gap-3">
+          <a href="/admin/blog/settings" class="button button-outline button-sm">{{ __('Open settings') }}</a>
+          <a href="/blog/subscribe" target="_blank" rel="noreferrer" class="button button-outline button-sm">{{ __('Subscribe page') }}</a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

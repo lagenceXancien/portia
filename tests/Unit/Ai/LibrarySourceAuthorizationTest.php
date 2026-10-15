@@ -9,6 +9,7 @@ use Ai\Application\CommandHandlers\GenerateVideoCommandHandler;
 use Ai\Application\Commands\GenerateImageCommand;
 use Ai\Application\Commands\GenerateVideoCommand;
 use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Application\Services\Titler;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
@@ -24,6 +25,7 @@ use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
+use Ai\Infrastructure\Services\InputMediaStore;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -39,13 +41,16 @@ use Laminas\Diactoros\UploadedFileFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
+use Presentation\AccessControls\PresetAccessControl;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Ai\ImagesApi;
 use Presentation\RequestHandlers\Api\Ai\VideoApi;
 use Presentation\RequestHandlers\Api\Editor\CreateEditorDocumentFromMessageRequestHandler;
 use Presentation\Validation\Validator;
+use Preset\Application\Services\PresetRequestComposer;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Helpers\ImageUploadHelper;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Email;
@@ -78,7 +83,12 @@ final class LibrarySourceAuthorizationTest extends TestCase
             $dispatcher,
             $repo,
             $cdn,
-            $this->accessControl()
+            $this->accessControl(),
+            $this->createStub(FileService::class),
+            new StreamFactory(),
+            new UploadedFileFactory(),
+            $this->createStub(PresetAccessControl::class),
+            $this->createStub(PresetRequestComposer::class),
         );
 
         $error = $this->captureNotFound(fn() => $handler->handle(
@@ -89,6 +99,46 @@ final class LibrarySourceAuthorizationTest extends TestCase
         ));
 
         self::assertSame('source_image_id', $error->param);
+        self::assertSame('resource_not_found', $error->errorCode);
+    }
+
+    public function testImageHandlerRejectsColleaguePrivateListedReferenceBeforeFileRead(): void
+    {
+        [$owner, $colleague, $workspace] = $this->sharedActors();
+        $source = new ImageEntity(
+            $workspace,
+            $owner,
+            new Model('source-image'),
+            visibility: Visibility::PRIVATE,
+        );
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $files = $this->createMock(FileService::class);
+        $files->expects(self::never())->method('getFileContents');
+
+        $handler = new ImagesApi(
+            $this->validator(),
+            $dispatcher,
+            $this->repositoryReturning($source),
+            $this->createStub(CdnInterface::class),
+            $this->accessControl(),
+            $files,
+            new StreamFactory(),
+            new UploadedFileFactory(),
+            $this->createStub(PresetAccessControl::class),
+            $this->createStub(PresetRequestComposer::class),
+        );
+
+        $error = $this->captureNotFound(fn() => $handler->handle(
+            $this->request($workspace, $colleague, [
+                'model' => 'target-image',
+                'source_image_ids' => [(string) $source->getId()],
+                'source_image_targets' => ['media:model_image'],
+            ])
+        ));
+
+        self::assertSame('source_image_ids', $error->param);
         self::assertSame('resource_not_found', $error->errorCode);
     }
 
@@ -156,16 +206,47 @@ final class LibrarySourceAuthorizationTest extends TestCase
         $billing = $this->billingWithNoCalls();
 
         $handler = new GenerateImageCommandHandler(
+            new Titler($factory),
             $factory,
             $this->createStub(WorkspaceRepositoryInterface::class),
             $this->createStub(UserRepositoryInterface::class),
             $repo,
             $billing,
+            $this->inputsWithNoWrites(),
             new LibraryItemReadPolicy(),
         );
 
         $command = new GenerateImageCommand($workspace, $colleague, 'target-image');
         $command->param('source_image_id', (string) $source->getId());
+
+        $this->expectException(LibraryItemNotFoundException::class);
+        $handler->handle($command);
+    }
+
+    public function testImageCommandRejectsPrivateListedSourceBeforeBillingProviderOrPersistence(): void
+    {
+        [$owner, $colleague, $workspace] = $this->sharedActors();
+        $source = new ImageEntity(
+            $workspace,
+            $owner,
+            new Model('source-image'),
+            visibility: Visibility::PRIVATE,
+        );
+
+        $factory = $this->providerFactoryWithNoCalls();
+        $handler = new GenerateImageCommandHandler(
+            new Titler($factory),
+            $factory,
+            $this->createStub(WorkspaceRepositoryInterface::class),
+            $this->createStub(UserRepositoryInterface::class),
+            $this->repositoryReturning($source, expectNoAdd: true),
+            $this->billingWithNoCalls(),
+            $this->inputsWithNoWrites(),
+            new LibraryItemReadPolicy(),
+        );
+
+        $command = new GenerateImageCommand($workspace, $colleague, 'target-image');
+        $command->param('source_image_ids', [(string) $source->getId()]);
 
         $this->expectException(LibraryItemNotFoundException::class);
         $handler->handle($command);
@@ -265,6 +346,38 @@ final class LibrarySourceAuthorizationTest extends TestCase
         self::assertSame('resource_not_found', $error->errorCode);
     }
 
+    public function testSelectedOutputIsResolvedOnlyInsideTheAuthorizedGeneration(): void
+    {
+        [$owner, , $workspace] = $this->sharedActors();
+        $source = new ImageEntity($workspace, $owner, new Model('source-image'));
+        for ($i = 0; $i < 2; $i++) {
+            $file = new \File\Domain\Entities\ImageFileEntity(
+                new Storage('external'), new ObjectKey("$i.png"), new Url("https://cdn.test/$i.png"),
+                new Size(100), new \File\Domain\ValueObjects\Width(1), new \File\Domain\ValueObjects\Height(1),
+                new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+            );
+            $source->addOutputFile($file);
+        }
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('getAdapterLookupKey')->willReturn('local');
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->method('ofId')->willReturn($source);
+        $handler = new ImagesApi(
+            $this->createStub(Validator::class), $this->createMock(Dispatcher::class), $repo,
+            $cdn, $this->accessControl(), $this->createStub(FileService::class), new StreamFactory(),
+            new UploadedFileFactory(), $this->createStub(PresetAccessControl::class), $this->createStub(PresetRequestComposer::class),
+        );
+        $method = new \ReflectionMethod($handler, 'resolveSourceImage');
+        $method->setAccessible(true);
+        $cmd = new GenerateImageCommand($workspace, $owner, 'test');
+        $payload = (object) ['source_image_id' => (string) $source->getId(), 'source_image_file_id' => (string) $file->getId()];
+        $method->invoke($handler, $cmd, $payload, $workspace, $owner);
+        self::assertSame('https://cdn.test/1.png', $cmd->params['source_image_url']);
+        $payload->source_image_file_id = (string) new \Shared\Domain\ValueObjects\Id();
+        $this->expectException(NotFoundException::class);
+        $method->invoke($handler, $cmd, $payload, $workspace, $owner);
+    }
+
     private function assertVideoBoundaryRejects(
         AbstractLibraryItemEntity $source,
         string $field,
@@ -286,6 +399,8 @@ final class LibrarySourceAuthorizationTest extends TestCase
             $this->createStub(FileService::class),
             new StreamFactory(),
             new UploadedFileFactory(),
+            $this->createStub(PresetAccessControl::class),
+            $this->createStub(PresetRequestComposer::class),
         );
 
         $error = $this->captureNotFound(fn() => $handler->handle(
@@ -305,12 +420,15 @@ final class LibrarySourceAuthorizationTest extends TestCase
         WorkspaceEntity $workspace,
         UserEntity $user,
     ): void {
+        $factory = $this->providerFactoryWithNoCalls();
         $handler = new GenerateVideoCommandHandler(
-            $this->providerFactoryWithNoCalls(),
+            new Titler($factory),
+            $factory,
             $this->createStub(WorkspaceRepositoryInterface::class),
             $this->createStub(UserRepositoryInterface::class),
             $this->repositoryReturning($source, expectNoAdd: true),
             $this->billingWithNoCalls(),
+            $this->inputsWithNoWrites(),
             new LibraryItemReadPolicy(),
         );
 
@@ -351,6 +469,15 @@ final class LibrarySourceAuthorizationTest extends TestCase
         $factory->expects(self::never())->method('create');
 
         return $factory;
+    }
+
+    /** Input media must not be stored for a request that is refused. */
+    private function inputsWithNoWrites(): InputMediaStore
+    {
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->expects(self::never())->method('write');
+
+        return new InputMediaStore($cdn, new ImageUploadHelper());
     }
 
     private function billingWithNoCalls(): BillingService&MockObject

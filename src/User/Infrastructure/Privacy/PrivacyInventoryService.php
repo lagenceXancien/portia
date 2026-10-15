@@ -40,6 +40,8 @@ final class PrivacyInventoryService
                     'owner_id = ?',
                     [$userId]
                 ),
+                'agent_work_owned_records' => $this->countText('agent_work_record', 'owner_id = ?', [(string) $user->getId()]),
+                'agent_work_dependencies' => $this->countText('agent_work_dependency', 'target_type = ? AND target_id = ?', ['user', (string) $user->getId()]),
                 'shared_workspace_memberships' => $this->count(
                     'workspace_user',
                     'user_id = ?',
@@ -165,8 +167,8 @@ final class PrivacyInventoryService
             foreach ($this->fileColumns($table->getForeignKeys()) as $column) {
                 $this->collectIds(
                     $ids,
-                    'SELECT ' . $this->quote($column) . ' FROM library_item WHERE '
-                    . $this->quote($column) . ' IS NOT NULL AND (workspace_id IN '
+                    'SELECT ' . $column . ' FROM library_item WHERE '
+                    . $column . ' IS NOT NULL AND (workspace_id IN '
                     . '(SELECT id FROM workspace WHERE owner_id = ?)'
                     . ' OR (user_id = ? AND visibility = 0))',
                     [$userId, $userId]
@@ -437,6 +439,11 @@ final class PrivacyInventoryService
     /**
      * @param list<string> $params
      */
+    private function countText(string $table, string $where, array $params): int
+    {
+        if (!$this->connection->createSchemaManager()->tablesExist([$table])) { return 0; }
+        return (int) $this->connection->fetchOne('SELECT COUNT(*) FROM ' . $this->quote($table) . ' WHERE ' . $where, $params);
+    }
     private function count(string $table, string $where, array $params): int
     {
         $schema = $this->connection->createSchemaManager();

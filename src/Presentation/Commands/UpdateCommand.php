@@ -12,7 +12,9 @@ use Plugin\Domain\Repositories\PluginRepositoryInterface;
 use Plugin\Infrastructure\Helpers\ComposerHelper;
 use Psr\Container\ContainerInterface;
 use Ramsey\Uuid\Nonstandard\Uuid;
+use RuntimeException;
 use Shared\Infrastructure\CacheManager;
+use Shared\Infrastructure\I18n\Catalog\CatalogRepository;
 use Shared\Infrastructure\FileSystem\FileSystemInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -21,6 +23,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 use ZipArchive;
 
 #[AsCommand(name: 'app:update')]
@@ -32,6 +35,7 @@ class UpdateCommand extends Command
         private ComposerHelper $helper,
         private CacheManager $cache,
         private FileSystemInterface $fs,
+        private CatalogRepository $catalogs,
         private DependencyFactory $df,
 
         #[Inject('config.dirs.root')]
@@ -122,7 +126,19 @@ class UpdateCommand extends Command
                         continue;
                     }
 
-                    $this->fs->copy($f->path(), substr($f->path(), strlen($backupDir)));
+                    $target = substr($f->path(), strlen($backupDir));
+
+                    if (str_ends_with($target, '.po')) {
+                        $this->restoreCatalog($f->path(), $target);
+                        continue;
+                    }
+
+                    if (basename($target) === 'locale.json') {
+                        $this->restoreCatalogue($f->path(), $target);
+                        continue;
+                    }
+
+                    $this->fs->copy($f->path(), $target);
                 }
 
                 $this->fs->deleteDirectory($backupDir . '/' . $path);
@@ -135,7 +151,13 @@ class UpdateCommand extends Command
         // Extract locales
         /** @var ExtractLocaleMessagesCommand */
         $cmd = $this->container->get(ExtractLocaleMessagesCommand::class);
-        $cmd->run(new ArrayInput([]), $output);
+
+        // An update runs from the admin area as often as from a terminal, and
+        // there is nobody there to answer a prompt.
+        $in = new ArrayInput([]);
+        $in->setInteractive(false);
+
+        $cmd->run($in, $output);
 
         // Synchronize default public directory contents with custom public 
         // directory if configured
@@ -158,5 +180,94 @@ class UpdateCommand extends Command
         $this->cache->clearCache();
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Merge the language catalogue rather than replacing it either way.
+     *
+     * The release decides which languages exist — copying the old file back
+     * whole means a language added by an update never appears. The
+     * installation decides which are switched on, and on an install that has
+     * never opened the admin page that choice lives nowhere else, so taking the
+     * release's flags would quietly switch languages off.
+     */
+    private function restoreCatalogue(string $backup, string $target): void
+    {
+        try {
+            $installed = json_decode($this->fs->read($backup), true);
+
+            if (!$this->fs->fileExists($target)) {
+                $this->fs->copy($backup, $target);
+
+                return;
+            }
+
+            $release = json_decode($this->fs->read($target), true);
+
+            if (!is_array($release) || !is_array($installed)) {
+                throw new RuntimeException('Unreadable locale catalogue.');
+            }
+
+            $chosen = [];
+
+            foreach ($installed['locales'] ?? [] as $locale) {
+                if (isset($locale['code'])) {
+                    $chosen[$locale['code']] = $locale;
+                }
+            }
+
+            $locales = [];
+
+            foreach ($release['locales'] ?? [] as $locale) {
+                $code = $locale['code'] ?? null;
+                $locales[] = $code !== null && isset($chosen[$code])
+                    ? [...$locale, 'enabled' => $chosen[$code]['enabled'] ?? false]
+                    : $locale;
+
+                unset($chosen[$code]);
+            }
+
+            // Anything the installation has that the release does not, such as
+            // a language somebody added by hand, stays.
+            $release['locales'] = [...$locales, ...array_values($chosen)];
+            $release['default'] = $installed['default'] ?? $release['default'] ?? 'en-US';
+
+            $this->fs->write(
+                $target,
+                json_encode($release, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+            );
+        } catch (Throwable) {
+            $this->fs->copy($backup, $target);
+        }
+    }
+
+    /**
+     * Put this installation's translations back, without losing the release's.
+     *
+     * Copying the old catalog over the new one keeps the operator's edits but
+     * discards every translation the release added, so strings introduced by
+     * the update would show up in English until somebody ran the translator by
+     * hand. Merging keeps both: the release's catalog is the base, and this
+     * installation's own translations win wherever it has them.
+     */
+    private function restoreCatalog(string $backup, string $target): void
+    {
+        try {
+            $operator = $this->catalogs->parse($this->fs->read($backup));
+
+            if ($this->fs->fileExists($target)) {
+                $release = $this->catalogs->parse($this->fs->read($target));
+                $this->catalogs->overlay($release, $operator);
+            } else {
+                // A language the release no longer ships stays as it was.
+                $release = $operator;
+            }
+
+            $this->fs->write($target, $this->catalogs->render($release));
+        } catch (Throwable) {
+            // Never lose an installation's translations to a parse error:
+            // fall back to what updating has always done.
+            $this->fs->copy($backup, $target);
+        }
     }
 }

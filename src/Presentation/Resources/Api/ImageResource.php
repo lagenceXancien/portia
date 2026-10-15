@@ -12,6 +12,7 @@ use Presentation\Resources\DateTimeResource;
 class ImageResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(private ImageEntity $image)
     {
@@ -21,22 +22,34 @@ class ImageResource implements JsonSerializable
     public function jsonSerialize(): array
     {
         $i = $this->image;
+        $preset = new GenerationPresetResource($i);
+        $hidden = $preset->isRecipeHidden();
 
         return [
             'object' => 'image',
             'id' => $i->getId(),
-            'model' => $i->getModel(),
+            'model' => $hidden ? null : $i->getModel(),
             'visibility' => $i->getVisibility(),
+            'is_temporary' => $i->isTemporary(),
+            'expires_at' => new DateTimeResource($i->getExpiresAt()),
+            'is_community' => $i->isSharedToCommunity(),
             'title' => $i->getTitle(),
             'cost' => $i->getCost(),
             'created_at' => new DateTimeResource($i->getCreatedAt()),
             'updated_at' => new DateTimeResource($i->getUpdatedAt()),
             'state' => $i->getState(),
             'progress' => $i->getProgress(),
-            'params' => $i->getRequestParams(),
+            'params' => new GenerationParamsResource(
+                $i->getRequestParams(),
+                $preset->withheldKeys()
+            ),
+            'preset' => $preset,
+            'input_files' => new InputFilesResource($i),
             'output_file' => $i->getOutputFile() ? new ImageFileResource($i->getOutputFile()) : null,
+            'output_files' => array_map(static fn ($file) => new ImageFileResource($file), $i->getOutputFiles()),
             'user' => new UserResource($i->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($i->getMeta()),
+            ...$this->resourceAccessEnvelope($i),
         ];
     }
 }

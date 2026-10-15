@@ -9,6 +9,7 @@ use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\ValueObjects\ExternalId;
 use Ai\Domain\ValueObjects\ItemType;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\PrivateSessionId;
 use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\SortParameter;
 use Ai\Domain\ValueObjects\Visibility;
@@ -64,10 +65,27 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
      */
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
 
+    /** Les créations publiées, tous espaces confondus. */
+    public function filterPublic(): static;
+
+    /** @param Id|array<Id> $ids */
+    public function filterById(Id|array $ids): static;
+
     /**
      * @param State ...$states
      * @return static
      */
+    /**
+     * Items published to the community feed.
+     *
+     * A filter of its own rather than a visibility filter: PUBLIC says the
+     * item can be reached, this says it asked to be listed.
+     */
+    public function filterByCommunity(): static;
+
+    /** Items the user pinned. */
+    public function filterByPinned(): static;
+
     public function filterByState(State ...$states): static;
 
     /**
@@ -88,6 +106,21 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
      */
     public function excludeMetaKey(string $key): static;
 
+    /** Keeps only the items whose meta carries this key, whatever its value (t27: the films of a montage). */
+    public function withMetaKey(string $key): static;
+
+    /** The items in the trash only (e22): before any other filter. */
+    public function filterTrashed(): static;
+
+    /**
+     * Keeps only the items whose meta carries this exact key/value pair.
+     *
+     * @param string $key
+     * @param string $value
+     * @return static
+     */
+    public function filterByMetaValue(string $key, string $value): static;
+
     /**
      * @param DateTimeInterface $date
      * @return static
@@ -107,10 +140,41 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
     public function search(string $terms): static;
 
     /**
+     * Cherche dans le contenu d'un souvenir, et non dans son titre : un
+     * souvenir n'en a jamais, ce qui rendait search() inoperante pour ce type.
+     *
+     * La methode se cadre elle-meme sur MemoryEntity, car `content` n'est pas
+     * mappe sur la racine abstraite. Ne pas l'utiliser pour un autre type.
+     *
+     * @param string $terms
+     * @return static
+     */
+    public function searchMemoryContent(string $terms): static;
+
+    /**
+     * Retrouve un souvenir par l'empreinte de son contenu normalise, pour
+     * rejeter un doublon exact sans comparer quoi que ce soit. Se cadre
+     * elle-meme sur MemoryEntity, comme searchMemoryContent().
+     *
+     * @param string $hash
+     * @return static
+     */
+    public function filterByMemoryHash(string $hash): static;
+
+    /**
      * Excludes temporary items from the results.
      * @return static
      */
     public function excludeTemporary(): static;
+
+    /**
+     * Keeps only the items created in the given private-mode session. A
+     * session with no value matches nothing.
+     *
+     * @param PrivateSessionId $session
+     * @return static
+     */
+    public function filterByPrivateSession(PrivateSessionId $session): static;
 
     /**
      * @param SortDirection $dir

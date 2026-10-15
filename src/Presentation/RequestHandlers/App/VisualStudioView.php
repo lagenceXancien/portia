@@ -179,12 +179,31 @@ class VisualStudioView extends AppView implements
             array_walk(
                 $models,
                 function (&$model) use ($granted, $type) {
+                    $opt = $type === 'image' ? CostCalculator::OUTPUT : null;
+                    $model['unit'] = $model['rates'][0]['unit'] ?? null;
                     unset($model['rates']);
                     $model['granted'] = $granted === null || ($granted[$model['key']] ?? false);
-                    $model['estimation'] = $this->calc->estimate(
-                        $model['key'],
-                        $type === 'image' ? CostCalculator::OUTPUT : null
-                    )->value;
+                    $model['estimation'] = $this->calc->estimate($model['key'], $opt)->value;
+
+                    // Un coût par palier de résolution ou de taille, quand le
+                    // modèle en propose : l'estimation suit le réglage choisi.
+                    $model['estimations'] = [];
+                    foreach ($model['config']['params'] ?? [] as $param) {
+                        if (!in_array($param['key'] ?? '', ['resolution', 'size', 'image_size', 'quality'], true)) {
+                            continue;
+                        }
+                        foreach ($param['options'] ?? [] as $option) {
+                            $value = (string) ($option['value'] ?? '');
+                            if ($value === '') {
+                                continue;
+                            }
+                            $model['estimations'][strtolower($value)] = $this->calc->estimate(
+                                $model['key'],
+                                $opt,
+                                [$param['key'] => $value]
+                            )->value;
+                        }
+                    }
                 }
             );
 

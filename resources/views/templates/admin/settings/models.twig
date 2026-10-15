@@ -11,8 +11,7 @@
 	"rerank": __("Rerank model"),
 	"tts": __("Text-to-speech model"),
 	"video": __("Video model"),
-	"voice-isolation": __("Voice isolation model"),
-	"composition": __("Composition model")
+	"voice-isolation": __("Voice isolation model")
 } %}
 
 {% set xdata %}
@@ -23,7 +22,7 @@ models({{ directory|json_encode|raw }},
 
 {% block title p__('title', 'Models') %}
 {% block template %}
-	<div class="flex justify-between items-end">
+	<div class="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-end">
 		<div class="flex flex-col items-start gap-2">
 			<a href="admin/settings" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
 				<span>{{ p__('button', 'Settings') }}</span>
@@ -33,7 +32,7 @@ models({{ directory|json_encode|raw }},
 			<h1>{{ p__('heading', 'Models') }}</h1>
 		</div>
 
-		<div class="flex gap-2">
+		<div class="flex flex-wrap gap-2">
 			<button type="button" class="button button-outline button-sm" @click="modal.open('import-modal')">
 				<i class="ti ti-download"></i>
 				{{ p__('button', 'Import models') }}
@@ -160,9 +159,7 @@ models({{ directory|json_encode|raw }},
 						<h2 class="text-xl" x-text="isEditMode ? `{{ p__('heading', 'Edit model') }}` : `{{ p__('heading', 'New model') }}`"></h2>
 					</div>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div x-show="step == 1" class="grid grid-cols-2 gap-6">
@@ -173,7 +170,7 @@ models({{ directory|json_encode|raw }},
 							<div class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" name="status" class="hidden peer" :checked="model.enabled" x-model="model.enabled">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Inactive') }}
@@ -331,7 +328,7 @@ models({{ directory|json_encode|raw }},
 												<template x-for="option in filteredFusionModelOptions" :key="option.key">
 													<label class="flex gap-3 items-start p-3 cursor-pointer hover:bg-line-dimmed/20" :class="isFusionAnalysisModelSelected(option.key) ? 'bg-line-dimmed/20' : ''">
 														<input type="checkbox" class="hidden peer" :checked="isFusionAnalysisModelSelected(option.key)" :disabled="!isFusionAnalysisModelSelected(option.key) && selectedFusionModelOptions.length >= 8" @change="toggleFusionAnalysisModel(option.key)">
-														<span class="flex items-center justify-center mt-0.5 size-5 rounded-md border border-line-dimmed bg-main transition-all peer-checked:border-success/50 peer-checked:bg-success/10 peer-disabled:opacity-40">
+														<span class="flex items-center justify-center mt-0.5 size-5 rounded-md border border-line-dimmed bg-main transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] peer-checked:border-success/50 peer-checked:bg-success/10 peer-disabled:opacity-40">
 															<i class="ti ti-check text-sm text-success opacity-0 transition-opacity peer-checked:opacity-100"></i>
 														</span>
 														<span class="min-w-0 flex flex-col">
@@ -391,7 +388,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.vision" x-model="model.vision">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -408,7 +405,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.capabilities.function_calling" x-model="model.capabilities.function_calling">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -425,7 +422,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.capabilities.streaming" x-model="model.capabilities.streaming">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -443,7 +440,7 @@ models({{ directory|json_encode|raw }},
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" :checked="model.capabilities?.reasoning" @change="toggleReasoningProfile($event.target.checked)">
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -480,17 +477,19 @@ models({{ directory|json_encode|raw }},
 
 											<template x-if="model.capabilities.reasoning.mode === 'intrinsic'">
 												<li>
-													{{ __('Users cannot turn off thinking. The model always reasons before responding.') }}
+													{{ __('Users cannot turn off thinking. The model always reasons before responding. If effort levels are selected, users can choose the thinking effort.') }}
 												</li>
 											</template>
 										</ul>
 									</div>
 
-									<template x-if="model.capabilities.reasoning.mode === 'adaptive' || model.capabilities.reasoning.mode === 'extended'">
+									<template x-if="['adaptive', 'extended', 'intrinsic'].includes(model.capabilities.reasoning.mode)">
 										<div class="flex flex-col gap-2">
 											<div class="label">
-												<span class="text-xs text-failure">*</span>
-												<span x-text="model.capabilities.reasoning.mode === 'adaptive' ? '{{ __('Effort levels') }}' : '{{ __('Budget tokens') }}'"></span>
+												<template x-if="model.capabilities.reasoning.mode !== 'intrinsic'">
+													<span class="text-xs text-failure">*</span>
+												</template>
+												<span x-text="model.capabilities.reasoning.mode === 'extended' ? '{{ __('Budget tokens') }}' : '{{ __('Effort levels') }}'"></span>
 											</div>
 
 											<div class="flex flex-wrap gap-1">
@@ -498,7 +497,7 @@ models({{ directory|json_encode|raw }},
 													<button type="button" class="badge capitalize" :class="model.capabilities.reasoning.effort?.options?.includes(value) ? '' : 'badge-outline'" @click="toggleReasoningEffort(value)" x-text="value"></button>
 												</template>
 
-												<template x-if="model.capabilities.reasoning.effort?.options?.length < 1">
+												<template x-if="model.capabilities.reasoning.mode !== 'intrinsic' && model.capabilities.reasoning.effort?.options?.length < 1">
 													<input type="text" name="empty_effort_options" required class="hidden">
 												</template>
 											</div>
@@ -618,7 +617,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.attributes.deprecated" x-model="model.attributes.deprecated">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -635,7 +634,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.attributes.preview" x-model="model.attributes.preview">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -652,7 +651,7 @@ models({{ directory|json_encode|raw }},
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="model.attributes.turbo" x-model="model.attributes.turbo">
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 					</div>
@@ -696,13 +695,11 @@ models({{ directory|json_encode|raw }},
 
 	<modal-element name="model">
 		<template x-if="currentResource">
-			<div @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
+			<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Model details') }}</h2>
 
-					<button type="button" class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div class="flex items-center gap-4">
@@ -716,6 +713,15 @@ models({{ directory|json_encode|raw }},
 
 				<template x-if="currentResource.model.description">
 					<p x-text="currentResource.model.description" class="text-content-dimmed"></p>
+				</template>
+
+				<template x-if="['video', 'image'].includes(currentResource.model.type)">
+					<div class="flex flex-col gap-2 border-t border-line-dimmed pt-6">
+						<label for="model-use-for">{{ p__('label', 'Good for') }}</label>
+						<textarea id="model-use-for" rows="3" class="input" maxlength="300" x-model="currentResource.model.use_for" placeholder="{{ __('E.g. Good for: faces, emotions, close-ups. Less good for: walking, body movement.') }}"></textarea>
+						<p class="text-xs text-content-dimmed">{{ __('Read by the Agents when they choose a model for a shot. Update it after each bench.') }}</p>
+						<button type="button" class="self-end button button-outline button-sm" :disabled="isProcessing" @click="update(currentResource.service, currentResource.model, { use_for: (currentResource.model.use_for || '').trim() })">{{ p__('button', 'Save') }}</button>
+					</div>
 				</template>
 
 				<template x-if="currentResource.model.type == 'llm'">
@@ -878,7 +884,9 @@ models({{ directory|json_encode|raw }},
 	</modal-element>
 
 	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete model'),
     message: __('Do you really want to delete :title?'),
+    details: __('This model will be permanently deleted. This action cannot be reverted once confirmed.'),
     title: '`${currentResource.model.name}`'
   } %}
 
@@ -887,9 +895,7 @@ models({{ directory|json_encode|raw }},
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Import models') }}</h2>
 
-				<button type="button" class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div class="flex flex-col gap-4 text-sm">

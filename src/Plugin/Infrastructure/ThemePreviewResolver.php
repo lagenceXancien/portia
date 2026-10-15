@@ -6,6 +6,7 @@ namespace Plugin\Infrastructure;
 
 use Easy\Container\Attributes\Inject;
 use JsonException;
+use Psr\Cache\CacheItemPoolInterface;
 
 final class ThemePreviewResolver
 {
@@ -14,6 +15,7 @@ final class ThemePreviewResolver
     public function __construct(
         #[Inject('config.dirs.extensions')]
         private string $extensionsDir,
+        private ?CacheItemPoolInterface $cache = null,
     ) {
     }
 
@@ -28,6 +30,13 @@ final class ThemePreviewResolver
     {
         if (!$this->isValidIdentifier($identifier)) {
             return null;
+        }
+
+        $cacheKey = 'themes.discovery.' . sha1($identifier);
+        $cached = $this->cache?->getItem($cacheKey);
+        if ($cached?->isHit()) {
+            $value = $cached->get();
+            return is_string($value) && $value !== '' ? $value : null;
         }
 
         $root = realpath($this->extensionsDir);
@@ -71,11 +80,18 @@ final class ThemePreviewResolver
             return null;
         }
 
-        return ($metadata['name'] ?? null) === $identifier
+        $resolved = ($metadata['name'] ?? null) === $identifier
             && ($metadata['type'] ?? null) === 'avatawork-theme'
             && isset($metadata['require']['avatawork/composer'])
                 ? $candidate
                 : null;
+
+        if ($cached !== null) {
+            $cached->set($resolved ?? false);
+            $this->cache?->save($cached);
+        }
+
+        return $resolved;
     }
 
     private function isValidIdentifier(string $identifier): bool

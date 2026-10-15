@@ -6,7 +6,6 @@ namespace ClientPresentation\Application\Services;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ClassificationEntity;
-use Ai\Domain\Entities\CodeDocumentEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
@@ -203,10 +202,6 @@ final class ClientPresentationAssetFormatter
 
         if ($item instanceof TranscriptionEntity) {
             return $this->makeTextAsset($asset, 'transcription', $item->getContent()->text);
-        }
-
-        if ($item instanceof CodeDocumentEntity) {
-            return $this->makeTextAsset($asset, 'code_document', (string) $item->getContent()->value);
         }
 
         if ($item instanceof MemoryEntity) {

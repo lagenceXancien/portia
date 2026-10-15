@@ -35,9 +35,10 @@ plugins({{ strings|json_encode|raw }})
 			</a>
 		</div>
 
-		<a href="admin/plugins/new" class="hidden md:flex button button-accent button-sm">
+		<a data-shortcut="create" href="admin/plugins/new" class="hidden md:flex button button-accent button-sm">
 			<i class="text-lg ti ti-square-rounded-plus"></i>
 			{{ p__('button', 'Install plugin') }}
+			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
 	</div>
 
@@ -208,7 +209,7 @@ plugins({{ strings|json_encode|raw }})
 									<template x-if="plugin.status === 'active'">
 										<li>
 											<button class="menu-item" @click.prevent="deactivate(plugin)">
-												<i class="ti ti-cancel"></i>
+												<i class="ti ti-x"></i>
 
 												{{ p__('button', 'Deactivate') }}
 											</button>
@@ -260,7 +261,10 @@ plugins({{ strings|json_encode|raw }})
 	</div>
 
 	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Uninstall plugin'),
 		message: __('Do you really want to uninstall :title plugin?'),
-		title: '`${currentResource.title}`'
+		details: __('The plugin will be uninstalled and its data removed. This action cannot be reverted once confirmed.'),
+		title: '`${currentResource.title}`',
+		confirm_label: p__('button', 'Uninstall')
 	} %}
 {% endblock %}

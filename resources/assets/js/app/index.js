@@ -2,20 +2,108 @@
 
 import Alpine from 'alpinejs';
 import Tooltip from '@ryangjchandler/alpine-tooltip';
-import { delegate } from 'tippy.js';
-import 'tippy.js/dist/tippy.css';
 import { initState } from './state.js';
+import { initItemState } from './item-state.js';
+import { initStudioHandoff } from './studio-handoff.js';
+import { initInsights } from './insights.js';
 import mask from '@alpinejs/mask';
 import sort from '@alpinejs/sort';
 import api from './api.js';
 import { navSectionView } from '../base/nav-section.js';
+import { registerAnchored } from '../base/anchored.js';
+import { initPerformanceMonitoring } from './performance.js';
+import { __, loadLocaleCatalog } from '../base/translate.js';
+import { missionPrivacyReviews } from './mission-privacy-reviews.js';
+import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
+import { montageFrom, montagePick } from './montage.js';
+import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
+import {
+    collectAlpineUsage,
+    componentNamesRequiredBeforeStart,
+    createComponentLoader,
+    selectAlpineIslandRoots,
+} from '../base/alpine-islands.js';
 
 window.api = api;
 
+// Templates across PromptKit, the Writer library and the preset cards link to
+// the Writer through this helper, and Alpine components load as islands — so it
+// belongs to the always-loaded entry, not to any one of those bundles.
+window.writerUrl = function writerUrl(path = '/app/writer') {
+    const target = new URL(path, window.location.origin);
+
+    return target.pathname + target.search;
+};
+
+window.missionPrivacyReviews = missionPrivacyReviews;
+window.workspaceKnowledgeCard = workspaceKnowledgeCard;
+window.montageFrom = montageFrom;
+window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
+window.sharePointSources = sharePointSources;
+window.sharePointSourcePicker = sharePointSourcePicker;
+
+initPerformanceMonitoring();
+
 initState();
+initItemState();
+initStudioHandoff();
+initInsights();
 navSectionView();
 
+// The canvas store is read by chat as well as by the canvas pane, so both
+// loaders share one registration: a second canvasView() would reset the store.
+let canvasLoad = null;
+const loadCanvas = () => canvasLoad ??= import('./canvas.js').then(({ canvasView }) => canvasView());
+
 const alpineComponentLoaders = [
+    {
+        names: ['recents'],
+        load: () => import('./recents.js').then(({ recentsView }) => recentsView()),
+    },
+    {
+        names: ['itemHead'],
+        load: () => import('./item-head.js').then(({ itemHeadView }) => itemHeadView()),
+    },
+    {
+        names: ['notificationBell'],
+        load: () => import('./notification-bell.js').then(({ notificationBellView }) => notificationBellView()),
+    },
+    {
+        names: ['canvas', 'artifactCard', 'canvasCommentBox'],
+        load: loadCanvas,
+    },
+    {
+        names: ['mediaCard'],
+        load: () => import('./media-card.js').then(({ mediaCardView }) => mediaCardView()),
+    },
+    {
+        names: ['presetWizard'],
+        load: () => import('./preset-wizard.js').then(({ presetWizard }) => presetWizard()),
+    },
+    {
+        names: ['questions'],
+        load: () => import('./questions.js').then(({ questions }) => questions()),
+    },
+    {
+        names: ['connectorApproval'],
+        load: () => import('./connector-approval.js').then(({ connectorApproval }) => connectorApproval()),
+    },
+    {
+        names: ['connectorList', 'connectorRelated', 'connectorForm', 'connectorView'],
+        load: () => import('./connectors.js').then(({ connectorsView }) => connectorsView()),
+    },
+    {
+        names: ['shortcutsSettings'],
+        load: () => import('./shortcuts-settings.js').then(({ shortcutsSettings }) => shortcutsSettings()),
+    },
+    {
+        names: ['voicePicker'],
+        load: () => import('./voice-picker.js').then(({ voicePicker }) => voicePicker()),
+    },
+    { names: ['missions'], load: () => import('./missions.js').then(({ missionsView }) => missionsView()) },
+    { names: ['timelineEditor'], load: () => import('./timeline-editor.js').then(({ timelineEditorView }) => timelineEditorView()) },
+    { names: ['agentThread', 'agentCall', 'agentSchedule'], load: () => import('./agent-thread.js').then(({ agentThread }) => agentThread()) },
+    { names: ['agentDelegations'], load: () => import('./agent-delegations.js').then(({ agentDelegations }) => agentDelegations()) },
     {
         names: ['dashboard', 'quickAccess'],
         load: () => import('./dashboard.js').then(({ dashboardView }) => dashboardView()),
@@ -25,16 +113,8 @@ const alpineComponentLoaders = [
         load: () => import('./list.js').then(({ listView }) => listView()),
     },
     {
-        names: ['writer'],
-        load: () => import('./writer.js').then(({ writerView }) => writerView()),
-    },
-    {
         names: ['writerPresetLibrary'],
         load: () => import('./preset-library.js').then(({ writerPresetLibraryView }) => writerPresetLibraryView()),
-    },
-    {
-        names: ['coder'],
-        load: () => import('./coder.js').then(({ coderView }) => coderView()),
     },
     {
         names: ['imagine'],
@@ -53,12 +133,28 @@ const alpineComponentLoaders = [
         load: () => import('./account.js').then(({ accountView }) => accountView()),
     },
     {
-        names: ['voiceover', 'clone', 'voice', 'audience'],
+        names: ['voiceover', 'clone', 'voice'],
         load: () => import('./voiceover.js').then(({ voiceover }) => voiceover()),
+    },
+    {
+        names: ['audience'],
+        load: () => import('./audience.js').then(({ audienceView }) => audienceView()),
+    },
+    {
+        names: ['memoryEditor'],
+        load: () => import('./memories.js').then(({ memoriesView }) => memoriesView()),
+    },
+    {
+        names: ['brainstormWidget'],
+        load: () => import('./brainstorm.js').then(({ brainstormView }) => brainstormView()),
     },
     {
         names: ['workspace'],
         load: () => import('./workspace.js').then(({ workspace }) => workspace()),
+    },
+    {
+        names: ['composioCatalogue'],
+        load: () => import('./composio-catalogue.js').then(({ composioCatalogueView }) => composioCatalogueView()),
     },
     {
         names: ['cardForm', 'stripe', 'checkout'],
@@ -66,7 +162,10 @@ const alpineComponentLoaders = [
     },
     {
         names: ['chat'],
-        load: () => import('./chat.js').then(({ chat }) => chat()),
+        load: () => Promise.all([
+            loadCanvas(),
+            import('./chat.js').then(({ chat }) => chat()),
+        ]),
     },
     {
         names: ['voiceIsolator'],
@@ -125,6 +224,22 @@ const alpineComponentLoaders = [
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
+        names: ['montageDrafts'],
+        load: () => import('./montage-drafts.js').then(({ montageDraftsView }) => montageDraftsView()),
+    },
+    {
+        names: ['consumptionReport'],
+        load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
+    },
+    {
+        names: ['watchApp'],
+        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+    },
+    {
+        names: ['resourceAccessPanel'],
+        load: () => import('./access.js').then(({ accessView }) => accessView()),
+    },
+    {
         names: ['clientPresentationView'],
         load: () => import('./client-presentation.js').then(({ clientPresentationView }) => clientPresentationView()),
     },
@@ -134,157 +249,65 @@ const alpineComponentLoaders = [
     },
 ];
 
-function getAlpineComponentName(expression) {
-    expression = String(expression || '').trim();
+const loadAlpineComponents = createComponentLoader(alpineComponentLoaders);
 
-    if (!expression || expression.startsWith('{') || expression.startsWith('[')) {
-        return null;
-    }
+function prepareAlpineIslands() {
+    const usage = collectAlpineUsage();
+    const lazyNames = new Set(alpineComponentLoaders.flatMap(({ names }) => names));
+    const roots = selectAlpineIslandRoots(usage.roots, lazyNames);
 
-    return expression.match(/^([A-Za-z_$][\w$]*)\b/)?.[1] || null;
-}
-
-function collectAlpineComponentNames() {
-    const names = new Set();
-    const collect = (element) => {
-        const name = getAlpineComponentName(element.getAttribute('x-data'));
-
-        if (name) {
-            names.add(name);
-        }
-    };
-
-    document.querySelectorAll('[x-data]').forEach(collect);
-    walkTemplateContents(document, (content) => {
-        content.querySelectorAll?.('[x-data]').forEach(collect);
+    roots.forEach((root) => {
+        root.setAttribute('x-ignore', '');
+        root.dataset.alpineIsland = 'pending';
+        root.setAttribute('aria-busy', 'true');
     });
 
-    return names;
+    const blockingNames = componentNamesRequiredBeforeStart(usage);
+
+    return { names: usage.names, blockingNames, roots };
 }
 
-function walkTemplateContents(root, callback) {
-    root.querySelectorAll?.('template').forEach((template) => {
-        callback(template.content);
-        walkTemplateContents(template.content, callback);
-    });
-}
-
-async function loadActiveAlpineComponents() {
-    const names = collectAlpineComponentNames();
-    const loaders = alpineComponentLoaders
-        .filter(({ names: componentNames }) => componentNames.some((name) => names.has(name)))
-        .map(({ load }) => load());
-
-    await Promise.all(loaders);
-}
-
-function initializeReactTitleTooltips() {
-    const titleSelector = '[title]:not([data-native-tooltip="true"])';
-
-    const hasAlpineTooltip = (element) => {
-        if (!element?.getAttributeNames) {
-            return false;
-        }
-
-        return element.getAttributeNames().some((name) => name === 'x-tooltip' || name.startsWith('x-tooltip.'));
-    };
-
-    const mirrorAriaLabel = (element, content) => {
-        if (!content || element.hasAttribute('aria-label')) {
-            return;
-        }
-
-        if (
-            element.matches('button, a, [role="button"], [role="tab"], [role="menuitem"]')
-            || !element.textContent?.trim()
-        ) {
-            element.setAttribute('aria-label', content);
-        }
-    };
-
-    const convertNativeTooltip = (element) => {
-        if (!element || element.nodeType !== Node.ELEMENT_NODE || !element.hasAttribute('title')) {
-            return;
-        }
-
-        const content = String(element.getAttribute('title') || '').trim();
-        const alreadyHasCustomTooltip = hasAlpineTooltip(element) || element.hasAttribute('data-tippy-content');
-
-        if (content && !alreadyHasCustomTooltip) {
-            element.dataset.tooltip = content;
-        }
-
-        mirrorAriaLabel(element, content);
-        element.removeAttribute('title');
-    };
-
-    const convertTree = (root) => {
-        if (!root || root.nodeType !== Node.ELEMENT_NODE) {
-            return;
-        }
-
-        if (root.matches?.(titleSelector)) {
-            convertNativeTooltip(root);
-        }
-
-        root.querySelectorAll?.(titleSelector).forEach(convertNativeTooltip);
-    };
-
-    delegate(document.body, {
-        target: '[data-tooltip]:not([data-native-tooltip="true"])',
-        content(reference) {
-            return reference.getAttribute('data-tooltip') || '';
-        },
-        onShow(instance) {
-            const content = instance.reference.getAttribute('data-tooltip');
-
-            if (!content) {
-                return false;
-            }
-
-            instance.setContent(content);
-            return true;
-        },
-        arrow: false,
-        placement: 'top',
-        delay: [200, 0],
-        appendTo: () => document.body,
-    });
-
-    convertTree(document.body);
-
-    const observer = new MutationObserver((mutations) => {
-        mutations.forEach((mutation) => {
-            if (mutation.type === 'attributes') {
-                convertNativeTooltip(mutation.target);
-                return;
-            }
-
-            mutation.addedNodes.forEach(convertTree);
+function hydrateAlpineIslands(roots) {
+    roots.forEach((root) => {
+        Alpine.mutateDom(() => {
+            root.removeAttribute('x-ignore');
+            delete root._x_ignore;
+            delete root._x_ignoreSelf;
+            root.dataset.alpineIsland = 'ready';
+            root.removeAttribute('aria-busy');
+            Alpine.initTree(root);
         });
-    });
-
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['title'],
     });
 }
 
 async function bootstrap() {
     await (window.avataworkBaseReady || Promise.resolve());
-    await loadActiveAlpineComponents();
+    const islands = prepareAlpineIslands();
+    // Source strings are English: the catalogue must be there before any
+    // component module builds its labels, and before the first render.
+    await loadLocaleCatalog();
+    await loadAlpineComponents(islands.blockingNames);
+
+    // Popovers inside a clipping panel position themselves against the
+    // viewport instead of being cut at its edge.
+    registerAnchored(Alpine);
 
     Alpine.plugin(mask);
     Alpine.plugin(sort);
     Alpine.plugin(Tooltip.defaultProps({ arrow: false }));
+    // Text stored in English (run errors, failure reasons) is translated where it is shown: x-text="$__(value)".
+    Alpine.magic('__', () => (value) => __(value || ''));
+    // Le fil d'agent courant, lu par le panneau « Activité » du chat.
+    Alpine.store('agentThreads', { threads: {} });
+    montagePick();
     Alpine.start();
-
-    // Unify all title attributes with Avatawork tooltip style
-    initializeReactTitleTooltips();
-
     window.Alpine = Alpine;
+
+    await Promise.all([
+        loadLocaleCatalog(),
+        loadAlpineComponents(islands.names),
+    ]);
+    hydrateAlpineIslands(islands.roots);
 }
 
 bootstrap().catch((error) => {

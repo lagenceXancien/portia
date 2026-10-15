@@ -271,6 +271,44 @@ final class ProviderEgressSecurityTest extends TestCase
         }
     }
 
+    public function testProviderTransferDurationScalesWithMediaSize(): void
+    {
+        $durations = [];
+        $client = new MockHttpClient(static function (
+            string $method,
+            string $url,
+            array $options,
+        ) use (&$durations): MockResponse {
+            $durations[$url] = $options['max_duration'] ?? null;
+
+            if (str_ends_with($url, '.wav')) {
+                return new MockResponse(self::wavBytes(), [
+                    'response_headers' => ['content-type: audio/wav'],
+                ]);
+            }
+
+            if (str_ends_with($url, '.mp4')) {
+                return new MockResponse(self::mp4Bytes(), [
+                    'response_headers' => ['content-type: video/mp4'],
+                ]);
+            }
+
+            return new MockResponse(self::pngBytes(), [
+                'response_headers' => ['content-type: image/png'],
+            ]);
+        });
+
+        $fetcher = $this->mediaFetcher($client);
+        $fetcher->fetchFalImage('https://fal.media/output.png');
+        $fetcher->fetchFalAudio('https://fal.media/output.wav');
+        $fetcher->fetchFalVideo('https://fal.media/output.mp4');
+
+        // 64 MB for an upscaled image (a43ee487): 30 s to start, then 256 KB/s.
+        self::assertSame(286.0, $durations['https://fal.media/output.png']);
+        self::assertSame(430.0, $durations['https://fal.media/output.wav']);
+        self::assertSame(542.0, $durations['https://fal.media/output.mp4']);
+    }
+
     public function testXaiImageFetchPinsDnsAgainstRebindingAndSendsNoCredential(): void
     {
         $seenOptions = null;

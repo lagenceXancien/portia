@@ -61,6 +61,7 @@ final class WorkSystemApplyService
         $blueprint = $this->validator->validate($blueprint);
         $root = $this->rootFolder($workspace, $user, $blueprint, $rootFolder);
         $phaseFolders = [];
+        $reused = [];
         $created = [
             'folders' => [],
             'tasks' => [],
@@ -78,6 +79,16 @@ final class WorkSystemApplyService
 
         foreach ($blueprint['blocks'] as $block) {
             if ($block['type'] !== BlockRegistry::PHASE) {
+                continue;
+            }
+
+            // Dans un dossier existant, une phase du même nom est la même phase :
+            // « ajoute une tâche à la phase Recette » ne crée pas un second
+            // sous-dossier « Recette » (vu le 17/09 avec l'agent).
+            $existing = $rootFolder === null ? null : $this->existingPhase($root, $block['title']);
+            if ($existing !== null) {
+                $phaseFolders[$block['key']] = $existing;
+                $reused[$block['key']] = true;
                 continue;
             }
 
@@ -110,6 +121,13 @@ final class WorkSystemApplyService
                 $folder = $phaseFolders[$block['parent_key']] ?? null;
                 if (!$folder instanceof WorkFolderEntity) {
                     throw new InvalidArgumentException('Task-backed blocks require a phase parent.');
+                }
+
+                // Même règle que pour la phase : une tâche du même titre déjà dans la
+                // phase reprise n'est pas recréée (l'agent renvoie souvent l'existant).
+                if (isset($reused[$block['parent_key']]) && $this->hasTask($folder, $block['title'])) {
+                    $created['existing'][] = ['folder_id' => (string) $folder->getId(), 'title' => $block['title'], 'block_key' => $block['key']];
+                    continue;
                 }
 
                 $task = $this->createTask($folder, $user, $blueprint, $block);
@@ -153,6 +171,10 @@ final class WorkSystemApplyService
         }
 
         $this->folders->flush();
+        $this->folderService->synchronizeHierarchy(
+            $root,
+            ...array_values($phaseFolders),
+        );
 
         return [
             'object' => 'work_system',
@@ -166,6 +188,30 @@ final class WorkSystemApplyService
     /**
      * @param array<string,mixed> $blueprint
      */
+    private function hasTask(WorkFolderEntity $folder, string $title): bool
+    {
+        $wanted = mb_strtolower(trim($title));
+        foreach ($this->tasks->filterByFolder($folder) as $task) {
+            if (mb_strtolower(trim($task->getTitle())) === $wanted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function existingPhase(WorkFolderEntity $root, string $title): ?WorkFolderEntity
+    {
+        $wanted = mb_strtolower(trim($title));
+        foreach ($this->folders->filterByParent($root)->filterNotTrashed()->filterByType(WorkFolderType::PROJECT) as $child) {
+            if (mb_strtolower(trim($child->getName())) === $wanted) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
     private function rootFolder(
         WorkspaceEntity $workspace,
         UserEntity $user,
@@ -220,6 +266,7 @@ final class WorkSystemApplyService
         $document->setContent(new Content($description));
         $document->setEditorValue($this->formatter->markdownToEditorValue($description));
         $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
 
         $task = new WorkFolderTaskEntity($folder, $block['title'], $document, $user);
         $task

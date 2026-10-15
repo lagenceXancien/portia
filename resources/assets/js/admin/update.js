@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { filesize } from "filesize";
 
+import { __ } from '../base/translate';
+
 export function updateView() {
     Alpine.data('update', () => ({
         file: null,
@@ -30,10 +32,10 @@ export function updateView() {
             try {
                 await api.post(`/update`, data);
 
-                toast.defer('Updated successfully!');
+                toast.defer(__('Updated successfully!'));
                 window.location.reload();
             } catch (error) {
-                let msg = 'An unexpected error occurred! Please try again later!';
+                let msg = __('An unexpected error occurred! Please try again later!');
 
                 if (error.response && error.response.data.message) {
                     msg = error.response.data.message;

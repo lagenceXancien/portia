@@ -10,7 +10,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Easy\Container\Attributes\Inject;
 use JsonException;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Throwable;
 
 /**
  * HMAC-chained audit ledger. Identifiers are pseudonymised and metadata is
@@ -36,9 +38,58 @@ final class SecurityAuditTrail
         private string $buildSha = 'unknown',
         ?array $keyring = null,
         ?int $currentKeyVersion = null,
+        private ?LoggerInterface $logger = null,
     ) {
         $this->keyring = $keyring;
         $this->currentKeyVersion = $currentKeyVersion;
+    }
+
+    /**
+     * Ecrit l'evenement sans jamais laisser l'echec remonter.
+     *
+     * Le journal est une observation, pas le service rendu : un trousseau
+     * absent ou une ecriture refusee ne doit pas transformer la reponse en
+     * erreur serveur. C'est ce qui arrivait sur toute instance dont
+     * l'ENVIRONMENT n'est pas exactement `prod`, seul cas ou le garde-fou de
+     * demarrage exige un trousseau valide.
+     *
+     * L'echec part en `error` avec une cle stable, pour qu'un defaut de
+     * configuration se voie au lieu d'etre absorbe.
+     *
+     * @param array<string,mixed> $metadata
+     */
+    public function recordBestEffort(
+        string $eventType,
+        string $outcome,
+        string $actorType,
+        ?string $actorId,
+        string $subjectType,
+        ?string $subjectId,
+        ?string $workspaceId = null,
+        array $metadata = [],
+    ): ?string {
+        try {
+            return $this->record(
+                $eventType,
+                $outcome,
+                $actorType,
+                $actorId,
+                $subjectType,
+                $subjectId,
+                $workspaceId,
+                $metadata,
+            );
+        } catch (Throwable $exception) {
+            // Ni identifiants ni metadonnees : ce journal-ci n'est pas soumis
+            // au filtrage de `validateMetadata`.
+            $this->logger?->error('security_audit_write_failed', [
+                'event_type' => $eventType,
+                'outcome' => $outcome,
+                'reason' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**

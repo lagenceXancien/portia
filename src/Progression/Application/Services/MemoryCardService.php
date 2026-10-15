@@ -97,7 +97,7 @@ class MemoryCardService
             $context = trim($evidence);
         }
 
-        return $context === '' ? 'Correction issue de la tentative.' : $context;
+        return $context === '' ? __('Correction from your attempt.') : $context;
     }
 
     private function difficultyFor(int $score): string
@@ -138,14 +138,14 @@ class MemoryCardService
 
     private function frontFor(string $activityTitle, string $issueExplanation): string
     {
-        $title = trim($activityTitle) ?: 'cette activite';
+        $title = trim($activityTitle) ?: __('this activity');
         $issue = trim($issueExplanation);
 
         if ($issue !== '') {
-            return $this->limit('Comment corriger "' . $title . '" ? ' . $issue, 220);
+            return $this->limit(__('How to fix “:title”? :issue', [':title' => $title, ':issue' => $issue]), 220);
         }
 
-        return $this->limit('Que retenir pour reussir "' . $title . '" ?', 220);
+        return $this->limit(__('What to remember to get “:title” right?', [':title' => $title]), 220);
     }
 
     private function limit(string $value, int $maxLength): string

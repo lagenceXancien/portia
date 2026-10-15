@@ -6,10 +6,12 @@
 
 	<div class="flex flex-wrap items-center gap-2">
 		{% for key, provider in identity_providers %}
-			<a href="/oauth/start/{{ key|url_encode }}" class="flex-1 p-0 button button-outline min-w-[3rem] relative group">
+			<a href="/oauth/start/{{ key|url_encode }}" class="flex-1 p-0 button button-outline min-w-[3rem] relative group {{ key == 'microsoft' ? 'basis-full' : '' }}">
 				<img src="{{ provider.getIconSrc() }}" alt="{{ provider.getName() }}" class="object-contain w-6 h-6">
 
-				{% if count < 3 %}
+				{% if key == 'microsoft' %}
+					{{ __('Continue with Microsoft') }}
+				{% elseif count < 3 %}
 					{{ provider.getName() }}
 				{% endif %}
 

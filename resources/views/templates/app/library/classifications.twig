@@ -94,12 +94,12 @@ list("/library/classifications",
 
 					<div class="justify-self-end md:col-span-1">
 						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+							{% include "snippets/context-menu-trigger.twig" with {
+								menu_ref: 'context',
+								label: __('Actions')
+							} only %}
 
-							<button @click="$refs.context.toggleAttribute('data-open')">
-								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-							</button>
-
-							<div class="z-10 menu" x-ref="context">
+							<div class="menu" x-ref="context">
 								<ul>
 									<li>
 										<a :href="`app/classifier/${doc.id}`" class="menu-item">
@@ -111,12 +111,12 @@ list("/library/classifications",
 
 									<li>
 										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
-											<i class="ti ti-folder-symlink"></i>
-											{{ p__("button", "Lier à un dossier") }}
+											<i class="ti ti-folder"></i>
+											{{ p__("button", "Link to a folder") }}
 										</button>
 									</li>
 
-									<li>
+									<li x-show="can(doc, 'trash')">
 										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
 											<i class="ti ti-trash"></i>
 											{{ __('Delete') }}
@@ -133,7 +133,8 @@ list("/library/classifications",
 
 	{% include "snippets/library/work-folder-link-modal.twig" %}
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete classification'),
   message: __('Do you really want to delete the classification?'),
   title: 'currentResource.title',
   details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')

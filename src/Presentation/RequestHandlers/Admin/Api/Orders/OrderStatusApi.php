@@ -73,7 +73,7 @@ class OrderStatusApi extends OrdersApi implements
                 $order = $this->dispatcher->dispatch(
                     new ReadOrderCommand($id)
                 );
-                $this->audit?->record(
+                $this->audit?->recordBestEffort(
                     'billing.order_decision',
                     'rejected',
                     'admin',

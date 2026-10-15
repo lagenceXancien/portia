@@ -13,6 +13,8 @@ import {
 } from './model-reasoning';
 import { normalizeModelConfigurationForSubmission } from './model-configuration';
 
+import { __ } from '../base/translate';
+
 export function settingsView() {
     Alpine.data('settings', (path) => ({
         required: [],
@@ -92,23 +94,43 @@ export function settingsView() {
             };
         },
 
-        submit() {
+        /** Provider balances (t23): an admin says an account was topped up; the alert is cleared. */
+        recharged(provider) {
+            api.delete(`/provider-alerts/${provider}`)
+                .then(() => window.location.reload())
+                .catch(() => {});
+        },
+
+        submit(event = null) {
             if (this.isProcessing) {
+                return;
+            }
+
+            // A settings page can contain several independent forms. Using a
+            // shared x-ref made a submit from one card serialize another card.
+            const form = event?.currentTarget instanceof HTMLFormElement
+                ? event.currentTarget
+                : this.$refs.form;
+            if (!form) {
                 return;
             }
 
             this.isProcessing = true;
 
-            let data = new CustomFormData(this.$refs.form);
+            let data = new CustomFormData(form);
 
-            api.post(`/options${this.$refs.form.dataset.path || ''}`, data)
+            api.post(`/options${form.dataset.path || ''}`, data)
                 .then(response => {
                     this.isProcessing = false;
 
                     toast.show(
-                        'Changes saved successfully!',
+                        __('Changes saved successfully!'),
                         'ti ti-square-rounded-check-filled'
                     );
+
+                    if (form.dataset.reload === 'true') {
+                        window.setTimeout(() => window.location.reload(), 350);
+                    }
                 })
                 .catch(error => this.isProcessing = false);
         },
@@ -125,7 +147,7 @@ export function settingsView() {
                     this.isProcessing = false;
 
                     toast.show(
-                        'Cache cleared successfully!',
+                        __('Cache cleared successfully!'),
                         'ti ti-square-rounded-check-filled'
                     );
                 })
@@ -679,7 +701,11 @@ export function settingsView() {
         },
 
         toggleReasoningProfile(enabled) {
-            setReasoningProfileEnabled(this.model.capabilities, enabled);
+            setReasoningProfileEnabled(
+                this.model.capabilities,
+                enabled,
+                this.model.specs
+            );
         },
 
         toggleReasoningEffort(value) {
@@ -713,12 +739,12 @@ export function settingsView() {
                     }
 
                     window.modal.close();
-                    toast.success('Model created successfully!');
+                    toast.success(__('Model created successfully!'));
                     this.isProcessing = false;
                 })
                 .catch(error => {
                     this.isProcessing = false;
-                    toast.error('Failed to create model!');
+                    toast.error(__('Failed to create model!'));
                 });
         },
 
@@ -746,12 +772,12 @@ export function settingsView() {
                     }
 
                     window.modal.close();
-                    toast.success('Model updated successfully!');
+                    toast.success(__('Model updated successfully!'));
                     this.isProcessing = false;
                 })
                 .catch(error => {
                     this.isProcessing = false;
-                    toast.error('Failed to update model!');
+                    toast.error(__('Failed to update model!'));
                 });;
         },
 
@@ -778,11 +804,11 @@ export function settingsView() {
 
                     this.isDeleting = false;
                     window.modal.close();
-                    toast.success('Model deleted successfully!');
+                    toast.success(__('Model deleted successfully!'));
                 })
                 .catch(error => {
                     this.isDeleting = false;
-                    toast.error('Failed to delete model!');
+                    toast.error(__('Failed to delete model!'));
                 });
         },
 
@@ -792,12 +818,12 @@ export function settingsView() {
 
             api.post('/models/import')
                 .then(() => {
-                    toast.defer('Models imported successfully!');
+                    toast.defer(__('Models imported successfully!'));
                     location.reload();
                 })
                 .catch(() => {
                     this.isImporting = false;
-                    toast.error('Failed to import models');
+                    toast.error(__('Failed to import models'));
                 });
         }
     }));
@@ -839,12 +865,12 @@ export function settingsView() {
                     if (llm.models?.length > 0 || llm.key == 'ollama') {
                         this.isProcessing = false;
                         toast.success(
-                            'Changes saved successfully!',
+                            __('Changes saved successfully!'),
                             'ti ti-square-rounded-check-filled'
                         );
                     } else {
                         toast.defer(
-                            'New LLM server added successfully!',
+                            __('New LLM server added successfully!'),
                             'ti ti-square-rounded-check-filled'
                         );
 
@@ -861,7 +887,7 @@ export function settingsView() {
                 .then(() => {
                     this.isDeleting = false;
                     window.modal.close();
-                    toast.success('Deleted successfully!');
+                    toast.success(__('Deleted successfully!'));
 
                     this.$refs[`llm-${id}`].remove();
                 });

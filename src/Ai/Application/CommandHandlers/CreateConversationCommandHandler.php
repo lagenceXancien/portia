@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Ai\Application\CommandHandlers;
 
 use Ai\Application\Commands\CreateConversationCommand;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Billing\Domain\Services\BillingService;
-use DateTimeImmutable;
-use Easy\Container\Attributes\Inject;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -24,9 +23,7 @@ class CreateConversationCommandHandler
         private WorkspaceRepositoryInterface $wsRepo,
         private LibraryItemRepositoryInterface $repo,
         private BillingService $billing,
-
-        #[Inject('option.features.chat.temporary_chat.retention_days')]
-        private int $retentionDays = 1,
+        private PrivateModeContext $privateMode,
     ) {}
 
     /**
@@ -50,11 +47,7 @@ class CreateConversationCommandHandler
             $user
         );
 
-        if ($cmd->temporary) {
-            $days = max(1, $this->retentionDays);
-            $entity->setExpiresAt(new DateTimeImmutable("+{$days} days"));
-        }
-
+        $this->privateMode->apply($entity);
         $this->repo->add($entity);
 
         return $entity;

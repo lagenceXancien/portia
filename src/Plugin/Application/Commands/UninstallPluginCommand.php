@@ -13,10 +13,7 @@ class UninstallPluginCommand
 {
     public Name $name;
 
-    /**
-     * @param string|null $actorId The administrator who asked, for the deletion log (C2-15)
-     */
-    public function __construct(string $name, public readonly ?string $actorId = null)
+    public function __construct(string $name)
     {
         $this->name = new Name($name);
     }

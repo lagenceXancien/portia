@@ -16,9 +16,7 @@ usageCredits({
 				<p class="text-sm">{{ __('Choose an amount to start. You can always buy more later.') }}</p>
 			</div>
 
-			<button class="flex justify-center items-center size-8 shrink-0 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-				<i class="text-xl ti ti-x"></i>
-			</button>
+			{% include "/snippets/modal-close.twig" %}
 		</div>
 
 		<template x-if="packs === null">

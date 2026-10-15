@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace WorkFolder\Application\Services;
 
+use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\Services\AccessResourceDescriptorFactory;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\LinkShareMode;
+use Access\Domain\ValueObjects\PrincipalType;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessResourceResolver;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
@@ -12,6 +20,7 @@ use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Visibility;
 use DateTimeInterface;
 use Shared\Domain\ValueObjects\MaxResults;
+use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
@@ -35,16 +44,26 @@ class WorkFolderContextBuilder
         private WorkFolderLinkRepositoryInterface $links,
         private WorkFolderContactRepositoryInterface $contacts,
         private WorkFolderTaskRepositoryInterface $tasks,
-        private LibraryItemRepositoryInterface $libraryItems
+        private LibraryItemRepositoryInterface $libraryItems,
+        private ?AccessDecisionService $access = null,
+        private ?AccessResourceDescriptorFactory $descriptors = null,
+        private ?AccessResourceResolver $resolver = null,
+        private ?ResourceAccessGrantRepositoryInterface $grants = null,
     ) {
     }
 
     /**
      * @return array<string,mixed>
      */
-    public function build(WorkFolderEntity $folder): array
+    public function build(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
     {
+        if (!$this->canRead($folder, $viewer)) {
+            return [];
+        }
         $parent = $folder->getParent();
+        if ($parent !== null && !$this->canRead($parent, $viewer)) {
+            $parent = null;
+        }
         $clientFolder = $folder->getType() === WorkFolderType::CLIENT
             ? $folder
             : (
@@ -57,20 +76,22 @@ class WorkFolderContextBuilder
             'folder' => $this->folderPayload($folder),
             'parent' => $parent ? $this->folderPayload($parent) : null,
             'parent_folder_context' => $parent && $parent->getType() === WorkFolderType::CLIENT
-                ? $this->folderKnowledgePayload($parent)
+                ? $this->folderKnowledgePayload($parent, $viewer)
                 : null,
-            'children' => $this->childrenPayload($folder),
+            'children' => $this->childrenPayload($folder, $viewer),
             'items' => $folder->getType() === WorkFolderType::PROJECT
                 ? $this->itemsPayload($folder)
                 : ['count' => 0, 'items' => []],
-            'links' => $this->linksPayload($folder),
+            'links' => $this->linksPayload($folder, $viewer),
             'task_attached_objects' => $folder->getType() === WorkFolderType::PROJECT
-                ? $this->taskAttachedObjectsPayload($folder)
+                ? $this->taskAttachedObjectsPayload($folder, $viewer)
                 : ['count' => 0, 'items' => []],
             'tasks' => $folder->getType() === WorkFolderType::PROJECT
-                ? $this->tasksPayload($folder)
+                ? $this->tasksPayload($folder, $viewer)
                 : ['count' => 0, 'items' => []],
-            'client_context' => $this->clientContextPayload($clientFolder),
+            'client_context' => $this->clientContextPayload(
+                $clientFolder !== null && $this->canRead($clientFolder, $viewer) ? $clientFolder : null
+            ),
             'signals' => $this->signals($folder, $clientFolder !== null),
         ];
     }
@@ -78,9 +99,12 @@ class WorkFolderContextBuilder
     /**
      * @return array<int,array<string,mixed>>
      */
-    public function relevantBlocks(WorkFolderEntity $folder): array
+    public function relevantBlocks(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
     {
-        $context = $this->build($folder);
+        $context = $this->build($folder, $viewer);
+        if ($context === []) {
+            return [];
+        }
         $blocks = [];
 
         $blocks[] = [
@@ -233,6 +257,16 @@ class WorkFolderContextBuilder
             ];
         }
 
+        foreach ($blocks as &$block) {
+            $block['source_type'] = $block['type'];
+            $block['source_id'] = $block['id'];
+            $block['provenance'] = [
+                'work_folder_id' => (string) $folder->getId(),
+                'access_filter' => 'pre_retrieval',
+            ];
+        }
+        unset($block);
+
         return $blocks;
     }
 
@@ -258,13 +292,16 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function childrenPayload(WorkFolderEntity $folder): array
+    private function childrenPayload(WorkFolderEntity $folder, ?UserEntity $viewer): array
     {
         $repo = $this->folders->filterByParent($folder);
         $items = [];
 
         foreach ($repo->setMaxResults(new MaxResults(self::SNAPSHOT_LIMIT)) as $child) {
             /** @var WorkFolderEntity $child */
+            if (!$this->canRead($child, $viewer)) {
+                continue;
+            }
             $items[] = $this->folderPayload($child);
         }
 
@@ -304,14 +341,14 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function linksPayload(WorkFolderEntity $folder): array
+    private function linksPayload(WorkFolderEntity $folder, ?UserEntity $viewer): array
     {
         $repo = $this->links->filterByFolder($folder)->filterFolderLevel();
         $items = [];
 
         foreach ($repo->setMaxResults(new MaxResults(self::SNAPSHOT_LIMIT)) as $link) {
             /** @var WorkFolderLinkEntity $link */
-            $payload = $this->linkPayload($link);
+            $payload = $this->linkPayload($link, $viewer);
             if ($payload !== null) {
                 $items[] = $payload;
             }
@@ -326,7 +363,7 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function taskAttachedObjectsPayload(WorkFolderEntity $folder): array
+    private function taskAttachedObjectsPayload(WorkFolderEntity $folder, ?UserEntity $viewer): array
     {
         $repo = $this->links->filterByFolder($folder)->filterTaskLevel();
         $items = [];
@@ -334,13 +371,13 @@ class WorkFolderContextBuilder
         foreach ($repo->setMaxResults(new MaxResults(self::SNAPSHOT_LIMIT))->recentFirst() as $link) {
             /** @var WorkFolderLinkEntity $link */
             $task = $link->getTask();
-            $payload = $this->linkPayload($link);
+            $payload = $this->linkPayload($link, $viewer);
             if ($payload === null) {
                 continue;
             }
 
             $items[] = $payload + [
-                'task' => $task ? $this->taskSummaryPayload($task) : null,
+                'task' => $task ? $this->taskSummaryPayload($task, $viewer) : null,
             ];
         }
 
@@ -353,26 +390,26 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function folderKnowledgePayload(WorkFolderEntity $folder): array
+    private function folderKnowledgePayload(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
     {
         return [
             'folder' => $this->folderPayload($folder),
             'items' => ['count' => 0, 'items' => []],
-            'links' => $this->linksPayload($folder),
+            'links' => $this->linksPayload($folder, $viewer),
         ];
     }
 
     /**
      * @return array<string,mixed>
      */
-    public function taskLinksPayload(WorkFolderTaskEntity $task): array
+    public function taskLinksPayload(WorkFolderTaskEntity $task, ?UserEntity $viewer = null): array
     {
         $repo = $this->links->filterByFolder($task->getFolder())->filterByTask($task);
         $items = [];
 
         foreach ($repo->setMaxResults(new MaxResults(self::SNAPSHOT_LIMIT)) as $link) {
             /** @var WorkFolderLinkEntity $link */
-            $payload = $this->linkPayload($link);
+            $payload = $this->linkPayload($link, $viewer);
             if ($payload !== null) {
                 $items[] = $payload;
             }
@@ -387,7 +424,7 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function tasksPayload(WorkFolderEntity $folder): array
+    private function tasksPayload(WorkFolderEntity $folder, ?UserEntity $viewer): array
     {
         $repo = $this->tasks->filterByFolder($folder)->open();
         $items = [];
@@ -396,7 +433,7 @@ class WorkFolderContextBuilder
             /** @var WorkFolderTaskEntity $task */
             $document = $task->getDocument();
             $documentIsShared = !$document->hasMeta('coach_runtime')
-                && $document->getVisibility() !== Visibility::PRIVATE
+                && $this->canRead($document, $viewer)
                 && $document->getWorkspace()->getId()->equals($folder->getWorkspace()->getId());
 
             $items[] = [
@@ -423,11 +460,11 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function taskSummaryPayload(WorkFolderTaskEntity $task): array
+    private function taskSummaryPayload(WorkFolderTaskEntity $task, ?UserEntity $viewer): array
     {
         $document = $task->getDocument();
         $documentIsShared = !$document->hasMeta('coach_runtime')
-            && $document->getVisibility() !== Visibility::PRIVATE
+            && $this->canRead($document, $viewer)
             && $document->getWorkspace()->getId()->equals($task->getFolder()->getWorkspace()->getId());
 
         return [
@@ -510,8 +547,23 @@ class WorkFolderContextBuilder
     /**
      * @return array<string,mixed>
      */
-    private function linkPayload(WorkFolderLinkEntity $link): ?array
+    private function linkPayload(WorkFolderLinkEntity $link, ?UserEntity $viewer): ?array
     {
+        if ($this->resolver !== null) {
+            try {
+                $target = $this->resolver->resolve($link->getType()->resourceType(), $link->getResourceId());
+            } catch (\Throwable) {
+                return null;
+            }
+            if (!$this->canRead($target, $viewer)) {
+                return null;
+            }
+        } elseif (
+            ($this->access !== null || $this->descriptors !== null || $this->grants !== null)
+            && $link->getShareMode() === LinkShareMode::LOCKED
+        ) {
+            return null;
+        }
         $payload = [
             'id' => (string) $link->getId(),
             'type' => $link->getType()->value,
@@ -527,7 +579,7 @@ class WorkFolderContextBuilder
             ];
         }
 
-        $item = $this->linkedLibraryItem($link);
+        $item = $this->linkedLibraryItem($link, $viewer);
         if ($item === null) {
             return null;
         }
@@ -540,6 +592,7 @@ class WorkFolderContextBuilder
 
     private function linkedLibraryItem(
         WorkFolderLinkEntity $link,
+        ?UserEntity $viewer,
     ): ?AbstractLibraryItemEntity {
         try {
             $item = $this->libraryItems->ofId($link->getResourceId());
@@ -550,7 +603,7 @@ class WorkFolderContextBuilder
         if (
             $item->hasMeta('coach_runtime')
             || !$item->getWorkspace()->getId()->equals($link->getFolder()->getWorkspace()->getId())
-            || $item->getVisibility() === Visibility::PRIVATE
+            || !$this->canRead($item, $viewer)
         ) {
             return null;
         }
@@ -611,5 +664,72 @@ class WorkFolderContextBuilder
     private function dateTime(?DateTimeInterface $dateTime): ?int
     {
         return $dateTime?->getTimestamp();
+    }
+
+    private function canRead(object $resource, ?UserEntity $viewer): bool
+    {
+        if ($viewer !== null && $this->access !== null) {
+            return $this->access->isGranted(AccessCapability::READ, $viewer, $resource);
+        }
+        if ($viewer !== null) {
+            return !$resource instanceof AbstractLibraryItemEntity
+                || $resource->getVisibility() !== Visibility::PRIVATE
+                || $resource->getUser()->getId()->equals($viewer->getId());
+        }
+        if ($this->descriptors === null || $this->grants === null) {
+            // Compatibility for isolated callers which do not use the shared
+            // access module. The production container injects these services
+            // and therefore follows the fail-closed background policy below.
+            $legacyCaller = $this->descriptors === null
+                && $this->grants === null
+                && $this->access === null;
+
+            return $legacyCaller
+                && (!$resource instanceof AbstractLibraryItemEntity
+                    || $resource->getVisibility() !== Visibility::PRIVATE);
+        }
+
+        $descriptor = $this->descriptors->describe($resource);
+        $workspace = $descriptor->workspace;
+        if ($workspace === null) {
+            return $descriptor->publication === \Access\Domain\ValueObjects\PublicationState::SYSTEM;
+        }
+        $folder = $descriptor->type === ResourceType::WORK_FOLDER
+            ? $resource
+            : $descriptor->folder;
+        if ($this->hasWorkspaceGrant($descriptor->type, $descriptor->id, $workspace->getId())) {
+            return true;
+        }
+        $seen = [];
+        while ($folder instanceof WorkFolderEntity) {
+            $id = (string) $folder->getId();
+            if (isset($seen[$id])) {
+                return false;
+            }
+            $seen[$id] = true;
+            if ($this->hasWorkspaceGrant(ResourceType::WORK_FOLDER, $folder->getId(), $workspace->getId())) {
+                return true;
+            }
+            $folder = $folder->getParent();
+        }
+
+        return false;
+    }
+
+    private function hasWorkspaceGrant(
+        ResourceType $type,
+        \Shared\Domain\ValueObjects\Id $resourceId,
+        \Shared\Domain\ValueObjects\Id $workspaceId,
+    ): bool {
+        foreach ($this->grants?->ofResource($type, $resourceId) ?? [] as $grant) {
+            if (
+                $grant->getPrincipalType() === PrincipalType::WORKSPACE
+                && $grant->getPrincipalId()->equals($workspaceId)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

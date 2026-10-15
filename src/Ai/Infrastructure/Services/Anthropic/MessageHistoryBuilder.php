@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\Anthropic;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\TextPart;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
+use Ai\Domain\ValueObjects\Quote;
 use File\Domain\Entities\ImageFileEntity;
 use File\Infrastructure\FileService;
 use Gioni06\Gpt3Tokenizer\Gpt3Tokenizer;
@@ -17,7 +18,8 @@ final class MessageHistoryBuilder
     public function __construct(
         private FileService $fs,
         private Gpt3Tokenizer $tokenizer,
-    ) {}
+    ) {
+    }
 
     /**
      * Anthropic messages array.
@@ -66,6 +68,13 @@ final class MessageHistoryBuilder
             break;
         }
 
+        // Truncation walks block by block, so it can keep a tool_result turn
+        // while dropping the assistant tool_use it answers. The API rejects
+        // the stranded result; drop it and anything before it.
+        while ($messages && $this->isToolResultOnly($messages[0])) {
+            array_shift($messages);
+        }
+
         if ($messages && $messages[0]['role'] !== 'user') {
             array_unshift($messages, [
                 'role' => 'user',
@@ -74,6 +83,22 @@ final class MessageHistoryBuilder
         }
 
         return $messages;
+    }
+
+    /** @param array<string, mixed> $message */
+    private function isToolResultOnly(array $message): bool
+    {
+        if (($message['role'] ?? null) !== 'user' || !is_array($message['content'])) {
+            return false;
+        }
+
+        foreach ($message['content'] as $block) {
+            if (($block['type'] ?? null) !== 'tool_result') {
+                return false;
+            }
+        }
+
+        return $message['content'] !== [];
     }
 
     /**
@@ -106,23 +131,35 @@ final class MessageHistoryBuilder
             $assistantBlocks = [];
             $toolResults = [];
             $userBlocks = [];
+            $messages = [];
 
             foreach ($parts->all() as $part) {
                 if ($part instanceof TextPart && $part->text !== '') {
                     if ($role === 'assistant') {
+                        // Du texte écrit après un résultat d'outil vient après ce
+                        // résultat : sinon le modèle relit sa réponse finale avant
+                        // l'appel qui l'a produite (vu avec call_agent, 22/09).
+                        if ($toolResults !== []) {
+                            $messages[] = ['role' => 'assistant', 'content' => $assistantBlocks];
+                            $messages[] = ['role' => 'user', 'content' => $toolResults];
+                            $assistantBlocks = [];
+                            $toolResults = [];
+                        }
                         $assistantBlocks[] = ['type' => 'text', 'text' => $part->text];
                     } else {
                         $userBlocks[] = ['type' => 'text', 'text' => $part->text];
                     }
                 } elseif ($part instanceof ToolPart) {
-                    $assistantBlocks[] = [
-                        'type' => 'tool_use',
-                        'id' => $part->id,
-                        'name' => $part->name,
-                        'input' => (object) $part->params,
-                    ];
-
+                    // Skip a call persisted without its result: a tool_use
+                    // with no matching tool_result is rejected by the API
+                    // and would fail every later turn of this branch.
                     if ($part->result !== null) {
+                        $assistantBlocks[] = [
+                            'type' => 'tool_use',
+                            'id' => $part->id,
+                            'name' => $part->name,
+                            'input' => (object) $part->params,
+                        ];
                         $toolResults[] = [
                             'type' => 'tool_result',
                             'tool_use_id' => $part->id,
@@ -132,14 +169,25 @@ final class MessageHistoryBuilder
                 }
             }
 
-            $messages = [];
-
             if ($role === 'assistant' && !empty($assistantBlocks)) {
                 $messages[] = ['role' => 'assistant', 'content' => $assistantBlocks];
             }
 
             if (!empty($toolResults)) {
                 $messages[] = ['role' => 'user', 'content' => $toolResults];
+            }
+
+            // Every message written since the parts migration has parts, so
+            // without this the quote — the passage the user is pointing at,
+            // including Canvas comments — was dropped from the history on this
+            // provider and the model answered as if nothing had been
+            // referenced. It counts as content in its own right: a message may
+            // carry nothing but comments.
+            if ($role === 'user' && $message->getQuote()->value) {
+                $userBlocks[] = [
+                    'type' => 'text',
+                    'text' => $this->quoteText($message->getQuote()),
+                ];
             }
 
             if ($role === 'user' && (!empty($userBlocks) || !empty($imageBlocks))) {
@@ -153,13 +201,16 @@ final class MessageHistoryBuilder
         }
 
         $text = $message->getText();
-        if (!$text && empty($imageBlocks)) {
+        $quote = $message->getQuote()->value;
+
+        if (!$text && !$quote && empty($imageBlocks)) {
             return ['messages' => [], 'imageCount' => $imageCount];
         }
 
-        if ($message->getQuote()->value) {
-            $text .= "\n\nThe user is referring to this in particular:\n"
-                . $message->getQuote()->value;
+        if ($quote) {
+            $text = $text
+                ? $text . "\n\n" . $this->quoteText($message->getQuote())
+                : $this->quoteText($message->getQuote());
         }
 
         return [
@@ -172,6 +223,11 @@ final class MessageHistoryBuilder
             ]],
             'imageCount' => $imageCount,
         ];
+    }
+
+    private function quoteText(Quote $quote): string
+    {
+        return "The user is referring to this in particular:\n" . $quote->value;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Infrastructure\Services\Tools\CapabilityRegistry;
 use Ai\Infrastructure\Services\Tools\ChatHistory;
+use Ai\Infrastructure\Services\Tools\ForgetMemory;
 use Ai\Infrastructure\Services\Tools\GenerateDocument;
 use Ai\Infrastructure\Services\Tools\GeneratePdf;
 use Ai\Infrastructure\Services\Tools\GetMemory;
@@ -31,13 +32,25 @@ final class CapabilityRegistryTest extends TestCase
             $registry->normalize(['memory', 'memory', 'unknown', '', 'web_search'])
         );
 
+        // Se souvenir de faits et relire des conversations sont deux capacites
+        // distinctes, vendables separement.
         self::assertSame(
             [
                 GetMemory::LOOKUP_KEY,
                 SaveMemory::LOOKUP_KEY,
-                ChatHistory::LOOKUP_KEY,
+                ForgetMemory::LOOKUP_KEY,
             ],
             $registry->toolKeysFor(['memory'])
+        );
+
+        self::assertSame(
+            [ChatHistory::LOOKUP_KEY],
+            $registry->toolKeysFor(['chat_history'])
+        );
+
+        self::assertSame(
+            ['search_workspace_knowledge'],
+            $registry->toolKeysFor(['workspace_knowledge'])
         );
     }
 

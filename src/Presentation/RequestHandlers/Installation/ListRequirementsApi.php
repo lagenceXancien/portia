@@ -7,12 +7,10 @@ namespace Presentation\RequestHandlers\Installation;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 
 #[Route(path: '/requirements', method: RequestMethod::GET)]
 class ListRequirementsApi extends InstallationApi implements
@@ -26,11 +24,7 @@ class ListRequirementsApi extends InstallationApi implements
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        try {
-            return $this->handleRequirementsRequest($request);
-        } catch (Throwable $th) {
-            throw new UnprocessableEntityException($th->getMessage());
-        }
+        return $this->handleRequirementsRequest($request);
     }
 
     private function handleRequirementsRequest(
@@ -79,7 +73,11 @@ class ListRequirementsApi extends InstallationApi implements
 
         // Check extensions
         $installedExts = array_map('strtolower', get_loaded_extensions());
-        $check = ['bcmath', 'ctype', 'curl', 'dom', 'fileinfo', 'gd', 'intl', 'json', 'libxml', 'mbstring', 'openssl', 'pcre', 'phar', 'simplexml', 'tokenizer', 'xml', 'xmlwriter', 'zip'];
+        $check = [
+            'bcmath', 'ctype', 'curl', 'dom', 'fileinfo', 'gd', 'intl',
+            'json', 'libxml', 'mbstring', 'openssl', 'pcre', 'phar',
+            'simplexml', 'tokenizer', 'xml', 'xmlwriter', 'zip',
+        ];
 
         foreach ($check as $ext) {
             $isInstalled = in_array(strtolower($ext), $installedExts);
@@ -157,7 +155,7 @@ class ListRequirementsApi extends InstallationApi implements
 
     /**
      * Parse a size string to bytes.
-     * 
+     *
      * @see https://stackoverflow.com/questions/13076480/php-get-actual-maximum-upload-size
      * @param string $size
      * @return int
@@ -171,7 +169,7 @@ class ListRequirementsApi extends InstallationApi implements
         $size = (int) preg_replace('/[^0-9\.]/', '', $size);
 
         if ($unit) {
-            // Find the position of the unit in the ordered string which is the 
+            // Find the position of the unit in the ordered string which is the
             // power of magnitude to multiply a kilobyte by.
             return round($size * pow(1024, stripos('bkmgtpezy', $unit[0])));
         } else {

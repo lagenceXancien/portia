@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function subscriptionView() {
     Alpine.data('subscription', (subscription) => ({
         subscription: subscription,
@@ -19,7 +21,7 @@ export function subscriptionView() {
             api.delete(`/subscriptions/${subscription.id}`)
                 .then(response => {
                     toast.show(
-                        'Subscription cancelled!',
+                        __('Subscription cancelled!'),
                         'ti ti-square-rounded-check-filled'
                     );
 

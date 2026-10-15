@@ -13,7 +13,9 @@ use Shared\Infrastructure\CommandBus\Attributes\Handler;
 class UpdateCategoryCommand
 {
     public Id $id;
-    public ?Title $title;
+    public ?Title $title = null;
+    public ?bool $isForPromptKit = null;
+    public ?bool $isForAssistants = null;
 
     public function __construct(string $id)
     {
@@ -23,5 +25,15 @@ class UpdateCategoryCommand
     public function setTitle(string $title): void
     {
         $this->title = new Title($title);
+    }
+
+    public function setIsForPromptKit(bool $isForPromptKit): void
+    {
+        $this->isForPromptKit = $isForPromptKit;
+    }
+
+    public function setIsForAssistants(bool $isForAssistants): void
+    {
+        $this->isForAssistants = $isForAssistants;
     }
 }

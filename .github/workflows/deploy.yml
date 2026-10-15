@@ -1,0 +1,178 @@
+name: Mettre le site à jour
+
+# Déclenchement manuel uniquement : onglet Actions > « Mettre le site à jour »
+# > bouton « Run workflow ». Laisser « main » remet le site dans son état normal.
+#
+# La production sert de préversion : la branche choisie s'affiche sur
+# https://avatawork.com. C'est assumé, il n'y a pas d'environnement séparé.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branche:
+        description: "Branche à mettre en ligne (laisser main pour revenir à la normale)"
+        required: true
+        default: main
+        type: string
+      autoriser_migrations:
+        description: "Cette branche modifie la base de données, je l'assume"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois, et on ne coupe jamais celui qui tourne :
+# une mise en ligne interrompue laisse le site en carafe.
+concurrency:
+  group: deploiement-production
+  cancel-in-progress: false
+
+# Un autre serveur se vise par les variables du dépôt (Settings > Secrets and
+# variables > Actions > Variables), sans toucher à ce fichier. Vides, elles
+# gardent l'hébergement Hostinger actuel.
+env:
+  SERVEUR_HOTE: ${{ vars.DEPLOY_HOST || '89.117.168.184' }}
+  SERVEUR_PORT: ${{ vars.DEPLOY_PORT || '65002' }}
+  SERVEUR_USER: ${{ vars.DEPLOY_USER || 'u667597667' }}
+  SERVEUR_EMPREINTE: ${{ vars.DEPLOY_KNOWN_HOSTS || '[89.117.168.184]:65002 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAmE5ECS4HrEMu6AXyreED0PC6tYBz8gCgVhcBjvPgb' }}
+  RELEASES: ${{ vars.DEPLOY_RELEASES || '/home/u667597667/avatawork-releases' }}
+  SITE: ${{ vars.DEPLOY_SITE || 'https://avatawork.com' }}
+  RACINE: ${{ vars.DEPLOY_ROOT }}
+  SAUVEGARDES: ${{ vars.DEPLOY_BACKUPS }}
+
+jobs:
+  deploiement:
+    name: "Mise en ligne de ${{ inputs.branche }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer la branche demandée
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ inputs.branche }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Identifier le commit réellement déployé
+        shell: bash
+        # GITHUB_SHA designe le commit de la branche depuis laquelle le
+        # declenchement manuel est lance, toujours main, et non la branche
+        # demandee. Sans ca, la release, BUILD_SHA et /health/version portent
+        # l'etiquette de main : impossible de savoir ce qui est en ligne, et le
+        # controle de sante compare main a main, donc valide a vide.
+        run: echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Refuser une branche qui modifie la base de données
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet origin/main...HEAD -- migrations/; then
+            echo "Aucune migration ajoutée par cette branche."
+            exit 0
+          fi
+          echo "Migrations ajoutées par cette branche :"
+          git diff --name-only origin/main...HEAD -- migrations/
+          if [[ "${{ inputs.autoriser_migrations }}" == 'true' ]]; then
+            echo "::warning::Cette branche modifie la base de données. Revenir à main NE défera PAS ces changements."
+            exit 0
+          fi
+          echo "::error::Cette branche modifie la base de données. Un retour à main ne défera pas ces changements. Relancez en cochant « Cette branche modifie la base de données, je l'assume » si c'est voulu."
+          exit 1
+
+      - name: Installer PHP 8.3 (la version du serveur)
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
+          coverage: none
+          tools: composer:2.10.2
+
+      - name: Installer Node 24
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Construire l'application
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+          composer check-platform-reqs --no-dev
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f public/.vite/manifest.json
+
+      - name: Préparer l'accès au serveur
+        shell: bash
+        env:
+          CLE_DEPLOIEMENT: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLE_DEPLOIEMENT:-}" ]]; then
+            echo "::error::Le secret HOSTINGER_SSH_KEY est absent. Voir docs/DEPLOIEMENT.md."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$CLE_DEPLOIEMENT" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          # Empreinte du serveur figée : si elle change, la connexion échoue
+          # plutôt que de faire confiance aveuglément.
+          printf '%s\n' "$SERVEUR_EMPREINTE" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transférer la version construite
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -p $SERVEUR_PORT -i ~/.ssh/deploiement -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          $SSH "$SERVEUR_USER@$SERVEUR_HOTE" "mkdir -p '$RELEASES/$COMMIT/package'"
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            --exclude='tests/' \
+            --exclude='docs/' \
+            --exclude='var/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            -e "$SSH" \
+            ./ "$SERVEUR_USER@$SERVEUR_HOTE:$RELEASES/$COMMIT/package/"
+
+      - name: Mettre en ligne
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -p "$SERVEUR_PORT" -i ~/.ssh/deploiement -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$SERVEUR_USER@$SERVEUR_HOTE" \
+            "DEPLOY_SHA='$COMMIT' DEPLOY_REF='${{ inputs.branche }}' AVATAWORK_ROOT='$RACINE' AVATAWORK_RELEASES='$RELEASES' AVATAWORK_BACKUPS='$SAUVEGARDES' AVATAWORK_SITE='$SITE' bash '$RELEASES/$COMMIT/package/scripts/deploy-remote.sh'"
+
+      - name: Résumé
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          {
+            if [[ "${{ job.status }}" == 'success' ]]; then
+              echo "## En ligne : \`${{ inputs.branche }}\`"
+              echo ""
+              echo "$SITE sert maintenant la branche **${{ inputs.branche }}** (commit \`${COMMIT:0:8}\`)."
+              if [[ "${{ inputs.branche }}" != 'main' ]]; then
+                echo ""
+                echo "Pour revenir à la normale : relancer ce workflow en laissant \`main\`."
+              fi
+            else
+              echo "## Déploiement interrompu"
+              echo ""
+              echo "Le site est resté sur sa version précédente, ou affiche la page de maintenance."
+              echo "Les journaux de l'étape « Mettre en ligne » indiquent le chemin de la sauvegarde."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Effacer la clé
+        if: ${{ always() }}
+        shell: bash
+        run: rm -f ~/.ssh/deploiement

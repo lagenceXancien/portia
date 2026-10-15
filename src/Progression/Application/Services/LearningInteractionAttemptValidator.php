@@ -65,7 +65,7 @@ final class LearningInteractionAttemptValidator
     {
         $selected = $this->stringList($answerJson['selected_option_ids'] ?? null, 'selected_option_ids');
         if (count($selected) !== 1) {
-            $this->fail('invalid_selection_count', 'selected_option_ids', 'Choisis une seule option.');
+            $this->fail('invalid_selection_count', 'selected_option_ids', __('Choose only one option.'));
         }
 
         $this->assertKnownIds($selected, $this->ids($payload['options'] ?? null), 'selected_option_ids');
@@ -81,7 +81,7 @@ final class LearningInteractionAttemptValidator
         $min = max(1, (int) ($payload['min_selected'] ?? 1));
 
         if (count($selected) < $min) {
-            $this->fail('not_enough_selected_options', 'selected_option_ids', 'Sélectionne les options demandées.');
+            $this->fail('not_enough_selected_options', 'selected_option_ids', __('Select the required options.'));
         }
 
         $this->assertNoDuplicates($selected, 'selected_option_ids');
@@ -98,13 +98,13 @@ final class LearningInteractionAttemptValidator
         $expected = $this->ids($payload['items'] ?? null);
 
         if ($expected === [] || count($ordered) !== count($expected)) {
-            $this->fail('invalid_item_order', 'ordered_item_ids', 'Classe tous les éléments proposés.');
+            $this->fail('invalid_item_order', 'ordered_item_ids', __('Rank all the items.'));
         }
 
         $this->assertNoDuplicates($ordered, 'ordered_item_ids');
 
         if ($this->sorted($ordered) !== $this->sorted($expected)) {
-            $this->fail('unknown_item_id', 'ordered_item_ids', 'Le classement contient un élément inconnu.');
+            $this->fail('unknown_item_id', 'ordered_item_ids', __('The ranking contains an unknown item.'));
         }
     }
 
@@ -118,7 +118,7 @@ final class LearningInteractionAttemptValidator
         $pairs = $this->matchingPairs($answerJson['matched_pairs'] ?? null);
 
         if ((!is_array($matches) || $matches === []) && $pairs === []) {
-            $this->fail('missing_matches', 'matches', 'Associe toutes les cartes.');
+            $this->fail('missing_matches', 'matches', __('Match all the cards.'));
         }
 
         $leftIds = $this->ids($payload['left'] ?? null);
@@ -138,7 +138,7 @@ final class LearningInteractionAttemptValidator
 
             foreach ($matches as $left => $right) {
                 if (!is_string($right) && !is_int($right)) {
-                    $this->fail('invalid_match_value', 'matches', 'Une association est invalide.');
+                    $this->fail('invalid_match_value', 'matches', __('One match is invalid.'));
                 }
 
                 $matchedRight[] = trim((string) $right);
@@ -146,7 +146,7 @@ final class LearningInteractionAttemptValidator
         }
 
         if ($this->sorted($matchedLeft) !== $this->sorted($leftIds)) {
-            $this->fail('missing_left_match', 'matches', 'Associe chaque carte de gauche.');
+            $this->fail('missing_left_match', 'matches', __('Match each card on the left.'));
         }
 
         $this->assertKnownIds($matchedLeft, $leftIds, 'matches');
@@ -162,7 +162,7 @@ final class LearningInteractionAttemptValidator
     {
         $scores = $answerJson['matrix_scores'] ?? null;
         if (!is_array($scores) || $scores === []) {
-            $this->fail('missing_matrix_scores', 'matrix_scores', 'Complète la matrice.');
+            $this->fail('missing_matrix_scores', 'matrix_scores', __('Complete the matrix.'));
         }
 
         $items = $this->ids($payload['items'] ?? null);
@@ -170,7 +170,7 @@ final class LearningInteractionAttemptValidator
 
         foreach ($items as $itemId) {
             if (!is_array($scores[$itemId] ?? null)) {
-                $this->fail('missing_matrix_item', 'matrix_scores', 'Complète chaque ligne de la matrice.');
+                $this->fail('missing_matrix_item', 'matrix_scores', __('Complete every row of the matrix.'));
             }
 
             foreach ($axes as $axis) {
@@ -183,7 +183,7 @@ final class LearningInteractionAttemptValidator
                 $value = $scores[$itemId][$axisId] ?? null;
 
                 if (!$this->isIntegerLike($value) || (int) $value < 1 || (int) $value > $scale) {
-                    $this->fail('invalid_matrix_score', 'matrix_scores', 'Choisis une valeur valide pour chaque critère.');
+                    $this->fail('invalid_matrix_score', 'matrix_scores', __('Choose a valid value for each criterion.'));
                 }
             }
         }
@@ -197,7 +197,7 @@ final class LearningInteractionAttemptValidator
     {
         $turns = $answerJson['conversation_turns'] ?? null;
         if (!is_array($turns) || $turns === []) {
-            $this->fail('missing_conversation_turns', 'conversation_turns', 'Envoie au moins une réponse dans la conversation.');
+            $this->fail('missing_conversation_turns', 'conversation_turns', __('Send at least one reply in the conversation.'));
         }
 
         $userTurns = 0;
@@ -205,29 +205,29 @@ final class LearningInteractionAttemptValidator
 
         foreach (array_values($turns) as $turn) {
             if (!is_array($turn)) {
-                $this->fail('invalid_conversation_turn', 'conversation_turns', 'Un tour de conversation est invalide.');
+                $this->fail('invalid_conversation_turn', 'conversation_turns', __('One conversation turn is invalid.'));
             }
 
             $role = $turn['role'] ?? null;
             $text = $turn['text'] ?? null;
 
             if (!in_array($role, ['assistant', 'user'], true)) {
-                $this->fail('invalid_conversation_role', 'conversation_turns', 'Un rôle de conversation est invalide.');
+                $this->fail('invalid_conversation_role', 'conversation_turns', __('One conversation role is invalid.'));
             }
 
             if (!is_string($text) || trim($text) === '' || mb_strlen(trim($text)) > 2000) {
-                $this->fail('invalid_conversation_text', 'conversation_turns', 'Chaque message doit contenir un texte valide.');
+                $this->fail('invalid_conversation_text', 'conversation_turns', __('Each message must contain valid text.'));
             }
 
             $userTurns += $role === 'user' ? 1 : 0;
         }
 
         if ($userTurns < 1) {
-            $this->fail('missing_user_turn', 'conversation_turns', 'Réponds au moins une fois dans la conversation.');
+            $this->fail('missing_user_turn', 'conversation_turns', __('Reply at least once in the conversation.'));
         }
 
         if ($userTurns > $maxTurns || count($turns) > ($maxTurns * 2 + 1)) {
-            $this->fail('too_many_conversation_turns', 'conversation_turns', 'La conversation dépasse le nombre de tours prévu.');
+            $this->fail('too_many_conversation_turns', 'conversation_turns', __('The conversation has more turns than allowed.'));
         }
     }
 
@@ -242,11 +242,11 @@ final class LearningInteractionAttemptValidator
         $max = max($min, (int) ($payload['max_length'] ?? 5000));
 
         if (mb_strlen($text) < $min) {
-            $this->fail('answer_too_short', 'answer_text', 'Écris une réponse exploitable avant de valider.');
+            $this->fail('answer_too_short', 'answer_text', __('Write a usable answer before submitting.'));
         }
 
         if (mb_strlen($text) > $max) {
-            $this->fail('answer_too_long', 'answer_text', 'Ta réponse dépasse la longueur prévue.');
+            $this->fail('answer_too_long', 'answer_text', __('Your answer is longer than allowed.'));
         }
     }
 
@@ -267,7 +267,7 @@ final class LearningInteractionAttemptValidator
             }
         }
 
-        $this->fail('missing_voice_answer', 'transcript', 'Enregistre ta réponse ou utilise la saisie texte.');
+        $this->fail('missing_voice_answer', 'transcript', __('Record your answer or type it instead.'));
     }
 
     /**
@@ -276,18 +276,18 @@ final class LearningInteractionAttemptValidator
     private function stringList(mixed $value, string $field): array
     {
         if (!is_array($value) || $value === [] || !$this->isList($value)) {
-            $this->fail('invalid_list', $field, 'La réponse ne correspond pas à cette activité.');
+            $this->fail('invalid_list', $field, __('This answer doesn’t match this activity.'));
         }
 
         $strings = [];
         foreach ($value as $item) {
             if (!is_string($item) && !is_int($item)) {
-                $this->fail('invalid_list_item', $field, 'La réponse contient une valeur invalide.');
+                $this->fail('invalid_list_item', $field, __('The answer contains an invalid value.'));
             }
 
             $item = trim((string) $item);
             if ($item === '') {
-                $this->fail('invalid_list_item', $field, 'La réponse contient une valeur vide.');
+                $this->fail('invalid_list_item', $field, __('The answer contains an empty value.'));
             }
 
             $strings[] = $item;
@@ -326,12 +326,12 @@ final class LearningInteractionAttemptValidator
     private function assertKnownIds(array $submitted, array $known, string $field): void
     {
         if ($known === []) {
-            $this->fail('missing_interaction_contract', $field, 'Cette activité ne peut pas encore recevoir ce type de réponse.');
+            $this->fail('missing_interaction_contract', $field, __('This activity can’t accept this type of answer yet.'));
         }
 
         foreach ($submitted as $id) {
             if (!in_array($id, $known, true)) {
-                $this->fail('unknown_option_id', $field, 'La réponse contient un choix inconnu.');
+                $this->fail('unknown_option_id', $field, __('The answer contains an unknown choice.'));
             }
         }
     }
@@ -342,7 +342,7 @@ final class LearningInteractionAttemptValidator
     private function assertNoDuplicates(array $values, string $field): void
     {
         if (count($values) !== count(array_unique($values))) {
-            $this->fail('duplicate_answer_id', $field, 'La réponse contient un doublon.');
+            $this->fail('duplicate_answer_id', $field, __('The answer contains a duplicate.'));
         }
     }
 
@@ -356,27 +356,27 @@ final class LearningInteractionAttemptValidator
         }
 
         if (!is_array($value) || $value === [] || !$this->isList($value)) {
-            $this->fail('invalid_match_pairs', 'matched_pairs', 'Les associations ne correspondent pas à cette activité.');
+            $this->fail('invalid_match_pairs', 'matched_pairs', __('These matches don’t fit this activity.'));
         }
 
         $pairs = [];
         foreach ($value as $pair) {
             if (!is_array($pair)) {
-                $this->fail('invalid_match_pair', 'matched_pairs', 'Une association est invalide.');
+                $this->fail('invalid_match_pair', 'matched_pairs', __('One match is invalid.'));
             }
 
             $left = $pair['left_id'] ?? null;
             $right = $pair['right_id'] ?? null;
 
             if ((!is_string($left) && !is_int($left)) || (!is_string($right) && !is_int($right))) {
-                $this->fail('invalid_match_pair', 'matched_pairs', 'Une association est invalide.');
+                $this->fail('invalid_match_pair', 'matched_pairs', __('One match is invalid.'));
             }
 
             $left = trim((string) $left);
             $right = trim((string) $right);
 
             if ($left === '' || $right === '') {
-                $this->fail('invalid_match_pair', 'matched_pairs', 'Une association est vide.');
+                $this->fail('invalid_match_pair', 'matched_pairs', __('One match is empty.'));
             }
 
             $pairs[] = ['left_id' => $left, 'right_id' => $right];
@@ -396,7 +396,7 @@ final class LearningInteractionAttemptValidator
 
         foreach ($used as $id => $count) {
             if ($count > ($allowed[$id] ?? 0)) {
-                $this->fail('duplicate_answer_id', $field, 'La réponse contient un doublon.');
+                $this->fail('duplicate_answer_id', $field, __('The answer contains a duplicate.'));
             }
         }
     }

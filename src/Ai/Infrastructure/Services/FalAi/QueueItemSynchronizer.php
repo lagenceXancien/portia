@@ -11,6 +11,7 @@ use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use stdClass;
 use Throwable;
 
@@ -21,6 +22,7 @@ class QueueItemSynchronizer
         private ImageWebhookProcessor $imageProcessor,
         private VideoWebhookProcessor $videoProcessor,
         private EntityManagerInterface $em,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -61,9 +63,10 @@ class QueueItemSynchronizer
             }
 
             return $this->applyPayload($item, $payload, (string) $requestId);
-        } catch (Throwable) {
+        } catch (Throwable $th) {
             // Reading a library item must not fail just because the provider
             // status endpoint is temporarily unavailable.
+            $this->logFailure('Fal queue synchronization failed', $item, $th);
             return $item;
         }
     }
@@ -101,7 +104,8 @@ class QueueItemSynchronizer
             });
 
             return $item;
-        } catch (Throwable) {
+        } catch (Throwable $th) {
+            $this->logFailure('Fal queue payload application failed', $item, $th);
             return $this->reloadAfterRollback($item);
         }
     }
@@ -160,6 +164,12 @@ class QueueItemSynchronizer
 
         $result = $this->client->readQueueResult((string) $responseUrl);
         if (!$result) {
+            $this->logger?->warning('Fal queue result is temporarily unavailable', [
+                'request_id_digest' => hash(
+                    'sha256',
+                    (string) $item->getMeta('falai_id'),
+                ),
+            ]);
             return null;
         }
 
@@ -178,7 +188,7 @@ class QueueItemSynchronizer
             'status' => 'ERROR',
             'error' => $this->client->normalizeProviderError(
                 $status->detail ?? $status->error ?? null,
-                'La génération a échoué chez le fournisseur.',
+                'Generation failed at the provider.',
             ),
             'error_type' => $status->error_type ?? null,
         ];
@@ -198,7 +208,7 @@ class QueueItemSynchronizer
 
     private function isComplete(AbstractLibraryItemEntity $item): bool
     {
-        if ($item->getState() !== State::COMPLETED) {
+        if (!$item->getState()->isSuccess()) {
             return false;
         }
 
@@ -230,5 +240,26 @@ class QueueItemSynchronizer
         } catch (Throwable) {
             return $item;
         }
+    }
+
+    private function logFailure(
+        string $message,
+        AbstractLibraryItemEntity $item,
+        Throwable $th,
+    ): void {
+        $detail = preg_replace(
+            '~https?://[^\s"\']+~i',
+            '[remote-url]',
+            $th->getMessage(),
+        ) ?? $th->getMessage();
+
+        $this->logger?->warning($message, [
+            'request_id_digest' => hash(
+                'sha256',
+                (string) $item->getMeta('falai_id'),
+            ),
+            'exception' => $th::class,
+            'error_detail' => mb_substr($detail, 0, 240),
+        ]);
     }
 }

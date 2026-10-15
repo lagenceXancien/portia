@@ -19,7 +19,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 
 final class WorkSystemBlueprintGenerator
 {
@@ -32,7 +31,8 @@ final class WorkSystemBlueprintGenerator
 
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
-        private ?WorkspaceCreditLedger $ledger = null,
+        #[Inject('option.features.titler.model')]
+        private ?string $utilityModel = null,
     ) {
     }
 
@@ -67,7 +67,7 @@ final class WorkSystemBlueprintGenerator
             $cost = new CreditCount(0);
         }
 
-        $this->debit($workspace, $cost);
+        $workspace->deductCredit($cost, $this->negativeBalance);
         $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
         $this->em->flush();
 
@@ -76,9 +76,7 @@ final class WorkSystemBlueprintGenerator
 
     private function writerModel(WorkspaceEntity $workspace): Model
     {
-        return $workspace->getSubscription()
-            ? $workspace->getSubscription()->getPlan()->getConfig()->writer->model
-            : new Model('gpt-3.5-turbo');
+        return new Model($this->utilityModel ?: 'openrouter/openai/gpt-6-luna');
     }
 
     private function assertCanGenerate(WorkspaceEntity $workspace, Model $model): void
@@ -206,19 +204,5 @@ PROMPT;
         }
 
         return $decoded;
-    }
-
-    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
-    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
-    {
-        if ($this->ledger === null) {
-            $workspace->deductCredit($cost, $this->negativeBalance);
-
-            return;
-        }
-
-        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
-            $workspace->deductCredit($cost, $this->negativeBalance);
-        });
     }
 }

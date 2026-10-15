@@ -11,6 +11,7 @@ export function accountView() {
     Alpine.data('account', (user) => ({
         isProcessing: false,
         generatingApiKey: false,
+        revokingApiKey: false,
         isDeleting: false,
         user: user,
         acknowledged: false,
@@ -21,9 +22,23 @@ export function accountView() {
         erasureReceipt: null,
         isLoadingErasure: false,
         erasurePollTimer: null,
+        loginMethodProcessing: null,
+        loginMethodError: '',
+        loginMethodReauthenticationRequired: false,
 
         init() {
-            if (this.user.ip) {
+            const callback = new URLSearchParams(window.location.search || '');
+            if (callback.get('error') === 'sso') {
+                const reason = callback.get('reason');
+                this.loginMethodError = ['account_already_linked', 'account_link_required'].includes(reason)
+                    ? __('This Microsoft account is already linked to another Avatawork account. Sign in to that Avatawork account or choose another Microsoft account.')
+                    : reason === 'consent_cancelled'
+                        ? __('Microsoft linking was canceled. You can try again.')
+                        : __('Microsoft linking didn’t go through. Sign back in to Avatawork, then try again from this page.');
+            }
+            // The email and password pages mount this component without a
+            // user payload, so there may be nothing here to look up.
+            if (this.user?.ip) {
                 this.fetchIpLocation();
             }
         },
@@ -144,6 +159,69 @@ export function accountView() {
                 .catch(error => this.generatingApiKey = false);
         },
 
+        linkMicrosoftLogin() {
+            if (this.loginMethodProcessing) {
+                return;
+            }
+            this.loginMethodProcessing = 'microsoft';
+            this.loginMethodError = '';
+            this.loginMethodReauthenticationRequired = false;
+            return api.post('/account/login-methods/microsoft/link/start', {}, { errorHandler: false })
+                .then(response => {
+                    const url = response?.data?.authorization_url;
+                    if (typeof url !== 'string' || !url.startsWith('https://login.microsoftonline.com/')) {
+                        throw new Error('Invalid Microsoft authorization URL');
+                    }
+                    window.location.assign(url);
+                })
+                .catch(error => this.showMicrosoftLoginMethodError(error));
+        },
+
+        unlinkMicrosoftLogin() {
+            if (this.loginMethodProcessing) {
+                return;
+            }
+            this.loginMethodProcessing = 'microsoft';
+            this.loginMethodError = '';
+            this.loginMethodReauthenticationRequired = false;
+            return api.delete('/account/login-methods/microsoft', { errorHandler: false })
+                .then(() => window.location.reload())
+                .catch(error => this.showMicrosoftLoginMethodError(error));
+        },
+
+        showMicrosoftLoginMethodError(error) {
+            this.loginMethodProcessing = null;
+            const code = error?.response?.data?.code;
+            const status = error?.response?.status;
+            this.loginMethodReauthenticationRequired = code === 'reauthentication_required' || status === 401;
+            this.loginMethodError = this.loginMethodReauthenticationRequired
+                ? __('For security, sign back in to the same Avatawork account, then try again within five minutes.')
+                : code === 'last_login_method'
+                    ? __('Add a password or another method before removing Microsoft.')
+                    : code === 'microsoft_login_disabled' || status === 503
+                        ? __('Microsoft sign-in is temporarily unavailable. Try again later.')
+                        : status === 403
+                            ? __('The request was rejected by the security check. Refresh this page on the same Avatawork address, then try again.')
+                            : __('Changing your Microsoft sign-in didn’t go through. Check your connection, then try again.');
+            toast.error(this.loginMethodError);
+        },
+
+        revokeApiKey() {
+            if (this.revokingApiKey) {
+                return;
+            }
+
+            this.revokingApiKey = true;
+
+            api.delete('/account/rest-api-keys')
+                .then(response => {
+                    this.user = { ...this.user, ...response.data };
+                    window.modal.close();
+                    toast.success(__('API key has been revoked.'));
+                })
+                .finally(() => this.revokingApiKey = false);
+        },
+
         submit() {
             if (this.isProcessing) {
                 return;
@@ -218,7 +296,8 @@ export function accountView() {
             }, 1000);
 
             api.post('/account/verification')
-                .then(() => toast.success('Email sent successfully!'));
+                .then(() => toast.success(__('Email sent again. Remember to check your spam folder.')))
+                .catch(() => { this.resendIn = 0; });
         }
     }))
 }

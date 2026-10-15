@@ -5,20 +5,23 @@ declare(strict_types=1);
 namespace Ai\Infrastructure;
 
 use Ai\Domain\Embedding\VectorStoreInterface;
+use Ai\Domain\Repositories\ArtifactRepositoryInterface;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Repositories\WebIngestionJobRepositoryInterface;
 use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Infrastructure\Embedding\FileVectorStore;
+use Ai\Infrastructure\Repositories\DoctrineOrm\ArtifactRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\LibraryItemRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebIngestionJobRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebMonitorRepository;
 use Ai\Infrastructure\Services\AiServiceFactory;
+use Ai\Infrastructure\Services\DeterministicReleaseMessageService;
+use Ai\Infrastructure\Services\DeterministicReleaseTranscriptionService;
 use Ai\Infrastructure\Services\OpenAi;
 use Ai\Infrastructure\Services\Cohere;
 use Ai\Infrastructure\Services\xAi;
 use Ai\Infrastructure\Services\FalAi;
-use Ai\Infrastructure\Services\Aimlapi;
 use Ai\Infrastructure\Services\ElevenLabs;
 use Ai\Infrastructure\Services\Speechify;
 use Ai\Infrastructure\Services\Ollama;
@@ -29,15 +32,25 @@ use Ai\Infrastructure\Services\Google;
 use Ai\Infrastructure\Services\Anthropic;
 use Ai\Infrastructure\Services\Azure;
 use Ai\Infrastructure\Services\Luma;
-use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
-use Ai\Infrastructure\Services\DocumentReader\Readers;
+use Ai\Infrastructure\Services\Aimlapi;
+use Ai\Infrastructure\Services\Tools\AskQuestions;
+use Ai\Infrastructure\Services\Tools\CanvasCreate;
+use Ai\Infrastructure\Services\Tools\CanvasRead;
+use Ai\Infrastructure\Services\Tools\CanvasUpdate;
 use Ai\Infrastructure\Services\Tools\ChatHistory;
 use Ai\Infrastructure\Services\Tools\EditorDocumentContext;
+use Ai\Infrastructure\Services\Tools\EditorDocumentEdit;
+use Ai\Infrastructure\Services\Tools\SideDiscussionContext;
 use Ai\Infrastructure\Services\Tools\KnowledgeBase;
+use Ai\Infrastructure\Services\Tools\PickVoice;
 use Ai\Infrastructure\Services\Tools\EmbeddingSearch;
+use Ai\Infrastructure\Services\Tools\ForgetMemory;
 use Ai\Infrastructure\Services\Tools\GenerateDocument;
 use Ai\Infrastructure\Services\Tools\GenerateImage;
 use Ai\Infrastructure\Services\Tools\GeneratePdf;
+use Ai\Infrastructure\Services\Tools\GenerateSpeech;
+use Ai\Infrastructure\Services\Tools\GenerateVideo;
+use Ai\Infrastructure\Services\Tools\Transcribe;
 use Ai\Infrastructure\Services\Tools\GoogleSearch;
 use Ai\Infrastructure\Services\Tools\GetMemory;
 use Ai\Infrastructure\Services\Tools\KeyFacts;
@@ -84,7 +97,6 @@ class AiModuleBootstrapper implements BootstrapperInterface
     {
         $this->setupAiServiceFactory();
         $this->setupToolCollection();
-        $this->setupDocumentReader();
         $this->setupNavigation();
 
         $this->config->set('model.registry', $this->modelRegistry->toArray());
@@ -109,6 +121,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         );
 
         $this->app->set(
+            ArtifactRepositoryInterface::class,
+            ArtifactRepository::class
+        );
+
+        $this->app->set(
             AiServiceFactoryInterface::class,
             $this->factory
         );
@@ -120,10 +137,20 @@ class AiModuleBootstrapper implements BootstrapperInterface
 
         $this->setupVectorStoreCollection();
 
+        if (
+            strtolower((string) env('ENVIRONMENT', 'prod')) === 'test'
+            && (string) env('AVATAWORK_E2E_DETERMINISTIC_AI', '0') === '1'
+        ) {
+            $this->factory->register(
+                DeterministicReleaseMessageService::class
+            );
+            $this->factory->register(
+                DeterministicReleaseTranscriptionService::class
+            );
+        }
+
         $this->factory
             ->register(OpenAi\CompletionService::class)
-            ->register(OpenAi\TitleGeneratorService::class)
-            ->register(OpenAi\CodeCompletionService::class)
             ->register(OpenAi\ImageService::class)
             ->register(OpenAi\VideoService::class)
             ->register(OpenAi\TranscriptionService::class)
@@ -139,33 +166,23 @@ class AiModuleBootstrapper implements BootstrapperInterface
             ->register(StabilityAi\ImageGeneratorService::class)
             ->register(Clipdrop\ImageGeneratorService::class)
             ->register(Anthropic\CompletionService::class)
-            ->register(Anthropic\CodeCompletionService::class)
-            ->register(Anthropic\TitleGeneratorService::class)
             ->register(Anthropic\MessageService::class)
             ->register(Azure\SpeechService::class)
             ->register(Cohere\MessageService::class)
             ->register(Cohere\CompletionService::class)
-            ->register(Cohere\CodeCompletionService::class)
-            ->register(Cohere\TitleGeneratorService::class)
             ->register(FalAi\ImageGeneratorService::class)
             ->register(FalAi\VideoService::class)
             ->register(FalAi\CompositionService::class)
             ->register(Aimlapi\CompositionService::class)
             ->register(xAi\MessageService::class)
-            ->register(xAi\TitleGeneratorService::class)
             ->register(xAi\CompletionService::class)
-            ->register(xAi\CodeCompletionService::class)
             ->register(xAi\ImageService::class)
             ->register(xAi\VideoService::class)
             ->register(Ollama\MessageService::class)
             ->register(Ollama\CompletionService::class)
-            ->register(Ollama\CodeCompletionService::class)
-            ->register(Ollama\TitleGeneratorService::class)
             ->register(Ollama\EmbeddingService::class)
             ->register(Custom\MessageService::class)
-            ->register(Custom\TitleGeneratorService::class)
             ->register(Custom\CompletionService::class)
-            ->register(Custom\CodeCompletionService::class)
             ->register(Custom\RerankService::class)
             ->register(Luma\VideoService::class)
             ->register(Luma\ImageService::class);
@@ -182,7 +199,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
 
     private function setupToolCollection(): void
     {
-        $collection = new ToolCollection($this->container, $this->modelRegistry);
+        $collection = new ToolCollection(
+            $this->container,
+            $this->modelRegistry,
+            $this->serviceCollection,
+        );
 
         $collection->add(
             WebSearch::LOOKUP_KEY,
@@ -240,6 +261,26 @@ class AiModuleBootstrapper implements BootstrapperInterface
         );
 
         $collection->add(
+            GenerateVideo::LOOKUP_KEY,
+            GenerateVideo::class
+        );
+
+        $collection->add(
+            GenerateSpeech::LOOKUP_KEY,
+            GenerateSpeech::class
+        );
+
+        $collection->add(
+            \Ai\Infrastructure\Services\Tools\GenerateMusic::LOOKUP_KEY,
+            \Ai\Infrastructure\Services\Tools\GenerateMusic::class
+        );
+
+        $collection->add(
+            Transcribe::LOOKUP_KEY,
+            Transcribe::class
+        );
+
+        $collection->add(
             EmbeddingSearch::LOOKUP_KEY,
             EmbeddingSearch::class
         );
@@ -270,6 +311,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         );
 
         $collection->add(
+            ForgetMemory::LOOKUP_KEY,
+            ForgetMemory::class
+        );
+
+        $collection->add(
             ChatHistory::LOOKUP_KEY,
             ChatHistory::class
         );
@@ -284,23 +330,42 @@ class AiModuleBootstrapper implements BootstrapperInterface
             EditorDocumentContext::class
         );
 
+        $collection->add(
+            EditorDocumentEdit::LOOKUP_KEY,
+            EditorDocumentEdit::class
+        );
+
+        $collection->add(
+            SideDiscussionContext::LOOKUP_KEY,
+            SideDiscussionContext::class
+        );
+
+        $collection->add(
+            CanvasCreate::LOOKUP_KEY,
+            CanvasCreate::class
+        );
+
+        $collection->add(
+            CanvasUpdate::LOOKUP_KEY,
+            CanvasUpdate::class
+        );
+
+        $collection->add(
+            CanvasRead::LOOKUP_KEY,
+            CanvasRead::class
+        );
+
+        $collection->add(
+            AskQuestions::LOOKUP_KEY,
+            AskQuestions::class
+        );
+
+        $collection->add(
+            PickVoice::LOOKUP_KEY,
+            PickVoice::class
+        );
+
         $this->app->set(ToolCollection::class, $collection);
-    }
-
-    private function setupDocumentReader(): void
-    {
-        $reader = $this->container->get(DocumentReader::class);
-
-        $reader->addReader(Readers\PdfDocumentReader::class);
-        $reader->addReader(Readers\WordDocumentReader::class);
-        $reader->addReader(Readers\HtmlDocumentReader::class);
-        $reader->addReader(Readers\XmlDocumentReader::class);
-        $reader->addReader(Readers\JsonDocumentReader::class);
-        $reader->addReader(Readers\YamlDocumentReader::class);
-        $reader->addReader(Readers\CsvDocumentReader::class);
-        $reader->addReader(Readers\PlainTextDocumentReader::class);
-
-        $this->app->set(DocumentReader::class, $reader);
     }
 
     private function setupNavigation(): void
@@ -325,17 +390,22 @@ class AiModuleBootstrapper implements BootstrapperInterface
             );
             $item->from = '#00A6FB';
             $item->to = '#006ABF';
-            $item->description = p__('nav', 'Posez vos questions métier, analysez vos informations et obtenez des réponses exploitables.');
+            $item->description = p__('nav', 'Ask your business questions, analyze your information and get actionable answers.');
             $item->tags = [
-                p__('nav', 'Assistant IA'),
+                p__('nav', 'AI assistant'),
             ];
 
             $nav->item('app.apps', $item);
         }
 
+        // Chat as well as the Writer: a preset is answered in a wizard that
+        // starts a chat, so with Chat off the entry would lead to a page that
+        // turns the user away.
         if (
             $con->has('option.features.writer.is_enabled')
             && $con->get('option.features.writer.is_enabled')
+            && $con->has('option.features.chat.is_enabled')
+            && $con->get('option.features.chat.is_enabled')
         ) {
             $item = new Item(
                 '/app/presets',
@@ -344,28 +414,9 @@ class AiModuleBootstrapper implements BootstrapperInterface
             );
             $item->from = '#FCBF49';
             $item->to = '#F77F00';
-            $item->description = p__('nav', 'Créez des modèles de prompts réutilisables pour produire des contenus cadrés.');
+            $item->description = p__('nav', 'Create reusable prompt templates to produce well-scoped content.');
             $item->tags = [
-                p__('nav', 'Modèles de prompts'),
-            ];
-
-            $nav->item('app.apps', $item);
-        }
-
-        if (
-            $con->has('option.features.coder.is_enabled')
-            && $con->get('option.features.coder.is_enabled')
-        ) {
-            $item = new Item(
-                '/app/coder',
-                p__('nav', 'Coder'),
-                'include:snippets/icons/coder.twig'
-            );
-            $item->from = '#F099C3';
-            $item->to = '#E03339';
-            $item->description = p__('nav', 'Write code with AI');
-            $item->tags = [
-                p__('nav', 'Code generator'),
+                p__('nav', 'Prompt templates'),
             ];
 
             $nav->item('app.apps', $item);
@@ -382,9 +433,9 @@ class AiModuleBootstrapper implements BootstrapperInterface
             );
             $item->from = '#E6C0FE';
             $item->to = '#984CF8';
-            $item->description = p__('nav', 'Créez, modifiez, améliorez et vectorisez vos visuels avec l’IA.');
+            $item->description = p__('nav', 'Create, edit, enhance and vectorize your visuals with AI.');
             $item->tags = [
-                p__('nav', 'Création visuelle'),
+                p__('nav', 'Visual creation'),
             ];
 
             $nav->item('app.apps', $item);
@@ -396,14 +447,14 @@ class AiModuleBootstrapper implements BootstrapperInterface
         ) {
             $item = new Item(
                 '/app/video',
-                p__('nav', 'Vidéo'),
+                p__('nav', 'Video'),
                 'include:snippets/icons/video.twig'
             );
             $item->from = '#FF188F';
             $item->to = '#F38383';
-            $item->description = p__('nav', 'Créez, modifiez, améliorez et synchronisez vos vidéos avec l’IA.');
+            $item->description = p__('nav', 'Create, edit, enhance and sync your videos with AI.');
             $item->tags = [
-                p__('nav', 'Création vidéo'),
+                p__('nav', 'Video creation'),
             ];
 
             $nav->item('app.apps', $item);
@@ -420,10 +471,10 @@ class AiModuleBootstrapper implements BootstrapperInterface
             );
             $item->from = '#00A6FB';
             $item->to = '#30C862';
-            $item->description = p__('nav', 'Assemblez des workflows image, vidéo et audio avec des blocs visuels.');
+            $item->description = p__('nav', 'Build image, video and audio workflows with visual blocks.');
             $item->tags = [
-                p__('nav', 'Workflow visuel'),
-                p__('nav', 'Image, vidéo et audio'),
+                p__('nav', 'Visual workflow'),
+                p__('nav', 'Image, video and audio'),
             ];
 
             $nav->item('app.apps', $item);
@@ -435,14 +486,14 @@ class AiModuleBootstrapper implements BootstrapperInterface
         ) {
             $item = new Item(
                 '/app/transcriber',
-                p__('nav', 'Réunions'),
+                p__('nav', 'Meetings'),
                 'include:snippets/icons/transcriber.twig'
             );
             $item->from = '#30C862';
             $item->to = '#00A6FB';
-            $item->description = p__('nav', 'Enregistrez, transcrivez et transformez vos réunions en notes, actions et synthèses.');
+            $item->description = p__('nav', 'Record, transcribe and turn your meetings into notes, action items and summaries.');
             $item->tags = [
-                p__('nav', 'Audio vers texte'),
+                p__('nav', 'Audio to text'),
             ];
 
             $nav->item('app.apps', $item);
@@ -473,14 +524,14 @@ class AiModuleBootstrapper implements BootstrapperInterface
         ) {
             $item = new Item(
                 '/app/voice-isolator',
-                p__('nav', 'Isolateur de voix'),
+                p__('nav', 'Voice isolator'),
                 'include:snippets/icons/voice-isolator.twig'
             );
             $item->from = '#6283FB';
             $item->to = '#C883F3';
-            $item->description = p__('nav', 'Nettoyez une voix et séparez-la du bruit de fond.');
+            $item->description = p__('nav', 'Clean up a voice and separate it from background noise.');
             $item->tags = [
-                p__('nav', 'Nettoyage audio'),
+                p__('nav', 'Audio cleanup'),
             ];
 
             $nav->item('app.apps', $item);
@@ -511,14 +562,14 @@ class AiModuleBootstrapper implements BootstrapperInterface
         ) {
             $item = new Item(
                 '/app/composer',
-                p__('nav', 'Musique'),
+                p__('nav', 'Music'),
                 'include:snippets/icons/composer.twig'
             );
             $item->from = '#600989';
             $item->to = '#CF83F3';
-            $item->description = p__('nav', 'Créez de la musique, des ambiances et des effets sonores pour vos projets.');
+            $item->description = p__('nav', 'Create music, ambiences and sound effects for your projects.');
             $item->tags = [
-                p__('nav', 'Création audio'),
+                p__('nav', 'Audio creation'),
             ];
 
             $nav->item('app.apps', $item);

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Library;
 
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Application\Commands\ListLibraryItemsCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\ClassificationEntity;
-use Ai\Domain\Entities\CodeDocumentEntity;
-use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
@@ -22,8 +23,8 @@ use Ai\Domain\ValueObjects\ItemType;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Iterator;
+use Presentation\Resources\Api\ArtifactResource;
 use Presentation\Resources\Api\ClassificationResource;
-use Presentation\Resources\Api\CodeDocumentResource;
 use Presentation\Resources\Api\CompositionResource;
 use Presentation\Resources\Api\ConversationSummaryResource;
 use Presentation\Resources\Api\DocumentResource;
@@ -49,6 +50,7 @@ class ListItemsRequestHandler extends LibraryApi implements
 {
     public function __construct(
         private Dispatcher $dispatcher,
+        private PrivateModeContext $privateMode,
     ) {
     }
 
@@ -64,12 +66,12 @@ class ListItemsRequestHandler extends LibraryApi implements
         $cmd = new ListLibraryItemsCommand();
         $cmd->user = $user;
         $cmd->workspace = $workspace;
+        $this->privateMode->scope($cmd);
 
         match ($type) {
             'images' => $cmd->type = ItemType::IMAGE,
             'videos' => $cmd->type = ItemType::VIDEO,
             'documents' => $cmd->type = ItemType::DOCUMENT,
-            'code-documents' => $cmd->type = ItemType::CODE_DOCUMENT,
             'transcriptions' => $cmd->type = ItemType::TRANSCRIPTION,
             'speeches' => $cmd->type = ItemType::SPEECH,
             'conversations' => $cmd->type = ItemType::CONVERSATION,
@@ -77,11 +79,23 @@ class ListItemsRequestHandler extends LibraryApi implements
             'classifications' => $cmd->type = ItemType::CLASSIFICATION,
             'compositions' => $cmd->type = ItemType::COMPOSITION,
             'memories' => $cmd->type = ItemType::MEMORY,
+            'artifacts' => $cmd->type = ItemType::ARTIFACT,
             default => null,
         };
 
         if ($type === 'conversations') {
             $cmd->setOrderBy('updated_at', 'desc');
+        }
+
+        // Explorer : ce que la communauté a publié, hors de l'espace courant.
+        if (property_exists($params, 'scope') && $params->scope === 'community') {
+            $cmd->community = true;
+        }
+
+        // Recents asks for pinned items on their own, so they lead the list
+        // however old they are.
+        if (property_exists($params, 'pinned') && filter_var($params->pinned, FILTER_VALIDATE_BOOL)) {
+            $cmd->pinned = true;
         }
 
         if (property_exists($params, 'model')) {
@@ -94,6 +108,24 @@ class ListItemsRequestHandler extends LibraryApi implements
                 ['1', 'true', 'yes'],
                 true
             );
+        }
+
+        // The trash (e22): only where a deletion goes there, in enforce mode.
+        if (
+            property_exists($params, 'trash')
+            && filter_var($params->trash, FILTER_VALIDATE_BOOL)
+            && \Access\Domain\ValueObjects\AccessPolicyMode::current() === \Access\Domain\ValueObjects\AccessPolicyMode::ENFORCE
+        ) {
+            $cmd->trash = true;
+        }
+
+        // The pages of a folder (e19), whose page lists them.
+        if (property_exists($params, 'work_folder') && preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', (string) $params->work_folder)) {
+            $cmd->workFolderId = strtolower((string) $params->work_folder);
+        }
+
+        if (property_exists($params, 'montages') && filter_var($params->montages, FILTER_VALIDATE_BOOL)) {
+            $cmd->montages = true;
         }
 
         if (property_exists($params, 'query')) {
@@ -148,9 +180,6 @@ class ListItemsRequestHandler extends LibraryApi implements
                 $item instanceof DocumentEntity =>
                 $res->pushData(new DocumentResource($item)),
 
-                $item instanceof CodeDocumentEntity =>
-                $res->pushData(new CodeDocumentResource($item)),
-
                 $item instanceof TranscriptionEntity =>
                 $res->pushData(new TranscriptionResource($item)),
 
@@ -171,6 +200,9 @@ class ListItemsRequestHandler extends LibraryApi implements
 
                 $item instanceof MemoryEntity =>
                 $res->pushData(new MemoryResource($item)),
+
+                $item instanceof ArtifactEntity =>
+                $res->pushData(new ArtifactResource($item)),
 
                 default => null,
             };

@@ -53,6 +53,17 @@ final class WebIngestionJobRepository extends AbstractRepository implements WebI
     }
 
     #[Override]
+    public function ofCreditReservationId(
+        string $reservationId,
+    ): ?WebIngestionJobEntity {
+        $job = $this->em->getRepository(self::ENTITY_CLASS)->findOneBy([
+            'creditReservationId' => $reservationId,
+        ]);
+
+        return $job instanceof WebIngestionJobEntity ? $job : null;
+    }
+
+    #[Override]
     public function filterByFolder(WorkFolderEntity $folder): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {

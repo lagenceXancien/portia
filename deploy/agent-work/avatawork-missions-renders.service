@@ -1,0 +1,17 @@
+[Unit]
+Description=Avatawork Agents edit renderer
+After=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/avatawork
+EnvironmentFile=/var/www/avatawork/.env
+ExecStart=/usr/bin/php bin/console app:missions:renders
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

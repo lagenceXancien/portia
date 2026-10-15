@@ -9,30 +9,24 @@ use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Menv\Env;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Response\EmptyResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 
 #[Route(path: '/finalize', method: RequestMethod::POST)]
 class FinalizeApi extends InstallationApi implements RequestHandlerInterface
 {
     public function __construct(
         private EntityManagerInterface $em,
-
         #[Inject('config.dirs.root')]
         private string $rootDir
-    ) {}
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        try {
-            $this->completeInstallation();
-        } catch (Throwable $th) {
-            throw new UnprocessableEntityException($th->getMessage());
-        }
+        $this->completeInstallation();
 
         return new EmptyResponse();
     }
@@ -50,6 +44,7 @@ class FinalizeApi extends InstallationApi implements RequestHandlerInterface
         $env
             ->set('ENVIRONMENT', 'prod')
             ->set('DEBUG', false)
+            ->set('CACHE', true)
             ->save();
     }
 }

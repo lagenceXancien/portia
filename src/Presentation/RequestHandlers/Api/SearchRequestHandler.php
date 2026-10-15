@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api;
 
 use Ai\Application\Commands\ListLibraryItemsCommand;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ClassificationEntity;
-use Ai\Domain\Entities\CodeDocumentEntity;
 use Ai\Domain\Entities\ConversationEntity;
-use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\Entities\MemoryEntity;
@@ -19,9 +18,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Resources\Api\ClassificationResource;
-use Presentation\Resources\Api\CodeDocumentResource;
 use Presentation\Resources\Api\ConversationResource;
-use Presentation\Resources\Api\DocumentResource;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\IsolatedVoiceResource;
 use Presentation\Resources\Api\MemoryResource;
@@ -45,7 +42,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class SearchRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private PrivateModeContext $privateMode,
     ) {}
 
     #[Override]
@@ -107,6 +105,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
         $cmd = new ListLibraryItemsCommand();
         $cmd->user = $user;
         $cmd->workspace = $workspace;
+        $this->privateMode->scope($cmd);
 
         if ($query) {
             $cmd->query = $query;
@@ -122,12 +121,6 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
             match (true) {
                 $item instanceof ImageEntity =>
                 $list->pushData(new ImageResource($item)),
-
-                $item instanceof DocumentEntity =>
-                $list->pushData(new DocumentResource($item)),
-
-                $item instanceof CodeDocumentEntity =>
-                $list->pushData(new CodeDocumentResource($item)),
 
                 $item instanceof TranscriptionEntity =>
                 $list->pushData(new TranscriptionResource($item)),

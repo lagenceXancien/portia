@@ -92,6 +92,10 @@ class UpdateWorkspaceCommandHandler
             $ws->setCreditCount($cmd->creditCount);
         }
 
+        if ($cmd->kind) {
+            $ws->classifyAs($cmd->kind);
+        }
+
         // Dispatch the workspace updated event
         $event = new WorkspaceUpdatedEvent($ws);
         $this->dispatcher->dispatch($event);

@@ -263,6 +263,8 @@ final class ProviderFrameAuthorizationTest extends TestCase
             $files ?? $this->createStub(FileService::class),
             new StreamFactory(),
             new UploadedFileFactory(),
+            $this->createStub(\Presentation\AccessControls\PresetAccessControl::class),
+            $this->createStub(\Preset\Application\Services\PresetRequestComposer::class),
         );
     }
 

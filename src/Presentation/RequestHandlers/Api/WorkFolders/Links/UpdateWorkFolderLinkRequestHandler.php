@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders\Links;
 
+use Access\Application\Services\WorkFolderLinkAccessService;
+use Access\Domain\ValueObjects\LinkShareMode;
+use Access\Infrastructure\AccessResourceResolver;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
+use DomainException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
@@ -37,17 +42,22 @@ class UpdateWorkFolderLinkRequestHandler extends WorkFolderLinksApi implements R
         private WorkFolderLinkRepositoryInterface $links,
         private LibraryItemRepositoryInterface $libraryItems,
         private DataUnitRepositoryInterface $dataUnits,
-        private AssistantRepositoryInterface $assistants
+        private AssistantRepositoryInterface $assistants,
+        private ?AccessResourceResolver $accessResolver = null,
+        private ?WorkFolderLinkAccessService $linkAccess = null,
+        private ?EntityManagerInterface $em = null,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->validator->validateRequest($request, [
-            'type' => 'string|in:library_item,conversation,source,assistant,file',
+            'type' => 'string|in:library_item,conversation,source,assistant,file,'
+                . 'preset,canvas,voice,client_presentation',
             'resource_id' => 'uuid',
             'title' => 'string',
             'metadata' => 'array',
+            'share_mode' => 'string|in:locked,viewer,folder_role',
         ]);
 
         $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_EDIT);
@@ -73,33 +83,64 @@ class UpdateWorkFolderLinkRequestHandler extends WorkFolderLinksApi implements R
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        $this->assertLinkTargetBelongsToWorkspace(
-            $type,
-            $resourceId,
-            $folder->getWorkspace(),
-            $user,
-            $this->libraryItems,
-            $this->dataUnits,
-            $this->assistants
-        );
-
-        if (property_exists($payload, 'type') && $payload->type) {
-            $link->setType($type);
+        $target = null;
+        if ($this->accessResolver !== null && $this->linkAccess !== null) {
+            try {
+                $target = $this->accessResolver->resolve($type->resourceType(), $resourceId);
+                $this->linkAccess->preview($user, $folder, $type->resourceType(), $target);
+            } catch (DomainException $exception) {
+                throw new \Presentation\Validation\ValidationException(
+                    'Linked object was not found.',
+                    'resource_id',
+                    previous: $exception,
+                );
+            }
+        } else {
+            $this->assertLinkTargetBelongsToWorkspace(
+                $type,
+                $resourceId,
+                $folder->getWorkspace(),
+                $user,
+                $this->libraryItems,
+                $this->dataUnits,
+                $this->assistants
+            );
         }
 
-        if (property_exists($payload, 'resource_id') && $payload->resource_id) {
-            $link->setResourceId($resourceId);
+        $persist = function () use ($payload, $link, $type, $resourceId, $target, $user): void {
+            if (property_exists($payload, 'type') && $payload->type) {
+                $link->setType($type);
+            }
+            if (property_exists($payload, 'resource_id') && $payload->resource_id) {
+                $link->setResourceId($resourceId);
+            }
+            if (property_exists($payload, 'title')) {
+                $link->setTitle($payload->title ?: null);
+            }
+            if (property_exists($payload, 'metadata')) {
+                $link->setMetadata($this->linkMetadataFromPayload($payload));
+            }
+            if ($target !== null && $this->linkAccess !== null) {
+                $mode = property_exists($payload, 'share_mode') && $payload->share_mode
+                    ? LinkShareMode::from(strtolower((string) $payload->share_mode))
+                    : $link->getShareMode();
+                $this->linkAccess->apply($user, $link, $target, $mode);
+            }
+            $this->links->flush();
+        };
+        try {
+            if ($this->em !== null && $target !== null) {
+                $this->em->getConnection()->transactional(static fn () => $persist());
+            } else {
+                $persist();
+            }
+        } catch (DomainException $exception) {
+            throw new \Presentation\Validation\ValidationException(
+                'The selected link sharing mode is not allowed.',
+                'share_mode',
+                previous: $exception,
+            );
         }
-
-        if (property_exists($payload, 'title')) {
-            $link->setTitle($payload->title ?: null);
-        }
-
-        if (property_exists($payload, 'metadata')) {
-            $link->setMetadata($this->linkMetadataFromPayload($payload));
-        }
-
-        $this->links->flush();
 
         return new JsonResponse(new WorkFolderLinkResource($link));
     }

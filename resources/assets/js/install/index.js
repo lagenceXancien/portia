@@ -24,6 +24,7 @@ function initialModel() {
         },
         hasData: false,
         migrate: false,
+        seeds: [],
     };
 }
 
@@ -41,6 +42,8 @@ function installer(version = null, ip = null) {
             write_access: [],
         },
         model: initialModel(),
+        seeds: null,
+        failedSeeds: [],
 
         init() {
             this.$nextTick(() => {
@@ -79,6 +82,24 @@ function installer(version = null, ip = null) {
             }, 'db');
         },
 
+        async viewSeeds() {
+            this.view('seeds');
+
+            if (this.seeds === null) {
+                try {
+                    const response = await api.get('/seeds');
+                    this.seeds = response.data || [];
+                } catch (error) {
+                    this.seeds = [];
+                }
+            }
+
+            // Migrating keeps the existing templates: only the recommended sets.
+            this.model.seeds = this.seeds
+                .filter((set) => set.recommended || !this.model.migrate)
+                .map((set) => set.key);
+        },
+
         async install() {
             await this.run(async () => {
                 await api.post('/env', { db: this.model.db });
@@ -90,11 +111,23 @@ function installer(version = null, ip = null) {
                     await api.post('/users', this.model.account);
                 }
 
-                await api.post('/presets/import');
+                // One set per request: image and video templates upload
+                // their artwork and would not fit a single request timeout.
+                this.failedSeeds = [];
+                for (const key of this.model.seeds) {
+                    try {
+                        await api.post('/seeds/import', { set: key });
+                    } catch (error) {
+                        this.failedSeeds.push(
+                            this.seeds?.find((set) => set.key === key)?.label || key
+                        );
+                    }
+                }
+
                 await api.post('/finalize');
 
                 this.view('success');
-            }, this.model.migrate ? 'migration' : 'account', 'failure');
+            }, 'seeds', 'failure');
         },
 
         async run(callback, fallbackStep = null, failureStep = null) {

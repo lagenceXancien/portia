@@ -47,6 +47,7 @@ class CreateTranscriptionActionDocumentRequestHandler extends LibraryApi impleme
     {
         $this->validator->validateRequest($request, [
             'action' => 'required|string|in:' . implode(',', TranscriptionWorkspaceAction::values()),
+            'into_page' => 'sometimes|boolean',
         ]);
 
         /** @var WorkspaceEntity $workspace */
@@ -74,6 +75,22 @@ class CreateTranscriptionActionDocumentRequestHandler extends LibraryApi impleme
             );
         } catch (NotFoundException) {
             throw new NotFoundException(param: 'id');
+        }
+
+        // A document that recorded the meeting takes the text in its page (e09).
+        if (!empty($payload->into_page)) {
+            try {
+                $text = $this->service->textFor($transcription, $action, $workspace, $user);
+            } catch (LibraryItemNotFoundException) {
+                throw new NotFoundException(param: 'id');
+            }
+
+            return new JsonResponse([
+                'object' => 'transcription_action',
+                'action' => $action->value,
+                'markdown' => $text,
+                'editor_value' => $this->formatter->markdownToEditorValue($text),
+            ]);
         }
 
         try {

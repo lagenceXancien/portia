@@ -35,6 +35,11 @@ final class ProviderMediaFetcher
         'image/webp',
     ];
     private const AUDIO_TYPES = [
+        // Fal serves the audio it generates as a plain binary stream, so a
+        // finished track was refused at the door and the composition never
+        // received it. Nothing is trusted from this header: the envelope is
+        // read from the bytes right below, and an unrecognised one is refused.
+        'application/octet-stream',
         'audio/aac',
         'audio/flac',
         'audio/m4a',
@@ -54,9 +59,14 @@ final class ProviderMediaFetcher
         'video/x-m4v',
     ];
 
-    private const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+    // A 4096 px PNG (an upscaled 1K take, t08 29/09) weighs 30 to 50 MB; the pixel limit of ProviderMediaInspector still applies.
+    private const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
     private const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
     private const MAX_VIDEO_BYTES = 128 * 1024 * 1024;
+    private const MIN_TRANSFER_DURATION_SECONDS = 120;
+    private const MAX_TRANSFER_DURATION_SECONDS = 600;
+    private const MIN_TRANSFER_RATE_BYTES_PER_SECOND = 256 * 1024;
+    private const TRANSFER_STARTUP_GRACE_SECONDS = 30;
 
     public function __construct(
         private PublicHttpFetcher $fetcher,
@@ -199,9 +209,13 @@ final class ProviderMediaFetcher
                 PublicHttpFetcher::DEFAULT_MAX_REDIRECTS,
                 $hosts,
                 true,
+                $this->maxTransferDurationSeconds($maxBytes),
             );
         } catch (\Throwable $error) {
-            $this->logRejection($provider, $url, 'network_policy');
+            $this->logRejection($provider, $url, 'network_policy', [
+                'error_chain' => $this->errorChain($error),
+                'error_detail' => $this->safeErrorDetail($error),
+            ]);
             throw new ApiException(
                 'Provider asset did not pass the network security policy.',
                 previous: $error,
@@ -235,10 +249,23 @@ final class ProviderMediaFetcher
         );
     }
 
+    private function maxTransferDurationSeconds(int $maxBytes): int
+    {
+        $estimatedDuration = (int) ceil(
+            $maxBytes / self::MIN_TRANSFER_RATE_BYTES_PER_SECOND,
+        ) + self::TRANSFER_STARTUP_GRACE_SECONDS;
+
+        return min(
+            self::MAX_TRANSFER_DURATION_SECONDS,
+            max(self::MIN_TRANSFER_DURATION_SECONDS, $estimatedDuration),
+        );
+    }
+
     private function logRejection(
         string $provider,
         string $url,
         string $reason,
+        array $context = [],
     ): void {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         if ($host === '' || preg_match('/[^a-z0-9.:-]/', $host)) {
@@ -250,6 +277,33 @@ final class ProviderMediaFetcher
             'reason' => $reason,
             'host' => $host,
             'url_digest' => hash('sha256', $url),
+            ...$context,
         ]);
+    }
+
+    private function errorChain(\Throwable $error): string
+    {
+        $types = [];
+        do {
+            $types[] = $error::class;
+            $error = $error->getPrevious();
+        } while ($error !== null && count($types) < 5);
+
+        return implode(' <- ', $types);
+    }
+
+    private function safeErrorDetail(\Throwable $error): string
+    {
+        while ($error->getPrevious() !== null) {
+            $error = $error->getPrevious();
+        }
+
+        $detail = preg_replace(
+            '#https?://[^\s"\']+#i',
+            '[remote-url]',
+            $error->getMessage(),
+        );
+
+        return substr((string) $detail, 0, 240);
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\PromptKit\Templates;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
@@ -26,6 +28,7 @@ class DeleteTemplateRequestHandler extends TemplateApi implements RequestHandler
     public function __construct(
         private Dispatcher $dispatcher,
         private PresetAccessControl $ac,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -45,9 +48,14 @@ class DeleteTemplateRequestHandler extends TemplateApi implements RequestHandler
 
         $this->ac->denyUnlessGranted(Permission::PRESET_DELETE, $user, $preset);
 
-        $this->dispatcher->dispatch(new DeletePresetCommand(
-            (string) $preset->getId()->getValue()
-        ));
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($user, $preset);
+        } else {
+            $this->dispatcher->dispatch(new DeletePresetCommand(
+                (string) $preset->getId()->getValue()
+            ));
+        }
 
         return new JsonResponse(['status' => 'ok']);
     }

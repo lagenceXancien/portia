@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\Tools;
 use Ai\Domain\Embedding\EmbeddingServiceInterface;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
@@ -51,7 +52,9 @@ class EmbeddingSearch extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
         return 'Files have been uploaded. When answering questions, use the ' . self::LOOKUP_KEY . ' tool to search the files if the question might be related to the file content. Use your judgment to determine if the files are likely relevant before searching.';
     }

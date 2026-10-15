@@ -30,7 +30,7 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->creditCount = $plan->getCreditCount();
         $this->memberCap = $plan->getMemberCap();
         $this->createdAt = new DateTimeImmutable();
-        $this->config = $plan->getConfig();
+        $this->setConfigFrom($plan);
         $this->memberCap = $plan->getMemberCap();
         $this->plan = $plan;
     }
@@ -42,16 +42,15 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
 
     public function getConfig(): PlanConfig
     {
-        if (!$this->config instanceof PlanConfig) {
-            $this->config = new PlanConfig(
-                array_merge(
-                    $this->plan ? $this->plan->getConfig()->toArray() : [],
-                    $this->config ?: []
-                )
-            );
-        }
-
-        return $this->config;
+        // The merge is resolved on every read and cached off the mapped field.
+        // Writing it back used to persist the parent plan's values into the
+        // snapshot as a side effect of reading it.
+        return $this->configCache ??= new PlanConfig(
+            array_merge(
+                $this->plan ? $this->plan->getConfig()->toArray() : [],
+                $this->config ?: []
+            )
+        );
     }
 
     public function resync()
@@ -62,7 +61,16 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->featureList = $this->plan->getFeatureList();
         $this->creditCount = $this->plan->getCreditCount();
         $this->memberCap = $this->plan->getMemberCap();
-        $this->config = $this->plan->getConfig();
+        $this->setConfigFrom($this->plan);
+    }
+
+    /** Keeps the mapped column an array and the derived object in step. */
+    private function setConfigFrom(PlanEntity $plan): void
+    {
+        $config = $plan->getConfig();
+
+        $this->config = $config->jsonSerialize();
+        $this->configCache = $config;
     }
 
     public function unlink(): void

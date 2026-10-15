@@ -11,6 +11,7 @@ use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
 use Override;
+use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -68,8 +69,19 @@ class WebScrap extends AbstractTool implements ToolInterface
     ): CallResponse {
         $url = $params['url'] ?? '';
 
+        try {
+            $content = $this->reader->readFromUrl($url, 128000);
+        } catch (Throwable $th) {
+            // Dead domains, DNS and connection failures are expected here.
+            // Hand them back to the model instead of ending the stream.
+            throw new CallException(
+                sprintf('Failed to retrieve the webpage at "%s": %s', $url, $th->getMessage()),
+                previous: $th
+            );
+        }
+
         return new CallResponse(
-            $this->reader->readFromUrl($url, 128000) ?: '',
+            $content ?: '',
             new CreditCount(0)
         );
     }

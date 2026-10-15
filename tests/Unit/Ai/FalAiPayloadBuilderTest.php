@@ -68,7 +68,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             'video.sound-effects',
         ];
 
-        foreach (['base.json', 'registry.json'] as $file) {
+        foreach (['base.json'] as $file) {
             $registry = $this->registryData($file);
             $keys = [];
             $productizedCount = 0;
@@ -130,7 +130,7 @@ final class FalAiPayloadBuilderTest extends TestCase
     {
         $jsonTypes = ['json', 'array', 'object', 'list'];
 
-        foreach (['base.json', 'registry.json'] as $file) {
+        foreach (['base.json'] as $file) {
             foreach ($this->falAiModelsByKey($file) as $modelKey => $model) {
                 $config = $model['config'] ?? [];
                 $fieldKeys = [];
@@ -174,7 +174,7 @@ final class FalAiPayloadBuilderTest extends TestCase
 
     public function testEnhancePromptOptionsUseProductFriendlyLabels(): void
     {
-        foreach (['base.json', 'registry.json'] as $file) {
+        foreach (['base.json'] as $file) {
             foreach ($this->falAiModelsByKey($file) as $modelKey => $model) {
                 foreach ($model['config']['params'] ?? [] as $param) {
                     if (($param['key'] ?? null) !== 'enhance_prompt') {
@@ -195,7 +195,7 @@ final class FalAiPayloadBuilderTest extends TestCase
 
     public function testKlingVoiceControlUsesProductParamsOnly(): void
     {
-        foreach (['base.json', 'registry.json'] as $file) {
+        foreach (['base.json'] as $file) {
             foreach ($this->falAiModelsByKey($file) as $modelKey => $model) {
                 if (!str_starts_with($modelKey, 'fal-ai/kling-video/')) {
                     continue;
@@ -229,12 +229,12 @@ final class FalAiPayloadBuilderTest extends TestCase
         $modelParams = file_get_contents($root . '/resources/assets/js/app/model-params.js');
         $visualStudio = file_get_contents($root . '/resources/assets/js/app/visual-studio.jsx');
 
-        self::assertStringContainsString("enhance_prompt: { label: 'Améliorer l\\'invite'", $modelParams);
-        self::assertStringContainsString("tiling_mode: { label: 'Direction de carrelage'", $modelParams);
-        self::assertStringContainsString("H264_output: { label: 'Compatibilité H.264'", $modelParams);
-        self::assertStringContainsString("H264_output: { label: 'Compatibilité H.264', icon: 'ti-movie', group: 'output', control: 'toggle'", $modelParams);
-        self::assertStringContainsString("voice_mode: { label: 'Voix'", $modelParams);
-        self::assertStringContainsString("voice_source_id: { label: 'Source de voix'", $modelParams);
+        self::assertStringContainsString("enhance_prompt: { label: 'Enhance prompt'", $modelParams);
+        self::assertStringContainsString("tiling_mode: { label: 'Tiling direction'", $modelParams);
+        self::assertStringContainsString("H264_output: { label: 'H.264 compatibility'", $modelParams);
+        self::assertStringContainsString("H264_output: { label: 'H.264 compatibility', icon: 'ti-movie', group: 'output', control: 'toggle'", $modelParams);
+        self::assertStringContainsString("voice_mode: { label: 'Voice'", $modelParams);
+        self::assertStringContainsString("voice_source_id: { label: 'Voice sample source'", $modelParams);
         self::assertStringContainsString('prepareKlingVoiceSample', $modelParams);
 
         self::assertStringContainsString('...(adapter?.model?.config?.json_params || [])', $visualStudio);
@@ -341,7 +341,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             'video.sound-effects',
         ];
 
-        foreach (['base.json', 'registry.json'] as $file) {
+        foreach (['base.json'] as $file) {
             $models = $this->falAiModelsByKey($file);
 
             self::assertSame(
@@ -413,7 +413,7 @@ final class FalAiPayloadBuilderTest extends TestCase
 
     public function testUploadsVideoFrameToFalStorageBeforeBuildingPayload(): void
     {
-        $card = $this->falAiCard('decart/lucy-14b');
+        $card = $this->falAiCard('fal-ai/wan-pro');
         $contents = $this->pngFixture();
         $client = $this->createMock(FalAiClient::class);
         $client->expects(self::once())
@@ -431,7 +431,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             client: $client,
         );
 
-        self::assertSame('/decart/lucy-14b/image-to-video', $endpoint);
+        self::assertSame('/fal-ai/wan-pro/image-to-video', $endpoint);
         self::assertSame(
             'https://v3.fal.media/files/authorized-frame.png',
             $payload['image_url'],
@@ -457,6 +457,36 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('high', $payload['quality']);
         self::assertSame('webp', $payload['output_format']);
         self::assertSame(3, $payload['num_images']);
+    }
+
+    public function testAdminSafetySettingReachesFalPayload(): void
+    {
+        $prompt = ['prompt' => 'A quiet harbour at dawn'];
+        $payload = fn(string $key, array $params, bool $safety): array
+            => $this->buildImagePayload($this->falAiCard($key), $params, checkSafety: $safety)[1];
+
+        self::assertSame('2', $payload('fal-ai/flux-pro', $prompt, true)['safety_tolerance'] ?? null);
+        self::assertSame('6', $payload('fal-ai/flux-pro', $prompt, false)['safety_tolerance'] ?? null);
+
+        foreach (['fal-ai/flux/dev', 'fal-ai/flux/schnell'] as $key) {
+            self::assertTrue($payload($key, $prompt, true)['enable_safety_checker'] ?? null, $key);
+            self::assertFalse($payload($key, $prompt, false)['enable_safety_checker'] ?? null, $key);
+        }
+
+        // Advanced user settings cannot loosen the checker the admin enforces…
+        $optOut = $prompt + ['enable_safety_checker' => 'false'];
+        self::assertTrue($payload('ideogram/v4', $optOut, true)['enable_safety_checker']);
+        self::assertSame(
+            '2',
+            $payload('fal-ai/image-editing/face-enhancement', ['safety_tolerance' => '6'], true)['safety_tolerance'],
+        );
+
+        // …but stay the user's choice when the admin leaves safety off.
+        self::assertFalse($payload('ideogram/v4', $optOut, false)['enable_safety_checker']);
+        self::assertSame(
+            '6',
+            $payload('fal-ai/image-editing/face-enhancement', ['safety_tolerance' => '6'], false)['safety_tolerance'],
+        );
     }
 
     public function testBuildsGptImageEditPayloadWithMask(): void
@@ -679,7 +709,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             'colors' => '[{"r":255,"g":120,"b":0},{"r":20,"g":80,"b":220}]',
             'background_color' => '{"r":255,"g":255,"b":255}',
             'enable_safety_checker' => 'false',
-        ]);
+        ], checkSafety: false);
 
         self::assertSame('/fal-ai/recraft/v4.1/text-to-image', $endpoint);
         self::assertSame('landscape_16_9', $payload['image_size']);
@@ -791,6 +821,43 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('prompt', $payload);
     }
 
+    public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
+    {
+        // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
+        $card = $this->falAiCard('fal-ai/elevenlabs/music/v2.5');
+        $plan = ['chunks' => [['text' => '[Intro]', 'duration_ms' => 8000, 'positive_styles' => ['warm afro-pop']], ['text' => '[Signature]', 'duration_ms' => 4500, 'positive_styles' => ['ring-out']]]];
+
+        [$endpoint, $payload] = $this->buildCompositionPayload($card, ['composition_plan' => $plan]);
+
+        self::assertSame('/fal-ai/elevenlabs/music/v2.5', $endpoint);
+        self::assertSame($plan, $payload['composition_plan']);
+        self::assertArrayNotHasKey('prompt', $payload);
+        // Not even the registry's default length: ElevenLabs refuses it beside a plan.
+        [, $v1] = $this->buildCompositionPayload($this->falAiCard('fal-ai/elevenlabs/music'), ['composition_plan' => ['sections' => []], 'respect_sections_durations' => true]);
+        self::assertArrayNotHasKey('music_length_ms', $v1);
+        self::assertArrayNotHasKey('force_instrumental', $v1);
+        self::assertTrue($v1['respect_sections_durations']);
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->willReturnCallback(fn ($key) => $this->registryData('base.json')[$key] ?? null);
+        $registry->method('offsetExists')->willReturn(true);
+        $service = new FalAiCompositionService($this->createMock(FalAiClient::class), $this->mediaFetcher('', 'audio/mpeg'), $this->createMock(StreamFactoryInterface::class),
+            $this->createMock(CostCalculator::class), $registry);
+        self::assertSame(12.5, $service->units(new Model('fal-ai/elevenlabs/music/v2.5'), ['composition_plan' => $plan]));
+        self::assertSame(6.0, $service->units(new Model('fal-ai/elevenlabs/sound-effects/v2'), ['duration_seconds' => 6]), 'a 6 s effect is not priced as 1 s');
+    }
+
+    public function testADetouredShotAlwaysComesBackOnGreenInH264(): void
+    {
+        // t16, 30/09: the chroma key of the edit takes the detoured subject on plain green, whatever is asked.
+        $card = $this->falAiCard('bria/video/background-removal/v3');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['video' => 'https://cdn.test/source.mp4', 'background_color' => 'Black']);
+
+        self::assertSame('/bria/video/background-removal/v3', $endpoint);
+        self::assertSame('https://cdn.test/source.mp4', $payload['video_url']);
+        self::assertSame(['Green', 'mp4_h264', true], [$payload['background_color'], $payload['output_container_and_codec'], $payload['preserve_audio']]);
+    }
+
     public function testBuildsTopazVideoUpscalePayloadFromSourceVideo(): void
     {
         $card = $this->falAiCard('fal-ai/topaz/upscale/video');
@@ -858,6 +925,17 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('distorted vocals, harsh percussion', $payload['negative_prompt']);
     }
 
+    public function testNamesTheFieldFalReportsMissing(): void
+    {
+        $client = new FalAiClient($this->createMock(ClientInterface::class), $this->createMock(RequestFactoryInterface::class), $this->createMock(StreamFactoryInterface::class), 'fal-key');
+
+        self::assertSame('Field required: image_urls', $client->normalizeProviderError(
+            [(object) ['type' => 'missing', 'loc' => ['body', 'image_urls'], 'msg' => 'Field required']], 'failed'));
+        self::assertSame('Bad request', $client->normalizeProviderError((object) ['loc' => ['body'], 'msg' => 'Bad request'], 'failed'));
+        // Kling O1 Image ne part plus sans ses images de référence : le registre le dit avant fal.
+        self::assertContains('references', $this->falAiCard('fal-ai/kling-image/o1')['config']['product']['required_inputs']);
+    }
+
     public function testNormalizesFalAiCompositionContentPolicyErrors(): void
     {
         $client = new FalAiClient(
@@ -875,7 +953,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             ],
         ], 'Fal AI composition failed.');
 
-        self::assertStringContainsString('Cette demande a été refusée', $message);
+        self::assertStringContainsString('This request was blocked', $message);
         self::assertStringContainsString('Suggestion: A vibrant pop-funk track', $message);
     }
 
@@ -1139,6 +1217,58 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('/fal-ai/kling-video/v3/pro/image-to-video', $endpoint);
         self::assertSame('https://cdn.test/start.png', $payload['start_image_url']);
         self::assertSame('https://cdn.test/end.png', $payload['end_image_url']);
+    }
+
+    public function testBuildsSeedanceReferencePayloadFromPromptTags(): void
+    {
+        $card = $this->falAiCard('bytedance/seedance-2.0/text-to-video');
+        $frames = [
+            'https://cdn.test/subject.png',
+            'https://cdn.test/style.png',
+            'https://cdn.test/location.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Keep #image1 consistent with @IMAGE2 inside @image3',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/bytedance/seedance-2.0/reference-to-video', $endpoint);
+        self::assertSame(
+            'Keep @Image1 consistent with @Image2 inside @Image3',
+            $payload['prompt']
+        );
+        self::assertSame($frames, $payload['image_urls']);
+    }
+
+    public function testBuildsKlingV3ElementPayloadFromPromptTags(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/v3/pro');
+        $frames = [
+            'https://cdn.test/start.png',
+            'https://cdn.test/end.png',
+            'https://cdn.test/subject.png',
+            'https://cdn.test/prop.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Move #image1 towards @ELEMENT2',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/pro/image-to-video', $endpoint);
+        self::assertSame('Move @Element1 towards @Element2', $payload['prompt']);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                $frames
+            ),
+            $payload['elements']
+        );
     }
 
     public function testBuildsKlingVoiceControlPayloadWithResolvedVoiceOnly(): void
@@ -1676,6 +1806,10 @@ final class FalAiPayloadBuilderTest extends TestCase
             if (in_array($key, ['voice_mode', 'voice_source_id'], true)) {
                 continue;
             }
+            // A music in sections leaves out the prompt-only fields, which ElevenLabs refuses beside it (t17).
+            if (isset($payload['composition_plan']) && in_array($key, ['music_length_ms', 'instrumental'], true)) {
+                continue;
+            }
 
             $field = (string) ($param['field'] ?? $key);
             if ($key === 'size') {
@@ -1780,6 +1914,7 @@ final class FalAiPayloadBuilderTest extends TestCase
         ?CdnInterface $cdn = null,
         ?WorkspaceEntity $workspace = null,
         ?UserEntity $user = null,
+        bool $checkSafety = true,
     ): array {
         $client = $this->createMock(FalAiClient::class);
         $uploadNumber = 0;
@@ -1805,7 +1940,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             $cdn ?? $this->createMock(CdnInterface::class),
             $this->createMock(ModelRegistry::class),
             $this->createMock(EntityManagerInterface::class),
-            true,
+            $checkSafety,
             true,
             'test-key'
         );
@@ -1955,9 +2090,8 @@ final class FalAiPayloadBuilderTest extends TestCase
     private function registryData(string $file): array
     {
         $path = dirname(__DIR__, 3) . '/config/registry/' . $file;
-        if ($file === 'registry.json' && !file_exists($path)) {
-            $path = dirname(__DIR__, 3) . '/config/registry/base.json';
-        }
+        // Product contracts belong to the shipped catalog. The local registry
+        // is mutable, may contain credentials and may be encrypted with local keys.
 
         return json_decode(
             file_get_contents($path),

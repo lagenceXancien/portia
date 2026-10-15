@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WorkFolder\Infrastructure\Repositories\DoctrineOrm;
 
 use DateTimeInterface;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -65,6 +66,27 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     }
 
     #[Override]
+    public function filterByFolders(array $folders): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($folders) {
+            if ($folders === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+
+            $qb->andWhere(self::ALIAS . '.folder IN (:folders)')
+                ->setParameter(
+                    ':folders',
+                    array_map(
+                        static fn (WorkFolderEntity $folder): string => $folder->getId()->getValue()->getBytes(),
+                        $folders,
+                    ),
+                    ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
     public function filterByWorkspace(WorkspaceEntity $workspace): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
@@ -80,6 +102,16 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         return $this->filter(static function (QueryBuilder $qb) use ($status) {
             $qb->andWhere(self::ALIAS . '.status = :status')
                 ->setParameter(':status', $status->value, Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function withOverviewRelations(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->innerJoin(self::ALIAS . '.folder', 'overviewFolder')->addSelect('overviewFolder')
+                ->innerJoin(self::ALIAS . '.document', 'overviewDocument')->addSelect('overviewDocument')
+                ->leftJoin(self::ALIAS . '.user', 'overviewUser')->addSelect('overviewUser');
         });
     }
 

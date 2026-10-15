@@ -21,6 +21,8 @@ use Shared\Domain\ValueObjects\Ip;
 use Traversable;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\InvalidTokenException;
+use User\Domain\Exceptions\ContactEmailUnavailableException;
+use User\Domain\ValueObjects\AccountOrigin;
 use User\Domain\ValueObjects\ApiKey;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\EmailVerificationToken;
@@ -40,6 +42,7 @@ use User\Domain\ValueObjects\Preferences;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\ValueObjects\Name;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'user')]
@@ -61,13 +64,17 @@ class UserEntity
 
     /** The email of the user entity */
     #[ORM\Embedded(class: Email::class, columnPrefix: false)]
-    private Email $email;
+    private ?Email $email = null;
 
-    /** Not mapped: the per-process decoy of verifyPassword() (C2-19). */
-    private static ?string $decoyHash = null;
+    #[ORM\Column(
+        type: Types::STRING,
+        enumType: AccountOrigin::class,
+        name: 'account_origin',
+        options: ['default' => 'local'],
+    )]
+    private AccountOrigin $accountOrigin;
 
     /** Password hash of the user */
-
     #[ORM\Embedded(class: PasswordHash::class, columnPrefix: false)]
     private PasswordHash $passwordHash;
 
@@ -143,8 +150,20 @@ class UserEntity
     #[ORM\ManyToMany(targetEntity: WorkspaceEntity::class, mappedBy: 'users')]
     private Collection $workspaces;
 
-    /** @var Collection<int,WorkspaceEntity> */
-    #[ORM\OneToMany(targetEntity: WorkspaceEntity::class, mappedBy: 'owner', cascade: ['persist', 'remove'])]
+    /**
+     * EXTRA_LAZY because postLoad() counts this collection on every hydrated
+     * user. Without it, Doctrine answers count() by loading every owned
+     * workspace — one full SELECT per user, on every authenticated request,
+     * for a number the row itself could have provided.
+     *
+     * @var Collection<int,WorkspaceEntity>
+     */
+    #[ORM\OneToMany(
+        targetEntity: WorkspaceEntity::class,
+        mappedBy: 'owner',
+        cascade: ['persist', 'remove'],
+        fetch: 'EXTRA_LAZY',
+    )]
     private Collection $ownedWorkspaces;
 
     #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
@@ -158,17 +177,32 @@ class UserEntity
     #[ORM\JoinColumn(name: 'referred_by', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $referredBy = null;
 
+    /** @var array<string,mixed>|null */
     #[ORM\Column(type: Types::JSON, name: "preferences", nullable: true)]
-    private null|array|Preferences $preferences = null;
+    private ?array $preferences = null;
+
+    /**
+     * Deliberately not mapped.
+     *
+     * The value object used to be cached in the mapped field itself. Doctrine
+     * snapshots the hydrated array on load, so the first read of a preference
+     * swapped that array for an object and every later change computation saw a
+     * difference — dirtying the user on every authenticated request. Because the
+     * user is versioned, two parallel requests then raced for the same
+     * lock_version and the loser was emitted as a 500.
+     */
+    private ?Preferences $preferencesCache = null;
 
     public function __construct(
-        Email $email,
+        ?Email $email,
         FirstName $firstName,
-        LastName $lastName
+        LastName $lastName,
+        AccountOrigin $accountOrigin = AccountOrigin::LOCAL,
     ) {
         $this->id = new Id();
         $this->role = Role::USER;
         $this->email = $email;
+        $this->accountOrigin = $accountOrigin;
         $this->passwordHash = new PasswordHash();
         $this->firstName = $firstName;
         $this->lastName = $lastName;
@@ -188,8 +222,23 @@ class UserEntity
         $this->workspaces = new ArrayCollection();
         $this->ownedWorkspaces = new ArrayCollection();
 
-        $this->createDefaultWorkspace();
+        if ($this->accountOrigin === AccountOrigin::LOCAL) {
+            $this->createDefaultWorkspace();
+        }
         $this->createAffiliate();
+    }
+
+    public static function microsoftManaged(
+        FirstName $firstName,
+        LastName $lastName,
+        ?Email $contactEmail = null,
+    ): self {
+        return new self(
+            $contactEmail,
+            $firstName,
+            $lastName,
+            AccountOrigin::MICROSOFT_MANAGED,
+        );
     }
 
     public function getId(): Id
@@ -202,15 +251,53 @@ class UserEntity
         return $this->role;
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->role === Role::ADMIN;
+    }
+
     public function setRole(Role $role): self
     {
         $this->role = $role;
         return $this;
     }
 
-    public function getEmail(): Email
+    public function getEmail(): ?Email
     {
         return $this->email;
+    }
+
+    public function requireContactEmail(): Email
+    {
+        if ($this->email === null) {
+            throw new ContactEmailUnavailableException();
+        }
+
+        return $this->email;
+    }
+
+    public function requireVerifiedContactEmail(): Email
+    {
+        if (!$this->hasVerifiedContactEmail()) {
+            throw new ContactEmailUnavailableException();
+        }
+
+        return $this->email;
+    }
+
+    public function hasVerifiedContactEmail(): bool
+    {
+        return $this->email !== null && $this->isEmailVerified->value;
+    }
+
+    public function getAccountOrigin(): AccountOrigin
+    {
+        return $this->accountOrigin;
+    }
+
+    public function isMicrosoftManaged(): bool
+    {
+        return $this->accountOrigin === AccountOrigin::MICROSOFT_MANAGED;
     }
 
     public function getFirstName(): FirstName
@@ -267,6 +354,15 @@ class UserEntity
         $this->apiKey = new ApiKey();
     }
 
+    /**
+     * Drops the API key without issuing a replacement. Any client using it
+     * stops authenticating immediately.
+     */
+    public function revokeApiKey(): void
+    {
+        $this->apiKey = ApiKey::revoked();
+    }
+
     public function getIp(): Ip
     {
         return $this->ip;
@@ -317,11 +413,10 @@ class UserEntity
 
     public function getPreferences(): Preferences
     {
-        if (!$this->preferences instanceof Preferences) {
-            $this->preferences = new Preferences($this->preferences);
-        }
-
-        return $this->preferences;
+        // Reads must never touch the mapped field: `new Preferences()` fills in
+        // defaults, so writing the normalised array back would itself register
+        // as a change on rows that predate any of those keys.
+        return $this->preferencesCache ??= new Preferences($this->preferences);
     }
 
     public function setPreferences(array|Preferences $preferences): self
@@ -330,7 +425,11 @@ class UserEntity
             $preferences = new Preferences($preferences);
         }
 
-        $this->preferences = $this->getPreferences()->mergeWith($preferences);
+        $merged = $this->getPreferences()->mergeWith($preferences);
+
+        $this->preferencesCache = $merged;
+        $this->preferences = $merged->jsonSerialize();
+
         return $this;
     }
 
@@ -421,6 +520,11 @@ class UserEntity
     public function getSessionVersion(): int
     {
         return $this->sessionVersion;
+    }
+
+    public function getLockVersion(): int
+    {
+        return $this->lockVersion;
     }
 
     public function getErasedAt(): ?DateTimeImmutable
@@ -547,20 +651,13 @@ class UserEntity
      */
     public function verifyPassword(Password $password): bool
     {
-        if (!$this->passwordHash->value) {
-            // An account without a password (identity provider only) pays
-            // the same comparison as any other, so the answer time does not
-            // tell which accounts have one (C2-19).
-            password_verify((string) $password->value, self::decoyHash());
-
-            throw new InvalidPasswordException(
-                $this,
-                $password,
-                InvalidPasswordException::TYPE_INCORRECT
-            );
-        }
-
-        if (!password_verify((string) $password->value, $this->passwordHash->value)) {
+        if (
+            !$this->passwordHash->value
+            || !password_verify(
+                $password->value,
+                $this->passwordHash->value
+            )
+        ) {
             throw new InvalidPasswordException(
                 $this,
                 $password,
@@ -569,15 +666,6 @@ class UserEntity
         }
 
         return true;
-    }
-
-    /**
-     * A hash of a random value, computed once per process with the same
-     * algorithm and cost as setPassword(): never stored, never matched.
-     */
-    private static function decoyHash(): string
-    {
-        return self::$decoyHash ??= password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
     }
 
     public function hasPassword(): bool
@@ -600,7 +688,10 @@ class UserEntity
         $this->updatedAt = new DateTime();
     }
 
-    public function createWorkspace(Name $name): WorkspaceEntity
+    public function createWorkspace(
+        Name $name,
+        WorkspaceKind $kind = WorkspaceKind::SHARED,
+    ): WorkspaceEntity
     {
         if (
             $this->workspaceCap->value > 0
@@ -609,7 +700,7 @@ class UserEntity
             throw new OwnedWorkspaceCapException();
         }
 
-        $workspace = new WorkspaceEntity($this, $name);
+        $workspace = new WorkspaceEntity($this, $name, $kind);
         $this->ownedWorkspaces->add($workspace);
 
         // Switch to the new workspace
@@ -662,12 +753,22 @@ class UserEntity
     #[ORM\PostLoad]
     public function postLoad(): void
     {
-        if ($this->ownedWorkspaces->count() == 0) {
+        // A refresh re-hydrates the mapped array; the derived object must not
+        // survive it.
+        $this->preferencesCache = null;
+
+        if (
+            $this->accountOrigin === AccountOrigin::LOCAL
+            && $this->ownedWorkspaces->count() == 0
+        ) {
             $this->createDefaultWorkspace();
         }
 
         if (!$this->currentWorkspace) {
-            $this->currentWorkspace = $this->ownedWorkspaces->first();
+            $workspace = $this->ownedWorkspaces->first();
+            $this->currentWorkspace = $workspace instanceof WorkspaceEntity
+                ? $workspace
+                : null;
         }
 
         if (!$this->affiliate) {
@@ -677,7 +778,7 @@ class UserEntity
 
     private function createDefaultWorkspace(): void
     {
-        $this->createWorkspace(new Name('Personal'));
+        $this->createWorkspace(new Name('Personal'), WorkspaceKind::PERSONAL);
     }
 
     private function createAffiliate(): void
@@ -700,7 +801,7 @@ class UserEntity
         $this->referredBy = $referredBy;
     }
 
-    public function getCurrentWorkspace(): WorkspaceEntity
+    public function getCurrentWorkspace(): ?WorkspaceEntity
     {
         return $this->currentWorkspace;
     }

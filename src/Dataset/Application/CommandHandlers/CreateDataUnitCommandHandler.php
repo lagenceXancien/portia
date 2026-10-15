@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Dataset\Application\CommandHandlers;
 
-use Ai\Domain\Embedding\EmbeddingServiceInterface;
-use Ai\Domain\Embedding\VectorStoreInterface;
-use Ai\Domain\Services\AiServiceFactoryInterface;
-use Ai\Domain\ValueObjects\Embedding;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Visibility;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -19,6 +15,7 @@ use Dataset\Application\Commands\CreateDataUnitCommand;
 use Dataset\Domain\Entities\AbstractDataUnitEntity;
 use Dataset\Domain\Entities\FileUnitEntity;
 use Dataset\Domain\Entities\LinkUnitEntity;
+use Dataset\Application\Services\DataUnitIndexer;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
 use Dataset\Domain\ValueObjects\Title;
 use Dataset\Domain\ValueObjects\Url as DatasetUrl;
@@ -44,9 +41,8 @@ class CreateDataUnitCommandHandler
         private PrivateStorageInterface $privateStorage,
         private UploadPolicy $uploadPolicy,
         private DocumentReader $reader,
-        private AiServiceFactoryInterface $factory,
-        private VectorStoreInterface $store,
         private BillingService $billing,
+        private DataUnitIndexer $indexer,
         #[Inject('option.embeddings.model')]
         private string $embeddingModel = 'text-embedding-3-small',
         #[Inject('option.billing.charge_for_data_units')]
@@ -167,17 +163,7 @@ class CreateDataUnitCommandHandler
                 $upload->contents,
                 $upload->extension
             );
-            if ($embedable) {
-                $model = new Model($this->embeddingModel);
-                $service = $this->factory->create(
-                    EmbeddingServiceInterface::class,
-                    $model
-                );
-                $resp = $service->generateEmbedding($model, $embedable);
-
-                $this->store->upsert($resource->getId(), $resp->embedding);
-                $resource->setCost($resp->cost);
-            }
+            $resource->setCost($this->indexer->bestEffort($resource, $embedable));
         } catch (Throwable $error) {
             if ($this->privateStorage->fileExists($name)) {
                 $this->privateStorage->delete($name);
@@ -216,18 +202,7 @@ class CreateDataUnitCommandHandler
     ): LinkUnitEntity {
         $embedable = $this->reader->readFromUrl($url->value);
         $unit = new LinkUnitEntity($url);
-
-        if ($embedable) {
-            $model = new Model($this->embeddingModel);
-            $service = $this->factory->create(EmbeddingServiceInterface::class, $model);
-            $resp = $service->generateEmbedding($model, $embedable);
-
-            $embedding = $resp->embedding;
-            $this->store->upsert($unit->getId(), $embedding);
-            $cost = $resp->cost;
-
-            $unit->setCost($cost);
-        }
+        $unit->setCost($this->indexer->bestEffort($unit, $embedable));
 
         return $unit;
     }

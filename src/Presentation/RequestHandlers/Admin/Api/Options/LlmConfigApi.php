@@ -58,7 +58,7 @@ class LlmConfigApi extends OptionsApi implements RequestHandlerInterface
             );
         } catch (InvalidArgumentException $exception) {
             throw new UnprocessableEntityException(
-                $exception->getMessage(),
+                'Invalid model registry configuration.',
                 previous: $exception
             );
         }

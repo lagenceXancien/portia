@@ -41,15 +41,21 @@ class Registry implements ArrayAccess, JsonSerializable
         // Ensure the section exists
         $current = &$this->addSection($target);
 
-        // Check if an item with the same URL already exists
+        // Guard against the same destination being registered twice. Items
+        // injected into a *.sections group carry a template rather than a
+        // destination and all share an empty URL, so they are exempt —
+        // otherwise only the first plugin to inject a section would survive.
         $urlExists = false;
-        foreach ($current['items'] as $existingItem) {
-            if (
-                $existingItem instanceof Item
-                && $existingItem->url === $item->url
-            ) {
-                $urlExists = true;
-                break;
+
+        if ($item->url !== '') {
+            foreach ($current['items'] as $existingItem) {
+                if (
+                    $existingItem instanceof Item
+                    && $existingItem->url === $item->url
+                ) {
+                    $urlExists = true;
+                    break;
+                }
             }
         }
 

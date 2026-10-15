@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ItemType;
 use Ai\Domain\ValueObjects\SortParameter;
@@ -23,15 +24,18 @@ class ChatHistory extends AbstractTool implements ToolInterface
 
     public function __construct(
         private LibraryItemRepositoryInterface $repo,
-        #[Inject('option.features.tools.memory.is_enabled')]
+        #[Inject('option.features.tools.chat_history.is_enabled')]
         private ?bool $isEnabled = null,
+        // A missing dedicated setting inherits the historical memory switch.
+        #[Inject('option.features.tools.memory.is_enabled')]
+        private ?bool $legacyIsEnabled = null,
     ) {
     }
 
     #[Override]
     public function isEnabled(): bool
     {
-        return (bool) $this->isEnabled;
+        return (bool) ($this->isEnabled ?? $this->legacyIsEnabled);
     }
 
     #[Override]
@@ -41,7 +45,9 @@ class ChatHistory extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
         return 'Use the ' . self::LOOKUP_KEY . ' tool when: 1) the user explicitly references previous conversations (e.g., "what did we discuss", "remember when"), 2) you need additional context from past discussions to answer the current question, or 3) when other information sources don\'t contain the answer and past conversations might help.';
     }
@@ -145,6 +151,8 @@ class ChatHistory extends AbstractTool implements ToolInterface
         $limit = $this->boundedLimit($params['limit'] ?? 10);
         $entities = $this->repo->filterByUser($user, $workspace)
             ->filterByType(ItemType::CONVERSATION)
+            // Private chats are nobody's history, this chat's included.
+            ->excludeTemporary()
             ->sort(SortDirection::DESC, SortParameter::UPDATED_AT)
             ->setMaxResults(new MaxResults($limit));
 

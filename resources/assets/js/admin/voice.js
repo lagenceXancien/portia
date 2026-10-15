@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { CustomFormData } from '../formdata';
 
+import { __ } from '../base/translate';
+
 export function voiceView() {
     Alpine.data('voice', (voice = {}) => ({
         voice: voice,
@@ -31,7 +33,7 @@ export function voiceView() {
                     this.voice = response.data;
                     this.isProcessing = false;
 
-                    toast.success('Voice has been updated successfully!');
+                    toast.success(__('Voice has been updated successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         }

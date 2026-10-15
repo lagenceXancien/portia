@@ -83,8 +83,9 @@ class DeleteAccountRequestHandler extends AccountApi implements
             );
         } catch (AccountDeletionBlockedException $th) {
             throw new HttpException(
-                $th->getMessage(),
-                StatusCode::FORBIDDEN,
+                message: 'Account deletion cannot be completed.',
+                statusCode: StatusCode::FORBIDDEN,
+                errorCode: 'account_deletion_blocked',
                 previous: $th
             );
         }

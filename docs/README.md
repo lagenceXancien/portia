@@ -4,10 +4,6 @@ Cette documentation décrit le dépôt Avatawork **4.1.1** tel qu'il a été aud
 
 Le code reste la source de vérité. Les inventaires de routes, de modules et d'intégrations sont des instantanés de la version documentée ; ils doivent évoluer avec le produit.
 
-## Pour exploiter le produit
-
-Ouvrir d'abord le [runbook opérationnel](RUNBOOK.md) : installation, tests, déploiement, sauvegarde, diagnostic d'incident, redémarrage, rotation des secrets, supervision.
-
 ## Parcours de lecture recommandé
 
 1. [Installation](developer/INSTALLATION.md) : prérequis, configuration locale, base de données, serveur web et production.
@@ -16,19 +12,36 @@ Ouvrir d'abord le [runbook opérationnel](RUNBOOK.md) : installation, tests, dé
 4. [Configuration et intégrations](developer/CONFIGURATION-AND-INTEGRATIONS.md) : variables d'environnement, clés API et fournisseurs externes.
 5. [Sécurité](developer/SECURITY.md) : modèle de menace, contrôles techniques, chiffrement, authentification, uploads et responsabilités d'exploitation.
 6. [Guide de développement](developer/DEVELOPMENT-GUIDE.md) : conventions, tests, qualité, CI, OpenAPI, extensions et méthode d'évolution.
-7. [Environnement d'exécution](infrastructure/README.md) : versions exactes des composants, extensions PHP, réglages, topologie et durcissement du conteneur.
-8. [Déploiement](infrastructure/DEPLOYMENT.md) : première installation, vérification, mise à jour, retour arrière, avec et sans Docker.
-9. [Base de données](infrastructure/DATABASE.md) : connexion, compte applicatif, tests sur MySQL, migration de données depuis SQLite.
-10. [Stockage objet](infrastructure/STORAGE.md) : stockage S3 des fichiers, contrôle d'accès, migration et retour arrière.
-11. [Modules majeurs](developer/MODULES.md) : rôle, flux, dépendances, données et points de vigilance des onze modules.
-12. [Fournisseurs externes](developer/EXTERNAL-SUPPLIERS.md) et [continuité par service](infrastructure/SERVICE_CONTINUITY.md).
-13. [Sauvegardes](infrastructure/BACKUP.md), [plan de reprise](infrastructure/DISASTER_RECOVERY.md), [architecture cible](infrastructure/TARGET_ARCHITECTURE.md), [haute disponibilité](infrastructure/HIGH_AVAILABILITY.md).
-14. [Couverture de code](developer/COVERAGE.md) et [licences open source](legal/OPEN_SOURCE.md).
+7. [Contrôle d’accès unifié](developer/ACCESS-CONTROL.md) : rôles, héritage, liens, API et règles de sécurité.
+8. [Runbook de migration des accès](developer/ACCESS-MIGRATION-RUNBOOK.md) : shadow, audit, enforcement et rollback.
 
 ## Références existantes conservées
 
 - [Workflow Git](GIT_WORKFLOW.md)
+- [Mettre le site à jour](DEPLOIEMENT.md)
 - [Contrats de sortie des presets](PRESET_OUTPUT_TEMPLATES.md)
+- [Backlog UX issu des tests bêta](UX_BETA_TEST_BACKLOG.md)
+- [Backlog Microsoft Entra, Graph et SharePoint — Gates 1 à 6](microsoft-integration/backlog/00-INDEX.md)
+- [Runbook Microsoft Graph hybride — Gate 2](microsoft-integration/runbooks/GATE-2-GRAPH-FOUNDATION.md)
+- [État SharePoint sites, drives et bindings — Gate 3](microsoft-integration/status/GATE-3.md)
+- [État imports RAG SharePoint — Gate 4](microsoft-integration/status/GATE-4.md)
+- [État écritures et pilote — Gate 5](microsoft-integration/status/GATE-5.md)
+- [État généralisation — Gate 6](microsoft-integration/status/GATE-6.md)
+- [Guide administrateur Microsoft](microsoft-integration/ADMIN-GUIDE.md)
+- [Modèle de menace Microsoft](microsoft-integration/THREAT-MODEL.md)
+- [Matrice de preuves Microsoft externes](microsoft-integration/evidence/EXTERNAL-VALIDATION-MATRIX.md)
+- [Traçabilité ticket par ticket des Gates Microsoft](microsoft-integration/TICKET-TRACEABILITY.md)
+- [Architecture et ADR Pinecone RAG](pinecone-rag/ADR-001-PINECONE-ASSISTANT-ADAPTER.md)
+- [Guide développeur Pinecone RAG et AX Brain](pinecone-rag/DEVELOPER-GUIDE.md)
+- [Guide administrateur Pinecone RAG et AX Brain](pinecone-rag/ADMIN-GUIDE.md)
+- [AX Brain — état au 02/10/2026](pinecone-rag/status/ETAT-2026-10-02.md)
+- [Runbook d'incident Pinecone RAG](pinecone-rag/INCIDENT-RUNBOOK.md)
+- [Rotation de clé Pinecone](pinecone-rag/KEY-ROTATION.md)
+- [Déconnexion et suppression Pinecone](pinecone-rag/DISCONNECTION-AND-DELETION.md)
+- [Sortie fournisseur et réindexation](pinecone-rag/EXIT-AND-REINDEX.md)
+- [Baseline TEVV synthétique](pinecone-rag/TEVV-BASELINE.md)
+- [Gate 1 — Runbook Entra SSO et révocation](microsoft-integration/runbooks/GATE-1-ENTRA-SSO.md)
+- [Gate 1 — État et preuves](microsoft-integration/status/GATE-1.md)
 - [OpenAPI utilisateur](openapi.json)
 - [OpenAPI administration](admin-openapi.json)
 - [Exemples](examples/)

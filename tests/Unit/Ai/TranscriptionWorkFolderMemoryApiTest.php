@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Ai;
 
 use Ai\Application\Commands\ReadLibraryItemCommand;
+use Ai\Application\Services\TranscriptionAiGenerator;
+use Ai\Application\Services\TranscriptionContentContextBuilder;
+use Ai\Application\Services\TranscriptionFolderMemoryPrompt;
+use Ai\Application\Services\TranscriptionWorkFolderAccessService;
+use Ai\Application\Services\TranscriptionWorkFolderMemoryItemFactory;
 use Ai\Application\Services\TranscriptionWorkFolderMemoryService;
+use Ai\Application\Services\TranscriptionWorkFolderMemoryWriter;
+use Ai\Application\Services\WorkspaceCreditRecorder;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\ApiException;
@@ -276,11 +283,23 @@ final class TranscriptionWorkFolderMemoryApiTest extends TestCase
         $events = $this->createMock(EventDispatcherInterface::class);
         $events->expects(self::exactly($eventCalls))->method('dispatch');
 
+        $access = new TranscriptionWorkFolderAccessService(
+            new LibraryItemReadPolicy(),
+            enforceAccess: false,
+        );
+
         return new TranscriptionWorkFolderMemoryService(
-            $items,
-            $factory,
-            $events,
-            new LibraryItemReadPolicy()
+            $access,
+            new TranscriptionAiGenerator($factory),
+            new TranscriptionFolderMemoryPrompt(
+                new TranscriptionContentContextBuilder(),
+                $access,
+            ),
+            new TranscriptionWorkFolderMemoryItemFactory(),
+            new TranscriptionWorkFolderMemoryWriter(
+                $items,
+                new WorkspaceCreditRecorder($events),
+            ),
         );
     }
 

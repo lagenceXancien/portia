@@ -6,6 +6,8 @@ namespace Ai\Infrastructure\Services;
 
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\Services\AiServiceInterface;
+use Ai\Domain\Services\RetiredModelPolicy;
+use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\ValueObjects\Model;
 use Override;
 use Psr\Container\ContainerInterface;
@@ -56,6 +58,9 @@ class AiServiceFactory implements AiServiceFactoryInterface
         string $name,
         Model $model
     ): AiServiceInterface {
+        if (RetiredModelPolicy::isRetired($model->value)) {
+            throw new DomainException('This model has been retired. Choose an available model.');
+        }
         foreach ($this->services as $index => $service) {
             if (is_string($service)) {
                 $service = $this->container->get($service);

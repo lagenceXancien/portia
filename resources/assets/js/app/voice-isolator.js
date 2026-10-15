@@ -4,13 +4,12 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function voiceIsolator() {
     Alpine.data('voiceIsolator', (voice = null) => ({
         isProcessing: false,
         isDeleting: false,
-
-        history: [],
-        historyLoaded: false,
 
         preview: voice,
         previewTime: 0,
@@ -20,36 +19,10 @@ export function voiceIsolator() {
         init() {
             this.$watch('preview', (value) => {
                 // Update the item in the history list
-                if (this.history && value) {
-                    let index = this.history.findIndex(item => item.id === value.id);
-                    if (index >= 0) {
-                        this.history[index] = value;
-                    }
+                if (value) {
+                    this.$store.recents.upsert(value);
                 }
             });
-
-            this.fetchHistory();
-        },
-
-        fetchHistory() {
-            let params = {
-                limit: 25
-            };
-
-            if (this.history && this.history.length > 0) {
-                params.starting_after = this.history[this.history.length - 1].id;
-            }
-
-            api.get('/library/isolated-voices', params)
-                .then(response => response.json())
-                .then(list => {
-                    let data = list.data;
-                    this.history.push(...data);
-
-                    if (data.length < params.limit) {
-                        this.historyLoaded = true;
-                    }
-                });
         },
 
         /** @param {HTMLFormElement} el */
@@ -64,11 +37,7 @@ export function voiceIsolator() {
                 .post('/ai/isolated-voices', new FormData(el))
                 .then((response) => response.json())
                 .then((voice) => {
-                    if (this.history === null) {
-                        this.history = [];
-                    }
-
-                    this.history.push(voice);
+                    this.$store.recents.add(voice);
                     this.select(voice);
 
                     this.isProcessing = false;
@@ -100,14 +69,14 @@ export function voiceIsolator() {
                     this.preview = null;
                     window.modal.close();
 
-                    toast.show("Resource has been deleted successfully.", 'ti ti-trash');
+                    toast.show(__("Resource has been deleted successfully."), 'ti ti-trash');
                     this.isDeleting = false;
 
                     let url = new URL(window.location.href);
                     url.pathname = '/app/voice-isolator/';
                     window.history.pushState({}, '', url);
 
-                    this.history.splice(this.history.indexOf(voice), 1);
+                    this.$store.recents.remove(voice.id);
                 })
                 .catch(error => this.isDeleting = false);
         },

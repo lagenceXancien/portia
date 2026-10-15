@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Application\Services;
 
+use Access\Application\Services\WorkFolderClosureService;
 use InvalidArgumentException;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -15,7 +16,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class WorkFolderService
 {
     public function __construct(
-        private WorkFolderRepositoryInterface $folders
+        private WorkFolderRepositoryInterface $folders,
+        private ?WorkFolderClosureService $closure = null,
     ) {
     }
 
@@ -40,7 +42,14 @@ class WorkFolderService
         $this->folders->add($folder);
 
         if ($flush) {
-            $this->folders->flush();
+            if ($this->closure !== null) {
+                $this->closure->transactional(function () use ($folder): void {
+                    $this->folders->flush();
+                    $this->closure->register($folder);
+                });
+            } else {
+                $this->folders->flush();
+            }
         }
 
         return $folder;
@@ -50,6 +59,18 @@ class WorkFolderService
     {
         if ($this->folders->filterByParent($folder)->count() > 0) {
             throw new InvalidArgumentException('A work folder with subfolders cannot be deleted.');
+        }
+    }
+
+    /**
+     * Registers folders created in a larger unit of work after its single
+     * Doctrine flush. This keeps closure rows transactionally aligned without
+     * forcing one flush per generated folder.
+     */
+    public function synchronizeHierarchy(WorkFolderEntity ...$folders): void
+    {
+        foreach ($folders as $folder) {
+            $this->closure?->register($folder);
         }
     }
 

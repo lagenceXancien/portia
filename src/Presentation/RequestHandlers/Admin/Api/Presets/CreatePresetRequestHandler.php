@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api\Presets;
 
 use Category\Domain\Exceptions\CategoryNotFoundException;
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
 use Preset\Application\Commands\CreatePresetCommand;
 use Preset\Domain\Entities\PresetEntity;
-use Preset\Domain\Exceptions\LockedPresetException;
 use Preset\Domain\ValueObjects\Status;
 use Preset\Domain\ValueObjects\Type;
+use Preset\Infrastructure\Services\PresetPreviewStore;
 use Presentation\Resources\Admin\Api\PresetResource;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -30,26 +31,27 @@ class CreatePresetRequestHandler extends PresetApi implements
     RequestHandlerInterface
 {
     /**
-     * @param Validator $validator 
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Validator $validator
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private PresetPreviewStore $previews,
     ) {
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws ValidationException 
-     * @throws HttpException 
-     * @throws NoHandlerFoundException 
-     * @throws LockedPresetException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws ValidationException
+     * @throws HttpException
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertBodyReceived($request);
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
 
@@ -78,17 +80,40 @@ class CreatePresetRequestHandler extends PresetApi implements
             $cmd->setColor($payload->color);
         }
 
+        if (property_exists($payload, 'model')) {
+            $cmd->setModel($payload->model ?: null);
+        }
+
         if (property_exists($payload, 'category')) {
             $cmd->setCategoryId($payload->category);
         }
 
+        if (property_exists($payload, 'settings')) {
+            $cmd->setSettings($this->readSettings($payload->settings));
+        }
+
+        if (property_exists($payload, 'is_locked')) {
+            $cmd->setLocked((bool) $payload->is_locked);
+        }
+
+        // Stored before the preset exists, so a rejected file fails the whole
+        // request rather than leaving a template the admin has to illustrate
+        // on a second trip. A stored object with no preset to attach it to is
+        // the cheaper accident of the two.
+        [$preview, $hover] = $this->readArtwork($request, $this->previews);
+
+        $cmd->setPreviewFile($preview);
+        $cmd->setHoverFile($hover);
+
         try {
             /** @var PresetEntity $preset */
             $preset = $this->dispatcher->dispatch($cmd);
-        } catch (CategoryNotFoundException $th) {
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $th
+        ) {
             throw new ValidationException(
-                'Category not found',
-                'category_id',
+                'The selected category is not available for PromptKit.',
+                'category',
                 previous: $th
             );
         } catch (TemplateExistsException $th) {
@@ -107,9 +132,9 @@ class CreatePresetRequestHandler extends PresetApi implements
     }
 
     /**
-     * @param ServerRequestInterface $req 
-     * @return void 
-     * @throws ValidationException 
+     * @param ServerRequestInterface $req
+     * @return void
+     * @throws ValidationException
      */
     private function validateRequest(ServerRequestInterface $req): void
     {
@@ -121,7 +146,13 @@ class CreatePresetRequestHandler extends PresetApi implements
             'template' => 'nullable|string',
             'image' => 'nullable|string',
             'color' => 'nullable|string',
-            'category' => 'nullable|string'
+            'model' => 'nullable|string',
+            'category' => 'nullable|uuid',
+            // A JSON string on a multipart submit, an object on a JSON one.
+            'settings' => 'sometimes|nullable',
+            'is_locked' => 'sometimes|boolean',
+            'preview' => 'sometimes|uploaded_file',
+            'hover' => 'sometimes|uploaded_file'
         ]);
     }
 }

@@ -54,7 +54,7 @@ class VideoWebhookProcessor
             'failed' => $entity->setState(State::FAILED),
             'queued' => $entity->setState(State::QUEUED),
             'dreaming' => $entity->setState(State::PROCESSING),
-            'completed' => $entity->setState(State::COMPLETED),
+            'completed' => $entity->markCompleted(),
             default => null,
         };
 
@@ -168,7 +168,7 @@ class VideoWebhookProcessor
             $entity->setOutputFile($file);
         }
 
-        if ($entity->getState() === State::COMPLETED) {
+        if ($entity->getState()->isSuccess()) {
             $this->cleanupProviderInputs($entity);
         }
     }

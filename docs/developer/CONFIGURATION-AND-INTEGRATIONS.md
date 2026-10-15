@@ -21,7 +21,7 @@ Une clé `X-Api-Key` créée par un utilisateur authentifie un client auprès d'
 
 ## 2. Variables d'environnement
 
-`.env.example` est la liste de référence : chaque variable y est décrite et marquée `[REQUIRED]` ou `[optional]`. Un test de contrat (`tests/Unit/Shared/EnvironmentVariableContractTest.php`) fait échouer la CI si le code lit une variable qui n'y figure pas. `.env` est local et ne doit jamais être commité.
+`.env.example` est la liste de référence. `.env` est local et ne doit jamais être commité.
 
 ### 2.1 Runtime
 
@@ -46,11 +46,8 @@ Une clé `X-Api-Key` créée par un utilisateur authentifie un client auprès d'
 | `DB_CHARSET` | `utf8mb4` | — |
 | `DB_UNIX_SOCKET` | Alternative à host/port | — |
 | `SQLITE_PATH` | — | Chemin absolu hors document root |
-| `PRODUCTION_SQLITE_EXCEPTION` | — | Exception datée et approuvée, seule façon d'utiliser SQLite avec `ENVIRONMENT=prod` |
 
 Le compte de production doit avoir les droits nécessaires aux migrations sur sa base, sans privilège global serveur.
-
-En production, l'application refuse de démarrer si `DB_DRIVER` n'est pas `mysql`. Le détail de la connexion, la liste minimale de privilèges et la procédure de migration SQLite vers MySQL sont dans [docs/infrastructure/DATABASE.md](../infrastructure/DATABASE.md).
 
 ### 2.3 Authentification et cookies
 
@@ -62,20 +59,7 @@ En production, l'application refuse de démarrer si `DB_DRIVER` n'est pas `mysql
 
 Une modification de `JWT_TOKEN` invalide les tokens existants. Planifier la rotation comme une coupure de sessions, sauf mécanisme de double validation ajouté ultérieurement.
 
-### 2.4 Stockage des fichiers
-
-| Variable | Rôle |
-| --- | --- |
-| `STORAGE_DRIVER` | `local` (défaut) ou `s3`. |
-| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Obligatoires avec `s3`. |
-| `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_USE_PATH_STYLE_ENDPOINT` | Fournisseur compatible S3 autre qu'Amazon. |
-| `S3_SERVER_SIDE_ENCRYPTION` | Chiffrement au repos demandé pour chaque objet. |
-| `S3_SIGNED_URL_TTL` | Durée de validité d'une URL signée, en secondes. |
-| `S3_INSECURE_ENDPOINT_ALLOWED` | Accepte `http` en production ; recette locale seulement. |
-
-Détail, contrôle d'accès et migration : [docs/infrastructure/STORAGE.md](../infrastructure/STORAGE.md).
-
-### 2.5 Reverse proxy et assets
+### 2.4 Reverse proxy et assets
 
 | Variable | Rôle |
 | --- | --- |
@@ -83,11 +67,12 @@ Détail, contrôle d'accès et migration : [docs/infrastructure/STORAGE.md](../i
 | `HMR` | Active la résolution d'assets de développement. |
 | `ASSETS_SERVER` | Serveur Vite/HMR principal. |
 | `THEME_ASSETS_SERVER` | Assets d'un thème développé séparément. |
+| `CHATBOT_ASSETS_SERVER` | Assets du chatbot en développement. |
 | `GOOGLE_TTS_SAMPLE_BASE_URL` | Base optionnelle des échantillons de voix Google. |
 
 Ne pas activer un serveur d'assets distant en production sans CSP, intégrité, disponibilité et contrôle de domaine adaptés.
 
-### 2.6 Gardes de sécurité
+### 2.5 Gardes de sécurité
 
 Ces capacités sont désactivées par défaut :
 
@@ -102,7 +87,7 @@ Ces capacités sont désactivées par défaut :
 
 L'activation d'assets distants Luma exige un sweep récent et réussi. Activer un garde ne remplace pas la validation de signature, MIME, URL et autorisation propre à la fonctionnalité.
 
-### 2.7 Audit HMAC
+### 2.6 Audit HMAC
 
 | Variable | Rôle |
 | --- | --- |
@@ -118,7 +103,7 @@ AUDIT_LOG_HMAC_CURRENT_VERSION=1
 
 Conserver les versions retirées aussi longtemps qu'une entrée historique ou une sauvegarde peut en dépendre.
 
-### 2.8 Chiffrement BYOK et secrets
+### 2.7 Chiffrement BYOK et secrets
 
 | Variable | Rôle |
 | --- | --- |
@@ -133,20 +118,15 @@ Le provider livré, basé sur l'environnement, convient au local/staging. En pro
 
 Les trois flags `LEGACY_READ` doivent revenir à `false` immédiatement après migration et vérification de l'absence de plaintext.
 
-### 2.9 Effacement de données personnelles
+### 2.8 Effacement de données personnelles
 
 | Variable | Rôle |
 | --- | --- |
-| `PRIVACY_ERASURE_ENABLED` | Autorise l'étape irréversible. |
 | `PRIVACY_RETENTION_POLICY_VERSION` | Identifiant immuable de politique approuvée. |
-| `PRIVACY_EXTERNAL_ERASURE_ATTESTATION_FILE` | Preuve externe signée. |
-| `PRIVACY_EXTERNAL_ERASURE_ATTESTATION_SHA256` | Intégrité de la preuve. |
 
-Laisser l'effacement désactivé tant que sauvegardes, logs et sous-traitants ne sont pas couverts par la procédure.
+La suppression d'un compte est exécutée immédiatement. Une obligation légale active reste le seul blocage fonctionnel ; la version de politique est conservée dans le reçu d'audit lorsqu'elle est configurée.
 
 ## 3. Intégrations IA
-
-Le tableau complet des fournisseurs, vérifié contre le code, avec leur criticité et leur repli, est dans [EXTERNAL-SUPPLIERS.md](EXTERNAL-SUPPLIERS.md).
 
 Les noms de champs ci-dessous décrivent les credentials attendus par l'intégration. Ils sont saisis via l'administration/options ou comme BYOK lorsque cette possibilité existe. L'écran peut présenter une variante de libellé ; rechercher le bootstrap du provider concerné pour le namespace exact.
 

@@ -55,6 +55,12 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
         try {
             $existing = $this->libraryItems->ofExternalId($externalId);
             if ($existing instanceof ConversationEntity) {
+                // What the agent makes here joins the document's folder (e12).
+                if ($existing->getWorkFolder() === null && ($folder = $this->folderOf($document)) !== null) {
+                    $existing->setWorkFolder($folder);
+                    $this->em->flush();
+                }
+
                 return new JsonResponse(new ConversationResource($existing, ['messages']));
             }
         } catch (LibraryItemNotFoundException) {
@@ -67,6 +73,7 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
         ));
         $conversation->addMeta('editor_document_id', (string) $document->getId());
         $conversation->addMeta('editor_document_context_enabled', true);
+        $conversation->setWorkFolder($this->folderOf($document));
 
         foreach (['work_folder_id', 'work_folder_parent_id', 'work_folder_task_id'] as $key) {
             $value = $document->getMeta($key);
@@ -82,5 +89,23 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
             new ConversationResource($conversation, ['messages']),
             StatusCode::CREATED
         );
+    }
+
+    /** The document's folder: its column, or the folder it was written from, in the same workspace. */
+    private function folderOf(\Ai\Domain\Entities\DocumentEntity $document): ?\WorkFolder\Domain\Entities\WorkFolderEntity
+    {
+        if ($document->getWorkFolder() !== null) {
+            return $document->getWorkFolder();
+        }
+
+        $id = $document->getMeta('work_folder_id');
+        if (!is_string($id) || trim($id) === '') {
+            return null;
+        }
+
+        $folder = $this->em->find(\WorkFolder\Domain\Entities\WorkFolderEntity::class, new \Shared\Domain\ValueObjects\Id(trim($id)));
+
+        return $folder instanceof \WorkFolder\Domain\Entities\WorkFolderEntity
+            && $folder->getWorkspace()->getId()->equals($document->getWorkspace()->getId()) ? $folder : null;
     }
 }

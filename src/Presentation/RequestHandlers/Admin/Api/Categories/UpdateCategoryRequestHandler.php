@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Admin\Api\Categories;
 use Category\Application\Commands\UpdateCategoryCommand;
 use Category\Domain\Entities\CategoryEntity;
 use Category\Domain\Exceptions\CategoryNotFoundException;
+use Category\Domain\Exceptions\CategoryTargetRequiredException;
 use Presentation\Resources\Admin\Api\CategoryResource;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -56,12 +57,26 @@ implements RequestHandlerInterface
             $cmd->setTitle($payload->title);
         }
 
+        if (property_exists($payload, 'is_for_promptkit')) {
+            $cmd->setIsForPromptKit((bool) $payload->is_for_promptkit);
+        }
+
+        if (property_exists($payload, 'is_for_assistants')) {
+            $cmd->setIsForAssistants((bool) $payload->is_for_assistants);
+        }
+
         try {
             /** @var CategoryEntity $category */
             $category = $this->dispatcher->dispatch($cmd);
         } catch (CategoryNotFoundException $th) {
             throw new NotFoundException(
                 param: 'id',
+                previous: $th
+            );
+        } catch (CategoryTargetRequiredException $th) {
+            throw new ValidationException(
+                'Select at least one category target.',
+                'targets',
                 previous: $th
             );
         }
@@ -77,7 +92,9 @@ implements RequestHandlerInterface
     private function validateRequest(ServerRequestInterface $req): void
     {
         $this->validator->validateRequest($req, [
-            'title' => 'string|max:255'
+            'title' => 'string|max:255',
+            'is_for_promptkit' => 'sometimes|boolean',
+            'is_for_assistants' => 'sometimes|boolean',
         ]);
     }
 }

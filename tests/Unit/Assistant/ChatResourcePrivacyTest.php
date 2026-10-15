@@ -8,6 +8,8 @@ use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
+use Assistant\Domain\Entities\AssistantEntity;
+use Assistant\Domain\ValueObjects\Name as AssistantName;
 use Billing\Domain\ValueObjects\CreditCount;
 use PHPUnit\Framework\TestCase;
 use Presentation\Resources\Api\ConversationResource;
@@ -95,7 +97,36 @@ final class ChatResourcePrivacyTest extends TestCase
         self::assertArrayNotHasKey('messages', $payload);
         self::assertArrayHasKey('message_count', $payload);
         self::assertArrayHasKey('preview', $payload);
+        self::assertNull($payload['assistant']);
         self::assertLessThanOrEqual(240, mb_strlen($payload['preview']));
+    }
+
+    public function testConversationSummaryIdentifiesItsAssistantByName(): void
+    {
+        $user = $this->user();
+        $conversation = new ConversationEntity($user->getCurrentWorkspace(), $user);
+        $assistant = new AssistantEntity(new AssistantName('Assistant Finance'));
+
+        MessageEntity::userMessage(
+            $conversation,
+            new Content('Analyse this report'),
+            $user,
+            new Model('test-model'),
+            new CreditCount(0),
+            assistant: $assistant
+        );
+
+        $payload = $this->normalize(new ConversationSummaryResource(
+            $conversation
+        ));
+
+        self::assertSame(
+            [
+                'id' => (string) $assistant->getId(),
+                'name' => 'Assistant Finance',
+            ],
+            $payload['assistant']
+        );
     }
 
     public function testPrivateUserFieldsRequireSelfExtensionsAndNeverExposeIp(): void
@@ -133,7 +164,7 @@ final class ChatResourcePrivacyTest extends TestCase
         $listed = $this->normalize(new WorkspaceResource($workspace));
 
         self::assertSame(
-            ['id', 'name', 'created_at', 'updated_at'],
+            ['id', 'name', 'kind', 'is_personal', 'created_at', 'updated_at'],
             array_keys($listed)
         );
 

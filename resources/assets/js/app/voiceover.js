@@ -6,12 +6,10 @@ import { __ } from '../base/translate';
 import { toast } from '../base/toast';
 
 export function voiceover() {
-    Alpine.data('voiceover', (voice = null, speech = null) => ({
+    // `embedded` (e08): the box inside another page (a document), which keeps its own address and Recents.
+    Alpine.data('voiceover', (voice = null, speech = null, { embedded = false } = {}) => ({
         isProcessing: false,
         isDeleting: false,
-
-        history: [],
-        historyLoaded: false,
 
         preview: speech,
         showSettings: false,
@@ -25,40 +23,65 @@ export function voiceover() {
         currentResource: null,
         showList: false,
 
+        // Credits per character of each voice-over model (/studio-models/voice).
+        rates: {},
+
         init() {
             this.$watch('preview', (value) => {
                 // Update the item in the history list
-                if (this.history && value) {
-                    let index = this.history.findIndex(item => item.id === value.id);
-                    if (index >= 0) {
-                        this.history[index] = value;
-                    }
+                if (value && !embedded) {
+                    this.$store.recents.upsert(value);
                 }
             });
-
-            this.fetchHistory();
             this.getVoices();
-        },
 
-        fetchHistory() {
-            let params = {
-                limit: 25
-            };
-
-            if (this.history && this.history.length > 0) {
-                params.starting_after = this.history[this.history.length - 1].id;
-            }
-
-            api.get('/library/speeches', params)
+            api.get('/studio-models/voice')
                 .then(response => response.json())
                 .then(list => {
-                    let data = list.data;
-                    this.history.push(...data);
+                    this.rates = Object.fromEntries((list.data || [])
+                        .flatMap(service => service.models || [])
+                        .map(model => [model.key, Number(model.estimation) || 0]));
+                })
+                .catch(() => {});
 
-                    if (data.length < params.limit) {
-                        this.historyLoaded = true;
-                    }
-                });
+            // In a document there is no voice in the address: the last one used, or the first.
+            if (embedded && !this.voice) {
+                api.get('/library/speeches', { limit: 1 })
+                    .then(response => response.json())
+                    .then(list => list.data?.[0]?.voice || null)
+                    .catch(() => null)
+                    .then(last => {
+                        this.voice = this.voice || last || null;
+                        this.$watch('voices', (voices) => {
+                            if (!this.voice && voices?.length) this.voice = voices[0];
+                        });
+                        if (!this.voice && this.voices?.length) this.voice = this.voices[0];
+                    });
+            }
+        },
+
+        /** What the voice-over will cost: the voice's model, per character of the text. */
+        estimate() {
+            return Math.ceil((this.rates[this.voice?.model] || 0) * String(this.prompt || '').length * 100) / 100;
+        },
+
+        /**
+         * What a row needs, worked out once when the voice arrives.
+         *
+         * Alpine re-reads template expressions on every reactive pass, so an
+         * expression that slices or builds an array hands x-for a new list
+         * each time and it rebuilds the whole row. The flags used to be cut to
+         * three with a nested x-if inside the loop, which walked all ninety-odd
+         * locales of a multilingual voice to draw three of them.
+         */
+        decorate(voice) {
+            return {
+                ...voice,
+                flags: (voice.supported_languages || []).slice(0, 3),
+                traits: [voice.age, voice.accent, voice.gender]
+                    .filter(Boolean)
+                    .join(' \u00b7 '),
+            };
         },
 
         getVoices(cursor = null, reset = false) {
@@ -96,7 +119,9 @@ export function voiceover() {
                         this.voices = [];
                     }
 
-                    reset ? this.voices = list.data : this.voices.push(...list.data);
+                    const rows = list.data.map(voice => this.decorate(voice));
+
+                    reset ? this.voices = rows : this.voices.push(...rows);
                     this.hasMore = list.data.length >= params.limit;
                 });
         },
@@ -116,11 +141,15 @@ export function voiceover() {
             api.post('/ai/speeches', data)
                 .then(response => response.json())
                 .then((speech) => {
-                    if (this.history === null) {
-                        this.history = [];
+                    // A page hosting the box (a document) takes the voice-over where it was asked for.
+                    if (typeof this.onGenerated === 'function') {
+                        this.isProcessing = false;
+                        this.prompt = null;
+                        this.onGenerated(speech);
+                        return;
                     }
 
-                    this.history.push(speech);
+                    this.$store.recents.add(speech);
                     this.preview = speech;
                     this.isProcessing = false;
                     this.prompt = null;
@@ -163,10 +192,11 @@ export function voiceover() {
                     this.isDeleting = false;
 
                     let url = new URL(window.location.href);
-                    url.pathname = '/app/voiceover/' + (this.voice?.id || this.voices[0] || '');
+                    // An id, not the voice object (r18): the address read « [object Object] ».
+                    url.pathname = '/app/voiceover/' + (this.voice?.id || this.voices[0]?.id || '');
                     window.history.pushState({}, '', url);
 
-                    this.history.splice(this.history.indexOf(transcription), 1);
+                    this.$store.recents.remove(transcription.id);
                 })
                 .catch(error => this.isDeleting = false);
         },
@@ -174,6 +204,10 @@ export function voiceover() {
         selectVoice(voice) {
             this.voice = voice;
             window.modal.close();
+
+            if (embedded) {
+                return;
+            }
 
             let url = new URL(window.location.href);
             url.pathname = '/app/voiceover/' + voice.id;
@@ -511,21 +545,4 @@ export function voiceover() {
         },
     }));
 
-    Alpine.data('audience', (item) => ({
-        item: item,
-        isProcessing: null,
-
-        changeAudience(visibility) {
-            this.isProcessing = visibility;
-
-            api.post(`/library/${this.item.id}`, { visibility: visibility })
-                .then(resp => resp.json())
-                .then(resp => {
-                    window.modal.close();
-
-                    this.isProcessing = null;
-                    this.item = resp;
-                });
-        }
-    }));
 }

@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Bibliothèque · Recette Portia</title>
+<script>window.CAHIER_API='api.php'</script></head><body>
+
+<style>
+/* Layout : en-tête + navigation des phases à gauche (au-dessus sur téléphone) + une carte par étape.
+   Aucun décor : même sobriété que l'app (gris neutres, rouge Portia réservé à l'action principale). */
+:root{
+  --bg:#f6f6f7; --surface:#fff; --surface-2:#f0f0f2; --line:#e3e3e7; --line-2:#cfcfd6;
+  --fg:#17171a; --fg-2:#55555e; --fg-3:#80808a;
+  --accent:#d6173f; --accent-fg:#fff;
+  --ok:#14804a; --ok-bg:#e3f5ea; --warn:#9a6200; --warn-bg:#fdf1d8; --ko:#c0182e; --ko-bg:#fde6e9; --block:#4a4a55; --block-bg:#e8e8ec;
+  --font:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-d:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);padding-inline:16px;padding-block:0 64px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin-inline:auto}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+a{color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* en-tête */
+.top{padding-block:28px 20px;display:grid;gap:14px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.1}
+.intro{max-width:68ch;color:var(--fg-2);margin:0}
+.hook{max-width:60ch;margin:0;font-size:clamp(17px,2.2vw,20px);line-height:1.45;color:var(--fg)}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--fg-2)}
+.facts b{color:var(--fg);font-weight:600}
+.kit{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.kit p{margin:0 0 6px;color:var(--fg);font-weight:600}
+.kit ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.kit .warn{margin:8px 0 0;font-weight:400;color:var(--fg-2)}
+.kit .warn b{color:var(--fg)}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none;font-size:15px}
+.cta:hover{opacity:.9}
+.ctx{max-width:68ch;font-size:14px;color:var(--fg-2)}
+.ctx summary{cursor:pointer;color:var(--fg-3);font-size:13px}
+.ctx[open] summary{margin-bottom:10px}
+.ctx .intro,.ctx .prereq{margin-bottom:10px}
+.prereq{max-width:68ch;margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg-2);font-size:14px}
+.prereq b{color:var(--fg);font-weight:600}
+.me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.me .dot{width:8px;height:8px;border-radius:50%;background:var(--fg-3)}
+.me.live .dot{background:var(--ok)}
+.banner{padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+
+/* progression : collée en haut */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+.pgrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.bar{flex:1 1 220px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .b-ok{background:var(--ok)}.bar .b-warn{background:var(--warn)}.bar .b-ko{background:var(--ko)}.bar .b-block{background:var(--block)}
+.counts{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.counts b{font-weight:600;color:var(--fg)}
+.filters{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:3px 12px;font-size:13px;cursor:pointer;color:var(--fg-2)}
+.chip[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* corps */
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;padding-top:24px;align-items:start}
+.nav{position:sticky;top:72px;display:grid;gap:2px;font-size:14px}
+.nav a{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;text-decoration:none;color:var(--fg-2)}
+.nav a:hover{background:var(--surface-2);color:var(--fg)}
+.nav a.on{background:var(--surface);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.nav small{font:500 12px var(--mono);color:var(--fg-3)}
+.main{display:grid;gap:40px;min-width:0}
+.phase{display:grid;gap:14px;scroll-margin-top:90px}
+.phead{display:grid;gap:2px}
+.phead h2{font-size:24px}
+.phead p{margin:0;color:var(--fg-2)}
+
+/* carte d'étape */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:16px;scroll-margin-top:90px;min-width:0}
+.step[data-st=ok]{border-left:3px solid var(--ok)}
+.step[data-st=remark]{border-left:3px solid var(--warn)}
+.step[data-st=ko]{border-left:3px solid var(--ko)}
+.step[data-st=block]{border-left:3px solid var(--block)}
+.shead{display:flex;gap:12px;align-items:baseline}
+.snum{font:600 13px var(--mono);color:var(--fg-3);flex:none}
+.shead h3{font-size:19px;line-height:1.25}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;min-width:0}
+.lbl{font:500 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3);margin:0 0 6px}
+.blk{min-width:0}
+.blk p{margin:0}
+ol.how{margin:0;padding-left:20px;display:grid;gap:5px}
+.shot{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:6px 10px;font-size:12px;color:var(--fg-3);border-top:1px solid var(--line)}
+.shot.empty{display:grid;place-items:center;aspect-ratio:16/10;color:var(--fg-3);font-size:13px;text-align:center;padding:12px;border-style:dashed}
+.tip,.more,.expect{padding:10px 12px;border-radius:12px;font-size:14px}
+.tip{background:var(--surface-2)}
+.more{border:1px dashed var(--line-2)}
+.more ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.expect{background:var(--ok-bg);color:var(--fg)}
+.expect .lbl{color:var(--ok)}
+.blkgrid{display:grid;gap:10px}
+
+/* tutoriel : à quoi ça sert, pas à pas expliqué, à retenir pour former */
+.role{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.role b{color:var(--fg);font-weight:600}
+.whyp{margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);color:var(--fg-2);max-width:78ch}
+.whyp .lbl{margin-bottom:4px}
+.why{padding:14px 16px;border-radius:12px;background:var(--surface-2)}
+.why p:last-child{margin:0}
+.why .lbl{color:var(--fg-2)}
+.tuto{display:grid;gap:14px;min-width:0;padding-top:12px}
+.gist{margin:-8px 0 0;color:var(--fg-2);font-size:15px;max-width:72ch}
+.cols.one{grid-template-columns:minmax(0,1fr)}
+.cols .shot{align-self:start}
+.blk .expect{margin-top:12px}
+.deep summary{cursor:pointer;font-size:13.5px;color:var(--fg-2);padding:6px 0;list-style:none;display:inline-flex;gap:6px;align-items:center}
+.deep summary::before{content:'+';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);font-size:12px;line-height:1}
+.deep[open] summary::before{content:'–'}
+.deep summary::-webkit-details-marker{display:none}
+.segrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important} /* « hidden » perdait contre display:grid hors de claude.ai : la fenêtre ne se fermait jamais (14/10). */
+.gate{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px}
+.gcard{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px}
+.gcard h2{font-size:24px}
+.gsub{margin:0;color:var(--fg-2);font-size:14px}
+.gcard label{display:grid;gap:4px;font-size:13.5px;font-weight:600}
+.gcard input{border:1px solid var(--line-2);background:var(--bg);border-radius:10px;padding:10px 12px;font-weight:400}
+.gcard .cta{border:0;cursor:pointer;justify-self:start}
+.gmsg{margin:0;min-height:1.2em;font-size:13.5px;color:var(--ko)}
+.kicker a{text-decoration:none}.kicker a:hover{color:var(--fg)}
+.ask{font-weight:600;font-size:14px}
+.fbmore{display:grid;gap:10px}
+ol.how li{padding-left:2px}
+ol.how .do{font-weight:550;display:block}
+ol.how .because{display:block;color:var(--fg-2);font-size:14px;margin-top:1px}
+.say{padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);font-size:14px}
+.say p:last-child{margin:0;font-weight:550}
+.testbox{display:grid;gap:12px;padding:14px 16px;border:1px dashed var(--line-2);border-radius:12px;min-width:0}
+.testbox .lbl:first-child{color:var(--accent)}
+
+/* retour */
+.fb{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:7px 14px;cursor:pointer;font-weight:550;font-size:14px}
+.seg button:hover{background:var(--surface-2)}
+.seg button[aria-pressed=true][data-v=ok],.seg button[aria-pressed=true][data-v=done]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.seg button[aria-pressed=true][data-v=remark]{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.seg button[aria-pressed=true][data-v=ko]{background:var(--ko-bg);border-color:var(--ko);color:var(--ko)}
+.seg button[aria-pressed=true][data-v=block]{background:var(--block-bg);border-color:var(--block);color:var(--block)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,textarea{width:100%;border:1px solid var(--line-2);background:var(--bg);border-radius:10px;padding:9px 11px}
+select{width:auto}
+textarea{min-height:76px;resize:vertical}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:13.5px}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{position:relative;width:96px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.thumb button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:20px;padding:0;cursor:pointer}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-3)}
+.saved{font-family:var(--mono)}
+.saved.err{color:var(--ko)}
+
+/* missions et bilan */
+.missions{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.final{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px}
+.stars{display:flex;gap:6px}
+.stars button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-weight:600}
+.stars button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* agrandissement */
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:50;padding:20px;cursor:zoom-out}
+.lb img{max-width:100%;max-height:100%;border-radius:8px}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .nav{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .nav a{white-space:nowrap;border:1px solid var(--line)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.step{transition:border-color .2s}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker" id="kicker"></div>
+    <h1 id="h1"></h1>
+    <p class="hook" id="hook"></p>
+    <ul class="facts" id="facts"></ul>
+    <div class="kit" id="kit"></div>
+    <div class="go">
+      <a class="cta" id="cta" href="#">Commencer →</a>
+      <span class="me" id="me"><span class="dot"></span><span id="meTxt">Connexion à la base de retours…</span></span>
+    </div>
+    <p class="role"><b>Vous êtes parmi les premiers à l'utiliser.</b> Un clic par étape (OK, Remarque, KO) suffit : c'est ce qui décide de ce qu'on corrige avant le lancement. Et vous saurez ensuite le montrer à vos collègues.</p>
+    <details class="ctx">
+      <summary>Tout le contexte et les consignes détaillées (facultatif)</summary>
+      <p class="intro" id="intro"></p>
+      <p class="prereq" id="prereq"></p>
+    </details>
+    <div class="banner" id="ro" hidden></div>
+  </header>
+
+  <div class="progress">
+    <div class="pgrow">
+      <div class="bar" id="bar" role="progressbar" aria-label="Avancement"></div>
+      <div class="counts" id="counts"></div>
+      <div class="filters" id="filters">
+        <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+        <button class="chip" data-f="todo" aria-pressed="false">À faire</button>
+        <button class="chip" data-f="bad" aria-pressed="false">KO et bloqués</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <nav class="nav" id="nav" aria-label="Phases"></nav>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div class="lb" id="lb" hidden><img alt=""></div>
+<div class="gate" id="gate" hidden>
+  <form class="gcard" id="g-form">
+    <p class="kicker">Recette Portia</p>
+    <h2>Bienvenue parmi les testeurs</h2>
+    <p class="gsub">Votre prénom, une seule fois : vos retours seront ensuite enregistrés tout seuls.</p>
+    <label>Votre prénom<input id="g-name" autocomplete="given-name" maxlength="60"></label>
+    <p class="gmsg" id="g-msg" role="alert"></p>
+    <button class="cta" type="submit">Entrer →</button>
+  </form>
+</div>
+
+<script type="application/json" id="mod">{"id":"bibliotheque","title":"Bibliothèque","hook":"Tout ce que vous créez arrive ici. Retrouver un visuel en dix secondes, le partager, le remonter en vidéo : c'est ce qu'on vérifie.","cost":"Coût : gratuit","kit":["Quelques images et conversations déjà créées","Un second testeur pour le partage"],"warn":"ne supprimez que vos propres créations de test : une suppression est définitive.","intro":"La Bibliothèque est le rangement de tout ce que votre agence produit avec l'IA. En agence, rien ne sert une seule fois. Le visuel validé la semaine dernière revient pour une déclinaison. La conversation où l'IA a reformulé un brief intéresse un collègue. Un document est repris par quelqu'un d'autre. La Bibliothèque sert à retrouver ces créations, à les rouvrir dans le bon outil, à les réutiliser au lieu de relancer une génération qui consomme des crédits (l'unité dans laquelle Portia compte le coût de l'IA), et à les partager avec vos collègues. Ce cahier est à la fois un test et un tutoriel. Vous parcourez les listes, vous retrouvez une création, vous agissez dessus, vous la réutilisez dans le Chat et les Studios, puis vous la partagez. À la fin, vous saurez à quoi sert chaque rubrique et pourquoi chaque clic existe, assez pour former vos collègues. Comptez 75 minutes pour tout faire, ou une phase à la fois.","prereq":"Votre compte de testeur, membre (pas administrateur) de l'espace de travail « L'Agence X » sur https://recette.avatawork.com. L'espace de travail est l'espace commun à vous et à vos collègues, celui où l'on partage ce que l'on crée. Le compte de test contient déjà 4 images, 8 conversations et 1 musique, et aucune vidéo : c'est suffisant pour presque tout le cahier, sans rien dépenser. Gardez au moins 3 images jusqu'à la fin de la phase 5. Avant de commencer, créez gratuitement un document : dans le Chat, sous une réponse de l'IA, cliquez sur l'icône « Ouvrir dans l'éditeur ». Pour l'étape 3.6, il faut un dossier de travail : s'il n'en existe aucun, créez-en un depuis le menu de gauche › « Dossiers ». La phase 5 se fait à deux, avec un deuxième testeur du même espace de travail. Certaines entrées dépendent de réglages que seul un administrateur ou l'équipe technique peut changer (Studio Vidéo ouvert ou non, corbeille, mode privé, lien public) : le cahier le signale à chaque fois. Ne cliquez jamais sur « Rendre » dans l'éditeur de montage : le rendu d'un film consomme des crédits.","phases":[{"id":"p1","title":"Découvrir et parcourir","lead":"On ouvre la Bibliothèque, on regarde chaque liste, et on regarde aussi ce qui est vide.","why":"Vous ouvrez la Bibliothèque quand vous cherchez quelque chose que vous avez déjà fait, sans savoir dans quel outil. Par exemple, un client rappelle pour une affiche vue en réunion il y a dix jours. Cette rubrique vous apprend à lire l'écran : où se trouve chaque type de création, à quoi ressemble chaque liste, et ce que veut dire une liste vide.","steps":[{"id":"1.1","title":"Ouvrir la Bibliothèque","why":"Le client rappelle pour le visuel validé la semaine dernière, et vous ne savez plus dans quel outil vous l'aviez fait. La Bibliothèque répond à cette question. Elle range tout ce que vous avez créé avec l'IA, que l'on appelle des créations, avec une carte par type. Chaque carte ouvre une liste faite pour son type, car une image se juge à l'œil, une musique à l'écoute, et une conversation se retrouve par son titre.","what":"Que la page d'accueil de la Bibliothèque soit claire et que chaque carte mène à la bonne liste.","how":[{"do":"Dans le menu de gauche, cliquez sur « Bibliothèque », la première entrée sous le logo.","why":"C'est l'entrée unique vers tout ce que vous avez créé, quel que soit l'outil qui l'a produit."},{"do":"Lisez les cartes sans cliquer. Sur le compte de test, attendez-vous à : Conversations, Documents, Artefacts, Images, Vidéos, Réunions, Voix isolées, Musiques. Notez celles qui manquent ou qui s'ajoutent.","why":"Chaque carte porte une phrase qui dit ce qu'elle contient. Une carte n'apparaît que si l'outil correspondant est activé : « Voix off », « Voix clonées » et « Classifications » n'existent donc pas pour ce compte. C'est un réglage d'administrateur, pas un défaut."},{"do":"Cliquez sur la carte « Images », puis sur le petit lien « Bibliothèque › » au-dessus du titre pour revenir.","why":"Ce lien, présent au-dessus du titre de chaque liste, ramène à l'accueil sans repasser par le menu de gauche."},{"do":"Ouvrez deux autres cartes, par exemple « Conversations » et « Musiques », et revenez chaque fois par le même lien.","why":"Vous constatez que les pages n'ont pas la même forme (grille d'images, lignes de texte, lecteur audio). Cela prépare les étapes suivantes."}],"tip":"« Documents » regroupe les textes « générés ou édités avec PromptKit et l'éditeur ». « Artefacts » regroupe les « Documents que l'assistant a écrits dans le panneau Canvas en chat ». Quand préférer l'un à l'autre reste à préciser avec l'équipe produit : notez si la différence vous paraît claire.","say":"Quand vous cherchez une création, ouvrez la Bibliothèque et choisissez la carte de son type.","more":["Rechargez la page avec F5 sur une liste ouverte : revenez-vous au même endroit ?","Sans lire les phrases des cartes, devinez où se trouve un compte rendu de réunion. Notez vos hésitations.","Regardez le pied de page : quelle version de Portia est affichée ? Notez-la dans votre retour."],"expect":"Une page « Bibliothèque » avec une carte par outil activé, aucun message d'erreur, et un retour fiable depuis chaque liste.","shot":"1.1"},{"id":"1.2","title":"Parcourir les Images","why":"Vous cherchez un visuel parmi des dizaines. Une image se reconnaît d'un coup d'œil, c'est pourquoi la liste est une grille de vignettes sans titre. Le total sous le titre vous dit combien d'images vous possédez, ce qui permet de vérifier qu'aucune n'a disparu. Une image encore en cours de création figure aussi dans la grille, avec un indicateur de progression, pour que vous ne la croyiez pas perdue.","what":"Que la grille d'images se charge sans accroc et que le total affiché soit juste.","how":[{"do":"Ouvrez la carte « Images ». Pendant le chargement, repérez les cases grises.","why":"Les cases grises montrent que la page charge. Elles doivent laisser place aux images en une ou deux secondes."},{"do":"Lisez la ligne « Total de 4 images » sous le titre « Image » et comptez les vignettes.","why":"Le total sert de repère pour vérifier que la liste est complète."},{"do":"Passez la souris sur une image : un voile sombre apparaît, avec un petit rond en haut à gauche. Les trois points en haut à droite restent visibles en permanence.","why":"Le voile montre que la vignette se clique. Le rond sert à choisir l'image pour un montage (étape 4.3). Les trois points ouvrent le menu des actions (étape 3.2)."}],"tip":"La grille compte 3 colonnes sur grand écran et 2 sur petit écran. Le petit rond n'apparaît que si le Studio Vidéo est ouvert à votre compte et que l'image est terminée.","say":"Quand vous cherchez un visuel, parcourez la grille et vérifiez le total pour être sûr de ne rien manquer.","more":["Une image en échec montre une icône d'image barrée. En voyez-vous une ? Que comprenez-vous ?","Une création de plusieurs images porte une pastille « N images » en bas à gauche. En avez-vous une ?","Il n'y a ni recherche ni tri sur cette page. Est-ce un manque pour vous ?"],"expect":"Les 4 images apparaissent, le total dit 4, rien ne saute ni ne se double pendant le chargement.","shot":"1.2"},{"id":"1.3","title":"Les listes de conversations, documents et musiques","why":"Pour une conversation ou un document, une vignette ne dirait rien. On les reconnaît à leur titre et à leur date, d'où des lignes plutôt qu'une grille. La liste des musiques ajoute un lecteur, parce qu'une musique se juge à l'écoute, et elle affiche ce que la génération a coûté, ce qui aide à décider s'il vaut mieux réutiliser ce morceau que d'en générer un autre.","what":"Que les listes de texte et de son se lisent d'un coup d'œil et que l'on sache ce que contient chaque ligne.","how":[{"do":"Ouvrez « Conversations » : chaque ligne porte un titre et une date. Une conversation avec un Agent porte en plus la pastille « Agent ».","why":"Un Agent est l'assistant IA qui réalise un travail pour vous, par exemple préparer un montage. La pastille le distingue d'un simple échange de questions et réponses."},{"do":"Sous la barre de recherche, lisez « Total 8 conversations ».","why":"Comme pour les images, le total vous dit si la liste est complète. Vous le reverrez à l'étape 2.1."},{"do":"Ouvrez « Documents » : retrouvez le document créé avant de commencer, avec son titre et sa date.","why":"Un document est un texte rédigé ou retravaillé avec l'IA. Quand il est parti d'un modèle PromptKit, l'icône de gauche reprend celle du modèle."},{"do":"Ouvrez « Musiques » : repérez la vignette, la date, le nom du modèle, le nombre de crédits et le lecteur. Cliquez sur le bouton lecture.","why":"Le nom du modèle dit quel moteur d'IA a produit la musique, les crédits disent ce qu'elle a coûté. Le lecteur permet d'écouter sans quitter la liste."}],"tip":"Une ligne sans titre s'appelle « Ressource sans titre », et « Musique sans titre » pour une musique. Dans « Conversations », la date affichée est celle de la création, alors que la liste est rangée par dernière activité.","say":"Quand vous cherchez un texte ou un son, lisez le titre et la date de la ligne, et écoutez les musiques directement dans la liste.","more":["Le 09/10, le coût s'affichait brut, par exemple « 5.4999999945 crédits », et le modèle s'appelait « Music Generator » alors que le Studio dit « CassetteAI Musique ». Est-ce toujours le cas ?","Le lecteur affiche-t-il la forme d'onde et la durée, ou reste-t-il sur un indicateur de chargement ? Essayez dans un autre navigateur avant de conclure.","Si une musique n'a plus de fichier, la ligne dit « Fichier audio indisponible ». L'avez-vous croisé ?","Ouvrez « Artefacts » : un clic sur une ligne rouvre la conversation avec le panneau Canvas. Est-ce ce que vous attendiez ?"],"expect":"Chaque liste affiche ses éléments avec titre et date, la pastille « Agent » est juste, et la musique se lance et se met en pause.","shot":null},{"id":"1.4","title":"Quand il n'y a encore rien","why":"Un nouveau collègue tombe forcément sur des listes vides. Il doit comprendre que c'est normal et que ce n'est pas une panne. Le même écran revient quand une recherche ne trouve rien (étape 2.1) : une phrase de plus propose alors de réinitialiser les filtres.","what":"Que l'écran vide se comprenne et ne ressemble pas à une panne.","how":[{"do":"Ouvrez « Vidéos » : le compte de test n'en a aucune.","why":"C'est le moyen le plus simple de voir un écran vide sans rien supprimer."},{"do":"Lisez le titre « Ensemble de résultats vide » et la phrase dessous, « Il n'y a pas encore de vidéo. ».","why":"Le titre est le même dans toutes les listes. La phrase dit de quel type de création il s'agit, et c'est elle qui confirme que la liste est vide parce que rien n'a été créé."},{"do":"Faites de même avec « Voix isolées » et « Réunions ».","why":"Vous vérifiez que chaque liste a sa propre phrase, par exemple « Il n'y a pas encore de voix. » ou « Aucune réunion transcrite pour le moment. »."},{"do":"Cherchez sur l'écran comment créer le premier élément.","why":"Cela révèle si le produit vous guide. D'après le code, l'écran vide n'a pas de bouton de création : il faut penser à aller dans l'outil concerné."}],"tip":"Le titre « Ensemble de résultats vide » est le même partout. Dites s'il vous paraît clair ou trop technique.","say":"Quand une liste est vide, c'est que rien n'a été créé de ce type : on le crée depuis l'outil correspondant.","more":["L'Isolateur de voix est grisé dans le menu pour ce compte. La carte « Voix isolées » reste visible : est-ce cohérent pour vous ?","Après avoir supprimé le dernier élément d'une liste, l'écran vide revient-il ?"],"expect":"Un message vide lisible, sans erreur ni écran blanc, et une liste qui ne reste pas grise indéfiniment.","shot":null}]},{"id":"p2","title":"Retrouver un élément","lead":"Rechercher, trier, aller au bout d'une longue liste, isoler les montages.","why":"Au bout de quelques mois, une agence compte des centaines de créations. Retrouver vite la bonne est la raison d'être de la Bibliothèque. Cette rubrique vous donne quatre outils : la recherche quand vous vous souvenez d'un mot, le tri quand vous vous souvenez d'une période, le chargement par paquets quand la liste est longue, et l'onglet « Montages » quand vous cherchez un film assemblé.","steps":[{"id":"2.1","title":"Rechercher","why":"Vous vous souvenez d'un mot du titre, par exemple « lancement », mais pas de la date. La recherche réduit la liste aux éléments qui contiennent ce mot. Elle regarde le titre ; dans « Documents », elle regarde aussi le texte du document. Le champ existe sur les listes en lignes (conversations, documents, artefacts, réunions), pas sur les grilles d'images et de vidéos ni sur les musiques.","what":"Que la recherche retrouve un élément par un mot dont on se souvient, et que l'absence de résultat soit bien expliquée.","how":[{"do":"Sur un ordinateur, ouvrez « Conversations ».","why":"La barre de recherche et de tri n'apparaît qu'à partir d'une largeur de tablette. Sur téléphone, elle est masquée (étape 6.3)."},{"do":"Cliquez sur la loupe à gauche de la barre : le champ « Rechercher... » s'ouvre.","why":"Le champ reste replié pour laisser de la place au tri, et s'élargit dès que vous cliquez dessus."},{"do":"Tapez un mot présent dans le titre d'une ou deux de vos conversations. La liste se réduit après un court instant.","why":"La recherche attend une fraction de seconde après votre dernière frappe avant d'interroger le serveur. Le mot s'inscrit aussi dans l'adresse de la page."},{"do":"Regardez le total sous la barre : dit-il encore « Total 8 conversations » alors que la liste n'en montre que 2 ou 3 ?","why":"Le total est calculé une seule fois, au chargement de la page. Il ne suit pas la frappe. C'est un défaut connu, relevé le 10/10 : confirmez-le ou dites qu'il a disparu."},{"do":"Tapez un mot qui n'existe nulle part. Lisez « Aucune conversation ne correspond à votre recherche. », puis cliquez sur « Réinitialiser les filtres ».","why":"Ce message confirme que la recherche a tourné et n'a rien trouvé, au lieu de vous laisser devant une page vide. Le lien vous ramène à la liste complète en un clic."},{"do":"Retapez un mot, puis cliquez sur la petite croix à droite de la barre (info-bulle « Réinitialiser »).","why":"C'est l'autre moyen de vider la recherche, même quand elle a donné des résultats."}],"tip":"Rechargez la page avec un mot dans la recherche : le mot revient, et le total suit alors la recherche. C'est l'astuce à donner tant que le défaut du total n'est pas corrigé.","say":"Quand vous vous souvenez d'un mot du titre, tapez-le dans la loupe, et réinitialisez pour revenir à la liste complète.","more":["Cherchez avec une majuscule, sans accent, avec une faute.","Cherchez un mot qui figure dans un échange mais pas dans le titre. D'après le code, le texte des messages n'est pas lu : la conversation ressort-elle ?","Dans « Documents », cherchez une phrase du texte de votre document qui n'est pas dans son titre."],"expect":"La liste se réduit aux éléments qui contiennent le mot. Sans résultat, le message propose de réinitialiser, et la liste complète revient. Notez si le total reste à 8.","shot":"2.1"},{"id":"2.2","title":"Trier","why":"Parfois on ne se rappelle aucun mot, seulement que l'élément était ancien, ou on veut parcourir une liste dans l'ordre alphabétique pour un bilan. Le tri remet la liste dans l'ordre de la date ou du titre, dans un sens ou dans l'autre.","what":"Que le tri par date et par titre ordonne vraiment la liste, dans les deux sens.","how":[{"do":"Dans « Documents », cliquez sur « Trier par : Par défaut » à droite de la barre.","why":"Le menu propose « Date » et « Titre ». « Par défaut » n'y figure pas comme choix : c'est l'ordre de départ."},{"do":"Choisissez « Date » : le libellé devient « Date » avec une petite flèche. Rouvrez le menu et choisissez encore « Date » : la flèche change de sens et l'ordre s'inverse.","why":"Chaque clic dans ce menu bascule entre croissant et décroissant. D'après le code, le premier clic donne l'ordre croissant, donc les plus anciens en premier."},{"do":"Choisissez « Titre » et notez si les titres vont de A à Z ou de Z à A.","why":"Le sens dépend du clic précédent, quel que soit le critère : notez ce que vous obtenez au premier clic."},{"do":"Refaites le test dans « Conversations ».","why":"D'après le code, la liste des conversations est toujours remise en ordre « épinglées d'abord, puis activité la plus récente » une fois chargée. Le tri risque donc de ne rien changer à l'écran : confirmez-le ou infirmez-le."}],"tip":"Pour revenir à l'ordre de départ, il faut rouvrir la liste depuis la carte de la Bibliothèque : le tri choisi s'inscrit dans l'adresse, et la croix « Réinitialiser » vide la recherche mais pas le tri. Notez si ce chemin vous paraît naturel.","say":"Quand vous voulez parcourir une liste dans un ordre précis, triez par date ou par titre, et choisissez deux fois pour inverser.","more":["Triez, puis cherchez un mot : le tri est-il conservé ?","Rechargez la page : l'ordre choisi est-il gardé ?"],"expect":"Dans « Documents », l'ordre suit le critère et le sens choisis. Dans « Conversations », notez si le tri a un effet visible.","shot":null},{"id":"2.3","title":"Beaucoup d'éléments","why":"Une liste de centaines d'éléments ralentirait la page si tout s'affichait d'un coup. Elle en charge donc 25 à la fois et ajoute la suite quand vous descendez. Ce test vérifie qu'on atteint bien tous les éléments, et que le total est juste. Un total faux ferait croire qu'une création a disparu.","what":"Que la liste reste complète et fluide au-delà de 25 éléments.","how":[{"do":"Le compte de test n'a que 8 conversations. Si vous voulez tester ce point, créez une vingtaine de conversations d'un mot dans le Chat.","why":"Il faut plus de 25 éléments pour déclencher le chargement par paquets. Une conversation d'un mot avec le modèle le moins cher coûte très peu."},{"do":"Faites défiler « Conversations » jusqu'en bas : la liste se prolonge seule.","why":"La suite se charge quand vous approchez du bas de la page. Dans le cas normal, vous n'avez rien à cliquer."},{"do":"Quand il apparaît, cliquez sur « Charger plus ».","why":"Ce lien est la solution de secours quand le défilement ne suffit pas, par exemple si le premier paquet tient dans l'écran."},{"do":"Comparez le total au nombre de lignes atteintes.","why":"Le total vient d'un calcul séparé de la liste. S'il diffère, c'est un défaut à noter."}],"tip":"Cette étape est facultative si vous ne voulez pas créer de conversations. Notez alors simplement « non testé ».","say":"Quand une liste est longue, descendez jusqu'en bas pour faire apparaître la suite, et fiez-vous au total.","more":["Avec exactement 25 ou 50 éléments, descendez jusqu'en bas. D'après le code, la liste entière peut disparaître au profit de l'écran vide. Le voyez-vous ?","Donnez à une conversation un titre très long sans espace : la ligne déborde-t-elle ?"],"expect":"Tous les éléments finissent par apparaître, sans doublon ni saut, et le total correspond.","shot":null},{"id":"2.4","title":"Vidéos : Toutes, Montages et Brouillons","why":"Vous cherchez un film assemblé pour un client, pas une des vidéos générées une à une. Un montage assemble plusieurs images ou vidéos, dans l'ordre choisi, en un seul film, dans l'éditeur de montage. Rendre le montage, c'est produire le film final. L'onglet « Montages » ne garde que ces films. Au-dessus d'eux, la zone « Brouillons » liste les montages commencés qu'il reste à terminer, pour ne pas les perdre de vue.","what":"Que l'on sépare facilement les vidéos générées des films de montage, et que les brouillons se voient.","how":[{"do":"Ouvrez « Vidéos » et repérez sous le titre les deux onglets « Toutes » et « Montages ».","why":"Ces onglets filtrent la même page. Ils ne mènent pas ailleurs."},{"do":"Cliquez sur « Montages » : le total sous le titre disparaît.","why":"Vous isolez les films issus d'un montage. Le total n'est pas affiché sur cet onglet."},{"do":"Si vous avez fait l'étape 4.3 sans rendre le film, lisez la zone « Brouillons » et sa phrase « Les montages à terminer : jamais rendus, ou avec des modifications pas encore rendues. ».","why":"Cette zone n'apparaît que s'il existe au moins un brouillon. Vous y reviendrez à l'étape 4.4."},{"do":"Sans film rendu, lisez ce que la page affiche sous les brouillons, puis cliquez sur « Réinitialiser les filtres » s'il est proposé.","why":"Le 10/10, la page disait « Aucune vidéo ne correspond à votre recherche. » alors qu'aucune recherche n'était faite. D'après le code, ce lien n'a de plus aucun effet sur cette page. Confirmez les deux points."},{"do":"Revenez sur « Toutes ».","why":"Le filtre se retire, l'écran vide normal revient avec « Il n'y a pas encore de vidéo. »."}],"tip":"L'onglet choisi ne s'inscrit pas dans l'adresse : après un rechargement, la page revient sur « Toutes ». C'est le comportement prévu par le code, dites s'il vous gêne.","say":"Quand vous cherchez un film assemblé, passez sur l'onglet Montages ; les montages à terminer sont dans Brouillons, juste au-dessus.","more":["Cliquez deux fois de suite sur le même onglet : la page clignote-t-elle ou recharge-t-elle pour rien ?","Le menu d'un film de montage propose-t-il « Reprendre le montage » ? (Il faut un film rendu, donc des crédits : ne le provoquez pas.)"],"expect":"« Montages » ne garde que les films de montage, « Toutes » les montre tous, et la zone « Brouillons » apparaît dès qu'un montage est en attente. Le message trompeur et le lien sans effet sont notés s'ils sont là.","shot":"2.4"}]},{"id":"p3","title":"Agir sur un élément","lead":"Ouvrir, télécharger, renommer, supprimer, épingler, ranger.","why":"Une fois l'élément trouvé, il faut en faire quelque chose. On l'ouvre pour le retravailler, on le télécharge pour l'envoyer au client, on le renomme pour le retrouver, on le supprime pour garder une Bibliothèque propre. Cette rubrique montre ces gestes, et surtout le menu des trois points, qui les regroupe presque tous.","steps":[{"id":"3.1","title":"Ouvrir un élément","why":"Vous voulez retravailler une image, relire une conversation ou continuer un document. Un clic sur la vignette ou la ligne ouvre l'élément dans l'outil qui l'a créé. Il n'y a pas de grande fenêtre d'aperçu dans la Bibliothèque : l'outil d'origine sert d'aperçu, et vous repartez de l'original, prêt à être modifié.","what":"Que chaque clic mène à l'élément attendu, dans le bon outil.","how":[{"do":"Dans « Images », cliquez sur une image : elle s'ouvre dans le Studio Image.","why":"Un Studio est l'écran où l'on crée un type de contenu (Image, Vidéo, Musique). On y retrouve l'image pour la retravailler ou la décliner."},{"do":"Revenez avec la flèche « retour » du navigateur.","why":"La liste est une page à part entière : le retour doit vous ramener à la grille, sans tout recommencer."},{"do":"Dans « Conversations », cliquez sur une ligne : la conversation s'ouvre dans le Chat. Dans « Documents », la ligne ouvre l'éditeur. Dans « Musiques », le titre ouvre le Studio Musique.","why":"Vous reprenez l'échange, le texte ou le morceau exactement où vous l'aviez laissé, avec l'outil qui sait le modifier."}],"tip":"Sur une vidéo, le simple survol la lit sans le son, comme aperçu. Le compte de test n'a pas de vidéo : vous le verrez si un collègue vous en partage une.","say":"Quand vous cliquez sur un élément, il s'ouvre dans l'outil qui l'a créé, prêt à être retravaillé.","more":["Faites Ctrl + clic sur une ligne de conversation : s'ouvre-t-elle dans un nouvel onglet ?","Combien de temps passe entre votre clic et l'élément affiché ?"],"expect":"Chaque élément s'ouvre dans l'outil qui l'a créé, avec son contenu, et le retour ramène à la liste.","shot":null},{"id":"3.2","title":"Le menu des trois points d'une image","why":"Le menu des trois points est la porte d'entrée de presque toutes les actions : rouvrir, renommer, télécharger, réutiliser, ranger, partager, supprimer. Il s'adapte à l'élément et à vos droits. On ne propose pas « Supprimer » à quelqu'un qui n'en a pas le droit, par exemple. Une entrée absente s'explique donc souvent par un droit ou par le type d'élément.","what":"Que le menu propose les bons gestes, dans un ordre lisible, et qu'il se manie à la souris comme au clavier.","how":[{"do":"Dans « Images », cliquez sur les trois points d'une de vos images.","why":"Les trois points restent visibles sans survol : pas besoin de les chercher."},{"do":"Lisez le haut du menu : « Ouvrir dans le studio », « Renommer », « Télécharger », « Copier l'image ».","why":"Ce sont les gestes de tous les jours : rouvrir l'image, lui donner un titre clair, récupérer le fichier, la coller dans un mail ou une présentation (étapes 3.3 et 3.4)."},{"do":"Lisez la suite : « Animer en vidéo », « Monter en vidéo », et éventuellement un bloc « Dans N montages ».","why":"« Animer en vidéo » ouvre le Studio Vidéo avec cette image comme point de départ. « Monter en vidéo » crée un montage qui contient cette image. « Dans N montages » liste, trois au plus, les montages où l'image sert déjà. Ces entrées n'existent que si le Studio Vidéo est ouvert à votre compte."},{"do":"Lisez la fin : « Lier à un dossier », « Partager », « Marquer comme non lu », « Ouvrir dans un nouvel onglet », puis « Supprimer » en rouge. Ne cliquez pas.","why":"« Lier à un dossier » range l'image dans un dossier de travail (étape 3.6). « Partager » ouvre « Qui a accès » (phase 5). « Marquer comme non lu » la remet en non lue, comme un pense-bête. « Supprimer » est en rouge pour qu'on ne le confonde pas avec le reste."},{"do":"Parcourez le menu avec les flèches haut et bas du clavier, puis fermez-le avec Échap.","why":"Le menu doit se manier sans souris. Échap le ferme et remet le focus sur les trois points."},{"do":"Ouvrez le menu de la musique et comparez.","why":"Une musique n'a ni « Copier l'image » ni « Animer en vidéo » ni « Monter en vidéo ». Elle peut proposer « Télécharger l'image de couverture »."}],"tip":"Le menu se ferme seul si vous faites défiler la page, si vous redimensionnez la fenêtre ou si vous cliquez à côté.","say":"Quand vous voulez agir sur un élément, cliquez sur ses trois points : le menu ne propose que ce qui est possible.","more":["Ouvrez le menu d'une image tout en bas de la page : est-il coupé, ou peut-on le faire défiler ?","À quoi vous servirait « Marquer comme non lu » en agence ? L'usage réel est à préciser avec l'équipe produit."],"expect":"Un menu complet qui s'ouvre près de l'image, se ferme avec Échap ou un clic à côté, et dont les entrées dépendent du type d'élément.","shot":"3.2"},{"id":"3.3","title":"Télécharger et copier","why":"Vous devez envoyer le visuel au client ou le glisser dans une présentation. « Télécharger » donne le fichier, nommé d'après le titre de l'image. « Copier l'image » la place dans le presse-papiers, prête à être collée dans un mail. L'image copiée est toujours au format PNG : téléchargez plutôt quand vous voulez garder le fichier d'origine.","what":"Que le fichier téléchargé soit le bon, bien nommé, et que la copie fonctionne.","how":[{"do":"Menu d'une image › « Télécharger ».","why":"Selon le navigateur, le fichier est enregistré directement ou ouvert dans un nouvel onglet d'où vous l'enregistrez. Une image encore en création n'a pas cette entrée."},{"do":"Ouvrez le fichier et regardez son nom.","why":"Le nom reprend le titre de l'image, ce qui évite les fichiers nommés avec des chiffres. Les caractères interdits dans un nom de fichier sont remplacés par un tiret."},{"do":"Menu › « Copier l'image », puis collez dans un mail ou un document. La notification « Image copiée dans le presse-papiers ! » doit apparaître.","why":"Cela évite de passer par un fichier quand on veut juste coller l'image."},{"do":"Téléchargez aussi la musique et écoutez le fichier.","why":"Le même geste doit marcher pour les autres types, avec le bon format de fichier."}],"tip":"Si le navigateur refuse la copie, la notification « Impossible de copier cette image. Vous pouvez la télécharger. » s'affiche.","say":"Quand vous devez envoyer un visuel, téléchargez-le pour garder le fichier, ou copiez-le pour le coller directement.","more":["Sur une création de plusieurs images, l'entrée devient « Télécharger une image du lot », avec « Image 1 », « Image 2 »… En avez-vous une ?","Téléchargez deux fois la même image : le second fichier écrase-t-il le premier ?"],"expect":"Le fichier téléchargé est la bonne image, nommé d'après son titre, et la copie colle bien l'image.","shot":null},{"id":"3.4","title":"Renommer","why":"Un titre vide ou généré automatiquement ne vous aide pas à retrouver un élément. Un titre clair, par exemple « Campagne été, bannière 1 », rend la recherche plus efficace et le téléchargement plus parlant, puisque le titre devient le nom du fichier. « Renommer » existe pour les images, vidéos et musiques, pas pour les conversations ni les documents dans la Bibliothèque.","what":"Que le renommage soit immédiat, limité à un titre raisonnable, et sans perte en cas d'erreur.","how":[{"do":"Dans « Musiques », menu de votre musique › « Renommer ».","why":"Les musiques affichent leur titre dans la liste : vous verrez l'effet tout de suite."},{"do":"Dans la fenêtre « Renommer », champ « Titre », écrivez « Essai recette », puis cliquez sur « Enregistrer ».","why":"Le titre est limité à 255 caractères. La fenêtre se ferme sans notification : c'est la liste qui montre le résultat."},{"do":"Vérifiez que le nouveau titre apparaît tout de suite, puis rechargez la page.","why":"Le titre se met à jour sans rechargement, et doit rester après, preuve que le serveur l'a enregistré."},{"do":"Rouvrez « Renommer » et videz le champ : « Enregistrer » doit être grisé.","why":"Un titre vide est refusé, pour ne pas perdre le nom d'un élément par erreur."},{"do":"Renommez une image, puis téléchargez-la : le fichier porte-t-il le nouveau titre ?","why":"Les images n'affichent pas leur titre dans la grille : le nom du fichier est la façon de vérifier."}],"tip":"Pour une conversation, l'entrée « Modifier » ouvre simplement la conversation dans le Chat : elle ne la renomme pas.","say":"Quand un élément n'a pas de titre parlant, renommez-le tout de suite : il sera plus simple à retrouver et à envoyer.","more":["Collez un titre de plus de 255 caractères : que fait le champ ?","Renommez un élément qu'un collègue vous a partagé en lecture (phase 5) : l'entrée est-elle proposée ?"],"expect":"Le titre change dans la liste dès l'enregistrement et reste après rechargement ; un titre vide est refusé.","shot":null},{"id":"3.5","title":"Supprimer une image","why":"Au fil des essais, la Bibliothèque se remplit de versions ratées. Supprimer permet de ne garder que ce qui compte, et d'éviter qu'un collègue reprenne la mauvaise version. Comme le geste est lourd, une fenêtre de confirmation s'ouvre d'abord : elle annonce ce qui va se passer, et « Annuler » vous laisse revenir en arrière.","what":"Que la suppression demande confirmation, annonce ses conséquences et fasse ce qu'elle dit.","how":[{"do":"Menu d'une image › « Supprimer ».","why":"L'entrée n'apparaît que si vous avez le droit de supprimer cet élément : c'est le cas de vos propres créations."},{"do":"Lisez la fenêtre « Supprimer l'image » : d'abord l'avertissement « Tout le contenu et les fichiers associés seront définitivement supprimés… », puis la question « Voulez-vous vraiment supprimer l'image ? ». Cliquez sur « Annuler ».","why":"L'avertissement passe avant la question pour être lu avant de décider. « Annuler » doit fermer la fenêtre sans aucun effet."},{"do":"Ne confirmez que si vous avez une image à sacrifier et qu'il vous en reste au moins 3. Sinon, arrêtez-vous ici et testez la suppression réelle sur une conversation à l'étape 3.6.","why":"Le compte de test n'a que 4 images, et les phases 4 et 5 en ont besoin. Recréer une image coûte des crédits."},{"do":"Si vous confirmez : la notification « L'image a été supprimée avec succès. » apparaît, l'image disparaît et le total baisse de 1. Rechargez pour vérifier.","why":"Le total qui baisse vérifie que le compteur suit la liste. Le rechargement prouve que le serveur a bien supprimé l'image."}],"tip":"La fenêtre annonce une suppression définitive. Selon un réglage du serveur, l'image peut en réalité partir dans une corbeille qui n'a pas d'écran pour les images. Notez si vous la retrouvez quelque part.","say":"Quand vous supprimez, lisez l'avertissement avant de confirmer : le geste peut être définitif.","more":["Cliquez deux fois très vite sur « Supprimer » dans la fenêtre : une erreur apparaît-elle ?","L'image supprimée reste-t-elle visible dans le Studio Image (onglet « Créations ») ou dans une conversation où vous l'aviez jointe ?"],"expect":"Confirmation demandée, « Annuler » sans effet ; si vous confirmez, suppression effective et total mis à jour.","shot":"3.5"},{"id":"3.6","title":"Conversations et documents : épingler, ranger, supprimer","why":"Certaines conversations servent chaque jour, comme celle où vous avez posé le brief d'un client. Épingler la garde en haut de la liste, quelle que soit sa date. Lier un élément à un dossier de travail le range avec le reste du projet : le dossier regroupe, pour un client ou un projet, les éléments liés, les notes et les productions de l'IA. Les documents peuvent avoir une corbeille, où un document supprimé reste récupérable 30 jours.","what":"Que les menus des listes de texte soient complets, et que l'épingle, le lien au dossier et la suppression fonctionnent.","how":[{"do":"Dans « Conversations », ouvrez les trois points d'une ligne : « Modifier », « Épingler », « Lier à un dossier », « Supprimer ».","why":"« Modifier » ouvre la conversation dans le Chat, comme un clic sur la ligne."},{"do":"Cliquez sur « Épingler » : la ligne reçoit une épingle et un fond coloré, et monte en haut. Puis « Désépingler ».","why":"L'épingle se repère d'un coup d'œil. « Désépingler » remet la conversation à sa place."},{"do":"Menu › « Lier à un dossier » : lisez la phrase « Ajouter cet objet à un dossier pour l'ouvrir rapidement et nourrir le contexte IA. », choisissez votre dossier (champ « Rechercher un dossier »), puis « Lier ».","why":"La notification « Objet lié au dossier. » confirme le lien. Ouvrez ensuite le dossier depuis le menu « Dossiers » pour y retrouver la conversation."},{"do":"Créez une conversation d'un mot dans le Chat, revenez, puis menu › « Supprimer ». Lisez la fenêtre « Supprimer la conversation » et confirmez.","why":"La fenêtre prévient que tout le contenu et les fichiers associés seront supprimés définitivement. La notification « La conversation a été supprimée avec succès. » confirme."},{"do":"Dans « Documents », ouvrez le menu de votre document : « Ouvrir dans l'éditeur », « Lier à un dossier », « Supprimer ». Regardez si un onglet « Corbeille » existe à côté de « Documents ».","why":"L'onglet « Corbeille » n'apparaît que si le serveur est réglé pour envoyer les suppressions en corbeille, un réglage technique. Dans ce cas, la fenêtre dit « Le document part à la corbeille, où il reste restaurable 30 jours. »."},{"do":"Si la Corbeille existe : supprimez le document, ouvrez « Corbeille », puis « Restaurer ». Lisez aussi « Supprimer définitivement » sans cliquer.","why":"« Restaurer » remet le document dans la liste (notification « Restauré. »). « Supprimer définitivement » demande une confirmation, car ce geste est sans retour."}],"tip":"Après une suppression de conversation, regardez le total : d'après le code, il ne baisse pas pour les conversations et les documents, contrairement aux images. Notez ce que vous voyez. Si la fenêtre « Lier à un dossier » dit « Crée un dossier avant de lier cet objet. », c'est qu'aucun dossier n'existe.","say":"Quand une conversation vous sert tous les jours, épinglez-la ; quand elle appartient à un projet, liez-la à son dossier.","more":["La phrase « Crée un dossier avant de lier cet objet. » tutoie, alors que le reste vouvoie. Vous paraît-elle cohérente ?","Épinglez deux conversations : la dernière épinglée passe-t-elle en premier ?","Ouvrez une conversation dans un onglet et supprimez-la dans un autre. Que voit le premier ?"],"expect":"L'épingle se voit tout de suite, le lien au dossier se retrouve dans le dossier, la suppression demande confirmation, et la Corbeille restitue un document quand elle existe.","shot":null}]},{"id":"p4","title":"Réutiliser dans le Chat et les Studios","lead":"Ce que l'on a créé devient un point de départ : on le joint, on l'anime, on le monte.","why":"La Bibliothèque est un stock de matière première. Un visuel validé sert à illustrer une question au Chat, à démarrer une vidéo ou à entrer dans un montage. Réutiliser évite de relancer une génération qui coûte des crédits et du temps. Cette rubrique montre les passerelles entre la Bibliothèque et le reste de Portia.","steps":[{"id":"4.1","title":"Joindre depuis la Bibliothèque au Chat","why":"Vous voulez que l'IA décrive, compare ou critique des visuels déjà produits. Plutôt que de les télécharger puis de les renvoyer depuis votre ordinateur, vous les joignez directement depuis la Bibliothèque. Le serveur relit lui-même l'image : aucun fichier ne repart de votre ordinateur.","what":"Que l'on retrouve et joigne une création à un message sans quitter le Chat.","how":[{"do":"Ouvrez le Chat et choisissez un modèle qui porte la petite icône d'image (info-bulle « Vision IA activée »).","why":"Seul un modèle capable de lire les images peut décrire celles que vous joignez."},{"do":"Cliquez sur « + » (info-bulle « Ajouter et choisir »), puis sur « Joindre depuis la Bibliothèque ».","why":"Le « + » regroupe les façons d'ajouter du contenu. Cette entrée puise dans vos créations, alors que « Ajouter des fichiers » prend des fichiers sur votre ordinateur."},{"do":"Dans la fenêtre « Votre Bibliothèque », lisez la phrase du haut, puis passez d'un onglet à l'autre : « Images », « Vidéos », « Musiques », « Voix ».","why":"La phrase rappelle où va chaque type : « Les images vont au chat et à l'Agent ; les vidéos et les sons, à l'Agent », suivie du nombre maximum de pièces que vous pouvez encore ajouter."},{"do":"Revenez sur « Images », cochez deux images, puis cliquez sur « Joindre ».","why":"Vous pouvez en cocher plusieurs. Seules les créations terminées sont proposées. Les images choisies apparaissent comme petites vignettes au-dessus du message, et se retirent une à une."},{"do":"Écrivez « Décris ces images en une phrase chacune. » et envoyez.","why":"La réponse prouve que l'IA a bien reçu et lu vos images. Ce message consomme quelques crédits, comme tout message."}],"tip":"Un onglet sans création affiche « Rien de ce type dans votre Bibliothèque pour le moment. ». C'est le cas de « Vidéos » sur le compte de test.","say":"Quand vous voulez faire commenter un visuel existant, joignez-le depuis la Bibliothèque plutôt que de le renvoyer depuis votre ordinateur.","more":["Un message accepte 10 pièces au plus. Essayez d'en cocher davantage : que se passe-t-il ?","L'entrée « Joindre depuis la Bibliothèque » disparaît-elle avec un modèle qui n'accepte aucun fichier ?","Combien de clics faut-il pour joindre votre dernière image ?"],"expect":"Les images cochées apparaissent comme pièces jointes et l'IA les décrit correctement.","shot":"4.1"},{"id":"4.2","title":"Animer une image, rouvrir dans un Studio","why":"Une image validée peut devenir le premier plan d'une vidéo, ou servir de référence pour une nouvelle image. Au lieu de la chercher dans vos fichiers, vous partez directement de la Bibliothèque. Ces passerelles rouvrent une création dans son Studio, ou la font entrer dans un autre Studio comme point de départ.","what":"Que chaque entrée ouvre le bon Studio avec la bonne création.","how":[{"do":"Dans « Images », menu d'une image › « Animer en vidéo » : le Studio Vidéo s'ouvre avec cette image. Ne lancez pas de génération.","why":"Le Studio reçoit l'image comme image de départ, sans téléversement. Une vidéo coûte beaucoup de crédits : regardez l'estimation affichée, sans envoyer."},{"do":"Revenez, puis menu › « Ouvrir dans le studio » : l'image s'ouvre dans le Studio Image.","why":"C'est le chemin pour reprendre une création là où elle a été faite."},{"do":"Dans « Musiques », menu › « Ouvrir dans le studio » : le Studio Musique s'ouvre sur votre musique.","why":"L'entrée renvoie toujours au Studio du type de création."},{"do":"Dans le Studio Image, cliquez sur « + » près du champ de saisie. Si un menu s'ouvre, choisissez une entrée marquée « Bibliothèque » à droite, cochez une image, puis « Utiliser cette image ».","why":"Une image existante peut guider une nouvelle génération. Le menu indique à droite de chaque entrée si elle puise dans la Bibliothèque ou dans votre « Ordinateur ». Ne lancez pas la génération."}],"tip":"« Animer en vidéo » n'existe que si le Studio Vidéo est ouvert à votre compte, un réglage d'administrateur. Notez s'il manque.","say":"Quand vous voulez prolonger une création, rouvrez-la dans son Studio, ou prenez-la comme référence depuis la Bibliothèque.","more":["Selon le modèle choisi dans le Studio Image, le « + » ouvre directement votre ordinateur, sans menu. Changez de modèle et comparez.","La fenêtre « Vos images générées » affiche-t-elle un texte resté en anglais, comme « maximum » ?"],"expect":"Chaque entrée ouvre le bon Studio avec la bonne création, et une image choisie via « Bibliothèque » devient la référence.","shot":null},{"id":"4.3","title":"Monter en vidéo avec une sélection","why":"Vous avez trois visuels validés et vous voulez en faire un court film, un teaser pour les réseaux sociaux par exemple. Plutôt que de les importer un par un dans l'éditeur de montage, vous les cochez ici. L'ordre de vos clics devient l'ordre des plans (un plan est un morceau d'image ou de vidéo dans le film). Créer le montage est gratuit ; seul le rendu du film consomme des crédits.","what":"Que l'on choisisse plusieurs créations dans l'ordre de ses clics et qu'on en fasse un montage.","how":[{"do":"Dans « Images », passez la souris sur une image et cliquez sur le petit rond en haut à gauche (info-bulle « Choisir pour un montage »). Il affiche 1.","why":"Le rond choisit l'image sans l'ouvrir. Son numéro est sa place dans le futur film."},{"do":"Choisissez deux autres images : elles reçoivent 2 et 3.","why":"Dès qu'une création est choisie, les ronds restent affichés sur toutes les vignettes, et un clic sur une vignette la coche au lieu de l'ouvrir."},{"do":"En bas de la page, lisez la barre « 3 créations choisies », avec le bouton « Monter en vidéo » et la croix « Vider la sélection ».","why":"La barre confirme le nombre de créations choisies. La croix efface toute la sélection."},{"do":"Cliquez sur « Monter en vidéo ». La notification « Préparation du montage… » apparaît, puis l'éditeur de montage s'ouvre avec vos 3 images dans l'ordre.","why":"Le montage est créé à partir de votre sélection. Quittez l'éditeur sans cliquer sur le rendu : le montage reste en brouillon (étape 4.4)."}],"tip":"La sélection se garde tant que l'onglet du navigateur reste ouvert : on peut choisir des images, puis des vidéos sur la page Vidéos. Un montage compte 30 créations au plus ; au-delà, le message « 30 créations au plus dans un montage. » s'affiche.","say":"Quand vous voulez assembler plusieurs visuels, cochez-les dans l'ordre voulu puis cliquez sur Monter en vidéo.","more":["Cliquez de nouveau sur un rond numéroté : l'image sort-elle de la sélection, et les numéros suivants se décalent-ils ?","Dans l'éditeur, quelle entrée du menu de gauche est en surbrillance ? (Le 10/10, c'était « Chat ».)","Pour une seule image, utilisez « Monter en vidéo » dans son menu : le résultat est-il le même ?"],"expect":"Les numéros suivent l'ordre des clics, la barre annonce le bon nombre, et l'éditeur s'ouvre avec les créations choisies dans cet ordre.","shot":"4.3"},{"id":"4.4","title":"Reprendre ou abandonner un montage inachevé","why":"Un montage prend du temps, et on est souvent interrompu. La zone « Brouillons » garde la trace des montages non terminés, pour les reprendre sans repartir de zéro : ceux jamais rendus, et ceux dont les dernières modifications n'ont pas été rendues. Elle permet aussi de les abandonner, pour ne pas laisser traîner des montages que personne ne finira.","what":"Que les montages inachevés restent retrouvables et que l'on puisse les abandonner sans risque.","how":[{"do":"Après l'étape 4.3, ouvrez Bibliothèque › « Vidéos » › « Montages ».","why":"La zone « Brouillons » ne s'affiche que sur cet onglet, au-dessus des films."},{"do":"Lisez la carte de votre montage : son nom, « Jamais rendu · 3 plans », et « Enregistré le » suivi d'une date et d'une heure.","why":"Ces informations permettent de reconnaître le bon montage parmi plusieurs : son état, sa taille et sa dernière sauvegarde. Le plus récent vient en premier."},{"do":"Cliquez sur la carte : le montage se rouvre dans l'éditeur. Revenez.","why":"Vous reprenez le travail où vous l'aviez laissé."},{"do":"Cliquez sur la petite corbeille en haut à droite de la carte. Lisez la fenêtre « Supprimer ce montage » et son texte, puis « Annuler ».","why":"La fenêtre annonce que le montage, jamais rendu, sera supprimé avec son brouillon, et que l'action est irréversible. « Annuler » vérifie que rien n'est perdu si vous changez d'avis."},{"do":"Recommencez et confirmez avec « Supprimer ce montage ». La notification « Montage supprimé. » apparaît et la carte disparaît.","why":"Le brouillon abandonné ne reviendra pas. S'il n'en reste aucun, la zone « Brouillons » disparaît."}],"tip":"Sur un montage déjà rendu puis modifié, la carte dit « Modifications non rendues » et la corbeille propose « Abandonner les modifications » : le film rendu reste tel quel. Un montage préparé par un Agent n'a pas de corbeille.","say":"Quand vous avez laissé un montage en cours, retrouvez-le dans Brouillons, sur l'onglet Montages de la page Vidéos.","more":["Le 10/10, le nom du brouillon reprenait le titre complet de l'image, avec des tirets. Est-ce encore le cas ? Est-ce lisible ?","Touche Échap ou clic à côté de la fenêtre : se ferme-t-elle sans rien supprimer ?","Laissez deux montages inachevés : le plus récent est-il en premier ?"],"expect":"Le brouillon apparaît avec son état, son nombre de plans et sa date, se rouvre au clic, et disparaît après confirmation.","shot":null},{"id":"4.5","title":"Du Studio à la Bibliothèque et retour","why":"Dans un Studio, l'onglet « Créations » montre vos productions en fil, avec la demande faite à l'IA, le modèle et la date : il sert à retrouver ce que vous aviez demandé. L'onglet « Bibliothèque » vous emmène vers la page de gestion, avec le total, le menu des actions, la sélection pour un montage et le partage. Ce sont deux regards sur les mêmes créations, l'un pour travailler, l'autre pour gérer.","what":"Que l'on passe d'un Studio à sa liste de la Bibliothèque sans se perdre.","how":[{"do":"Ouvrez le Studio Image. En haut, au centre, repérez la bande « Créations » et « Bibliothèque ».","why":"Cette bande reste visible pour passer d'une vue à l'autre sans repasser par le menu de gauche."},{"do":"Cliquez sur « Bibliothèque » : vous arrivez sur la liste des images.","why":"« Bibliothèque » est un lien qui quitte le Studio pour la page de gestion de son type."},{"do":"Faites de même depuis le Studio Vidéo et le Studio Musique.","why":"Chaque Studio renvoie vers la liste de son propre type : vidéos et musiques."}],"tip":"Selon le Studio, des onglets « Modèles » et « Communauté » s'ajoutent à la bande. Sur téléphone, la bande disparaît quand une création est ouverte.","say":"Quand vous voulez retrouver ce que vous aviez demandé, cherchez dans Créations ; pour gérer vos créations, passez par Bibliothèque.","more":["La différence entre « Créations » et « Bibliothèque » vous parle-t-elle ? Comment l'expliqueriez-vous à un collègue ?","Une création encore en cours apparaît-elle déjà dans la Bibliothèque ?"],"expect":"Chaque Studio renvoie vers sa propre liste de la Bibliothèque.","shot":null}]},{"id":"p5","title":"Droits et partage entre collègues","lead":"À faire à deux, dans le même espace de travail. Le testeur A crée et partage, le testeur B regarde.","why":"En agence, on travaille à plusieurs sur le même client. Le partage permet à un collègue de reprendre un visuel sans que vous le lui envoyiez par mail, tout en gardant la main sur qui y a accès. Un testeur partage, l'autre vérifie ce qu'il voit et ce qu'il peut faire.","steps":[{"id":"5.1","title":"Partager avec l'espace de travail","why":"Votre collègue doit reprendre le visuel que vous venez de produire. Partager, c'est décider qui y a accès et à quel niveau. Trois situations : « Vous seul » garde l'élément privé, « Les personnes que vous invitez » l'ouvre à des collègues choisis un par un, « Tout l'espace de travail » l'ouvre à tous. Le niveau d'accès dit ensuite ce qu'ils peuvent faire.","what":"Que les choix de partage soient compréhensibles et qu'un partage soit visible chez le collègue.","how":[{"do":"Testeur A : dans « Images », menu d'une de vos images › « Partager ».","why":"La fenêtre « Qui a accès » s'ouvre. L'entrée n'existe que si vous avez le droit de gérer l'accès, ce qui est le cas pour vos créations."},{"do":"Lisez les trois choix et leur phrase, par exemple « Personne d'autre n'y a accès, même dans votre espace de travail. » sous « Vous seul ».","why":"Le choix en cours porte le bouton grisé « Sélectionné »."},{"do":"Passez la souris sur « Tout l'espace de travail » et cliquez sur « Sélectionner ».","why":"Le bouton n'apparaît qu'au survol. Le choix s'applique tout de suite, sans bouton d'enregistrement, et la notification « Accès mis à jour. » le confirme."},{"do":"Sous ce choix, ouvrez le niveau d'accès : « Lire » ou « Modifier ». Gardez « Lire ».","why":"« Lire » : « Peut lire, sans rien changer. » « Modifier » : « Peut modifier le contenu. » Pour une image, il n'y a pas de niveau « Commenter »."},{"do":"Lisez la dernière ligne, « Votre accès : Propriétaire », puis fermez.","why":"Cette phrase dit ce que la personne qui regarde peut faire. B la lira aussi."},{"do":"Testeur B : ouvrez Bibliothèque › « Images ». L'image de A y est-elle ?","why":"C'est la preuve que le partage fonctionne du côté de celui qui le reçoit."}],"tip":"Avec « Les personnes que vous invitez », A choisit B dans « Sélectionner un membre », règle son niveau, puis « Ajouter » : le niveau « Gérer » n'existe que pour une personne invitée. Selon un réglage du serveur, une image partagée seulement par invitation peut ne pas apparaître dans la liste de B. Indice : si l'onglet « Corbeille » existe dans « Documents » (étape 3.6), le réglage strict est actif et l'invitation doit suffire.","say":"Quand un collègue doit reprendre un visuel, partagez-le avec l'espace de travail ou invitez-le, et choisissez le niveau d'accès.","more":["Invitez B seul (sans tout l'espace) : voit-il l'image dans sa liste ? Notez si l'onglet « Corbeille » existe dans « Documents ».","Une petite corbeille à droite du nom d'un invité (info-bulle « Retirer ») retire son accès. Essayez-la.","Si l'interrupteur « Lien public » est présent, sa phrase dit « Toute personne disposant du lien pourra consulter ce document, sans compte. ». Le mot « document » pour une image vous gêne-t-il ?"],"expect":"L'image apparaît chez B peu après, avec le niveau choisi par A, et la notification « Accès mis à jour. » s'affiche chez A.","shot":"5.1"},{"id":"5.2","title":"Ce que le collègue peut faire","why":"On n'ose partager que si l'on est sûr qu'un collègue en lecture ne pourra pas supprimer le visuel validé. Les droits suivent le niveau : « Lire » permet de voir, télécharger, copier et réutiliser ; « Modifier » ajoute le renommage ; « Gérer » ajoute le partage et la suppression. Le menu ne propose pas les gestes interdits.","what":"Que les droits du collègue correspondent au niveau choisi, sans geste trompeur.","how":[{"do":"Testeur B : ouvrez le menu de l'image de A et notez les entrées.","why":"Le menu s'adapte aux droits de B : sa liste montre, sans rien tenter, ce qui lui est permis."},{"do":"Essayez « Télécharger », « Copier l'image » et « Animer en vidéo » (sans lancer de génération).","why":"Ces gestes ne modifient pas l'image de A. Ils sont permis en lecture."},{"do":"Vérifiez que « Renommer », « Partager » et « Supprimer » sont absents.","why":"Ce sont les gestes qui changent ce que A retrouvera. Ils ne doivent apparaître qu'au niveau correspondant."},{"do":"Testeur A : passez le niveau à « Modifier ». Testeur B : rechargez et rouvrez le menu.","why":"« Renommer » doit apparaître, mais toujours pas « Supprimer » ni « Partager »."},{"do":"Testeur A : vérifiez que l'image est toujours là, avec son titre.","why":"C'est la contre-épreuve : rien de ce que B a fait ne doit avoir abîmé l'original."}],"tip":"« Partager » n'apparaît chez B que s'il a été invité avec le niveau « Gérer ». Refaites le test à ce niveau si vous avez le temps.","say":"Quand vous partagez, choisissez le niveau le plus bas qui suffit à votre collègue : chaque niveau ouvre plus de gestes.","more":["B joint l'image de A à un message du Chat avec « Joindre depuis la Bibliothèque » : est-ce possible ?","A supprime l'image pendant que B regarde la liste. Que voit B s'il clique dessus ?"],"expect":"B ne peut faire que ce que son niveau autorise ; un geste interdit n'est pas proposé.","shot":null},{"id":"5.3","title":"Reprendre le partage","why":"Un partage doit pouvoir se retirer, par exemple quand un freelance quitte le projet ou qu'un visuel devient confidentiel. Vous repassez en « Vous seul » et l'accès disparaît chez les autres. Ce test vérifie que le retrait est immédiat et qu'il ne reste aucune porte ouverte, pas même l'ancienne adresse de l'image.","what":"Que repasser en privé retire immédiatement l'accès, sans reste visible.","how":[{"do":"Testeur B : ouvrez l'image de A dans le Studio Image et copiez l'adresse de la page.","why":"Cette adresse sert ensuite à vérifier qu'elle ne marche plus."},{"do":"Testeur A : rouvrez « Partager » et sélectionnez « Vous seul ». Si B était invité, lisez d'abord « 1 personne invitée perdra son accès. ».","why":"Repasser en privé retire aussi l'accès des invités. L'avertissement le dit avant le clic, pour que personne ne perde l'accès par surprise."},{"do":"Testeur B : rechargez Bibliothèque › « Images ». L'image a-t-elle disparu ?","why":"C'est la preuve que le retrait est effectif."},{"do":"Testeur B : collez l'adresse copiée. Que voyez-vous ?","why":"Un lien retiré ne doit plus ouvrir l'image. Notez le message affiché : il doit être compréhensible."}],"tip":"« Partager avec la communauté » et « Transférer la propriété » apparaissent seulement pour certains niveaux et si la fonction est activée. Ne les testez que sur une image de test : la communauté est visible de tout le monde, et un nouveau propriétaire peut vous retirer l'accès.","say":"Quand un partage n'a plus lieu d'être, repassez l'élément en Vous seul : l'accès est retiré pour tous.","more":["Si « Lien public » est présent, activez-le, ouvrez le lien dans une fenêtre de navigation privée, puis désactivez-le et rechargez cette fenêtre.","Partagez une conversation depuis le Chat (icône de partage en haut de la conversation, info-bulle « Partager ») : apparaît-elle dans « Conversations » chez B ?"],"expect":"Après le retour en « Vous seul », B ne voit plus l'image et son ancienne adresse est refusée avec un message compréhensible.","shot":null}]},{"id":"p6","title":"Cas limites, mode privé, mobile et langue","lead":"Les conditions réelles : un onglet de trop, une coupure, le mode privé, un téléphone, une autre langue.","why":"Un outil se juge aussi dans les mauvais jours. Vous aurez deux onglets ouverts, une connexion qui saute, un téléphone entre deux rendez-vous, un collègue qui travaille en anglais. Cette rubrique vérifie que la Bibliothèque reste compréhensible dans ces situations, et vous apprend à distinguer un comportement normal d'un vrai défaut.","steps":[{"id":"6.1","title":"Quand ça se passe mal","why":"Vous laissez des onglets ouverts, un collègue supprime ce que vous regardiez, la connexion se coupe. Ce test vous apprend à reconnaître un comportement normal (un message clair) et un vrai défaut (une liste figée sans explication). Cela vous servira pour répondre aux collègues qui disent « ça ne marche pas ».","what":"Que la Bibliothèque reste compréhensible quand on la bouscule.","how":[{"do":"Ouvrez « Musiques » dans deux onglets. Renommez la musique dans le premier, rechargez le second.","why":"Cela vérifie que le renommage est enregistré par le serveur, pas seulement affiché là où vous l'avez fait."},{"do":"Ouvrez une image dans le Studio, changez un caractère de l'adresse et validez.","why":"Cela simule un lien cassé ou mal copié, fréquent avec les adresses envoyées par message."},{"do":"Coupez la connexion (F12, onglet « Réseau », « Hors connexion »), ouvrez « Conversations » et regardez la page. Rétablissez la connexion et rechargez.","why":"Cela simule une coupure Wi-Fi. D'après le code, la liste n'affiche aucun message d'erreur et peut rester en cases grises : confirmez-le."}],"tip":"Prenez une capture chaque fois que l'écran reste figé, vide ou gris sans explication.","say":"Quand quelque chose semble figé, vérifiez la connexion et rechargez, puis signalez ce que vous avez vu avec une capture.","more":["Tapez /app/library/inconnu dans la barre d'adresse : que voit-on ?","Cliquez très vite plusieurs fois sur « Charger plus » quand il est présent."],"expect":"Un message clair ou une page d'erreur compréhensible ; jamais un élément qui réapparaît après suppression. Une liste grise sans message pendant la coupure est un défaut à noter.","shot":null},{"id":"6.2","title":"Le mode privé (si votre espace le propose)","why":"Le mode privé arrive avec la dernière version de Portia. Quand il est actif, tout ce que vous créez est temporaire : rangé à part, visible seulement dans ce navigateur, puis effacé. Il sert pour un essai que vous ne voulez pas laisser dans la Bibliothèque. Conséquence importante : tant qu'il est actif, la Bibliothèque ne montre que les créations de la session privée. Un utilisateur qui l'a oublié croira avoir tout perdu.","what":"Que l'on comprenne pourquoi la Bibliothèque se vide en mode privé, et qu'on retrouve tout en le quittant.","how":[{"do":"En haut du menu de gauche, à côté du logo et du bouton « + », cherchez une petite icône de fantôme (info-bulle « Mode privé »). Si elle n'existe pas, notez « non proposé » et passez à l'étape suivante.","why":"Le mode privé dépend du forfait de l'espace et d'un réglage d'administrateur."},{"do":"Activez-le, puis ouvrez Bibliothèque › « Images » et « Conversations ».","why":"D'après le code, les listes n'affichent plus que les créations de la session privée : elles doivent être vides, avec un total à 0."},{"do":"Cliquez de nouveau sur le fantôme pour le quitter, puis rechargez « Images ».","why":"Sans rien créé pendant la session, le mode se coupe sans question. Vos 4 images doivent revenir."}],"tip":"Si vous créez quelque chose en mode privé, le quitter ouvre « Désactiver le mode privé ? », qui annonce combien d'éléments vous ne pourrez plus retrouver. Ne le faites pas avec une création qui a coûté des crédits.","say":"Quand la Bibliothèque paraît vide d'un coup, vérifiez d'abord que le mode privé n'est pas actif.","more":["En mode privé, la page affiche-t-elle quelque chose qui dit pourquoi les listes sont vides ? Un utilisateur le comprendrait-il seul ?","Le mode privé reste-t-il actif dans un nouvel onglet ?"],"expect":"En mode privé, les listes sont vides ; en le quittant, tout revient. Notez si rien à l'écran n'explique les listes vides.","shot":null},{"id":"6.3","title":"Sur téléphone","why":"On consulte souvent la Bibliothèque entre deux rendez-vous, pour montrer un visuel à un client. L'écran étroit change la mise en page : la grille passe sur 2 colonnes, et la barre de recherche et de tri disparaît. Ce test vérifie que tout se touche au doigt, sans zoom ni débordement.","what":"Que la Bibliothèque soit utilisable au pouce.","how":[{"do":"Ouvrez recette.avatawork.com sur votre téléphone, connectez-vous, ouvrez le menu puis « Bibliothèque ».","why":"Vous vérifiez qu'on la retrouve sans effort."},{"do":"Parcourez « Images » en 2 colonnes et ouvrez le menu d'une image avec les trois points.","why":"Les trois points doivent être assez grands pour le doigt, et le menu entièrement visible."},{"do":"Ouvrez « Conversations » et cherchez la recherche et le tri.","why":"D'après le code, la barre est masquée sous la largeur d'une tablette, et le total des conversations avec elle. Notez si vous en avez eu besoin."},{"do":"Essayez de choisir une image pour un montage (petit rond) et d'ouvrir « Qui a accès » depuis « Partager ».","why":"Le rond et le bouton « Sélectionner » n'apparaissent qu'au survol de la souris. Vérifiez qu'on les atteint au doigt."},{"do":"Lisez votre musique depuis « Musiques ».","why":"Le lecteur doit fonctionner au doigt, avec le son du téléphone."}],"tip":"Dites précisément ce que vous n'avez pas pu faire au doigt : c'est ce qui sert le plus à l'équipe.","say":"Quand vous êtes sur téléphone, parcourez les grilles en deux colonnes ; la recherche et le tri sont réservés aux écrans plus larges.","more":["Tournez le téléphone en paysage : quelque chose se chevauche-t-il ?","Ouvrez la zone « Brouillons » sur téléphone : la corbeille d'une carte est-elle facile à toucher sans ouvrir le montage ?"],"expect":"Tout se touche du doigt, rien ne déborde, les menus restent visibles. Les gestes réservés au survol sont notés s'ils sont inaccessibles.","shot":null},{"id":"6.4","title":"Changer de langue","why":"Tous les collègues ne travaillent pas dans la même langue, et une interface qui mélange français et anglais donne une impression de produit inachevé. Ce test vérifie que la Bibliothèque suit la langue choisie, sans mélange.","what":"Que la Bibliothèque entière suive la langue choisie.","how":[{"do":"Menu du compte en bas à gauche › « Paramètres » › « Général », champ « Langue » : passez en anglais.","why":"C'est là que chaque personne choisit la langue de son interface."},{"do":"Parcourez l'accueil, chaque liste, le menu des trois points, les fenêtres de suppression, de renommage, de partage et de brouillon. Cherchez les textes restés en français.","why":"Les oublis se cachent plutôt dans les petites fenêtres et les notifications que sur les pages principales."},{"do":"Revenez en français et cherchez les textes restés en anglais.","why":"Un texte peut être traduit dans un sens et pas dans l'autre."}],"tip":"Prenez une capture de chaque texte mélangé et indiquez l'écran.","say":"Quand vous voyez un mélange de langues, prenez une capture et notez l'écran : c'est un défaut de traduction à corriger.","more":["En français, regardez « Image 1 », « Image 2 » dans « Télécharger une image du lot », et la pastille « N images » : sont-elles bien écrites ?","Les dates de la zone « Brouillons » (« Enregistré le … ») suivent-elles la langue ?","Sur la carte « Musiques », le coût s'écrit-il avec une virgule en français ?"],"expect":"Aucun libellé dans la mauvaise langue, accents corrects, vocabulaire homogène d'une liste à l'autre.","shot":null}]}],"missions":[{"id":"x1","title":"Cassez-la en 5 minutes","text":"Essayez de mettre la Bibliothèque en difficulté : titres énormes, clics répétés, retours arrière, deux onglets ouverts, sélections de montage qui changent de page. Notez tout ce qui bloque, se fige ou affiche une erreur. Ne lancez aucun rendu ni aucune génération payante."},{"id":"x2","title":"Le lundi matin","text":"Sans ce cahier, retrouvez une image, une conversation dont vous ne vous rappelez que le sujet, et votre document. Chronométrez-vous et notez ce qui vous a ralenti."},{"id":"x3","title":"Le test du débutant","text":"Montrez la Bibliothèque à quelqu'un qui ne l'a jamais vue, sans l'aider. Demandez-lui de retrouver une image et de la télécharger, puis de la joindre au Chat. Notez où il hésite."},{"id":"x4","title":"Comparez à ce que vous connaissez","text":"Comparez avec Google Drive, Dropbox ou la galerie de votre téléphone. Qu'est-ce qui manque ici ? Qu'est-ce qui est mieux ?"},{"id":"x5","title":"Le grand rangement à deux","text":"À deux, dans le même espace de travail, partagez, renommez, liez à un dossier et réutilisez des éléments en même temps. Notez les conflits, les éléments qui disparaissent ou réapparaissent, et les surprises."}]}</script>
+<script type="application/json" id="shots">{"1.1":"shots/bibliotheque-1.1.jpg","1.2":"shots/bibliotheque-1.2.jpg","2.1":"shots/bibliotheque-2.1.jpg","2.4":"shots/bibliotheque-2.4.jpg","3.2":"shots/bibliotheque-3.2.jpg","3.5":"shots/bibliotheque-3.5.jpg","4.1":"shots/bibliotheque-4.1.jpg","4.3":"shots/bibliotheque-4.3.jpg","5.1":"shots/bibliotheque-5.1.jpg"}</script>
+<script>
+(function(){
+  var M = JSON.parse(document.getElementById('mod').textContent);
+  var SHOTS = JSON.parse(document.getElementById('shots').textContent);
+  var ST = {ok:'OK', remark:'Remarque', ko:'KO', block:'Bloqué'};
+  var ST_M = {done:'Fait', remark:'Remarque', ko:'Défaut'};
+  var SEV = [['mineur','Gêne mineure'],['gênant','Gênant'],['bloquant','Bloquant']];
+  var db = null, uid = null, myName = '', unsub = null;
+  var mine = {};     // stepId -> doc data (mes retours)
+  var others = {};   // stepId -> {n, ko}
+  var timers = {}, filter = 'all';
+  var $ = function(s,r){return (r||document).querySelector(s)};
+  function el(t,a,k){var e=document.createElement(t);if(a)for(var x in a){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else e.setAttribute(x,a[x])}(k||[]).forEach(function(c){if(c)e.appendChild(c)});return e}
+  function docId(step){return M.id+'__'+step+'__'+uid}
+  function steps(){var o=[];M.phases.forEach(function(p){p.steps.forEach(function(s){o.push(s)})});return o}
+
+  /* ---------- rendu statique ---------- */
+  $('#kicker').textContent = 'Cahier de recette';
+  if (window.CAHIER_API) { $('#kicker').innerHTML = ''; $('#kicker').appendChild(el('a',{href:'./',text:'← Recette Portia · tous les cahiers'})); }
+  $('#h1').textContent = M.title;
+  document.title = 'Recette ' + M.title;
+  $('#intro').textContent = M.intro;
+  var pre = $('#prereq'); pre.innerHTML=''; pre.appendChild(el('b',{text:'Avant de commencer. '})); pre.appendChild(document.createTextNode(M.prereq));
+  $('#hook').textContent = M.hook || M.intro;
+  var nSteps = steps().length, mins = nSteps * 3, perPhase = Math.max(5, Math.round(mins / M.phases.length / 5) * 5);
+  var total = mins >= 60 ? '≈ ' + (Math.round(mins / 30) / 2).toString().replace('.', ',') + ' h' : '≈ ' + mins + ' min';
+  [['', total + ' en tout'], ['', M.phases.length + ' rubriques de ≈ ' + perPhase + ' min'], ['', nSteps + ' étapes']].concat(M.cost ? [['', M.cost]] : [])
+    .forEach(function(f){ $('#facts').appendChild(el('li',{text:f[1]})) });
+  var kit = $('#kit');
+  if (M.kit && M.kit.length) {
+    kit.appendChild(el('p',{text:'À préparer'}));
+    kit.appendChild(el('ul',{},M.kit.map(function(k){return el('li',{text:k})})));
+  }
+  if (M.warn) kit.appendChild(el('p',{class:'warn'},[el('b',{text:'À savoir : '}), document.createTextNode(M.warn)]));
+  if (!kit.childNodes.length) kit.hidden = true;
+  $('#cta').setAttribute('href', '#' + M.phases[0].id);
+
+  var nav = $('#nav'), main = $('#main');
+  M.phases.forEach(function(p,i){
+    nav.appendChild(el('a',{href:'#'+p.id,'data-p':p.id},[el('span',{text:p.title}),el('small',{id:'nc-'+p.id,text:'0/'+p.steps.length})]));
+    var sec = el('section',{class:'phase',id:p.id});
+    var ph = el('div',{class:'phead'},[el('h2',{text:p.title}),el('p',{text:p.lead})]);
+    if(p.why) ph.appendChild(el('details',{class:'deep'},[el('summary',{text:'À quoi sert cette rubrique'}),el('div',{class:'whyp',style:'margin-top:6px'},[el('p',{text:p.why,style:'margin:0'})])]));
+    sec.appendChild(ph);
+    p.steps.forEach(function(s){sec.appendChild(stepCard(s))});
+    main.appendChild(sec);
+  });
+  nav.appendChild(el('a',{href:'#missions'},[el('span',{text:'Explorer'}),el('small',{text:M.missions.length+''})]));
+  nav.appendChild(el('a',{href:'#bilan'},[el('span',{text:'Votre avis'}),el('small',{text:'1'})]));
+
+  var ms = el('section',{class:'phase',id:'missions'});
+  ms.appendChild(el('div',{class:'phead'},[el('h2',{text:'Missions d\'exploration'}),el('p',{text:'Pas de script ici. Sortez du chemin prévu : c\'est là qu\'on trouve le plus de défauts.'})]));
+  var mg = el('div',{class:'missions'});
+  M.missions.forEach(function(m){
+    var c = el('div',{class:'step','data-id':m.id,'data-kind':'m'});
+    c.appendChild(el('div',{class:'shead'},[el('h3',{text:m.title})]));
+    c.appendChild(el('p',{text:m.text,style:'margin:0;color:var(--fg-2)'}));
+    c.appendChild(feedback(m.id,'m'));
+    mg.appendChild(c);
+  });
+  ms.appendChild(mg); main.appendChild(ms);
+
+  var fin = el('section',{class:'phase',id:'bilan'});
+  fin.appendChild(el('div',{class:'phead'},[el('h2',{text:'Votre avis d\'ensemble'}),el('p',{text:'Une fois le parcours terminé.'})]));
+  var fc = el('div',{class:'final','data-id':'_global'});
+  fc.appendChild(el('p',{class:'lbl',text:'Prise en main : de 1 (très difficile) à 5 (évidente)'}));
+  var stars = el('div',{class:'stars'});
+  [1,2,3,4,5].forEach(function(n){var b=el('button',{type:'button','data-n':n,'aria-pressed':'false',text:n});b.onclick=function(){setField('_global',{score:n})};stars.appendChild(b)});
+  fc.appendChild(stars);
+  fc.appendChild(el('p',{class:'lbl',text:'Ce qui vous a le plus gêné, ce qui vous a le plus plu, ce que vous ajouteriez'}));
+  var gt = el('textarea',{id:'g-comment','aria-label':'Avis d\'ensemble'}); gt.oninput=function(){setField('_global',{comment:gt.value})};
+  fc.appendChild(gt);
+  fc.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-_global'})]));
+  fin.appendChild(fc); main.appendChild(fin);
+
+  function stepCard(s){
+    var c = el('article',{class:'step',id:'s'+s.id.replace('.','-'),'data-id':s.id,'data-kind':'s'});
+    c.appendChild(el('div',{class:'shead'},[el('span',{class:'snum',text:s.id}),el('h3',{text:s.title})]));
+    if(s.say) c.appendChild(el('p',{class:'gist',text:s.say}));
+    /* l'essentiel : les gestes, la capture, l'attendu */
+    var left = el('div',{class:'blk'});
+    var ol = el('ol',{class:'how'});
+    s.how.forEach(function(h){ ol.appendChild(el('li',{text:typeof h==='string'?h:h.do})) });
+    left.appendChild(ol);
+    left.appendChild(el('div',{class:'expect'},[el('p',{class:'lbl',text:'Vous devez obtenir'}),el('p',{text:s.expect})]));
+    var cols = [left];
+    var url = s.shot && SHOTS[s.shot];
+    if(url){
+      var im = el('img',{src:url,alt:'Capture de l\'étape '+s.id,loading:'lazy'});
+      var b = el('button',{type:'button','aria-label':'Agrandir la capture'},[im]); b.onclick=function(){lightbox(url)};
+      cols.push(el('figure',{class:'shot'},[b,el('figcaption',{text:'Ce que vous devez voir · cliquer pour agrandir'})]));
+    }
+    c.appendChild(el('div',{class:url?'cols':'cols one'},cols));
+    /* le reste, à la demande */
+    var det = el('details',{class:'deep'});
+    det.appendChild(el('summary',{text:'Comprendre, astuce et pistes pour aller plus loin'}));
+    var inner = el('div',{class:'tuto'});
+    if(s.why) inner.appendChild(el('div',{class:'why'},[el('p',{class:'lbl',text:'À quoi ça sert'}),el('p',{text:s.why})]));
+    var why = s.how.filter(function(h){return typeof h!=='string'&&h.why});
+    if(why.length){
+      var ol2 = el('ol',{class:'how'});
+      s.how.forEach(function(h){var li=el('li');if(typeof h==='string'){li.textContent=h}else{li.appendChild(el('span',{class:'do',text:h.do}));if(h.why)li.appendChild(el('span',{class:'because',text:h.why}))}ol2.appendChild(li)});
+      inner.appendChild(el('div',{class:'blk'},[el('p',{class:'lbl',text:'Pourquoi chaque geste'}),ol2]));
+    }
+    if(s.tip) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Astuce'}),el('p',{text:s.tip})]));
+    if(s.what) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Ce que vous vérifiez'}),el('p',{text:s.what})]));
+    if(s.more && s.more.length){var ul = el('ul'); s.more.forEach(function(m){ul.appendChild(el('li',{text:m}))});
+      inner.appendChild(el('div',{class:'more'},[el('p',{class:'lbl',text:'Allez plus loin'}),ul]));}
+    det.appendChild(inner);
+    c.appendChild(det);
+    c.appendChild(feedback(s.id,'s'));
+    return c;
+  }
+
+  function feedback(id,kind){
+    var f = el('div',{class:'fb'});
+    var seg = el('div',{class:'seg',role:'group','aria-label':'Résultat'});
+    var set = kind==='m' ? ST_M : ST;
+    Object.keys(set).forEach(function(k){
+      var b = el('button',{type:'button','data-v':k,'aria-pressed':'false',text:set[k]});
+      b.onclick=function(){var cur=(mine[id]||{}).status; setField(id,{status:cur===k?'':k})};
+      seg.appendChild(b);
+    });
+    f.appendChild(el('div',{class:'segrow'},[el('span',{class:'ask',text:kind==='m'?'Mission :':'Votre avis :'}),seg]));
+    var full = f; f = el('div',{class:'fbmore','data-more':'1',hidden:''}); full.appendChild(f);
+    var sevRow = el('div',{class:'row','data-sev':'1',hidden:''});
+    var sel = el('select',{'aria-label':'Gravité'},[el('option',{value:'',text:'Gravité…'})].concat(SEV.map(function(x){return el('option',{value:x[0],text:x[1]})})));
+    sel.onchange=function(){setField(id,{severity:sel.value})};
+    sevRow.appendChild(sel); f.appendChild(sevRow);
+    var ta = el('textarea',{'aria-label':'Commentaire',placeholder:kind==='m'?'Ce que vous avez essayé, ce qui s\'est passé':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.'});
+    ta.oninput=function(){setField(id,{comment:ta.value})};
+    ta.onpaste=function(e){var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(i){return i.type.indexOf('image/')===0})[0];if(it){e.preventDefault();addImage(id,it.getAsFile())}};
+    f.appendChild(ta);
+    var th = el('div',{class:'thumbs','data-th':'1'}); f.appendChild(th);
+    var fi = el('input',{type:'file',accept:'image/*',hidden:''}); fi.onchange=function(){if(fi.files[0])addImage(id,fi.files[0]);fi.value=''};
+    var add = el('button',{type:'button',class:'btn',text:'Joindre une capture'}); add.onclick=function(){fi.click()};
+    f.appendChild(el('div',{class:'row'},[add,fi]));
+    full.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-'+id}),el('span',{id:'ot-'+id})]));
+    return full;
+  }
+
+  /* ---------- état et écriture ---------- */
+  function setField(id,patch){
+    if(!db||!uid){ro('Vos retours ne sont pas enregistrés : base indisponible.');return}
+    mine[id]=Object.assign({},mine[id]||{},patch);
+    paint(id);
+    clearTimeout(timers[id]);
+    sv(id,'Enregistrement…');
+    timers[id]=setTimeout(function(){save(id)},700);
+  }
+  var queue={};
+  function save(id){
+    if(queue[id]){timers[id]=setTimeout(function(){save(id)},400);return}
+    var d=Object.assign({mod:M.id,step:id,uid:uid,at:new Date().toISOString(),env:navigator.userAgent.slice(0,140)+' · '+innerWidth+'x'+innerHeight},mine[id]);
+    queue[id]=1;
+    db.doc('retours/'+docId(id)).set(d).then(function(){sv(id,'Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))},function(e){sv(id,'Échec de l\'enregistrement ('+(e&&e.code||'erreur')+')',1)}).then(function(){delete queue[id]});
+  }
+  function sv(id,t,err){var n=document.getElementById('sv-'+id);if(n){n.textContent=t;n.className='saved'+(err?' err':'')}}
+  function ro(t){var b=$('#ro');b.textContent=t;b.hidden=!t}
+
+  function addImage(id,file){
+    var cur=(mine[id]||{}).imgs||[];
+    if(cur.length>=2){sv(id,'Deux captures au maximum par étape.',1);return}
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1280/Math.max(w,h)),cv=document.createElement('canvas');
+      cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      var q=.72,out=cv.toDataURL('image/jpeg',q);
+      while(out.length>110000&&q>.35){q-=.1;out=cv.toDataURL('image/jpeg',q)}
+      if(out.length>140000){sv(id,'Capture trop lourde, recadrez-la.',1);return}
+      setField(id,{imgs:cur.concat([out])});
+    };
+    im.onerror=function(){sv(id,'Image illisible.',1)};
+    im.src=u;
+  }
+
+  function paint(id){
+    var d=mine[id]||{};
+    if(id==='_global'){
+      [].forEach.call($('#bilan').querySelectorAll('.stars button'),function(b){b.setAttribute('aria-pressed',String(+b.dataset.n===d.score))});
+      var g=$('#g-comment');if(g&&document.activeElement!==g)g.value=d.comment||'';
+      return;
+    }
+    var c=document.querySelector('[data-id="'+id+'"][data-kind]');if(!c)return;
+    c.dataset.st=d.status||'';
+    [].forEach.call(c.querySelectorAll('.seg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.v===d.status))});
+    var fm=c.querySelector('[data-more]');if(fm)fm.hidden=!(d.status||d.comment||(d.imgs&&d.imgs.length));
+    var ta0=c.querySelector('textarea');if(ta0)ta0.placeholder=(d.status==='ok'||d.status==='done')?'Un mot si vous voulez (facultatif)':(d.status==='remark'?'Votre remarque : ce qui vous a gêné ou surpris':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.');
+    var sr=c.querySelector('[data-sev]');sr.hidden=!(d.status==='ko'||d.status==='block');
+    if(!sr.hidden){sr.querySelector('select').value=d.severity||''}
+    var ta=c.querySelector('textarea');if(document.activeElement!==ta)ta.value=d.comment||'';
+    var th=c.querySelector('[data-th]');th.innerHTML='';
+    (d.imgs||[]).forEach(function(src,i){
+      var im=el('img',{src:src,alt:'Capture jointe '+(i+1)});im.onclick=function(){lightbox(src)};
+      var x=el('button',{type:'button','aria-label':'Retirer la capture',text:'×'});x.onclick=function(){var a=(mine[id].imgs||[]).slice();a.splice(i,1);setField(id,{imgs:a})};
+      th.appendChild(el('div',{class:'thumb'},[im,x]));
+    });
+    var o=others[id];var on=document.getElementById('ot-'+id);if(on)on.textContent=o&&o.n?(o.n+' autre'+(o.n>1?'s':'')+' testeur'+(o.n>1?'s':'')+' ont répondu'+(o.ko?' · '+o.ko+' KO':'')):'';
+    summary();
+  }
+
+  function summary(){
+    var all=steps(),n={ok:0,remark:0,ko:0,block:0},done=0;
+    all.forEach(function(s){var st=(mine[s.id]||{}).status;if(st&&n[st]!==undefined){n[st]++;done++}});
+    var t=all.length;
+    $('#bar').innerHTML='';
+    ['ok','warn','ko','block'].forEach(function(k,i){var v=n[['ok','remark','ko','block'][i]];$('#bar').appendChild(el('i',{class:'b-'+k,style:'width:'+(100*v/t)+'%'}))});
+    $('#bar').setAttribute('aria-valuenow',done);$('#bar').setAttribute('aria-valuemax',t);
+    $('#counts').innerHTML='<span><b>'+done+'/'+t+'</b> étapes</span><span><b>'+n.ok+'</b> OK</span><span><b>'+n.remark+'</b> remarques</span><span><b>'+n.ko+'</b> KO</span><span><b>'+n.block+'</b> bloquées</span>';
+    M.phases.forEach(function(p){var c=p.steps.filter(function(s){return (mine[s.id]||{}).status}).length;var e=$('#nc-'+p.id);if(e)e.textContent=c+'/'+p.steps.length});
+    applyFilter();
+  }
+  function applyFilter(){
+    steps().forEach(function(s){
+      var c=document.querySelector('[data-id="'+s.id+'"][data-kind="s"]'),st=(mine[s.id]||{}).status,show=true;
+      if(filter==='todo')show=!st;if(filter==='bad')show=st==='ko'||st==='block';
+      c.hidden=!show;
+    });
+  }
+  $('#filters').onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;[].forEach.call(this.children,function(x){x.setAttribute('aria-pressed',String(x===b))});applyFilter()};
+
+  function lightbox(src){var l=$('#lb');l.querySelector('img').src=src;l.hidden=false}
+  $('#lb').onclick=function(){this.hidden=true};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')$('#lb').hidden=true});
+
+  /* phase active dans la navigation */
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){[].forEach.call(nav.children,function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    [].forEach.call(document.querySelectorAll('.phase'),function(p){io.observe(p)});
+  }
+
+  summary();
+
+  function applyRows(rows){
+    var oth={};
+    rows.forEach(function(x){
+      x=x||{};
+      if(x.uid===uid){ if(!queue[x.step]&&!timers[x.step]){mine[x.step]=x;paint(x.step)} }
+      else if(x.status){var o=oth[x.step]||(oth[x.step]={n:0,ko:0});o.n++;if(x.status==='ko'||x.status==='block')o.ko++}
+    });
+    others=oth;steps().forEach(function(s){paint(s.id)});M.missions.forEach(function(m){paint(m.id)});paint('_global');
+  }
+
+  /* ---------- version web (serveur de recette) : prénom, API (plus de code d'accès, 14/10) ---------- */
+  function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function webReady(){
+    var api=window.CAHIER_API, name=lsGet('cahier.name');
+    uid=lsGet('cahier.uid'); if(!uid){uid='t'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsSet('cahier.uid',uid)}
+    function get(){return fetch(api+'?mod='+encodeURIComponent(M.id)).then(function(r){if(!r.ok)throw {code:r.status};return r.json()})}
+    function start(){
+      myName=name;
+      db={doc:function(){return {set:function(d){
+        return fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},d,{name:name}))})
+          .then(function(r){if(!r.ok)throw {code:r.status};return r.json()});
+      }}}};
+      $('#me').classList.add('live');
+      $('#meTxt').textContent=name+' · vos retours sont enregistrés automatiquement.';
+      var load=function(){get().then(function(j){applyRows(j.rows||[])},function(){})};
+      load(); setInterval(load,20000);
+    }
+    function gate(msg){
+      var g=$('#gate'); g.hidden=false; $('#g-msg').textContent=msg||'';
+      $('#g-name').value=name;
+      $('#g-form').onsubmit=function(e){
+        e.preventDefault(); name=$('#g-name').value.trim();
+        if(!name){$('#g-msg').textContent='Indiquez votre prénom : il accompagne vos retours.';return}
+        lsSet('cahier.name',name); g.hidden=true; start();
+      };
+      setTimeout(function(){$('#g-name').focus()},50);
+    }
+    if(name){start()} else gate();
+  }
+
+  /* ---------- capacités : se brancher quand elles répondent ---------- */
+  function ready(){
+    if(window.CAHIER_API){webReady();return}
+    if(!window.claude||!window.claude.use){setTimeout(ready,150);return}
+    Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+      db=r[0];var user=r[1];
+      if(!db||!user){$('#meTxt').textContent='Lecture seule';ro('Vous consultez ce cahier sans pouvoir y répondre. Ouvrez-le depuis votre compte Claude pour que vos retours soient enregistrés.');return}
+      return Promise.all([user.id(),user.me()]).then(function(v){
+        uid=v[0];myName=(v[1]&&v[1].name)||'';
+        if(!uid){$('#meTxt').textContent='Lecture seule';ro('Identité introuvable : vos retours ne seront pas enregistrés.');db=null;return}
+        $('#me').classList.add('live');
+        $('#meTxt').textContent=(myName?'Connecté en tant que '+myName+' · ':'')+'vos retours sont enregistrés automatiquement.';
+        unsub=db.collection('retours').where('mod','==',M.id).onSnapshot(function(snap){
+          applyRows(snap.docs.map(function(d){return d.data()}));
+        },function(e){ro('Lecture des retours impossible ('+(e&&e.code||'erreur')+').')});
+      });
+    });
+  }
+  ready();
+})();
+</script>
+
+</body></html>

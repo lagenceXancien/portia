@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Ai\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
+use Ai\Domain\Exceptions\CommunitySharingNotSupportedException;
 use Ai\Domain\ValueObjects\ExternalId;
 use Ai\Domain\ValueObjects\Meta;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\PrivateSessionId;
 use Ai\Domain\ValueObjects\Progress;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
@@ -16,12 +19,16 @@ use Billing\Domain\ValueObjects\CreditCount;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use File\Domain\Entities\AbstractFileEntity;
+use Preset\Domain\Entities\PresetEntity;
 use Shared\Domain\ValueObjects\Id;
 use Traversable;
 use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
@@ -32,9 +39,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Index(columns: ['external_id'])]
 #[ORM\Index(columns: ['is_pinned'], name: 'IDX_LIBRARY_ITEM_IS_PINNED')]
 #[ORM\Index(columns: ['pinned_at'], name: 'IDX_LIBRARY_ITEM_PINNED_AT')]
+#[ORM\Index(columns: ['expires_at'], name: 'IDX_LIBRARY_ITEM_EXPIRES_AT')]
+// Colonne portee par MemoryEntity, mais l'index se declare sur la racine :
+// l'heritage est en table unique. Sans cette ligne, schema-tool le supprimerait.
+#[ORM\Index(columns: ['memory_hash'], name: 'IDX_LIBRARY_ITEM_MEMORY_HASH')]
+#[ORM\Index(columns: ['visibility', 'discr'])]
+#[ORM\Index(columns: ['is_community', 'discr', 'community_shared_at'])]
+#[ORM\Index(columns: ['private_session'])]
 #[ORM\DiscriminatorMap([
     'document' => DocumentEntity::class,
-    'code_document' => CodeDocumentEntity::class,
     'image' => ImageEntity::class,
     'transcription' => TranscriptionEntity::class,
     'speech' => SpeechEntity::class,
@@ -44,9 +57,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
     'composition' => CompositionEntity::class,
     'video' => VideoEntity::class,
     'memory' => MemoryEntity::class,
+    'artifact' => ArtifactEntity::class,
 ])]
 abstract class AbstractLibraryItemEntity
 {
+    use TrashableResource;
+
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -56,6 +72,21 @@ abstract class AbstractLibraryItemEntity
 
     #[ORM\Column(type: Types::SMALLINT, enumType: Visibility::class, name: 'visibility')]
     protected Visibility $visibility;
+
+    /**
+     * Whether the item is listed in the community feed.
+     *
+     * Deliberately separate from $visibility, which answers a different
+     * question: visibility is who can *reach* the item, this is whether it is
+     * *listed*. They come apart -- a public link is reachable but unlisted --
+     * so collapsing them into one enum rung would make "unlisted" unsayable.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, name: 'is_community', nullable: false, options: ['default' => false])]
+    private bool $isCommunity = false;
+
+    /** When the item was published to the feed. Orders it. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'community_shared_at', nullable: true)]
+    private ?DateTimeImmutable $communitySharedAt = null;
 
     /** This is required for all kind of items for the search function to work properly */
     #[ORM\Embedded(class: Title::class, columnPrefix: false)]
@@ -82,6 +113,10 @@ abstract class AbstractLibraryItemEntity
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'expires_at', nullable: true)]
     private ?DateTimeImmutable $expiresAt = null;
 
+    /** The private-mode session the item was created in; set with $expiresAt. */
+    #[ORM\Embedded(class: PrivateSessionId::class, columnPrefix: false)]
+    private PrivateSessionId $privateSession;
+
     #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
@@ -89,6 +124,22 @@ abstract class AbstractLibraryItemEntity
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
+
+    #[ORM\ManyToOne(targetEntity: WorkFolderEntity::class)]
+    #[ORM\JoinColumn(name: 'work_folder_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?WorkFolderEntity $workFolder = null;
+
+    /**
+     * The preset this item came from, if any.
+     *
+     * Lives on the root rather than on DocumentEntity because two kinds of item
+     * now originate from a preset: a document from the legacy writer, and a
+     * conversation started through the preset wizard. `preset_id` has been a
+     * column on `library_item` since Version200, so this is schema-neutral.
+     */
+    #[ORM\ManyToOne(targetEntity: PresetEntity::class)]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?PresetEntity $preset = null;
 
     #[ORM\Column(type: Types::SMALLINT, enumType: State::class, name: 'state')]
     protected State $state;
@@ -105,6 +156,25 @@ abstract class AbstractLibraryItemEntity
     #[ORM\Column(type: Types::JSON, name: 'request_params')]
     private $requestParams; //! Fix this
 
+    /**
+     * Media the user submitted with the generation request -- reference images
+     * on Imagine, keyframes on Video.
+     *
+     * Real file entities rather than descriptors in `request_params`, following
+     * MessageEntity::$files. That buys URL resolution through
+     * ImageFileResource (signed URLs expire, so a frozen one is worthless) and
+     * deletion for free: getFiles() below feeds
+     * DeleteLibraryItemCommandHandler, which clears the CDN objects, while the
+     * cascade clears the rows.
+     *
+     * @var Collection<int,AbstractFileEntity>
+     */
+    #[ORM\ManyToMany(targetEntity: AbstractFileEntity::class, cascade: ['persist', 'remove'])]
+    #[ORM\JoinTable(name: 'library_item_input_file')]
+    #[ORM\JoinColumn(name: 'library_item_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'file_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    private Collection $inputFiles;
+
     public function __construct(
         WorkspaceEntity $workspace,
         UserEntity $user,
@@ -118,8 +188,8 @@ abstract class AbstractLibraryItemEntity
         $this->visibility = $visibility ?? Visibility::PRIVATE;
         $this->cost = $cost ?? new CreditCount(0);
         $this->model = $model;
-        $this->title = $title ?? new Title;
-        $this->requestParams = $requestParams ?: new RequestParams;
+        $this->title = $title ?? new Title();
+        $this->requestParams = $requestParams ?: new RequestParams();
         $this->createdAt = new DateTimeImmutable();
         $this->workspace = $workspace;
         $this->user = $user;
@@ -127,6 +197,8 @@ abstract class AbstractLibraryItemEntity
         $this->progress = new Progress();
         $this->meta = new Meta();
         $this->externalId = new ExternalId();
+        $this->privateSession = new PrivateSessionId();
+        $this->inputFiles = new ArrayCollection();
     }
 
     public function getId(): Id
@@ -142,6 +214,57 @@ abstract class AbstractLibraryItemEntity
     public function setVisibility(Visibility $visibility): void
     {
         $this->visibility = $visibility;
+
+        // An item nobody outside the workspace can reach cannot stay listed
+        // in a feed everybody reads.
+        if ($visibility !== Visibility::PUBLIC) {
+            $this->unshareFromCommunity();
+        }
+    }
+
+    public function isSharedToCommunity(): bool
+    {
+        return $this->isCommunity;
+    }
+
+    public function getCommunitySharedAt(): ?DateTimeImmutable
+    {
+        return $this->communitySharedAt;
+    }
+
+    /**
+     * Whether this kind of item can be published to the community feed.
+     *
+     * False here rather than true: the feed is a gallery of generated media,
+     * and image and video items opt in by overriding this. Anything else has
+     * nowhere to appear, so letting it be shared would only make it publicly
+     * reachable without ever listing it.
+     */
+    public function isCommunityShareable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Publishing implies public reachability; the two are set together.
+     *
+     * @throws CommunitySharingNotSupportedException
+     */
+    public function shareToCommunity(): void
+    {
+        if (!$this->isCommunityShareable()) {
+            throw new CommunitySharingNotSupportedException(static::class);
+        }
+
+        $this->visibility = Visibility::PUBLIC;
+        $this->isCommunity = true;
+        $this->communitySharedAt ??= new DateTimeImmutable();
+    }
+
+    public function unshareFromCommunity(): void
+    {
+        $this->isCommunity = false;
+        $this->communitySharedAt = null;
     }
 
     public function getCost(): CreditCount
@@ -245,6 +368,48 @@ abstract class AbstractLibraryItemEntity
         return $this->user;
     }
 
+    public function transferTo(UserEntity $user): self
+    {
+        if (!$this->workspace->hasUser($user)) {
+            throw new \DomainException('The new owner must belong to the resource workspace.');
+        }
+
+        $this->user = $user;
+        return $this;
+    }
+
+    public function getWorkFolder(): ?WorkFolderEntity
+    {
+        return $this->workFolder;
+    }
+
+    public function setWorkFolder(?WorkFolderEntity $folder): self
+    {
+        if ($folder !== null && !$folder->getWorkspace()->getId()->equals($this->workspace->getId())) {
+            throw new \DomainException('Library item and work folder must belong to the same workspace.');
+        }
+
+        $this->workFolder = $folder;
+        if ($folder !== null) {
+            $this->addMeta('work_folder_id', (string) $folder->getId());
+        } else {
+            $this->removeMeta('work_folder_id');
+        }
+
+        return $this;
+    }
+
+    public function getPreset(): ?PresetEntity
+    {
+        return $this->preset;
+    }
+
+    public function setPreset(?PresetEntity $preset): self
+    {
+        $this->preset = $preset;
+        return $this;
+    }
+
     public function getState(): State
     {
         return $this->state;
@@ -253,6 +418,43 @@ abstract class AbstractLibraryItemEntity
     public function setState(State $state): void
     {
         $this->state = $state;
+    }
+
+    /**
+     * Mark a generation as finished successfully. The item stays unread until
+     * the user opens it, which is what drives the status dot in the sidebar.
+     */
+    public function markCompleted(): self
+    {
+        $this->state = State::UNREAD;
+        return $this;
+    }
+
+    /**
+     * Clear the unread marker. Any other state is left alone: an item that
+     * failed or is still running has not been "read".
+     */
+    public function markRead(): self
+    {
+        if ($this->state === State::UNREAD) {
+            $this->state = State::COMPLETED;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Restore the unread marker, so the user can flag something to come back
+     * to. Only a read item can go back to unread — this must not resurrect a
+     * failed generation or interrupt one that is still running.
+     */
+    public function markUnread(): self
+    {
+        if ($this->state === State::COMPLETED) {
+            $this->state = State::UNREAD;
+        }
+
+        return $this;
     }
 
     public function getProgress(): Progress
@@ -322,14 +524,46 @@ abstract class AbstractLibraryItemEntity
         return $this->expiresAt;
     }
 
-    public function setExpiresAt(DateTimeImmutable $expiresAt): void
+    public function getPrivateSession(): PrivateSessionId
     {
+        return $this->privateSession;
+    }
+
+    /**
+     * Makes the item temporary: purged after $expiresAt, and reachable only
+     * from the private-mode session that created it.
+     */
+    public function markTemporary(
+        DateTimeImmutable $expiresAt,
+        PrivateSessionId $session
+    ): void {
         $this->expiresAt = $expiresAt;
+        $this->privateSession = $session;
+
+        // A temporary item is never shared: it vanishes at expiry, and the
+        // link would go with it.
+        $this->visibility = Visibility::PRIVATE;
+        $this->unshareFromCommunity();
+    }
+
+    /**
+     * Whether a request in private-mode session $session may reach this item.
+     * Permanent items are always reachable; temporary ones only from their own
+     * session.
+     */
+    public function isAccessibleIn(?PrivateSessionId $session): bool
+    {
+        if (!$this->isTemporary()) {
+            return true;
+        }
+
+        return $session !== null && $this->privateSession->equals($session);
     }
 
     public function makePermanent(): void
     {
         $this->expiresAt = null;
+        $this->privateSession = new PrivateSessionId();
     }
 
     #[ORM\PreUpdate]
@@ -338,11 +572,32 @@ abstract class AbstractLibraryItemEntity
         $this->updatedAt = new DateTime();
     }
 
+    public function addInputFile(AbstractFileEntity $file): self
+    {
+        if (!$this->inputFiles->contains($file)) {
+            $this->inputFiles->add($file);
+        }
+
+        return $this;
+    }
+
     /**
+     * @return Collection<int,AbstractFileEntity>
+     */
+    public function getInputFiles(): Collection
+    {
+        return $this->inputFiles;
+    }
+
+    /**
+     * Every file the item owns, output and input alike. Subclasses that add
+     * output files must yield from parent so the inputs stay in the set --
+     * this is what the delete handler walks to clear the CDN.
+     *
      * @return Traversable<AbstractFileEntity>
      */
     public function getFiles(): Traversable
     {
-        yield from [];
+        yield from $this->inputFiles;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\PromptKit\Templates;
 
 use Ai\Infrastructure\Exceptions\UnreadableDocumentException;
+use Ai\Infrastructure\Services\WebResearch\WebResearchRequestException;
 use Dataset\Domain\Entities\AbstractDataUnitEntity;
 use Dataset\Domain\Entities\LinkUnitEntity;
 use Easy\Http\Message\RequestMethod;
@@ -13,6 +14,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\PresetAccessControl;
 use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\WebPageRetrievalException;
 use Presentation\Resources\Api\LinkUnitResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
@@ -41,7 +43,7 @@ class CreateTemplatePageRequestHandler extends TemplateApi implements RequestHan
         /** @var WorkspaceEntity $workspace */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
 
-        $payload = (object) $this->getJsonPayload($request);
+        $payload = (object) $this->payload($request);
 
         $cmd = new CreatePresetDataUnitCommand($request->getAttribute('id'));
         $cmd->workspace = $workspace;
@@ -52,10 +54,13 @@ class CreateTemplatePageRequestHandler extends TemplateApi implements RequestHan
             $unit = $this->dispatcher->dispatch($cmd);
         } catch (UnreadableDocumentException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: 'The document could not be read.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
+                previous: $th,
+                errorCode: 'unreadable_document',
             );
+        } catch (WebResearchRequestException $th) {
+            throw new WebPageRetrievalException($th);
         }
 
         return new JsonResponse(

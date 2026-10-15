@@ -12,6 +12,7 @@ use Presentation\Resources\DateTimeResource;
 class ConversationResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private ConversationEntity $conversation,
@@ -35,17 +36,27 @@ class ConversationResource implements JsonSerializable
             'object' => 'conversation',
             'id' => $conv->getId(),
             'visibility' => $conv->getVisibility(),
+            'is_temporary' => $conv->isTemporary(),
+            'expires_at' => new DateTimeResource($conv->getExpiresAt()),
             'cost' => $conv->getCost(),
             'created_at' => new DateTimeResource($conv->getCreatedAt()),
             'updated_at' => new DateTimeResource($conv->getUpdatedAt()),
             'title' => $conv->getTitle(),
+            'state' => $conv->getState(),
             'user' => new UserResource($conv->getUser()),
             'meta' => $conv->getMeta(),
-            'is_temporary' => $conv->isTemporary(),
             'is_pinned' => $conv->isPinned(),
             'pinned_at' => new DateTimeResource($conv->getPinnedAt()),
             'message_count' => $messageCount,
             'preview' => $preview,
+
+            // Present when the conversation was started from a Writer preset,
+            // which the chat page renders as a heading above the first message.
+            // PresetResource deliberately omits `template` — that omission is
+            // load-bearing here, since the preset's prompt is the one thing the
+            // user must never see.
+            'preset' => $conv->getPreset()
+                ? new PresetResource($conv->getPreset()) : null,
         ];
 
         if (in_array('messages', $this->extend)) {
@@ -56,6 +67,8 @@ class ConversationResource implements JsonSerializable
 
             $data['messages'] = $messages;
         }
+
+        $data += $this->resourceAccessEnvelope($conv);
 
         return $data;
     }

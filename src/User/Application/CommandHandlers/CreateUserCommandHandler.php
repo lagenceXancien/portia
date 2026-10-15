@@ -7,11 +7,13 @@ namespace User\Application\CommandHandlers;
 use Affiliate\Domain\Exceptions\AffiliateNotFoundException;
 use Affiliate\Domain\Repositories\AffiliateRepositoryInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Shared\Infrastructure\I18n\LocaleSettings;
 use User\Application\Commands\CreateUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Events\UserCreatedEvent;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\ValueObjects\Language;
 use User\Infrastructure\Services\EmailChecker;
 
 class CreateUserCommandHandler
@@ -20,7 +22,8 @@ class CreateUserCommandHandler
         private UserRepositoryInterface $repo,
         private AffiliateRepositoryInterface $affiliateRepo,
         private EventDispatcherInterface $dispatcher,
-        private EmailChecker $service
+        private EmailChecker $service,
+        private ?LocaleSettings $locales = null,
     ) {}
 
     /**
@@ -48,6 +51,10 @@ class CreateUserCommandHandler
 
         if ($cmd->language) {
             $user->setLanguage($cmd->language);
+        } elseif ($this->locales) {
+            // SSO and the installer give no language: the account speaks the
+            // platform language, not the en-US entity default.
+            $user->setLanguage(new Language($this->locales->default()));
         }
 
         if ($cmd->ip) {

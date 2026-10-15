@@ -38,9 +38,7 @@ class SpeechService implements SpeechServiceInterface
     #[Override]
     public function getVoiceList(): Traversable
     {
-        // Sample recordings published by the provider, by voice: data, kept
-        // out of src/ (US-110).
-        $samples = require dirname(__DIR__, 5) . '/data/azure-voice-samples.php';
+        $samples = include __DIR__ . '/samples.php';
 
         try {
             $resp = $this->client->sendRequest('GET', '/cognitiveservices/voices/list');

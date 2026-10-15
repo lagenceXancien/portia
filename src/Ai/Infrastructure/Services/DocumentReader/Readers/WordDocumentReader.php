@@ -11,21 +11,9 @@ use PhpOffice\PhpWord\Element\AbstractElement;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\IOFactory;
 use Throwable;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class WordDocumentReader implements DocumentReaderInterface
 {
-    public function __construct(
-        private ?SafeFileRemover $files = null,
-    ) {
-    }
-
-    private function files(): SafeFileRemover
-    {
-        return $this->files ??= new SafeFileRemover();
-    }
-
     private const SUPPORTED_IDENTIFIERS = [
         'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -49,7 +37,7 @@ class WordDocumentReader implements DocumentReaderInterface
     #[Override]
     public function read(string $contents, ?int $max = null): string
     {
-        $temporaryFile = $this->files()->temporaryFile('PHPWord');
+        $temporaryFile = tempnam(sys_get_temp_dir(), 'PHPWord');
         file_put_contents($temporaryFile, $contents);
 
         try {
@@ -64,7 +52,7 @@ class WordDocumentReader implements DocumentReaderInterface
                 previous: $th
             );
         } finally {
-            $this->files()->removeFile($temporaryFile, FileRemovalPurpose::TEMPORARY);
+            unlink($temporaryFile);
         }
 
         return is_null($max) ? $fullText : mb_substr($fullText, 0, $max);
@@ -76,6 +64,14 @@ class WordDocumentReader implements DocumentReaderInterface
         if (method_exists($section, 'getElements')) {
             foreach ($section->getElements() as $childSection) {
                 $text = $this->concatenate($text, $this->extractTextFromDocxNode($childSection));
+            }
+        } elseif (method_exists($section, 'getRows')) {
+            foreach ($section->getRows() as $row) {
+                $text = $this->concatenate($text, $this->extractTextFromDocxNode($row));
+            }
+        } elseif (method_exists($section, 'getCells')) {
+            foreach ($section->getCells() as $cell) {
+                $text = $this->concatenate($text, $this->extractTextFromDocxNode($cell));
             }
         } elseif (method_exists($section, 'getText')) {
             $text = $this->concatenate($text, $this->toString($section->getText()));

@@ -19,7 +19,7 @@ final class ModelRegistryStorageGuard
             return;
         }
 
-        $path = $root . '/config/registry/registry.json';
+        $path = \Shared\Infrastructure\Services\ModelRegistry::storedPath($root);
         if (!is_file($path)) {
             return;
         }

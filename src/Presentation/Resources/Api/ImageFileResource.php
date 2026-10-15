@@ -35,7 +35,7 @@ class ImageFileResource implements JsonSerializable
                 $url = $file->getUrl()->value;
                 $cdn = Application::make(CdnInterface::class);
                 if ($file->getStorage()->value === $cdn->getAdapterLookupKey()) {
-                    $url = $cdn->getTemporaryUrl($file->getObjectKey()->value);
+                    $url = $cdn->getUrl($file->getObjectKey()->value);
                 }
             }
         }
@@ -54,6 +54,7 @@ class ImageFileResource implements JsonSerializable
             'blur_hash' => $file->getBlurHash(),
 
             'extension' => $file->getExtension(),
+            'meta' => $file->getMeta(),
         ];
     }
 }

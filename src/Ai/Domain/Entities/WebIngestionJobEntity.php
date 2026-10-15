@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ai\Domain\Entities;
 
+use Ai\Domain\Entities\Traits\WebIngestionJobLifecycle;
+use Ai\Domain\Entities\Traits\WebIngestionJobSynchronization;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -23,10 +25,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class WebIngestionJobEntity
 {
+    use WebIngestionJobLifecycle;
+    use WebIngestionJobSynchronization;
+
     public const STATUS_PENDING = 'pending';
+    public const STATUS_LAUNCHING = 'launching';
     public const STATUS_RUNNING = 'running';
     public const STATUS_COMPLETED = 'completed';
     public const STATUS_FAILED = 'failed';
+    public const STATUS_BLOCKED_CREDITS = 'blocked_credits';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -55,14 +62,8 @@ class WebIngestionJobEntity
     #[ORM\Column(type: Types::INTEGER, name: 'page_limit')]
     private int $limit;
 
-    #[ORM\Column(type: Types::STRING, length: 32, name: 'status')]
-    private string $status = self::STATUS_PENDING;
-
-    #[ORM\Column(type: Types::INTEGER, name: 'credits_used')]
-    private int $creditsUsed = 0;
-
-    #[ORM\Column(type: Types::JSON, name: 'metadata', nullable: true)]
-    private ?array $metadata = null;
+    #[ORM\Column(type: Types::STRING, length: 36, name: 'credit_reservation_id', nullable: true)]
+    private ?string $creditReservationId = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
@@ -134,19 +135,16 @@ class WebIngestionJobEntity
         return $this->limit;
     }
 
-    public function getStatus(): string
+    public function getCreditReservationId(): ?string
     {
-        return $this->status;
+        return $this->creditReservationId;
     }
 
-    public function getCreditsUsed(): int
+    public function setCreditReservationId(?string $reservationId): self
     {
-        return $this->creditsUsed;
-    }
+        $this->creditReservationId = $reservationId;
 
-    public function getMetadata(): array
-    {
-        return is_array($this->metadata) ? $this->metadata : [];
+        return $this;
     }
 
     public function getCreatedAt(): DateTimeInterface
@@ -157,48 +155,6 @@ class WebIngestionJobEntity
     public function getUpdatedAt(): ?DateTimeInterface
     {
         return $this->updatedAt;
-    }
-
-    public function markRunning(?string $providerJobId = null, int $creditsUsed = 0): self
-    {
-        $this->status = self::STATUS_RUNNING;
-        $this->providerJobId = $providerJobId ?: $this->providerJobId;
-        $this->creditsUsed += max(0, $creditsUsed);
-
-        return $this;
-    }
-
-    /**
-     * @param array<string,mixed> $metadata
-     */
-    public function markCompleted(array $metadata = [], int $creditsUsed = 0): self
-    {
-        $this->status = self::STATUS_COMPLETED;
-        $this->creditsUsed += max(0, $creditsUsed);
-        $this->metadata = [
-            ...$this->getMetadata(),
-            ...$metadata,
-            'completed_at' => (new DateTimeImmutable())->format(DATE_ATOM),
-        ];
-
-        return $this;
-    }
-
-    public function markFailed(string $message): self
-    {
-        $this->status = self::STATUS_FAILED;
-        $this->metadata = [
-            ...$this->getMetadata(),
-            'last_error' => mb_substr($message, 0, 1000),
-            'failed_at' => (new DateTimeImmutable())->format(DATE_ATOM),
-        ];
-
-        return $this;
-    }
-
-    public function isFinished(): bool
-    {
-        return in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_FAILED], true);
     }
 
     #[ORM\PreUpdate]

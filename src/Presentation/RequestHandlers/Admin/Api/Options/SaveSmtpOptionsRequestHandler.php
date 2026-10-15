@@ -72,7 +72,7 @@ class SaveSmtpOptionsRequestHandler extends OptionsApi implements
             $params = $this->secretPreserver->preserve($params);
         } catch (InvalidArgumentException $exception) {
             throw new UnprocessableEntityException(
-                $exception->getMessage(),
+                'Invalid SMTP secret update request.',
                 previous: $exception
             );
         }

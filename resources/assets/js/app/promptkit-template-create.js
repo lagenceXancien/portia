@@ -5,47 +5,17 @@ import api from './api';
 import { getCategoryList } from './helpers';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
+import { promptVariables, variablesOf } from './promptkit-variables';
 
 const OUTPUT_TEMPLATE_EXTENSIONS = ['docx', 'xlsx', 'html', 'pptx'];
+const DEFAULT_TEMPLATE_COLOR = '#111827';
 
-function cleanPromptAssistantOutput(content) {
-    let value = String(content || '').trim();
-
-    if (!value) {
-        return '';
-    }
-
-    const fenced = value.match(/```(?:[\w-]+)?\s*([\s\S]*?)```/);
-    if (fenced) {
-        value = String(fenced[1] || '').trim();
-    }
-
-    const prefixes = [
-        'Voici votre prompt :',
-        'Voici le prompt :',
-        'Prompt :',
-        'Prompt template:',
-        'Here is your prompt:',
-        'Here is the prompt:',
-    ];
-
-    for (const prefix of prefixes) {
-        if (value.toLowerCase().startsWith(prefix.toLowerCase())) {
-            value = value.slice(prefix.length).trim();
-            break;
-        }
-    }
-
-    value = value
-        .replace(/^\s*#{1,6}\s*/gm, '')
-        .replace(/^\s*[-*+]\s+/gm, '')
-        .replace(/^\s*\d+\.\s+/gm, '')
-        .replace(/\*\*/g, '')
-        .replace(/__/g, '')
-        .replace(/`/g, '');
-
-    return value.trim();
-}
+// Kept in step with the edit screen, which shares the settings section.
+const defaultSettings = () => ({
+    language: '',
+    tone: '',
+    document_title_template: '',
+});
 
 function deriveOutputTemplateTitle(filename = '') {
     const value = String(filename || '').trim();
@@ -70,7 +40,10 @@ function normalizeQueuedOutputTemplate(item = {}) {
 }
 
 export function promptKitTemplateCreateView() {
-    Alpine.data('promptkitTemplateCreate', (workspaceTemplatesEnabled = false) => ({
+    Alpine.data('promptkitTemplateCreate', (workspaceTemplatesEnabled = false, outputTemplateSystemFields = []) => ({
+        ...promptVariables,
+
+        outputTemplateSystemFields,
         isProcessing: false,
         creationStage: 'idle',
         isPromptAssistProcessing: false,
@@ -84,9 +57,9 @@ export function promptKitTemplateCreateView() {
             promptAssistSuccess: __('The prompt is ready. Review it, then confirm to fill the field.'),
             promptAssistInvalid: __('The AI assistant returned an empty prompt. Try clarifying what you need.'),
             outputTemplatePartialError: __('The template was created, but some output templates could not be uploaded. Finish the setup from the edit page.'),
-            creationSaving: __('Création du modèle PromptKit…'),
-            creationUploading: __('Ajout des modèles de sortie…'),
-            creationOpening: __('Modèle créé. Ouverture de PromptKit…'),
+            creationSaving: __('Creating the PromptKit template…'),
+            creationUploading: __('Adding the output templates…'),
+            creationOpening: __('Template created. Opening PromptKit…'),
         },
         promptAssistIdea: '',
         promptAssistDraft: '',
@@ -97,15 +70,16 @@ export function promptKitTemplateCreateView() {
             description: '',
             template: '',
             category_id: '',
-            color: '#000000',
+            color: DEFAULT_TEMPLATE_COLOR,
             image: '',
             status: 1,
             scope: 'user',
             default_model: '',
+            settings: defaultSettings(),
         },
 
         init() {
-            getCategoryList()
+            getCategoryList('promptkit')
                 .then((categories) => {
                     this.categories = categories || [];
                     this.categoriesFetched = true;
@@ -147,11 +121,13 @@ export function promptKitTemplateCreateView() {
 
             this.isPromptAssistProcessing = true;
 
-            api.post('/promptkit/templates/compose-prompt', { idea })
+            // The AI writes the fields the output templates will be filled from.
+            api.post('/promptkit/templates/compose-prompt', {
+                idea,
+                guided_context: this.variablesContext(),
+            })
                 .then((response) => {
-                    const prompt = cleanPromptAssistantOutput(
-                        response?.data?.prompt || ''
-                    );
+                    const prompt = String(response?.data?.prompt || '').trim();
 
                     if (!prompt) {
                         toast.error(this.messages.promptAssistInvalid);
@@ -237,8 +213,10 @@ export function promptKitTemplateCreateView() {
                     return;
                 }
 
+                const id = `queued-${this.outputTemplateIndex++}`;
+
                 this.outputTemplates.push(normalizeQueuedOutputTemplate({
-                    id: `queued-${this.outputTemplateIndex++}`,
+                    id,
                     title: deriveOutputTemplateTitle(file.name),
                     format,
                     is_default: this.outputTemplates.length === 0,
@@ -248,7 +226,39 @@ export function promptKitTemplateCreateView() {
                     },
                     blob: file,
                 }));
+
+                this.inspectOutputTemplate(id, file);
             });
+        },
+
+        get templateVariables() {
+            return variablesOf(this.outputTemplates, this.outputTemplateSystemFields);
+        },
+
+        /**
+         * Reads a queued file's variables right away, so the prompt can be
+         * built from them before the template exists. A file the server
+         * cannot read is dropped now, with its reason, rather than at save.
+         */
+        async inspectOutputTemplate(id, file) {
+            const data = new FormData();
+            data.append('file', file);
+
+            try {
+                const response = await api.post('/promptkit/templates/output-templates/inspect', data);
+                const item = this.outputTemplates.find((entry) => entry.id === id);
+
+                if (item) {
+                    item.inventory = response.data?.inventory || null;
+                }
+            } catch (error) {
+                // Only a file the server read and refused is dropped (its
+                // reason is already on screen). A network blip keeps it: the
+                // upload at save checks it again.
+                if ([400, 422].includes(error?.response?.status)) {
+                    this.removeOutputTemplateDraft(id);
+                }
+            }
         },
 
         removeOutputTemplateDraft(id) {
@@ -315,6 +325,7 @@ export function promptKitTemplateCreateView() {
                 status: this.model.status ? 1 : 0,
                 scope: this.model.scope || 'user',
                 default_model: this.model.default_model || null,
+                settings: { ...defaultSettings(), ...(this.model.settings || {}) },
             };
 
             api.post('/promptkit/templates', data)
@@ -355,11 +366,11 @@ export function promptKitTemplateCreateView() {
                 .toUpperCase();
 
             if (/^([0-9A-Fa-f]{3}){1,2}$/.test(sanitizedInput)) {
-                this.model.color = `#${sanitizedInput.padEnd(6, '0').slice(0, 6)}`;
+                this.model.color = `#${sanitizedInput.length === 3 ? sanitizedInput.replace(/./g, (c) => c + c) : sanitizedInput}`;
                 return;
             }
 
-            this.model.color = '#000000';
+            this.model.color = DEFAULT_TEMPLATE_COLOR;
         },
     }));
 }

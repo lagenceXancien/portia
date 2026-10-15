@@ -10,6 +10,7 @@ enum Permission
 
     case WORKSPACE_READ;
     case WORKSPACE_MANAGE;
+    case WORKSPACE_OWNER;
     case WORK_FOLDER_READ;
     case WORK_FOLDER_EDIT;
     case WORK_FOLDER_DELETE;
@@ -17,6 +18,7 @@ enum Permission
     case PROGRESSION_EDIT;
     case PROGRESSION_DELETE;
     case LIBRARY_ITEM_DELETE;
+    case LIBRARY_ITEM_COMMENT;
     case LIBRARY_ITEM_EDIT;
     case LIBRARY_ITEM_READ;
     case VOICE_DELETE;

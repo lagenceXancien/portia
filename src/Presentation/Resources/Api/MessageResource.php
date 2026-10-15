@@ -11,6 +11,7 @@ use Ai\Domain\Entities\SpeechEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\MessageRole;
 use File\Domain\Entities\FileEntity;
@@ -21,6 +22,8 @@ use Presentation\Resources\DateTimeResource;
 
 class MessageResource implements JsonSerializable
 {
+    private const WORKSPACE_KNOWLEDGE_TOOL = 'search_workspace_knowledge';
+
     use Traits\TwigResource;
 
     public function __construct(
@@ -40,6 +43,10 @@ class MessageResource implements JsonSerializable
             $files
         );
 
+        // Every kind the chat can generate, so a turn's output survives a
+        // reload whatever it was. An unmapped kind is skipped rather than
+        // fatal -- a message referencing something the client cannot draw is
+        // not a reason to fail the whole response.
         foreach ($res->getLibraryItems() as $item) {
             match (true) {
                 $item instanceof ImageEntity
@@ -51,6 +58,9 @@ class MessageResource implements JsonSerializable
 
                 $item instanceof SpeechEntity =>
                 $items[] = new SpeechResource($item),
+
+                $item instanceof TranscriptionEntity =>
+                $items[] = new TranscriptionResource($item),
 
                 $item instanceof CompositionEntity =>
                 $items[] = new CompositionResource($item),
@@ -72,8 +82,24 @@ class MessageResource implements JsonSerializable
             $parts = $this->parseContentParts($res->getContent());
         }
 
+        // Historical rows or alternate producers may retain the internal tool
+        // payload. The browser only needs the trace; approved answer text and
+        // independently generated source cards remain separate parts.
+        $hasWorkspaceKnowledgeTool = false;
+        foreach ($parts as &$part) {
+            if (($part['type'] ?? null) === 'tool'
+                && ($part['name'] ?? null) === self::WORKSPACE_KNOWLEDGE_TOOL
+            ) {
+                $hasWorkspaceKnowledgeTool = true;
+                $part['params'] = [];
+                $part['result'] = null;
+            }
+        }
+        unset($part);
         $parts = $this->withGeneratedFileNarrative($res, $parts);
-        $textOnly = $this->extractTextContent($parts) ?? $res->getText();
+        // A tool-only legacy message must not fall back to its raw <tool> JSON.
+        $textOnly = $this->extractTextContent($parts)
+            ?? ($hasWorkspaceKnowledgeTool ? null : $res->getText());
 
         $data = [
             'object' => 'message',
@@ -83,11 +109,17 @@ class MessageResource implements JsonSerializable
             'content' => $textOnly,
             'parts' => $parts,
             'quote' => $res->getQuote(),
+            'comments' => $res->getComments(),
             'cost' => $res->getCost(),
             'created_at' => new DateTimeResource($res->getCreatedAt()),
 
             'assistant' => $res->getAssistant()
                 ? new AssistantResource($res->getAssistant()) : null,
+
+            // Les réponses des anciens assistants en mode agent gardent leur
+            // travail affiché ; aucune nouvelle ne porte cette méta.
+            'agent' => self::agentView($res->getMeta('agent')),
+            'input_labels' => array_values(array_filter((array) $res->getMeta('agent_input_labels'), 'is_string')),
 
             'parent_id' => $res->getParent()
                 ? $res->getParent()->getId() : null,
@@ -140,8 +172,36 @@ class MessageResource implements JsonSerializable
         return $data;
     }
 
+    /** Ce que le navigateur voit du travail d'un ancien tour agent : jamais les sources ni un montant. */
+    private static function agentView(mixed $agent): ?array
+    {
+        if (!is_array($agent) || !isset($agent['state'])) {
+            return null;
+        }
+
+        $view = ['state' => (string) $agent['state']];
+        // Une suite ne porte pas d'identifiant : son panneau n'ouvre pas une
+        // seconde vue du même travail.
+        if (isset($agent['mission_id']) && $view['state'] !== 'continued') {
+            $view['mission_id'] = (string) $agent['mission_id'];
+        }
+        $view['documents'] = array_values(array_filter(
+            is_array($agent['document_labels'] ?? null) ? $agent['document_labels'] : [],
+            static fn(mixed $label): bool => is_string($label) && $label !== ''
+        ));
+        if (isset($agent['running_before']) && is_string($agent['running_before'])) {
+            $view['running_before'] = $agent['running_before'];
+        }
+        if (isset($agent['reason'])) {
+            $view['reason'] = (string) $agent['reason'];
+            $view['message'] = __('This work couldn’t be completed.');
+        }
+
+        return $view;
+    }
+
     /**
-     * When generate_image produces the image synchronously, the output file is
+     * When generate_media produces the image synchronously, the output file is
      * attached to the message. Hide the matching Studio library item in chat so
      * the user sees the actual image, not a link that looks like generation.
      *

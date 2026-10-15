@@ -29,7 +29,7 @@ class AssistantRequestHandler extends AppView implements
     public function __construct(
         private AssistantAccessControl $ac,
         private Dispatcher $dispatcher,
-        private WorkspaceModelAccessService $modelAccess
+        private WorkspaceModelAccessService $modelAccess,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface

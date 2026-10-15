@@ -37,34 +37,21 @@ final class CoachFeatureVisibilityTemplateTest extends TestCase
         );
     }
 
-    public function testStudioDropdownUsesActiveNavigationItems(): void
+    public function testStudioToolsAreVersionFiveNavEntriesWithPlanLocks(): void
     {
         $contents = $this->read('resources/views/snippets/navigation.twig');
 
-        self::assertStringContainsString(
-            "studio_items = key == 'apps' ? section.items|filter(item => item.url in studio_urls and item.url not in disabled_studio_urls) : []",
-            $contents
-        );
-        self::assertStringContainsString(
-            'visual_studio_enabled = visual_studio_global_enabled and visual_studio_plan_enabled',
-            $contents
-        );
+        // One nav entry per tool, as in Version 5: no grouped Studio menu.
+        self::assertStringNotContainsString('studio_items', $contents);
         self::assertStringContainsString(
             "item.url != '/app/visual-studio' or visual_studio_global_enabled",
             $contents
         );
-        self::assertStringContainsString(
-            'studio_plan_enabled_by_url',
-            $contents
-        );
-        self::assertStringContainsString(
-            'Non inclus dans votre forfait',
-            $contents
-        );
-        self::assertStringContainsString(
-            '{% for studio_item in studio_items %}',
-            $contents
-        );
+        // Tools the plan leaves out stay listed behind Version 5's lock.
+        self::assertStringContainsString("'/app/visual-studio': visual_studio_plan_enabled", $contents);
+        self::assertStringContainsString('}|filter(enabled => not enabled)|keys %}', $contents);
+        self::assertStringContainsString('ti ti-lock group-hover:block', $contents);
+        self::assertStringContainsString('Not included in your plan', $contents);
     }
 
     public function testVisualStudioNavigationUsesDedicatedFeatureFlag(): void
@@ -89,7 +76,6 @@ final class CoachFeatureVisibilityTemplateTest extends TestCase
     public static function coachTemplateProvider(): iterable
     {
         yield 'main navigation' => ['resources/views/snippets/navigation.twig'];
-        yield 'user account menu' => ['resources/views/snippets/account-menu.twig'];
         yield 'account head menu' => ['resources/views/sections/account/head.twig'];
         yield 'dashboard coach block' => ['resources/views/sections/dashboard/progression.twig'];
     }

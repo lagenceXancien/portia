@@ -17,21 +17,14 @@
       "sha": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
       "version": "v7.0.1"
     },
-    "aquasecurity/trivy-action": {
-      "sha": "ed142fd0673e97e23eac54620cfb913e5ce36c25",
-      "version": "v0.36.0"
-    },
     "shivammathur/setup-php": {
       "sha": "f3e473d116dcccaddc5834248c87452386958240",
       "version": "2.37.2"
     }
   },
   "runtimes": {
-    "composer": "2.10.3",
+    "composer": "2.10.2",
     "node": "24.18.0"
-  },
-  "reviewedWritePermissions": {
-    "scheduled-scan-alert.yml": ["issues"]
   },
   "verifiedArchives": {
     "gitleaks-linux-x64": {

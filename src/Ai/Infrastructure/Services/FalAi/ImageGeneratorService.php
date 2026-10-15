@@ -48,6 +48,9 @@ class ImageGeneratorService implements ImageServiceInterface
         #[Inject('option.falai.api_key')]
         private ?string $apiKey = null,
         private ?BillingService $billing = null,
+        private ?RemovalTargetPhraser $phraser = null,
+        #[Inject('option.features.tools.generate_media.is_enabled')]
+        private ?bool $isChatGenerationEnabled = false,
     ) {
     }
 
@@ -63,7 +66,7 @@ class ImageGeneratorService implements ImageServiceInterface
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
 
         if ($requiresPrompt && (!$params || !array_key_exists('prompt', $params))) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
         if ($this->apiKey === null || trim($this->apiKey) === '') {
@@ -73,8 +76,16 @@ class ImageGeneratorService implements ImageServiceInterface
         }
 
         $params ??= [];
+        foreach ($card['config']['params'] ?? [] as $field) {
+            if (in_array($field['key'], ['num_images', 'num_results', 'num_samples'], true)) {
+                $params[$field['key']] = $this->normalizeParamValue(
+                    $params[$field['key']] ?? $field['default'] ?? 1,
+                    $field,
+                );
+            }
+        }
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         if ($this->billing !== null) {
             $this->billing->reserve($workspace, $estimate, $model);
         } else {
@@ -169,9 +180,10 @@ class ImageGeneratorService implements ImageServiceInterface
                 $data['num_images'] = 1;
             }
 
-            if ($model->value === 'flux-pro') {
-                $data['safety_tolerance'] = $this->checkSafety ? 2 : 6;
-            } elseif ($model->value === 'flux/schnell' || $model->value === 'flux/dev') {
+            // Fal attend safety_tolerance en chaîne ("1" à "6").
+            if ($model->value === 'fal-ai/flux-pro') {
+                $data['safety_tolerance'] = $this->checkSafety ? '2' : '6';
+            } elseif (in_array($model->value, ['fal-ai/flux/schnell', 'fal-ai/flux/dev'], true)) {
                 $data['enable_safety_checker'] = $this->checkSafety;
             }
 
@@ -276,6 +288,24 @@ class ImageGeneratorService implements ImageServiceInterface
             unset($data['size']);
         }
 
+        // Sans masque, la suppression d'objet segmente à partir d'un nom
+        // d'objet anglais : la consigne de l'utilisateur est traduite en nom.
+        if ($endpoint === '/fal-ai/object-removal' && $this->phraser && !empty($data['prompt'])) {
+            $data['prompt'] = $this->phraser->phrase((string) $data['prompt'], $workspace);
+        }
+
+        // Sécurité activée par l'admin : un réglage avancé de l'utilisateur
+        // ne peut pas relâcher le contrôle du fournisseur.
+        if ($this->checkSafety) {
+            if (array_key_exists('enable_safety_checker', $data)) {
+                $data['enable_safety_checker'] = true;
+            }
+
+            if ((int) ($data['safety_tolerance'] ?? 0) > 2) {
+                $data['safety_tolerance'] = '2';
+            }
+        }
+
         return [$endpoint, $data];
     }
 
@@ -283,6 +313,14 @@ class ImageGeneratorService implements ImageServiceInterface
     {
         if ($value === null || $value === '') {
             return null;
+        }
+
+        if (in_array($config['key'] ?? '', ['num_images', 'num_results', 'num_samples'], true)) {
+            $count = filter_var($value, FILTER_VALIDATE_INT);
+            if ($count === false || $count < ($config['min'] ?? 1) || $count > ($config['max'] ?? 10)) {
+                throw new DomainException('The number of images requested exceeds the model’s limits.');
+            }
+            return $count;
         }
 
         $allowed = array_map(fn($o) => $o['value'], $config['options'] ?? []);
@@ -432,7 +470,7 @@ class ImageGeneratorService implements ImageServiceInterface
                 $filename = 'provider-media.' . $media->extension;
                 $contentType = $media->contentType;
             } else {
-                throw new DomainException('Uploaded provider media type is not supported.');
+                throw new DomainException('This file type isn’t supported.');
             }
 
             $urls[] = $this->client->uploadFileToCdn(
@@ -588,7 +626,13 @@ class ImageGeneratorService implements ImageServiceInterface
             return;
         }
 
-        if (!$this->isToolEnabled) {
+        // Two doors to the same models. Hiding the standalone Imagine
+        // app used to empty this list, which silently took image
+        // generation out of chat too -- and only for the providers
+        // that read the flag, so OpenAi and xAi kept working and the
+        // behaviour looked arbitrary. Either surface being on is
+        // reason enough to load them.
+        if (!$this->isToolEnabled && !$this->isChatGenerationEnabled) {
             $this->models = [];
             return;
         }

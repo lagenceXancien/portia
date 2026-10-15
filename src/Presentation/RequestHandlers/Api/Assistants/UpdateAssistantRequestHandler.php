@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Assistants;
 
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Exceptions\CategoryNotFoundException;
 use Assistant\Application\Commands\UpdateAssistantCommand;
 use Assistant\Application\Commands\ReadAssistantCommand;
 use Assistant\Domain\Entities\AssistantEntity;
@@ -24,6 +26,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Ai\Domain\ValueObjects\Visibility as AssistantVisibility;
 use Presentation\Services\AssistantAvatarService;
@@ -39,7 +42,8 @@ class UpdateAssistantRequestHandler extends AssistantApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private AssistantAvatarService $avatars,
-        private WorkspaceModelAccessService $modelAccess
+        private WorkspaceModelAccessService $modelAccess,
+        private ?\Doctrine\ORM\EntityManagerInterface $em = null,
     ) {
     }
 
@@ -56,23 +60,13 @@ class UpdateAssistantRequestHandler extends AssistantApi implements
         /** @var WorkspaceEntity $workspace */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
 
-        if (
-            property_exists($payload, 'visibility')
-            && (int) $payload->visibility === AssistantVisibility::PUBLIC->value
-            && ($payload->confirm_public_sources ?? false) !== true
-        ) {
-            /** @var AssistantEntity $existing */
-            $existing = $this->dispatcher->dispatch(new ReadAssistantCommand(
-                $request->getAttribute('id')
-            ));
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
 
-            if ($existing->hasDataset()) {
-                throw new ValidationException(
-                    'Publishing an assistant with sources requires explicit confirmation.',
-                    'confirm_public_sources'
-                );
-            }
-        }
+        $this->assertPublicSourcesConfirmed(
+            $payload,
+            $request->getAttribute('id')
+        );
 
         $cmd = new UpdateAssistantCommand($request->getAttribute('id'));
         $oldAvatar = null;
@@ -109,24 +103,44 @@ class UpdateAssistantRequestHandler extends AssistantApi implements
         }
 
         if (property_exists($payload, 'visibility')) {
+            $this->assertCanPublish((int) $payload->visibility, $user);
             $cmd->setVisibility((int) $payload->visibility);
         }
 
+        if (property_exists($payload, 'category_id')) {
+            $cmd->setCategory($payload->category_id ?: null);
+        }
+
         try {
+            $this->em?->getConnection()->beginTransaction();
             /** @var AssistantEntity */
             $assistant = $this->dispatcher->dispatch($cmd);
+            $this->em?->flush();
+            $this->em?->getConnection()->commit();
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $th
+        ) {
+            if ($this->em?->getConnection()->isTransactionActive()) { $this->em->getConnection()->rollBack(); }
+            $this->avatars->deleteOwnedUrl($newAvatar);
+            throw new ValidationException(
+                'The selected category is not available for assistants.',
+                'category_id',
+                previous: $th
+            );
         } catch (AssistantNotFoundException $th) {
+            if ($this->em?->getConnection()->isTransactionActive()) { $this->em->getConnection()->rollBack(); }
             $this->avatars->deleteOwnedUrl($newAvatar);
             throw new NotFoundException(
                 param: 'id',
                 previous: $th
             );
         } catch (Throwable $th) {
+            if ($this->em?->getConnection()->isTransactionActive()) { $this->em->getConnection()->rollBack(); }
             $this->avatars->deleteOwnedUrl($newAvatar);
             throw $th;
         }
 
-        if ($oldAvatar !== $newAvatar) {
+        if ($oldAvatar !== $newAvatar && !$request->getAttribute('defer_avatar_cleanup', false)) {
             $this->avatars->deleteOwnedUrl($oldAvatar);
         }
 
@@ -155,9 +169,57 @@ class UpdateAssistantRequestHandler extends AssistantApi implements
             'instructions' => 'sometimes|nullable|string|max:32000',
             'avatar' => 'sometimes|nullable|string',
             'visibility' => 'integer|in:0,1,2',
-            'model' => 'string',
+            // Sans modèle recommandé, l'écran renvoie la valeur vide qu'il a lue ;
+            // normalizeModel() l'accepte déjà, la validation doit l'accepter aussi.
+            'model' => 'sometimes|nullable|string',
             'confirm_public_sources' => 'sometimes|boolean',
+            'category_id' => 'sometimes|nullable|uuid',
         ]);
+    }
+
+    /**
+     * A public assistant is listed to every workspace on the platform and its
+     * instructions become the system prompt of other people's conversations.
+     * Publishing is therefore a moderation act, reserved to administrators.
+     *
+     * @throws ValidationException
+     */
+    private function assertCanPublish(int $visibility, UserEntity $user): void
+    {
+        if (
+            $visibility === AssistantVisibility::PUBLIC->value
+            && $user->getRole() !== Role::ADMIN
+        ) {
+            throw new ValidationException(
+                'Only an administrator can publish an assistant to the community.',
+                'visibility'
+            );
+        }
+    }
+
+    private function assertPublicSourcesConfirmed(
+        object $payload,
+        string $assistantId,
+    ): void {
+        if (
+            !property_exists($payload, 'visibility')
+            || (int) $payload->visibility
+                !== AssistantVisibility::PUBLIC->value
+            || ($payload->confirm_public_sources ?? false) === true
+        ) {
+            return;
+        }
+
+        /** @var AssistantEntity $existing */
+        $existing = $this->dispatcher->dispatch(
+            new ReadAssistantCommand($assistantId)
+        );
+        if ($existing->hasDataset()) {
+            throw new ValidationException(
+                'Publishing an assistant with sources requires explicit confirmation.',
+                'confirm_public_sources'
+            );
+        }
     }
 
     /**

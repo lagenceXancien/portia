@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClientPresentation\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -22,6 +23,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class ClientPresentationEntity
 {
+    use TrashableResource;
+
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';
     public const STATUS_DISABLED = 'disabled';
@@ -87,7 +90,7 @@ class ClientPresentationEntity
         $this->workspace = $workspace;
         $this->user = $user;
         $this->folder = $folder;
-        $this->title = trim($title) ?: 'Présentation client';
+        $this->title = trim($title) ?: self::defaultTitle();
         $this->content = $content;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTime();
@@ -108,9 +111,29 @@ class ClientPresentationEntity
         return $this->user;
     }
 
+    public function transferTo(UserEntity $user): self
+    {
+        if (!$this->workspace->hasUser($user)) {
+            throw new \DomainException('The new owner must belong to the resource workspace.');
+        }
+
+        $this->user = $user;
+        return $this;
+    }
+
     public function getFolder(): WorkFolderEntity
     {
         return $this->folder;
+    }
+
+    public function setFolder(WorkFolderEntity $folder): self
+    {
+        if (!$folder->getWorkspace()->getId()->equals($this->workspace->getId())) {
+            throw new \DomainException('Client presentation and work folder must belong to the same workspace.');
+        }
+
+        $this->folder = $folder;
+        return $this;
     }
 
     public function getTitle(): string
@@ -118,9 +141,18 @@ class ClientPresentationEntity
         return $this->title;
     }
 
+    /**
+     * Written in the creator's language. Outside a request (`__()` does not
+     * exist there) the English source is stored.
+     */
+    private static function defaultTitle(): string
+    {
+        return function_exists('__') ? __('Client presentation') : 'Client presentation';
+    }
+
     public function setTitle(string $title): self
     {
-        $this->title = trim($title) ?: 'Présentation client';
+        $this->title = trim($title) ?: self::defaultTitle();
         return $this;
     }
 

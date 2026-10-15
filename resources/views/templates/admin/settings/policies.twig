@@ -61,6 +61,20 @@
 						</ul>
 					</div>
 				</section>
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+					<h2>{{ __('Data retention') }}</h2>
+
+					<div>
+						<label for="policies.retention_version">{{ __('Retention policy version') }}</label>
+
+						<input type="text" name="policies[retention_version]" id="policies.retention_version" class="mt-2 w-64 input" maxlength="64" value="{{ option.policies.retention_version ?? '' }}" placeholder="{{ server_settings.retention_version ?: 'immediate-v1' }}">
+
+						<ul class="info mt-2">
+							<li>{{ __('Recorded with every erasure request, so each one can be traced to the policy in force. Letters, digits, dots, dashes and underscores.') }}</li>
+							<li>{{ __('Left empty, the value set on the server applies, shown in grey.') }}</li>
+						</ul>
+					</div>
+				</section>
 			</div>
 
 			<div class="flex justify-end gap-4">

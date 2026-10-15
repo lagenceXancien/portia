@@ -25,8 +25,9 @@ class PublicationSiteManager
         }
 
         $site = new PublicationSiteEntity($this->defaultTitle ?: 'Avatawork');
-        $site->setDescription("Le blog et la newsletter d'Avatawork.");
-        $site->setConsentText("En vous abonnant, vous acceptez de recevoir nos articles, tutoriels et actualites par e-mail.");
+        // Stored once, in the language of the first person to open the blog.
+        $site->setDescription(__('The Avatawork blog and newsletter.'));
+        $site->setConsentText(__('By subscribing, you agree to receive our articles, tutorials and news by email.'));
         $site->setDoubleOptIn(true);
         $this->sites->add($site)->flush();
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\EventStream;
 
+use Ai\Application\Services\GenerationFailureClassifier;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\GenerationCancelledException;
@@ -29,6 +30,8 @@ class Streamer
         'text-delta',
         'reasoning-delta',
         'reasoning-section-start',
+        'tool-start',
+        'tool-args',
         'tool-call',
         'tool-result',
         'source',
@@ -40,8 +43,10 @@ class Streamer
 
     private bool $isOpened = false;
 
-    public function __construct(private ?LoggerInterface $logger = null)
-    {
+    public function __construct(
+        private ?LoggerInterface $logger = null,
+        private GenerationFailureClassifier $failures = new GenerationFailureClassifier(),
+    ) {
     }
 
     public function open(): void
@@ -51,6 +56,13 @@ class Streamer
         }
 
         $this->isOpened = true;
+
+        // Without this, PHP kills the script on the first flush() after the
+        // client hangs up, so connection_aborted() below is never reached and
+        // the generator's finally blocks never run: the run stays `running`
+        // (409 on the conversation for 5 minutes) and its credit reservation
+        // stays open until the cron sweeps it.
+        ignore_user_abort(true);
 
         while (ob_get_level() > 0) {
             if (!@ob_end_flush()) {
@@ -76,10 +88,20 @@ class Streamer
             | JSON_THROW_ON_ERROR
         );
 
+        // json_encode escapes U+0000–U+001F, but not the three separators JSON
+        // considers ordinary characters. JSON_UNESCAPED_UNICODE emits those raw,
+        // and a raw one would end the `data:` field mid-string — the browser
+        // rejoins the pieces with a real newline and JSON.parse rejects it.
+        $encoded = str_replace(
+            ["\u{0085}", "\u{2028}", "\u{2029}"],
+            ['\u0085', '\u2028', '\u2029'],
+            $encoded
+        );
+
         echo 'event: ' . str_replace(["\r", "\n"], '', $event) . PHP_EOL;
-        foreach (preg_split('/\R/', $encoded) ?: [$encoded] as $line) {
-            echo 'data: ' . $line . PHP_EOL;
-        }
+        // Nothing above can leave a line break in $encoded, so the frame is
+        // written whole: one event is always one `data:` line.
+        echo 'data: ' . $encoded . PHP_EOL;
 
         echo "id: " . ($id ?: (string) microtime(true)) . PHP_EOL . PHP_EOL;
         flush();
@@ -147,24 +169,35 @@ class Streamer
                 'exception' => $th,
             ]);
             if (!$terminalSent) {
+                $failure = $this->failures->classify($th);
                 $this->sendEvent('error', [
                     'type' => 'error',
-                    'code' => 'billing_rejected',
-                    'message' => 'Crédits insuffisants ou limite d’utilisation atteinte.',
-                    'retryable' => false,
+                    'code' => $failure->code,
+                    'message' => $failure->message,
+                    'retryable' => $failure->retryable,
                 ]);
                 $this->sendFallbackFinish();
             }
         } catch (Throwable $th) {
+            // Reached when the generation had no durable run to fail against,
+            // so the handler rethrew instead of classifying. The reader gets
+            // the same category either way; only the reference differs, since
+            // there is no run id to point at here.
+            $correlationId = bin2hex(random_bytes(16));
+            $failure = $this->failures->classify($th, $correlationId);
             $this->logger?->error('Unexpected chat event-stream failure.', [
                 'exception' => $th,
+                'correlation_id' => $correlationId,
+                'failure_code' => $failure->code,
             ]);
             if (!$terminalSent) {
                 $this->sendEvent('error', [
                     'type' => 'error',
-                    'code' => 'stream_failed',
-                    'message' => 'La génération a échoué. Veuillez réessayer.',
-                    'retryable' => true,
+                    'code' => $failure->code,
+                    'message' => $failure->message,
+                    'retryable' => $failure->retryable,
+                    'reference' => $failure->reference,
+                    'correlation_id' => $correlationId,
                 ]);
                 $this->sendFallbackFinish();
             }

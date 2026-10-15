@@ -2,7 +2,7 @@
 {% set active_menu = '/admin/settings' %}
 
 {% set xdata = 'settings' %}
-{% block title p__('title', 'Configuration Vidéo')|title %}
+{% block title p__('title', 'Video settings')|title %}
 
 {% set services = config.model.registry.directory|filter(service => service.models|filter(model => model.type == 'video')|length > 0) %}
 
@@ -13,7 +13,7 @@
 			<i class="ti ti-chevron-right"></i>
 		</a>
 
-		<h1>{{ p__('heading', 'Vidéo') }}</h1>
+		<h1>{{ p__('heading', 'Video') }}</h1>
 	</div>
 
 	<x-form>
@@ -28,7 +28,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="features[video][is_enabled]" class="hidden peer" {{ option.features.video.is_enabled is defined and option.features.video.is_enabled ? 'checked' : '' }}>
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('input-value', 'Disabled') }}

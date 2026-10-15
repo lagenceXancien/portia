@@ -11,6 +11,8 @@ use Presentation\Resources\DateTimeResource;
 
 class FileUnitResource implements JsonSerializable
 {
+    use Traits\SerializesResourceAccess;
+
     public function __construct(
         private FileUnitEntity $unit,
         private array $extend = []
@@ -28,6 +30,9 @@ class FileUnitResource implements JsonSerializable
             'title' => $u->getTitle(),
             'cost' => $u->getCost(),
             'created_at' => new DateTimeResource($u->getCreatedAt()),
+            // Une source sans vecteur reste utilisable, mais la recherche
+            // sémantique ne la retrouvera pas : l'écran doit pouvoir le dire.
+            'indexed' => $u->isIndexed(),
             'updated_at' => new DateTimeResource($u->getUpdatedAt()),
             'author' => $u->getUser()
                 ? new AuthorResource($u->getUser())
@@ -36,7 +41,8 @@ class FileUnitResource implements JsonSerializable
             'file' => new FileResource(
                 $u->getFile(),
                 '/api/sources/' . $u->getId() . '/content',
-            )
+            ),
+            ...$this->resourceAccessEnvelope($u),
         ];
 
         return $data;

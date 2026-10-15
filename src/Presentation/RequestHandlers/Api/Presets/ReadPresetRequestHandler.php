@@ -17,6 +17,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::GET)]
 class ReadPresetRequestHandler extends PresetApi implements
@@ -49,6 +50,13 @@ class ReadPresetRequestHandler extends PresetApi implements
             throw new NotFoundException(param: 'id', previous: $th);
         }
 
-        return new JsonResponse(new PresetResource($preset));
+        // With the workspace, so the payload carries `granted` -- the app
+        // reads a single template through here when starting again from one a
+        // generation was made with, and has to know whether the plan allows
+        // it before offering it.
+        return new JsonResponse(new PresetResource(
+            $preset,
+            $request->getAttribute(WorkspaceEntity::class)
+        ));
     }
 }

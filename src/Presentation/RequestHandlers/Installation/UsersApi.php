@@ -6,14 +6,12 @@ namespace Presentation\RequestHandlers\Installation;
 
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
-use Throwable;
 use User\Application\Commands\CreateUserCommand;
 use User\Domain\Entities\UserEntity;
 
@@ -28,11 +26,7 @@ class UsersApi extends InstallationApi implements
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        try {
-            $user = $this->createUserAccount($request);
-        } catch (Throwable $th) {
-            throw new UnprocessableEntityException($th->getMessage());
-        }
+        $user = $this->createUserAccount($request);
 
         return new JsonResponse(new UserResource($user, ['private']));
     }

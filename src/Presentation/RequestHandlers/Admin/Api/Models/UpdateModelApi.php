@@ -93,6 +93,16 @@ class UpdateModelApi extends ModelsApi implements
             $model['enabled'] = (bool) $payload->enabled;
         }
 
+        // « Bon pour » : what the Agents read to choose a model per shot (t19), kept by the installation.
+        if (property_exists($payload, 'use_for')) {
+            $model['use_for'] = trim((string) $payload->use_for);
+        }
+
+        // En retrait : reste utilisable, sort de « À la une » et du tri par défaut.
+        if (isset($payload->attributes->deprecated)) {
+            $model['attributes']['deprecated'] = (bool) $payload->attributes->deprecated;
+        }
+
         if ($model['custom'] ?? false) {
             if (property_exists($payload->provider ?? new \stdClass(), 'name')) {
                 $providerName = $this->optionalString($payload->provider->name);
@@ -109,10 +119,6 @@ class UpdateModelApi extends ModelsApi implements
             $specs = $model['specs'] ?? [];
             $attributes = $model['attributes'] ?? [];
             $this->applyOptionalIntegerSpecs($specs, $payload->specs ?? new \stdClass());
-
-            if (isset($payload->attributes->deprecated)) {
-                $attributes['deprecated'] = (bool) $payload->attributes->deprecated;
-            }
 
             if (isset($payload->attributes->preview)) {
                 $attributes['preview'] = (bool) $payload->attributes->preview;
@@ -178,13 +184,24 @@ class UpdateModelApi extends ModelsApi implements
 
                     if ($reasoning === null) {
                         unset($capabilities['reasoning']);
-                    } elseif ($normalized === null) {
+                        unset($specs['reasoning_level']);
+
+                        if ($specs === []) {
+                            unset($model['specs']);
+                        } else {
+                            $model['specs'] = $specs;
+                        }
+                    }
+
+                    if ($reasoning !== null && $normalized === null) {
                         throw new HttpException(
                             message: 'Select a valid reasoning mode and at least one supported effort level.',
                             statusCode: StatusCode::BAD_REQUEST,
                             param: 'capabilities.reasoning'
                         );
-                    } else {
+                    }
+
+                    if ($reasoning !== null) {
                         $capabilities['reasoning'] = $normalized;
                     }
                 }
@@ -210,6 +227,7 @@ class UpdateModelApi extends ModelsApi implements
             'provider' => 'array',
             'provider.name' => 'sometimes|nullable|string',
             'description' => 'string',
+            'use_for' => 'sometimes|nullable|string|max:300',
             'capabilities' => 'array',
             'capabilities.function_calling' => 'boolean',
             'capabilities.reasoning' => 'sometimes|nullable|array',

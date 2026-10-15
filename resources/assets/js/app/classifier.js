@@ -3,13 +3,12 @@
 import Alpine from 'alpinejs';
 import api from './api';
 
+import { __ } from '../base/translate';
+
 export function classifier() {
     Alpine.data('classifier', (classification = null) => ({
         isProcessing: false,
         isDeleting: false,
-
-        history: [],
-        historyLoaded: false,
 
         preview: classification,
         prompt: null,
@@ -18,36 +17,10 @@ export function classifier() {
         init() {
             this.$watch('preview', (value) => {
                 // Update the item in the history list
-                if (this.history && value) {
-                    let index = this.history.findIndex(item => item.id === value.id);
-                    if (index >= 0) {
-                        this.history[index] = value;
-                    }
+                if (value) {
+                    this.$store.recents.upsert(value);
                 }
             });
-
-            this.fetchHistory();
-        },
-
-        fetchHistory() {
-            let params = {
-                limit: 25
-            };
-
-            if (this.history && this.history.length > 0) {
-                params.starting_after = this.history[this.history.length - 1].id;
-            }
-
-            api.get('/library/classifications', params)
-                .then(response => response.json())
-                .then(list => {
-                    let data = list.data;
-                    this.history.push(...data);
-
-                    if (data.length < params.limit) {
-                        this.historyLoaded = true;
-                    }
-                });
         },
 
         submit() {
@@ -64,11 +37,7 @@ export function classifier() {
             api.post('/ai/classifications', data)
                 .then(response => response.json())
                 .then((classification) => {
-                    if (this.history === null) {
-                        this.history = [];
-                    }
-
-                    this.history.push(classification);
+                    this.$store.recents.add(classification);
                     this.preview = classification;
                     this.isProcessing = false;
                     this.prompt = null;
@@ -103,14 +72,14 @@ export function classifier() {
                     this.preview = null;
                     window.modal.close();
 
-                    toast.show("Classification has been deleted successfully.", 'ti ti-trash');
+                    toast.show(__("Classification has been deleted successfully."), 'ti ti-trash');
                     this.isDeleting = false;
 
                     let url = new URL(window.location.href);
                     url.pathname = '/app/classifier/';
                     window.history.pushState({}, '', url);
 
-                    this.history.splice(this.history.indexOf(classification), 1);
+                    this.$store.recents.remove(classification.id);
                 })
                 .catch(error => this.isDeleting = false);
         },

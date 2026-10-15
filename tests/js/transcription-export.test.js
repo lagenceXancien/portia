@@ -61,14 +61,25 @@ describe('transcription exports', () => {
     });
 
     it('does not trigger a second text download from the audio link', () => {
+        // V5 moved the download menu into the head bar's "…" menu, where the
+        // open transcription is `item`.
         const template = readFileSync(
-            new URL('../../resources/views/templates/app/transcriber.twig', import.meta.url),
+            new URL('../../resources/views/snippets/head/transcriber.twig', import.meta.url),
             'utf8',
         );
 
-        expect(template).not.toContain("download(preview, 'word')");
+        expect(template).not.toContain("download(item, 'word')");
         expect(template).toMatch(
-            /:href="preview\.input_file\.url"[^>]*\bdownload\b[^>]*class="menu-item"/,
+            /:href="item\.input_file\.url"[^>]*\bdownload\b[^>]*class="menu-item"/,
         );
+    });
+    it('names the speakers given on the page, else keeps their letter (t05)', () => {
+        const transcription = { meta: { speakers: { A: 'Awa' } }, content: { segments: [
+            { text: 'Bonjour.', start: 0, end: 1, speaker: 'A' },
+            { text: 'Merci.', start: 1, end: 2, speaker: 'B' },
+        ] } };
+        const srt = transcriptionToSrt(transcription);
+        expect(srt).toContain('Awa: Bonjour.');
+        expect(srt).toContain('B: Merci.');
     });
 });

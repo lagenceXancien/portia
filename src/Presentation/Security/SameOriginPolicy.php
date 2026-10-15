@@ -48,23 +48,11 @@ final class SameOriginPolicy
         ServerRequestInterface $request,
     ): ?string {
         $uri = $request->getUri();
-        $port = $uri->getPort();
-        $scheme = $uri->getScheme();
-
-        if ($port === null || $port === ($scheme === 'https' ? 443 : 80)) {
-            $hostHeader = $request->getHeaderLine('Host');
-            if ($hostHeader !== '') {
-                $hostPort = parse_url('http://' . $hostHeader, PHP_URL_PORT);
-                if ($hostPort !== null && $hostPort !== false) {
-                    $port = (int) $hostPort;
-                }
-            }
-        }
 
         return $this->normalizeAuthority(
-            $scheme,
+            $uri->getScheme(),
             $uri->getHost(),
-            $port,
+            $uri->getPort(),
         );
     }
 

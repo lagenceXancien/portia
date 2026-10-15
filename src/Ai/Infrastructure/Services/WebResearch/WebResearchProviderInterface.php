@@ -9,6 +9,13 @@ interface WebResearchProviderInterface
     public function isConfigured(): bool;
 
     /**
+     * Returns a finite, conservative upper bound before a paid provider call.
+     *
+     * @param array<string,mixed> $payload
+     */
+    public function estimateMaximumCredits(string $operation, array $payload = []): int;
+
+    /**
      * @param array<string,mixed> $payload
      */
     public function search(array $payload): WebResearchResponse;

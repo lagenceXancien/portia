@@ -12,16 +12,12 @@ use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\FileSystem\Adapters\LocalCdnAdapter;
 use Shared\Infrastructure\FileSystem\Adapters\LocalFileSystemAdapter;
-use Shared\Infrastructure\FileSystem\Adapters\S3CdnAdapter;
 use Shared\Infrastructure\FileSystem\Cdn;
 use Shared\Infrastructure\FileSystem\CdnAdapterCollection;
 use Shared\Infrastructure\FileSystem\CdnAdapterCollectionInterface;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\FileSystem;
 use Shared\Infrastructure\FileSystem\FileSystemInterface;
-use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
-use Shared\Infrastructure\FileSystem\ObjectStorage\S3ClientFactory;
-use Shared\Infrastructure\FileSystem\ObjectStorage\S3StorageFactory;
 use Shared\Infrastructure\FileSystem\PrivateStorage;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 use Shared\Infrastructure\FileSystem\PrivateEmbeddingStorage;
@@ -38,32 +34,24 @@ class FileSystemBootstrapper implements BootstrapperInterface
         private string $privateUploadsDir,
         #[Inject('config.dirs.private_embeddings')]
         private string $privateEmbeddingsDir,
-        #[Inject('config.storage')]
-        private array $storage = [],
     ) {
     }
 
     /** @inheritDoc */
     public function bootstrap(): void
     {
-        $configuration = new ObjectStorageConfiguration($this->storage);
-
-        // Both adapters are always known: a file is read from the storage
-        // recorded with it, whatever the storage selected today (US-074).
         $collection = new CdnAdapterCollection($this->container);
         $collection->add(LocalCdnAdapter::LOOKUP_KEY, LocalCdnAdapter::class);
-        $collection->add(S3CdnAdapter::LOOKUP_KEY, S3CdnAdapter::class);
 
         $this->app
-            ->set(ObjectStorageConfiguration::class, $configuration)
             ->set(FileSystemInterface::class, $this->getFs())
             ->set(
                 PrivateStorageInterface::class,
-                $this->getPrivateUploadsFs($configuration)
+                $this->getPrivateUploadsFs()
             )
             ->set(
                 PrivateEmbeddingStorageInterface::class,
-                $this->getPrivateEmbeddingsFs($configuration)
+                $this->getPrivateEmbeddingsFs()
             )
             ->set(CdnAdapterCollectionInterface::class, $collection)
             ->set(CdnInterface::class, Cdn::class);
@@ -85,39 +73,34 @@ class FileSystemBootstrapper implements BootstrapperInterface
         return new FileSystem($adapter);
     }
 
-    private function getPrivateUploadsFs(
-        ObjectStorageConfiguration $configuration,
-    ): PrivateStorageInterface {
-        if ($configuration->usesObjectStorage()) {
-            return new PrivateStorage($this->objectStorage()->adapter(
-                $configuration,
-                ObjectStorageConfiguration::PREFIX_PRIVATE_UPLOADS,
-            ));
+    private function getPrivateUploadsFs(): PrivateStorageInterface
+    {
+        if ((string) env('PRIVATE_STORAGE_DRIVER', 'local') === 's3') {
+            $bucket = trim((string) env('PRIVATE_STORAGE_S3_BUCKET', ''));
+            if ($bucket === '') { throw new \RuntimeException('PRIVATE_STORAGE_S3_BUCKET is required.'); }
+            $options = ['version' => 'latest', 'region' => (string) env('PRIVATE_STORAGE_S3_REGION', 'eu-west-2'),
+                'use_path_style_endpoint' => filter_var(env('PRIVATE_STORAGE_S3_PATH_STYLE', false), FILTER_VALIDATE_BOOLEAN)];
+            $endpoint = (string) env('PRIVATE_STORAGE_S3_ENDPOINT', '');
+            if ($endpoint !== '') {
+                $host = parse_url($endpoint, PHP_URL_HOST);
+                $localTestEndpoint = strtolower((string) env('ENVIRONMENT', 'install')) === 'test'
+                    && in_array($host, ['127.0.0.1', 'localhost', '::1'], true)
+                    && str_starts_with($endpoint, 'http://');
+                if (!str_starts_with($endpoint, 'https://') && !$localTestEndpoint) { throw new \RuntimeException('Private object storage requires HTTPS.'); }
+                $options['endpoint'] = $endpoint;
+            }
+            return new PrivateStorage(new \League\Flysystem\AwsS3V3\AwsS3V3Adapter(new \Aws\S3\S3Client($options), $bucket), ['visibility' => 'private']);
         }
-
         return new PrivateStorage(
             $this->createPrivateAdapter($this->privateUploadsDir)
         );
     }
 
-    private function getPrivateEmbeddingsFs(
-        ObjectStorageConfiguration $configuration,
-    ): PrivateEmbeddingStorageInterface {
-        if ($configuration->usesObjectStorage()) {
-            return new PrivateEmbeddingStorage($this->objectStorage()->adapter(
-                $configuration,
-                ObjectStorageConfiguration::PREFIX_PRIVATE_EMBEDDINGS,
-            ));
-        }
-
+    private function getPrivateEmbeddingsFs(): PrivateEmbeddingStorageInterface
+    {
         return new PrivateEmbeddingStorage(
             $this->createPrivateAdapter($this->privateEmbeddingsDir)
         );
-    }
-
-    private function objectStorage(): S3StorageFactory
-    {
-        return new S3StorageFactory(new S3ClientFactory());
     }
 
     private function createPrivateAdapter(string $directory): LocalFileSystemAdapter

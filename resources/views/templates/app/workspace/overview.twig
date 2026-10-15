@@ -1,19 +1,32 @@
 {% extends "/layouts/main.twig" %}
 
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/workspace' %}
+
 {% set xdata = 'workspace' %}
 {% block title p__('title', 'Workspace')|title %}
 
 {% block template %}
-	<div class="flex flex-col items-start gap-2">
-		<a href="app" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
-			<span>{{ p__('button', 'Dashboard') }}</span>
-			<i class="ti ti-chevron-right"></i>
-		</a>
+	<div class="flex items-end justify-between gap-4">
+		<div class="flex flex-col items-start gap-2">
+			<a href="app" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Dashboard') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
 
-		<div class="flex flex-col gap-1">
-			<h1>{{ p__('heading', 'Workspace') }}</h1>
-			<x-uuid x-text="$store.workspace.id"></x-uuid>
+			<div class="flex flex-col gap-1">
+				<h1>{{ p__('heading', 'Workspace') }}</h1>
+				<x-uuid x-text="$store.workspace.id"></x-uuid>
+			</div>
 		</div>
+
+		<button type="button" class="shrink-0 button button-sm button-outline" @click="modal.open('workspace-switch')">
+			<i class="ti ti-selector"></i>
+
+			<span class="hidden md:inline">
+				{{ p__('button', 'Switch workspace') }}
+			</span>
+		</button>
 	</div>
 
 	<div class="flex flex-col gap-2">
@@ -63,6 +76,45 @@
 				</div>
 			</div>
 		</section>
+
+		<template x-if="$store.workspace.is_personal">
+			<section class="grid grid-cols-1 gap-3 box" data-density="comfortable">
+				<h2>{{ __('Personal workspace') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('SharePoint knowledge is available in shared workspaces. Your personal workspace stays private and can’t be linked to Microsoft 365.') }}</p>
+			</section>
+		</template>
+
+		<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id">
+			<section id="microsoft-365" class="grid grid-cols-1 gap-5 box" data-density="comfortable"
+				x-data="workspaceKnowledgeCard()" x-init="load()">
+				<div class="flex items-start justify-between gap-4">
+					<div>
+						<h2>{{ __('Knowledge for') }} « <span x-text="$store.workspace.name"></span> »</h2>
+						<p class="mt-1 text-sm text-content-dimmed">{{ __('Use authorized SharePoint documents in this workspace.') }}</p>
+					</div>
+					<span class="badge" :class="view?.ready ? 'badge-success' : ''" x-text="loading && !view ? '{{ __('Checking…')|e('js') }}' : view?.statusLabel"></span>
+				</div>
+				<div x-show="loading && !view" class="h-12 loading" aria-hidden="true"></div>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="view" x-text="view?.message"></p>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="view?.actionHint" x-text="view?.actionHint"></p>
+				<div class="flex flex-wrap gap-2" x-cloak x-show="view">
+					<a class="button button-sm button-accent" x-show="view?.action?.href" :href="view?.action?.href" x-text="view?.action?.label"></a>
+					<a class="button button-sm button-accent" x-show="view?.action?.delegated" :href="delegatedHref()" x-text="view?.action?.label"></a>
+					<button class="button button-sm button-accent" x-show="view?.action?.activate" :disabled="loading" @click="activate()" x-text="view?.action?.label"></button>
+					<a class="button button-sm button-outline" href="/app/sources#knowledge">{{ __('See the knowledge') }}</a>
+				</div>
+			</section>
+		</template>
+
+		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('mcp', 'MCP connections') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
+			</div>
+			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
+		</section>
+
+		{% include "snippets/missions/privacy-reviews.twig" %}
 
 		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 			<div class="flex justify-between items-center">
@@ -168,10 +220,10 @@
 						<div class="justify-self-end">
 							<template x-if="$store.user.id == $store.workspace.owner.id || u.id == $store.user.id">
 								<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
-
-									<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-										<i class="ti text-2xl ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-									</button>
+									{% include "snippets/context-menu-trigger.twig" with {
+										menu_ref: 'context',
+										label: __('Actions')
+									} only %}
 
 									<div class="menu" x-ref="context">
 										<ul>
@@ -253,10 +305,10 @@
 
 							<template x-if="$store.user.id == $store.workspace.owner.id && !(isProcessing && currentResource && currentResource.id == u.id)">
 								<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
-
-									<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-										<i class="ti ti-dots-vertical text-2xl text-content-dimmed hover:text-intermediate-content"></i>
-									</button>
+									{% include "snippets/context-menu-trigger.twig" with {
+										menu_ref: 'context',
+										label: __('Actions')
+									} only %}
 
 									<div class="menu" x-ref="context">
 										<ul>
@@ -284,6 +336,17 @@
 				</template>
 			</ul>
 		</section>
+
+		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+				<div>
+					<h2>{{ p__('heading', 'Consumption') }}</h2>
+					<div class="text-sm text-content-dimmed">{{ __('Credits spent in this workspace, by member and by kind.') }}</div>
+				</div>
+				{% include "/snippets/consumption.twig" with {url: '`/workspaces/${$store.workspace.id}/consumption`', whole_workspace: true} %}
+			</section>
+		</template>
 
 		{% if option.features.voiceover.is_enabled|default(false) and option.features.voiceover.is_voice_cloning_enabled|default(false) %}
 			<template x-if="$store.user.id == $store.workspace.owner.id">
@@ -500,7 +563,7 @@
 								</div>
 
 								<template x-if="$store.workspace.byok?.openai?.configured">
-									<button type="button" class="mt-2 button button-outline button-sm" @click="deleteKey($store.workspace.id, 'openai')">
+									<button type="button" class="mt-2 button button-outline button-sm" @click="pendingKeyProvider = 'openai'; modal.open('delete-workspace-key-modal')">
 										{{ p__('button', 'Delete OpenAI key') }}
 									</button>
 								</template>
@@ -528,7 +591,7 @@
 								</div>
 
 								<template x-if="$store.workspace.byok?.anthropic?.configured">
-									<button type="button" class="mt-2 button button-outline button-sm" @click="deleteKey($store.workspace.id, 'anthropic')">
+									<button type="button" class="mt-2 button button-outline button-sm" @click="pendingKeyProvider = 'anthropic'; modal.open('delete-workspace-key-modal')">
 										{{ p__('button', 'Delete Anthropic key') }}
 									</button>
 								</template>
@@ -590,7 +653,7 @@
 						</div>
 					</div>
 
-					<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('delete-wroksapce-modal')">
+					<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('delete-workspace-modal')">
 						{{ p__('button', 'Delete workspace') }}
 					</button>
 				</div>
@@ -598,173 +661,67 @@
 		</template>
 	</div>
 
-	<modal-element name="transfer-ownership-modal">
-		<template x-if="currentResource">
-			<form class="modal" @submit.prevent="transferOwnership($store.workspace.id, currentResource.id);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
+	{% include "sections/delete-modal.twig" with {
+		name: 'delete-workspace-key-modal',
+		resource: 'pendingKeyProvider',
+		action: 'deleteKey($store.workspace.id, pendingKeyProvider)',
+		processing: 'isProcessing',
+		message: __('Delete this workspace key?')
+	} %}
 
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Transfer ownership'),
+		name: 'transfer-ownership-modal',
+		action: 'transferOwnership($store.workspace.id, currentResource.id)',
+		processing: 'isProcessing',
+		message: __('Do you really want to transfer workspace ownership to :full_name?'),
+		details: __('They will become the workspace owner and you will lose owner privileges. This action cannot be reverted once confirmed.'),
+		title: '`${currentResource.first_name} ${currentResource.last_name}`',
+		confirm_label: p__('button', 'Transfer ownership')
+	} %}
 
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-transfer"></i>
-					</div>
-				</div>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete workspace'),
+		name: 'delete-workspace-modal',
+		resource: false,
+		action: 'deleteWorkspace($store.workspace.id); modal.close()',
+		processing: 'false',
+		message: __('Do you really want to remove :title workspace?'),
+		details: __('The workspace and all of its content will be permanently deleted for everyone. This action cannot be reverted once confirmed.'),
+		title: '$store.workspace.name',
+		confirm_label: p__('button', 'Remove')
+	} %}
 
-				<div class="mt-4 text-lg text-center">
-					{% set full_name %}
-					<strong x-text="`${currentResource.first_name} ${currentResource.last_name}`"></strong>
-					{% endset %}
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete invitation'),
+		name: 'delete-invitation',
+		action: 'deleteInvitation($store.workspace.id, currentResource.id); modal.close()',
+		processing: 'false',
+		message: __('Do you really want to delete the invitation?'),
+		details: __('The invitation will be revoked and the recipient will no longer be able to accept it.')
+	} %}
 
-					{{ __('Do you really want to transfer workspace ownership to :full_name?')|replace({':full_name': full_name})|raw }}
-				</div>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Remove member'),
+		action: 'removeMember($store.workspace.id, currentResource.id); modal.close()',
+		processing: 'false',
+		message: __('Do you really want to remove :title from workspace?'),
+		details: __('They will lose access to this workspace and its content. You can invite them again later.'),
+		title: '`${currentResource.first_name} ${currentResource.last_name}`',
+		confirm_label: p__('button', 'Remove')
+	} %}
 
-				<div class="flex gap-4 justify-center items-center mt-10">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'Cancel') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isProcessing">
-						{% include "/snippets/spinner.twig" %}
-						{{ p__('button', 'Transfer ownership') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
-
-	<modal-element name="delete-wroksapce-modal">
-		<form class="modal" @submit.prevent="deleteWorkspace($store.workspace.id); modal.close()">
-			<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-				<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-					<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-				</svg>
-
-				<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-					<i class="text-4xl ti ti-trash"></i>
-				</div>
-			</div>
-
-			<div class="mt-4 text-lg text-center">
-				{% set title_html %}
-				<strong x-text="$store.workspace.name"></strong>
-				{% endset %}
-
-				{{ __('Do you really want to remove :title workspace?')|replace({':title': title_html})|raw }}
-			</div>
-
-			<div class="flex gap-4 justify-center items-center mt-10">
-				<button class="button button-outline" @click="modal.close()" type="button">
-					{{ p__('button', 'No, cancel') }}
-				</button>
-
-				<button class="button button-failure" type="submit">
-					{{ p__('button', 'Yes, remove') }}
-				</button>
-			</div>
-		</form>
-	</modal-element>
-
-	<modal-element name="delete-invitation">
-		<template x-if="currentResource">
-			<form class="modal" @submit.prevent="deleteInvitation($store.workspace.id, currentResource.id); modal.close()">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="mt-4 text-lg text-center">
-					{{ __('Do you really want to delete the invitation?') }}
-				</div>
-
-				<div class="flex gap-4 justify-center items-center mt-10">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'No, cancel') }}
-					</button>
-
-					<button class="button button-failure" type="submit">
-						{{ p__('button', 'Yes, delete') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
-
-	<modal-element name="delete-modal">
-		<template x-if="currentResource">
-			<form class="modal" @submit.prevent="removeMember($store.workspace.id, currentResource.id); modal.close()">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="mt-4 text-lg text-center">
-					{% set title_html %}
-					<strong x-text="`${currentResource.first_name} ${currentResource.last_name}`"></strong>
-					{% endset %}
-
-					{{ __('Do you really want to remove :title from workspace?')|replace({':title': title_html})|raw }}
-				</div>
-
-				<div class="flex gap-4 justify-center items-center mt-10">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'No, cancel') }}
-					</button>
-
-					<button class="button button-failure" type="submit">
-						{{ p__('button', 'Yes, remove') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
-
-	<modal-element name="leave-modal">
-		<form class="modal" @submit.prevent="removeMember($store.workspace.id, $store.user.id); modal.close()">
-			<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-				<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-					<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-				</svg>
-
-				<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-					<i class="text-4xl ti ti-arrow-right"></i>
-				</div>
-			</div>
-
-			<div class="mt-4 text-lg text-center">
-				{% set title_html %}
-				<strong x-text="$store.workspace.name"></strong>
-				{% endset %}
-
-				{{ __('Do you really want to leave :name workspace?')|replace({':name': title_html})|raw }}
-			</div>
-
-			<div class="flex gap-4 justify-center items-center mt-10">
-				<button class="button button-outline" @click="modal.close()" type="button">
-					{{ p__('button', 'Cancel') }}
-				</button>
-
-				<button class="button button-failure">
-					{{ p__('button', 'Leave workspace') }}
-				</button>
-			</div>
-		</form>
-	</modal-element>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Leave workspace'),
+		name: 'leave-modal',
+		resource: false,
+		action: 'removeMember($store.workspace.id, $store.user.id); modal.close()',
+		processing: 'false',
+		message: __('Do you really want to leave :name workspace?'),
+		details: __('You will lose access to this workspace and its content. You can be invited again later.'),
+		title: '$store.workspace.name',
+		confirm_label: p__('button', 'Leave workspace')
+	} %}
 
 	<modal-element name="workspace-name" x-data="workspace">
 		<x-form>
@@ -772,9 +729,7 @@
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>
@@ -803,9 +758,7 @@
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Invite member') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>
@@ -837,9 +790,29 @@
 
 	{% if show_invitation_accepted_toast is defined %}
 		<script>
-			let str = "You've been added to the :name workspace!";
-let msg = window.locale.messages[str] || str
-window.toast.show(msg.replace(":name", '<strong class="font-bold">                         {{ workspace.name }}</strong>'), 'text-2xl ti ti-square-rounded-check-filled');
+			// base/index.js is a module, so it runs before DOMContentLoaded but
+			// after this tag is parsed — wait for it to define window.toast.
+			document.addEventListener('DOMContentLoaded', () => {
+				window.toast.show(
+					{{ __("You've been added to the :name workspace!", {
+						':name': '<strong class="font-bold">' ~ workspace.name|e ~ '</strong>'
+					})|json_encode|raw }},
+					'text-2xl ti ti-square-rounded-check-filled'
+				);
+			});
+		</script>
+	{% endif %}
+
+	{% if invitation_refused is defined %}
+		<script>
+			document.addEventListener('DOMContentLoaded', () => {
+				window.toast.error(
+					{{ (invitation_refused.unverified
+						? __('Verify your email address first, then open the invitation link again.')
+						: __('This invitation was sent to :email. Sign in with that address to join.', {':email': invitation_refused.email})
+					)|json_encode|raw }}
+				);
+			});
 		</script>
 	{% endif %}
 {% endblock %}

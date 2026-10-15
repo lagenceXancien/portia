@@ -1,7 +1,10 @@
 {% set collapsed = true %}
 
-{% if 
-  option.openai.api_secret_key is not defined
+{# Any AI provider, not OpenAI first: the models come from several (r30). #}
+{% set ai_connected = option.openai.api_secret_key is defined or option.anthropic.api_key is defined or option.falai.api_key is defined %}
+
+{% if
+  not ai_connected
   or option.credit_rate is not defined 
   or plans_count is not defined 
   or plans_count < 1
@@ -17,7 +20,7 @@
 
 		{% if collapsed %}
 			<button type="button" @click="$refs.gsparent.toggleAttribute('collapsed')">
-				<i class="text-2xl ti ti-caret-up-filled block transition-all group-[[collapsed]]:rotate-180"></i>
+				<i class="text-2xl ti ti-chevron-up block transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[[collapsed]]:rotate-180"></i>
 			</button>
 		{% endif %}
 	</div>
@@ -25,17 +28,17 @@
 	<div class="flex flex-col gap-6 group-[[collapsed]]:hidden">
 		<div class="flex relative gap-4 justify-between items-center">
 			<div class="flex gap-4 items-center">
-				<x-avatar icon="brand-openai"></x-avatar>
+				<x-avatar icon="plug-connected"></x-avatar>
 
 				<div>
-					<div>{{ __('Connect with OpenAI') }}</div>
+					<div>{{ __('Connect an AI provider') }}</div>
 					<div class="text-sm text-content-dimmed">
-						{{ __('Set your API key and start generating content.') }}
+						{{ __('Add the API key of at least one provider, such as OpenAI, Anthropic or fal.') }}
 					</div>
 				</div>
 			</div>
 
-			{% if option.openai.api_secret_key is defined %}
+			{% if ai_connected %}
 				<div class="flex gap-4 items-center text-success">
 					<span class="hidden font-medium md:inline">{{ __('Done') }}</span>
 
@@ -43,13 +46,13 @@
 				</div>
 			{% else %}
 				<div class="hidden md:block">
-					<a href="admin/settings/openai" class="button button-dimmed button-sm">
+					<a href="admin/settings" class="button button-dimmed button-sm">
 						{{ p__('button', 'Connect') }}
 					</a>
 				</div>
 
 				<div class="block md:hidden">
-					<a href="admin/settings/openai" class="absolute top-0 left-0 z-10 w-full h-full"></a>
+					<a href="admin/settings" class="absolute top-0 left-0 z-10 w-full h-full"></a>
 
 					<x-avatar icon="arrow-right"></x-avatar>
 				</div>
@@ -160,7 +163,7 @@
 
 		<div class="flex relative gap-4 justify-between items-center">
 			<div class="flex gap-4 items-center">
-				<x-avatar icon="settings-2"></x-avatar>
+				<x-avatar icon="settings"></x-avatar>
 
 				<div>
 					<div>

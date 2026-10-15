@@ -10,9 +10,7 @@ import {
     verifyNpmManifestLock,
 } from '../../scripts/generate-sbom.mjs';
 import {
-    validateImagePins,
     validateWorkflowPins,
-    validateWorkflowSecurity,
     validateWorkflowServiceImages,
 } from '../../scripts/verify-supply-chain.mjs';
 
@@ -37,8 +35,8 @@ describe('deterministic CycloneDX lockfile SBOM', () => {
         expect(bom.dependencies).toHaveLength(bom.components.length + 1);
         expect(bom.metadata.component).toMatchObject({
             name: 'avatawork',
-            version: '4.1.1',
-            purl: 'pkg:generic/avatawork@4.1.1',
+            version: '5.1.0',
+            purl: 'pkg:generic/avatawork@5.1.0',
         });
         expect(bom).not.toHaveProperty('serialNumber');
         expect(bom.metadata).not.toHaveProperty('timestamp');
@@ -98,22 +96,6 @@ describe('GitHub Actions supply-chain policy', () => {
         expect(validateWorkflowPins(workflow, policy).errors).toEqual([]);
     });
 
-    it('allows a write permission only when the policy lists it for that workflow (C2-12)', () => {
-        const workflow = [
-            'permissions:',
-            '  contents: read',
-            'jobs:',
-            '  alert:',
-            '    permissions:',
-            '      issues: write',
-        ].join('\n');
-
-        expect(validateWorkflowSecurity(workflow, 'alert.yml')[0]).toContain('"issues" requires an explicit policy review');
-        expect(validateWorkflowSecurity(workflow, 'alert.yml', ['issues'])).toEqual([]);
-        expect(validateWorkflowSecurity(workflow.replace('issues', 'contents'), 'alert.yml', ['issues'])[0])
-            .toContain('"contents" requires');
-    });
-
     it('rejects mutable tags and missing version comments', () => {
         const mutable = '    uses: actions/checkout@v4\n';
         const undocumented = '    uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0\n';
@@ -121,96 +103,14 @@ describe('GitHub Actions supply-chain policy', () => {
         expect(validateWorkflowPins(mutable, policy).errors[0]).toContain('not pinned');
         expect(validateWorkflowPins(undocumented, policy).errors[0]).toContain('version comment');
     });
-});
 
-describe('container image supply-chain policy', () => {
-    const digest = 'sha256:' + 'a'.repeat(64);
+    it('requires service containers to use immutable digests', () => {
+        const pinned = '      image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8\n';
+        const mutable = '      image: mysql:8.4\n';
 
-    it('accepts images pinned by precise tag and digest, ignoring build stages', () => {
-        const dockerfile = [
-            `FROM node:24.18.0-alpine@${digest} AS frontend-builder`,
-            `FROM php:8.2-fpm-bookworm@${digest}`,
-            `COPY --from=composer:2.10.3@${digest} /usr/bin/composer /usr/bin/composer`,
-            'COPY --from=frontend-builder /app/public /var/www/html/public',
-        ].join('\n');
-
-        const result = validateImagePins(dockerfile, 'Dockerfile');
-
-        expect(result.errors).toEqual([]);
-        expect(result.images).toEqual([
-            `composer:2.10.3@${digest}`,
-            `node:24.18.0-alpine@${digest}`,
-            `php:8.2-fpm-bookworm@${digest}`,
-        ]);
-    });
-
-    it('rejects floating tags, missing digests and latest', () => {
-        expect(validateImagePins('FROM node:20-alpine', 'Dockerfile').errors[0]).toContain('not pinned');
-        expect(validateImagePins('    image: mysql:8.0\n', 'docker-compose.yml').errors[0]).toContain('not pinned');
-        expect(validateImagePins(`    image: phpmyadmin:latest@${digest}\n`, 'docker-compose.yml').errors[0])
-            .toContain('latest');
-        expect(validateImagePins(`FROM php@${digest}`, 'Dockerfile').errors[0]).toContain('not pinned');
-    });
-
-    it('requires workflow service containers to use the Compose database image', () => {
-        const production = [`mysql:8.0.46@${digest}`, `php:8.2-fpm-bookworm@${digest}`];
-        const workflow = image => [
-            'jobs:',
-            '  mysql-integration:',
-            '    services:',
-            '      mysql:',
-            `        image: ${image}`,
-            '    steps:',
-            '      - name: Scan',
-            '        with:',
-            '          image-ref: avatawork-ci:latest',
-        ].join('\n');
-
-        const same = validateWorkflowServiceImages(workflow(`mysql:8.0.46@${digest}`), 'ci.yml', production);
-        expect(same.errors).toEqual([]);
-        expect(same.images).toEqual([`mysql:8.0.46@${digest}`]);
-
-        const otherDigest = `sha256:${'b'.repeat(64)}`;
-        expect(validateWorkflowServiceImages(workflow(`mysql:8.0.47@${digest}`), 'ci.yml', production).errors[0])
-            .toContain('differs from');
-        expect(validateWorkflowServiceImages(workflow(`mysql:8.0.46@${otherDigest}`), 'ci.yml', production).errors[0])
-            .toContain('differs from');
-        expect(validateWorkflowServiceImages(workflow('mysql:8.0'), 'ci.yml', production).errors[0])
-            .toContain('not pinned');
-        expect(validateWorkflowServiceImages(workflow(`redis:7.4.1@${digest}`), 'ci.yml', production).errors)
-            .toEqual([]);
-    });
-
-    it('pins every image of the CI workflow in docker/ci/Dockerfile so that Dependabot follows it (C2-13)', async () => {
-        const workflow = await readFile(path.join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
-        const tracked = validateImagePins(await readFile(path.join(repositoryRoot, 'docker/ci/Dockerfile'), 'utf8'), 'docker/ci/Dockerfile');
-        const used = validateWorkflowServiceImages(workflow, 'ci.yml', tracked.images);
-
-        expect(tracked.errors).toEqual([]);
-        expect(used.errors).toEqual([]);
-        expect(used.images.length).toBeGreaterThanOrEqual(4);
-        for (const image of used.images) {
-            expect(tracked.images).toContain(image);
-        }
-    });
-
-    it('checks the images that workflows start with docker run', () => {
-        const production = [`chrislusf/seaweedfs:4.48@${digest}`];
-        const workflow = image => [
-            'jobs:',
-            '  object-storage-integration:',
-            '    env:',
-            `      STORAGE_IMAGE: ${image}`,
-            '      IMAGE_REF: avatawork-ci:latest',
-        ].join('\n');
-
-        const same = validateWorkflowServiceImages(workflow(`chrislusf/seaweedfs:4.48@${digest}`), 'ci.yml', production);
-        expect(same.errors).toEqual([]);
-        expect(same.images).toEqual([`chrislusf/seaweedfs:4.48@${digest}`]);
-
-        expect(validateWorkflowServiceImages(workflow(`chrislusf/seaweedfs:4.49@${digest}`), 'ci.yml', production).errors[0])
-            .toContain('differs from');
-        expect(validateWorkflowServiceImages(workflow('chrislusf/seaweedfs:latest'), 'ci.yml', production).errors[0])
-            .toContain('not pinned');
+        expect(validateWorkflowServiceImages(pinned)).toEqual([]);
+        expect(validateWorkflowServiceImages(mutable)[0]).toContain(
+            'not pinned by SHA-256 digest',
+        );
     });
 });

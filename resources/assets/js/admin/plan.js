@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { listResources } from './helpers';
 
+import { __ } from '../base/translate';
+
 export function planView() {
     Alpine.data('plan', (currency, plan = null, isDuplicate = false) => ({
         tab: 'overview',
@@ -15,12 +17,16 @@ export function planView() {
             billing_cycle: 'monthly',
             config: {
                 writer: {},
-                coder: {},
                 video: {},
                 visual_studio: {
                     is_enabled: true
                 },
                 imagine: {},
+                styles: {
+                    is_enabled: true,
+                    custom_styles_limit: null,
+                    workspace_styles_enabled: true
+                },
                 transcriber: {},
                 voiceover: {
                     clone_cap: null
@@ -32,12 +38,29 @@ export function planView() {
                     is_enabled: true,
                     monthly_cost_cap: null
                 },
+                routines: {
+                    max_active: 10,
+                    max_runs_per_day: 50
+                },
+                watch: {
+                    is_enabled: false,
+                    active_watch_cap: 10000,
+                    monthly_provider_credit_cap: null,
+                    max_sources_per_run: 100
+                },
+                memory: {
+                    max_memories_per_user: 200,
+                    auto_save_enabled: false
+                },
                 voice_isolator: {},
                 classifier: {},
                 composer: {},
-                titler: {},
                 models: null,
                 tools: {},
+                connectors: {
+                    catalogue: null,
+                    custom_cap: null,
+                },
                 assistants: null,
                 presets: null,
                 extensions: {},
@@ -86,6 +109,13 @@ export function planView() {
                 this.model.config.models = {};
             }
 
+            // Plans saved before connectors existed come without the block.
+            this.model.config.connectors = {
+                catalogue: null,
+                custom_cap: null,
+                ...(this.model.config.connectors || {}),
+            };
+
             // Ensure extensions is an object and merge with current extensions
             const responseExtensions = Array.isArray(this.model.config.extensions) ? {} : (this.model.config.extensions || {});
             this.model.config.extensions = { ...currentExtensions, ...responseExtensions };
@@ -117,6 +147,13 @@ export function planView() {
             );
 
             this.$watch(
+                `model.config.connectors.custom_cap`,
+                (value) => {
+                    this.model.config.connectors.custom_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
+                }
+            );
+
+            this.$watch(
                 `model.config.chat.custom_assistants_cap`,
                 (value) => {
                     this.model.config.chat.custom_assistants_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
@@ -127,6 +164,15 @@ export function planView() {
                 `model.config.coach.monthly_cost_cap`,
                 (value) => {
                     this.model.config.coach.monthly_cost_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
+                }
+            );
+
+            // An empty Veille provider cap means unlimited, exactly like the
+            // Coach budget cap above.
+            this.$watch(
+                `model.config.watch.monthly_provider_credit_cap`,
+                (value) => {
+                    this.model.config.watch.monthly_provider_credit_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
                 }
             );
         },
@@ -153,7 +199,7 @@ export function planView() {
 
                     this.isProcessing = false;
 
-                    toast.success('Plan has been updated successfully!');
+                    toast.success(__('Plan has been updated successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         },
@@ -161,7 +207,7 @@ export function planView() {
         create(data) {
             api.post('/plans', data)
                 .then(response => {
-                    toast.defer('Plan has been created successfully!');
+                    toast.defer(__('Plan has been created successfully!'));
                     window.location = `/admin/plans/`;
                 })
                 .catch(error => this.isProcessing = false);
@@ -176,11 +222,45 @@ export function planView() {
             return this.assistants;
         },
 
+        connectors: null,
+        async fetchConnectors() {
+            if (this.connectors == null) {
+                this.connectors = await listResources('/connectors', { scope: 'catalogue' });
+            }
+        },
+
         presets: null,
         async fetchPresets() {
             if (this.presets == null) {
                 this.presets = await listResources('/presets');
             }
+        },
+
+        // The whitelist is one flat list of ids -- a preset is a preset,
+        // whatever tool it serves -- but with Writer prompts and image/video
+        // templates sharing it, picking through them ungrouped is unworkable.
+        presetType: 'all',
+
+        get filteredPresets() {
+            if (this.presets == null) {
+                return [];
+            }
+
+            if (this.presetType === 'all') {
+                return this.presets;
+            }
+
+            return this.presets.filter(p => p.type === this.presetType);
+        },
+
+        countPresetsOfType(type) {
+            if (this.presets == null) {
+                return 0;
+            }
+
+            return type === 'all'
+                ? this.presets.length
+                : this.presets.filter(p => p.type === type).length;
         }
     }))
 }

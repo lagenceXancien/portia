@@ -10,6 +10,7 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Effort;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Comments;
 use Ai\Domain\ValueObjects\Quote;
 use Assistant\Domain\Entities\AssistantEntity;
 use Psr\Http\Message\UploadedFileInterface;
@@ -27,10 +28,36 @@ class GenerateMessageCommand
     public Model $model;
     public ?Content $prompt = null;
     public ?Quote $quote = null;
+    public ?Comments $comments = null;
     public null|bool|Effort $reasoning = null;
     public null|Id|AssistantEntity $assistant = null;
     public null|Id|MessageEntity $parent = null;
     public ?Id $workFolderId = null;
+
+    /** Le mode d'exécution choisi pour un Agent, validé au lancement. */
+    public ?string $authorizationMode = null;
+
+    /** L'Agent que la personne a activé elle-même dans le composeur. */
+    public ?string $agentId = null;
+
+    /** Les réglages du Studio choisis dans le chat (mode Image ou Vidéo), déjà nettoyés. */
+    public ?array $studio = null;
+
+    /**
+     * Des vidéos et des sons de la Bibliothèque joints au message, par identifiant (accès
+     * vérifié) : un Agent les reçoit comme sources ; le modèle du chat ne les lit pas.
+     *
+     * @var list<string>
+     */
+    public array $librarySources = [];
+
+    /**
+     * Answers to a clarifying-questions call left pending on the parent
+     * message. Present only when resuming a suspended turn.
+     *
+     * @var array<string,mixed>|null
+     */
+    public ?array $answers = null;
 
     /** @var UploadedFileInterface[] */
     public array $files = [];
@@ -69,6 +96,21 @@ class GenerateMessageCommand
         $this->quote = new Quote($quote);
     }
 
+    /**
+     * Canvas comments are kept structured for rendering, and additionally fed
+     * to the model through the existing quote channel â€” every provider already
+     * places a message's quote into the history it builds, so the annotated
+     * passages reach the model without six provider-specific changes.
+     */
+    public function setComments(array $comments): void
+    {
+        $this->comments = new Comments($comments);
+
+        if (!$this->comments->isEmpty() && !$this->quote) {
+            $this->quote = new Quote($this->comments->toPrompt());
+        }
+    }
+
     public function setReasoning(bool|string|Effort $reasoning): void
     {
         $this->reasoning = is_string($reasoning) ? Effort::from($reasoning) : $reasoning;
@@ -94,5 +136,13 @@ class GenerateMessageCommand
     public function setWorkFolder(string|Id $folder): void
     {
         $this->workFolderId = is_string($folder) ? new Id($folder) : $folder;
+    }
+
+    /**
+     * @param array<string,mixed> $answers
+     */
+    public function setAnswers(array $answers): void
+    {
+        $this->answers = $answers;
     }
 }

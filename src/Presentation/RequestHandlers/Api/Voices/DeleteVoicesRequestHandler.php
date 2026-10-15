@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Voices;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessResourceResolver;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Exception;
@@ -28,7 +32,10 @@ class DeleteVoicesRequestHandler extends VoiceApi implements
     public function __construct(
         private VoiceAccessControl $ac,
         private Dispatcher $dispatcher,
-    ) {}
+        private ?AccessResourceResolver $resolver = null,
+        private ?ResourceTrashService $trash = null,
+    ) {
+    }
 
     /**
      * @throws NotFoundException
@@ -41,6 +48,13 @@ class DeleteVoicesRequestHandler extends VoiceApi implements
         $this->validateRequest($request);
 
         $id = $request->getAttribute('id');
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            $resource = ($this->resolver ?? throw new \LogicException('Access resource resolver is unavailable.'))
+                ->resolve(ResourceType::VOICE, new \Shared\Domain\ValueObjects\Id((string) $id));
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($request->getAttribute(UserEntity::class), $resource);
+            return new EmptyResponse();
+        }
         $cmd = new DeleteVoiceCommand($id);
 
         try {

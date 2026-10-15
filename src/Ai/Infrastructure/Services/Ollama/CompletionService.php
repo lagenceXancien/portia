@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\Ollama;
 
 use Ai\Domain\Completion\CompletionServiceInterface;
+use Ai\Domain\Completion\TextCompletionResponse;
+use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -15,7 +17,9 @@ use RuntimeException;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Traversable;
 
-class CompletionService implements CompletionServiceInterface
+class CompletionService implements
+    CompletionServiceInterface,
+    TextCompletionServiceInterface
 {
     /** @var string[] */
     private array $models = [];
@@ -120,5 +124,48 @@ class CompletionService implements CompletionServiceInterface
         $cost = new CreditCount($inputCost->value + $outputCost->value);
 
         return $cost;
+    }
+
+    #[Override]
+    public function complete(
+        Model $model,
+        string $instructions,
+        string $input,
+        int $maxTokens = 512,
+    ): TextCompletionResponse {
+        $resp = $this->client->sendRequest('POST', '/api/chat', [
+            // Remove the ollama/ prefix as this prefix added to identify the provider
+            'model' => preg_replace('/^ollama\//', '', trim($model->value)),
+            'stream' => false,
+            'messages' => [
+                [
+                    'role' => 'system',
+                    'content' => $instructions,
+                ],
+                [
+                    'role' => 'user',
+                    'content' => $input,
+                ]
+            ]
+        ]);
+
+        $data = json_decode($resp->getBody()->getContents());
+
+        $inputCost = $this->calc->calculate(
+            $data->prompt_eval_count ?? 0,
+            $model,
+            CostCalculator::INPUT
+        );
+
+        $outputCost = $this->calc->calculate(
+            $data->eval_count ?? 0,
+            $model,
+            CostCalculator::OUTPUT
+        );
+
+        $cost = new CreditCount($inputCost->value + $outputCost->value);
+        $text = $data->message->content ?? '';
+
+        return new TextCompletionResponse(trim((string) $text), $cost);
     }
 }

@@ -19,18 +19,6 @@ interface CdnInterface extends FileSystemInterface
     public function getUrl(string $path): ?string;
 
     /**
-     * URL handed to a caller that has just been authorized to read the file.
-     *
-     * With a public adapter this is the plain URL. With a private adapter
-     * the URL is signed and stops working after $ttl seconds (US-072).
-     *
-     * @param string $path Path (object key) of the file
-     * @param int|null $ttl Validity in seconds; the configured default when null
-     * @return string|null
-     */
-    public function getTemporaryUrl(string $path, ?int $ttl = null): ?string;
-
-    /**
      * Get the adapter lookup key
      *
      * @return string

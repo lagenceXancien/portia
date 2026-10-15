@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Voice\Application\CommandHandlers;
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessQueryScope;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\Speech\SpeechServiceInterface;
 use Ai\Domain\ValueObjects\Model;
@@ -12,10 +15,12 @@ use Option\Application\Commands\SaveOptionCommand;
 use Shared\Domain\ValueObjects\CursorDirection;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Traversable;
+use User\Domain\Entities\UserEntity;
 use Voice\Application\Commands\ListVoicesCommand;
 use Voice\Domain\Entities\VoiceEntity;
 use Voice\Domain\Exceptions\VoiceNotFoundException;
 use Voice\Domain\VoiceRepositoyInterface;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ListVoicesCommandHandler
 {
@@ -23,10 +28,11 @@ class ListVoicesCommandHandler
         private VoiceRepositoyInterface $repo,
         private AiServiceFactoryInterface $factory,
         private Dispatcher $dispatcher,
-
+        private ?AccessQueryScope $accessScope = null,
         #[Inject('option.voice_list_fetch_date')]
         private ?string $fetchedAt = null
-    ) {}
+    ) {
+    }
 
     /**
      * @return Traversable<int,VoiceEntity>
@@ -42,7 +48,17 @@ class ListVoicesCommandHandler
 
         $items = $this->repo;
 
-        if ($cmd->combined && $cmd->workspace && $cmd->user) {
+        if (
+            $cmd->combined
+            && $cmd->workspace instanceof WorkspaceEntity
+            && $cmd->user instanceof UserEntity
+            && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            && $this->accessScope !== null
+        ) {
+            $items = $items->filterById(
+                $this->accessScope->ids(ResourceType::VOICE, $cmd->user, $cmd->workspace),
+            );
+        } elseif ($cmd->combined && $cmd->workspace && $cmd->user) {
             $items = $items->filterByAccess($cmd->user, $cmd->workspace);
         } else {
             if ($cmd->workspace) {

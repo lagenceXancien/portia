@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders\WebImport;
 
+use Ai\Application\Services\WebImportFeatureGate;
 use Ai\Application\Services\WebIngestionService;
 use Ai\Domain\Entities\WebIngestionJobEntity;
 use Ai\Domain\Exceptions\WebIngestionJobNotFoundException;
@@ -27,12 +28,17 @@ final class ReadWorkFolderWebImportJobRequestHandler extends WorkFolderWebImport
         private WorkFolderRepositoryInterface $folders,
         private WebIngestionJobRepositoryInterface $jobs,
         private WebIngestionService $ingestion,
+        private WebImportFeatureGate $feature,
     ) {}
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_READ);
+        // Reading this job is not a read: syncCrawlJob() ingests the crawled
+        // pages, creates sources and spends credits. It takes the permission
+        // its side effects require, not the one its HTTP verb suggests.
+        $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_EDIT);
+        $this->feature->assertEnabled($folder->getWorkspace());
 
         try {
             $job = $this->jobs->ofId(new Id((string) $request->getAttribute('job_id')));
@@ -63,6 +69,11 @@ final class ReadWorkFolderWebImportJobRequestHandler extends WorkFolderWebImport
             'limit' => $job->getLimit(),
             'credits_used' => $job->getCreditsUsed(),
             'metadata' => $job->getMetadata(),
+            // Flattened so the interface can render a progress bar without
+            // knowing the metadata's shape.
+            'ingested' => (int) ($job->getMetadata()['ingested'] ?? 0),
+            'total' => (int) ($job->getMetadata()['total'] ?? 0),
+            'imported_count' => (int) ($job->getMetadata()['imported_count'] ?? 0),
             'created_at' => $job->getCreatedAt()->getTimestamp(),
             'updated_at' => $job->getUpdatedAt()?->getTimestamp(),
         ];

@@ -1,5 +1,7 @@
+@reference './index.css';
+
 x-dropzone {
-  @apply fixed inset-0 z-1000 bg-main/90 backdrop-blur-xs transition-all duration-300 pointer-events-none
+  @apply fixed inset-0 z-1000 bg-main/90 backdrop-blur-xs transition-[opacity,backdrop-filter] duration-200 pointer-events-none
   flex items-center justify-center
   invisible opacity-0;
 }

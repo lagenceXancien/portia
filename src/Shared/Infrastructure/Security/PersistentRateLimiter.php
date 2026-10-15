@@ -92,6 +92,27 @@ final class PersistentRateLimiter
         );
     }
 
+    /**
+     * Whether the limit is already used up in the current window, without
+     * counting an attempt: a guard that counts only failures checks this
+     * before trusting a correct answer.
+     */
+    public function isExhausted(
+        string $scope,
+        string $identifier,
+        int $limit,
+        int $windowSeconds,
+        ?DateTimeImmutable $now = null,
+    ): bool {
+        $windowStart = intdiv(($now ?? new DateTimeImmutable())->getTimestamp(), $windowSeconds) * $windowSeconds;
+        $attempts = (int) $this->entityManager->getConnection()->fetchOne(
+            'SELECT attempts FROM security_rate_limit WHERE key_hash = :key_hash',
+            ['key_hash' => hash_hmac('sha256', $scope . "\0" . $identifier . "\0" . $windowStart, $this->hmacKey)]
+        );
+
+        return $attempts >= $limit;
+    }
+
     public function prune(?DateTimeImmutable $now = null): int
     {
         return $this->entityManager->getConnection()->executeStatement(

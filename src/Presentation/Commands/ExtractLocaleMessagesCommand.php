@@ -4,164 +4,373 @@ declare(strict_types=1);
 
 namespace Presentation\Commands;
 
-use Easy\Container\Attributes\Inject;
-use Gettext\Generator\PoGenerator;
-use Gettext\Loader\PoLoader;
-use Gettext\Merge;
-use Gettext\Scanner\PhpScanner;
 use Gettext\Translations;
-use Plugin\Domain\Repositories\PluginRepositoryInterface;
-use Shared\Infrastructure\I18n\Twig\Scanner;
+use InvalidArgumentException;
+use Shared\Infrastructure\I18n\Catalog\CatalogRepository;
+use Shared\Infrastructure\I18n\Catalog\Extractor;
+use Shared\Infrastructure\I18n\Target\Target;
+use Shared\Infrastructure\I18n\LocaleSettings;
+use Shared\Infrastructure\I18n\Target\TargetLocator;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-use Twig\Environment;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
 
-#[AsCommand(name: 'app:locale:extract')]
+/**
+ * Collects translatable strings from templates, PHP and JavaScript into the
+ * `.po` catalogs.
+ *
+ * Run it after changing any user-facing string, then `app:locale:translate`
+ * to fill in the new entries.
+ */
+#[AsCommand(
+    name: 'app:locale:extract',
+    description: 'Extract translatable strings into the locale catalogs'
+)]
 class ExtractLocaleMessagesCommand extends Command
 {
+    /** Removing more than this share of a catalog asks for confirmation. */
+    private const PRUNE_WARNING_RATIO = 0.1;
+
     public function __construct(
-        private Environment $twig,
-        private PluginRepositoryInterface $repo,
-
-        #[Inject('config.dirs.root')]
-        private string $rootDir,
-
-        #[Inject('config.dirs.locale')]
-        private string $localeDir,
-
-        #[Inject('config.dirs.views')]
-        private string $viewsDir,
-
-        #[Inject('config.dirs.extensions')]
-        private string $extDir,
+        private TargetLocator $locator,
+        private Extractor $extractor,
+        private CatalogRepository $catalogs,
+        private LocaleSettings $localeSettings,
     ) {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this
+            ->addOption(
+                'target',
+                't',
+                InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                'Target to extract: "core" or a package name; repeatable'
+            )
+            ->addOption(
+                'all',
+                'a',
+                InputOption::VALUE_NONE,
+                'Extract the core application and every package found'
+            )
+            ->addOption(
+                'path',
+                'p',
+                InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                'Scan an arbitrary directory, such as a theme checked out '
+                    . 'from its own repository; repeatable'
+            )
+            ->addOption(
+                'locale-dir',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Where --path should write its catalogs (default: <path>/locale)'
+            )
+            ->addOption(
+                'domain',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Gettext domain for --path (default: read from composer.json)'
+            )
+            ->addOption(
+                'language',
+                'l',
+                InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                'Only these languages; defaults to every catalog that exists, '
+                    . 'or to locale.json for a target that has none yet'
+            )
+            ->addOption(
+                'no-prune',
+                null,
+                InputOption::VALUE_NONE,
+                'Keep entries that no longer appear anywhere in the sources'
+            )
+            ->addOption(
+                'no-build',
+                null,
+                InputOption::VALUE_NONE,
+                'Skip rebuilding the browser catalogs afterwards'
+            );
     }
 
     protected function execute(
         InputInterface $input,
         OutputInterface $output
     ): int {
-        // Create a single translations object for the main domain
-        $mainTranslations = Translations::create('messages');
+        $io = new SymfonyStyle($input, $output);
+        $io->title('Extract locale messages');
 
-        // Extract from main views
-        $this->extractToTranslations(
-            $mainTranslations,
-            $this->rootDir,
-            $this->viewsDir . '/*/*.twig',
-        );
+        try {
+            $targets = $this->targets($input, $io);
+        } catch (InvalidArgumentException $e) {
+            $io->error($e->getMessage());
 
-        // Extract from PHP files
-        $this->extractToTranslations(
-            $mainTranslations,
-            $this->rootDir,
-            $this->rootDir . '/src/*/*.php',
-        );
-
-        // Save main translations
-        $this->saveTranslations($mainTranslations, $this->localeDir);
-
-        // Handle plugins separately
-        foreach ($this->repo as $plugin) {
-            $pluginTranslations = Translations::create(
-                $plugin->context->type->value == 'theme'
-                    ? 'theme'
-                    : $plugin->context->name->value
-            );
-
-            $this->extractToTranslations(
-                $pluginTranslations,
-                $this->extDir . '/' . $plugin->context->name->value,
-                $this->extDir . '/' . $plugin->context->name->value . '/*/*.twig'
-            );
-
-            $this->saveTranslations(
-                $pluginTranslations,
-                $this->extDir . '/' . $plugin->context->name->value . '/locale'
-            );
+            return Command::INVALID;
         }
+
+        if (!$targets) {
+            $io->warning('Nothing selected.');
+
+            return Command::SUCCESS;
+        }
+
+        $rows = [];
+
+        foreach ($targets as $target) {
+            $rows[] = $this->extract($target, $input, $io);
+        }
+
+        $io->newLine();
+        $io->table(
+            ['Target', 'Files', 'Strings', 'Added', 'Removed', 'Languages'],
+            $rows
+        );
+
+        if (!$input->getOption('no-build')) {
+            $this->build($input, $output, $io);
+        }
+
+        $io->success('Catalogs updated.');
 
         return Command::SUCCESS;
     }
 
-    protected function extractToTranslations(
-        Translations $translations,
-        string $baseDir,
-        string $scanGlobPattern
-    ): void {
-        // Create scanner
-        $scanner = new Scanner(
-            $this->twig,
-            $baseDir,
-            $translations
-        );
+    /**
+     * @return Target[]
+     */
+    private function targets(InputInterface $input, SymfonyStyle $io): array
+    {
+        $targets = [];
 
-        $scanner->addReferences(true);
+        foreach ($input->getOption('path') as $path) {
+            $target = $this->locator->custom(
+                $path,
+                $input->getOption('locale-dir'),
+                $input->getOption('domain')
+            );
 
-        if (str_ends_with($scanGlobPattern, '.php')) {
-            $scanner = new PhpScanner($translations);
-            $scanner->addReferences(false);
+            $targets[$target->key] = $target;
         }
 
-        // Set default domain, so any translations with no domain specified,
-        // will be added to that domain
-        if ($translations->getDomain()) {
-            $scanner->setDefaultDomain($translations->getDomain());
+        if ($input->getOption('all')) {
+            return $targets + $this->locator->all();
         }
 
-        // Scan files - this will add to the existing translations object
-        foreach ($this->glob($scanGlobPattern) as $file) {
-            $scanner->scanFile($file);
+        if ($keys = $input->getOption('target')) {
+            return $targets + $this->locator->resolve($keys);
         }
+
+        if ($targets) {
+            return $targets;
+        }
+
+        return $this->ask($input, $io);
     }
 
-    protected function saveTranslations(
-        Translations $translations,
-        string $localeDir
-    ): void {
-        // Get possible languages
-        $languages = array_map(
-            fn($dir) => basename($dir),
-            glob($localeDir . '/*', GLOB_ONLYDIR)
+    /**
+     * @return Target[]
+     */
+    private function ask(InputInterface $input, SymfonyStyle $io): array
+    {
+        $available = $this->locator->all();
+
+        if (count($available) === 1) {
+            return $available;
+        }
+
+        // app:update runs this from the admin area, where there is nobody to
+        // answer. Core is the safe default: a package's catalogs belong to the
+        // package, and are refreshed when its own sources are scanned.
+        if (!$input->isInteractive()) {
+            return [Target::KIND_CORE => $this->locator->core()];
+        }
+
+        $choices = [
+            TargetLocator::ALL => sprintf(
+                'Everything — core and all %d packages',
+                count($available) - 1
+            ),
+        ];
+
+        foreach ($available as $key => $target) {
+            $choices[$key] = $target->isCore()
+                ? $target->label
+                : sprintf('%s — %s (%s)', $key, $target->label, $target->kind);
+        }
+
+        $io->text([
+            'Pick one or several, separated by commas.',
+            'Themes under extra/ are built copies that a theme update replaces. '
+                . 'To translate a theme in its own repository, pass --path instead.',
+        ]);
+
+        $selected = $io->choice(
+            'Which targets should be extracted?',
+            $choices,
+            Target::KIND_CORE,
+            true
         );
 
-        // Save the translations in .po files
-        $generator = new PoGenerator();
-        $loader = new PoLoader();
+        return $this->locator->resolve((array) $selected);
+    }
+
+    /**
+     * @return array{0:string,1:int,2:int,3:string,4:string,5:int}
+     */
+    private function extract(
+        Target $target,
+        InputInterface $input,
+        SymfonyStyle $io
+    ): array {
+        $io->section($target->label);
+
+        $translations = Translations::create($target->domain);
+        $files = $this->extractor->files($target);
+
+        $io->progressStart(count($files));
+
+        foreach ($files as $file) {
+            $this->extractor->scanFile(
+                $target,
+                $translations,
+                $file,
+                function ($file, Throwable $e) use ($io): void {
+                    $io->newLine();
+                    $io->warning(sprintf(
+                        'Skipped %s: %s',
+                        $file->getPathname(),
+                        $e->getMessage()
+                    ));
+                }
+            );
+
+            $io->progressAdvance();
+        }
+
+        $io->progressFinish();
+
+        $languages = $this->languages($target, $input);
+        $added = 0;
+        $removed = 0;
 
         foreach ($languages as $language) {
-            if (!file_exists("{$localeDir}/{$language}/LC_MESSAGES")) {
-                mkdir("{$localeDir}/{$language}/LC_MESSAGES", 0777, true);
-            }
+            $existing = $this->catalogs->load($target, $language);
 
-            $domain = $translations->getDomain();
-            if (file_exists("{$localeDir}/{$language}/LC_MESSAGES/{$domain}.po")) {
-                $finalTranslations = $translations->mergeWith(
-                    $loader->loadFile("{$localeDir}/{$language}/LC_MESSAGES/{$domain}.po"),
-                    Merge::SCAN_AND_LOAD
-                );
-            } else {
-                $finalTranslations = clone $translations;
-            }
-
-            $generator->generateFile(
-                $finalTranslations,
-                "{$localeDir}/{$language}/LC_MESSAGES/{$domain}.po"
+            $result = $this->catalogs->merge(
+                clone $translations,
+                $existing,
+                !$input->getOption('no-prune')
             );
+
+            if (!$this->confirmPruning($result, $language, $io, $input)) {
+                $result = $this->catalogs->merge(
+                    clone $translations,
+                    $existing,
+                    false
+                );
+            }
+
+            $this->catalogs->save($target, $language, $result['result']);
+
+            $added = max($added, $result['added']);
+            $removed = max($removed, $result['removed']);
         }
+
+        $io->text(sprintf(
+            '%d strings in %d files → %d catalogs',
+            count($translations->getTranslations()),
+            count($files),
+            count($languages)
+        ));
+
+        return [
+            $target->key,
+            count($files),
+            count($translations->getTranslations()),
+            $added ? '+' . $added : '0',
+            $removed ? '-' . $removed : '0',
+            count($languages),
+        ];
     }
 
-    private function glob($pattern, $flags = 0)
-    {
-        $files = glob($pattern, $flags);
+    /**
+     * @param array{added:int,removed:int,total:int} $result
+     */
+    private function confirmPruning(
+        array $result,
+        string $language,
+        SymfonyStyle $io,
+        InputInterface $input
+    ): bool {
+        $kept = $result['total'];
+        $removed = $result['removed'];
 
-        foreach (glob(dirname($pattern) . '/*', GLOB_ONLYDIR | GLOB_NOSORT) as $dir) {
-            $files = array_merge($files, $this->glob($dir . '/' . basename($pattern), $flags));
+        if (!$removed || !$input->isInteractive()) {
+            return true;
         }
 
-        return $files;
+        if ($removed < ($kept + $removed) * self::PRUNE_WARNING_RATIO) {
+            return true;
+        }
+
+        $io->newLine();
+
+        return $io->confirm(
+            sprintf(
+                'Extraction drops %d of %d entries from %s. That is a lot — '
+                    . 'is your working tree complete?',
+                $removed,
+                $kept + $removed,
+                $language
+            ),
+            false
+        );
+    }
+
+    /**
+     * Which languages to write.
+     *
+     * A package that has never been extracted has no catalogs yet, so it is
+     * seeded from the languages the app itself ships.
+     *
+     * @return string[]
+     */
+    private function languages(Target $target, InputInterface $input): array
+    {
+        if ($requested = $input->getOption('language')) {
+            return $requested;
+        }
+
+        if ($existing = $target->languages()) {
+            return $existing;
+        }
+
+        return $this->localeSettings->codes() ?: ['en-US'];
+    }
+
+    private function build(
+        InputInterface $input,
+        OutputInterface $output,
+        SymfonyStyle $io
+    ): void {
+        $application = $this->getApplication();
+
+        if (!$application || !$application->has('app:locale:build')) {
+            return;
+        }
+
+        $io->section('Browser catalogs');
+
+        $application->find('app:locale:build')->run(
+            new ArrayInput([]),
+            $output
+        );
     }
 }

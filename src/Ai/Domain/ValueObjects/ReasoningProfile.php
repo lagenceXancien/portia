@@ -51,7 +51,9 @@ final class ReasoningProfile
         }
 
         $normalized = ['mode' => $mode];
-        if (!in_array($mode, ['adaptive', 'extended'], true)) {
+        // An always-thinking model may still take a level (Fable 5, Claude Opus via OpenRouter); without one it is just on.
+        $tunable = $mode === 'intrinsic' && is_array($profile['effort'] ?? null);
+        if (!in_array($mode, ['adaptive', 'extended'], true) && !$tunable) {
             return $normalized;
         }
 
@@ -62,7 +64,7 @@ final class ReasoningProfile
 
         $options = is_array($effort) ? ($effort['options'] ?? null) : null;
         if (!is_array($options)) {
-            return null;
+            return $tunable ? $normalized : null;
         }
 
         $selected = [];
@@ -78,10 +80,14 @@ final class ReasoningProfile
         ));
 
         if ($options === []) {
-            return null;
+            return $tunable ? $normalized : null;
         }
 
         $normalized['effort'] = ['options' => $options];
+        // How the model turns thinking off: Claude Sonnet 5.5 refuses `disabled` and takes `between_tools` (09/10).
+        if (in_array($profile['off'] ?? null, ['disabled', 'between_tools'], true)) {
+            $normalized['off'] = $profile['off'];
+        }
 
         return $normalized;
     }

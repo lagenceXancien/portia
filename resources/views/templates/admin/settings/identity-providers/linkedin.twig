@@ -34,7 +34,7 @@
 					<label class="inline-flex items-center gap-2 cursor-pointer">
 						<input type="checkbox" name="linkedin[is_sso_enabled]" class="hidden peer" {{ option.linkedin.is_sso_enabled is defined and option.linkedin.is_sso_enabled ? 'checked' : '' }} @change="enabled=$el.checked">
 
-						<span class="h-6 w-10 rounded-3xl bg-line relative block peer-checked:bg-success transition-all after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+						<span class="h-6 w-10 rounded-3xl bg-line relative block peer-checked:bg-success transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 						<span class="text-content-dimmed peer-checked:hidden">
 							{{ __("Disabled") }}
@@ -62,7 +62,11 @@
 							{{ p__('label', 'Client secret') }}
 						</label>
 
-						<input type="password" id="linkedin[client_secret]" required name="linkedin[client_secret]" class="mt-2 input" autocomplete="off" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.linkedin.client_secret ?? '' }}"/>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'linkedin[client_secret]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.linkedin.client_secret ?? '',
+							id: 'linkedin[client_secret]',
+						} only %}
 					</div>
 				</template>
 

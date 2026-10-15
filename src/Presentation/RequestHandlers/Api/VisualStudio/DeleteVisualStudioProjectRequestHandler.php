@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Response\JsonResponse;
@@ -19,7 +22,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class DeleteVisualStudioProjectRequestHandler extends VisualStudioProjectsApi implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects
+        private VisualStudioProjectRepositoryInterface $projects,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -29,10 +33,28 @@ class DeleteVisualStudioProjectRequestHandler extends VisualStudioProjectsApi im
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $project = $this->findProject($this->projects, (string) $request->getAttribute('id'), $workspace, $user);
+        $project = $this->findProject(
+            $this->projects,
+            (string) $request->getAttribute('id'),
+            $workspace,
+            $user,
+            AccessCapability::TRASH,
+        );
 
-        $project->setStatus(VisualStudioProjectEntity::STATUS_ARCHIVED);
-        $this->projects->flush();
+        // Le lien public ne survit pas au projet.
+        $metadata = $project->getMetadata() ?? [];
+        if (isset($metadata['read_only_share'])) {
+            unset($metadata['read_only_share']);
+            $project->setMetadata($metadata ?: null);
+        }
+
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($user, $project);
+        } else {
+            $project->setStatus(VisualStudioProjectEntity::STATUS_ARCHIVED);
+            $this->projects->flush();
+        }
 
         return new JsonResponse(['deleted' => true]);
     }

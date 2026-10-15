@@ -1,6 +1,6 @@
 # PPTX Template Example
 
-PowerPoint export is supported in V1 for simple placeholders only.
+PowerPoint export supports simple placeholders and filters.
 
 ## Scalar placeholders
 
@@ -13,14 +13,24 @@ ${generated_at}
 ${workspace_name}
 ```
 
-## V1 limits
+## Filters
 
-- No repeated rows
-- No repeated slides
-- No table cloning
+```text
+${generated_at | date:long}
+${amount | currency:EUR}
+${client_name | upper}
+```
+
+## Limits
+
+- No repeated rows, no repeated slides, no table cloning
+- No repeated or conditional sections: a deck containing an `${each:…}` or an
+  `${if:…}` marker is refused at upload, with the reason
 
 ## Good practice
 
-- Keep the whole placeholder token in one contiguous text run.
-- Do not style half of a placeholder differently, or PowerPoint may split the XML token and make it impossible to replace safely.
+- A placeholder split across text runs by PowerPoint is repaired
+  automatically, so styling half of it no longer prevents the replacement.
+  Retyping the token in one go still gives the most predictable formatting,
+  since the repair keeps the style of the run that opens it.
 - Prefer short placeholders in titles, subtitles, and bullet content.

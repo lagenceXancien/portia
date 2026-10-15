@@ -8,6 +8,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Workspace\Application\Commands\DeleteWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Events\WorkspaceDeletedEvent;
+use Workspace\Domain\Events\WorkspaceDeletingEvent;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
@@ -28,6 +29,8 @@ class DeleteWorkspaceCommandHandler
             ? $cmd->ws
             : $this->repo->ofId($cmd->ws);
 
+        // External control planes must acknowledge deletion before local provenance is cascaded.
+        $this->dispatcher->dispatch(new WorkspaceDeletingEvent($ws));
         $this->repo->remove($ws);
 
         // Dispatch the workspace created event

@@ -1,9 +1,21 @@
 <!doctype html>
+{#
+  Private mode. Available when both the install and the workspace's plan
+  offer it. `data-temporary` marks it on — rendered from the request, which
+  carries the mode in a cookie, so the page paints private from the first
+  frame. `data-private-scope` marks the pages the dimmed canvas applies to:
+  the app, but not the settings area (settings, billing, usage, workspace),
+  where nothing is generated.
+#}
+{% set private_mode_available = option.features.private_mode.is_enabled|default(false)
+  and (workspace is defined and workspace.subscription.plan.config.private_mode|default(false)) %}
 <html
   class="group/html {{ view_namespace in ['app', 'admin'] ? 'h-screen overflow-hidden' : '' }}"
   lang="{{ locale.code|default('en-US') }}"
   dir="{{ locale.dir|default('ltr') }}"
-  data-color-scheme="{{ (option.color_scheme ?? {})|json_encode|raw|e("html_attr") }}">
+  {% if private_mode_available and private_mode.active|default(false) and not private_mode_excluded|default(false) %}data-temporary{% endif %}
+  {% if view_namespace|default(null) == 'app' and nav_mode|default('primary') != 'settings' and not private_mode_excluded|default(false) %}data-private-scope{% endif %}
+  data-color-scheme="{{ (option.color_scheme ?? {})|json_encode|raw|e("html_attr") }}"{{ embedded|default(false) ? ' data-embedded' : '' }}>
 
 <head>
   {% set site_name = option.site.name is defined and option.site.name ? option.site.name : 'Avatawork' %}
@@ -13,7 +25,7 @@
 
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="application-name" content="{{ site_name }}">
   <meta name="description" content="{{ site_description }}">
   <meta name="theme-color" content="#111827">
@@ -21,7 +33,8 @@
 
   <style>[x-cloak]{display:none!important}</style>
 
-  <base href="/">
+  {# Embedded (02/10): a link leaves the Canvas for the whole window, never opens the app inside it. #}
+  <base href="/"{{ embedded|default(false) ? ' target="_top"' : '' }}>
 
   <link rel="icon" href="/assets/favicon.f7d410b6.svg" type="image/svg+xml">
 
@@ -38,17 +51,26 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif:wght@100;300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Noto+Serif:wght@100;300;400;500;600;700&display=swap">
 
   {% include "snippets/css-variables.twig" %}
+  {% block fonts %}{% endblock %}
   {% block styles %}{% endblock %}
 
   <script>
-    // Prevent iframe hijacking
-    this.top.location !== this.location && (this.top.location = this.location);
+    // Prevent iframe hijacking. A page embedded in the app itself (the document editor in the chat's
+    // Canvas, 02/10) stays where it is: the headers already refuse any other site (frame-ancestors 'self').
+    {% if not embedded|default(false) %}this.top.location !== this.location && (this.top.location = this.location);{% endif %}
 
     if ('collapsed' in localStorage) {
       document.documentElement.dataset.collapsed = true;
+    }
+
+    // Restore the right panel before paint, so a panel the user left open does
+    // not slide in again on every page load. The pane key is applied by
+    // SidebarController once the element exists.
+    if ('sidebar' in localStorage) {
+      document.documentElement.dataset.sidebar = true;
     }
   </script>
 
@@ -61,565 +83,79 @@
       ...JSON.parse(document.documentElement.dataset.colorScheme),
     };
 
+    // `mode_preference` is what the user chose — 'system', 'light' or 'dark'.
+    // `mode` stays the resolved concrete value everything else reads, so
+    // choosing 'system' re-resolves on every load instead of freezing to
+    // whatever the OS happened to be the first time.
+    let systemMode = function () {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    };
+
     if (scheme.modes.length > 1) {
-      if (!('mode' in localStorage) || scheme.modes.indexOf(localStorage.mode) === -1) {
-        if (scheme.default === 'system') {
-          localStorage.mode = window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light';
-        } else {
-          localStorage.mode = scheme.default;
-        }
+      // Carry existing visitors over: an already-chosen concrete mode becomes
+      // their explicit preference, so nobody's theme flips on upgrade.
+      if (!('mode_preference' in localStorage)) {
+        localStorage.mode_preference = scheme.modes.indexOf(localStorage.mode) !== -1
+          ? localStorage.mode
+          : scheme.default;
       }
+
+      let pref = localStorage.mode_preference;
+
+      localStorage.mode = scheme.modes.indexOf(pref) !== -1
+        ? pref
+        : systemMode();
     } else if (scheme.modes.length === 1) {
       localStorage.mode = scheme.modes[0];
     } else {
-      localStorage.mode = window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light';
+      localStorage.mode = systemMode();
     }
 
     document.documentElement.dataset.mode = localStorage.mode;
   </script>
 
-  <script>
-    window.locale = {
-      messages: {
-        'An unexpected error occurred! Please try again later!': '{{ __("An unexpected error occurred! Please try again later!")|e("js") }}',
-        'Category has been updated successfully!': '{{ __("Category has been updated successfully!")|e("js") }}',
-        'Category has been created successfully!': '{{ __("Category has been created successfully!")|e("js") }}',
-        'Plan has been updated successfully!': '{{ __("Plan has been updated successfully!")|e("js") }}',
-        'Plan has been created successfully!': '{{ __("Plan has been created successfully!")|e("js") }}',
-        'Template has been updated successfully!': '{{ __("Template has been updated successfully!")|e("js") }}',
-        'Template has been created successfully!': '{{ __("Template has been created successfully!")|e("js") }}',
-        'Template has been deleted successfully!': '{{ __("Template has been deleted successfully!")|e("js") }}',
-        'Changes saved successfully!': '{{ __("Changes saved successfully!")|e("js") }}',
-        'Cache cleared successfully!': '{{ __("Cache cleared successfully!")|e("js") }}',
-        'User has been updated successfully!': '{{ __("User has been updated successfully!")|e("js") }}',
-        'User has been created successfully!': '{{ __("User has been created successfully!")|e("js") }}',
-        'Email sent successfully!': '{{ __("Email sent successfully!")|e("js") }}',
-        'You have run out of credits. Please purchase more credits to continue using the app.': '{{ __("You have run out of credits. Please purchase more credits to continue using the app.")|e("js") }}',
-        'Document copied to clipboard!': '{{ __("Document copied to clipboard!")|e("js") }}',
-        'Document saved successfully!': '{{ __("Document saved successfully!")|e("js") }}',
-        'Document deleted successfully!': '{{ __("Document deleted successfully!")|e("js") }}',
-        'Subscription cancelled!': '{{ __("Subscription cancelled!")|e("js") }}',
-        'Document has been updated successfully!': '{{ __("Document has been updated successfully!")|e("js") }}',
-        'Image copied to clipboard!': '{{ __("Image copied to clipboard!")|e("js") }}',
-        'Invalid credentials. Please try again.': '{{ __("Invalid credentials. Please try again.")|e("js") }}',
-        'Click to copy': '{{ __("Click to copy")|e("js") }}',
-        'Copied to clipboard': '{{ __("Copied to clipboard")|e("js") }}',
-        'Resource UUID is copied to the clipboard.': '{{ __("Resource UUID is copied to the clipboard.")|e("js") }}',
-        'Workspace name updated!': '{{ __("Workspace name updated!")|e("js") }}',
-        'You\'ve been added to the :name workspace!': '{{ __("You\'ve been added to the :name workspace!")|e("js") }}',
-        'Your card number is incomplete.': '{{ __("Your card number is incomplete.")|e("js") }}',
-        'Invalid card number': '{{ __("Invalid card number")|e("js") }}',
-        'Your card\'s security code is incomplete.': '{{ __("Your card\'s security code is incomplete.")|e("js") }}',
-        'Your card\'s security code is invalid.': '{{ __("Your card\'s security code is invalid.")|e("js") }}',
-        'Your card\'s expiration date is incomplete.': '{{ __("Your card\'s expiration date is incomplete.")|e("js") }}',
-        'Your card\'s expiration date is invalid.': '{{ __("Your card\'s expiration date is invalid.")|e("js") }}',
-        'Insufficient credits': '{{ __("Insufficient credits to perform this operation.")|e("js") }}',
-        'Copied to clipboard!': '{{ __("Copied to clipboard!")|e("js") }}',
-        'Conversation has been deleted successfully.': '{{ __("Conversation has been deleted successfully.")|e("js") }}',
-        'Speech has been deleted successfully.': '{{ __("Speech has been deleted successfully.")|e("js") }}',
-        'Data unit has been deleted successfully.': '{{ __("Data unit has been deleted successfully.")|e("js") }}',
-        'Knowledge source has been deleted successfully.': '{{ __("Knowledge source has been deleted successfully.")|e("js") }}',
-        'File size must be less than 25MB.': '{{ __("File size must be less than 25MB.")|e("js") }}',
-        'File must be in a supported audio/video format.': '{{ __("File must be in a supported audio/video format.")|e("js") }}',
-        'The JSON payload is invalid.': '{{ __("The JSON payload is invalid.")|e("js") }}',
-        'Unable to update the conversation pin.': '{{ __("Unable to update the conversation pin.")|e("js") }}',
-        'Unable to save conversation context.': '{{ __("Unable to save conversation context.")|e("js") }}',
-        'Unable to upload: :files': '{{ __("Unable to upload: :files")|e("js") }}',
-        'Output templates have been added successfully.': '{{ __("Output templates have been added successfully.")|e("js") }}',
-        'Default output template has been updated successfully.': '{{ __("Default output template has been updated successfully.")|e("js") }}',
-        'Output template has been deleted successfully.': '{{ __("Output template has been deleted successfully.")|e("js") }}',
-        'Describe your idea first, then launch the AI assistant.': '{{ __("Describe your idea first, then launch the AI assistant.")|e("js") }}',
-        'The prompt is ready. Review it, then confirm to fill the field.': '{{ __("The prompt is ready. Review it, then confirm to fill the field.")|e("js") }}',
-        'The AI assistant returned an empty prompt. Try clarifying what you need.': '{{ __("The AI assistant returned an empty prompt. Try clarifying what you need.")|e("js") }}',
-        'The template was created, but some output templates could not be uploaded. Finish the setup from the edit page.': '{{ __("The template was created, but some output templates could not be uploaded. Finish the setup from the edit page.")|e("js") }}',
-        'Unsupported output template format': '{{ __("Unsupported output template format")|e("js") }}',
-        'One time': '{{ __("One time")|e("js") }}',
-        'Lifetime': '{{ __("Lifetime")|e("js") }}',
-        'Monthly': '{{ __("Monthly")|e("js") }}',
-        'Yearly': '{{ __("Yearly")|e("js") }}',
-        'Deleted successfully!': '{{ __("Deleted successfully!")|e("js") }}',
-        'Invitation sent!': '{{ __("Invitation sent!")|e("js") }}',
-        'The email you entered is already taken.': '{{ __("The email you entered is already taken.")|e("js") }}',
-        'Order has been updated successfully!': '{{ __("Order has been updated successfully!")|e("js") }}',
-        'Voice has been cloned successfully!': '{{ __("Voice has been cloned successfully!")|e("js") }}',
-        'Unlimited': '{{ __("Unlimited")|e("js") }}',
-        'You\'ve used all included usage. Upgrade your plan or purchase additional usage.': '{{ __("You\'ve used all included usage. Upgrade your plan or purchase additional usage.")|e("js") }}',
-        'Workspace': '{{ __("Workspace")|e("js") }}',
-        'Private': '{{ __("Private")|e("js") }}',
-        'System': '{{ __("System")|e("js") }}',
-        'Active': '{{ __("Active")|e("js") }}',
-        'Paused': '{{ __("Paused")|e("js") }}',
-        'Completed': '{{ __("Completed")|e("js") }}',
-        'Failed': '{{ __("Failed")|e("js") }}',
-        'Partial': '{{ __("Partial")|e("js") }}',
-        'Running': '{{ __("Running")|e("js") }}',
-        'Unknown': '{{ __("Unknown")|e("js") }}',
-        'Mon': '{{ __("Mon")|e("js") }}',
-        'Tue': '{{ __("Tue")|e("js") }}',
-        'Wed': '{{ __("Wed")|e("js") }}',
-        'Thu': '{{ __("Thu")|e("js") }}',
-        'Fri': '{{ __("Fri")|e("js") }}',
-        'Sat': '{{ __("Sat")|e("js") }}',
-        'Sun': '{{ __("Sun")|e("js") }}',
-        'AI': '{{ __("AI")|e("js") }}',
-        'Context': '{{ __("Context")|e("js") }}',
-        'Client context': '{{ __("Client context")|e("js") }}',
-        'No client context': '{{ __("No client context")|e("js") }}',
-        'Search clients': '{{ p__("placeholder", "Search clients")|e("js") }}',
-        'Choose client': '{{ __("Choose client")|e("js") }}',
-        'Change client': '{{ __("Change client")|e("js") }}',
-        'Client Room': '{{ __("Client Room")|e("js") }}',
-        'Queued': '{{ __("Queued")|e("js") }}',
-        'Processing': '{{ __("Processing")|e("js") }}',
-        'All clients': '{{ __("All clients")|e("js") }}',
-        'Companies': '{{ p__("label", "Companies")|e("js") }}',
-        'Contacts': '{{ p__("label", "Contacts")|e("js") }}',
-        'Prospect': '{{ p__("input-value", "Prospect")|e("js") }}',
-        'Customer': '{{ p__("input-value", "Customer")|e("js") }}',
-        'Archived': '{{ p__("input-value", "Archived")|e("js") }}',
-        'Lead': '{{ p__("input-value", "Lead")|e("js") }}',
-        'Qualified': '{{ p__("input-value", "Qualified")|e("js") }}',
-        'Proposal': '{{ p__("input-value", "Proposal")|e("js") }}',
-        'Won': '{{ p__("input-value", "Won")|e("js") }}',
-        'Lost': '{{ p__("input-value", "Lost")|e("js") }}',
-        'Note': '{{ p__("input-value", "Note")|e("js") }}',
-        'Call': '{{ p__("input-value", "Call")|e("js") }}',
-        'Email': '{{ p__("input-value", "Email")|e("js") }}',
-        'Meeting': '{{ p__("input-value", "Meeting")|e("js") }}',
-        'Task': '{{ p__("input-value", "Task")|e("js") }}',
-        'Library': '{{ __("Library")|e("js") }}',
-        'Conversation': '{{ p__("input-value", "Conversation")|e("js") }}',
-        'Source': '{{ p__("input-value", "Source")|e("js") }}',
-        'Assistant': '{{ p__("input-value", "Assistant")|e("js") }}',
-        'File': '{{ p__("input-value", "File")|e("js") }}',
-        'High': '{{ __("High")|e("js") }}',
-        'Medium': '{{ __("Medium")|e("js") }}',
-        'Low': '{{ __("Low")|e("js") }}',
-        'No date': '{{ __("No date")|e("js") }}',
-        'No amount': '{{ __("No amount")|e("js") }}',
-        'Resource has been linked to the client.': '{{ __("Resource has been linked to the client.")|e("js") }}',
-        'Client has been created successfully.': '{{ __("Client has been created successfully.")|e("js") }}',
-        'Client has been updated successfully.': '{{ __("Client has been updated successfully.")|e("js") }}',
-        'Client insight could not be loaded right now.': '{{ __("Client insight could not be loaded right now.")|e("js") }}',
-        'Client insight has been generated successfully.': '{{ __("Client insight has been generated successfully.")|e("js") }}',
-        'Client insight is queued in the background.': '{{ __("Client insight is queued in the background.")|e("js") }}',
-        'Client insight could not be generated right now.': '{{ __("Client insight could not be generated right now.")|e("js") }}',
-        'Client follow-up has been generated successfully.': '{{ __("Client follow-up has been generated successfully.")|e("js") }}',
-        'Client follow-up is queued in the background.': '{{ __("Client follow-up is queued in the background.")|e("js") }}',
-        'Client follow-up could not be generated right now.': '{{ __("Client follow-up could not be generated right now.")|e("js") }}',
-        'Generating the AI relationship summary...': '{{ __("Generating the AI relationship summary...")|e("js") }}',
-        'Refreshing the local client context...': '{{ __("Refreshing the local client context...")|e("js") }}',
-        'The AI provider is taking longer than expected. The generation is queued in the background.': '{{ __("The AI provider is taking longer than expected. The generation is queued in the background.")|e("js") }}',
-        'The AI relationship summary is being generated in the background.': '{{ __("The AI relationship summary is being generated in the background.")|e("js") }}',
-        'The AI provider is taking longer than expected. Local client context is shown for now.': '{{ __("The AI provider is taking longer than expected. Local client context is shown for now.")|e("js") }}',
-        'Generating the follow-up draft...': '{{ __("Generating the follow-up draft...")|e("js") }}',
-        'The follow-up draft is queued in the background.': '{{ __("The follow-up draft is queued in the background.")|e("js") }}',
-        'The follow-up draft is being generated in the background.': '{{ __("The follow-up draft is being generated in the background.")|e("js") }}',
-        'The AI provider is taking longer than expected. Try the follow-up again in a moment.': '{{ __("The AI provider is taking longer than expected. Try the follow-up again in a moment.")|e("js") }}',
-        'Contact has been updated successfully.': '{{ __("Contact has been updated successfully.")|e("js") }}',
-        'Contact has been added successfully.': '{{ __("Contact has been added successfully.")|e("js") }}',
-        'Opportunity has been updated successfully.': '{{ __("Opportunity has been updated successfully.")|e("js") }}',
-        'Opportunity has been added successfully.': '{{ __("Opportunity has been added successfully.")|e("js") }}',
-        'Activity has been updated successfully.': '{{ __("Activity has been updated successfully.")|e("js") }}',
-        'Activity has been added successfully.': '{{ __("Activity has been added successfully.")|e("js") }}',
-        'Activity has been reopened.': '{{ __("Activity has been reopened.")|e("js") }}',
-        'Activity has been completed.': '{{ __("Activity has been completed.")|e("js") }}',
-        'Workspace link has been updated successfully.': '{{ __("Workspace link has been updated successfully.")|e("js") }}',
-        'Workspace link has been added successfully.': '{{ __("Workspace link has been added successfully.")|e("js") }}',
-        'Workspace links have been added successfully.': '{{ __("Workspace links have been added successfully.")|e("js") }}',
-        'Select at least one workspace object.': '{{ __("Select at least one workspace object.")|e("js") }}',
-        'Item has been removed successfully.': '{{ __("Item has been removed successfully.")|e("js") }}',
-        'Resource removed from workspace': '{{ __("Resource removed from workspace")|e("js") }}',
-        'Resource unavailable': '{{ __("Resource unavailable")|e("js") }}',
-        'CSV only': '{{ __("CSV only")|e("js") }}',
-        'Choose a CSV file first.': '{{ __("Choose a CSV file first.")|e("js") }}',
-        'CSV row': '{{ __("CSV row")|e("js") }}',
-        'Create': '{{ p__("button", "Create")|e("js") }}',
-        'Duplicate': '{{ __("Duplicate")|e("js") }}',
-        'Error': '{{ __("Error")|e("js") }}',
-        'Writer': '{{ __("Writer")|e("js") }}',
-        'Copy': '{{ __("Copy")|e("js") }}',
-        'Markdown': '{{ __("Markdown")|e("js") }}',
-        'Bold': '{{ __("Bold")|e("js") }}',
-        'Italic': '{{ __("Italic")|e("js") }}',
-        'Underline': '{{ __("Underline")|e("js") }}',
-        'Code': '{{ __("Code")|e("js") }}',
-        'Untitled resource': '{{ __("Untitled resource")|e("js") }}',
-        'Saved': '{{ __("Saved")|e("js") }}',
-        'Saving...': '{{ __("Saving...")|e("js") }}',
-        'Unsaved changes': '{{ __("Unsaved changes")|e("js") }}',
-        'Save error': '{{ __("Save error")|e("js") }}',
-        'Delete': '{{ __("Delete")|e("js") }}',
-        'Generating...': '{{ __("Generating...")|e("js") }}',
-        'Ask anything...': '{{ __("Ask anything...")|e("js") }}',
-        'Generation failed.': '{{ __("Generation failed.")|e("js") }}',
-        'Writing...': '{{ __("Writing...")|e("js") }}',
-        'Send': '{{ __("Send")|e("js") }}',
-        'Stop': '{{ __("Stop")|e("js") }}',
-        'You': '{{ __("You")|e("js") }}',
-        'Replace selection': '{{ __("Replace selection")|e("js") }}',
-        'AI returned no usable text. Try selecting text or using a custom instruction.': '{{ __("AI returned no usable text. Try selecting text or using a custom instruction.")|e("js") }}',
-        'Arabic': '{{ __("Arabic")|e("js") }}',
-        'Ask AI': '{{ __("Ask AI")|e("js") }}',
-        'Block': '{{ __("Block")|e("js") }}',
-        'Block replaced.': '{{ __("Block replaced.")|e("js") }}',
-        'Blue': '{{ __("Blue")|e("js") }}',
-        'Bulgarian': '{{ __("Bulgarian")|e("js") }}',
-        'Bullet list': '{{ __("Bullet list")|e("js") }}',
-        'Cell': '{{ __("Cell")|e("js") }}',
-        'Checklist': '{{ __("Checklist")|e("js") }}',
-        'Chinese Simplified': '{{ __("Chinese Simplified")|e("js") }}',
-        'Chinese Traditional': '{{ __("Chinese Traditional")|e("js") }}',
-        'Collaborator': '{{ __("Collaborator")|e("js") }}',
-        'collaborators are editing this block': '{{ __("collaborators are editing this block")|e("js") }}',
-        'Color': '{{ __("Color")|e("js") }}',
-        'Comment': '{{ __("Comment")|e("js") }}',
-        'Comment added.': '{{ __("Comment added.")|e("js") }}',
-        'Comments were reloaded from another tab.': '{{ __("Comments were reloaded from another tab.")|e("js") }}',
-        'Conflict detected': '{{ __("Conflict detected")|e("js") }}',
-        'Continue writing': '{{ __("Continue writing")|e("js") }}',
-        'Counter type': '{{ __("Counter type")|e("js") }}',
-        'Copied to clipboard.': '{{ __("Copied to clipboard.")|e("js") }}',
-        'Copy Markdown': '{{ __("Copy Markdown")|e("js") }}',
-        'Convert to': '{{ __("Convert to")|e("js") }}',
-        'Could not add comment.': '{{ __("Could not add comment.")|e("js") }}',
-        'Could not add reply.': '{{ __("Could not add reply.")|e("js") }}',
-        'Could not load history.': '{{ __("Could not load history.")|e("js") }}',
-        'Could not resolve comment.': '{{ __("Could not resolve comment.")|e("js") }}',
-        'Could not restore version.': '{{ __("Could not restore version.")|e("js") }}',
-        'Croatian': '{{ __("Croatian")|e("js") }}',
-        'Czech': '{{ __("Czech")|e("js") }}',
-        'Danish': '{{ __("Danish")|e("js") }}',
-        'Dark': '{{ __("Dark")|e("js") }}',
-        'Default': '{{ __("Default")|e("js") }}',
-        'Delete block?': '{{ __("Delete block?")|e("js") }}',
-        'Document context': '{{ __("Document context")|e("js") }}',
-        'Download Markdown': '{{ __("Download Markdown")|e("js") }}',
-        'Drag to move': '{{ __("Drag to move")|e("js") }}',
-        'Dutch': '{{ __("Dutch")|e("js") }}',
-        'English': '{{ __("English")|e("js") }}',
-        'Estonian': '{{ __("Estonian")|e("js") }}',
-        'Finnish': '{{ __("Finnish")|e("js") }}',
-        'Fix spelling & grammar': '{{ __("Fix spelling & grammar")|e("js") }}',
-        'Filter': '{{ __("Filter")|e("js") }}',
-        'French': '{{ __("French")|e("js") }}',
-        'Generated document': '{{ __("Generated document")|e("js") }}',
-        'Generated image': '{{ __("Generated image")|e("js") }}',
-        'Generated PDF': '{{ __("Generated PDF")|e("js") }}',
-        'Generating document...': '{{ __("Generating document...")|e("js") }}',
-        'Generating image...': '{{ __("Generating image...")|e("js") }}',
-        'Generating PDF...': '{{ __("Generating PDF...")|e("js") }}',
-        'Generation stopped.': '{{ __("Generation stopped.")|e("js") }}',
-        'German': '{{ __("German")|e("js") }}',
-        'Greek': '{{ __("Greek")|e("js") }}',
-        'Green': '{{ __("Green")|e("js") }}',
-        'Heading': '{{ __("Heading")|e("js") }}',
-        'Heading 1': '{{ __("Heading 1")|e("js") }}',
-        'Heading 2': '{{ __("Heading 2")|e("js") }}',
-        'Heading 3': '{{ __("Heading 3")|e("js") }}',
-        'Hebrew': '{{ __("Hebrew")|e("js") }}',
-        'Hindi': '{{ __("Hindi")|e("js") }}',
-        'Hungarian': '{{ __("Hungarian")|e("js") }}',
-        'Improve writing': '{{ __("Improve writing")|e("js") }}',
-        'Indonesian': '{{ __("Indonesian")|e("js") }}',
-        'Inserted into document.': '{{ __("Inserted into document.")|e("js") }}',
-        'is editing this block': '{{ __("is editing this block")|e("js") }}',
-        'Italian': '{{ __("Italian")|e("js") }}',
-        'Japanese': '{{ __("Japanese")|e("js") }}',
-        'Korean': '{{ __("Korean")|e("js") }}',
-        'Latest version loaded.': '{{ __("Latest version loaded.")|e("js") }}',
-        'Latvian': '{{ __("Latvian")|e("js") }}',
-        'Lithuanian': '{{ __("Lithuanian")|e("js") }}',
-        'Make longer': '{{ __("Make longer")|e("js") }}',
-        'Make shorter': '{{ __("Make shorter")|e("js") }}',
-        'Move down': '{{ __("Move down")|e("js") }}',
-        'Move up': '{{ __("Move up")|e("js") }}',
-        'Norwegian': '{{ __("Norwegian")|e("js") }}',
-        'Nothing found': '{{ __("Nothing found")|e("js") }}',
-        'Numbered list': '{{ __("Numbered list")|e("js") }}',
-        'Offline': '{{ __("Offline")|e("js") }}',
-        'Opening AI commands...': '{{ __("Opening AI commands...")|e("js") }}',
-        'Open block menu': '{{ __("Open block menu")|e("js") }}',
-        'Ordered': '{{ __("Ordered")|e("js") }}',
-        'Ordered List': '{{ __("Ordered List")|e("js") }}',
-        'Persian': '{{ __("Persian")|e("js") }}',
-        'Polish': '{{ __("Polish")|e("js") }}',
-        'Portuguese': '{{ __("Portuguese")|e("js") }}',
-        'Purple': '{{ __("Purple")|e("js") }}',
-        'Quote': '{{ __("Quote")|e("js") }}',
-        'Reading document...': '{{ __("Reading document...")|e("js") }}',
-        'Red': '{{ __("Red")|e("js") }}',
-        'Remote changes were merged with your edits.': '{{ __("Remote changes were merged with your edits.")|e("js") }}',
-        'Restore this document version?': '{{ __("Restore this document version?")|e("js") }}',
-        'Retrieved client context': '{{ __("Retrieved client context")|e("js") }}',
-        'Retrieved key facts': '{{ __("Retrieved key facts")|e("js") }}',
-        'Retrieving client context...': '{{ __("Retrieving client context...")|e("js") }}',
-        'Retrieving key facts...': '{{ __("Retrieving key facts...")|e("js") }}',
-        'Retrying save...': '{{ __("Retrying save...")|e("js") }}',
-        'Review this document excerpt.': '{{ __("Review this document excerpt.")|e("js") }}',
-        'Romanian': '{{ __("Romanian")|e("js") }}',
-        'Russian': '{{ __("Russian")|e("js") }}',
-        'Save queued': '{{ __("Save queued")|e("js") }}',
-        'Scraped website': '{{ __("Scraped website")|e("js") }}',
-        'Scraping website...': '{{ __("Scraping website...")|e("js") }}',
-        'Searched Google': '{{ __("Searched Google")|e("js") }}',
-        'Searched knowledge base': '{{ __("Searched knowledge base")|e("js") }}',
-        'Searched uploaded files': '{{ __("Searched uploaded files")|e("js") }}',
-        'Searching Google...': '{{ __("Searching Google...")|e("js") }}',
-        'Searching knowledge base...': '{{ __("Searching knowledge base...")|e("js") }}',
-        'Searching uploaded files...': '{{ __("Searching uploaded files...")|e("js") }}',
-        'Selection replaced.': '{{ __("Selection replaced.")|e("js") }}',
-        'Align Left': '{{ __("Align Left")|e("js") }}',
-        'Align Center': '{{ __("Align Center")|e("js") }}',
-        'Serbian': '{{ __("Serbian")|e("js") }}',
-        'Simplify language': '{{ __("Simplify language")|e("js") }}',
-        'Slovak': '{{ __("Slovak")|e("js") }}',
-        'Slovenian': '{{ __("Slovenian")|e("js") }}',
-        'Spanish': '{{ __("Spanish")|e("js") }}',
-        'Start writing...': '{{ __("Start writing...")|e("js") }}',
-        'Swahili': '{{ __("Swahili")|e("js") }}',
-        'Swedish': '{{ __("Swedish")|e("js") }}',
-        'Table': '{{ __("Table")|e("js") }}',
-        'Text': '{{ __("Text")|e("js") }}',
-        'Start with': '{{ __("Start with")|e("js") }}',
-        'Thai': '{{ __("Thai")|e("js") }}',
-        'Todo list': '{{ __("Todo list")|e("js") }}',
-        'Translate': '{{ __("Translate")|e("js") }}',
-        'Turkish': '{{ __("Turkish")|e("js") }}',
-        'Turn into': '{{ __("Turn into")|e("js") }}',
-        'Unordered': '{{ __("Unordered")|e("js") }}',
-        'Unordered List': '{{ __("Unordered List")|e("js") }}',
-        'Ukrainian': '{{ __("Ukrainian")|e("js") }}',
-        'Urdu': '{{ __("Urdu")|e("js") }}',
-        'Version restored.': '{{ __("Version restored.")|e("js") }}',
-        'Vietnamese': '{{ __("Vietnamese")|e("js") }}',
-        // Messages used by client-side features and notifications.
-        'A generation is already running.': '{{ __("A generation is already running.")|e("js") }}',
-        'Add': '{{ __("Add")|e("js") }}',
-        'Add at least one node before saving a template.': '{{ __("Add at least one node before saving a template.")|e("js") }}',
-        'Add-on credits adjusted successfully!': '{{ __("Add-on credits adjusted successfully!")|e("js") }}',
-        'Asset': '{{ __("Asset")|e("js") }}',
-        'Audio recording is not supported in this browser.': '{{ __("Audio recording is not supported in this browser.")|e("js") }}',
-        'Blocked by governance': '{{ __("Blocked by governance")|e("js") }}',
-        'Bold graphic': '{{ __("Bold graphic")|e("js") }}',
-        'Cancel the active generation before clearing an output.': '{{ __("Cancel the active generation before clearing an output.")|e("js") }}',
-        'Cancel the active generation before duplicating this project.': '{{ __("Cancel the active generation before duplicating this project.")|e("js") }}',
-        'Cancel the active generation before importing a flow.': '{{ __("Cancel the active generation before importing a flow.")|e("js") }}',
-        'Cancel the active generation before resetting a node.': '{{ __("Cancel the active generation before resetting a node.")|e("js") }}',
-        'Cancel the active generation before sharing this project.': '{{ __("Cancel the active generation before sharing this project.")|e("js") }}',
-        'Canvas is not ready yet.': '{{ __("Canvas is not ready yet.")|e("js") }}',
-        'Checked web monitor': '{{ __("Checked web monitor")|e("js") }}',
-        'Checking web monitor...': '{{ __("Checking web monitor...")|e("js") }}',
-        'Choose': '{{ __("Choose")|e("js") }}',
-        'Cinematic': '{{ __("Cinematic")|e("js") }}',
-        'Classification has been deleted successfully.': '{{ __("Classification has been deleted successfully.")|e("js") }}',
-        'Clean commercial': '{{ __("Clean commercial")|e("js") }}',
-        'Click the AI button to turn this rough idea into a reusable PromptKit prompt with clean variables.': '{{ __("Click the AI button to turn this rough idea into a reusable PromptKit prompt with clean variables.")|e("js") }}',
-        'Close': '{{ __("Close")|e("js") }}',
-        'Cool minimal': '{{ __("Cool minimal")|e("js") }}',
-        'Could not access microphone. Please check your browser permissions.': '{{ __("Could not access microphone. Please check your browser permissions.")|e("js") }}',
-        'Could not access the microphone.': '{{ __("Could not access the microphone.")|e("js") }}',
-        'Could not start audio recording.': '{{ __("Could not start audio recording.")|e("js") }}',
-        'Coupon has been created successfully!': '{{ __("Coupon has been created successfully!")|e("js") }}',
-        'Coupon has been updated successfully!': '{{ __("Coupon has been updated successfully!")|e("js") }}',
-        'Crawled website': '{{ __("Crawled website")|e("js") }}',
-        'Crawling website...': '{{ __("Crawling website...")|e("js") }}',
-        'Create a source image for video.': '{{ __("Create a source image for video.")|e("js") }}',
-        'Create the campaign still frame.': '{{ __("Create the campaign still frame.")|e("js") }}',
-        'Dark & moody': '{{ __("Dark & moody")|e("js") }}',
-        'Describe the idea first, then click the AI button.': '{{ __("Describe the idea first, then click the AI button.")|e("js") }}',
-        'Describe the result you want or add some useful context first.': '{{ __("Describe the result you want or add some useful context first.")|e("js") }}',
-        'Describe your idea in one or two concrete sentences. Mention the result you want, who it is for, and what should stay reusable.': '{{ __("Describe your idea in one or two concrete sentences. Mention the result you want, who it is for, and what should stay reusable.")|e("js") }}',
-        'Documentary': '{{ __("Documentary")|e("js") }}',
-        'Download': '{{ __("Download")|e("js") }}',
-        'Earth tones': '{{ __("Earth tones")|e("js") }}',
-        'Editorial': '{{ __("Editorial")|e("js") }}',
-        'Embeddings to delete': '{{ __("Embeddings to delete")|e("js") }}',
-        'Enter a replacement key or use Delete.': '{{ __("Enter a replacement key or use Delete.")|e("js") }}',
-        'Existing product or campaign asset.': '{{ __("Existing product or campaign asset.")|e("js") }}',
-        'Export sent to your email!': '{{ __("Export sent to your email!")|e("js") }}',
-        'Extracted web data': '{{ __("Extracted web data")|e("js") }}',
-        'Extracting web data...': '{{ __("Extracting web data...")|e("js") }}',
-        'Failed to create model!': '{{ __("Failed to create model!")|e("js") }}',
-        'Failed to delete model!': '{{ __("Failed to delete model!")|e("js") }}',
-        'Failed to import models': '{{ __("Failed to import models")|e("js") }}',
-        'Failed to update model!': '{{ __("Failed to update model!")|e("js") }}',
-        'Failed, retry possible': '{{ __("Failed, retry possible")|e("js") }}',
-        'Files to delete': '{{ __("Files to delete")|e("js") }}',
-        'Flow arranged.': '{{ __("Flow arranged.")|e("js") }}',
-        'Flow exported.': '{{ __("Flow exported.")|e("js") }}',
-        'Flow imported locally.': '{{ __("Flow imported locally.")|e("js") }}',
-        'Flow imported.': '{{ __("Flow imported.")|e("js") }}',
-        'Force lip sync': '{{ __("Force lip sync")|e("js") }}',
-        'Generation cancelled.': '{{ __("Generation cancelled.")|e("js") }}',
-        'Image to video': '{{ __("Image to video")|e("js") }}',
-        'Import control is not ready yet.': '{{ __("Import control is not ready yet.")|e("js") }}',
-        'Insert below': '{{ __("Insert below")|e("js") }}',
-        'Invitation removed!': '{{ __("Invitation removed!")|e("js") }}',
-        'Issue debug info copied.': '{{ __("Issue debug info copied.")|e("js") }}',
-        'Leaving workspace...': '{{ __("Leaving workspace...")|e("js") }}',
-        'Legal hold': '{{ __("Legal hold")|e("js") }}',
-        'Legal records to anonymize': '{{ __("Legal records to anonymize")|e("js") }}',
-        'Lighting, mood, or art direction reference.': '{{ __("Lighting, mood, or art direction reference.")|e("js") }}',
-        'Link copied.': '{{ __("Link copied.")|e("js") }}',
-        'Lip sync': '{{ __("Lip sync")|e("js") }}',
-        'Luxury': '{{ __("Luxury")|e("js") }}',
-        'Mapped website': '{{ __("Mapped website")|e("js") }}',
-        'Mapping website...': '{{ __("Mapping website...")|e("js") }}',
-        'Member removed!': '{{ __("Member removed!")|e("js") }}',
-        'Microphone recording requires a secure context. Use HTTPS or localhost in local development.': '{{ __("Microphone recording requires a secure context. Use HTTPS or localhost in local development.")|e("js") }}',
-        'Model created successfully!': '{{ __("Model created successfully!")|e("js") }}',
-        'Model deleted successfully!': '{{ __("Model deleted successfully!")|e("js") }}',
-        'Model updated successfully!': '{{ __("Model updated successfully!")|e("js") }}',
-        'Models imported successfully!': '{{ __("Models imported successfully!")|e("js") }}',
-        'Moodboards': '{{ __("Moodboards")|e("js") }}',
-        'New LLM server added successfully!': '{{ __("New LLM server added successfully!")|e("js") }}',
-        'No options': '{{ __("No options")|e("js") }}',
-        'Node reset.': '{{ __("Node reset.")|e("js") }}',
-        'Nordic': '{{ __("Nordic")|e("js") }}',
-        'Only admins can promote workspace templates.': '{{ __("Only admins can promote workspace templates.")|e("js") }}',
-        'Only workspace templates you own can be published.': '{{ __("Only workspace templates you own can be published.")|e("js") }}',
-        'Owned workspaces': '{{ __("Owned workspaces")|e("js") }}',
-        'Payout has been approved successfully!': '{{ __("Payout has been approved successfully!")|e("js") }}',
-        'Payout has been rejected successfully!': '{{ __("Payout has been rejected successfully!")|e("js") }}',
-        'Please choose an audio file.': '{{ __("Please choose an audio file.")|e("js") }}',
-        'Plugin installed successfully!': '{{ __("Plugin installed successfully!")|e("js") }}',
-        'Private data units': '{{ __("Private data units")|e("js") }}',
-        'Private library items': '{{ __("Private library items")|e("js") }}',
-        'Product motion study': '{{ __("Product motion study")|e("js") }}',
-        'Product prompt': '{{ __("Product prompt")|e("js") }}',
-        'Project created.': '{{ __("Project created.")|e("js") }}',
-        'Project duplicated.': '{{ __("Project duplicated.")|e("js") }}',
-        'Prompt -> image -> motion -> video -> output': '{{ __("Prompt -> image -> motion -> video -> output")|e("js") }}',
-        'PromptKit output template has been deleted successfully.': '{{ __("PromptKit output template has been deleted successfully.")|e("js") }}',
-        'PromptKit output templates have been added successfully.': '{{ __("PromptKit output templates have been added successfully.")|e("js") }}',
-        'PromptKit template has been created successfully!': '{{ __("PromptKit template has been created successfully!")|e("js") }}',
-        'Read web page': '{{ __("Read web page")|e("js") }}',
-        'Reading web page...': '{{ __("Reading web page...")|e("js") }}',
-        'Read-only link copied.': '{{ __("Read-only link copied.")|e("js") }}',
-        'Read-only link revoked.': '{{ __("Read-only link revoked.")|e("js") }}',
-        'Record a voice sample first.': '{{ __("Record a voice sample first.")|e("js") }}',
-        'Record at least 5 seconds for Kling voice control.': '{{ __("Record at least 5 seconds for Kling voice control.")|e("js") }}',
-        'Recorded voice': '{{ __("Recorded voice")|e("js") }}',
-        'Recording stopped at the 30 second voice sample limit.': '{{ __("Recording stopped at the 30 second voice sample limit.")|e("js") }}',
-        'Resource has been deleted successfully.': '{{ __("Resource has been deleted successfully.")|e("js") }}',
-        'Retrieved chat history': '{{ __("Retrieved chat history")|e("js") }}',
-        'Retrieved memories': '{{ __("Retrieved memories")|e("js") }}',
-        'Retrieved work folder context': '{{ __("Retrieved work folder context")|e("js") }}',
-        'Retrieved YouTube video': '{{ __("Retrieved YouTube video")|e("js") }}',
-        'Retrieving chat history...': '{{ __("Retrieving chat history...")|e("js") }}',
-        'Retrieving memories...': '{{ __("Retrieving memories...")|e("js") }}',
-        'Retrieving work folder context...': '{{ __("Retrieving work folder context...")|e("js") }}',
-        'Retrieving YouTube video...': '{{ __("Retrieving YouTube video...")|e("js") }}',
-        'Rich jewel': '{{ __("Rich jewel")|e("js") }}',
-        'Run log copied.': '{{ __("Run log copied.")|e("js") }}',
-        'Save a template before exporting.': '{{ __("Save a template before exporting.")|e("js") }}',
-        'Save this project before sharing it.': '{{ __("Save this project before sharing it.")|e("js") }}',
-        'Saving memory...': '{{ __("Saving memory...")|e("js") }}',
-        'Search': '{{ __("Search")|e("js") }}',
-        'Searched web': '{{ __("Searched web")|e("js") }}',
-        'Searching web...': '{{ __("Searching web...")|e("js") }}',
-        'Share': '{{ __("Share")|e("js") }}',
-        'Shared files retained': '{{ __("Shared files retained")|e("js") }}',
-        'Shared library items retained': '{{ __("Shared library items retained")|e("js") }}',
-        'Shared workspace memberships': '{{ __("Shared workspace memberships")|e("js") }}',
-        'Soft film': '{{ __("Soft film")|e("js") }}',
-        'Source image': '{{ __("Source image")|e("js") }}',
-        'Source image + reference -> image -> video': '{{ __("Source image + reference -> image -> video")|e("js") }}',
-        'Source image -> motion prompt -> video output': '{{ __("Source image -> motion prompt -> video output")|e("js") }}',
-        'Sources have been added successfully!': '{{ __("Sources have been added successfully!")|e("js") }}',
-        'Style reference': '{{ __("Style reference")|e("js") }}',
-        'Subscription created successfully!': '{{ __("Subscription created successfully!")|e("js") }}',
-        'Subscriptions to cancel': '{{ __("Subscriptions to cancel")|e("js") }}',
-        'Swap': '{{ __("Swap")|e("js") }}',
-        'Task title is required.': '{{ __("Task title is required.")|e("js") }}',
-        'Template applied.': '{{ __("Template applied.")|e("js") }}',
-        'Template deleted.': '{{ __("Template deleted.")|e("js") }}',
-        'Templates exported.': '{{ __("Templates exported.")|e("js") }}',
-        'The AI helper returned an empty prompt. Try describing the idea more clearly.': '{{ __("The AI helper returned an empty prompt. Try describing the idea more clearly.")|e("js") }}',
-        'Theme installed successfully!': '{{ __("Theme installed successfully!")|e("js") }}',
-        'This action could not be completed.': '{{ __("This action could not be completed.")|e("js") }}',
-        'This flow JSON cannot be imported.': '{{ __("This flow JSON cannot be imported.")|e("js") }}',
-        'This library image has no output file.': '{{ __("This library image has no output file.")|e("js") }}',
-        'This library video has no output file.': '{{ __("This library video has no output file.")|e("js") }}',
-        'This output is not ready to save.': '{{ __("This output is not ready to save.")|e("js") }}',
-        'This template is not available.': '{{ __("This template is not available.")|e("js") }}',
-        'This template JSON cannot be imported.': '{{ __("This template JSON cannot be imported.")|e("js") }}',
-        'Unable to copy issue debug info.': '{{ __("Unable to copy issue debug info.")|e("js") }}',
-        'Unable to copy link.': '{{ __("Unable to copy link.")|e("js") }}',
-        'Unable to copy read-only link.': '{{ __("Unable to copy read-only link.")|e("js") }}',
-        'Unable to copy run log.': '{{ __("Unable to copy run log.")|e("js") }}',
-        'Unable to create a read-only link.': '{{ __("Unable to create a read-only link.")|e("js") }}',
-        'Unable to create transcript workspace document.': '{{ __("Unable to create transcript workspace document.")|e("js") }}',
-        'Unable to delete this workspace template.': '{{ __("Unable to delete this workspace template.")|e("js") }}',
-        'Unable to export this flow.': '{{ __("Unable to export this flow.")|e("js") }}',
-        'Unable to import templates.': '{{ __("Unable to import templates.")|e("js") }}',
-        'Unable to import this flow.': '{{ __("Unable to import this flow.")|e("js") }}',
-        'Unable to load the duplicated project.': '{{ __("Unable to load the duplicated project.")|e("js") }}',
-        'Unable to open transcription in editor.': '{{ __("Unable to open transcription in editor.")|e("js") }}',
-        'Unable to refresh project folders.': '{{ __("Unable to refresh project folders.")|e("js") }}',
-        'Unable to reset this node.': '{{ __("Unable to reset this node.")|e("js") }}',
-        'Unable to revoke the read-only link.': '{{ __("Unable to revoke the read-only link.")|e("js") }}',
-        'Unable to save output to library.': '{{ __("Unable to save output to library.")|e("js") }}',
-        'Unable to save this template.': '{{ __("Unable to save this template.")|e("js") }}',
-        'Unable to update project folder link.': '{{ __("Unable to update project folder link.")|e("js") }}',
-        'Unable to update template system status.': '{{ __("Unable to update template system status.")|e("js") }}',
-        'Unable to update template visibility.': '{{ __("Unable to update template visibility.")|e("js") }}',
-        'Updated memory': '{{ __("Updated memory")|e("js") }}',
-        'Updated successfully!': '{{ __("Updated successfully!")|e("js") }}',
-        'Voice has been updated successfully!': '{{ __("Voice has been updated successfully!")|e("js") }}',
-        'Warm sunset': '{{ __("Warm sunset")|e("js") }}',
-        'Withdrawal request sent successfully!': '{{ __("Withdrawal request sent successfully!")|e("js") }}',
-        'Work folder': '{{ __("Work folder")|e("js") }}',
-        'Workspace created!': '{{ __("Workspace created!")|e("js") }}',
-        'Workspace deleted!': '{{ __("Workspace deleted!")|e("js") }}',
-        'Workspace key deleted.': '{{ __("Workspace key deleted.")|e("js") }}',
-        'Workspace ownership transferred!': '{{ __("Workspace ownership transferred!")|e("js") }}',
-        'Workspace switched!': '{{ __("Workspace switched!")|e("js") }}',
-        'Your erasure request has been recorded.': '{{ __("Your erasure request has been recorded.")|e("js") }}',
-        'Cancel': '{{ __("Cancel")|e("js") }}',
-        'Category': '{{ __("Category")|e("js") }}',
-        'comments': '{{ __("comments")|e("js") }}',
-        'Compare': '{{ __("Compare")|e("js") }}',
-        'Frame': '{{ __("Frame")|e("js") }}',
-        'Image generation': '{{ __("Image generation")|e("js") }}',
-        'Image input': '{{ __("Image input")|e("js") }}',
-        'Image results': '{{ __("Image results")|e("js") }}',
-        'links': '{{ __("links")|e("js") }}',
-        'Motion prompt': '{{ __("Motion prompt")|e("js") }}',
-        'Name': '{{ __("Name")|e("js") }}',
-        'Node': '{{ __("Node")|e("js") }}',
-        'nodes': '{{ __("nodes")|e("js") }}',
-        'Output': '{{ __("Output")|e("js") }}',
-        'Preview': '{{ __("Preview")|e("js") }}',
-        'Prompt': '{{ __("Prompt")|e("js") }}',
-        'Published': '{{ __("Published")|e("js") }}',
-        'Read-only': '{{ __("Read-only")|e("js") }}',
-        'Reference': '{{ __("Reference")|e("js") }}',
-        'Remove': '{{ __("Remove")|e("js") }}',
-        'Save current flow': '{{ __("Save current flow")|e("js") }}',
-        'Save template': '{{ __("Save template")|e("js") }}',
-        'Tags': '{{ __("Tags")|e("js") }}',
-        'Video generation': '{{ __("Video generation")|e("js") }}',
-        'Video results': '{{ __("Video results")|e("js") }}',
-        'Capture a short voice sample from your microphone.': '{{ __("Capture a short voice sample from your microphone.")|e("js") }}',
-        'Credits': '{{ __("Credits")|e("js") }}',
-        'Minimum 5 seconds': '{{ __("Minimum 5 seconds")|e("js") }}',
-        'Erasure completed': '{{ __("Erasure completed")|e("js") }}',
-      },
-    };
+  {# V5 : dictionnaire construit par app:locale:build, s'il existe. #}
+  {% if locale_script(locale.code|default('en-US')) %}
+  <script src="{{ locale_script(locale.code|default('en-US')) }}"></script>
+  {% endif %}
 
+  <script>
+    {# Avatawork : les JSON de npm run assets:locales sont fusionnés ensuite
+       par loadLocaleCatalog() (base/translate.js). #}
+    window.locale = Object.assign(window.locale || {}, {
+      code: {{ locale.code|default('en-US')|json_encode|raw }},
+      messages: (window.locale && window.locale.messages) || {},
+    });
     document.cookie = `locale={{ locale.code }}; expires=${new Date(new Date().getTime() + 1000 * 60 * 60 * 24 * 365).toGMTString()}; path=/`
+  </script>
+  <script>
+    window.avataworkPerformance = {
+      enabled: {{ config.performance.rum_enabled|default(false) ? 'true' : 'false' }},
+      sampleRate: {{ config.performance.rum_sample_rate|default(0) }},
+      build: {{ version|json_encode|raw }},
+    };
   </script>
 
   <script type="">
     window.state = {
-      user: {{ user is defined ? user | json_encode | raw : '{}' }},
-      workspace: {{ workspace is defined ? workspace | json_encode | raw : '{}' }},
+      shell: {{ shell_state is defined ? shell_state | json_encode | raw : '{}' }},
+      page: {{ page_state is defined ? page_state | json_encode | raw : '{}' }},
+    };
+    window.state.user = {
+      ...(window.state.shell.user || {}),
+      ...(window.state.page.user || {}),
+    };
+    window.state.workspace = {
+      ...(window.state.shell.workspace || {}),
+      ...(window.state.page.workspace || {}),
+    };
+    window.state.private_mode = {
+      available: {{ private_mode_available ? 'true' : 'false' }},
+      active: {{ private_mode_available and private_mode.active|default(false) ? 'true' : 'false' }},
+      retention_days: {{ private_mode.retention_days|default(1) }},
+      excluded: {{ private_mode_excluded|default(false) ? 'true' : 'false' }},
     };
   </script>
 
@@ -636,10 +172,8 @@
   {% include "snippets/script-tags/body.twig" %}
 
   <toast-message
-    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-4 md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 rtl:translate-x-1/2 px-4 py-3 bg-content text-main transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
+    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 rtl:translate-x-1/2 px-4 py-3 bg-content text-main transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
   </toast-message>
-
-  <x-preview></x-preview>
 
   {% block layout %}{% endblock %}
 

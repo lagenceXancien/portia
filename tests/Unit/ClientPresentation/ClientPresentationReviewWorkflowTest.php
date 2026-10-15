@@ -104,6 +104,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $presentations,
             $recipients,
             $comments,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess(),
             new ClientPresentationReviewAudit(),
             $email
@@ -140,6 +141,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $presentations,
             $recipients,
             $comments,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess(),
             new ClientPresentationReviewAudit(),
             $email
@@ -163,6 +165,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $presentations,
             $recipients,
             $comments,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess(),
             new ClientPresentationReviewAudit(),
             $email
@@ -196,6 +199,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $presentations,
             $recipients,
             $comments,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess(),
             new ClientPresentationReviewAudit(),
             $email
@@ -406,6 +410,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $this->validator(),
             $presentations,
             $recipients,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess()
         ))->handle($request);
 
@@ -425,6 +430,7 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
             $presentations,
             $recipients,
             $comments,
+            $this->passwordGuard(),
             new ClientPresentationPublicAccess(),
             new ClientPresentationReviewAudit(),
             new ReviewWorkflowEmailService()
@@ -520,6 +526,19 @@ final class ClientPresentationReviewWorkflowTest extends TestCase
         $validator->expects(self::once())->method('validateRequest');
 
         return $validator;
+    }
+
+    private function passwordGuard(): \Presentation\Security\ClientPresentationPasswordGuard
+    {
+        $connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+        $connection->method('fetchOne')->willReturn(0);
+        $connection->method('getDatabasePlatform')->willReturn(new \Doctrine\DBAL\Platforms\MySQLPlatform());
+        $entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+
+        return new \Presentation\Security\ClientPresentationPasswordGuard(
+            new \Shared\Infrastructure\Security\PersistentRateLimiter($entityManager, 'test-key')
+        );
     }
 }
 

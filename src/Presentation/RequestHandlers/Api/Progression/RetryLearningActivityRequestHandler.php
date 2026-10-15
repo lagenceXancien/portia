@@ -44,8 +44,8 @@ class RetryLearningActivityRequestHandler extends ProgressionActivitiesApi imple
             return new JsonResponse([
                 'object' => 'learning_activity_retry_pending',
                 'status' => 'pending',
-                'label' => 'Correction en attente',
-                'message' => 'La correction n’est pas encore prête. Je ne veux pas te donner une réponse approximative.',
+                'label' => __('Correction pending'),
+                'message' => __('The correction isn’t ready yet. I’d rather not give you a rough answer.'),
             ], StatusCode::ACCEPTED);
         }
 

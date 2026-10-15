@@ -6,9 +6,26 @@ namespace Preset\Domain\Placeholder;
 
 class ParserService
 {
+    /**
+     * A PromptKit field, in either accolade style. Templates are written by
+     * hand, so both have always been typed; only one used to be filled in.
+     * Anything reading fields out of a template must use this pattern and
+     * {@see self::fieldName()}, or it will show the author a field the
+     * generation then leaves untouched.
+     */
+    public const PATTERN = '/{{\s*([^{}]+?)\s*}}|{\s*([^{}]+?)\s*}/';
+
     public function __construct(
         private PlaceholderFactory $factory
     ) {
+    }
+
+    /**
+     * The field name as written between the accolades, without them.
+     */
+    public static function fieldName(string $raw): string
+    {
+        return trim(trim($raw), "{} \t\n\r\0\x0B");
     }
 
     /**
@@ -22,18 +39,20 @@ class ParserService
             return $placeholders;
         }
 
-        $pattern = '/{\s*([^}]+)\s*}/';
-        preg_match_all($pattern, $template, $matches);
+        preg_match_all(self::PATTERN, $template, $matches, PREG_SET_ORDER);
 
-        foreach ($matches[1] as $match) {
-            $plch = $this->getPlaceholder($match);
+        foreach ($matches as $match) {
+            $plch = $this->getPlaceholder($this->innerText($match));
 
             if ($plch) {
                 $placeholders[] = $plch;
             }
         }
 
-        // Remove duplicates
+        // Remove duplicates. array_values because array_filter keeps the
+        // original keys, and a template naming the same placeholder twice would
+        // otherwise leave a gap — which json_encode renders as an object rather
+        // than the list this method's own signature promises.
         $found = [];
         $placeholders = array_filter(
             $placeholders,
@@ -47,15 +66,13 @@ class ParserService
             }
         );
 
-        return $placeholders;
+        return array_values($placeholders);
     }
 
     public function fillTemplate(string $template, array $params = []): string
     {
-        $pattern = '/{\s*([^}]+)\s*}/';
-
-        return preg_replace_callback($pattern, function ($matches) use ($params) {
-            $plch = $this->getPlaceholder($matches[1]);
+        return preg_replace_callback(self::PATTERN, function ($matches) use ($params) {
+            $plch = $this->getPlaceholder($this->innerText($matches));
 
             if (!$plch) {
                 return $matches[0];
@@ -65,6 +82,8 @@ class ParserService
 
             return match (true) {
                 $plch instanceof TablePlaceholder => $this->renderTableValue($plch, $value),
+                // An optional field left empty says nothing (r19): its raw braces went to the AI.
+                ($value === null || $value === '') && $plch instanceof AbstractPlaceholder && !$plch->required => '',
                 $value === null => $matches[0],
                 is_scalar($value) => (string) $value,
                 default => (string) json_encode(
@@ -73,6 +92,16 @@ class ParserService
                 ),
             };
         }, $template) ?? $template;
+    }
+
+    /**
+     * Either accolade style fills one of the two capture groups.
+     *
+     * @param array<int,string> $match
+     */
+    private function innerText(array $match): string
+    {
+        return ($match[1] ?? '') !== '' ? $match[1] : ($match[2] ?? '');
     }
 
     private function getPlaceholder(string $plch): ?PlaceholderInterface
@@ -86,7 +115,11 @@ class ParserService
             return null;
         }
 
-        $name = array_shift($parts);
+        $name = self::fieldName((string) array_shift($parts));
+
+        if ($name === '') {
+            return null;
+        }
 
         $filters = [];
         foreach ($parts as $part) {
@@ -103,9 +136,14 @@ class ParserService
     {
         if (is_string($value)) {
             $decoded = json_decode($value, true);
-            if (is_array($decoded)) {
-                $value = $decoded;
+
+            // Rows typed as plain text, one per line, as the V5 wizard asks
+            // for them: kept as written rather than dropped from the prompt.
+            if (!is_array($decoded)) {
+                return trim($value);
             }
+
+            $value = $decoded;
         }
 
         if (!is_array($value) || $value === []) {

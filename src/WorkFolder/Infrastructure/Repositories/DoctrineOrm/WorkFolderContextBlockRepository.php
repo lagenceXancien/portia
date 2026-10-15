@@ -72,6 +72,15 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
     }
 
     #[Override]
+    public function excludeExternalManagedSources(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->andWhere(self::ALIAS . '.sourceType <> :excludedManagedSource')
+                ->setParameter(':excludedManagedSource', 'sharepoint_import', Types::STRING);
+        });
+    }
+
+    #[Override]
     public function hashMapForFolder(WorkFolderEntity $folder): array
     {
         $rows = $this->query()
@@ -94,6 +103,8 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
     {
         $qb = $this->query()
             ->andWhere(self::ALIAS . '.folder = :folder')
+            ->andWhere(self::ALIAS . '.sourceType <> :managedExternalSource')
+            ->setParameter(':managedExternalSource', 'sharepoint_import', Types::STRING)
             ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
 
         if ($sourceKeys !== []) {

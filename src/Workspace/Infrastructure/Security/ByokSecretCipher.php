@@ -48,6 +48,43 @@ final class ByokSecretCipher
         ByokProvider $provider,
         #[SensitiveParameter] string $plaintext,
     ): ApiKey {
+        return $this->seal($workspaceId, $provider->value, $plaintext);
+    }
+
+    /**
+     * Encrypts a secret bound to a caller-chosen context instead of a provider,
+     * e.g. `mcp:{connectionId}:{userId}`, so two records of one workspace cannot
+     * trade envelopes. A provider's own context stays `openai`/`anthropic`.
+     */
+    public function encryptFor(
+        string $workspaceId,
+        string $context,
+        #[SensitiveParameter] string $plaintext,
+    ): ApiKey {
+        $this->assertCustomContext($context);
+
+        return $this->seal($workspaceId, $context, $plaintext);
+    }
+
+    public function decryptFor(string $workspaceId, string $context, ApiKey $key): ?string
+    {
+        $this->assertCustomContext($context);
+
+        return $key->isEncrypted() ? $this->open($workspaceId, $context, $key) : null;
+    }
+
+    private function assertCustomContext(string $context): void
+    {
+        if (!str_contains($context, ':') || ByokProvider::tryFrom($context) !== null) {
+            throw new RuntimeException('A custom BYOK context must be namespaced.');
+        }
+    }
+
+    private function seal(
+        string $workspaceId,
+        string $provider,
+        #[SensitiveParameter] string $plaintext,
+    ): ApiKey {
         $this->assertReady();
         $plaintext = trim($plaintext);
         if ($plaintext === '') {
@@ -106,6 +143,11 @@ final class ByokSecretCipher
             return null;
         }
 
+        return $this->open($workspaceId, $provider->value, $key);
+    }
+
+    private function open(string $workspaceId, string $provider, ApiKey $key): string
+    {
         $this->assertReady();
         $version = $key->getVersion();
         if ($version === null || $version < 1) {
@@ -182,7 +224,7 @@ final class ByokSecretCipher
 
     private function aad(
         string $workspaceId,
-        ByokProvider $provider,
+        string $provider,
         int $version,
         string $purpose,
     ): string {
@@ -190,27 +232,27 @@ final class ByokSecretCipher
             'avatawork/byok/envelope/v1',
             $purpose,
             strtolower($workspaceId),
-            $provider->value,
+            $provider,
             (string) $version,
         ]);
     }
 
     private function fingerprint(
         string $workspaceId,
-        ByokProvider $provider,
+        string $provider,
         #[SensitiveParameter] string $plaintext,
         int $version,
     ): string {
         $digest = hash(
             'sha256',
-            $workspaceId . "\0" . $provider->value . "\0" . $plaintext,
+            $workspaceId . "\0" . $provider . "\0" . $plaintext,
             true,
         );
 
         try {
             return $this->keyProvider->fingerprint(
                 $digest,
-                $workspaceId . "\0" . $provider->value,
+                $workspaceId . "\0" . $provider,
                 $version,
             );
         } finally {

@@ -1,270 +1,154 @@
 {% extends "/layouts/main.twig" %}
 
 {% set active_menu = '/app/presets' %}
-{% set content_max_width = 'max-w-4xl' %}
-{% set locale_code = locale.code|default(locale|default('en-US')) %}
-{% set is_french = locale_code starts with 'fr' %}
-{% set guide_title = is_french ? 'Guide de prompting' : 'Prompting guide' %}
-{% set back_label = is_french ? 'Créer un modèle' : 'Create template' %}
-{% set cta_label = is_french ? 'Créer un modèle' : 'Create template' %}
+{% set guide_title = __('Prompting guide for PromptKit templates') %}
+{% set back_label = __('Create template') %}
+{% set cta_label = __('Create template') %}
 {% set guide_markdown %}
-{% if is_french %}
-# Guide de prompting pour les modèles PromptKit
+{{ __('This guide helps you create a reusable PromptKit template, even if you are new.  
+The goal is not to write a complicated prompt. The goal is to write one that is **clear, reusable, and easy to fill later**.')|raw }}
 
-Ce guide vous aide à créer un modèle PromptKit réutilisable, même si vous débutez.  
-Le but n'est pas d'écrire un prompt compliqué. Le but est d'écrire un prompt **clair, réutilisable et facile à remplir plus tard**.
+{{ __('> **AI usage and workspace billing**  
+> When you click the AI button, generation uses the AI credits included in the workspace plan.')|raw }}
 
-> **IA et forfait workspace**  
-> Quand vous cliquez sur le bouton IA, la génération utilise les crédits IA inclus dans le forfait du workspace.
+{{ __('## The simplest path')|raw }}
 
-## Le chemin le plus simple
-
-1. Écrivez ce que vous voulez que l'IA produise.
-2. Transformez ce qui change en variables.
-3. Ajoutez seulement les contraintes vraiment utiles.
-4. Si votre brouillon est encore flou, cliquez sur le bouton IA pour le structurer.
-
-## Deux façons de créer un modèle
-
-### 1. Rédiger le prompt soi-même
-
-- Dites clairement ce que l'IA doit produire.
-- Ajoutez des variables pour les éléments qui changent.
-- Ajoutez l'audience, le ton, le format ou les contraintes seulement quand cela améliore vraiment le résultat.
-
-### 2. Décrire l'idée puis cliquer sur le bouton IA
-
-- Écrivez votre idée en langage simple.
-- Même si ce n'est pas encore un bon prompt, ce n'est pas un problème.
-- Le bouton IA transforme cette idée en prompt PromptKit plus propre et plus réutilisable.
-
-## Structure simple à suivre
-
-- **Résultat** : que doit produire l'IA ?
-- **Audience** : pour qui ce résultat est-il destiné ?
-- **Variables** : qu'est-ce qui doit rester réutilisable ?
-- **Contraintes** : ton, longueur, structure, éléments à éviter.
-- **Format de sortie** : paragraphe, e-mail, tableau, titre, liste à puces, etc.
-
-## Quand utiliser une variable
-
-Utilisez une variable quand l'information doit changer d'un usage à l'autre.
-
-Exemples :
-
-- sujet
-- audience
-- offre
-- contexte
-- angle
-
-Ne créez pas une variable pour chaque détail.  
-Un bon modèle reste simple à remplir.
-
-## Syntaxe de variable recommandée
-
-### Champ simple
-
-```text
-{ topic | label:Topic | placeholder:Ex. Cybersécurité pour PME }
-```
-
-### Champ multiligne
-
-```text
-{ brief | multiline | label:Brief | placeholder:Décrivez l'offre, le contexte et l'angle attendu }
-```
-
-### Champ enum
-
-```text
-{ audience | type:enum | label:Audience | options:Grand public,Dirigeants,Experts }
-```
-
-### Aides intégrées
-
-```text
-{ language }
-{ tone }
-```
-
-## Exemple simple et propre
-
-```text
-Rédige un post LinkedIn persuasif pour { audience | type:enum | label:Audience | options:Dirigeants,Équipes marketing,Grand public } à propos de { topic | label:Sujet | placeholder:Ex. comment réduire le churn client }.
-
-Objectif : { objective | multiline | label:Résultat attendu | placeholder:Décrivez l'action ou le résultat attendu }.
-
-Contexte utile :
-{ brief | multiline | optional | label:Contexte | placeholder:Offre, marché, preuves, contraintes }
-
-Contraintes :
-Ton : { tone }
-Langue : { language }
-Format : { output_format | optional | label:Format | placeholder:Ex. 3 paragraphes courts avec une accroche forte }
-À éviter : { avoid | multiline | optional | label:À éviter | placeholder:Ce qui ne doit pas apparaître }
-
-Retourne uniquement le post final.
-```
-
-## Bonnes habitudes
-
-- Demandez directement le résultat final attendu.
-- Gardez des noms de variables courts et clairs.
-- Ajoutez des labels et des placeholders quand cela rend le formulaire plus compréhensible.
-- Relisez votre modèle comme si un collègue allait l'utiliser demain.
-
-## À éviter
-
-- Un long paragraphe vague qui ne dit pas ce que l'IA doit livrer.
-- Des détails figés qui devraient être des variables.
-- Trop de champs que personne n'utilisera.
-- Des astuces de prompting qui compliquent le modèle sans valeur réelle.
-
-## Checklist avant d'enregistrer
-
-- Le résultat attendu est explicite.
-- Les variables sont vraiment réutilisables.
-- Les instructions sont concrètes.
-- Si le brouillon reste faible, le bouton IA peut encore l'améliorer.
-{% else %}
-# Prompting guide for PromptKit templates
-
-This guide helps you create a reusable PromptKit template, even if you are new.  
-The goal is not to write a complicated prompt. The goal is to write one that is **clear, reusable, and easy to fill later**.
-
-> **AI usage and workspace billing**  
-> When you click the AI button, generation uses the AI credits included in the workspace plan.
-
-## The simplest path
-
-1. Write what you want the AI to produce.
+{{ __('1. Write what you want the AI to produce.
 2. Turn changing parts into variables.
 3. Add only the constraints that really help.
-4. If the draft is still rough, click the AI button to structure it.
+4. If the draft is still rough, click the AI button to structure it.')|raw }}
 
-## Two ways to create a template
+{{ __('## Two ways to create a template')|raw }}
 
-### 1. Write the prompt yourself
+{{ __('### 1. Write the prompt yourself')|raw }}
 
-- State clearly what the AI must produce.
+{{ __('- State clearly what the AI must produce.
 - Add variables for the parts that change.
-- Add audience, tone, format, or constraints only when they truly improve the result.
+- Add audience, tone, format, or constraints only when they truly improve the result.')|raw }}
 
-### 2. Describe the idea, then click the AI button
+{{ __('### 2. Describe the idea, then click the AI button')|raw }}
 
-- Write your idea in simple language.
+{{ __('- Write your idea in simple language.
 - Even if it is not yet a good prompt, that is fine.
-- The AI button turns that idea into a cleaner, more reusable PromptKit prompt.
+- The AI button turns that idea into a cleaner, more reusable PromptKit prompt.')|raw }}
 
-## Simple structure to follow
+{{ __('## Simple structure to follow')|raw }}
 
-- **Result**: what should the AI produce?
+{{ __('- **Result**: what should the AI produce?
 - **Audience**: who is the result for?
 - **Variables**: what should stay reusable?
 - **Constraints**: tone, length, structure, things to avoid.
-- **Output format**: paragraph, email, table, title, bullet list, and so on.
+- **Output format**: paragraph, email, table, title, bullet list, and so on.')|raw }}
 
-## When to use a variable
+{{ __('## When to use a variable')|raw }}
 
-Use a variable when the information should change from one use case to another.
+{{ __('Use a variable when the information should change from one use case to another.')|raw }}
 
-Examples:
+{{ __('Examples:')|raw }}
 
-- topic
+{{ __('- topic
 - audience
 - offer
 - context
-- angle
+- angle')|raw }}
 
-Do not create a variable for every detail.  
-A good template stays easy to fill.
+{{ __('Do not create a variable for every detail.  
+A good template stays easy to fill.')|raw }}
 
-## Recommended variable syntax
+{{ __('## Recommended variable syntax')|raw }}
 
-### Simple field
+{{ __('### Simple field')|raw }}
 
+{# The variable syntax is code: only the words a person reads are translated. #}
 ```text
-{ topic | label:Topic | placeholder:Ex. Cybersecurity for small businesses }
+{ topic | label:Topic | placeholder:{{ __('Ex. Cybersecurity for small businesses')|raw }} }
 ```
 
-### Multiline field
+{{ __('### Multiline field')|raw }}
 
 ```text
-{ brief | multiline | label:Brief | placeholder:Describe the offer, context, and expected angle }
+{ brief | multiline | label:Brief | placeholder:{{ __('Describe the offer, context, and expected angle')|raw }} }
 ```
 
-### Enum field
+{{ __('### Enum field')|raw }}
 
 ```text
-{ audience | type:enum | label:Audience | options:General public,Founders,Experts }
+{ audience | type:enum | label:Audience | options:{{ __('General public,Founders,Experts')|raw }} }
 ```
 
-### Built-in helpers
+{{ __('### Built-in helpers')|raw }}
 
 ```text
 { language }
 { tone }
 ```
 
-## Simple, clean example
+{{ __('## Simple, clean example')|raw }}
 
 ```text
-Write a persuasive LinkedIn post for { audience | type:enum | label:Audience | options:Founders,Marketing teams,General public } about { topic | label:Topic | placeholder:Ex. how to reduce customer churn }.
+{{ __('Write a persuasive LinkedIn post for :audience about :topic.')|replace({
+	':audience': '{ audience | type:enum | label:Audience | options:' ~ __('Founders,Marketing teams,General public') ~ ' }',
+	':topic': '{ topic | label:' ~ __('Topic') ~ ' | placeholder:' ~ __('Ex. how to reduce customer churn') ~ ' }',
+})|raw }}
 
-Goal: { objective | multiline | label:Expected result | placeholder:Describe the action or outcome you want }.
+{{ __('Goal: :objective.')|replace({':objective': '{ objective | multiline | label:' ~ __('Expected result') ~ ' | placeholder:' ~ __('Describe the action or outcome you want') ~ ' }'})|raw }}
 
-Useful context:
-{ brief | multiline | optional | label:Context | placeholder:Offer, market, proof, constraints }
+{{ __('Useful context:')|raw }}
+{ brief | multiline | optional | label:{{ __('Context')|raw }} | placeholder:{{ __('Offer, market, proof, constraints')|raw }} }
 
-Constraints:
-Tone: { tone }
-Language: { language }
-Format: { output_format | optional | label:Format | placeholder:Ex. 3 short paragraphs with a strong hook }
-Avoid: { avoid | multiline | optional | label:Avoid | placeholder:What should not appear }
+{{ __('Constraints:')|raw }}
+{{ __('Tone: :tone')|replace({':tone': '{ tone }'})|raw }}
+{{ __('Language: :language')|replace({':language': '{ language }'})|raw }}
+{{ __('Format: :format')|replace({':format': '{ output_format | optional | label:Format | placeholder:' ~ __('Ex. 3 short paragraphs with a strong hook') ~ ' }'})|raw }}
+{{ __('Avoid: :avoid')|replace({':avoid': '{ avoid | multiline | optional | label:' ~ __('What to avoid') ~ ' | placeholder:' ~ __('What should not appear') ~ ' }'})|raw }}
 
-Return only the final post.
+{{ __('Return only the final post.')|raw }}
 ```
 
-## Good habits
+{{ __('## Good habits')|raw }}
 
-- Ask directly for the final output.
+{{ __('- Ask directly for the final output.
 - Keep variable names short and clear.
 - Add labels and placeholders when they make the form easier to understand.
-- Review the template as if a teammate will use it tomorrow.
+- Review the template as if a teammate will use it tomorrow.')|raw }}
 
-## Avoid
+{{ __('## Avoid')|raw }}
 
-- A long vague paragraph that never says what the AI must deliver.
+{{ __('- A long vague paragraph that never says what the AI must deliver.
 - Fixed details that should really be variables.
 - Too many fields nobody will use.
-- Prompt tricks that add complexity without real value.
+- Prompt tricks that add complexity without real value.')|raw }}
 
-## Checklist before saving
+{{ __('## Checklist before saving')|raw }}
 
-- The expected result is explicit.
+{{ __('- The expected result is explicit.
 - The variables are truly reusable.
 - The instructions are concrete.
-- If the draft is still weak, the AI button can still improve it.
-{% endif %}
+- If the draft is still weak, the AI button can still improve it.')|raw }}
 {% endset %}
 
 {% block title guide_title|title %}
 
 {% block template %}
-	<section class="box xs:p-8 md:px-14">
-		<div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-			<div>
-				{% include "snippets/back.twig" with {link: 'app/presets/new', label: back_label} %}
-			</div>
+	{# V5 page header (breadcrumb, h1, action), then the guide as prose. #}
+	<div class="flex flex-col items-start gap-2">
+		<a href="app/presets/new" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+			<span>{{ back_label }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
 
-			<a href="/app/presets/new" class="button button-sm shrink-0">
+		<div class="flex gap-4 justify-between items-center w-full">
+			<h1>{{ guide_title }}</h1>
+
+			<a href="/app/presets/new" class="button button-sm pe-3 shrink-0">
 				<i class="ti ti-plus"></i>
 				{{ cta_label }}
 			</a>
 		</div>
+	</div>
 
-		<div class="mt-6 message">
+	<section class="box xs:p-8 md:px-14">
+		<div class="message">
 			<x-markdown>{{ guide_markdown|trim }}</x-markdown>
 		</div>
 	</section>

@@ -25,13 +25,12 @@
 							{{ p__('label', 'API Key') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input class="pe-11 input" :type="isVisible ? 'text' : 'password'" id="speechify[api_key]" name="speechify[api_key]" autocomplete="off" placeholder="{{ __('Include your Speechify API secret key') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.speechify.api_key ?? '' }}" required>
-
-							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'speechify[api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.speechify.api_key ?? '',
+							placeholder: __('Include your Speechify API secret key'),
+							id: 'speechify[api_key]',
+						} only %}
 					</div>
 				</section>
 			</div>

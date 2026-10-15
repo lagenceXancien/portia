@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders\Links;
 
+use Access\Application\Services\WorkFolderLinkAccessService;
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
@@ -22,7 +24,9 @@ class DeleteWorkFolderLinkRequestHandler extends WorkFolderLinksApi implements R
 {
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
-        private WorkFolderLinkRepositoryInterface $links
+        private WorkFolderLinkRepositoryInterface $links,
+        private ?WorkFolderLinkAccessService $linkAccess = null,
+        private ?EntityManagerInterface $em = null,
     ) {
     }
 
@@ -40,7 +44,17 @@ class DeleteWorkFolderLinkRequestHandler extends WorkFolderLinksApi implements R
             throw new NotFoundException(param: 'id');
         }
 
-        $this->links->remove($link)->flush();
+        $remove = function () use ($link): void {
+            $this->linkAccess?->remove($link);
+            $this->links->remove($link)->flush();
+        };
+        if ($this->em !== null && $this->linkAccess !== null) {
+            $this->em->getConnection()->transactional(static function () use ($remove): void {
+                $remove();
+            });
+        } else {
+            $remove();
+        }
 
         return new JsonResponse(['deleted' => true]);
     }

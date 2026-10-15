@@ -7,12 +7,13 @@ namespace Ai\Application\Services;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\GenerationInProgressException;
+use Ai\Domain\Exceptions\WorkspaceGenerationLimitException;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
-use Ramsey\Uuid\Uuid;
+use Ramsey\Uuid\UuidFactory;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -25,10 +26,22 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 final class GenerationRunService
 {
     private const STALE_AFTER = '-5 minutes';
+
+    /**
+     * Concurrent chat generations one workspace may hold. Each one pins a
+     * PHP worker for the whole stream, so a tenant must be bounded; ten is
+     * the independence the durability test already guarantees to a team.
+     */
+    public const MAX_RUNNING_PER_WORKSPACE = 10;
     private const ABSOLUTE_LIMIT = '-1 hour';
 
-    public function __construct(private EntityManagerInterface $em)
-    {
+    private UuidFactory $uuidFactory;
+
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        ?UuidFactory $uuidFactory = null,
+    ) {
+        $this->uuidFactory = $uuidFactory ?? new UuidFactory();
     }
 
     public function start(
@@ -37,7 +50,7 @@ final class GenerationRunService
         UserEntity $user,
         string $idempotencyKey,
     ): GenerationRun {
-        $connection = $this->em->getConnection();
+        $connection = $this->entityManager->getConnection();
         $now = new DateTimeImmutable();
         $stale = $now->modify(self::STALE_AFTER)->format('Y-m-d H:i:s');
         $absolute = $now->modify(self::ABSOLUTE_LIMIT)->format('Y-m-d H:i:s');
@@ -78,10 +91,23 @@ final class GenerationRunService
                 throw new GenerationInProgressException();
             }
 
-            $id = Uuid::uuid7();
+            // Single-flight was per conversation only: one account could open
+            // fifty conversations and hold fifty PHP workers. Credits bound
+            // the cost, nothing bounded the sockets.
+            $running = (int) $connection->fetchOne(
+                'SELECT COUNT(*) FROM conversation_generation_run'
+                    . " WHERE workspace_id = ? AND status = 'running'",
+                [$this->bytes((string) $workspace->getId())],
+                [ParameterType::BINARY]
+            );
+            if ($running >= self::MAX_RUNNING_PER_WORKSPACE) {
+                throw new WorkspaceGenerationLimitException(self::MAX_RUNNING_PER_WORKSPACE);
+            }
+
+            $runId = $this->uuidFactory->uuid7();
             try {
                 $connection->insert('conversation_generation_run', [
-                    'id' => $id->getBytes(),
+                    'id' => $runId->getBytes(),
                     'conversation_id' => $this->bytes((string) $conversation->getId()),
                     'active_conversation_id' => $this->bytes((string) $conversation->getId()),
                     'workspace_id' => $this->bytes((string) $workspace->getId()),
@@ -102,13 +128,13 @@ final class GenerationRunService
                 throw new GenerationInProgressException();
             }
 
-            return new GenerationRun($id->toString(), 'running');
+            return new GenerationRun($runId->toString(), 'running');
         });
     }
 
     public function heartbeat(string $runId): void
     {
-        $this->em->getConnection()->update(
+        $this->entityManager->getConnection()->update(
             'conversation_generation_run',
             ['heartbeat_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s')],
             ['id' => $this->bytes($runId), 'status' => 'running'],
@@ -151,7 +177,7 @@ final class GenerationRunService
             $types['message_id'] = ParameterType::BINARY;
         }
 
-        $this->em->getConnection()->update(
+        $this->entityManager->getConnection()->update(
             'conversation_generation_run',
             $data,
             ['id' => $this->bytes($runId), 'status' => 'running'],
@@ -190,11 +216,11 @@ final class GenerationRunService
 
     private function bytes(string $uuid): string
     {
-        return Uuid::fromString($uuid)->getBytes();
+        return $this->uuidFactory->fromString($uuid)->getBytes();
     }
 
     private function uuid(string $bytes): string
     {
-        return Uuid::fromBytes($bytes)->toString();
+        return $this->uuidFactory->fromBytes($bytes)->toString();
     }
 }

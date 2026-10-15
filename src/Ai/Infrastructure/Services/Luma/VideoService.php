@@ -28,8 +28,6 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class VideoService implements VideoServiceInterface
 {
     private array $models = [
-        'luma/ray-flash-2',
-        'luma/ray-2',
         'luma/ray-1-6',
     ];
 
@@ -63,10 +61,10 @@ class VideoService implements VideoServiceInterface
         ?array $params = null
     ): VideoEntity {
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
 
@@ -149,7 +147,7 @@ class VideoService implements VideoServiceInterface
 
                     $frame = [
                         'type' => 'image',
-                        'url' => $this->cdn->getTemporaryUrl($key, 3600),
+                        'url' => $this->cdn->getUrl($key),
                     ];
 
                     $body['keyframes']['frame' . $i] = $frame;

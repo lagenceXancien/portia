@@ -14,58 +14,11 @@ use RuntimeException;
 
 final class PrivacyDatabaseEraser
 {
-    /**
-     * Tables with a workspace_id column that are kept after an erasure: the
-     * workspace row itself, anonymised separately, and the billing history
-     * that the accounting obligations require.
-     */
     private const RETAINED_WORKSPACE_TABLES = [
         'workspace',
         'subscription',
         'order',
         'stat',
-    ];
-
-    /**
-     * Tables with a workspace_id column whose rows are deleted with the
-     * workspaces of the subject (C2-39). The list is explicit: a new table
-     * that carries a workspace_id is refused by the erasure until it is
-     * classified here or in RETAINED_WORKSPACE_TABLES, so nothing is purged
-     * or kept by accident. Children are ordered before parents at run time.
-     */
-    private const PURGED_WORKSPACE_TABLES = [
-        'activity_learning_sources',
-        'assistant',
-        'canvas_documents',
-        'chatbot',
-        'chatbot_conversation',
-        'client_presentation',
-        'coach_generation_attempts',
-        'coach_session_feedback',
-        'coach_sessions',
-        'contact',
-        'conversation_generation_run',
-        'credit_reservation',
-        'data_unit',
-        'editor_document_revision',
-        'editor_document_session',
-        'fal_kling_voice',
-        'import_job',
-        'learning_activities',
-        'learning_activity_attempts',
-        'learning_goals',
-        'learning_mastery_snapshots',
-        'learning_memory_cards',
-        'library_item',
-        'preset',
-        'visual_studio_project',
-        'voice',
-        'web_ingestion_job',
-        'web_monitor',
-        'work_folder',
-        'work_folder_context_block',
-        'workspace_invitation',
-        'workspace_user',
     ];
 
     private Connection $connection;
@@ -161,6 +114,40 @@ final class PrivacyDatabaseEraser
                             . ' WHERE user_id = ?',
                             [$userId],
                             [ParameterType::BINARY]
+                        );
+                }
+
+                $this->deleteMicrosoftUserData(
+                    $connection,
+                    $userId,
+                    $counts,
+                );
+
+                // Composio holds the credential, not Avatawork: the remote
+                // revocation already happened in the external step, so only
+                // the local mapping is left to drop. The subject row is
+                // anonymized rather than deleted, so no cascade removes it.
+                if ($this->tableHasColumns('composio_connection', ['user_id'])) {
+                    $counts['composio_connections_deleted'] =
+                        $connection->executeStatement(
+                            'DELETE FROM composio_connection WHERE user_id = ?',
+                            [$userId],
+                            [ParameterType::BINARY],
+                        );
+                }
+
+                if (
+                    $this->tableHasColumns(
+                        'microsoft_enterprise_onboarding',
+                        ['started_by_id'],
+                    )
+                ) {
+                    $counts['microsoft_onboarding_deleted'] =
+                        $connection->executeStatement(
+                            'DELETE FROM microsoft_enterprise_onboarding'
+                            . ' WHERE started_by_id = ?',
+                            [$userId],
+                            [ParameterType::BINARY],
                         );
                 }
 
@@ -300,53 +287,21 @@ final class PrivacyDatabaseEraser
         );
     }
 
-    /**
-     * Tables of the live schema that carry a workspace_id column without
-     * being classified as purged or retained (C2-39). The erasure refuses to
-     * run while this list is not empty.
-     *
-     * @return list<string>
-     */
-    public function unclassifiedWorkspaceTables(): array
-    {
-        $schema = $this->connection->createSchemaManager();
-        $unclassified = [];
-        foreach ($schema->listTableNames() as $tableName) {
-            if ($this->isClassified($tableName)) {
-                continue;
-            }
-            if ($schema->introspectTable($tableName)->hasColumn('workspace_id')) {
-                $unclassified[] = $tableName;
-            }
-        }
-
-        return $unclassified;
-    }
-
-    private function isClassified(string $tableName): bool
-    {
-        return in_array($tableName, self::PURGED_WORKSPACE_TABLES, true)
-            || in_array($tableName, self::RETAINED_WORKSPACE_TABLES, true)
-            || str_starts_with($tableName, 'privacy_');
-    }
-
     /** @return list<string> */
     private function workspacePurgeOrder(): array
     {
-        $unclassified = $this->unclassifiedWorkspaceTables();
-        if ($unclassified !== []) {
-            throw new RuntimeException(
-                'Erasure refused: tables with a workspace_id column are neither purged nor retained: '
-                . implode(', ', $unclassified)
-            );
-        }
-
         $schema = $this->connection->createSchemaManager();
-        $existing = array_fill_keys($schema->listTableNames(), true);
         $tables = [];
-        foreach (self::PURGED_WORKSPACE_TABLES as $tableName) {
-            if (isset($existing[$tableName])) {
-                $tables[$tableName] = $schema->introspectTable($tableName);
+        foreach ($schema->listTableNames() as $tableName) {
+            if (
+                in_array($tableName, self::RETAINED_WORKSPACE_TABLES, true)
+                || str_starts_with($tableName, 'privacy_')
+            ) {
+                continue;
+            }
+            $table = $schema->introspectTable($tableName);
+            if ($table->hasColumn('workspace_id')) {
+                $tables[$tableName] = $table;
             }
         }
 
@@ -416,6 +371,111 @@ final class PrivacyDatabaseEraser
         }
 
         return $count;
+    }
+
+    /** @param array<string,int> $counts */
+    private function deleteMicrosoftUserData(
+        Connection $connection,
+        string $userId,
+        array &$counts,
+    ): void {
+        if (
+            $this->tableHasColumns(
+                'sharepoint_document_user_access',
+                ['user_id'],
+            )
+        ) {
+            $counts['sharepoint_access_decisions_deleted'] =
+                $connection->executeStatement(
+                    'DELETE FROM sharepoint_document_user_access'
+                    . ' WHERE user_id = ?',
+                    [$userId],
+                    [ParameterType::BINARY],
+                );
+        }
+
+        if (
+            $this->tableHasColumns(
+                'workspace_membership',
+                ['user_id'],
+            )
+        ) {
+            $counts['workspace_memberships_deleted'] =
+                $connection->executeStatement(
+                    'DELETE FROM workspace_membership WHERE user_id = ?',
+                    [$userId],
+                    [ParameterType::BINARY],
+                );
+        }
+
+        if (
+            !$this->tableHasColumns(
+                'microsoft_workspace_identity',
+                ['id', 'user_id'],
+            )
+        ) {
+            return;
+        }
+
+        $identityIds = 'SELECT id FROM microsoft_workspace_identity'
+            . ' WHERE user_id = ?';
+        if (
+            $this->tableHasColumns(
+                'microsoft_token_secret',
+                ['credential_id'],
+            )
+            && $this->tableHasColumns(
+                'microsoft_delegated_credential',
+                ['id', 'identity_id'],
+            )
+        ) {
+            $counts['microsoft_token_secrets_deleted'] =
+                $connection->executeStatement(
+                    'DELETE FROM microsoft_token_secret'
+                    . ' WHERE credential_id IN'
+                    . ' (SELECT id FROM microsoft_delegated_credential'
+                    . ' WHERE identity_id IN (' . $identityIds . '))',
+                    [$userId],
+                    [ParameterType::BINARY],
+                );
+        }
+
+        if (
+            $this->tableHasColumns(
+                'microsoft_delegated_credential',
+                ['identity_id'],
+            )
+        ) {
+            $counts['microsoft_credentials_deleted'] =
+                $connection->executeStatement(
+                    'DELETE FROM microsoft_delegated_credential'
+                    . ' WHERE identity_id IN (' . $identityIds . ')',
+                    [$userId],
+                    [ParameterType::BINARY],
+                );
+        }
+
+        if (
+            $this->tableHasColumns(
+                'microsoft_identity_migration_issue',
+                ['identity_id'],
+            )
+        ) {
+            $counts['microsoft_migration_issues_deleted'] =
+                $connection->executeStatement(
+                    'DELETE FROM microsoft_identity_migration_issue'
+                    . ' WHERE identity_id IN (' . $identityIds . ')',
+                    [$userId],
+                    [ParameterType::BINARY],
+                );
+        }
+
+        $counts['microsoft_identities_deleted'] =
+            $connection->executeStatement(
+                'DELETE FROM microsoft_workspace_identity WHERE user_id = ?',
+                [$userId],
+                [ParameterType::BINARY],
+            );
     }
 
     /**

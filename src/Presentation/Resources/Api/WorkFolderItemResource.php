@@ -45,8 +45,8 @@ class WorkFolderItemResource implements JsonSerializable
     {
         return match ($type) {
             WorkFolderItemType::NOTE => p__('input-value', 'Note'),
-            WorkFolderItemType::TASK => p__('input-value', 'Ancienne tâche'),
-            WorkFolderItemType::ARTIFACT => p__('input-value', 'Production IA'),
+            WorkFolderItemType::TASK => p__('input-value', 'Old task'),
+            WorkFolderItemType::ARTIFACT => p__('input-value', 'AI output'),
         };
     }
 }

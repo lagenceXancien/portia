@@ -1,6 +1,6 @@
 x-avatar,
 .avatar {
-  @apply relative size-10 rounded-full bg-intermediate text-intermediate-content flex items-center justify-center font-medium shrink-0 text-xs uppercase whitespace-nowrap;
+  @apply relative size-10 rounded-full bg-intermediate text-intermediate-content flex items-center justify-center font-bold shrink-0 text-xs uppercase whitespace-nowrap;
 
   &.avatar-outline {
     @apply border border-line bg-transparent;
@@ -40,8 +40,25 @@ x-avatar,
   }
 
   &[data-status='online'],
-  &[status='online'] {
+  &[status='online'],
+  &[data-status='success'],
+  &[status='success'] {
     @apply after:bg-success after:ring-success;
+  }
+
+  &[data-status='alert'],
+  &[status='alert'] {
+    @apply after:bg-alert after:ring-alert;
+  }
+
+  &[data-status='failure'],
+  &[status='failure'] {
+    @apply after:bg-failure after:ring-failure;
+  }
+
+  &[data-status='info'],
+  &[status='info'] {
+    @apply after:bg-info after:ring-info;
   }
 
   &.avatar-lg {

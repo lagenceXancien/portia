@@ -69,16 +69,34 @@ class LearningActivityResource implements JsonSerializable
         $stored = $activity->getPayload()['interaction_payload'] ?? null;
 
         if (is_array($stored) && $stored !== []) {
-            return LearningInteractionContract::ensureVoiceFallback($this->interactionType(), $stored);
+            return $this->translatePlaceholder(
+                LearningInteractionContract::ensureVoiceFallback($this->interactionType(), $stored)
+            );
         }
 
         // Legacy activities persisted before the interaction engine: render a
         // deterministic free_text contract derived from the business payload.
-        return LearningInteractionContract::derive(
+        return $this->translatePlaceholder(LearningInteractionContract::derive(
             LearningInteractionContract::FREE_TEXT,
             $activity->getPayload(),
             $activity->getInstruction()
-        ) ?? [];
+        ) ?? []);
+    }
+
+    /**
+     * The contract's default placeholder is stored in English; a placeholder
+     * the model wrote is not a catalogue entry and comes back unchanged.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    private function translatePlaceholder(array $payload): array
+    {
+        if (is_string($payload['placeholder'] ?? null) && $payload['placeholder'] !== '') {
+            $payload['placeholder'] = __($payload['placeholder']);
+        }
+
+        return $payload;
     }
 
     private function evaluationStatus(): string
@@ -104,13 +122,13 @@ class LearningActivityResource implements JsonSerializable
     private function activityLabel(string $type): string
     {
         return match ($type) {
-            'diagnostic_probe' => 'Calibrage',
-            'micro_lesson' => 'Méthode',
-            'memory_flashcard' => 'Réflexe',
-            'translation_drill', 'roleplay_simulation', 'objection_handling', 'management_feedback' => 'Mise en situation',
-            'case_study', 'decision_audit', 'prioritization_drill', 'project_triage' => 'Cas pratique',
-            'action_plan_challenge', 'final_assessment' => 'Synthèse',
-            default => 'Pratique',
+            'diagnostic_probe' => __('Calibration'),
+            'micro_lesson' => __('Method'),
+            'memory_flashcard' => __('Reflex'),
+            'translation_drill', 'roleplay_simulation', 'objection_handling', 'management_feedback' => __('Role-play'),
+            'case_study', 'decision_audit', 'prioritization_drill', 'project_triage' => __('Case study'),
+            'action_plan_challenge', 'final_assessment' => __('Wrap-up'),
+            default => __('Practice'),
         };
     }
 }

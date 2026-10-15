@@ -53,9 +53,14 @@ class CountPresetsRequestHandler extends PresetApi implements
             $cmd->setIds(...$config->presets);
         }
 
-        if (property_exists($params, 'type')) {
-            $cmd->type = Type::from($params->type);
-        }
+        // `/api/presets` has only ever served the Writer, and its callers --
+        // the preset grid, the API docs, third-party clients -- all assume so.
+        // Defaulting to COMPLETION keeps that promise now that image and video
+        // templates share the table; the templates tab asks for its type
+        // explicitly.
+        $cmd->type = property_exists($params, 'type')
+            ? Type::from($params->type)
+            : Type::COMPLETION;
 
         if (property_exists($params, 'category')) {
             $cmd->category = new Id($params->category);

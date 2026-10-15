@@ -30,7 +30,8 @@ final class CreateEditorReviewCommentRequestHandler extends EditorApi implements
         private Dispatcher $dispatcher,
         private Validator $validator,
         private EntityManagerInterface $em,
-        private EditorReviewStateService $review
+        private EditorReviewStateService $review,
+        private ?\Presentation\Services\CommentMentions $mentions = null,
     ) {
     }
 
@@ -45,7 +46,7 @@ final class CreateEditorReviewCommentRequestHandler extends EditorApi implements
             $request,
             $this->dispatcher,
             $this->accessControl,
-            Permission::LIBRARY_ITEM_EDIT
+            Permission::LIBRARY_ITEM_COMMENT
         );
 
         /** @var UserEntity $user */
@@ -60,6 +61,8 @@ final class CreateEditorReviewCommentRequestHandler extends EditorApi implements
 
         $document->setEditorReviewState($state);
         $this->em->flush();
+        // « @First Last »: the person named hears of it (e21).
+        $this->mentions?->notify($document, $user, (string) ($payload['text'] ?? ''), (string) ($comment['id'] ?? ''));
 
         return new JsonResponse([
             'state' => $document->getEditorReviewState(),

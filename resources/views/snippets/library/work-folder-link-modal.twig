@@ -4,75 +4,60 @@
 			<form class="flex flex-col gap-6 modal" @submit.prevent="linkCurrentResourceToWorkFolder()">
 				<div class="flex justify-between items-center">
 					<div>
-						<h2 class="text-xl">{{ p__("heading", "Lier à un dossier") }}</h2>
+						<h2 class="text-xl">{{ p__("heading", "Link to a folder") }}</h2>
 						<p class="mt-1 text-sm text-content-dimmed">
-							{{ __("Ajouter cet objet à un dossier pour l'ouvrir rapidement et nourrir le contexte IA.") }}
+							{{ __("Add this item to a folder to open it quickly and feed the AI context.") }}
 						</p>
 					</div>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div class="grid gap-4">
 					<div>
-						<label for="library-work-folder-link-title">{{ p__('label', 'Titre') }}</label>
+						<label for="library-work-folder-link-title">{{ p__('label', 'Title') }}</label>
 						<input id="library-work-folder-link-title" type="text" class="mt-2 input" required x-model="libraryWorkFolderLink.title">
 					</div>
 
 					<div>
-						<label for="library-work-folder-link-query">{{ p__('label', 'Dossier') }}</label>
-						<input id="library-work-folder-link-query" type="search" class="mt-2 input" placeholder="{{ p__('placeholder', 'Rechercher un dossier') }}" x-model="libraryWorkFolderLink.query">
+						<label for="library-work-folder-link-query">{{ p__('label', 'Folder') }}</label>
+						<input id="library-work-folder-link-query" type="search" class="mt-2 input" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="libraryWorkFolderLink.query">
 					</div>
 
-					<div class="rounded-xl border border-line overflow-hidden">
-						<div class="max-h-80 overflow-y-auto p-2">
-							<template x-if="isLoadingWorkFoldersForLink">
-								<div class="p-4 text-sm text-content-dimmed">
-									{{ __('Chargement des dossiers...') }}
-								</div>
-							</template>
+					<div class="flex flex-col gap-1 text-sm scroll-area">
+						<template x-if="isLoadingWorkFoldersForLink">
+							<div class="h-14 box loading"></div>
+						</template>
 
-							<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length === 0">
-								<div class="p-4 text-sm text-content-dimmed">
-									{{ __("Crée un dossier avant de lier cet objet.") }}
-								</div>
-							</template>
+						<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length === 0">
+							<p class="text-content-dimmed">{{ __("Create a folder before linking this item.") }}</p>
+						</template>
 
-							<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length > 0 && filteredWorkFoldersForLink().length === 0">
-								<div class="p-4 text-sm text-content-dimmed">
-									{{ __('Aucun dossier ne correspond à cette recherche.') }}
-								</div>
-							</template>
+						<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length > 0 && filteredWorkFoldersForLink().length === 0">
+							<p class="text-content-dimmed">{{ __('No folders match this search.') }}</p>
+						</template>
 
-							<div class="grid gap-2">
-								<template x-for="folder in filteredWorkFoldersForLink()" :key="folder.id">
-									<button type="button" class="flex items-start gap-3 p-3 text-start rounded-lg border transition hover:border-line" :class="libraryWorkFolderLink.folder_id === folder.id ? 'border-content bg-line-dimmed' : 'border-transparent bg-line-dimmed/60'" @click="libraryWorkFolderLink.folder_id = folder.id">
-										<x-avatar class="avatar-sm shrink-0" :icon="folder.type === 'client' ? 'building' : 'folders'"></x-avatar>
+						<template x-for="folder in filteredWorkFoldersForLink()" :key="folder.id">
+							<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" :class="libraryWorkFolderLink.folder_id === folder.id ? 'box-selected' : null" @click="libraryWorkFolderLink.folder_id = folder.id">
+								<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
 
-										<span class="min-w-0">
-											<span class="block font-semibold truncate" x-text="folder.name"></span>
-											<span class="mt-1 flex flex-wrap gap-1 text-xs text-content-dimmed">
-												<span class="badge" x-text="folder.type_label"></span>
-												<span class="truncate" x-show="folder.parent" x-text="folder.parent?.name"></span>
-											</span>
-										</span>
-									</button>
-								</template>
-							</div>
-						</div>
+								<span class="min-w-0">
+									<span class="block truncate" x-text="folder.name"></span>
+									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="[folder.type_label, folder.parent?.name].filter(Boolean).join(' · ')"></span>
+								</span>
+							</button>
+						</template>
 					</div>
 				</div>
 
 				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
 					<a href="/app/work-folders" class="justify-center w-full button button-outline sm:w-auto">
-						{{ p__('button', 'Dossiers') }}
+						{{ p__('button', 'Folders') }}
 					</a>
 
 					<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFoldersForLink || workFoldersForLink.length === 0 || !libraryWorkFolderLink.folder_id || !libraryWorkFolderLink.title">
 						{% include "/snippets/spinner.twig" %}
-						<span>{{ p__('button', 'Lier') }}</span>
+						<span>{{ p__('button', 'Link') }}</span>
 					</button>
 				</div>
 			</form>

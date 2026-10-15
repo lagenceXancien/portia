@@ -16,6 +16,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\ClientPresentationPasswordGuard;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -31,6 +32,7 @@ class PublicClientPresentationEventRequestHandler extends AbstractRequestHandler
         private Validator $validator,
         private ClientPresentationRepositoryInterface $presentations,
         private ClientPresentationRecipientRepositoryInterface $recipients,
+        private ClientPresentationPasswordGuard $passwordGuard,
         private ClientPresentationPublicAccess $publicAccess
     ) {
     }
@@ -54,8 +56,10 @@ class PublicClientPresentationEventRequestHandler extends AbstractRequestHandler
         }
 
         $payload = (object) ($request->getParsedBody() ?: []);
-        if (!$this->passwordMatches($presentation->getMetadata(), (string) ($payload->password ?? ''))) {
-            return new JsonResponse(['ok' => false], StatusCode::FORBIDDEN);
+        // Essais ratés comptés par lien et par adresse (audit C2-33).
+        $refusal = $this->passwordGuard->refusal($presentation, (string) ($payload->password ?? ''), $request);
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         $knownIds = array_flip($this->publicAccess->knownBlockIds($presentation));
@@ -106,11 +110,5 @@ class PublicClientPresentationEventRequestHandler extends AbstractRequestHandler
         return $recipient->getPresentation()->getId()->equals($presentation->getId())
             ? $recipient
             : null;
-    }
-
-    private function passwordMatches(array $metadata, string $password): bool
-    {
-        $hash = (string) (($metadata['share']['password_hash'] ?? '') ?: '');
-        return $hash === '' || password_verify($password, $hash);
     }
 }

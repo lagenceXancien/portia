@@ -92,7 +92,7 @@ assistant(
 							</div>
 
 							<button type="button" class="button button-sm button-outline" @click="isEditing = true">
-								{{ p__('button', 'Modifier les détails') }}
+								{{ p__('button', 'Edit details') }}
 							</button>
 						</div>
 
@@ -106,6 +106,16 @@ assistant(
 								</template>
 								<template x-if="!assistant.expertise">
 									<div class="text-content-dimmed" x-text="`{{ __('Not set') }}`"></div>
+								</template>
+							</div>
+
+							<div class="min-w-min">
+								<div class="label">{{ p__('label', 'Category') }}</div>
+								<template x-if="assistant.category">
+									<div x-text="assistant.category.title"></div>
+								</template>
+								<template x-if="!assistant.category">
+									<div class="text-content-dimmed">{{ p__('input-value', 'Uncategorized') }}</div>
 								</template>
 							</div>
 
@@ -140,7 +150,7 @@ assistant(
 							<label class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" name="status" class="hidden peer" :checked="model.status == 1" x-model="model.status">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Inactive') }}
@@ -152,37 +162,39 @@ assistant(
 							</label>
 						</div>
 
-						<div class="relative col-span-2 p-6 mt-2 box" x-data="{file:null}">
-							<div class="flex relative z-10 flex-col gap-6 justify-between items-start sm:flex-row">
-								<div class="flex gap-2 items-center">
-									<x-avatar icon="box" :src="avatarPreview()"></x-avatar>
+						<div class="col-span-2">{% include 'snippets/forms/assistant-avatar.twig' with {
+                            avatar_source: 'avatarPreview()',
+                            avatar_name: "model.name || assistant?.name || '" ~ __('Assistant name')|e('js') ~ "'",
+                            avatar_expertise: "model.expertise || assistant?.expertise || '" ~ __('Expertise')|e('js') ~ "'",
+                            avatar_ref: 'file',
+                            avatar_change: 'setAvatarFile($event.target.files[0])'
+                        } only %}</div>
 
-									<div>
-										<div class="font-bold" x-text="model.name || assistant?.name || `{{ __('Nom de l’assistant') }}`"></div>
-
-										<div class="text-xs text-content-dimmed" x-text="model.expertise || assistant?.expertise || `{{ __('Expertise') }}`"></div>
-									</div>
-								</div>
-
-								<button type="button" class="w-full button button-sm button-dimmed sm:w-auto" @click="$refs.file.click()">{{ p__('button', 'Parcourir les fichiers') }}</button>
-							</div>
-
-							<input type="file" @change="setAvatarFile($refs.file.files[0]); $refs.file.value = ''" class="hidden" accept="image/jpeg,image/png,image/webp" x-ref="file">
-						</div>
-
-						<div>
+                        <div>
 							<label for="name">{{ p__('label', 'Name') }}</label>
 							<input type="text" id="name" class="mt-2 input" autocomplete="off" :placeholder="assistant?.name || `{{ __('Mail Guru') }}`" required x-model="model.name" maxlength="64"/>
 						</div>
 
 						<div>
 							<label for="expertise">{{ p__('label', 'Expertise') }}</label>
-							<input type="text" id="expertise" class="mt-2 input" autocomplete="off" :placeholder="assistant?.expertise || `{{ __('Assistant e-mail') }}`" x-model="model.expertise" maxlength="128"/>
+							<input type="text" id="expertise" class="mt-2 input" autocomplete="off" :placeholder="assistant?.expertise || `{{ __('Email assistant') }}`" x-model="model.expertise" maxlength="128"/>
+						</div>
+
+						<div class="md:col-span-2">
+							<label for="assistant-category">{{ p__('label', 'Category') }}</label>
+
+							<select class="mt-2 input" id="assistant-category" x-model="model.category_id" :disabled="!categoriesFetched">
+								<option value="">{{ p__('input-value', 'Uncategorized') }}</option>
+
+								<template x-for="category in categories" :key="category.id">
+									<option :value="category.id" x-text="category.title"></option>
+								</template>
+							</select>
 						</div>
 
 						<div class="md:col-span-2">
 							<label for="description">{{ p__('label', 'Description') }}</label>
-							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Ajoutez une courte description du rôle de cet assistant') }}`" x-model="model.description" maxlength="255">
+							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Add a short description of this assistant’s role') }}`" x-model="model.description" maxlength="255">
 
 							<ul class="info mt-2">
 								<li>
@@ -194,7 +206,7 @@ assistant(
 						<div class="md:col-span-2">
 							<label for="instructions">{{ p__('label', 'Instructions') }}</label>
 
-							<textarea id="instructions" rows="5" class="mt-2 input" autocomplete="off" :placeholder="assistant?.instructions || `{{ __('Que fait cet assistant ? Comment doit-il se comporter ? Que doit-il éviter ?') }}`" x-model="model.instructions"></textarea>
+							<textarea id="instructions" rows="5" class="mt-2 input" autocomplete="off" :placeholder="assistant?.instructions || `{{ __('What does this assistant do? How should it behave? What should it avoid?') }}`" x-model="model.instructions"></textarea>
 
 							<ul class="info mt-2">
 								<li>
@@ -256,7 +268,7 @@ assistant(
 								<template x-for="unit in assistant?.dataset.filter(item => item.object === 'file_unit')">
 									<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group" :key="unit.id" x-data>
 										<div class="flex justify-center items-center w-10 h-10 shrink-0">
-											<i class="text-2xl ti ti-file-description"></i>
+											<i class="text-2xl ti ti-file-text"></i>
 										</div>
 
 										<div class="min-w-0 grow">
@@ -267,7 +279,8 @@ assistant(
 												·
 												<x-filesize :data-value="unit.file.size"></x-filesize>
 												·
-												{{ __('Prêt à utiliser') }}
+												<span :class="unit.indexed === false ? 'text-alert' : null"
+												      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to go') }}`"></span>
 											</div>
 										</div>
 
@@ -281,13 +294,13 @@ assistant(
 												<ul>
 													<li>
 														<a :href="unit.file.url" download target="_blank" class="menu-item">
-															{{ p__('button', 'Télécharger') }}
+															{{ p__('button', 'Download') }}
 														</a>
 													</li>
 
 													<li>
 														<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
-															{{ p__('button', 'Supprimer') }}
+															{{ p__('button', 'Delete') }}
 														</button>
 													</li>
 												</ul>
@@ -299,7 +312,7 @@ assistant(
 								<template x-for="file in resources.filter(r => r.type === 'file')">
 									<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'retrying', 'failed'].includes(file.status) ? 'opacity-50 hover:opacity-100' : null" :key="file.id">
 										<div class="flex justify-center items-center w-10 h-10 shrink-0">
-											<i class="text-2xl ti ti-file-description"></i>
+											<i class="text-2xl ti ti-file-text"></i>
 										</div>
 
 										<div class="min-w-0 grow">
@@ -311,20 +324,20 @@ assistant(
 												<x-filesize :data-value="file.size"></x-filesize>
 												·
 												<template x-if="file.status == 'uploading'">
-													<span class="text-content animate-pulse">{{ __('Traitement') }}</span>
+													<span class="text-content animate-pulse">{{ __('Processing step') }}</span>
 												</template>
 
 												<template x-if="file.status == 'pending'">
-													<span class="text-orange-500">{{ __('En attente') }}</span>
+													<span class="text-orange-500">{{ __('Pending') }}</span>
 												</template>
 
 												<template x-if="file.status == 'retrying'">
-													<span class="text-orange-500">{{ __('Nouvelle tentative...') }}</span>
+													<span class="text-orange-500">{{ __('Retrying...') }}</span>
 												</template>
 
 												<template x-if="file.status == 'failed'">
 													<span class="inline-flex gap-1 items-center text-failure">
-														{{ __('Erreur') }}
+														{{ __('Error') }}
 														<i class="text-sm ti ti-alert-circle" x-tooltip="file.error"></i>
 													</span>
 												</template>
@@ -333,14 +346,14 @@ assistant(
 
 										<div class="text-content-dimmed shrink-0">
 										<template x-if="file.status == 'failed'">
-											<button type="button" class="me-2" @click="retryResource(file)" aria-label="{{ __('Réessayer') }}">
+											<button type="button" class="me-2" @click="retryResource(file)" aria-label="{{ __('Retry') }}">
 												<i class="text-xl ti ti-refresh"></i>
 											</button>
 										</template>
 
 										<template x-if="file.status != 'uploading' && file.status != 'retrying'">
 												<button type="button" @click="removeResource(file)">
-													<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Retirer') }}"></i>
+													<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Unlink') }}"></i>
 												</button>
 											</template>
 
@@ -361,14 +374,14 @@ assistant(
 							<i class="text-3xl text-content-dimmed ti ti-upload"></i>
 
 							<div class="flex flex-col gap-1 items-center">
-								<h3>{{ p__('heading', 'Importer des fichiers') }}</h3>
+								<h3>{{ p__('heading', 'Upload files') }}</h3>
 								<p class="text-sm text-content-dimmed">
-									{{ p__('info', 'Glissez-déposez des fichiers ici ou cliquez pour parcourir.') }}
+									{{ p__('info', 'Drop files here or click to browse.') }}
 								</p>
 							</div>
 
 							<p class="text-xs text-content-dimmed">
-								{{ p__('info', 'Types de fichiers pris en charge : pdf, csv, json, txt, xml, doc, docx, odt') }}
+								{{ p__('info', 'Supported file types: pdf, csv, json, txt, xml, doc, docx, odt') }}
 							</p>
 
 							<button type="button" class="absolute inset-0 z-10" @click="$refs.file.click()"></button>
@@ -379,10 +392,10 @@ assistant(
 								<div class="flex flex-col gap-6 items-center">
 									<i class="text-6xl ti ti-upload text-content-dimmed"></i>
 									<div class="flex flex-col gap-2 text-center max-w-[30rem]">
-										<h2>{{ p__('heading', 'Déposez les fichiers ici') }}</h2>
+										<h2>{{ p__('heading', 'Drop files here') }}</h2>
 
 										<div class="text-sm text-content-dimmed">
-											{{ p__('info', 'Types de fichiers pris en charge : pdf, csv, json, txt, doc, docx, odt') }}
+											{{ p__('info', 'Supported file types: pdf, csv, json, txt, doc, docx, odt') }}
 										</div>
 									</div>
 								</div>
@@ -394,9 +407,9 @@ assistant(
 				<template x-if="!isEditing">
 					<section class="grid gap-6 box" data-density="comfortable" x-show="!isEditing">
 						<div class="flex justify-between items-center">
-							<h2>{{ p__('heading', 'Pages web') }}</h2>
+							<h2>{{ p__('heading', 'Web pages') }}</h2>
 
-							<button type="button" class="w-8 h-8 rounded-full button button-sm button-dimmed" x-tooltip.raw="{{ __('Ajouter une page') }}" @click="modal.open('new-page')">
+							<button type="button" class="w-8 h-8 rounded-full button button-sm button-dimmed" x-tooltip.raw="{{ __('Add a page') }}" @click="modal.open('new-page')">
 								<i class="ti ti-plus"></i>
 							</button>
 						</div>
@@ -404,7 +417,7 @@ assistant(
 						<div>
 							<template x-if="(!assistant || (assistant?.dataset && assistant.dataset.filter(item => item.object === 'link_unit').length == 0)) && resources.filter(r => r.type === 'page').length == 0">
 								<div class="text-sm text-content-dimmed">
-									{{ p__('info', 'Aucune page ajoutée pour le moment.') }}
+									{{ p__('info', 'No pages added yet.') }}
 								</div>
 							</template>
 
@@ -427,7 +440,8 @@ assistant(
 														<x-time :datetime="unit.created_at" data-type="date"></x-time>
 													</span>
 													·
-													{{ __('Prêt à utiliser') }}
+													<span :class="unit.indexed === false ? 'text-alert' : null"
+													      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to go') }}`"></span>
 												</div>
 											</div>
 
@@ -440,7 +454,7 @@ assistant(
 													<ul>
 														<li>
 															<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
-																{{ p__('button', 'Supprimer') }}
+																{{ p__('button', 'Delete') }}
 															</button>
 														</li>
 													</ul>
@@ -460,16 +474,16 @@ assistant(
 
 												<div class="mt-0.5 text-xs truncate text-content-dimmed">
 													<template x-if="page.status == 'pending'">
-														<span class="text-orange-500">{{ __('En attente') }}</span>
+														<span class="text-orange-500">{{ __('Pending') }}</span>
 													</template>
 
 													<template x-if="page.status == 'retrying'">
-														<span class="text-orange-500">{{ __('Nouvelle tentative...') }}</span>
+														<span class="text-orange-500">{{ __('Retrying...') }}</span>
 													</template>
 
 													<template x-if="page.status == 'failed'">
 														<span class="inline-flex gap-1 items-center text-failure">
-															{{ __('Erreur') }}
+															{{ __('Error') }}
 															<i class="text-sm ti ti-alert-circle" x-tooltip="page.error"></i>
 														</span>
 													</template>
@@ -478,14 +492,14 @@ assistant(
 
 											<div class="text-content-dimmed shrink-0">
 											<template x-if="page.status == 'failed'">
-												<button type="button" class="me-2" @click="retryResource(page)" aria-label="{{ __('Réessayer') }}">
+												<button type="button" class="me-2" @click="retryResource(page)" aria-label="{{ __('Retry') }}">
 													<i class="text-xl ti ti-refresh"></i>
 												</button>
 											</template>
 
 											<template x-if="page.status != 'uploading' && page.status != 'retrying'">
 													<button type="button" @click="removeResource(page)">
-														<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Retirer') }}"></i>
+														<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Unlink') }}"></i>
 													</button>
 												</template>
 
@@ -506,12 +520,12 @@ assistant(
 			<template x-if="assistant && isEditing">
 				<div class="flex gap-4 justify-end">
 					<button type="button" class="button button-outline" @click="cancelEditing()">
-						{{ p__('button', 'Annuler') }}
+						{{ p__('button', 'Cancel') }}
 					</button>
 
 					<button type="submit" class="button" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
-						{{ p__('button', 'Enregistrer les modifications') }}
+						{{ p__('button', 'Save changes') }}
 					</button>
 				</div>
 			</template>
@@ -521,7 +535,7 @@ assistant(
 					<button type="submit" class="button w-full" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
-						{{ p__('button', 'Créer l’assistant') }}
+						{{ p__('button', 'Create the assistant') }}
 					</button>
 				</div>
 			</template>
@@ -532,11 +546,9 @@ assistant(
 		<x-form>
 			<form class="flex flex-col gap-8 modal" @submit.prevent="addPage($refs.url.value)">
 				<div class="flex justify-between items-center">
-					<h2 class="text-xl">{{ p__('heading', 'Nouvelle page') }}</h2>
+					<h2 class="text-xl">{{ p__('heading', 'New page') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>
@@ -548,15 +560,17 @@ assistant(
 					<button type="submit" class="w-full button" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
-						{{ p__('button', 'Ajouter la page') }}
+						{{ p__('button', 'Add the page') }}
 					</button>
 				</div>
 			</form>
 		</x-form>
 	</modal-element>
 
-	{% include "sections/delete-modal.twig" with { 
-    message: __('Voulez-vous vraiment supprimer ce fichier ?'),
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete file'),
+    message: __('Do you really want to delete this file?'),
+    details: __(':title will be permanently deleted. This action cannot be reverted once confirmed.'),
     title: '`${currentResource?.name || currentResource?.title || ""}`'
   } %}
 {% endblock %}

@@ -8,6 +8,7 @@ use Ai\Application\CommandHandlers\CountLibraryItemsCommandHandler;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\ItemType;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\PrivateSessionId;
 use Ai\Domain\ValueObjects\State;
 use DateTime;
 use DateTimeInterface;
@@ -22,6 +23,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[Handler(CountLibraryItemsCommandHandler::class)]
 class CountLibraryItemsCommand
 {
+    /** Restrict to items published to the community feed. */
+    public bool $community = false;
+
+    /** Restrict to items the user pinned (Recents lists them first). */
+    public bool $pinned = false;
+
     public null|Id|UserEntity $user = null;
     public null|Id|WorkspaceEntity $workspace = null;
     public ?ItemType $type = null;
@@ -32,11 +39,27 @@ class CountLibraryItemsCommand
     public bool $includeVisualStudioDryRun = false;
     public bool $includeCoachRuntime = false;
 
+    // Shared with the list, so a total counts what the list shows (r11).
+    /** The pages of a work folder (e19): those it holds, its tasks' own pages aside. */
+    public ?string $workFolderId = null;
+
+    /** The films rendered from a montage (t27), the Library's « Montages » filter. */
+    public bool $montages = false;
+
+    /** The trash (e22): what this person may restore. */
+    public bool $trash = false;
+
     /** Search terms/query */
     public ?string $query = null;
 
     /** When true, items with expires_at set (temporary items) are excluded */
     public bool $excludeTemporary = true;
+
+    /**
+     * Restrict to the items of this private-mode session. Takes precedence
+     * over $excludeTemporary: a session's items are all temporary.
+     */
+    public ?PrivateSessionId $privateSession = null;
 
     public function setModel(string $model): void
     {

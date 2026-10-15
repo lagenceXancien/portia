@@ -27,7 +27,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 {
     /**
      * Adds a new entity to the repository.
-     * 
+     *
      * @param VoiceEntity $voice The entity to add.
      * @return static Returns the repository instance.
      */
@@ -35,7 +35,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Removes an entity from the repository.
-     * 
+     *
      * @param VoiceEntity $voice The entity to remove.
      * @return static Returns the repository instance.
      */
@@ -43,7 +43,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Retrieves an entity by its ID.
-     * 
+     *
      * @param Id $id The ID of the entity.
      * @return VoiceEntity Returns the entity.
      * @throws VoiceNotFoundException If the entity is not found.
@@ -52,7 +52,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities owned by user.
-     * 
+     *
      * @param Id|UserEntity $user
      * @return static
      */
@@ -60,15 +60,18 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities owned by workspace.
-     * 
+     *
      * @param Id|WorkspaceEntity $workspace
      * @return static
      */
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
 
+    /** @param Id|list<Id> $ids */
+    public function filterById(Id|array $ids): static;
+
     /**
      * Filters entities accssible to user within workspace.
-     * 
+     *
      * @param Id|UserEntity $user
      * @param Id|WorkspaceEntity $workspace
      * @return static
@@ -80,7 +83,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by their status.
-     * 
+     *
      * @param Status $status The status to filter by.
      * @return static Returns the repository instance.
      */
@@ -88,7 +91,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by their provider.
-     * 
+     *
      * @param Provider $provider
      * @return static
      */
@@ -96,7 +99,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by their tone.
-     * 
+     *
      * @param Tone $tone The tone to filter by.
      * @return static Returns the repository instance.
      */
@@ -104,7 +107,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by their use case.
-     * 
+     *
      * @param UseCase $useCase The use case to filter by.
      * @return static Returns the repository instance.
      */
@@ -112,7 +115,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by gender.
-     * 
+     *
      * @param Gender $gender The gender to filter by.
      * @return static Returns the repository instance.
      */
@@ -120,7 +123,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by accent.
-     * 
+     *
      * @param Accent $accent
      * @return static
      */
@@ -128,7 +131,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by age.
-     * 
+     *
      * @param Age $age The age to filter by.
      * @return static Returns the repository instance.
      */
@@ -136,7 +139,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Sets the maximum number of results to return.
-     * 
+     *
      * @param int $max The maximum number of results.
      * @return static Returns the repository instance.
      */
@@ -144,7 +147,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Filters entities by model.
-     * 
+     *
      * @param Model ...$models The models to filter by.
      * @return static Returns the repository instance.
      */
@@ -152,7 +155,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Searches for entities in the repository.
-     * 
+     *
      * @param string $query The search query.
      * @return static Returns the repository instance.
      */
@@ -160,7 +163,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
 
     /**
      * Sorts the entities in the repository.
-     * 
+     *
      * @param SortDirection $dir The sort direction.
      * @param null|SortParameter $param The sort parameter (optional).
      * @return static Returns the repository instance.
@@ -174,7 +177,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
      * Retrieves entities starting after a given cursor.
      *
      * @param VoiceEntity $cursor The cursor entity.
-     * @return Traversable<int,VoiceEntity> Returns a traversable 
+     * @return Traversable<int,VoiceEntity> Returns a traversable
      * collection of entities.
      */
     public function startingAfter(VoiceEntity $cursor): Traversable;
@@ -183,7 +186,7 @@ interface VoiceRepositoyInterface extends RepositoryInterface
      * Retrieves entities ending before a given cursor.
      *
      * @param VoiceEntity $cursor The cursor entity.
-     * @return Traversable<int,VoiceEntity> Returns a traversable 
+     * @return Traversable<int,VoiceEntity> Returns a traversable
      * collection of entities.
      */
     public function endingBefore(VoiceEntity $cursor): Traversable;

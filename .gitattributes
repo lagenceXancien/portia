@@ -15,25 +15,3 @@
 *.woff2 binary
 *.ttf binary
 *.zip binary
-
-# Delivery package (US-170): what git archive leaves out of the archives.
-# Nothing below belongs to the source: secrets, user files, runtime state,
-# installed dependencies, local files of a workstation.
-.env export-ignore
-.env.* export-ignore
-.env.example -export-ignore
-public/uploads/** export-ignore
-public/uploads/.htaccess -export-ignore
-public/uploads/.gitkeep -export-ignore
-var/** export-ignore
-var/.htaccess -export-ignore
-var/.gitkeep -export-ignore
-node_modules/ export-ignore
-vendor/ export-ignore
-._* export-ignore
-.DS_Store export-ignore
-Thumbs.db export-ignore
-*.swp export-ignore
-.idea/ export-ignore
-.vscode/ export-ignore
-empreinte_output/ export-ignore

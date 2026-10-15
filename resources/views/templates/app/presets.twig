@@ -23,14 +23,14 @@ promptkitTemplates
 			</div>
 
 			<p class="text-content-dimmed text-sm">
-				{{ __('Choisissez un modèle PromptKit, créez le vôtre ou lancez un PromptKit libre.') }}
+				{{ __('Choose a PromptKit template, create your own or start a free-form PromptKit.') }}
 			</p>
 		</div>
 
 		<div class="flex gap-2 items-center">
-			<a href="/app/presets/new" class="button button-sm">
+			<a href="/app/presets/new" class="button button-sm pe-3">
 				<i class="ti ti-plus"></i>
-				{{ p__('button', 'Créer un modèle PromptKit') }}
+				{{ p__('button', 'Create a PromptKit template') }}
 			</a>
 
 			<div class="md:hidden">
@@ -43,11 +43,12 @@ promptkitTemplates
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with { 
-  total: __("Total :count modèles PromptKit"),
+  total: __("Total :count PromptKit templates"),
   filters: [
     {
-      label: p__('label', 'Catégorie'),
+      label: p__('label', 'Category'),
       model: 'category',
+      category_target: 'promptkit',
       options: [
       ]
     }
@@ -55,12 +56,12 @@ promptkitTemplates
   sort: [
     {
       value: null,
-      label: p__('label', 'Par défaut')
+      label: p__('label', 'Default')
     },
   
     {
       value: 'title',
-      label: p__('label', 'Titre')
+      label: p__('label', 'Title')
     }
   ],
   showHidden: true,
@@ -69,7 +70,7 @@ promptkitTemplates
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Aucun résultat'), message: __('Aucun modèle PromptKit pour le moment.'), reset: __('Aucun modèle PromptKit ne correspond à votre recherche.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'No results'), message: __('No PromptKit templates yet.'), reset: __('No PromptKit templates match your search.') } %}
 		</div>
 
 		<div class="grid grid-cols-2 md:grid-cols-3 gap-1 group-data-[state=empty]/list:hidden">
@@ -85,15 +86,18 @@ promptkitTemplates
 						<i class="ti ti-text-caption flex items-center justify-center w-10 h-10 text-white bg-black rounded-full bg-linear-to-br from-[#FCBF49] to-[#F77F00]"></i>
 					</div>
 
+					{# Was the free-form writer. Templates are answered in the
+					   wizard now, and writing without one is just a chat — so
+					   the tile stays and points there. #}
 					<div>
-						<h3 class="font-bold">{{ p__('heading', 'PromptKit libre') }}</h3>
+						<h3 class="font-bold">{{ p__('heading', 'Start a chat') }}</h3>
 
 						<p class="text-sm mt-1 min-h-[3.75rem]">
-							{{ __("Vous n’avez pas besoin d’un modèle PromptKit ? Lancez un PromptKit libre.") }}
+							{{ __("Don't need a template? Start a chat and just ask.") }}
 						</p>
 					</div>
 
-					<a :href="window.writerUrl('/app/writer')" class="absolute top-0 left-0 z-10 w-full h-full"></a>
+					<a href="app/chat" class="absolute top-0 left-0 z-10 w-full h-full"></a>
 				</div>
 			</template>
 
@@ -102,4 +106,14 @@ promptkitTemplates
 			</template>
 		</div>
 	</div>
+
+	{% include "sections/delete-modal.twig" with {
+		heading: __('Delete PromptKit template'),
+		action: 'removeTemplate()',
+		processing: 'isDeleting',
+		message: __('Are you sure you want to delete :title?'),
+		details: __('Deleting a PromptKit template is permanent. Existing generated documents remain in the library.'),
+		title: 'currentResource.title',
+		confirm_label: p__('button', 'Delete PromptKit template')
+	} %}
 {% endblock %}

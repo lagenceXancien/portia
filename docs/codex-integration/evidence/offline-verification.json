@@ -1,0 +1,267 @@
+{
+  "schema_version": "1.0",
+  "observed_at_utc": "2026-09-08T13:23:37.7638739Z",
+  "method": "Offline version/help/schema generation and source hashing only",
+  "model_calls": 0,
+  "authentication_tested": false,
+  "production_support_proven": false,
+  "runtime_version": "codex-cli 0.153.4",
+  "app_server_help_marks_experimental": true,
+  "repo_commit": "bb704ca20f91ca96edb3238c927806bf8943631a",
+  "schemas": [
+    {
+      "schema": "ThreadStartParams",
+      "sha256": "792e2f32e37cece971bd616664ea2053741acbed4e9c92e9d1766427718f2ecd",
+      "required": [
+        null
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "baseInstructions",
+        "config",
+        "cwd",
+        "developerInstructions",
+        "ephemeral",
+        "model",
+        "modelProvider",
+        "personality",
+        "sandbox",
+        "serviceName",
+        "serviceTier",
+        "sessionStartSource",
+        "threadSource"
+      ],
+      "experimental_additional_properties": [
+        "allowProviderModelFallback",
+        "dynamicTools",
+        "environments",
+        "experimentalRawEvents",
+        "historyMode",
+        "mockExperimentalField",
+        "multiAgentMode",
+        "permissions",
+        "projectId",
+        "runtimeWorkspaceRoots",
+        "selectedCapabilityRoots"
+      ]
+    },
+    {
+      "schema": "ThreadResumeParams",
+      "sha256": "8ac68582a81d60940b10b330be8546123f56bfe246b56f8a4f121da00f347cf2",
+      "required": [
+        "threadId"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "baseInstructions",
+        "config",
+        "cwd",
+        "developerInstructions",
+        "excludeTurns",
+        "model",
+        "modelProvider",
+        "personality",
+        "sandbox",
+        "serviceTier",
+        "threadId"
+      ],
+      "experimental_additional_properties": [
+        "history",
+        "initialTurnsPage",
+        "path",
+        "permissions",
+        "runtimeWorkspaceRoots"
+      ]
+    },
+    {
+      "schema": "ThreadReadParams",
+      "sha256": "dfe040c6ac71d30795b8be3f3ff232e66f362a37f883b491e5d1ea367f470db4",
+      "required": [
+        "threadId"
+      ],
+      "properties": [
+        "includeTurns",
+        "threadId"
+      ],
+      "experimental_additional_properties": []
+    },
+    {
+      "schema": "TurnStartParams",
+      "sha256": "a3835e8c1e942e4b358e1a670939b89918b16c4d13105a579899892b7ade6dea",
+      "required": [
+        "input",
+        "threadId"
+      ],
+      "properties": [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "clientUserMessageId",
+        "cwd",
+        "effort",
+        "input",
+        "model",
+        "outputSchema",
+        "personality",
+        "sandboxPolicy",
+        "serviceTier",
+        "serviceTierForTurn",
+        "summary",
+        "threadId",
+        "toolOutput",
+        "turnTrigger"
+      ],
+      "experimental_additional_properties": [
+        "additionalContext",
+        "collaborationMode",
+        "cyberAccessProgram",
+        "environments",
+        "multiAgentMode",
+        "permissions",
+        "responsesapiClientMetadata",
+        "runtimeWorkspaceRoots"
+      ]
+    },
+    {
+      "schema": "TurnSteerParams",
+      "sha256": "4a52eb76e7a717bb388484ccd7538737fca0df35481fc30a21e259f1bfe96e37",
+      "required": [
+        "expectedTurnId",
+        "input",
+        "threadId"
+      ],
+      "properties": [
+        "clientUserMessageId",
+        "expectedTurnId",
+        "input",
+        "threadId"
+      ],
+      "experimental_additional_properties": [
+        "additionalContext",
+        "responsesapiClientMetadata"
+      ]
+    },
+    {
+      "schema": "TurnInterruptParams",
+      "sha256": "6dff382dae73d1dbc58406ed045605f647e7a49660e2540fbd2c6c24d60c5f2b",
+      "required": [
+        "threadId",
+        "turnId"
+      ],
+      "properties": [
+        "threadId",
+        "turnId"
+      ],
+      "experimental_additional_properties": []
+    },
+    {
+      "schema": "ThreadTokenUsageUpdatedNotification",
+      "sha256": "aba4f6c7e4a19b2b842c08ee793b57000c07dafd57b922ad0d8e7c76609108c2",
+      "required": [
+        "threadId",
+        "tokenUsage",
+        "turnId"
+      ],
+      "properties": [
+        "threadId",
+        "tokenUsage",
+        "turnId"
+      ],
+      "experimental_additional_properties": []
+    }
+  ],
+  "relevant_methods_present_in_default_schema": [
+    "thread/start",
+    "thread/resume",
+    "thread/fork",
+    "thread/shellCommand",
+    "thread/read",
+    "plugin/list",
+    "plugin/read",
+    "plugin/install",
+    "plugin/uninstall",
+    "turn/start",
+    "turn/steer",
+    "turn/interrupt",
+    "model/list",
+    "account/login/start",
+    "account/usage/read"
+  ],
+  "server_request_methods": [
+    "item/commandExecution/requestApproval",
+    "item/fileChange/requestApproval",
+    "item/tool/requestUserInput",
+    "mcpServer/elicitation/request",
+    "item/permissions/requestApproval",
+    "item/tool/call",
+    "account/chatgptAuthTokens/refresh",
+    "attestation/generate",
+    "applyPatchApproval",
+    "execCommandApproval"
+  ],
+  "token_usage_breakdown_fields": [
+    "cacheWriteInputTokens",
+    "cachedInputTokens",
+    "inputTokens",
+    "outputTokens",
+    "reasoningOutputTokens",
+    "totalTokens"
+  ],
+  "source_hashes": [
+    {
+      "path": "src/Ai/Application/Services/GenerationRunService.php",
+      "sha256": "da8be49225e95f7fdd578531574851cbcd2ed538464132d14d42bba80696d557"
+    },
+    {
+      "path": "src/Presentation/EventStream/Streamer.php",
+      "sha256": "fefa3d870f069c94f5ee9af3d0bde753cd1980f7f4368a85930e4269bf00a2c0"
+    },
+    {
+      "path": "src/Billing/Domain/Services/CreditReservationService.php",
+      "sha256": "22115a7ee5c2bcfcce5d6f437d9a8250193974a6b8f9ecc060a31f8e387da8ae"
+    },
+    {
+      "path": "src/Billing/Domain/Services/CreditReservationAdmissionService.php",
+      "sha256": "ba88ae990ab780c0d9ac1faa07f8cb884ae40b32904a9debd013824532ee97c9"
+    },
+    {
+      "path": "src/Billing/Domain/Services/CreditReservationSettlementService.php",
+      "sha256": "2f6161e16234b914c87cec9d933548034ac8c7d121834ae1c96814671258fc8c"
+    },
+    {
+      "path": "src/Billing/Domain/Services/CreditReservationRuntime.php",
+      "sha256": "f4c0f9c53fb17893e7d95c252b53af4fa04280586ea1171a97968f2b2e7bcf31"
+    },
+    {
+      "path": "src/Cron/Infrastructure/Listeners/ReleaseExpiredCreditReservations.php",
+      "sha256": "9a988aa9dc3f1ca80070c53678df1f9a8bf7cd19ace574041e25240120876a4d"
+    },
+    {
+      "path": "src/Ai/Application/Services/AiContextAccessService.php",
+      "sha256": "97f62ac2d7a52051a0bc5352ea8c4df921882ac94497b4c1167c7434a6b69001"
+    },
+    {
+      "path": "src/Ai/Infrastructure/Services/Tools/ToolCollection.php",
+      "sha256": "9e53d5a347c4f301e1425ddb0bdb8e4468e8665ef5818bd248ef6e0c3efbfa4b"
+    },
+    {
+      "path": "src/Watch/Infrastructure/Temporal/TemporalWatchWorkflowLauncher.php",
+      "sha256": "03a354e1e826d0f6fc428492977c02cd19eb9bedcb8c518c29eee2fe3e02cbc0"
+    },
+    {
+      "path": "src/Shared/Infrastructure/Audit/SecurityAuditTrail.php",
+      "sha256": "1fce711cb4b322f56136086d26748a80c656a9123aab924a7c3361196bdae642"
+    },
+    {
+      "path": "src/Ai/Infrastructure/Services/CostCalculator.php",
+      "sha256": "d4d9144e16cddc7798b94e6f7270ff1a3368bb7783088e2fd92339cbfc5adb73"
+    }
+  ],
+  "limitations": [
+    "Schema presence is not production support",
+    "Generated default schema includes methods restricted by documentation",
+    "No live API, OAuth, Linux sandbox, billing or crash test performed",
+    "Missing direct turn properties do not prove absence of all alternative configuration"
+  ]
+}

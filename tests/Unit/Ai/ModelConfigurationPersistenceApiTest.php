@@ -45,7 +45,7 @@ final class ModelConfigurationPersistenceApiTest extends TestCase
                 'knowledge_cutoff' => 1735689600,
             ],
             'attributes' => [
-                'deprecated' => true,
+                'deprecated' => false,
                 'preview' => true,
                 'turbo' => true,
             ],
@@ -56,6 +56,13 @@ final class ModelConfigurationPersistenceApiTest extends TestCase
 
         $reloaded = $this->registry($root);
         $this->assertUpdatedModel($reloaded['directory'][0]['models'][0]);
+    }
+
+    public function testMarkingAModelDeprecatedRemovesItFromThePersistedCatalogue(): void
+    {
+        [$root, $registry] = $this->registryWithModel();
+        $this->update($registry, ['attributes' => ['deprecated' => true]]);
+        self::assertSame([], $this->registry($root)['directory'][0]['models']);
     }
 
     public function testVisionCanBeEnabledAndDisabledAcrossSeparateRequests(): void
@@ -144,9 +151,27 @@ final class ModelConfigurationPersistenceApiTest extends TestCase
         self::assertSame(128000, $model['specs']['context_window']);
         self::assertSame(8192, $model['specs']['max_output_tokens']);
         self::assertSame(1735689600, $model['specs']['knowledge_cutoff']);
-        self::assertTrue($model['attributes']['deprecated']);
+        self::assertFalse($model['attributes']['deprecated']);
         self::assertTrue($model['attributes']['preview']);
         self::assertTrue($model['attributes']['turbo']);
+    }
+
+    public function testFalPricesSurviveAReloadOfACatalogueModel(): void
+    {
+        // Un modèle du catalogue (base.json) ne garde de l'installation que quelques champs :
+        // les prix relevés par app:sync:fal-pricing en font partie (23/09, ils se perdaient).
+        $root = sys_get_temp_dir() . '/avatawork-model-registry-' . bin2hex(random_bytes(6));
+        mkdir($root . '/config/registry', 0777, true);
+        file_put_contents($root . '/config/registry/base.json', json_encode(['directory' => [['key' => 'falai', 'name' => 'fal', 'models' => [
+            ['key' => 'fal-ai/latentsync', 'type' => 'video', 'enabled' => true, 'rates' => [['key' => 'fal-ai/latentsync', 'unit' => 'video']]],
+        ]]]], JSON_THROW_ON_ERROR));
+        $registry = $this->registry($root);
+        $directory = $registry['directory'];
+        $directory[0]['models'][0]['fal_pricing'] = ['unit' => 'seconds', 'unit_price' => 0.005, 'call_units' => 60.5];
+        $registry['directory'] = $directory;
+        $registry->save();
+
+        self::assertSame(['unit' => 'seconds', 'unit_price' => 0.005, 'call_units' => 60.5], $this->registry($root)['directory'][0]['models'][0]['fal_pricing']);
     }
 
     /** @return array{string,ModelRegistry} */

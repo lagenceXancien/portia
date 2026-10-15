@@ -16,6 +16,12 @@ interface PrivacyErasureOrchestratorInterface
         string $actorType = 'user',
     ): PrivacyErasureReceipt;
 
+    public function eraseImmediately(
+        UserEntity $user,
+        ?UserEntity $actor = null,
+        string $actorType = 'user',
+    ): PrivacyErasureReceipt;
+
     public function status(UserEntity $user): ?PrivacyErasureReceipt;
 
     public function process(string $requestId): PrivacyErasureReceipt;

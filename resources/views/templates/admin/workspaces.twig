@@ -110,7 +110,11 @@ list("workspaces")
 						<x-avatar :title="ws.name"></x-avatar>
 
 						<div>
-							<div class="font-bold" x-text="ws.name"></div>
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="font-bold" x-text="ws.name"></span>
+								<span class="badge" x-text="ws.kind === 'personal' ? '{{ __('Individual')|e('js') }}' : '{{ __('Shared')|e('js') }}'"></span>
+								<span x-cloak x-show="ws.kind_review_required" class="badge badge-alert">{{ __('To review') }}</span>
+							</div>
 
 							<div class="mt-0.5 text-xs text-content-dimmed">
 								{% set name %}

@@ -18,12 +18,15 @@ final class Version41400 extends AbstractMigration
     {
         if ($schema->hasTable('work_folder')) {
             $table = $schema->getTable('work_folder');
+
             if (!$table->hasColumn('client_website')) {
                 $this->addSql('ALTER TABLE work_folder ADD client_website VARCHAR(255) DEFAULT NULL');
             }
+
             if (!$table->hasColumn('client_industry')) {
                 $this->addSql('ALTER TABLE work_folder ADD client_industry VARCHAR(255) DEFAULT NULL');
             }
+
             if (!$table->hasColumn('client_primary_need')) {
                 $this->addSql('ALTER TABLE work_folder ADD client_primary_need LONGTEXT DEFAULT NULL');
             }

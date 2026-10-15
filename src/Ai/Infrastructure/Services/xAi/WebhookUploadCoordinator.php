@@ -7,7 +7,6 @@ namespace Ai\Infrastructure\Services\xAi;
 use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
-use Ai\Domain\ValueObjects\State;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Presentation\Exceptions\NotFoundException;
@@ -44,7 +43,7 @@ final class WebhookUploadCoordinator
             LockMode::PESSIMISTIC_WRITE
         );
         if (
-            $entity->getState() === State::COMPLETED
+            $entity->getState()->isSuccess()
             || hash_equals(
                 (string) $entity->getMeta('xai_upload_digest'),
                 $upload->replayDigest,

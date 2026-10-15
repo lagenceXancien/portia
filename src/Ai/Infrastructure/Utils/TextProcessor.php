@@ -47,14 +47,35 @@ class TextProcessor
         // Split into words using Unicode word boundaries
         $words = preg_split('/\b/u', $text, -1, PREG_SPLIT_NO_EMPTY);
 
-        // Filter out meaningless words and trim each word
+        // Trim first, and keep the trimmed value. Splitting on \b yields the
+        // separators between words as tokens of their own; they have to be
+        // dropped here rather than merely tested, or they survive into the
+        // output as extra spaces and, worse, count against $maxWords -- which
+        // silently halved the content every caller thought it was sending.
+        $words = array_map('trim', $words);
+
+        // Filter out meaningless words
         $words = array_filter($words, function ($word) {
-            $word = trim($word);
-            // Remove standalone numbers and single characters (except 'a' and 'i')
-            if (is_numeric($word) || (strlen($word) === 1 && !in_array(strtolower($word), ['a', 'i']))) {
+            if ($word === '') {
                 return false;
             }
-            // Remove if it's just punctuation or whitespace
+
+            // Remove standalone numbers
+            if (is_numeric($word)) {
+                return false;
+            }
+
+            // Drop single characters that are not letters -- those are the
+            // fragments \b splitting leaves behind ("don't" -> "don", "'",
+            // "t"). A single *letter* is kept, because it is a real word in
+            // plenty of languages: Russian "в"/"и", Italian "e"/"o", French
+            // "a"/"y". The rule used to allow only English "a" and "i", and
+            // only ever spared other alphabets because strlen counts bytes.
+            if (mb_strlen($word) === 1 && !preg_match('/^\p{L}$/u', $word)) {
+                return false;
+            }
+
+            // Remove if it's just punctuation
             return !preg_match('/^[\p{P}\s]+$/u', $word);
         });
 
@@ -68,23 +89,42 @@ class TextProcessor
     /**
      * Get the system message for the title generator
      *
+     * Language is deliberately the first step rather than one bullet among
+     * many: everything around the content -- this prompt, the wrapper in
+     * getUserMessage() -- is English, and against a short non-English input
+     * that scaffold is enough to pull the answer into English.
+     *
+     * @param null|string $fallbackLanguage Human-readable language name to use
+     *                                      only when the content is too short
+     *                                      to identify a language from.
      * @return string The system message
      */
-    public static function getSystemMessage(): string
-    {
+    public static function getSystemMessage(
+        ?string $fallbackLanguage = null
+    ): string {
+        $fallback = $fallbackLanguage
+            ? "If, and only if, the content is too short to identify a language"
+            . " from, write the title in {$fallbackLanguage}."
+            : "If the content is too short to identify a language from, use the"
+            . " language it most resembles.";
+
         return <<<PROMPT
-You are a precise title generator. Your task is to generate a single title that perfectly matches the content's language and context.
+You are a precise title generator.
+
+Step 1. Identify the language the content is written in. {$fallback}
+Step 2. Write a single title in THAT language. Never translate the title into
+English, and never answer in English unless the content itself is English.
 
 Requirements for the title:
-- Must be in the EXACT SAME LANGUAGE as the provided content
 - Length: 30-64 characters
 - Style: Natural language, not a list
 - Format: Blog post/news article style
 - No quotes, special characters, or emojis
-- Proper capitalization for the target language
+- Proper capitalization for the language you identified
 - Single title only, no variations
 
-Respond ONLY with the generated title, no explanations or additional text.
+Respond ONLY with the generated title, no explanations, no language name, and
+no additional text.
 PROMPT;
     }
 

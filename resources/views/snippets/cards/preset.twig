@@ -19,27 +19,57 @@
 		</div>
 	</div>
 {% else %}
-	<div class="flex relative flex-col gap-6 box hover:border-line" data-starred="false">
+	<div class="flex relative flex-col gap-6 box hover:border-line private-muted" data-starred="false">
 
 		<div class="flex justify-between items-center">
 			<x-avatar :style="{backgroundColor: preset.color, color: '#fff'}" :title="preset.title" :icon="preset.image"></x-avatar>
 
-			<div class="relative z-20 flex gap-2 items-center">
-				<template x-if="typeof canManage === 'function' && canManage(preset)">
-					<a
-						:href="`app/presets/${preset.id}/edit`"
-						class="text-content-dimmed hover:text-content"
-						x-tooltip.raw="{{ __('Edit PromptKit template') }}"
-						aria-label="{{ __('Edit PromptKit template') }}"
-					>
-						<i class="text-2xl ti ti-pencil"></i>
-					</a>
-				</template>
-
+			<div class="flex relative z-20 gap-2 items-center">
 				<template x-if="(preset.scope || 'system') === 'system' && $store.workspace.subscription?.plan.config.presets != null && !$store.workspace.subscription?.plan.config.presets.includes(preset.id)">
 					<a href="app/billing" x-tooltip.raw="{{ __('Upgrade plan') }}" class="text-content-dimmed">
 						<i class="text-2xl ti ti-lock-up"></i>
 					</a>
+				</template>
+
+				{# Same row menu as the assistant card: share, edit, delete. #}
+				<template x-if="preset.access?.capabilities?.share || preset.access?.capabilities?.edit || preset.access?.capabilities?.trash || (typeof canManage === 'function' && canManage(preset))">
+					<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
+						{% include "snippets/context-menu-trigger.twig" with {
+							menu_ref: 'context',
+							label: __('Actions')
+						} only %}
+
+						<div class="menu" x-ref="context">
+							<ul>
+								<template x-if="preset.access?.capabilities?.share">
+									<li>
+										<button type="button" class="menu-item" @click="$refs.context.removeAttribute('data-open'); window.openResourceAccessPanel('preset', preset.id)">
+											<i class="text-base ti ti-share-2"></i>
+											{{ p__('button', 'Share') }}
+										</button>
+									</li>
+								</template>
+
+								<template x-if="preset.access?.capabilities?.edit || (typeof canManage === 'function' && canManage(preset))">
+									<li>
+										<a :href="`app/presets/${preset.id}/edit`" class="menu-item">
+											<i class="text-base ti ti-pencil"></i>
+											{{ p__('button', 'Edit') }}
+										</a>
+									</li>
+								</template>
+
+								<template x-if="preset.access?.capabilities?.trash || (typeof canManage === 'function' && canManage(preset))">
+									<li>
+										<button type="button" class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); currentResource = preset; modal.open('delete-modal')">
+											<i class="text-base ti ti-trash"></i>
+											{{ p__('button', 'Delete') }}
+										</button>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</div>
 				</template>
 			</div>
 		</div>
@@ -58,7 +88,6 @@
 					<span class="px-2 py-1 text-xs capitalize bg-transparent rounded-lg border border-line text-content" x-text="preset.category.title"></span>
 				</template>
 			</div>
-
 		</div>
 
 		<a class="absolute top-0 left-0 z-10 w-full h-full" :href="(preset.scope || 'system') !== 'system' || $store.workspace.subscription?.plan.config.presets == null || $store.workspace.subscription?.plan.config.presets.includes(preset.id) ? window.writerUrl(`/app/writer/${preset.id}`) : `app/billing`"></a>

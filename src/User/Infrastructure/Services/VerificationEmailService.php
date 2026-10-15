@@ -41,7 +41,7 @@ class VerificationEmailService
         ];
 
         $this->service->sendTemplate(
-            $user->getEmail()->value,
+            $user->requireContactEmail()->value,
             '@emails/verify-email.twig',
             $data
         );

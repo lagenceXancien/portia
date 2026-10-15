@@ -7,7 +7,8 @@ require dirname(__DIR__) . '/bootstrap/autoload.php';
 if (!function_exists('__')) {
     function __(string $original, ...$args): string
     {
-        return $args === [] ? $original : sprintf($original, ...$args);
+        // Same rules as Gettext\Formatter: an array of replacements, or sprintf arguments.
+        return $args === [] ? $original : (is_array($args[0]) ? strtr($original, $args[0]) : sprintf($original, ...$args));
     }
 }
 

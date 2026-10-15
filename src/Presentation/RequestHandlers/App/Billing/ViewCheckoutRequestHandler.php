@@ -41,7 +41,7 @@ class ViewCheckoutRequestHandler extends BillingView implements
         #[Inject('option.billing.custom_credits.enabled')]
         private bool $customCreditsEnabled = false,
         #[Inject('option.billing.credits_per_currency')]
-        private int $creditsPerCurrency = 0,
+        private float $creditsPerCurrency = 0,
         #[Inject('option.billing.currency')]
         private ?string $currency = "USD",
     ) {
@@ -146,6 +146,12 @@ class ViewCheckoutRequestHandler extends BillingView implements
 
             if (!$amount || $amount <= 0) {
                 throw new Exception('Invalid amount');
+            }
+
+            if ($this->creditsPerCurrency <= 0) {
+                throw new Exception(
+                    'Credits per currency must be greater than zero.'
+                );
             }
 
             $fraction = Currencies::getFractionDigits($this->currency);

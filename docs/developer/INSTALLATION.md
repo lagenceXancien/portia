@@ -165,7 +165,7 @@ Démarrer avec `ENVIRONMENT=install`, ouvrir `/install` et suivre les étapes :
 6. import des presets ;
 7. finalisation.
 
-L'installateur final règle `ENVIRONMENT=prod` et `DEBUG=false`. Il ne génère pas à lui seul toutes les clés de production et n'active pas automatiquement `CACHE=true`. **Avant le premier bootstrap en production**, installer les trousseaux de sécurité et activer le cache, sinon le démarrage fail-closed est normal.
+L'installateur final règle `ENVIRONMENT=prod`, `DEBUG=false` et `CACHE=true`. Il ne génère pas à lui seul toutes les clés de production. **Avant le premier bootstrap en production**, installer les trousseaux de sécurité, sinon le démarrage fail-closed est normal.
 
 ### Option B : CLI
 
@@ -208,6 +208,11 @@ AUDIT_LOG_HMAC_CURRENT_VERSION=1
 BYOK_KEK_KEYRING='{"1":"<base64-strict-de-32-octets>"}'
 BYOK_KEK_CURRENT_VERSION=1
 ```
+
+En développement uniquement, le fournisseur local peut initialiser un
+trousseau isolé dans `var/security/byok-kek-keyring.json` lors de la première
+sauvegarde d'un secret. Ce comportement est désactivé de force en production,
+où le trousseau doit provenir du gestionnaire de secrets approuvé.
 
 Conserver ces valeurs dans un secret manager. La perte du trousseau BYOK peut rendre les clés fournisseurs irrécupérables ; la perte d'une ancienne clé HMAC empêche de vérifier la partie historique de la chaîne d'audit.
 
@@ -278,31 +283,29 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    # Seul le contrôleur frontal est exécuté.
-    location = /index.php {
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
+
+    # Activer aussi `brotli on` et `brotli_static on` lorsque le module Brotli
+    # est installé sur l'infrastructure.
+    location ~* \.[a-f0-9]{8,}\.(?:css|js|mjs|woff2?|svg|png|webp|avif)$ {
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTP_AUTHORIZATION $http_authorization;
         fastcgi_pass unix:/run/php/php8.2-fpm.sock;
     }
 
-    location ~ \.php$ { return 404; }
-
-    # Les téléversements sont des données : ni code, ni contenu actif.
-    location ^~ /uploads/ {
-        location ~* \.(php[0-9]*|phps|phtml|phar|cgi|pl|py|sh|shtml|html?|xhtml|svgz?|xml|js|mjs|cjs)$ {
-            return 403;
-        }
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "same-site" always;
-        try_files $uri /index.php?$query_string;
-    }
-
     location ~ /\. { deny all; }
 }
 ```
-
-La règle `location ~ \.php$` habituelle exécute tout fichier PHP présent sous la racine web, y compris dans `public/uploads`. Ne pas l'utiliser. La configuration de référence est `docker/nginx.conf` ; sous Apache, `public/uploads/.htaccess` joue le même rôle.
 
 Ne jamais exposer la racine du dépôt : elle contient `.env`, dépendances, migrations, sources et données privées.
 
@@ -318,6 +321,7 @@ Le répertoire `public/` contient le document root mais les bundles générés s
 npm ci
 npm run test:unit
 npm run build
+php bin/console app:cache:warm --clear
 ```
 
 Déployer le manifest et tous les fichiers hashés du même build de manière atomique. Un manifest et des chunks de versions différentes provoquent des erreurs intermittentes.
@@ -372,20 +376,19 @@ npm run test:e2e
 
 ## 11. Déploiement recommandé
 
-La procédure pas à pas, rejouée et journalisée, est dans [docs/infrastructure/DEPLOYMENT.md](../infrastructure/DEPLOYMENT.md). Les principes ci-dessous restent la référence.
-
 1. Déployer un commit identifié, jamais un répertoire de production modifié à la main.
 2. Sauvegarder base, stockage privé et clés nécessaires à la restauration.
-3. Installer les dépendances avec les lockfiles.
-4. Construire les assets.
+3. Installer les dépendances avec `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` et `npm ci`.
+4. Construire les assets avec `npm run build`.
 5. Installer `.env` depuis le secret manager, sans le copier depuis Git.
 6. Vérifier droits, document root, proxy et PHP.
 7. Mettre l'application en maintenance si la migration n'est pas rétrocompatible.
-8. Lancer les migrations avec `--no-interaction`.
-9. Remplacer la release de façon atomique ; conserver la précédente.
-10. Vider/réchauffer les caches selon la stratégie de release.
-11. Vérifier cron, page d'accueil, login, route authentifiée, API et intégrations critiques.
-12. Observer erreurs, temps de réponse, webhooks et jobs avant de clore la fenêtre.
+8. Lancer `php bin/console migrations:migrate --no-interaction`.
+9. Exécuter `php bin/console app:cache:warm --clear` et refuser la release si la commande échoue.
+10. Contrôler que OPcache est actif pour PHP-FPM (`opcache.enable=1`) ; le statut CLI seul n'est pas une preuve suffisante.
+11. Remplacer la release et son manifest de façon atomique, puis basculer le trafic ; conserver la précédente.
+12. Vérifier cron, page d'accueil, login, route authentifiée, API et intégrations critiques.
+13. Observer erreurs, temps de réponse, webhooks, jobs et `var/log/performance*.log` avant de clore la fenêtre.
 
 ## 12. Rollback
 
@@ -425,34 +428,3 @@ Le projet est exécutable sur Windows pour le développement, mais la production
 - utiliser le Planificateur de tâches pour `cron.php` si nécessaire.
 
 Le contrôle final doit être refait dans un environnement proche de la production, notamment pour permissions POSIX, casse des chemins, proxy, TLS et extensions PHP.
-
-## 15. Sondes de santé, load balancer et supervision
-
-L'application expose quatre routes de santé, servies par PHP derrière le
-serveur web, sans authentification sauf la dernière :
-
-| Route | Rôle | Codes | Consommateur attendu |
-| --- | --- | --- | --- |
-| `GET /health/live` | le processus répond (aucune dépendance externe) | 200 | orchestrateur ou superviseur de processus : `HEALTHCHECK` de l'image Docker, sonde *liveness* Kubernetes ; un échec répété justifie un redémarrage |
-| `GET /health/ready` | base de données joignable, répertoires `var/cache`, `var/private/*` et `public/uploads` accessibles en écriture, secrets obligatoires configurés (JWT, trousseaux d'audit et BYOK), balayeur Luma récent si les actifs distants sont activés | 200 prêt, 503 avec `Retry-After: 10` sinon | load balancer ou reverse proxy : une instance en 503 sort du pool sans être redémarrée |
-| `GET /health` (alias `/healthz`) | résumé : `live` plus chaque composant de readiness, une valeur booléenne par composant | 200 `healthy`, 503 `degraded` | supervision (Uptime Kuma, Zabbix, Grafana, etc.) et diagnostic humain |
-| `GET /health/version` | produit, version et SHA de build | 200 pour un administrateur actif, 404 pour tout autre appel | exploitation authentifiée uniquement : la version est une information de configuration |
-
-Exemple de réponse de `/health` :
-
-```json
-{"status":"healthy","checks":{"live":true,"database":true,"configuration":true,"private_uploads":true,"private_embeddings":true,"cache":true,"public_uploads":true}}
-```
-
-Règles d'usage :
-
-- ne jamais brancher le load balancer sur `/health/live` : un processus vivant
-  dont la base est injoignable recevrait du trafic ;
-- ne jamais brancher un redémarrage automatique sur `/health/ready` : une base
-  indisponible ferait redémarrer toutes les instances en boucle ;
-- toutes les réponses portent `Cache-Control: no-store` ; aucune ne contient
-  de version, de chemin, d'hôte ni de message d'erreur brut ;
-- avec Docker Compose, `docker compose ps` affiche l'état `healthy` calculé
-  par le `HEALTHCHECK` (`/health/live`, toutes les 30 s, 30 s de délai au
-  démarrage, 3 échecs tolérés).
-

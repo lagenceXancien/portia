@@ -266,6 +266,41 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
         self::assertGreaterThanOrEqual($result->returnedCount, $result->candidateCount);
     }
 
+    public function testRetrievalNeverReturnsLegacySharePointBlocks(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Projet sensible', $user);
+        $repo = new InMemoryWorkFolderContextBlockRepository();
+        $store = new FakeVectorStore();
+        $factory = new FakeEmbeddingFactory();
+
+        $safe = $this->block($folder, 'folder_profile', 'profile-1', 'Projet', 'Contexte Avatawork autorisé.', 0.5);
+        $sharePoint = $this->block(
+            $folder,
+            'sharepoint_import',
+            'sp-1',
+            'Document SharePoint privé',
+            'SECRET-SHAREPOINT-NE-DOIT-JAMAIS-ETRE-RETOURNE',
+            1.0,
+        );
+        $repo->add($safe)->add($sharePoint);
+
+        $retrieval = new WorkFolderContextRetrievalService(
+            $this->createFreshIndexService($folder, $repo, $factory, $store),
+            $repo,
+            new WorkFolderContextPackBuilder($this->contextBuilder($folder)),
+            $factory,
+            $store,
+        );
+
+        $result = $retrieval->retrieve($folder, 'document SharePoint privé', 1000);
+        $serialized = json_encode($result->blocks, JSON_THROW_ON_ERROR);
+
+        self::assertSame(1, $result->candidateCount);
+        self::assertStringNotContainsString('sharepoint_import', $serialized);
+        self::assertStringNotContainsString('SECRET-SHAREPOINT', $serialized);
+    }
+
     private function extractor(
         InMemoryWorkFolderRepository $folders,
         InMemoryWorkFolderItemRepository $items,

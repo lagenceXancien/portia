@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\AccessControls;
 
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Dataset\Application\Commands\ReadDataUnitCommand;
 use Dataset\Domain\Entities\AbstractDataUnitEntity;
 use Dataset\Domain\Exceptions\DataUnitNotFoundException;
@@ -12,11 +15,13 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 
 class SourceAccessControl
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?AccessDecisionService $access = null,
     ) {
     }
 
@@ -29,12 +34,35 @@ class SourceAccessControl
             $unit = $this->getItem($unit);
         }
 
+        $capability = match ($permission) {
+            Permission::READ => AccessCapability::READ,
+            Permission::EDIT => AccessCapability::EDIT,
+            Permission::DELETE => AccessCapability::TRASH,
+            default => null,
+        };
+
+        if ($user->getRole() === Role::ADMIN) {
+            if ($capability !== null && $this->access !== null) {
+                $this->access->isGranted($capability, $user, $unit);
+            }
+            return true;
+        }
+
+        if ($this->access !== null && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            return $capability !== null
+                && $this->access->isGranted($capability, $user, $unit);
+        }
+
         $isGranted = match ($permission) {
             Permission::READ => $this->canRead($user, $unit),
             Permission::DELETE => $this->canDelete($user, $unit),
             Permission::EDIT => $this->canEdit($user, $unit),
             default =>  false
         };
+
+        if ($capability !== null) {
+            $this->access?->compareLegacyDecision($isGranted, $capability, $user, $unit);
+        }
 
         return $isGranted;
     }
@@ -52,6 +80,7 @@ class SourceAccessControl
             if (
                 $permission === Permission::READ
                 || !$this->isCurrentWorkspace($user, $unit)
+                || !$this->isGranted(Permission::READ, $user, $unit)
             ) {
                 throw new NotFoundException();
             }

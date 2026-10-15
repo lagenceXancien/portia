@@ -8,10 +8,13 @@ use Ai\Domain\Entities\DocumentEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
+use Presentation\Services\EditorAssetAccess;
 
 class DocumentResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private DocumentEntity $document
@@ -22,6 +25,9 @@ class DocumentResource implements JsonSerializable
     public function jsonSerialize(): array
     {
         $document = $this->document;
+        if ($document->hasMeta('agent_privacy_review')) {
+            return ['object' => 'document', 'id' => $document->getId(), 'title' => __('Document under review'), 'content' => null, 'file' => null, 'privacy_review_required' => true];
+        }
 
         return [
             'object' => 'document',
@@ -34,7 +40,9 @@ class DocumentResource implements JsonSerializable
             'params' => $document->getRequestParams(),
 
             'title' => $document->getTitle(),
-            'content' => $document->getContent(),
+            'content' => $this->content($document),
+            'file' => $document->getAttachment() ? new FileResource($document->getAttachment(),
+                '/api/library/documents/' . $document->getId() . '/files/' . $document->getAttachment()->getId() . '/content') : null,
             'preset' => $document->getPreset()
                 ? new PresetResource($document->getPreset())
                 : null,
@@ -47,6 +55,18 @@ class DocumentResource implements JsonSerializable
             ],
 
             'user' => new UserResource($document->getUser()),
+            ...$this->resourceAccessEnvelope($document),
         ];
+    }
+
+    /** The Markdown this reader may see: without the Library media they cannot read (EditorAssetAccess). */
+    private function content(DocumentEntity $document): mixed
+    {
+        $viewer = AccessSerializationContext::viewer();
+        if ($viewer === null || $document->getEditorValue() === null) {
+            return $document->getContent();
+        }
+
+        return \Application::make(EditorAssetAccess::class)->contentFor($document, $viewer);
     }
 }

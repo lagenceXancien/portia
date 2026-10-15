@@ -111,7 +111,7 @@ final class FederatedIdentityService
             $profile->firstName,
             $profile->lastName,
         );
-        $command->setIsEmailVerified(true);
+        $command->setIsEmailVerified($profile->emailVerified);
 
         if (isset($params['ip']) && is_string($params['ip'])) {
             $command->setIp($params['ip']);
@@ -135,7 +135,9 @@ final class FederatedIdentityService
         string $provider,
         FederatedIdentityProfile $profile,
     ): void {
-        if (!$profile->emailVerified) {
+        // Entra verifies tid/oid, but email and preferred_username are contact
+        // hints. New accounts use our normal mailbox verification workflow.
+        if (!$profile->emailVerified && $provider !== 'microsoft') {
             throw new UnverifiedProviderEmailException(
                 'The identity provider did not verify the email address.'
             );

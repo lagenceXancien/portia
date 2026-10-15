@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\MessageEntity;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
 use File\Domain\Entities\FileEntity;
@@ -67,7 +68,9 @@ class GeneratePdf extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
         return 'Call generate_pdf only when the user explicitly wants a PDF, or when they want a downloadable document that should be share-ready, print-ready, or non-editable. If the user explicitly asks for DOCX, Word, XLSX, Excel, HTML, Markdown, CSV, JSON, or XML, do not use generate_pdf. If the user asks for an editable text document, prefer DOCX through generate_document. If the user asks for a spreadsheet, table export, budget, pipeline, scorecard, or multi-sheet file, prefer XLSX through generate_document. Do not generate both PDF and another file unless the user asks for multiple formats. When calling generate_pdf, pass the final document contents, not a summary of the user request. After the PDF is generated, tell the user that the file is attached to the message and ready to download.';
     }
@@ -106,10 +109,11 @@ class GeneratePdf extends AbstractTool implements ToolInterface
             new Size(strlen($pdf))
         );
         $file->markAsVectorized();
+        $file->addMeta('name', $title . '.pdf');
 
         return new CallResponse(
             sprintf(
-                'PDF "%s" generated successfully. Tell the user that the PDF is attached to this message.',
+                'PDF "%s" generated successfully. Tell the user that the PDF is attached to this message.' . $this->folderNote($conversation),
                 $title
             ),
             new CreditCount(0),
@@ -162,5 +166,12 @@ class GeneratePdf extends AbstractTool implements ToolInterface
         $value = trim($value, '-');
 
         return $value !== '' ? substr($value, 0, 48) : 'document';
+    }
+
+    private function folderNote(ConversationEntity $conversation): string
+    {
+        $folder = $conversation->getWorkFolder();
+
+        return $folder === null ? '' : sprintf(' It is also saved in the work folder "%s".', $folder->getName());
     }
 }

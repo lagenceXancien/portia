@@ -18,7 +18,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 
 class PromptKitPromptAssistantService
 {
@@ -26,9 +25,10 @@ class PromptKitPromptAssistantService
         private AiServiceFactoryInterface $factory,
         private WorkspaceModelAccessService $modelAccess,
         private EventDispatcherInterface $dispatcher,
-        private WorkspaceCreditLedger $ledger,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        #[Inject('option.features.titler.model')]
+        private ?string $utilityModel = null,
     ) {
     }
 
@@ -79,7 +79,7 @@ class PromptKitPromptAssistantService
 
         /** @var CreditCount $cost */
         $cost = $generator->getReturn();
-        $this->debit($workspace, $cost);
+        $workspace->deductCredit($cost, $this->negativeBalance);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
 
         return $this->parseDraft($content, $idea, $guidedContext);
@@ -87,8 +87,7 @@ class PromptKitPromptAssistantService
 
     private function resolveModel(WorkspaceEntity $workspace): Model
     {
-        $preferred = $workspace->getSubscription()?->getPlan()->getConfig()->writer->model;
-        $preferredKey = $preferred instanceof Model ? $preferred->value : $preferred;
+        $preferredKey = $this->utilityModel;
 
         if ($preferredKey && $this->modelAccess->isAccessible($workspace, $preferredKey, 'llm')) {
             return new Model($preferredKey);
@@ -285,11 +284,65 @@ PROMPT;
             }
         }
 
+        $block = $lines === []
+            ? ''
+            : "\n\nGuided context:\n" . implode("\n", $lines);
+
+        return $block . $this->formatTemplateVariables($guidedContext['template_variables'] ?? null);
+    }
+
+    /**
+     * The variables of the files the result will be exported into. Each one is
+     * filled from the field of the same name, so these names are not the
+     * model's to choose: a renamed field leaves its slot in the file empty.
+     */
+    private function formatTemplateVariables(mixed $variables): string
+    {
+        if (!is_array($variables)) {
+            return '';
+        }
+
+        $isName = static fn(string $name): bool
+            => (bool) preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $name);
+
+        $lines = [];
+        foreach ($variables as $variable) {
+            $variable = (array) $variable;
+            $name = (string) ($variable['name'] ?? '');
+
+            // Filled by every export on its own; nothing to ask the user for.
+            if (!$isName($name) || in_array($name, OutputTemplateDataBuilder::SYSTEM_FIELDS, true)) {
+                continue;
+            }
+
+            $columns = array_values(array_filter(
+                array_map('strval', (array) ($variable['columns'] ?? [])),
+                $isName
+            ));
+
+            $lines[$name] = $columns === []
+                ? sprintf('- %s', $name)
+                : sprintf('- %s (table with columns: %s)', $name, implode(', ', $columns));
+        }
+
         if ($lines === []) {
             return '';
         }
 
-        return "\n\nGuided context:\n" . implode("\n", $lines);
+        // A layout can hold hundreds of places. Those the form does not fill
+        // are read out of the generated document at export, so the prompt
+        // asks only for what the user alone knows and has the document cover
+        // the rest.
+        return "\n\nOutput template variables:\n"
+            . "The result will be exported into a file filled from values with exactly these names. "
+            . "Turn into PromptKit fields only the variables the user alone can provide (such as a brand, "
+            . "a client, a date or a budget), using the name verbatim and a label in the language of the "
+            . "user's idea; a variable listed with columns becomes a type:table field with exactly those columns. "
+            . "Every other variable is read out of the generated document when it is exported, so the prompt "
+            . "must require the document to cover each of them explicitly, in the order of the file. "
+            . "Describe those in plain words and never write them inside { }: anything in braces becomes a "
+            . "question the user has to answer, and they are not the user's to answer.\n"
+            . implode("\n", $lines);
     }
 
     private function normalizeGuidedText(mixed $value): string
@@ -367,13 +420,5 @@ PROMPT;
 
         $fallback = preg_replace('/\s+/', ' ', $fallback) ?? $fallback;
         return mb_substr(trim($fallback), 0, 160);
-    }
-
-    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
-    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
-    {
-        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
-            $workspace->deductCredit($cost, $this->negativeBalance);
-        });
     }
 }

@@ -78,11 +78,19 @@ final class ChatAssistantStaticGuardTest extends TestCase
         );
         self::assertStringContainsString('CreditReservationService', $handler);
         self::assertStringContainsString('assertCanConsume', $handler);
-        self::assertStringContainsString('generateEmbedding', $handler);
         self::assertStringContainsString('ModernCreateDataUnitCommandHandler', $legacyHandler);
         self::assertStringNotContainsString('DataUnitService', $legacyHandler);
+
+        // La sortie vers le fournisseur vit désormais dans `DataUnitIndexer`,
+        // écrite une fois pour les trois entrées. Ce que cette garde protège
+        // reste le même : les crédits sont vérifiés avant qu'elle parte.
+        $indexer = (string) file_get_contents(
+            $root . '/src/Dataset/Application/Services/DataUnitIndexer.php'
+        );
+        self::assertStringContainsString('generateEmbedding', $indexer);
+        self::assertStringContainsString('$this->indexer->bestEffort', $handler);
         self::assertLessThan(
-            strpos($handler, 'generateEmbedding'),
+            strpos($handler, '$this->indexer->bestEffort'),
             strpos($handler, 'assertCanConsume')
         );
     }
@@ -113,14 +121,10 @@ final class ChatAssistantStaticGuardTest extends TestCase
     public function testEveryChatToolHasVisibleLabelsAndAnIcon(): void
     {
         $root = dirname(__DIR__, 3);
-        $chatTemplate = (string) file_get_contents(
-            $root . '/resources/views/templates/app/chat.twig'
-        );
-        $chatScript = (string) file_get_contents(
-            $root . '/resources/assets/js/app/chat.js'
-        );
-        $editorScript = (string) file_get_contents(
-            $root . '/resources/assets/js/app/editor.js'
+        // One label source for every chat host (chat, editor side chat, floating
+        // panel, hosted composer): version 5's `config.tools` shape in tool-labels.js.
+        $labels = (string) file_get_contents(
+            $root . '/resources/assets/js/app/tool-labels.js'
         );
 
         $keys = [KeyFacts::LOOKUP_KEY => KeyFacts::LOOKUP_KEY];
@@ -131,20 +135,10 @@ final class ChatAssistantStaticGuardTest extends TestCase
         }
 
         foreach ($keys as $key) {
-            self::assertGreaterThanOrEqual(
-                2,
-                substr_count($chatTemplate, "'{$key}':"),
-                $key . ' must have completed and processing labels in chat.'
-            );
-            self::assertStringContainsString(
-                "'{$key}':",
-                $chatScript,
-                $key . ' must have a chat icon.'
-            );
-            self::assertGreaterThanOrEqual(
-                2,
-                substr_count($editorScript, $key . ':'),
-                $key . ' must have completed and processing labels in editor chat.'
+            self::assertMatchesRegularExpression(
+                '/\b' . preg_quote($key, '/') . ": tool\\('ti-[a-z0-9-]+', __\\('[^']+'\\), __\\('[^']+'\\)/",
+                $labels,
+                $key . ' must have an icon, a completed label and a processing label.'
             );
         }
     }

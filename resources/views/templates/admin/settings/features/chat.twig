@@ -8,19 +8,19 @@
 {% set chat_model_categories = {
 	'instant': {
 		'label': 'Instant',
-		'description': 'Réponses rapides pour les demandes simples.'
+		'description': __('Fast answers for simple requests.')
 	},
 	'standard': {
 		'label': 'Standard',
-		'description': 'Équilibre recommandé pour le quotidien.'
+		'description': __('The recommended balance for everyday work.')
 	},
 	'pro': {
 		'label': 'Pro',
-		'description': 'Qualité supérieure pour documents et analyses.'
+		'description': __('Higher quality for documents and analysis.')
 	},
 	'expert': {
 		'label': 'Expert',
-		'description': 'Raisonnement fort pour les dossiers complexes.'
+		'description': __('Strong reasoning for complex cases.')
 	}
 } %}
 {% set assigned_model_categories = option.features.chat.model_categories|default({}) %}
@@ -36,7 +36,7 @@
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" x-data="{chat: {name: null, avatar: `{{ option.features.chat.avatar ?? '' }}`, is_enabled: null, is_visible: null}}">
+		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" x-data="{chat: {name: null, avatar: {{ (option.features.chat.avatar ?? '')|json_encode|e('html_attr') }}, is_enabled: null, is_visible: null}}">
 			<div class="flex flex-col gap-2">
 				<section class="flex flex-col gap-6 box" data-density="comfortable">
 					<h2>{{ p__('heading', 'General') }}</h2>
@@ -47,7 +47,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="features[chat][is_enabled]" class="hidden peer" {{ option.features.chat.is_enabled is defined and option.features.chat.is_enabled ? 'checked' : '' }} x-model.fill="chat.is_enabled">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('input-value', 'Disabled') }}
@@ -70,7 +70,7 @@
 							<label class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" name="features[chat][is_visible]" class="hidden peer" {{ option.features.chat.is_visible is defined and option.features.chat.is_visible ? 'checked' : '' }} x-model.fill="chat.is_visible">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Hidden') }}
@@ -135,9 +135,9 @@
 
 				<section class="flex flex-col gap-6 box" data-density="comfortable" x-data="{ modelCategoryFilter: '' }">
 					<div class="flex flex-col gap-2">
-						<h2>{{ p__('heading', 'Affectations des modèles') }}</h2>
+						<h2>{{ p__('heading', 'Model assignments') }}</h2>
 						<p class="text-sm text-content-dimmed">
-							{{ __('Choisissez dans quelle catégorie chaque modèle apparaît dans le sélecteur du chat. Le modèle exact reste utilisé en arrière-plan.') }}
+							{{ __('Choose which category each model appears under in the chat model picker. The exact model is still used behind the scenes.') }}
 						</p>
 					</div>
 
@@ -150,7 +150,7 @@
 						{% endfor %}
 					</div>
 
-					<input type="search" class="input" placeholder="{{ __('Rechercher un modèle') }}" x-model="modelCategoryFilter">
+					<input type="search" class="input" placeholder="{{ __('Search for a model') }}" x-model="modelCategoryFilter">
 
 					<div class="grid gap-2 max-h-[32rem] overflow-y-auto pr-1">
 						{% for service in services %}
@@ -206,7 +206,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][embedding_search][is_enabled]" {{ option.features.tools.embedding_search.is_enabled is defined and option.features.tools.embedding_search.is_enabled ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -228,7 +228,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][web_search][is_enabled]" {{ option.features.tools.web_search.is_enabled|default(false) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -250,7 +250,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][google_search][is_enabled]" {{ option.features.tools.google_search.is_enabled is defined and option.features.tools.google_search.is_enabled ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -272,7 +272,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][youtube][is_enabled]" {{ option.features.tools.youtube.is_enabled is defined and option.features.tools.youtube.is_enabled ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -290,7 +290,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][web_scrap][is_enabled]" {{ option.features.tools.web_scrap.is_enabled is defined and option.features.tools.web_scrap.is_enabled ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -312,7 +312,7 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][web_read][is_enabled]" {{ option.features.tools.web_read.is_enabled|default(false) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -334,11 +334,11 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][web_extract][is_enabled]" {{ option.features.tools.web_extract.is_enabled|default(false) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
-						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+						<div class="flex gap-4 items-center box">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
 									{{ __('Web ingestion workflows') }}
@@ -353,55 +353,83 @@
 								</div>
 							</div>
 
-							<div class="ms-auto grid gap-2 text-xs text-content-dimmed">
-								<label class="inline-flex items-center gap-2">
-									<input type="checkbox" name="features[tools][site_map][is_enabled]" {{ option.features.tools.site_map.is_enabled|default(false) ? 'checked' : '' }}>
-									<span>{{ __('Map') }}</span>
+							<div class="ms-auto grid gap-2 text-sm">
+								<label class="flex gap-3 justify-end items-center font-normal cursor-pointer">
+									<span class="text-content-dimmed">{{ __('Map') }}</span>
+									<input type="checkbox" class="hidden peer" name="features[tools][site_map][is_enabled]" {{ option.features.tools.site_map.is_enabled|default(false) ? 'checked' : '' }}>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
-								<label class="inline-flex items-center gap-2">
-									<input type="checkbox" name="features[tools][site_crawl][is_enabled]" {{ option.features.tools.site_crawl.is_enabled|default(false) ? 'checked' : '' }}>
-									<span>{{ __('Crawl') }}</span>
+								<label class="flex gap-3 justify-end items-center font-normal cursor-pointer">
+									<span class="text-content-dimmed">{{ __('Crawl') }}</span>
+									<input type="checkbox" class="hidden peer" name="features[tools][site_crawl][is_enabled]" {{ option.features.tools.site_crawl.is_enabled|default(false) ? 'checked' : '' }}>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
-								<label class="inline-flex items-center gap-2">
-									<input type="checkbox" name="features[tools][web_monitor][is_enabled]" {{ option.features.tools.web_monitor.is_enabled|default(false) ? 'checked' : '' }}>
-									<span>{{ __('Monitor') }}</span>
+								<label class="flex gap-3 justify-end items-center font-normal cursor-pointer">
+									<span class="text-content-dimmed">{{ __('Monitor') }}</span>
+									<input type="checkbox" class="hidden peer" name="features[tools][web_monitor][is_enabled]" {{ option.features.tools.web_monitor.is_enabled|default(false) ? 'checked' : '' }}>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</label>
 							</div>
-						</label>
+						</div>
 
+						{# L'import web d'un dossier de travail est un parcours a part
+						   entiere, pas un outil que l'assistant declenche : il a son
+						   propre interrupteur, comme il a sa propre cle de forfait. #}
 						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Image generation') }}
+									{{ __('Work folder web import') }}
+
+									{% if option.web_research.firecrawl.api_key is not defined or option.web_research.firecrawl.api_key is empty %}
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Missing web research API key') }}"></i>
+									{% endif %}
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Generate images based on prompts') }}
+									{{ __('Let members import web pages as work folder sources') }}
 								</div>
 							</div>
 
 							<div class="ms-auto">
-								<input type="checkbox" class="hidden peer" name="features[tools][generate_image][is_enabled]" {{ option.features.tools.generate_image.is_enabled is defined and option.features.tools.generate_image.is_enabled ? 'checked' : '' }}>
+								<input type="checkbox" class="hidden peer" name="features[tools][web_import][is_enabled]" {{ option.features.tools.web_import.is_enabled|default(false) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
 						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Génération de PDF') }}
+									{{ __('Media generation') }}
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Créer des fichiers PDF téléchargeables depuis le chat') }}
+									{{ __('Generate images, video, voice-overs and transcripts from chat') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="features[tools][generate_media][is_enabled]" {{ option.features.tools.generate_media.is_enabled is defined and option.features.tools.generate_media.is_enabled ? 'checked' : '' }}>
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('PDF generation') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Create downloadable PDF files from the chat') }}
 								</div>
 							</div>
 
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][generate_pdf][is_enabled]" {{ option.features.tools.generate_pdf.is_enabled|default(true) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
 
@@ -419,64 +447,125 @@
 							<div class="ms-auto">
 								<input type="checkbox" class="hidden peer" name="features[tools][memory][is_enabled]" {{ option.features.tools.memory.is_enabled|default(false) ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
-					</div>
-				</section>
 
-				<section class="flex flex-col gap-6 box" data-density="comfortable" x-data="{enabled: {{ option.features.chat.temporary_chat.is_enabled|default(false) ? 'true' : 'false' }}}">
-					<h2>{{ p__('heading', 'Temporary Chat') }}</h2>
-
-					<div>
+						{# L'historique de chat a son propre interrupteur : relire des
+						   conversations n'est pas se souvenir de faits. Tant qu'il n'a
+						   jamais ete enregistre, il herite de celui de la memoire. #}
 						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Temporary chat') }}
+									{{ __('Chat history') }}
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Allow users to start chats that are not saved to history') }}
+									{{ __('Read back past conversations') }}
 								</div>
 							</div>
 
 							<div class="ms-auto">
-								<input type="checkbox" class="hidden peer" name="features[chat][temporary_chat][is_enabled]" {{ option.features.chat.temporary_chat.is_enabled|default(false) ? 'checked' : '' }} x-model="enabled">
+								<input type="checkbox" class="hidden peer" name="features[tools][chat_history][is_enabled]" {{ option.features.tools.chat_history.is_enabled|default(option.features.tools.memory.is_enabled|default(false)) ? 'checked' : '' }}>
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						{% if option.features.tools.memory.is_enabled|default(false) %}
+							<div class="mt-4">
+								<label>{{ p__('label', 'Full recall threshold') }}</label>
+
+								<div class="relative mt-2">
+									<input type="number" name="features[tools][memory][verbatim_threshold]" class="pe-24 input" autocomplete="off" placeholder="20" min="0" max="100" value="{{ min(100, max(0, option.features.tools.memory.verbatim_threshold|default(20))) }}"/>
+
+									<code class="absolute end-3 top-1/2 text-sm font-medium -translate-y-1/2 pointer-events-none text-content-dimmed uppercase">{{ __('memories') }}</code>
+								</div>
+
+								<ul class="info mt-2">
+									<li>
+										{{ __('Below this number, every memory is passed to the assistant as-is. This costs no credits and never misses a memory.') }}
+									</li>
+									<li>
+										{{ __('Above it, the assistant ranks memories by relevance, which consumes one embedding per message.') }}
+									</li>
+								</ul>
+							</div>
+						{% endif %}
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Canvas') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Write documents to a side panel and edit them in place') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="features[tools][canvas][is_enabled]" {{ option.features.tools.canvas.is_enabled|default(false) ? 'checked' : '' }}>
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Clarifying questions') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Let the model ask multiple-choice questions before answering an ambiguous request') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="features[tools][ask_questions][is_enabled]" {{ option.features.tools.ask_questions.is_enabled|default(false) ? 'checked' : '' }}>
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Connectors') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Let users connect MCP servers and use their tools in chat') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" name="features[tools][connectors][is_enabled]" {{ option.features.tools.connectors.is_enabled|default(false) ? 'checked' : '' }}>
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Show connector interfaces') }}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Some connectors come with their own interface, such as a gallery or a form. Show it in the chat, in an isolated frame. When off, the AI presents their results as text.') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								{# On unless an admin has switched it off: missing counts as on. #}
+								<input type="checkbox" class="hidden peer" name="features[tools][connectors][show_interfaces]" {{ (option.features.tools.connectors.show_interfaces ?? true) ? 'checked' : '' }}>
 
 								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
-
-						<ul class="info mt-2">
-							<li>
-								{{ __('Temporary chats are completely hidden from the conversation history and will never appear in the library.') }}
-							</li>
-							<li>
-								{{ __('They have no access to saved memories, key facts, or past conversation history — completely isolated.') }}
-							</li>
-							<li>
-								{{ __('Temporary chats are automatically and permanently deleted after the retention period defined below.') }}
-							</li>
-						</ul>
 					</div>
-
-					<template x-if="enabled">
-						<div>
-							<label>{{ p__('label', 'Retention period') }}</label>
-
-							<div class="relative mt-2">
-								<input type="number" name="features[chat][temporary_chat][retention_days]" class="pe-16 input" autocomplete="off" placeholder="1" min="1" required value="{{ option.features.chat.temporary_chat.retention_days ?? 1 }}"/>
-
-								<code class="absolute end-3 top-1/2 text-sm font-medium -translate-y-1/2 pointer-events-none text-content-dimmed uppercase">{{ __('days') }}</code>
-							</div>
-
-							<ul class="info mt-2">
-								<li>
-									{{ __('Temporary chats older than this number of days will be automatically deleted by the system.') }}
-								</li>
-							</ul>
-						</div>
-					</template>
 				</section>
 
 				<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -498,7 +587,7 @@
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" name="features[chat][dictation][is_enabled]" {{ option.features.chat.dictation.is_enabled is defined and option.features.chat.dictation.is_enabled ? 'checked' : '' }}>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -530,7 +619,7 @@
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" name="features[chat][custom_assistants][is_enabled]" {{ option.features.chat.custom_assistants.is_enabled is defined and option.features.chat.custom_assistants.is_enabled ? 'checked' : '' }}>
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 

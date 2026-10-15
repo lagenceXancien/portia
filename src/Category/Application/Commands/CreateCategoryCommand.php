@@ -13,8 +13,15 @@ class CreateCategoryCommand
 {
     public Title $title;
 
-    public function __construct(string $title)
-    {
+    /** @var list<string> */
+    public array $targets;
+
+    /** @param list<string> $targets */
+    public function __construct(
+        string $title,
+        array $targets = ['promptkit'],
+    ) {
         $this->title = new Title($title);
+        $this->targets = $targets;
     }
 }

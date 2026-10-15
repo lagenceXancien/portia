@@ -33,6 +33,7 @@ class WorkFolderLinkResource implements JsonSerializable
             'task_id' => $link->getTask()?->getId(),
             'type' => $link->getType()->value,
             'type_label' => $this->typeLabel($link->getType()),
+            'share_mode' => $link->getShareMode()->value,
             'resource_id' => $isAvailable ? $link->getResourceId() : null,
             'title' => $isAvailable ? $link->getTitle() : null,
             'href' => $this->resolved['href'] ?? null,
@@ -56,6 +57,10 @@ class WorkFolderLinkResource implements JsonSerializable
             WorkFolderLinkType::SOURCE => p__('input-value', 'Source'),
             WorkFolderLinkType::ASSISTANT => p__('input-value', 'Assistant'),
             WorkFolderLinkType::FILE => p__('input-value', 'File'),
+            WorkFolderLinkType::PRESET => p__('input-value', 'PromptKit'),
+            WorkFolderLinkType::CANVAS => p__('input-value', 'Canvas'),
+            WorkFolderLinkType::VOICE => p__('input-value', 'Voice'),
+            WorkFolderLinkType::CLIENT_PRESENTATION => p__('input-value', 'Client presentation'),
         };
     }
 }

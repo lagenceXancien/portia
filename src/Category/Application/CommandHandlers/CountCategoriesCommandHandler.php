@@ -22,6 +22,10 @@ class CountCategoriesCommandHandler
             $categories = $categories->search($cmd->query);
         }
 
+        if ($cmd->target) {
+            $categories = $categories->filterByTarget($cmd->target);
+        }
+
         return $categories->count();
     }
 }

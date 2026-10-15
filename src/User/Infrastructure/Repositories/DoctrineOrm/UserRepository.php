@@ -50,11 +50,14 @@ class UserRepository extends AbstractRepository implements
     #[Override]
     public function add(UserEntity $user): static
     {
-        try {
-            $this->ofEmail($user->getEmail());
-            throw new EmailTakenException($user->getEmail());
-        } catch (UserNotFoundException $th) {
-            // Do nothing, the email is not taken
+        $email = $user->getEmail();
+        if ($email !== null) {
+            try {
+                $this->ofEmail($email);
+                throw new EmailTakenException($email);
+            } catch (UserNotFoundException $th) {
+                // Do nothing, the email is not taken
+            }
         }
 
         $this->em->persist($user);
@@ -100,6 +103,12 @@ class UserRepository extends AbstractRepository implements
 
     public function ofApiKey(ApiKey $key): UserEntity
     {
+        // A revoked key carries no hash. `hash = NULL` never matches in SQL
+        // anyway, but fail loudly rather than leaning on that.
+        if ($key->hash === null) {
+            throw new UserNotFoundException($key);
+        }
+
         try {
             $object = $this->query()
                 ->where(self::ALIAS . '.apiKey.hash = :apiKey')
@@ -122,9 +131,6 @@ class UserRepository extends AbstractRepository implements
             $key instanceof Id => $this->ofId($key),
             $key instanceof Email => $this->ofEmail($key),
             $key instanceof ApiKey => $this->ofApiKey($key),
-            default => throw new InvalidArgumentException(
-                'Invalid key type'
-            )
         };
     }
 
@@ -307,9 +313,9 @@ class UserRepository extends AbstractRepository implements
     /**
      * Returns the sort key based on the given SortParameter.
      *
-     * @param SortParameter|null $param The SortParameter to determine the 
+     * @param SortParameter|null $param The SortParameter to determine the
      * sort key.
-     * @return string|null The sort key corresponding to the given SortParameter, 
+     * @return string|null The sort key corresponding to the given SortParameter,
      * or null if the SortParameter is not recognized.
      */
     private function getSortKey(
@@ -333,7 +339,7 @@ class UserRepository extends AbstractRepository implements
      * Get the compare value based on the sort parameter.
      *
      * @param UserEntity $cursor The user entity to compare.
-     * @return null|string|DateTimeInterface The compare value based on the 
+     * @return null|string|DateTimeInterface The compare value based on the
      * sort parameter.
      */
     private function getCompareValue(

@@ -61,7 +61,7 @@ final class RetryLearningActivityRequestHandlerTest extends TestCase
 
         self::assertSame(202, $response->getStatusCode());
         self::assertSame('learning_activity_retry_pending', $json['object']);
-        self::assertSame('Correction en attente', $json['label']);
+        self::assertSame('Correction pending', $json['label']);
         self::assertCount(1, $stored);
     }
 

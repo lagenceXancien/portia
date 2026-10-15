@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Library;
 
 use Ai\Application\Commands\ReadLibraryItemCommand;
+use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Http\Message\RequestMethod;
@@ -17,6 +18,7 @@ use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\DownloadResponse;
 use Presentation\Validation\Validator;
 use Preset\Application\Services\OutputTemplateDataBuilder;
+use Preset\Application\Services\OutputTemplateFieldFiller;
 use Preset\Domain\Entities\PresetOutputTemplateEntity;
 use Preset\Domain\Exceptions\PresetOutputTemplateNotFoundException;
 use Preset\Domain\Repositories\PresetOutputTemplateRepositoryInterface;
@@ -25,6 +27,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Documents\Templates\OutputTemplateFilters;
 use Shared\Infrastructure\Documents\Templates\OutputTemplateRenderService;
 use User\Domain\Entities\UserEntity;
 
@@ -37,6 +40,7 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
         private Validator $validator,
         private PresetOutputTemplateRepositoryInterface $repo,
         private OutputTemplateDataBuilder $dataBuilder,
+        private OutputTemplateFieldFiller $fieldFiller,
         private OutputTemplateRenderService $renderer,
     ) {
     }
@@ -47,17 +51,16 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
             'output_template_id' => 'required|uuid',
         ]);
 
-        if ((string) $request->getAttribute('type') !== 'documents') {
-            throw new NotFoundException();
-        }
-
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
         $document = $this->readDocument((string) $request->getAttribute('id'));
         $this->ac->denyUnlessGranted(Permission::LIBRARY_ITEM_READ, $user, $document);
 
-        $preset = $document->getPreset();
+        // A Canvas document belongs to the PromptKit its chat was started from.
+        $preset = $document instanceof ArtifactEntity
+            ? $document->getConversation()?->getPreset()
+            : $document->getPreset();
         if (!$preset) {
             throw new HttpException(
                 message: __('This document is not linked to a PromptKit template.'),
@@ -65,7 +68,7 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
             );
         }
 
-        $payload = $this->getPayload($request);
+        $payload = $this->payload($request);
         $outputTemplate = $this->readOutputTemplate((string) $payload['output_template_id']);
 
         if (!$outputTemplate->getPreset()->getId()->equals($preset->getId())) {
@@ -76,10 +79,35 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
             );
         }
 
+        // A Canvas document can be shared while the chat it came from is not.
+        // The answers live in that chat, so they only reach the file for
+        // someone who may read it; anything else is read from the document.
+        $conversation = $document instanceof ArtifactEntity ? $document->getConversation() : null;
+        $data = $this->dataBuilder->build(
+            $document,
+            $conversation === null
+                || $this->ac->isGranted(Permission::LIBRARY_ITEM_READ, $user, $conversation)
+        );
+
+        // Anything the layout asks for that the form did not carry is read out
+        // of the document that was just generated, rather than left blank.
+        $inventory = $outputTemplate->getInventory();
+        if ($inventory !== null) {
+            $data = $this->fieldFiller->fill(
+                $document->getWorkspace(),
+                $inventory,
+                $data,
+                (string) $document->getContent()->value
+            );
+        }
+
         $rendered = $this->renderer->render(
             $outputTemplate,
-            $this->dataBuilder->build($document),
-            (string) $document->getTitle()->value
+            $data,
+            (string) $document->getTitle()->value,
+            // Dates and amounts are written the way the reader of the document
+            // reads them, not the way the server happens to be configured.
+            $this->localeOf($request)
         );
 
         return new DownloadResponse(
@@ -89,22 +117,17 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
         );
     }
 
-    private function getPayload(ServerRequestInterface $request): array
+    private function localeOf(ServerRequestInterface $request): string
     {
-        $parsed = $request->getParsedBody();
+        $locale = $request->getAttribute('locale');
+        $code = is_array($locale) ? ($locale['code'] ?? null) : null;
 
-        if (is_array($parsed)) {
-            return $parsed;
-        }
-
-        if (is_object($parsed)) {
-            return json_decode(json_encode($parsed), true) ?: [];
-        }
-
-        return [];
+        return is_string($code) && $code !== ''
+            ? $code
+            : OutputTemplateFilters::DEFAULT_LOCALE;
     }
 
-    private function readDocument(string $id): DocumentEntity
+    private function readDocument(string $id): DocumentEntity|ArtifactEntity
     {
         try {
             $item = $this->dispatcher->dispatch(new ReadLibraryItemCommand($id));
@@ -112,7 +135,7 @@ class RenderOutputTemplateRequestHandler extends LibraryApi implements RequestHa
             throw new NotFoundException(previous: $th);
         }
 
-        if ($item instanceof DocumentEntity) {
+        if ($item instanceof DocumentEntity || $item instanceof ArtifactEntity) {
             return $item;
         }
 

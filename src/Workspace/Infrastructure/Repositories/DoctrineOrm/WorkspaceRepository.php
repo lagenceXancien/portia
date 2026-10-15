@@ -110,11 +110,18 @@ class WorkspaceRepository extends AbstractRepository implements
     {
         return $this->filter(
             static function (QueryBuilder $qb) use ($terms) {
+                // Beaucoup d'espaces gardent le nom par défaut (« Personal ») :
+                // seul leur propriétaire les distingue.
+                $qb->leftJoin(self::ALIAS . '.owner', 'search_owner');
                 $qb->andWhere(
                     $qb->expr()->orX(
-                        self::ALIAS . '.name.value LIKE :search'
+                        self::ALIAS . '.name.value LIKE :search',
+                        'search_owner.email.value LIKE :search',
+                        "CONCAT(search_owner.firstName.value, ' ', search_owner.lastName.value) LIKE :search"
                     )
-                )->setParameter('search', $terms . '%');
+                // « Agence » doit trouver « l'Agence X » : un nom d'espace
+                // commence souvent par un article ou un préfixe.
+                )->setParameter('search', '%' . $terms . '%');
             }
         );
     }
