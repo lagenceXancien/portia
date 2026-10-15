@@ -24,6 +24,7 @@
     "qa:performance": "node scripts/qa-performance.mjs",
     "qa:static-debt": "node scripts/static-debt-gate.mjs --check",
     "qa:supply-chain": "node scripts/verify-supply-chain.mjs",
+    "qa:coverage": "node scripts/coverage-gate.mjs --check",
     "sbom:generate": "node scripts/generate-sbom.mjs --output var/reports/avatawork.cdx.json",
     "sbom:validate": "node scripts/generate-sbom.mjs --validate var/reports/avatawork.cdx.json",
     "serve": "vite preview"

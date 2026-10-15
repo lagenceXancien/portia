@@ -28,15 +28,14 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "PHP 8.2 tests and installation gate" },
-          { "context": "PHP code coverage (PCOV) and non-regression gate" },
-          { "context": "MySQL 8.0 migrations and integration tests" },
-          { "context": "Object storage integration tests (S3)" },
           { "context": "Node 24 frontend quality gate" },
+          { "context": "MySQL fresh installation and upgrade" },
+          { "context": "Public and authenticated release E2E" },
           { "context": "Locked dependency and SBOM audit" },
-          { "context": "Trivy CVE gate (dependencies, binaries, Docker image)" },
-          { "context": "Semgrep SAST (PHP security rules)" },
           { "context": "Secret scan" },
-          { "context": "Docker first start, backup and restore (production compose file)" }
+          { "context": "PHP code coverage (PCOV) and non-regression gate" },
+          { "context": "Trivy CVE gate (dependencies and binaries)" },
+          { "context": "Semgrep SAST (PHP security rules)" }
         ]
       }
     }

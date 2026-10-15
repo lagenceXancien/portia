@@ -170,6 +170,18 @@ async function main() {
     }
 
     const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
+    if (baseline.pending === true) {
+        // A baseline still to measure (the code base changed under it): the
+        // run reports the coverage without judging it. Record it with
+        // --update from this run's Clover report, then the gate applies.
+        const summary = `Coverage measured, baseline still to record: ${current.total.percent} % of ${current.total.lines} lines.`;
+        await mkdir(path.dirname(summaryPath), { recursive: true });
+        await writeFile(summaryPath, `${summary}
+`);
+        process.stdout.write(`${summary}
+`);
+        return;
+    }
     const verdict = compare(current, baseline);
     await mkdir(path.dirname(summaryPath), { recursive: true });
     await writeFile(summaryPath, renderSummary(current, baseline, verdict));

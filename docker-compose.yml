@@ -47,7 +47,7 @@ services:
         condition: service_healthy
 
   db:
-    image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8
     container_name: avatawork_db
     restart: unless-stopped
     command: --log_bin_trust_function_creators=1

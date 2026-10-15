@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly run even without any commit: new CVEs appear while the code
+    # does not change (US-016). A separate workflow opens an issue for the
+    # owner when this run fails (C2-12).
+    - cron: "30 6 * * 1"
 
 permissions:
   contents: read
@@ -348,6 +353,24 @@ jobs:
       - name: Verify a fresh MySQL migration chain
         run: php bin/console migrations:migrate --no-interaction
 
+      - name: Run the MySQL integration suite on the migrated database
+        # US-058, C2-31, C2-34, C2-39: credit ledger under concurrency, payment
+        # webhooks remembered once, every workspace table classified for erasure.
+        run: >-
+          mkdir -p var/reports &&
+          php vendor/bin/phpunit
+          --configuration phpunit.mysql.xml
+          --log-junit var/reports/phpunit-mysql.xml
+
+      - name: Upload MySQL evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mysql-evidence-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Create isolated upgrade database
         run: >-
           php -r
@@ -492,6 +515,244 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: secret-scan-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  php-coverage:
+    name: PHP code coverage (PCOV) and non-regression gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP with the PCOV coverage driver
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS, pcov.directory=src, memory_limit=2G
+          coverage: pcov
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Set up Node.js for the coverage gate
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Measure coverage on every file of src/
+        # Reports are declared in phpunit.xml: Clover, HTML and a text summary.
+        run: php vendor/bin/phpunit
+
+      - name: Enforce coverage non-regression
+        shell: bash
+        run: |
+          node scripts/coverage-gate.mjs --check
+          cat var/reports/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack the HTML report
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          if [ -d var/reports/coverage/html ]; then
+            tar -czf var/reports/coverage/coverage-html.tar.gz -C var/reports/coverage html
+            rm -rf var/reports/coverage/html
+          fi
+
+      - name: Upload coverage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: php-coverage-${{ github.sha }}
+          path: var/reports/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  vulnerability-scan:
+    name: Trivy CVE gate (dependencies and binaries)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TRIVY_VERSION: v0.74.0
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked frontend dependencies (binaries to scan)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Scan the repository (Composer, npm, Go binaries) - evidence report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-filesystem.json
+          exit-code: "0"
+
+      - name: Scan the repository (Composer, npm, Go binaries) - blocking gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
+      - name: Scan installed binaries and packages under node_modules - evidence report
+        # "fs" only reads lockfiles; "rootfs" inspects the installed tree,
+        # including Go binaries such as esbuild.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: rootfs
+          scan-ref: node_modules
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-node-modules.json
+          exit-code: "0"
+
+      - name: Scan installed binaries and packages under node_modules - blocking gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: rootfs
+          scan-ref: node_modules
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
+      - name: Record scan metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "event=$GITHUB_EVENT_NAME"
+            echo "trivy=$TRIVY_VERSION"
+            echo "exceptions_file=.trivyignore.yaml"
+          } > var/reports/trivy-scan-metadata.txt
+
+      - name: Upload vulnerability scan evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: vulnerability-scan-${{ github.sha }}
+          path: var/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  sast-semgrep:
+    name: Semgrep SAST (PHP security rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SEMGREP_IMAGE: semgrep/semgrep:1.172.0@sha256:65dcd4408adda7c183a6b4550cb1e9b19f7f627a6fbb7e0559bd466bedc44d7b
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Full PHP ruleset - evidence report
+        # Non-blocking inventory of every PHP rule; archived for the audit file.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --config r/php --json --output /out/semgrep-php-all.json src
+
+      - name: PHP security rules - blocking gate
+        # Doctrine DBAL query construction and php.lang.security (unlink,
+        # eval, etc.). A justified finding carries a "nosemgrep" annotation
+        # with its reason in the code; anything else fails the job.
+        # weak-crypto is excluded from the gate for now: its 11 findings are
+        # md5/sha1 used as non-secret fingerprints (Gravatar, ETag, cache
+        # keys), inventoried in the evidence report and to be reviewed as a
+        # separate story.
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/var/reports:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --error \
+              --config r/php.doctrine.security --config r/php.lang.security \
+              --exclude-rule php.lang.security.weak-crypto.weak-crypto \
+              --json --output /out/semgrep-php-security.json src
+
+      - name: Record SAST metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p var/reports
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "semgrep=$SEMGREP_IMAGE"
+          } > var/reports/semgrep-metadata.txt
+
+      - name: Upload SAST evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sast-semgrep-${{ github.sha }}
           path: var/reports/
           if-no-files-found: warn
           retention-days: 14

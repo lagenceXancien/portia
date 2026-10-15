@@ -61,27 +61,16 @@ export function validateWorkflowPins(workflowText, policy, sourceName = 'workflo
     return { errors, observedActions };
 }
 
-export function validateWorkflowServiceImages(
-    workflowText,
-    sourceName = 'workflow',
-) {
-    const errors = [];
-    const imagePattern = /^\s*image:\s*([^\s#]+)(?:\s+#.*)?$/gm;
-    let match;
-
-    while ((match = imagePattern.exec(workflowText)) !== null) {
-        const reference = match[1];
-        if (!/@sha256:[a-f0-9]{64}$/.test(reference)) {
-            errors.push(
-                `${sourceName}: service image ${reference} is not pinned by SHA-256 digest.`
-            );
-        }
-    }
-
-    return errors;
-}
-
-function validateWorkflowSecurity(workflowText, sourceName) {
+/**
+ * A workflow never writes to the repository or its issues unless the policy
+ * lists the file with the scopes reviewed for it (C2-12: the scheduled scan
+ * alert opens an issue, nothing else).
+ *
+ * @param {string} workflowText
+ * @param {string} sourceName
+ * @param {string[]} reviewedWrites write scopes reviewed for this workflow in the policy
+ */
+export function validateWorkflowSecurity(workflowText, sourceName, reviewedWrites = []) {
     const errors = [];
     if (/^\s*pull_request_target\s*:/m.test(workflowText)) {
         errors.push(`${sourceName}: pull_request_target is forbidden for the repository CI workflow.`);
@@ -89,8 +78,11 @@ function validateWorkflowSecurity(workflowText, sourceName) {
     if (/^\s*permissions\s*:\s*write-all\s*$/m.test(workflowText)) {
         errors.push(`${sourceName}: permissions: write-all is forbidden.`);
     }
-    if (/^\s*(?:contents|actions|checks|deployments|id-token|issues|packages|pull-requests|security-events|statuses)\s*:\s*write\s*$/m.test(workflowText)) {
-        errors.push(`${sourceName}: write permissions require an explicit policy review.`);
+    const writePattern = /^\s*(contents|actions|checks|deployments|id-token|issues|packages|pull-requests|security-events|statuses)\s*:\s*write\s*$/gm;
+    for (const [, scope] of workflowText.matchAll(writePattern)) {
+        if (!reviewedWrites.includes(scope)) {
+            errors.push(`${sourceName}: write permission "${scope}" requires an explicit policy review.`);
+        }
     }
     if (!/^permissions:\s*\r?\n\s+contents:\s*read\s*$/m.test(workflowText)) {
         errors.push(`${sourceName}: top-level permissions must be limited to contents: read.`);
@@ -127,10 +119,83 @@ function validateNpmPackageIntegrity(npmLock) {
     return errors;
 }
 
+const PINNED_IMAGE = /^(?<name>[a-z0-9][a-z0-9._\/-]*):(?<tag>[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})@sha256:[a-f0-9]{64}$/;
+
+/**
+ * Every container image referenced by a Dockerfile (FROM, COPY --from) or a
+ * Compose file (image:) must carry a precise tag and a sha256 digest so that
+ * builds are reproducible and image scans stay meaningful (US-019).
+ *
+ * @param {string} text file content
+ * @param {string} sourceName repository-relative file name
+ * @returns {{errors: string[], images: string[]}}
+ */
+export function validateImagePins(text, sourceName) {
+    const errors = [];
+    const images = [];
+    const stages = new Set(
+        [...text.matchAll(/^\s*FROM\s+\S+\s+AS\s+(\S+)/gim)].map(match => match[1].toLowerCase()),
+    );
+    const references = [
+        ...[...text.matchAll(/^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)/gim)].map(match => match[1]),
+        ...[...text.matchAll(/^\s*COPY\s+(?:--[a-z]+=\S+\s+)*--from=(\S+)/gim)].map(match => match[1]),
+        ...[...text.matchAll(/^\s*image:\s*["']?([^\s"'#]+)/gm)].map(match => match[1]),
+    ];
+
+    for (const reference of references) {
+        if (stages.has(reference.toLowerCase())) {
+            continue;
+        }
+        const match = reference.match(PINNED_IMAGE);
+        if (!match) {
+            errors.push(`${sourceName}: image ${reference} is not pinned by a precise tag and a sha256 digest.`);
+            continue;
+        }
+        if (match.groups.tag === 'latest') {
+            errors.push(`${sourceName}: image ${reference} uses the floating "latest" tag.`);
+            continue;
+        }
+        images.push(reference);
+    }
+
+    return { errors, images: [...new Set(images)].sort(compareStrings) };
+}
+
+/**
+ * Service containers of a workflow are pinned like any other image, and an
+ * image that also exists in the Dockerfile or the Compose files must be the
+ * very same one: the CI database is the production database (US-058).
+ *
+ * @param {string} workflowText workflow content
+ * @param {string} sourceName repository-relative file name
+ * @param {string[]} referenceImages pinned images of the Dockerfile and Compose files
+ * @returns {{errors: string[], images: string[]}}
+ */
+export function validateWorkflowServiceImages(workflowText, sourceName = 'workflow', referenceImages = []) {
+    // "image:" of a service container, and "<NAME>_IMAGE:" variables used by
+    // "docker run" steps.
+    const imageLines = [
+        ...[...workflowText.matchAll(/^\s*image:.*$/gm)].map(match => match[0]),
+        ...[...workflowText.matchAll(/^\s*[A-Z][A-Z0-9_]*_IMAGE:\s*(.*)$/gm)].map(match => `image: ${match[1]}`),
+    ].join('\n');
+    const result = validateImagePins(imageLines, sourceName);
+    const errors = [...result.errors];
+    const imageName = reference => reference.slice(0, reference.indexOf(':'));
+
+    for (const image of result.images) {
+        const references = referenceImages.filter(reference => imageName(reference) === imageName(image));
+        if (references.length > 0 && !references.includes(image)) {
+            errors.push(`${sourceName}: image ${image} differs from ${references.join(', ')} used by the Dockerfile or Compose files.`);
+        }
+    }
+
+    return { errors, images: result.images };
+}
+
 function validateDependabotConfiguration(dependabotText) {
     const observed = [...dependabotText.matchAll(/^\s*-\s+package-ecosystem:\s*([^\s#]+)\s*$/gm)]
         .map(match => match[1]);
-    const expected = ['composer', 'github-actions', 'npm'];
+    const expected = ['composer', 'docker', 'docker-compose', 'github-actions', 'npm'];
     const actual = [...new Set(observed)].sort(compareStrings);
 
     return JSON.stringify(actual) === JSON.stringify(expected)
@@ -215,6 +280,9 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         policy: path.join(rootDirectory, 'scripts', 'supply-chain-policy.json'),
         dependabot: path.join(rootDirectory, '.github', 'dependabot.yml'),
         workflows: path.join(rootDirectory, '.github', 'workflows'),
+        // docker/ci/Dockerfile pins the images the CI uses alone (C2-13).
+        imageFiles: ['Dockerfile', 'docker-compose.yml', 'docker-compose.override.yml', 'docker/ci/Dockerfile']
+            .map(name => ({ name, filePath: path.join(rootDirectory, name) })),
     };
     const [composerManifest, composerLock, npmManifest, npmLock, policy, dependabotText, workflowNames] = await Promise.all([
         readJson(locations.composerManifest),
@@ -234,6 +302,13 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         text: await readFile(path.join(locations.workflows, name), 'utf8'),
     })));
     const allWorkflowText = workflowEntries.map(entry => entry.text).join('\n');
+    const imagePins = { errors: [], images: [] };
+    for (const imageFile of locations.imageFiles) {
+        const result = validateImagePins(await readFile(imageFile.filePath, 'utf8'), imageFile.name);
+        imagePins.errors.push(...result.errors);
+        imagePins.images.push(...result.images);
+    }
+    imagePins.images = [...new Set(imagePins.images)].sort(compareStrings);
     const errors = [
         ...validatePolicy(policy),
         ...verifyComposerManifestLock(composerManifest, composerLock),
@@ -241,22 +316,31 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
         ...validateNpmPackageIntegrity(npmLock),
         ...validateDependabotConfiguration(dependabotText),
         ...requireWorkflowEvidence(allWorkflowText, policy),
+        ...imagePins.errors,
     ];
     const observedActions = new Set();
 
+    const workflowImages = new Set();
+
     for (const workflow of workflowEntries) {
         const pinResult = validateWorkflowPins(workflow.text, policy, `.github/workflows/${workflow.name}`);
+        const serviceImages = validateWorkflowServiceImages(
+            workflow.text,
+            `.github/workflows/${workflow.name}`,
+            imagePins.images,
+        );
         errors.push(
             ...pinResult.errors,
-            ...validateWorkflowServiceImages(
-                workflow.text,
-                `.github/workflows/${workflow.name}`,
-            ),
             ...validateWorkflowSecurity(
                 workflow.text,
                 `.github/workflows/${workflow.name}`,
+                policy.reviewedWritePermissions?.[workflow.name] ?? [],
             ),
+            ...serviceImages.errors,
         );
+        for (const image of serviceImages.images) {
+            workflowImages.add(image);
+        }
         for (const actionName of pinResult.observedActions) {
             observedActions.add(actionName);
         }
@@ -275,7 +359,9 @@ export async function verifyRepositorySupplyChain(rootDirectory = process.cwd())
             npmPackages: Math.max(0, Object.keys(npmLock.packages ?? {}).length - 1),
             workflowFiles,
             pinnedActions: [...observedActions].sort(compareStrings),
-            dependabotEcosystems: ['composer', 'github-actions', 'npm'],
+            dependabotEcosystems: ['composer', 'docker', 'docker-compose', 'github-actions', 'npm'],
+            pinnedImages: imagePins.images,
+            workflowServiceImages: [...workflowImages].sort(compareStrings),
         },
         errors: [...new Set(errors)].sort(compareStrings),
     };
