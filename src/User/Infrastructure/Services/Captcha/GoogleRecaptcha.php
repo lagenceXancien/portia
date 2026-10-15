@@ -18,6 +18,8 @@ class GoogleRecaptcha
 
         #[Inject('option.recaptcha.secret_key')]
         private ?string $secretKey = null,
+        #[Inject('option.site.domain')]
+        private ?string $siteDomain = null,
     ) {
     }
 
@@ -50,8 +52,50 @@ class GoogleRecaptcha
 
         $body = json_decode($response->getBody()->getContents());
 
-        if (!$body->success) {
+        if (!is_object($body) || ($body->success ?? null) !== true) {
             throw new VerificationFailedException();
         }
+
+        // A token solved on another site is a valid token for the same
+        // secret: the answer must come from this site (C2-40).
+        if (!$this->answersForThisSite($body)) {
+            throw new VerificationFailedException();
+        }
+    }
+
+    /**
+     * The configured site, its www twin, and RECAPTCHA_ALLOWED_HOSTS (a recette
+     * or a second domain). With no site domain configured the check cannot be
+     * made: refusing every captcha then locked everyone out of sign-in.
+     */
+    private function answersForThisSite(object $body): bool
+    {
+        $expected = $this->expectedHostname();
+        if ($expected === '') {
+            return true;
+        }
+
+        $bare = preg_replace('/^www\./', '', $expected);
+        $allowed = [$bare, 'www.' . $bare];
+        foreach (explode(',', (string) env('RECAPTCHA_ALLOWED_HOSTS', '')) as $host) {
+            if (trim($host) !== '') {
+                $allowed[] = strtolower(trim($host));
+            }
+        }
+
+        return in_array(strtolower(trim((string) ($body->hostname ?? ''))), $allowed, true);
+    }
+
+    /** The host of the configured site address, without its port, lowercased. */
+    private function expectedHostname(): string
+    {
+        $domain = strtolower(trim((string) $this->siteDomain));
+        if ($domain === '') {
+            return '';
+        }
+
+        $host = parse_url('https://' . $domain, PHP_URL_HOST);
+
+        return is_string($host) ? $host : '';
     }
 }

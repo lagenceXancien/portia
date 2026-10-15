@@ -162,6 +162,7 @@ final class BasicAuthAuditOutageTest extends TestCase
             $validator,
             $dispatcher,
             $limiter,
+            new \User\Application\Services\PasswordVerificationDecoy(),
             true,
             $this->auditWithoutKeyring($logger),
         );

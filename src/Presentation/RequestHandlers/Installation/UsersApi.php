@@ -8,6 +8,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -20,12 +21,21 @@ class UsersApi extends InstallationApi implements
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private Validator $validator,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // The first administrator follows the same password rules as every
+        // other account (audit C2-03, review of 15/10).
+        $this->validator->validateRequest($request, [
+            'email' => 'required|email',
+            'password' => 'required|string|min:8|max:128'
+                . '|regex:/\A[^\x00]*\z/D|different:email|uncommon_password',
+        ]);
+
         $user = $this->createUserAccount($request);
 
         return new JsonResponse(new UserResource($user, ['private']));
