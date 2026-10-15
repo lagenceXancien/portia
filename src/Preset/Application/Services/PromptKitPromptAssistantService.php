@@ -29,6 +29,7 @@ class PromptKitPromptAssistantService
         private bool $negativeBalance = false,
         #[Inject('option.features.titler.model')]
         private ?string $utilityModel = null,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -79,7 +80,9 @@ class PromptKitPromptAssistantService
 
         /** @var CreditCount $cost */
         $cost = $generator->getReturn();
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
 
         return $this->parseDraft($content, $idea, $guidedContext);

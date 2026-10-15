@@ -16,12 +16,15 @@ final class WorkspaceCreditRecorder
         private EventDispatcherInterface $events,
         #[Inject('option.billing.negative_balance_enabled')]
         private ?bool $negativeBalance = null,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
     public function record(WorkspaceEntity $workspace, CreditCount $cost): void
     {
-        $workspace->deductCredit($cost, $this->negativeBalance ?? false);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance ?? false);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
     }
 }

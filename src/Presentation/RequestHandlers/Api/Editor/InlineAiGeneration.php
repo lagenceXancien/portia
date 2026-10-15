@@ -75,7 +75,11 @@ trait InlineAiGeneration
         $cost = yield from $generator;
 
         if ($cost instanceof CreditCount) {
-            $workspace->deductCredit($cost, $this->negativeBalance);
+            // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+            (new \Billing\Domain\Services\WorkspaceCreditLedger($this->em))->apply(
+                $workspace,
+                fn () => $workspace->deductCredit($cost, $this->negativeBalance),
+            );
             $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
             $this->em->flush();
         }

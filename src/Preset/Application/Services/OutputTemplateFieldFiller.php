@@ -43,6 +43,7 @@ class OutputTemplateFieldFiller
         #[Inject('option.features.titler.model')]
         private ?string $utilityModel = null,
         private ?LoggerInterface $logger = null,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -313,7 +314,9 @@ PROMPT;
 
             /** @var CreditCount $cost */
             $cost = $generator->getReturn();
-            $workspace->deductCredit($cost, $this->negativeBalance);
+            // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+            $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+            $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
             $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
         } catch (Throwable $error) {
             // The document exists and was paid for. A layout that comes out

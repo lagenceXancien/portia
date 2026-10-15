@@ -56,6 +56,7 @@ final class BrandLoraTraining
         private EventDispatcherInterface $dispatcher,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -99,7 +100,9 @@ final class BrandLoraTraining
         }
 
         // Paid once the provider has taken the job, never before.
-        $workspace->deductCredit(new CreditCount($cost), $this->negativeBalance);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit(new CreditCount($cost), $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, new CreditCount($cost)));
         $lora = ['id' => Uuid::uuid7()->toString(), 'name' => $name, 'trigger' => $trigger, 'status' => 'training', 'url' => '',
             'status_url' => (string) $queued['status_url'], 'response_url' => (string) $queued['response_url'], 'credits' => $cost, 'created_at' => time()];

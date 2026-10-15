@@ -33,6 +33,7 @@ final class WorkSystemBlueprintGenerator
         private bool $negativeBalance = false,
         #[Inject('option.features.titler.model')]
         private ?string $utilityModel = null,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -67,7 +68,9 @@ final class WorkSystemBlueprintGenerator
             $cost = new CreditCount(0);
         }
 
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
         $this->em->flush();
 

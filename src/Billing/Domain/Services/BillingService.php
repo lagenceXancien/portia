@@ -28,6 +28,9 @@ class BillingService
         private string $usageMode = 'unpaced',
         #[Inject('option.billing.negative_balance_enabled')]
         mixed $allowNegative = null,
+        // Locks the workspace row around every change (C2-31). Absent only
+        // in unit tests that work on entities never written to a database.
+        private ?WorkspaceCreditLedger $ledger = null,
     ) {
         $this->allowNegative = (bool) $allowNegative;
     }
@@ -98,19 +101,22 @@ class BillingService
             return;
         }
 
-        if (
-            !$workspace->hasSufficientCredit($estimate)
-            || !$this->hasSufficientSessionCredit($workspace, $estimate)
-        ) {
-            $total = $workspace->getTotalCreditCount()->value;
-            $available = $total === null
-                ? null
-                : (float) $total - (float) $workspace->getAllocatedCreditCount()->value;
+        // The check and the allocation run on the same locked balance (C2-31).
+        $this->guarded($workspace, function () use ($workspace, $estimate): void {
+            if (
+                !$workspace->hasSufficientCredit($estimate)
+                || !$this->hasSufficientSessionCredit($workspace, $estimate)
+            ) {
+                $total = $workspace->getTotalCreditCount()->value;
+                $available = $total === null
+                    ? null
+                    : (float) $total - (float) $workspace->getAllocatedCreditCount()->value;
 
-            throw InsufficientCreditsException::forShortfall((float) $estimate->value, $available);
-        }
+                throw InsufficientCreditsException::forShortfall((float) $estimate->value, $available);
+            }
 
-        $workspace->allocate($estimate);
+            $workspace->allocate($estimate);
+        });
     }
 
     /** The caller must atomically verify the original debit and journal the restitution. */
@@ -136,7 +142,9 @@ class BillingService
             return;
         }
 
-        $workspace->unallocate($estimate);
+        $this->guarded($workspace, static function () use ($workspace, $estimate): void {
+            $workspace->unallocate($estimate);
+        });
     }
 
     public function consume(
@@ -152,9 +160,30 @@ class BillingService
             return;
         }
 
+        $this->guarded($workspace, function () use ($workspace, $cost): void {
+            $this->deduct($workspace, $cost);
+        });
+
+        $this->dispatchUsage($workspace, $cost);
+    }
+
+    /** Runs a change of the balance under the row lock when a ledger is set. */
+    private function guarded(WorkspaceEntity $workspace, callable $mutation): void
+    {
+        if ($this->ledger === null) {
+            $mutation();
+
+            return;
+        }
+
+        $this->ledger->apply($workspace, $mutation);
+    }
+
+    private function deduct(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
         if ($this->usageMode !== 'session') {
             $workspace->deductCredit($cost, $this->allowNegative);
-            $this->dispatchUsage($workspace, $cost);
+
             return;
         }
 
@@ -177,8 +206,6 @@ class BillingService
                 $this->allowNegative,
             );
         }
-
-        $this->dispatchUsage($workspace, $cost);
     }
 
     private function assertHasBillableCredits(WorkspaceEntity $workspace): void

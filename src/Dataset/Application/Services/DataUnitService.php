@@ -49,6 +49,7 @@ class DataUnitService
         private bool $chargeForDataUnits = true,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -151,7 +152,9 @@ class DataUnitService
             return;
         }
 
-        $workspace->deductCredit($cost, $this->negativeBalance);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
     }
 

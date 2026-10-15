@@ -347,6 +347,23 @@ class WorkspaceEntity
         return $this->allocated;
     }
 
+    /**
+     * Replaces the balances with the values just read from the locked row.
+     * Reserved to the credit ledger (C2-31): Doctrine cannot refresh these
+     * embedded, read-only values in place.
+     */
+    public function reloadCredits(
+        CreditCount $credits,
+        CreditCount $allocated,
+        CreditCount $usageSessionCredits,
+        ?DateTimeImmutable $usageSessionResetsAt,
+    ): void {
+        $this->creditCount = $credits;
+        $this->allocated = $allocated;
+        $this->usageSessionCredits = $usageSessionCredits;
+        $this->usageSessionResetsAt = $usageSessionResetsAt;
+    }
+
     public function isEligibleForTrial(): bool
     {
         return !$this->isTrialed;
