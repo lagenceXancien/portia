@@ -6,12 +6,20 @@ namespace Shared\Infrastructure\Documents\Templates;
 
 use RuntimeException;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
 {
     public function __construct(
         private OutputTemplateFilters $filters = new OutputTemplateFilters(),
+        private ?SafeFileRemover $files = null,
     ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function render(
@@ -83,7 +91,7 @@ class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
                 $zip->close();
             }
 
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -108,14 +116,14 @@ class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
     private function createTempPath(string $extension): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-output-');
+        $path = $this->files()->temporaryFile('preset-output-');
         if ($path === false) {
             throw new RuntimeException('Unable to create a temporary PPTX file.');
         }
 
         $target = $path . '.' . $extension;
         if (!@rename($path, $target)) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new RuntimeException('Unable to prepare a temporary PPTX path.');
         }
 

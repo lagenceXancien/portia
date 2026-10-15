@@ -46782,3 +46782,6 @@ msgstr ":name demande :count images : ajoutez-les avec le +"
 
 msgid "The e-mail could not be sent. Try again in a moment."
 msgstr "L’e-mail n’a pas pu partir. Réessayez dans un instant."
+
+msgid "This file cannot be used as a template: upload a Word, Excel, PowerPoint or HTML file of 25 MB at most."
+msgstr "Ce fichier ne peut pas servir de modèle : déposez un fichier Word, Excel, PowerPoint ou HTML de 25 Mo au plus."

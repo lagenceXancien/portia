@@ -12,6 +12,8 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Shared\Infrastructure\I18n\Catalog\BrowserCatalogBuilder;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class CacheManager
 {
@@ -22,6 +24,7 @@ class CacheManager
 
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
+        private SafeFileRemover $files,
 
         private ?LoggerInterface $logger = null,
     ) {
@@ -63,21 +66,6 @@ class CacheManager
 
     private function clearCacheDir(): void
     {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(
-                $this->cacheDir,
-                RecursiveDirectoryIterator::SKIP_DOTS
-            ),
-
-            RecursiveIteratorIterator::CHILD_FIRST
-        );
-
-        foreach ($iterator as $path) {
-            if ($path->isDir()) {
-                rmdir($path->getPathname());
-            } elseif ($path->getFilename() != '.gitkeep') {
-                unlink($path->getPathname());
-            }
-        }
+        $this->files->clearDirectory($this->cacheDir, FileRemovalPurpose::CACHE, ['.gitkeep']);
     }
 }

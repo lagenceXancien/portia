@@ -7,9 +7,21 @@ namespace Shared\Infrastructure\Documents;
 use JsonException;
 use RuntimeException;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class XlsxGenerator
 {
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
+
     public function generate(string $title, string $content, ?array $sheets = null): string
     {
         $workbookSheets = $this->normalizeSheets($title, $content, $sheets);
@@ -360,7 +372,7 @@ XML;
 
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new RuntimeException('Unable to open the XLSX archive for writing.');
         }
 
@@ -380,7 +392,7 @@ XML;
             if ($isOpen) {
                 @$zip->close();
             }
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 

@@ -18,6 +18,9 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Throwable;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
+use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/', method: RequestMethod::POST)]
 class InstallPluginRequestHandler extends PluginsApi implements
@@ -28,6 +31,7 @@ class InstallPluginRequestHandler extends PluginsApi implements
         private PluginValidationService $service,
         #[Inject('config.dirs.artifacts')]
         private string $artifactsDir,
+        private SafeFileRemover $files,
     ) {
     }
 
@@ -69,7 +73,7 @@ class InstallPluginRequestHandler extends PluginsApi implements
                 $baseDir . '/' . $filename
             );
         } catch (Throwable $th) {
-            unlink($baseDir . '/' . $filename);
+            $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
 
             throw new UnprocessableEntityException(
                 'Invalid plugin archive.',
@@ -84,9 +88,17 @@ class InstallPluginRequestHandler extends PluginsApi implements
             );
             $this->dispatcher->dispatch($cmd);
         } finally {
-            unlink($baseDir . '/' . $filename);
+            $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         }
 
         return new JsonResponse(new PluginResource($context));
+    }
+
+    /** The administrator who uploaded the archive, for the deletion log (C2-15). */
+    private function actorId(ServerRequestInterface $request): ?string
+    {
+        $user = $request->getAttribute(UserEntity::class);
+
+        return $user instanceof UserEntity ? (string) $user->getId()->getValue() : null;
     }
 }

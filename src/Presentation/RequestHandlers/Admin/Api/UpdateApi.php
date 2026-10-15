@@ -22,6 +22,9 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
+use User\Domain\Entities\UserEntity;
 
 #[Route(path: '/update', method: RequestMethod::POST)]
 class UpdateApi extends AdminApi implements
@@ -29,6 +32,7 @@ class UpdateApi extends AdminApi implements
 {
     public function __construct(
         private ContainerInterface $container,
+        private SafeFileRemover $files,
     ) {
     }
 
@@ -50,7 +54,7 @@ class UpdateApi extends AdminApi implements
         }
 
         $filename = uniqid() . '.zip';
-        $filepath = sys_get_temp_dir() . '/' . $filename;
+        $filepath = $this->files->temporaryDirectory() . '/' . $filename;
 
         try {
             $file->moveTo($filepath);
@@ -64,7 +68,7 @@ class UpdateApi extends AdminApi implements
         try {
             $this->validateZipFile($filepath);
         } catch (Throwable $th) {
-            unlink($filepath);
+            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
 
             throw new UnprocessableEntityException(
                 'Invalid update archive.',
@@ -87,10 +91,18 @@ class UpdateApi extends AdminApi implements
                 throw new Exception('Failed to update');
             }
         } finally {
-            unlink($filepath);
+            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         }
 
         return new EmptyResponse();
+    }
+
+    /** The administrator who uploaded the archive, for the deletion log (C2-15). */
+    private function actorId(ServerRequestInterface $request): ?string
+    {
+        $user = $request->getAttribute(UserEntity::class);
+
+        return $user instanceof UserEntity ? (string) $user->getId()->getValue() : null;
     }
 
     public function validateZipFile(string $path): void

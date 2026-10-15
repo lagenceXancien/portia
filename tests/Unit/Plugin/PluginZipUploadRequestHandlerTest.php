@@ -64,7 +64,8 @@ final class PluginZipUploadRequestHandlerTest extends TestCase
             $response = (new InstallPluginRequestHandler(
                 $dispatcher,
                 $validator,
-                $artifacts
+                $artifacts,
+                new \Shared\Infrastructure\FileSystem\SafeFileRemover(null, null, null, $artifacts)
             ))->handle(
                 (new ServerRequest())->withUploadedFiles([
                     'plugin_archive' => $upload,

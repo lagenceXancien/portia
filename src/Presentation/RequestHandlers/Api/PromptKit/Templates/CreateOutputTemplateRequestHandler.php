@@ -24,6 +24,7 @@ use Preset\Application\Commands\ReadPresetCommand;
 use Preset\Application\Services\PromptKitPlanService;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Entities\PresetOutputTemplateEntity;
+use Presentation\Validation\ValidationException;
 use Preset\Domain\Exceptions\PresetNotFoundException;
 use Preset\Domain\Repositories\PresetOutputTemplateRepositoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -36,6 +37,8 @@ use Shared\Infrastructure\Documents\Templates\UnreadableOutputTemplateException;
 use Shared\Infrastructure\Documents\Templates\UnreadableOutputTemplateReason;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
+use Shared\Infrastructure\Uploads\OutputTemplateUploadPolicy;
+use Shared\Infrastructure\Uploads\UploadValidationException;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -63,6 +66,7 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
         private OutputTemplateInventory $inventory,
         private PromptKitPlanService $plans,
         private PersistentRateLimiter $rateLimiter,
+        private OutputTemplateUploadPolicy $uploads,
     ) {
     }
 
@@ -108,10 +112,20 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
 
         $this->assertSizeIsWorkable($uploadedFile);
 
-        $extension = strtolower(pathinfo((string) $uploadedFile->getClientFilename(), PATHINFO_EXTENSION));
-        $stream = $uploadedFile->getStream();
-        $stream->rewind();
-        $contents = (string) $stream->getContents();
+        // The type is proven by the content: the client decides neither the
+        // stored extension nor the media type.
+        try {
+            $upload = $this->uploads->validate($uploadedFile);
+        } catch (UploadValidationException $exception) {
+            throw new ValidationException(
+                __('This file cannot be used as a template: upload a Word, Excel, PowerPoint or HTML file of 25 MB at most.'),
+                'file',
+                previous: $exception
+            );
+        }
+
+        $extension = $upload->extension;
+        $contents = $upload->contents;
 
         // Read the file before storing it. A template nobody can open is
         // refused while the person can still replace it, rather than failing
@@ -143,7 +157,7 @@ class CreateOutputTemplateRequestHandler extends TemplateApi implements RequestH
             new Storage($this->cdn->getAdapterLookupKey()),
             new ObjectKey($objectKey),
             new Url($this->cdn->getUrl($objectKey)),
-            new Size($uploadedFile->getSize() ?: strlen($contents))
+            new Size($upload->size)
         );
 
         $payload = (array) $request->getParsedBody();

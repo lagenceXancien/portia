@@ -6,9 +6,21 @@ namespace Shared\Infrastructure\Uploads;
 
 use Psr\Http\Message\UploadedFileInterface;
 use ZipArchive;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 final class UploadPolicy
 {
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
+
     public const CHAT_MAX_BYTES = 25 * 1024 * 1024;
     public const CHAT_MAX_FILES = 10;
     public const CHAT_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
@@ -237,7 +249,7 @@ final class UploadPolicy
             return false;
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'avata-upload-');
+        $tmp = $this->files()->temporaryFile('avata-upload-');
         if ($tmp === false) {
             return false;
         }
@@ -276,7 +288,7 @@ final class UploadPolicy
                 $zip->close();
             }
         } finally {
-            @unlink($tmp);
+            $this->files()->removeFile($tmp, FileRemovalPurpose::TEMPORARY);
         }
     }
 }

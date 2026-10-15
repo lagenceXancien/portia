@@ -6,17 +6,25 @@ namespace Shared\Infrastructure\Documents\Templates;
 
 use PhpOffice\PhpWord\Settings;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 {
     public function __construct(
         private OutputTemplateFilters $filters = new OutputTemplateFilters(),
+        private ?SafeFileRemover $files = null,
     ) {
         // PhpWord writes replacement values into the document XML raw unless
         // told otherwise, and ships with this off. A client called "Dupont &
         // Fils" was enough to produce a file Word refuses to open. The rich
         // text path below writes its own XML and is unaffected.
         Settings::setOutputEscapingEnabled(true);
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function render(
@@ -120,8 +128,8 @@ class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
             return new TemplateRenderResult($content, $downloadName . '.docx');
         } finally {
-            @unlink($inputPath);
-            @unlink($outputPath);
+            $this->files()->removeFile($inputPath, FileRemovalPurpose::TEMPORARY);
+            $this->files()->removeFile($outputPath, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -222,14 +230,14 @@ class DocxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
     private function createTempPath(string $extension): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-output-');
+        $path = $this->files()->temporaryFile('preset-output-');
         if ($path === false) {
             throw new RuntimeException('Unable to create a temporary DOCX file.');
         }
 
         $target = $path . '.' . $extension;
         if (!@rename($path, $target)) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new RuntimeException('Unable to prepare a temporary DOCX path.');
         }
 

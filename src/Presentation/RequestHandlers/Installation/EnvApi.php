@@ -16,6 +16,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Crypto\KeyProvider;
 use Throwable;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 #[Route(path: '/env', method: RequestMethod::POST)]
 class EnvApi extends InstallationApi implements
@@ -27,6 +29,7 @@ class EnvApi extends InstallationApi implements
         private EnvironmentKeyEncryptionKeyProvider $kek,
         #[Inject('config.security.byok_kek_provider_class')]
         private string $kekProviderClass = EnvironmentKeyEncryptionKeyProvider::class,
+        private SafeFileRemover $files,
     ) {
     }
 
@@ -35,11 +38,7 @@ class EnvApi extends InstallationApi implements
         try {
             $this->setupEnvironment($request->getParsedBody());
         } catch (Throwable $th) {
-            $path = $this->rootDir . '/.env';
-
-            if (file_exists($path)) {
-                unlink($path);
-            }
+            $this->files->removeFile($this->rootDir . '/.env', FileRemovalPurpose::INSTALLER);
 
             throw $th;
         }
