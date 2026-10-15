@@ -46779,3 +46779,6 @@ msgstr ":name part d’une image : ajoutez-en une avec le +"
 
 msgid ":name needs :count images: add them with the +"
 msgstr ":name demande :count images : ajoutez-les avec le +"
+
+msgid "The e-mail could not be sent. Try again in a moment."
+msgstr "L’e-mail n’a pas pu partir. Réessayez dans un instant."

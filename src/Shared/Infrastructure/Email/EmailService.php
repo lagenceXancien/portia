@@ -51,14 +51,9 @@ class EmailService
                 $data,
                 $attachments
             );
-        } catch (Throwable $th) {
-            if ($this->logger) {
-                $this->logger->error('Failed to send email', [
-                    'exception' => $th,
-                    'template' => $template,
-                    'to' => $recipients
-                ]);
-            }
+        } catch (Throwable) {
+            // Already reported as a critical alert by sendTemplateOrFail(): a
+            // best-effort message never fails the action that triggered it.
         }
     }
 
@@ -128,7 +123,28 @@ class EmailService
             );
         }
 
-        $this->transport->send($email);
+        $this->deliver($email, $template);
+    }
+
+    /**
+     * Hands the message to the transport. A failure is never silent: it is
+     * logged as a critical email_delivery_failed alert, then rethrown for the
+     * callers whose outcome depends on it (audit C2-37).
+     */
+    private function deliver(Email $email, ?string $template): void
+    {
+        try {
+            $this->transport->send($email);
+        } catch (Throwable $error) {
+            $this->logger?->critical('E-mail delivery failed.', [
+                'event' => 'email_delivery_failed',
+                'template' => $template,
+                'recipients' => count($email->getTo()),
+                'exception' => $error,
+            ]);
+
+            throw $error;
+        }
     }
 
     /** A plain-text message, for operations alerts that must not depend on a template. */

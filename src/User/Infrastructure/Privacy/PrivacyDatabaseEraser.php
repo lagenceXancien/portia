@@ -21,6 +21,88 @@ final class PrivacyDatabaseEraser
         'stat',
     ];
 
+    /**
+     * Tables with a workspace_id column whose rows are deleted with the
+     * workspaces of the subject (audit C2-39, Levi's list completed with the
+     * V5.1 tables on 15/10). The list is explicit: a new table that carries a
+     * workspace_id stops the erasure until it is classified here or in
+     * RETAINED_WORKSPACE_TABLES, so nothing is purged or kept by accident.
+     * Children are ordered before parents at run time.
+     */
+    private const PURGED_WORKSPACE_TABLES = [
+        'activity_learning_sources',
+        'agent_work_dependency',
+        'agent_work_record',
+        'assistant',
+        'canvas_documents',
+        'chatbot',
+        'chatbot_conversation',
+        'client_presentation',
+        'coach_generation_attempts',
+        'coach_session_feedback',
+        'coach_sessions',
+        'comfy_desktop_auth_request',
+        'comfy_desktop_device',
+        'comfy_document',
+        'comfy_execution',
+        'composio_connection',
+        'composio_execution',
+        'contact',
+        'conversation_generation_run',
+        'credit_reservation',
+        'data_unit',
+        'editor_document_revision',
+        'editor_document_session',
+        'fal_kling_voice',
+        'generation_feedback',
+        'import_job',
+        'learning_activities',
+        'learning_activity_attempts',
+        'learning_goals',
+        'learning_mastery_snapshots',
+        'learning_memory_cards',
+        'library_item',
+        'mcp_connection',
+        'mcp_connector',
+        'microsoft_capability_control',
+        'microsoft_delegated_credential',
+        'microsoft_enterprise_onboarding',
+        'microsoft_group_role_binding',
+        'microsoft_selected_grant',
+        'microsoft_tenant_connection',
+        'microsoft_token_secret',
+        'microsoft_workspace_identity',
+        'notification',
+        'preset',
+        'rag_assistant_binding',
+        'rag_remote_document',
+        'rag_remote_operation',
+        'rag_usage_metric',
+        'rag_workspace_connection',
+        'resource_access_grant',
+        'sharepoint_binding',
+        'sharepoint_document_provenance',
+        'sharepoint_document_user_access',
+        'sharepoint_drive_selection',
+        'sharepoint_import_job',
+        'sharepoint_site_connection',
+        'sharepoint_source_scope',
+        'sharepoint_write_confirmation',
+        'sharepoint_write_operation',
+        'visual_studio_migration',
+        'visual_studio_project',
+        'voice',
+        'watch',
+        'web_ingestion_job',
+        'web_monitor',
+        'work_folder',
+        'work_folder_closure',
+        'work_folder_context_block',
+        'workspace_invitation',
+        'workspace_membership',
+        'workspace_user',
+    ];
+
     private Connection $connection;
 
     public function __construct(
@@ -287,21 +369,53 @@ final class PrivacyDatabaseEraser
         );
     }
 
+    /**
+     * Tables of the live schema that carry a workspace_id column without
+     * being classified as purged or retained (C2-39). The erasure refuses to
+     * run while this list is not empty.
+     *
+     * @return list<string>
+     */
+    public function unclassifiedWorkspaceTables(): array
+    {
+        $schema = $this->connection->createSchemaManager();
+        $unclassified = [];
+        foreach ($schema->listTableNames() as $tableName) {
+            if ($this->isClassified($tableName)) {
+                continue;
+            }
+            if ($schema->introspectTable($tableName)->hasColumn('workspace_id')) {
+                $unclassified[] = $tableName;
+            }
+        }
+
+        return $unclassified;
+    }
+
+    private function isClassified(string $tableName): bool
+    {
+        return in_array($tableName, self::PURGED_WORKSPACE_TABLES, true)
+            || in_array($tableName, self::RETAINED_WORKSPACE_TABLES, true)
+            || str_starts_with($tableName, 'privacy_');
+    }
+
     /** @return list<string> */
     private function workspacePurgeOrder(): array
     {
+        $unclassified = $this->unclassifiedWorkspaceTables();
+        if ($unclassified !== []) {
+            throw new RuntimeException(
+                'Erasure refused: tables with a workspace_id column are neither purged nor retained: '
+                . implode(', ', $unclassified)
+            );
+        }
+
         $schema = $this->connection->createSchemaManager();
+        $existing = array_fill_keys($schema->listTableNames(), true);
         $tables = [];
-        foreach ($schema->listTableNames() as $tableName) {
-            if (
-                in_array($tableName, self::RETAINED_WORKSPACE_TABLES, true)
-                || str_starts_with($tableName, 'privacy_')
-            ) {
-                continue;
-            }
-            $table = $schema->introspectTable($tableName);
-            if ($table->hasColumn('workspace_id')) {
-                $tables[$tableName] = $table;
+        foreach (self::PURGED_WORKSPACE_TABLES as $tableName) {
+            if (isset($existing[$tableName])) {
+                $tables[$tableName] = $schema->introspectTable($tableName);
             }
         }
 
