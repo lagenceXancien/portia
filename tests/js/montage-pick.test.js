@@ -7,6 +7,10 @@ vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { show: vi.fn(),
 vi.mock('../../resources/assets/js/base/translate', () => ({ __: (text) => text }));
 import { montagePick } from '../../resources/assets/js/app/montage.js';
 
+// Node 24 (the CI) has no sessionStorage; Node 25 has one: the test brings its own.
+const tab = new Map();
+vi.stubGlobal('sessionStorage', { getItem: (k) => tab.get(k) ?? null, setItem: (k, v) => tab.set(k, String(v)) });
+
 describe('montagePick (t27 lot 3)', () => {
     it('numbers the picks in the order of the clicks, renumbers on removal and stops at 30', () => {
         montagePick();

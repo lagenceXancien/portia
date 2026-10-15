@@ -9,9 +9,6 @@ use Billing\Domain\ValueObjects\CreditCount;
 use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Title;
-use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
-use Doctrine\Migrations\Configuration\Migration\PhpFile;
-use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Option\Application\Commands\SaveOptionCommand;
 use Presentation\RequestHandlers\Installation\SchemeApi;
@@ -84,11 +81,7 @@ foreach (
 $container = include $root . '/bootstrap/app.php';
 /** @var EntityManagerInterface $entityManager */
 $entityManager = $container->get(EntityManagerInterface::class);
-$migrationConfig = new PhpFile($root . '/config/migrations.php');
-$migrationFactory = DependencyFactory::fromEntityManager(
-    $migrationConfig,
-    new ExistingEntityManager($entityManager)
-);
+$migrationFactory = \Shared\Infrastructure\Migrations\MigrationDependencyFactory::create($root, $entityManager);
 
 if ($mysql) {
     if ($entityManager->getConnection()->createSchemaManager()->listTableNames() !== []) { throw new RuntimeException('empty_test_database_required'); }
@@ -99,7 +92,7 @@ if ($mysql) {
     }
     $entityManager->getConnection()->close();
 } else {
-    $scheme = new SchemeApi($entityManager, $root);
+    $scheme = new SchemeApi($entityManager, $root, $container->get(\Shared\Infrastructure\FileSystem\SafeFileRemover::class));
     $createFreshSchema = new ReflectionMethod($scheme, 'createFreshSqliteSchema');
     $createFreshSchema->invoke($scheme, $migrationFactory);
 }

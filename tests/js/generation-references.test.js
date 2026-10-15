@@ -120,11 +120,11 @@ describe('what a pill shows', () => {
         expect(paramValueLabel(count, undefined)).toBe('1');
     });
 
-    it('reads a boolean as ON or OFF', () => {
+    it('reads a boolean as On or Off', () => {
         const loop = { key: 'loop', type: 'boolean' };
 
-        expect(paramValueLabel(loop, true)).toBe('ON');
-        expect(paramValueLabel(loop, false)).toBe('OFF');
+        expect(paramValueLabel(loop, true)).toBe('On');
+        expect(paramValueLabel(loop, false)).toBe('Off');
     });
 });
 

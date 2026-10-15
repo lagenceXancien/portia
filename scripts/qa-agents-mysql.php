@@ -5,7 +5,7 @@ $root = dirname(__DIR__);
 $container = require $root . '/bootstrap/app.php';
 $em = $container->get(\Doctrine\ORM\EntityManagerInterface::class); $db = $em->getConnection();
 if ($db->createSchemaManager()->listTableNames() !== []) { throw new RuntimeException('empty_test_database_required'); }
-$factory = \Doctrine\Migrations\DependencyFactory::fromEntityManager(new \Doctrine\Migrations\Configuration\Migration\PhpFile($root . '/config/migrations.php'), new \Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager($em));
+$factory = \Shared\Infrastructure\Migrations\MigrationDependencyFactory::create($root, $em);
 $migrate = static function (?string $version = null) use ($factory): void {
     $output = new \Symfony\Component\Console\Output\BufferedOutput();
     $input = new \Symfony\Component\Console\Input\ArrayInput($version ? ['version' => $version] : []); $input->setInteractive(false);

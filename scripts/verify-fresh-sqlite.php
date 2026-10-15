@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
-use Doctrine\Migrations\Configuration\Migration\PhpFile;
-use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Presentation\RequestHandlers\Installation\SchemeApi;
 use Shared\Infrastructure\FileSystem\SafeFileRemover;
@@ -36,11 +33,7 @@ putenv('CACHE=false');
 $container = include $root . '/bootstrap/app.php';
 /** @var EntityManagerInterface $em */
 $em = $container->get(EntityManagerInterface::class);
-$config = new PhpFile($root . '/config/migrations.php');
-$factory = DependencyFactory::fromEntityManager(
-    $config,
-    new ExistingEntityManager($em)
-);
+$factory = \Shared\Infrastructure\Migrations\MigrationDependencyFactory::create($root, $em);
 
 $handler = new SchemeApi($em, $root, $container->get(SafeFileRemover::class));
 $method = new ReflectionMethod($handler, 'createFreshSqliteSchema');

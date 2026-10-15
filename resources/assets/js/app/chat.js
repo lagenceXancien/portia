@@ -3015,7 +3015,7 @@ export function chat() {
          */
         featuredAdapters() {
             const granted = this.adapters.filter(a => a.model.granted);
-            const kept = [granted.find(a => a.model.key === this.config.model), this.adapter]
+            const kept = [granted.find(a => a.model.key === model), this.adapter]
                 .filter((a, i, all) => a?.model.granted && all.indexOf(a) === i);
             const top = [...kept, ...granted.filter(a => !kept.includes(a))].slice(0, 4);
 

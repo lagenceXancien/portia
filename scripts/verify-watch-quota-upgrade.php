@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use Doctrine\DBAL\Connection;
 use Doctrine\Migrations\AbstractMigration;
-use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
-use Doctrine\Migrations\Configuration\Migration\PhpFile;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
 use Doctrine\ORM\EntityManagerInterface;
@@ -67,11 +65,8 @@ $container = include $root . '/bootstrap/app.php';
 /** @var EntityManagerInterface $entityManager */
 $entityManager = $container->get(EntityManagerInterface::class);
 $connection = $entityManager->getConnection();
-$configuration = new PhpFile($root . '/config/migrations.php');
-$factory = DependencyFactory::fromEntityManager(
-    $configuration,
-    new ExistingEntityManager($entityManager)
-);
+// The order the console uses: dated versions after the numbered ones.
+$factory = \Shared\Infrastructure\Migrations\MigrationDependencyFactory::create($root, $entityManager);
 
 if ($connection->createSchemaManager()->listTableNames() !== []) {
     throw new RuntimeException(
@@ -89,10 +84,7 @@ if ($driver === 'mysql') {
     $connection->delete('migration', [
         'version' => $migrationClass,
     ]);
-    $factory = DependencyFactory::fromEntityManager(
-        new PhpFile($root . '/config/migrations.php'),
-        new ExistingEntityManager($entityManager)
-    );
+    $factory = \Shared\Infrastructure\Migrations\MigrationDependencyFactory::create($root, $entityManager);
 }
 
 assertPreUpgradeState($connection);
@@ -136,7 +128,7 @@ function createCurrentSqliteSchema(
     DependencyFactory $factory,
     string $root,
 ): void {
-    $handler = new SchemeApi($entityManager, $root);
+    $handler = new SchemeApi($entityManager, $root, new \Shared\Infrastructure\FileSystem\SafeFileRemover($root));
     $method = new ReflectionMethod($handler, 'createFreshSqliteSchema');
     $method->invoke($handler, $factory);
 }

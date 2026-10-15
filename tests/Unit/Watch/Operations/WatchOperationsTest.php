@@ -126,7 +126,7 @@ final class WatchOperationsTest extends TestCase
         // hide the navigation entry, like Coach and Visual Studio do.
         self::assertStringContainsString('model.config.watch.is_enabled', $template);
         self::assertStringContainsString('watch_plan_enabled', $navigation);
-        self::assertStringContainsString("item.url != '/app/routines' or watch_plan_enabled", $navigation);
+        self::assertStringContainsString("item.url != '/app/routines' or routines_enabled", $navigation);
 
         // Every plan level Veille limit enforced by WatchQuotaPolicy must be
         // reachable from the existing plan screen, never only from the database.
