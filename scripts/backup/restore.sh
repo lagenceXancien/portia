@@ -49,22 +49,25 @@ assert_encryption
 
 SET="$BACKUP_DIR/$STAMP"
 STARTED="$(date +%s)"
-PLAIN="$(mktemp -d)"
-
-cleanup() {
-    gpg_cleanup
-    rm -rf "$PLAIN"
-}
-trap cleanup EXIT
+# Integrity data only (table checksums, file hashes): the data itself is
+# decrypted on its way to the database and the volumes, never into a file.
+PLAIN="$(private_dir)"
+FAILED_AT=""
 
 # A restoration that stops half way, application stopped and database
-# partly loaded, must reach someone at once (C2-08).
-on_failure() {
+# partly loaded, must reach someone at once (C2-08). Every way out counts:
+# a failing command, inside a function too (set -E), and an explicit exit.
+set -E
+trap 'FAILED_AT="$BASH_COMMAND"' ERR
+finish() {
     local status=$?
-    alert "Avatawork restore: the restoration of $STAMP failed (exit code $status) at: $BASH_COMMAND"
-    exit "$status"
+    gpg_cleanup
+    rm -rf "$PLAIN"
+    if [ "$status" -ne 0 ] && [ -z "${BACKUP_ALERTED:-}" ]; then
+        alert "Avatawork restore: the restoration of $STAMP failed (exit code $status)${FAILED_AT:+ at: $FAILED_AT}"
+    fi
 }
-trap on_failure ERR
+trap finish EXIT
 
 if [ "$OFFSITE" -eq 1 ]; then
     log "restore $STAMP: fetching the set from the off-site bucket"
@@ -82,14 +85,15 @@ log "restore $STAMP: checking the artifacts"
 verify_artifacts "$SET" || { log "ERROR: an artifact of $STAMP is missing or altered"; exit 1; }
 
 log "restore $STAMP: decrypting"
+# Read through once to prove every artifact decrypts, before anything is
+# replaced; the data is read again, decrypted, when it is loaded.
 for artifact in "$SET"/*.gpg; do
     name="$(basename "$artifact" .gpg)"
-    decrypt < "$artifact" > "$PLAIN/$name" \
-        || { log "ERROR: $name cannot be decrypted"; exit 1; }
-    gzip --test "$PLAIN/$name" || { log "ERROR: $name is not a valid archive"; exit 1; }
+    decrypt < "$artifact" | gzip --test \
+        || { log "ERROR: $name cannot be decrypted or is not a valid archive"; exit 1; }
 done
 mkdir -p "$PLAIN/integrity"
-tar -C "$PLAIN/integrity" -xzf "$PLAIN/integrity.tar.gz"
+decrypt < "$SET/integrity.tar.gz.gpg" | tar -C "$PLAIN/integrity" -xzf -
 
 DATABASE="$(database_name)"
 EXISTING="$(database_admin "" "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$DATABASE'")"
@@ -110,10 +114,10 @@ else
 fi
 
 log "restore $STAMP: database"
-gzip --decompress --stdout "$PLAIN/database.sql.gz" | compose exec -T db sh -c \
+decrypt < "$SET/database.sql.gz.gpg" | gzip --decompress --stdout | compose exec -T db sh -c \
     'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --default-character-set=utf8mb4 "$MYSQL_DATABASE"'
 
-if [ -f "$PLAIN/files.tar.gz" ]; then
+if [ -f "$SET/files.tar.gz.gpg" ]; then
     log "restore $STAMP: files"
     # The volumes are written by a container of the application image: the
     # application itself stays stopped until the data is complete.
@@ -129,7 +133,7 @@ if [ -f "$PLAIN/files.tar.gz" ]; then
         fi
         tar -xzf - --no-same-owner
         chown -R www-data:www-data public/uploads var/private
-    ' sh "$REPLACE" < "$PLAIN/files.tar.gz"
+    ' sh "$REPLACE" < <(decrypt < "$SET/files.tar.gz.gpg")
 else
     log "restore $STAMP: the set holds no file archive, the files are in the object storage"
 fi
@@ -164,7 +168,7 @@ TABLES="$(wc -l < "$PLAIN/restored-tables.tsv" | tr -d ' ')"
 ROWS="$(awk -F'\t' '{ total += $2 } END { print total + 0 }' "$PLAIN/restored-tables.tsv")"
 
 FILES=0
-if [ -f "$PLAIN/files.tar.gz" ]; then
+if [ -f "$SET/files.tar.gz.gpg" ]; then
     FILES="$(wc -l < "$PLAIN/integrity/files.sha256" | tr -d ' ')"
     if [ "$FILES" -gt 0 ]; then
         compose run --rm --no-deps -T --entrypoint sh app -c \
@@ -190,6 +194,7 @@ log "restore $STAMP: $TABLES tables, $ROWS rows, $FILES files, application $HEAL
 
 if [ "$FAILED" -ne 0 ]; then
     alert "Avatawork restore: the restoration of $STAMP ended with differences, see the log"
+    BACKUP_ALERTED=1
     exit 1
 fi
 

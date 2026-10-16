@@ -95,11 +95,22 @@ vault() {
         -u www-data app php bin/console app:backup:vault "$@"
 }
 
+# A directory private to this run, in memory (/dev/shm) when the system has
+# one: what it holds, an imported private key included, does not survive a
+# crash on disk (US-083).
+private_dir() {
+    if [ -d /dev/shm ] && [ -w /dev/shm ]; then
+        mktemp -d -p /dev/shm avatawork-backup.XXXXXXXX
+    else
+        mktemp -d
+    fi
+}
+
 # GnuPG works in a directory of its own, removed at the end: the keyring of
 # the operator is never read nor changed.
 gpg_home() {
     if [ -z "${BACKUP_GNUPGHOME:-}" ]; then
-        BACKUP_GNUPGHOME="$(mktemp -d)"
+        BACKUP_GNUPGHOME="$(private_dir)"
         export BACKUP_GNUPGHOME
     fi
     printf '%s' "$BACKUP_GNUPGHOME"
