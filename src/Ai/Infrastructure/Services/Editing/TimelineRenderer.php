@@ -6,6 +6,8 @@ namespace Ai\Infrastructure\Services\Editing;
 
 use Ai\Application\Editing\Timeline;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -21,9 +23,14 @@ final class TimelineRenderer
     /** Called every 15 s while a long ffmpeg step runs (t15): the render worker keeps its lease meanwhile. */
     private ?\Closure $tick = null;
 
-    public function __construct(?string $ffmpeg = null)
+    public function __construct(?string $ffmpeg = null, private ?SafeFileRemover $files = null)
     {
         $this->ffmpeg = $ffmpeg ?: ((string) env('FFMPEG_BINARY', '') ?: (new ExecutableFinder())->find('ffmpeg'));
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function available(): bool
@@ -548,7 +555,7 @@ final class TimelineRenderer
             $lines[] = sprintf('%.6f %.6f %.6f', (($rgb >> 16) & 0xFF) / 255, (($rgb >> 8) & 0xFF) / 255, ($rgb & 0xFF) / 255);
         }
         file_put_contents($out, implode("\n", $lines) . "\n");
-        @unlink($hald);
+        $this->files()->removeFile($hald, FileRemovalPurpose::TEMPORARY);
     }
 
     /**

@@ -77,6 +77,8 @@ class CatalogRepository
         }
 
         if (!rename($temp, $path)) {
+            // Written beside the catalog for an atomic rename; the name is built here, never from input.
+            // nosemgrep: php.lang.security.unlink-use.unlink-use
             @unlink($temp);
 
             throw new RuntimeException(

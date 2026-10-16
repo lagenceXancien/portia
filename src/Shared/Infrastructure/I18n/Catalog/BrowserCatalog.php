@@ -171,6 +171,8 @@ class BrowserCatalog
         $removed = [];
 
         foreach (glob($dir . '/*.js') ?: [] as $file) {
+            // Only bundles this class wrote in its own public directory, listed by glob, never from input.
+            // nosemgrep: php.lang.security.unlink-use.unlink-use
             if (!isset($keep[basename($file)]) && unlink($file)) {
                 $removed[] = basename($file);
             }

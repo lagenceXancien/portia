@@ -25,6 +25,8 @@ use Rag\Domain\ValueObjects\RagOperationType;
 use Rag\Domain\ValueObjects\RagProvider;
 use Rag\Infrastructure\Pinecone\PineconeClientException;
 use Rag\Infrastructure\Pinecone\PineconeUnknownOutcomeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Throwable;
 
 final readonly class ManagedRagIngestionService
@@ -39,6 +41,7 @@ final readonly class ManagedRagIngestionService
         private RagRemoteOperationRepositoryInterface $operations,
         private OpaqueRagReferenceService $references,
         private EntityManagerInterface $em,
+        private SafeFileRemover $files = new SafeFileRemover(),
     ) {
     }
 
@@ -198,7 +201,7 @@ final readonly class ManagedRagIngestionService
             }
         } finally {
             if ($temporary && is_file($uploadPath)) {
-                @unlink($uploadPath);
+                $this->files->removeFile($uploadPath, FileRemovalPurpose::TEMPORARY);
             }
             $this->em->flush();
         }
@@ -427,7 +430,7 @@ final readonly class ManagedRagIngestionService
         if (in_array($extension, self::NATIVE_EXTENSIONS, true)) {
             return [$privatePath, $providerFileId . '.' . $extension, false];
         }
-        $temporary = tempnam(sys_get_temp_dir(), 'avw-rag-');
+        $temporary = $this->files->temporaryFile('avw-rag-');
         if ($temporary === false || file_put_contents($temporary, $extractedText, LOCK_EX) === false) {
             throw new PineconeClientException('PINECONE_CONVERSION_FAILED');
         }

@@ -338,7 +338,7 @@ final class AxBrainEndToEndTest extends TestCase
         $listed = new SharePointItem(self::ITEM_ID, self::FILE_NAME, false, strlen(self::CONTENT), self::ETAG, 'ctag-3', null, self::WEB_URL, 'root', 'text/plain');
         $importGraph = $this->createMock(SharePointBrowserInterface::class);
         $importGraph->method('itemWithinRoot')->willReturn($listed);
-        $download = tempnam(sys_get_temp_dir(), 'avw-e2e-sp-');
+        $download = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('avw-e2e-sp-');
         self::assertIsString($download);
         $w['downloadPath'] = $download;
         $content = $this->createMock(SharePointContentReaderInterface::class);

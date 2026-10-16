@@ -19,6 +19,8 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -49,7 +51,8 @@ final class TimelinesRequestHandler extends Api implements RequestHandlerInterfa
         private ?\Ai\Infrastructure\Services\Editing\TimelineExport $export = null, private ?\File\Infrastructure\FileService $files = null,
         private ?\AgentWork\Application\MissionArtifacts $artifacts = null,
         #[\Easy\Container\Attributes\Inject('config.dirs.cache')] private string $cacheDir = '',
-        private ?\Psr\Log\LoggerInterface $logger = null)
+        private ?\Psr\Log\LoggerInterface $logger = null,
+        private ?SafeFileRemover $removal = null)
     {
     }
 
@@ -255,9 +258,10 @@ final class TimelinesRequestHandler extends Api implements RequestHandlerInterfa
         if (!$this->export || !$this->files) { throw new MissionException('timeline_export_unavailable', 503); }
         // Each shot, transition and the graphics layer are rendered on the spot: about 20 s for a 8 s film.
         @set_time_limit(300);
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'timeline-export-' . bin2hex(random_bytes(6));
+        $removal = $this->removal ??= new SafeFileRemover();
+        $dir = $removal->temporaryDirectory() . DIRECTORY_SEPARATOR . 'timeline-export-' . bin2hex(random_bytes(6));
         mkdir($dir, 0700, true);
-        $clean = function () use ($dir): void { foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $f) { @unlink($f); } @rmdir($dir); };
+        $clean = function () use ($removal, $dir): void { $removal->removeDirectory($dir, FileRemovalPurpose::TEMPORARY); };
         try {
             $timeline = \Ai\Application\Editing\Timeline::normalize($row['payload']['timeline']);
             $media = $this->media->timelineMedia($mission, $timeline, $dir);

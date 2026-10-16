@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Shared\Infrastructure\Documents\Templates;
 
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use ZipArchive;
 
 /**
@@ -22,6 +24,16 @@ class OutputTemplateDiagnosis
         'xlsx' => 'xl/workbook.xml',
         'pptx' => 'ppt/presentation.xml',
     ];
+
+    public function __construct(
+        private ?SafeFileRemover $files = null,
+    ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
 
     /**
      * What is wrong with this file, or null when nothing is.
@@ -93,7 +105,7 @@ class OutputTemplateDiagnosis
 
     private function detectOoxmlKind(string $contents): ?string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-diagnosis-');
+        $path = $this->files()->temporaryFile('preset-diagnosis-');
         if ($path === false) {
             return null;
         }
@@ -120,7 +132,7 @@ class OutputTemplateDiagnosis
 
             return null;
         } finally {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 

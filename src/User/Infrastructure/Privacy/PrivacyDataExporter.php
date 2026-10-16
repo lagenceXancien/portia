@@ -589,6 +589,8 @@ final class PrivacyDataExporter
         )) . ' FROM ' . $this->quote($definition['table'])
             . ' WHERE ' . $where . ' ORDER BY ' . $this->quote($orderColumn);
 
+        // Table and columns come from CATEGORIES and are quoted by the platform; the user id is bound.
+        // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
         return $this->connection->executeQuery($sql, $params, $types)
             ->iterateAssociative();
     }

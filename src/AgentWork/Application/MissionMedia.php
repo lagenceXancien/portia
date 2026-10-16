@@ -29,6 +29,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -128,7 +130,13 @@ final class MissionMedia
         #[\Easy\Container\Attributes\Inject('config.dirs.cache')]
         private ?string $cacheDir = null,
         private ?StudioFeatures $features = null,
+        private ?SafeFileRemover $removal = null,
     ) {}
+
+    private function removal(): SafeFileRemover
+    {
+        return $this->removal ??= new SafeFileRemover();
+    }
 
     /** Entre deux interrogations de fal pour une même prise. */
     private const CHECK_SECONDS = 15;
@@ -299,7 +307,7 @@ final class MissionMedia
     private function local(\File\Domain\Entities\AbstractFileEntity $file): array
     {
         $extension = preg_replace('/[^a-z0-9]/', '', strtolower((string) ($file->getExtension() ?: 'bin'))) ?: 'bin';
-        $dir = rtrim($this->cacheDir ?: sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'takes';
+        $dir = rtrim($this->cacheDir ?: $this->removal()->temporaryDirectory(), '/\\') . DIRECTORY_SEPARATOR . 'takes';
         $path = $dir . DIRECTORY_SEPARATOR . preg_replace('/[^A-Za-z0-9-]/', '', (string) $file->getId()) . '.' . $extension;
         $known = is_file($path) ? json_decode((string) @file_get_contents($path . '.json'), true) : null;
         if (is_array($known)) { @touch($path); return ['path' => $path] + $known; }
@@ -317,7 +325,11 @@ final class MissionMedia
         if (random_int(1, 20) === 1) {
             foreach (glob($dir . DIRECTORY_SEPARATOR . '*.json') ?: [] as $meta) {
                 $take = substr($meta, 0, -5);
-                if ((@filemtime($take) ?: 0) < time() - 7 * 86400) { @unlink($take); @unlink($meta); }
+                if ((@filemtime($take) ?: 0) < time() - 7 * 86400) {
+                    $purpose = $this->cacheDir ? FileRemovalPurpose::CACHE : FileRemovalPurpose::TEMPORARY;
+                    $this->removal()->removeFile($take, $purpose);
+                    $this->removal()->removeFile($meta, $purpose);
+                }
             }
         }
         return ['path' => $path] + $known;
@@ -485,7 +497,7 @@ final class MissionMedia
         catch (\InvalidArgumentException $error) { throw new MissionException('media_card_invalid', 422, $error->getMessage()); }
         $name = trim((string) preg_replace('/[^\p{L}\p{N}_-]+/u', '-', (string) ($arguments['name'] ?? 'carte')), '-') ?: 'carte';
         [$workspace, $user] = $this->access->identities($mission);
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'card-' . bin2hex(random_bytes(6));
+        $dir = $this->removal()->temporaryDirectory() . DIRECTORY_SEPARATOR . 'card-' . bin2hex(random_bytes(6));
         mkdir($dir, 0700, true);
         try {
             $files = [];
@@ -497,8 +509,7 @@ final class MissionMedia
             try { $png = (new \Ai\Infrastructure\Services\Editing\CardRenderer())->render($card, $files); }
             catch (\RuntimeException $error) { throw new MissionException('media_card_failed', 422, 'La carte n’a pas pu être dessinée : ' . $error->getMessage()); }
         } finally {
-            foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $leftover) { @unlink($leftover); }
-            @rmdir($dir);
+            $this->removal()->removeDirectory($dir, FileRemovalPurpose::TEMPORARY);
         }
         $take = $this->artifacts?->take($mission, $name . '.png', $png);
         if ($take === null) { throw new MissionException('media_card_failed', 422, 'La carte n’a pas pu être rangée.'); }
@@ -594,7 +605,7 @@ final class MissionMedia
         };
         $yield();
         $started = microtime(true);
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'timeline-' . bin2hex(random_bytes(6));
+        $dir = $this->removal()->temporaryDirectory() . DIRECTORY_SEPARATOR . 'timeline-' . bin2hex(random_bytes(6));
         mkdir($dir, 0700, true);
         try {
             $media = $this->timelineMedia($mission, $timeline, $dir);
@@ -605,8 +616,7 @@ final class MissionMedia
             throw new MissionException('media_render_failed', 422, function_exists('__') ? __('The film couldn’t be rendered. Try again; if it fails again, change or shorten the shot that stops it.') : 'media_render_failed');
         }
         } finally {
-            foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $leftover) { @unlink($leftover); }
-            @rmdir($dir);
+            $this->removal()->removeDirectory($dir, FileRemovalPurpose::TEMPORARY);
         }
         $seconds = microtime(true) - $started;
         $yield();
@@ -1649,14 +1659,13 @@ final class MissionMedia
         if (!$this->renderer?->available() || !$this->preparation) { throw new MissionException('media_render_unavailable', 503, 'Le rendu n’est pas disponible sur ce serveur.'); }
         try { $timeline = \Ai\Application\Editing\Timeline::normalize($input); }
         catch (\InvalidArgumentException $error) { throw new MissionException('media_timeline_invalid', 422, $error->getMessage()); }
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'timeline-preview-' . bin2hex(random_bytes(6));
+        $dir = $this->removal()->temporaryDirectory() . DIRECTORY_SEPARATOR . 'timeline-preview-' . bin2hex(random_bytes(6));
         mkdir($dir, 0700, true);
         try {
             try { return $this->renderer->render($timeline, $this->timelineMedia($mission, $timeline, $dir), $dir, 90, true)['bytes']; }
             catch (\RuntimeException $error) { throw new MissionException('media_render_failed', 422, 'L’aperçu a échoué : ' . mb_substr($error->getMessage(), 0, 300)); }
         } finally {
-            foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $leftover) { @unlink($leftover); }
-            @rmdir($dir);
+            $this->removal()->removeDirectory($dir, FileRemovalPurpose::TEMPORARY);
         }
     }
 

@@ -18,6 +18,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 /**
  * The text of a file the person brings into a blank document. Nothing is
@@ -35,6 +37,7 @@ class ImportEditorDocumentFileRequestHandler extends EditorApi implements Reques
         private Dispatcher $dispatcher,
         private DocumentReader $reader,
         private \Presentation\Services\HtmlToMarkdown $markdown = new \Presentation\Services\HtmlToMarkdown(),
+        private SafeFileRemover $files = new SafeFileRemover(),
     ) {
     }
 
@@ -82,7 +85,8 @@ class ImportEditorDocumentFileRequestHandler extends EditorApi implements Reques
     /** A Word or ODT file through PhpWord's HTML, as Markdown; null when PhpWord can't read it. */
     private function wordMarkdown(string $bytes, string $extension): ?string
     {
-        $file = tempnam(sys_get_temp_dir(), 'import') . '.' . $extension;
+        $base = (string) $this->files->temporaryFile('import');
+        $file = $base . '.' . $extension;
         file_put_contents($file, $bytes);
         try {
             $document = \PhpOffice\PhpWord\IOFactory::load($file, match ($extension) { 'odt' => 'ODText', 'doc' => 'MsDoc', default => 'Word2007' });
@@ -93,7 +97,8 @@ class ImportEditorDocumentFileRequestHandler extends EditorApi implements Reques
         } catch (\Throwable) {
             return null;
         } finally {
-            @unlink($file);
+            $this->files->removeFile($file, FileRemovalPurpose::TEMPORARY);
+            $this->files->removeFile($base, FileRemovalPurpose::TEMPORARY);
         }
     }
 

@@ -13,6 +13,8 @@ use Microsoft\Domain\Entities\SharePointImportJobEntity;
 use Microsoft\Domain\ValueObjects\SharePointImportState;
 use Microsoft\Domain\Repositories\SharePointDocumentProvenanceRepositoryInterface;
 use Rag\Application\Services\ManagedRagIngestionService;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Throwable;
 
 final class SharePointRagIngestionService
@@ -24,7 +26,13 @@ final class SharePointRagIngestionService
         private SharePointDocumentProvenanceRepositoryInterface $provenance,
         private ManagedRagIngestionService $managedRag,
         private EntityManagerInterface $em,
+        private ?SafeFileRemover $files = null,
     ) {}
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
+    }
 
     public function ingest(
         SharePointImportJobEntity $job,
@@ -88,7 +96,7 @@ final class SharePointRagIngestionService
             });
             throw $error;
         } finally {
-            if (is_file($download->privatePath)) { @unlink($download->privatePath); }
+            if (is_file($download->privatePath)) { $this->files()->removeFile($download->privatePath, FileRemovalPurpose::TEMPORARY); }
         }
     }
 }

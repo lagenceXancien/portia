@@ -13,6 +13,8 @@ use Rag\Application\Services\OpaqueRagReferenceService;
 use Rag\Application\Services\RagPlatformReadinessService;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -30,6 +32,7 @@ final class ManagedRagSmokeTestCommand extends Command
         private readonly OpaqueRagReferenceService $references,
         private readonly RagPlatformReadinessService $readiness,
         private readonly WorkspaceRepositoryInterface $workspaces,
+        private readonly SafeFileRemover $files = new SafeFileRemover(),
     ) {
         parent::__construct();
     }
@@ -87,7 +90,7 @@ final class ManagedRagSmokeTestCommand extends Command
         $suffix = strtolower(substr(bin2hex(random_bytes(12)), 0, 20));
         $assistant = null;
         $providerFileId = 'smoke_' . $suffix;
-        $path = tempnam(sys_get_temp_dir(), 'avw-rag-smoke-');
+        $path = $this->files->temporaryFile('avw-rag-smoke-');
         if (!is_string($path)) {
             throw new RuntimeException('Unable to create an isolated smoke file.');
         }
@@ -179,7 +182,7 @@ final class ManagedRagSmokeTestCommand extends Command
             $output->writeln('<error>Managed RAG smoke test failed safely: ' . $this->safeFailure($error) . '</error>');
             return Command::FAILURE;
         } finally {
-            @unlink($path);
+            $this->files->removeFile($path, FileRemovalPurpose::TEMPORARY);
             if ($assistant !== null) {
                 try {
                     $this->provider->deleteAssistant($workspaceId, $assistant);

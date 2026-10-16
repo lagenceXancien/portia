@@ -275,6 +275,8 @@ final class EnvironmentKeyEncryptionKeyProvider implements
             @chmod($path, 0600);
         } finally {
             if (is_file($temporary)) {
+                // Created by tempnam() beside the keyring for an atomic rename, never from input.
+                // nosemgrep: php.lang.security.unlink-use.unlink-use
                 @unlink($temporary);
             }
         }

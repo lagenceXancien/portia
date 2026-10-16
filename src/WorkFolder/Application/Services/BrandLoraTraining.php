@@ -15,6 +15,8 @@ use Easy\Container\Attributes\Inject;
 use File\Infrastructure\FileService;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Ramsey\Uuid\Uuid;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderBrandKit;
 use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
@@ -57,7 +59,13 @@ final class BrandLoraTraining
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
         private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
+        private ?SafeFileRemover $removal = null,
     ) {
+    }
+
+    private function removal(): SafeFileRemover
+    {
+        return $this->removal ??= new SafeFileRemover();
     }
 
     /** What a training costs, in credits; 0 when no tariff is set for the trainer. */
@@ -144,7 +152,7 @@ final class BrandLoraTraining
     /** The photos, numbered, in one zip for the trainer. */
     private function archive(WorkspaceEntity $workspace, array $ids): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'lora');
+        $path = $this->removal()->temporaryFile('lora');
         $zip = new \ZipArchive();
         $zip->open($path, \ZipArchive::OVERWRITE);
         try {
@@ -162,7 +170,7 @@ final class BrandLoraTraining
             $zip->close();
             return (string) file_get_contents($path);
         } finally {
-            @unlink($path);
+            $this->removal()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 }

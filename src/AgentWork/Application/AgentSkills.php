@@ -6,7 +6,9 @@ namespace AgentWork\Application;
 use AgentWork\Domain\{MissionException, Provider};
 use AgentWork\Infrastructure\Anthropic\ManagedAgentsClient;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -152,7 +154,8 @@ final class AgentSkills
     /** @return array<string,string> path inside the archive => bytes, folders and macOS metadata left out */
     private static function files(string $zip): array
     {
-        $file = tempnam(sys_get_temp_dir(), 'skill');
+        $remover = new SafeFileRemover();
+        $file = $remover->temporaryFile('skill');
         file_put_contents($file, $zip);
         $archive = new \ZipArchive();
         try {
@@ -166,7 +169,7 @@ final class AgentSkills
             return $files;
         } finally {
             $archive->close();
-            @unlink($file);
+            $remover->removeFile($file, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -179,7 +182,8 @@ final class AgentSkills
     public static function manifest(string $zip): array
     {
         if (strlen($zip) > self::MAX_ZIP || !str_starts_with($zip, 'PK')) { throw new MissionException('invalid_skill_archive', 422); }
-        $file = tempnam(sys_get_temp_dir(), 'skill');
+        $remover = new SafeFileRemover();
+        $file = $remover->temporaryFile('skill');
         file_put_contents($file, $zip);
         $archive = new \ZipArchive();
         try {
@@ -205,7 +209,7 @@ final class AgentSkills
             $text = (string) $archive->getFromIndex($skill);
         } finally {
             $archive->close();
-            @unlink($file);
+            $remover->removeFile($file, FileRemovalPurpose::TEMPORARY);
         }
         if (!preg_match('/\A\xEF?\xBB?\xBF?---\R(.*?)\R---/s', $text, $front)) { throw new MissionException('skill_front_matter_missing', 422); }
         $field = static fn (string $key): string => preg_match('/^' . $key . ':[ \t]*(.+)$/m', $front[1], $m) ? trim(trim($m[1]), '"\'') : '';

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services;
 
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -24,12 +26,17 @@ class AudioPreparation
     private ?string $ffmpeg;
     private ?string $ffprobe;
 
-    public function __construct(?string $ffmpeg = null)
+    public function __construct(?string $ffmpeg = null, private ?SafeFileRemover $files = null)
     {
         $finder = new ExecutableFinder();
         $this->ffmpeg = $ffmpeg ?: ((string) env('FFMPEG_BINARY', '') ?: $finder->find('ffmpeg'));
         $probe = $this->ffmpeg ? dirname($this->ffmpeg) . DIRECTORY_SEPARATOR . 'ffprobe' . (PHP_OS_FAMILY === 'Windows' ? '.exe' : '') : null;
         $this->ffprobe = $probe && is_file($probe) ? $probe : $finder->find('ffprobe');
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function available(): bool
@@ -96,8 +103,7 @@ class AudioPreparation
                 if ($parts === []) { throw new RuntimeException('ffmpeg produced no audio.'); }
                 return $parts;
             } finally {
-                array_map('unlink', glob($dir . DIRECTORY_SEPARATOR . '*') ?: []);
-                @rmdir($dir);
+                $this->files()->removeDirectory($dir, FileRemovalPurpose::TEMPORARY);
             }
         });
     }
@@ -111,7 +117,7 @@ class AudioPreparation
             $ffmpeg = new Process([$this->ffmpeg, '-v', 'error', '-y', '-ss', sprintf('%.2f', $start), '-t', sprintf('%.2f', $seconds), '-i', $path,
                 '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', $out]);
             $ffmpeg->setTimeout(60)->run();
-            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { @unlink($out); }
+            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { $this->files()->removeFile($out, FileRemovalPurpose::TEMPORARY); }
         });
     }
 
@@ -126,7 +132,7 @@ class AudioPreparation
             $out = $path . '.mp3';
             $ffmpeg = new Process([$this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vn', '-ac', '2', '-ar', '48000', '-c:a', 'libmp3lame', '-q:a', '2', $out]);
             $ffmpeg->setTimeout(300)->run();
-            try { return $ffmpeg->isSuccessful() && is_file($out) && filesize($out) > 0 ? (string) file_get_contents($out) : null; } finally { @unlink($out); }
+            try { return $ffmpeg->isSuccessful() && is_file($out) && filesize($out) > 0 ? (string) file_get_contents($out) : null; } finally { $this->files()->removeFile($out, FileRemovalPurpose::TEMPORARY); }
         });
     }
 
@@ -142,7 +148,7 @@ class AudioPreparation
             $ffmpeg = new Process([$this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vf', 'scale=-2:360,fps=12',
                 '-c:v', 'libx264', '-crf', '32', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '48k', '-ac', '1', '-movflags', '+faststart', $out]);
             $ffmpeg->setTimeout(300)->run();
-            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { @unlink($out); }
+            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { $this->files()->removeFile($out, FileRemovalPurpose::TEMPORARY); }
         });
     }
 
@@ -162,7 +168,7 @@ class AudioPreparation
             }
             $ffmpeg = new Process([$this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vf', $filter, '-frames:v', '1', '-q:v', '5', $out]);
             $ffmpeg->setTimeout(120)->run();
-            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { @unlink($out); }
+            try { return $ffmpeg->isSuccessful() && is_file($out) ? (string) file_get_contents($out) : null; } finally { $this->files()->removeFile($out, FileRemovalPurpose::TEMPORARY); }
         });
     }
 
@@ -190,7 +196,7 @@ class AudioPreparation
                 $ffmpeg->setTimeout(120)->run();
                 try {
                     if ($ffmpeg->isSuccessful() && is_file($out)) { $answer['strip'] = (string) file_get_contents($out); $answer['frames'] = $count; }
-                } finally { @unlink($out); }
+                } finally { $this->files()->removeFile($out, FileRemovalPurpose::TEMPORARY); }
             }
             if ($kind === 'audio') {
                 // Mono at 2 kHz is plenty to draw a waveform: the loudest sample of each stretch, from 0 to 1.
@@ -213,8 +219,12 @@ class AudioPreparation
     /** @template T @param callable(string): T $use @return T */
     private function withFile(string $bytes, string $extension, callable $use): mixed
     {
-        $path = tempnam(sys_get_temp_dir(), 'audio') . '.' . preg_replace('/[^a-z0-9]/', '', strtolower($extension));
+        $base = (string) $this->files()->temporaryFile('audio');
+        $path = $base . '.' . preg_replace('/[^a-z0-9]/', '', strtolower($extension));
         file_put_contents($path, $bytes);
-        try { return $use($path); } finally { @unlink($path); }
+        try { return $use($path); } finally {
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
+            $this->files()->removeFile($base, FileRemovalPurpose::TEMPORARY);
+        }
     }
 }

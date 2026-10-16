@@ -52,6 +52,8 @@ final class PrivateStorageMigrationService
             LIMIT {$queryLimit}
             SQL;
 
+        // Fixed SQL: the cursor clause is a constant string, the limit a clamped integer, every value bound.
+        // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
         $rows = $connection->executeQuery(
             $sql,
             $parameters,

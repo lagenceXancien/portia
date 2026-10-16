@@ -16,6 +16,8 @@ use Microsoft\Application\SharePoint\SharePointBrowserInterface;
 use Microsoft\Domain\Entities\SharePointBindingEntity;
 use Microsoft\Domain\ValueObjects\GraphAccessMode;
 use Microsoft\Infrastructure\Graph\GraphUrlPolicy;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Throwable;
@@ -29,7 +31,13 @@ final class GraphSharePointContentReader implements SharePointContentReaderInter
         private SharePointBrowserInterface $browser,
         private GraphUrlPolicy $urls,
         private SharePointDownloadUrlPolicy $downloadUrls,
+        private ?SafeFileRemover $files = null,
     ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function download(
@@ -83,13 +91,13 @@ final class GraphSharePointContentReader implements SharePointContentReaderInter
         }
         $this->downloadUrls->assertAllowed($location, $binding->getSite()->getHostname());
 
-        $path = tempnam(sys_get_temp_dir(), 'avatawork-sp-');
+        $path = $this->files()->temporaryFile('avatawork-sp-');
         if (!is_string($path)) {
             throw new DomainException('Private import quarantine is unavailable.');
         }
         $handle = fopen($path, 'w+b');
         if (!is_resource($handle)) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             throw new DomainException('Private import quarantine is unavailable.');
         }
         $completed = false;
@@ -142,7 +150,7 @@ final class GraphSharePointContentReader implements SharePointContentReaderInter
             fclose($handle);
             if (!$completed) {
                 // Windows cannot unlink the quarantine while its handle is open.
-                @unlink($path);
+                $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
             }
         }
     }

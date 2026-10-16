@@ -8,7 +8,9 @@ use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use DomainException;
 use Microsoft\Domain\Entities\SharePointDocumentProvenanceEntity;
 use Rag\Domain\Entities\RagRemoteDocumentEntity;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 /** Reuses an explicitly imported, locally stored SharePoint source without rereading SharePoint. */
 final readonly class ReingestSharePointProvenanceService
@@ -17,6 +19,7 @@ final readonly class ReingestSharePointProvenanceService
         private PrivateStorageInterface $storage,
         private DocumentReader $reader,
         private ManagedRagIngestionService $managedRag,
+        private SafeFileRemover $files = new SafeFileRemover(),
     ) {
     }
 
@@ -36,7 +39,7 @@ final readonly class ReingestSharePointProvenanceService
         if ($extension === '') {
             throw new DomainException('The local SharePoint source has no supported extension.');
         }
-        $temporary = tempnam(sys_get_temp_dir(), 'avw-rag-existing-');
+        $temporary = $this->files->temporaryFile('avw-rag-existing-');
         if ($temporary === false) {
             throw new DomainException('Unable to prepare the local SharePoint source.');
         }
@@ -79,7 +82,7 @@ final readonly class ReingestSharePointProvenanceService
             );
         } finally {
             if (is_file($temporary)) {
-                @unlink($temporary);
+                $this->files->removeFile($temporary, FileRemovalPurpose::TEMPORARY);
             }
         }
     }

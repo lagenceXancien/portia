@@ -7,6 +7,8 @@ namespace Shared\Infrastructure\Documents\Templates;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpWord\TemplateProcessor;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Throwable;
 use ZipArchive;
 
@@ -45,7 +47,13 @@ class OutputTemplateInventory
 
     public function __construct(
         private OutputTemplateDiagnosis $diagnosis = new OutputTemplateDiagnosis(),
+        private ?SafeFileRemover $files = null,
     ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     /**
@@ -194,7 +202,7 @@ class OutputTemplateInventory
         } catch (Throwable $error) {
             throw $this->explain($contents, 'docx', $error);
         } finally {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -210,7 +218,7 @@ class OutputTemplateInventory
             $reader->setReadDataOnly(true);
             $spreadsheet = $reader->load($path);
         } catch (Throwable $error) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
 
             throw $this->explain($contents, 'xlsx', $error);
         }
@@ -235,7 +243,7 @@ class OutputTemplateInventory
             return $names;
         } finally {
             $spreadsheet->disconnectWorksheets();
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -279,7 +287,7 @@ class OutputTemplateInventory
         } catch (Throwable $error) {
             throw $this->explain($contents, 'pptx', $error);
         } finally {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
     }
 
@@ -362,20 +370,20 @@ class OutputTemplateInventory
 
     private function writeTemporaryFile(string $contents, string $extension): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-inventory-');
+        $path = $this->files()->temporaryFile('preset-inventory-');
         if ($path === false) {
             throw new RuntimeException('Unable to create a temporary file.');
         }
 
         $target = $path . '.' . $extension;
         if (!@rename($path, $target)) {
-            @unlink($path);
+            $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
 
             throw new RuntimeException('Unable to prepare a temporary path.');
         }
 
         if (file_put_contents($target, $contents) === false) {
-            @unlink($target);
+            $this->files()->removeFile($target, FileRemovalPurpose::TEMPORARY);
 
             throw new RuntimeException('Unable to write a temporary file.');
         }

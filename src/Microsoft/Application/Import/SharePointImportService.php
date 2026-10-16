@@ -22,6 +22,8 @@ use Rag\Application\Services\ManagedRagIngestionService;
 use Rag\Domain\Repositories\RagRemoteDocumentRepositoryInterface;
 use Rag\Domain\ValueObjects\RagDocumentStatus;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 
@@ -39,7 +41,13 @@ final class SharePointImportService
         private RagRemoteDocumentRepositoryInterface $remoteDocuments,
         private EntityManagerInterface $em,
         private ?SecurityAuditTrail $audit = null,
+        private ?SafeFileRemover $files = null,
     ) {
+    }
+
+    private function files(): SafeFileRemover
+    {
+        return $this->files ??= new SafeFileRemover();
     }
 
     public function request(
@@ -186,7 +194,7 @@ final class SharePointImportService
             return $record;
         } catch (Throwable $error) {
             if ($download !== null && is_file($download->privatePath)) {
-                @unlink($download->privatePath);
+                $this->files()->removeFile($download->privatePath, FileRemovalPurpose::TEMPORARY);
             }
             $owned = $this->em->wrapInTransaction(function () use ($job, $attempt, $error): bool {
                 $this->em->refresh($job, LockMode::PESSIMISTIC_WRITE);

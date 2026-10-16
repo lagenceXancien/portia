@@ -97,7 +97,7 @@ final class SharePointContentReaderReliabilityTest extends TestCase
 
     public function testStreamTimeoutIsRetryableAndRemovesPartialQuarantine(): void
     {
-        $before = glob(sys_get_temp_dir() . '/avatawork-sp-*') ?: [];
+        $before = glob((new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryDirectory() . '/avatawork-sp-*') ?: [];
         $body = (static function (): \Generator {
             yield 'Partial document.';
             yield '';
@@ -112,7 +112,7 @@ final class SharePointContentReaderReliabilityTest extends TestCase
             self::fail('A timed-out stream must be retriable.');
         } catch (SharePointImportRetryableException $error) {
             self::assertSame('GRAPH_TIMEOUT', $error->publicCode);
-            self::assertSame($before, glob(sys_get_temp_dir() . '/avatawork-sp-*') ?: []);
+            self::assertSame($before, glob((new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryDirectory() . '/avatawork-sp-*') ?: []);
         }
     }
 

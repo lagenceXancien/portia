@@ -316,7 +316,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
     {
         [$source, , , $imports, , , , $content, $em] = $this->fixture();
         $job = $this->job($source);
-        $path = tempnam(sys_get_temp_dir(), 'sp-test-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-test-');
         file_put_contents($path, 'Test document.');
         $content->method('download')->willReturnCallback(static function () use ($job, $path) {
             $job->cancel();
@@ -386,7 +386,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
             new SharePointImportPolicy(), $reader, $provenance,
             (new ReflectionClass(ManagedRagIngestionService::class))->newInstanceWithoutConstructor(), $em,
         );
-        $path = tempnam(sys_get_temp_dir(), 'sp-content-test-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-content-test-');
         file_put_contents($path, 'Test document.');
         try {
             $ingestion->ingest($job, new \Microsoft\Application\Import\SharePointContentDownload(
@@ -417,7 +417,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
         $provenance->expects(self::never())->method('add');
         $ingestion = new SharePointRagIngestionService($scanner, new SharePointImportPolicy(), $reader, $provenance,
             (new ReflectionClass(ManagedRagIngestionService::class))->newInstanceWithoutConstructor(), $em);
-        $path = tempnam(sys_get_temp_dir(), 'sp-test-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-test-');
         file_put_contents($path, 'Test document.');
         $download = new \Microsoft\Application\Import\SharePointContentDownload($path, 14, hash_file('sha256', $path), 'text/plain');
         try {
@@ -446,7 +446,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
             $this->createMock(\Microsoft\Application\Import\SharePointMalwareScannerInterface::class),
             new SharePointImportPolicy(), $reader, $provenance,
             (new ReflectionClass(ManagedRagIngestionService::class))->newInstanceWithoutConstructor(), $em);
-        $path = tempnam(sys_get_temp_dir(), 'sp-test-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-test-');
         file_put_contents($path, 'Test document.');
         $download = new \Microsoft\Application\Import\SharePointContentDownload($path, 14, hash_file('sha256', $path), 'text/plain');
         try {
@@ -680,7 +680,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
             new SharePointImportPolicy(), $reader, $provenance,
             (new ReflectionClass(ManagedRagIngestionService::class))->newInstanceWithoutConstructor(), $em);
         (new ReflectionClass($imports))->getProperty('ingestion')->setValue($imports, $ingestion);
-        $path = tempnam(sys_get_temp_dir(), 'sp-test-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-test-');
         file_put_contents($path, 'Test document.');
         $content->method('download')->willReturn(new \Microsoft\Application\Import\SharePointContentDownload(
             $path, 14, hash_file('sha256', $path), 'text/plain'));
@@ -773,7 +773,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
     {
         [$source, , , $imports, , , , $content] = $this->fixture();
         $job = $this->job($source);
-        $path = tempnam(sys_get_temp_dir(), 'sp-attempt-');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-attempt-');
         file_put_contents($path, 'Test document.');
         $content->method('download')->willReturnCallback(static function () use ($job, $path, $throws) {
             $job->recoverInterrupted(new \DateTimeImmutable('-1 minute'));
@@ -839,7 +839,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
         $provenance->expects(self::never())->method('add');
         $ingestion = new SharePointRagIngestionService($this->createMock(\Microsoft\Application\Import\SharePointMalwareScannerInterface::class),
             new SharePointImportPolicy(), $reader, $provenance, (new ReflectionClass(ManagedRagIngestionService::class))->newInstanceWithoutConstructor(), $em);
-        $path = tempnam(sys_get_temp_dir(), 'sp-attempt-'); file_put_contents($path, 'Test document.');
+        $path = (new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-attempt-'); file_put_contents($path, 'Test document.');
         try {
             $ingestion->ingest($job, new \Microsoft\Application\Import\SharePointContentDownload($path,14,hash_file('sha256',$path),'text/plain'),
                 $source->getConnection()->getServiceClientId()->value);
@@ -885,7 +885,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
         $reader = $this->createMock(\Ai\Infrastructure\Services\DocumentReader\DocumentReader::class);$reader->method('read')->willReturn('Test document.');
         $ingestion = new SharePointRagIngestionService($this->createMock(\Microsoft\Application\Import\SharePointMalwareScannerInterface::class),new SharePointImportPolicy(),$reader,$provenance,$managed,$em);
         $imports = new SharePointImportService($browser,new SharePointImportPolicy(),$jobs,$provenance,new SharePointImportQuota($jobs),$content,$ingestion,$managed,$documents,$em);
-        $path=tempnam(sys_get_temp_dir(),'sp-provider-race-');file_put_contents($path,'Test document.');
+        $path=(new \Shared\Infrastructure\FileSystem\SafeFileRemover())->temporaryFile('sp-provider-race-');file_put_contents($path,'Test document.');
         $content->method('download')->willReturn(new \Microsoft\Application\Import\SharePointContentDownload($path,14,hash_file('sha256',$path),'text/plain'));
         try { $imports->process($job,$this->context($source));self::fail('Old provider completion must not publish.'); }
         catch (DomainException) {
