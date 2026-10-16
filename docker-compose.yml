@@ -39,6 +39,9 @@ services:
       JWT_TOKEN: "${JWT_TOKEN:?JWT_TOKEN must be set in .env (php scripts/generate-env-secrets.php)}"
       COMPOSER_HOME: "/var/www/html/var"
       RUN_MIGRATIONS: "true"
+      # .env is read whole (env_file): the database administrator password
+      # belongs to the db container only, never to the application.
+      MYSQL_ROOT_PASSWORD: ""
     volumes:
       - avatawork_var:/var/www/html/var
       - avatawork_uploads:/var/www/html/public/uploads

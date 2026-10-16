@@ -48,7 +48,7 @@ generate_secrets() {
     if command -v php >/dev/null 2>&1; then
         php scripts/generate-env-secrets.php
     else
-        docker run --rm -v "$PWD:/app:ro" php:8.2-cli php /app/scripts/generate-env-secrets.php
+        docker run --rm -v "$PWD:/app:ro" php:8.2.34-cli-bookworm@sha256:0d6ec82fde85307fd9c672527017fccf9bac55f254756f035e542f8c566b63c9 php /app/scripts/generate-env-secrets.php
     fi
 }
 
