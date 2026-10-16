@@ -72,7 +72,7 @@ test.describe('Routines', () => {
     await expect(page.getByRole('button', { name: /Appeler via l’API/ })).toBeEnabled();
     await page.keyboard.press('Escape');
     await page.locator('#routine-every').selectOption('once');
-    await expect(page.locator('#routine-date')).toBeVisible();
+    await expect(page.locator('input#routine-date')).toBeVisible();
     await page.screenshot({ path: 'test-results/routines/form.png', fullPage: true });
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();
