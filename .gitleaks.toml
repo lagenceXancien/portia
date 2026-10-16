@@ -11,6 +11,18 @@ paths = ['''(?:^|[\\/])config[\\/]registry[\\/](?:base|import)\.json$''']
 regexTarget = "secret"
 regexes = [
   '''^(?:ideogram/v4/tiling(?:/lora)?|sd3-large-turbo|17ae7813-2f5d-4b51-95cb-5ad7930ac6f6|c4ai-aya-expanse-32b)$''',
+  '''^(?:moonvalley/marey/[it]2v|gpt-4o-transcribe-diarize)$''',
+]
+
+[[allowlists]]
+description = "Provider server identifiers (UUIDs) and public model names in the server registry"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])config[\\/]registry[\\/]servers\.json$''']
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''',
+  '''^perplexity/sonar$''',
 ]
 
 [[allowlists]]
@@ -23,10 +35,10 @@ paths = ['''(?:^|[\\/])documentation-site[\\/]Documentation-Avatawork\.html$''']
 description = "Deterministic non-secret fixtures used by security and payment tests"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/](?:Ai[\\/]OpenAiWebhookSecurityTest|Billing[\\/]PayPalSubscriptionVerificationTest|Presentation[\\/]PasswordRecoveryExchangeTest)\.php$''']
+paths = ['''(?:^|[\\/])tests[\\/]Unit[\\/](?:Ai[\\/]OpenAiWebhookSecurityTest|Billing[\\/]PayPalSubscriptionVerificationTest|Presentation[\\/]PasswordRecoveryExchangeTest|Composio[\\/]Composio(?:Client|OptionSecret)Test)\.php$''']
 regexTarget = "secret"
 regexes = [
-  '''^(?:0123456789abcdef0123456789abcdef|ORDER123456789|aJ7vC0xQ91bnM4fRgW5kT8yH2uL6sD3pE9zN1cB7mKo)$''',
+  '''^(?:0123456789abcdef0123456789abcdef|ORDER123456789|aJ7vC0xQ91bnM4fRgW5kT8yH2uL6sD3pE9zN1cB7mKo|cmp_live_7f3d9b21|(?:COMPOSIO_API_KEY=)?ak_lavraiecle)$''',
 ]
 
 [[allowlists]]
