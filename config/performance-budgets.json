@@ -15,9 +15,9 @@
       "resources/assets/css/index.css"
     ],
     "initialIcons": [
-      "resources/assets/css/icons.generated.css"
+      "resources/assets/css/icons.css"
     ],
-    "visualStudio": "resources/assets/js/app/visual-studio.jsx"
+    "visualStudio": "resources/assets/js/visual-studio-shared.jsx"
   },
   "remoteFontReservationGzipBytes": 102400,
   "chunkExceptions": []
