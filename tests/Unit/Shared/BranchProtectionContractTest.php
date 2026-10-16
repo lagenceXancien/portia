@@ -20,7 +20,7 @@ final class BranchProtectionContractTest extends TestCase
         sort($jobs);
         sort($required);
 
-        self::assertGreaterThanOrEqual(9, count($required));
+        self::assertGreaterThanOrEqual(10, count($required));
         self::assertSame(
             $jobs,
             $required,
@@ -42,7 +42,7 @@ final class BranchProtectionContractTest extends TestCase
         self::assertStringContainsString('--assignee "$ASSIGNEES"', $workflow);
         self::assertStringContainsString('vars.SCAN_ALERT_ASSIGNEES', $workflow);
         self::assertStringNotContainsString('scheduled-scan-alert', $this->read('.github/workflows/ci.yml'));
-        self::assertCount(9, $this->pullRequestJobs(), 'the alert is not a job of the CI workflow');
+        self::assertCount(10, $this->pullRequestJobs(), 'the alert is not a job of the CI workflow');
     }
 
     /**
