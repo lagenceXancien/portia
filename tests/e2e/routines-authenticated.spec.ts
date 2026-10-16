@@ -50,7 +50,7 @@ test.describe('Routines', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('tab', { name: 'Modèles' }).click();
-    await expect(page.getByText('Surveiller un sujet', { exact: true })).toBeVisible();
+    await expect(page.getByText('Surveiller un sujet', { exact: true }).first()).toBeVisible();
     await page.screenshot({ path: 'test-results/routines/templates.png' });
 
     // The Agent routine form, laid out as Claude's « Nouvelle routine ».
@@ -121,7 +121,7 @@ test.describe('Routines', () => {
       await expect(page.getByRole('menuitem', { name: /Agent routine/ })).toBeVisible();
       await page.keyboard.press('Escape');
       await page.getByRole('tab', { name: 'Templates' }).click();
-      await expect(page.getByText('Monitor a topic', { exact: true })).toBeVisible();
+      await expect(page.getByText('Monitor a topic', { exact: true }).first()).toBeVisible();
       await page.screenshot({ path: 'test-results/routines/templates-en.png' });
     } finally {
       await setLanguage(page, baseURL, 'fr-FR');
@@ -130,6 +130,6 @@ test.describe('Routines', () => {
     await page.goto('/app/routines');
     await expect(page.getByRole('tab', { name: 'Les vôtres' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Modèles' }).click();
-    await expect(page.getByText('Surveiller un sujet', { exact: true })).toBeVisible();
+    await expect(page.getByText('Surveiller un sujet', { exact: true }).first()).toBeVisible();
   });
 });

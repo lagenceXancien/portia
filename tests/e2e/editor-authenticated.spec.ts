@@ -199,6 +199,8 @@ test.describe('document editor', () => {
       component.aiAction = 'improve';
       component.aiResult = 'Une citation **réécrite** par le brouillon.';
       component.aiStatus = 'done';
+      // The draft opens on its word-by-word changes (e17): read it as it will be written.
+      component.aiShowChanges = false;
       component.renderAiDraft(component.aiResult);
     });
     await expect(page.locator(`${surface} .avata-editor-ai-draft`)).toHaveText('Une citation réécrite par le brouillon.');
