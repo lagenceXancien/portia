@@ -79,6 +79,14 @@ if [ "$VERIFY" = "true" ]; then
     # restoration with: they describe the dump, not the live database. It is
     # loaded before encryption, so it also works with a public key, whose
     # private half is never on this server.
+    # A run killed before its cleanup leaves a full copy of the data behind:
+    # every scratch database left by an earlier run goes first.
+    database_admin "" "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE 'backup\\_verify\\_%'" \
+        | while read -r leftover; do
+            [[ "$leftover" =~ ^backup_verify_[0-9]{8}t[0-9]{6}z$ ]] || continue
+            log "backup $STAMP: removing the scratch database $leftover left by an interrupted run"
+            database_admin "" "DROP DATABASE \`$leftover\`"
+        done
     database_admin "" "DROP DATABASE IF EXISTS \`$SCRATCH\`; CREATE DATABASE \`$SCRATCH\`"
     mkfifo "$INTEGRITY/verify.pipe"
     gzip --decompress --stdout < "$INTEGRITY/verify.pipe" \
