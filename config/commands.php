@@ -51,6 +51,8 @@ return [
     'app:missions:operations' => \AgentWork\Infrastructure\Commands\MissionOperationsCommand::class,
     'app:models:retire' => Commands\RetireModelsCommand::class,
     'app:ops:alert' => Commands\AlertOperatorsCommand::class,
+    // Off-site copy of the backups (US-080, C2-07, C2-08): scripts/backup/lib.sh calls it.
+    'app:backup:vault' => Commands\BackupVaultCommand::class,
     'app:access:audit' => Commands\AuditAccessCommand::class,
     'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
     'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,

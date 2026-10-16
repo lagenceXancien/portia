@@ -173,6 +173,23 @@ $config->set('security', [
     'option_secret_legacy_read_enabled' => $optionSecretLegacyReadEnabled,
 ]);
 
+// Off-site copy of the backups (US-081): a bucket distinct from the one of the
+// application. The variables are given to the backup command only, never to
+// the running application.
+$config->set('backup', [
+    'driver' => (string) env('BACKUP_S3_BUCKET', '') === '' ? 'local' : 's3',
+    's3' => [
+        'bucket' => (string) env('BACKUP_S3_BUCKET', ''),
+        'region' => (string) env('BACKUP_S3_REGION', ''),
+        'endpoint' => (string) env('BACKUP_S3_ENDPOINT', ''),
+        'access_key_id' => (string) env('BACKUP_S3_ACCESS_KEY_ID', ''),
+        'secret_access_key' => (string) env('BACKUP_S3_SECRET_ACCESS_KEY', ''),
+        'path_style' => EnvironmentBoolean::read('BACKUP_S3_USE_PATH_STYLE_ENDPOINT'),
+        'server_side_encryption' => (string) env('BACKUP_S3_SERVER_SIDE_ENCRYPTION', ''),
+        'insecure_endpoint_allowed' => EnvironmentBoolean::read('BACKUP_S3_INSECURE_ENDPOINT_ALLOWED'),
+    ],
+]);
+
 $lc = json_decode(file_get_contents($rootDir . '/locale/locale.json'), true);
 $config->set('locale', $lc);
 
@@ -181,6 +198,12 @@ $container = new Container();
 
 $container->pushResolver(new ConfigResolver($config));
 $container->set(Config::class, $config);
+// Files stay on the local disk before 28/10 (object storage US-070..076
+// postponed): the backup command sees an application without a bucket.
+$container->set(
+    \Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration::class,
+    new \Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration(['driver' => 'local'])
+);
 
 $container->set('bootstrappers', require 'config/bootstrappers.php');
 $container->set('commands', require 'config/commands.php');
