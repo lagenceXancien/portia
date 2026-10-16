@@ -33,6 +33,9 @@ ne les analyse plus (angle mort à garder en tête lors de la montée de version
   sous-processus local (stdio), sans écoute réseau, absent de l'image livrée.
   Les CVE concernent les serveurs TLS/HTTP de la bibliothèque standard Go, non
   sollicités par cet usage.
-- Les 46 avis sont acceptés dans `.trivyignore.yaml` (US-017) avec
-  justification, approbateur et expiration au **2026-12-31**. À l'échéance la
-  CI échoue de nouveau : la montée de version de Vite doit être décidée avant.
+- Les 46 avis sont proposés en exception dans `.trivyignore.yaml` (US-017),
+  avec justification et expiration en trois vagues (2026-11-16, 2026-12-14,
+  2027-01-04). Le champ approbateur indique une approbation attendue dans la
+  revue de la PR #11, fusionnée le 15/10/2026 sans approbation : proposition —
+  décision attendue (approbateur à désigner). À l'échéance la CI échoue de
+  nouveau : la montée de version de Vite doit être décidée avant.

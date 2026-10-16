@@ -60,8 +60,9 @@ Sans Docker : [INSTALLATION.md](developer/INSTALLATION.md), paragraphes 3 à 7.
 | Inventaire des licences | `npm run qa:licenses` |
 | Scripts de sauvegarde | ShellCheck, voir le job CI |
 
-La référence est la CI : neuf jobs sur chaque poussée, tous bloquants.
-Une branche ne se fusionne que verte. Détail :
+La référence est la CI : neuf jobs sur chaque pull request et chaque
+poussée sur `main`, tous bloquants, mais non imposés tant que la protection de `main` n'existe pas (US-151).
+Une branche ne doit se fusionner que verte. Détail :
 [DEVELOPMENT-GUIDE.md](developer/DEVELOPMENT-GUIDE.md), paragraphes 11 et 12 ;
 couverture : [COVERAGE.md](developer/COVERAGE.md).
 

@@ -121,11 +121,14 @@ Dépendances sans repli, toutes chez OpenAI :
 
 ## 10. Stockage des fichiers
 
+Stockage objet S3 reporté après l'ouverture du 28/10 dans la version
+fusionnée (branche `fusion/v51`, stockage local seulement).
+
 | | |
 | --- | --- |
 | Comportement si le stockage objet tombe | fichiers inaccessibles ; `/health/ready` en échec |
 | Repli | aucun immédiat ; niveau B : migration vers un autre bucket, procédure de [STORAGE.md](STORAGE.md) |
-| Protection | versionnement du bucket et sauvegardes, [BACKUP.md](BACKUP.md) |
+| Protection | sauvegardes, avec copie dans le bucket hors site ; le versionnement n'est plus exigé depuis C2-07, [BACKUP.md](BACKUP.md) |
 
 ## 11. Services sans effet bloquant
 

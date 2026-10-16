@@ -29,7 +29,7 @@ pas la continuité :
 | Sujet | État | À fournir |
 | --- | --- | --- |
 | Primaire unique | en place | |
-| Réplica et bascule automatique | absents | base managée MySQL 8.0 avec réplica dans une autre zone, ou réplication gérée par l'exploitant |
+| Réplica et bascule automatique | absents | base managée MySQL 8.4 avec réplica dans une autre zone, ou réplication gérée par l'exploitant |
 | Adresse de connexion | `DB_HOST` | un nom stable qui suit le primaire après bascule |
 | Reconnexion de l'application | une requête en cours échoue ; la suivante ouvre une nouvelle connexion | aucun développement ; à vérifier lors d'un essai de bascule |
 | Verrou des tâches planifiées | lié à la session de base | il tombe avec le primaire ; l'exécution reprend au tour de boucle suivant |
@@ -44,7 +44,7 @@ d'une bascule. La perte acceptable est le RPO : à décider (US-086).
 | Mode | Protection | À fournir |
 | --- | --- | --- |
 | `STORAGE_DRIVER=local` | sauvegarde chiffrée hors site | rien de plus ; pas de continuité |
-| `STORAGE_DRIVER=s3` | durabilité du fournisseur ; versionnement vérifié à chaque sauvegarde | réplication vers un second site, selon le fournisseur (US-070) |
+| `STORAGE_DRIVER=s3` (reporté après l'ouverture du 28/10 dans la version fusionnée) | durabilité du fournisseur ; copie dans le bucket hors site à chaque sauvegarde ; le versionnement n'est plus vérifié depuis C2-07 | réplication vers un second site, selon le fournisseur (US-070) |
 
 ## 4. Sauvegardes
 
@@ -93,7 +93,7 @@ d'exploitation. Ils ne sont pas fixés ici.
 | Environnement | Rôle | État |
 | --- | --- | --- |
 | Développement | poste du développeur, `docker compose up` avec le fichier de surcharge | en place |
-| Intégration continue | tests sur SQLite, MySQL 8.0 et stockage S3 | en place, huit jobs |
+| Intégration continue | tests sur SQLite et MySQL 8.4.10 ; stockage S3 reporté après l'ouverture du 28/10 dans la version fusionnée | en place, neuf jobs, non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Recette | pile Docker de référence, `ENVIRONMENT=prod` | en place |
 | Production | à construire | hébergeur et outil à décider (US-054, US-055) |
 

@@ -25,7 +25,7 @@ Code présent mais jamais branché :
 
 | Élément | État |
 | --- | --- |
-| Module `Publication` | non inscrit ; ses 22 routes `/blog` et `/admin/blog` répondaient en erreur 500, elles sont retirées (C2-38, décision du 04/10/2026) |
+| Module `Publication` | non inscrit ; ses 22 routes `/blog` et `/admin/blog` répondaient en erreur 500, elles sont retirées (C2-38 ; retrait fait sur proposition, décision du 04/10/2026 non tracée : décision attendue, approbateur à désigner) |
 | `MigrateEmbeddings`, `ReconcileWorkspaceAllocations` | écouteurs inscrits nulle part ; le second effacerait des réservations de crédits s'il était rebranché, probable |
 | Commande `app:sync:writer-preset-catalog` | absente de `config/commands.php` |
 | Routes `/api/__removed_progression/...` | anciennes routes du coach, toujours joignables par un utilisateur connecté, non utilisées par l'interface |

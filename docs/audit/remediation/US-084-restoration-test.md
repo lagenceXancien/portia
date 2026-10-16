@@ -10,10 +10,10 @@ Journaux des essais :
 | [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt) | sauvegarde, sinistre, restauration sur environnement vierge, douze cas d'échec, rétention, variante par phrase secrète |
 | [US-082-schedule-log.txt](US-082-schedule-log.txt) | déclenchement par systemd, échec planifié, sauvegarde manquante |
 | [US-081-object-storage-backup-log.txt](US-081-object-storage-backup-log.txt) | sauvegarde avec les fichiers dans un bucket, versionnement (antérieur à C2-07 : depuis, les fichiers sont copiés dans le bucket hors site, que le versionnement soit actif ou non) |
-| artefact CI `docker-stack-<sha>` (`backup.log`, `restore.log`, `backup-manifest.json`) | C2-09 : à chaque PR, sauvegarde puis restauration réelles sur une pile jetable, base détruite entre les deux, comparaison tables et empreintes de fichiers par `restore.sh`, fichier témoin et connexion administrateur revérifiés |
+| artefact CI `docker-stack-<sha>` (`backup.log`, `restore.log`, `backup-manifest.json`) | C2-09, CI de la branche du lot 2 (job absent de la CI fusionnée, il revient avec l'étape Docker) : à chaque PR, sauvegarde puis restauration réelles sur une pile jetable, base détruite entre les deux, comparaison tables et empreintes de fichiers par `restore.sh`, fichier témoin et connexion administrateur revérifiés |
 
 Environnement d'essai : copie isolée du dépôt, pile Docker de production
-(`docker-compose.yml` seul, `ENVIRONMENT=prod`), MySQL 8.0.46, deux serveurs
+(`docker-compose.yml` seul, `ENVIRONMENT=prod`), MySQL 8.0.46 (exécuté sur 8.0 ; à rejouer sur 8.4), deux serveurs
 S3 SeaweedFS 4.48 distincts, l'un pour les sauvegardes hors site, l'autre
 pour les fichiers de l'application. Données d'essai : 41 utilisateurs,
 600 éléments de bibliothèque, 200 fichiers enregistrés, 281 fichiers sur
@@ -46,7 +46,7 @@ disque pour 12,6 Mo, un journal d'audit chaîné. Ce n'est pas la production.
 | Critère | Preuve |
 | --- | --- |
 | Sauvegarde du volume uploads | `files.tar.gz.gpg` : `public/uploads` et `var/private`, 281 fichiers, SHA-256 de chacun gardé dans le jeu |
-| Après EP-05 : versionnement du bucket | la sauvegarde lit l'état du versionnement et échoue, base sauvegardée, s'il est désactivé ; un fichier écrasé puis supprimé a été rétabli à l'identique depuis sa version (journal stockage objet, sections 2 à 4) |
+| Après EP-05 : versionnement du bucket | essai du 30/09, antérieur à C2-07 : la sauvegarde lisait l'état du versionnement et échouait, base sauvegardée, s'il était désactivé ; depuis C2-07, elle ne le vérifie plus ; un fichier écrasé puis supprimé a été rétabli à l'identique depuis sa version (journal stockage objet, sections 2 à 4) |
 | Stockage hors du serveur | copie dans un bucket distinct, identifiants distincts ; la restauration de l'essai part de cette seule copie |
 
 La réplication du bucket vers un second site dépend du fournisseur (US-070).

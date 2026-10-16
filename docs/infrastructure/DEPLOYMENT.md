@@ -140,7 +140,7 @@ le commit précédent. Voir aussi
 ## 6. Déploiement sans Docker
 
 Prérequis : PHP 8.2 avec les extensions du
-[README d'infrastructure](README.md), Composer 2.10, Node.js 24, MySQL 8.0,
+[README d'infrastructure](README.md), Composer 2.10, Node.js 24, MySQL 8.4 (8.4.10),
 Nginx ou Apache avec PHP-FPM.
 
 ```bash

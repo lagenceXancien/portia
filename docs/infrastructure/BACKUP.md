@@ -225,14 +225,20 @@ nouveau sur des données réelles avant de les comparer au RTO.
 
 ### Fichiers dans le stockage objet
 
+Reporté après l'ouverture du 28/10 dans la version fusionnée (branche
+`fusion/v51`, stockage local seulement). La commande `app:backup:vault`
+y est reprise pour la copie hors site du jeu de sauvegarde ; sans bucket
+d'application, `mirror-files` répond qu'il n'y a pas de fichiers à copier. Voir [FUSION-V51.md](../audit/remediation/FUSION-V51.md).
+
 Avec `STORAGE_DRIVER=s3`, les fichiers ne sont pas copiés dans le jeu
 local : chaque sauvegarde les copie du bucket de l'application vers le
 bucket hors site, sous `files/`, par `app:backup:vault mirror-files`
 (C2-07). Seuls les objets nouveaux ou modifiés sont transférés ; rien n'est
 supprimé du miroir par l'application. Le jeu enregistre dans `files.index`
 la liste des objets, avec leur taille et leur empreinte, telle que le
-bucket la présentait à ce moment. La décision du 04/10/2026 retient un
-bucket d'application **sans versionnement** : la copie hors site est ce qui
+bucket la présentait à ce moment. Proposition (US-073, décision attendue,
+approbateur à désigner ; la « décision du 04/10/2026 » n'a pas de trace) : un
+bucket d'application **sans versionnement**, la copie hors site étant ce qui
 protège les fichiers. Un fichier resté sur le disque local est toujours
 archivé.
 
@@ -282,7 +288,8 @@ est celle du paragraphe 9, sur un environnement qui n'est pas la production :
 La fréquence de ce test et son responsable sont à fixer par l'acquéreur
 (US-088).
 
-En plus de ce test manuel, le job `docker-stack` de la CI exécute à chaque
+En plus de ce test manuel, le job `docker-stack` de la CI de la branche du
+lot 2 (absent de la CI fusionnée, il revient avec l'étape Docker) exécutait à chaque
 PR `backup.sh` puis `restore.sh --latest --yes --replace-existing` sur une
 pile jetable (image construite depuis le commit, MySQL, fichiers sur le
 disque local) après avoir détruit la base et un fichier témoin : le job

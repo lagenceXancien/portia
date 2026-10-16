@@ -2,7 +2,8 @@
 
 Date : 2026-09-29. Environnements : recette Docker (`ENVIRONMENT=prod`,
 MySQL 8.0.46) et une base MySQL 8.0.46 vide, même image et même digest,
-montée pour rejouer le job CI. PHP 8.2.34.
+montée pour rejouer le job CI. PHP 8.2.34. (exécuté sur 8.0 ; à rejouer sur 8.4)
+La CI fusionnée et `docker-compose.yml` utilisent MySQL 8.4.10.
 
 ## État constaté avant
 
@@ -70,7 +71,8 @@ s'applique plus : `.env.example` laisse `DB_USER` vide avec la consigne
 Livré :
 
 - Job CI `mysql-integration` dans `.github/workflows/ci.yml`, avec le
-  service `mysql:8.0.46` épinglé par digest.
+  service `mysql:8.0.46` épinglé par digest. Dans la CI fusionnée : job
+  `mysql-migrations`, service `mysql:8.4.10` épinglé par digest.
 - `npm run qa:supply-chain` échoue si l'image MySQL de la CI diffère de
   celle de `docker-compose.yml` (`validateWorkflowServiceImages`, testé).
 - `phpunit.mysql.xml` et la suite `tests/Integration/MySql` : 32 tests.
@@ -81,7 +83,7 @@ Livré :
 
 | Étape | Résultat |
 | --- | --- |
-| Serveur | MySQL 8.0.46, journalisation binaire active, `utf8mb4` |
+| Serveur | MySQL 8.0.46 (exécuté sur 8.0 ; à rejouer sur 8.4), journalisation binaire active, `utf8mb4` |
 | Compte | `avatawork_ci`, dix privilèges sur sa base |
 | Migrations depuis une base vide | 91 migrations, 467 requêtes SQL, 33 s, code de sortie 0 |
 | `migrations:up-to-date` | `Up-to-date! No migrations to execute.` |

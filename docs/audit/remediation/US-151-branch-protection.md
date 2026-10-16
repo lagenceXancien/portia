@@ -37,7 +37,7 @@ Contenu des règles, critère par critère :
 | --- | --- |
 | PR obligatoire | fusion par pull request seulement ; une approbation au moins, d'une autre personne que l'auteur du dernier commit ; conversations résolues |
 | Approbation des code owners | requise |
-| CI verte requise | les neuf jobs, branche à jour avec `main` |
+| CI verte requise | les neuf jobs (les neuf contextes de `main-protection.json`), branche à jour avec `main` ; non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Force-push interdit | interdit, ainsi que la suppression de la branche |
 | Approbation périmée | annulée par tout nouveau commit |
 | Contournement | aucun, administrateurs compris |
@@ -113,8 +113,9 @@ Ce qui reste à l'acquéreur :
 | Validation des nombres d'approbations | à confirmer |
 
 Tant que les personnes ne sont pas désignées et que la branche n'est pas
-protégée, la politique est écrite mais non appliquée : aucune des dix pull
-requests du dépôt n'a été revue.
+protégée, la politique est écrite mais non appliquée : aucune des 15 pull
+requests du dépôt à la date de la fusion du 15/10/2026 n'a été revue ; le
+lot 2, pull request n° 11, a été fusionné ce jour-là sans approbation de revue.
 
 ## Contrôles
 

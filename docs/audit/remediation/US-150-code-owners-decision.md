@@ -16,7 +16,7 @@ noms et les équipes sont à fournir.
 | Conséquence | rien n'empêche techniquement une fusion sans revue ; `CODEOWNERS` n'est qu'indicatif |
 | Comptes ayant un accès en écriture | `yvesZIO10`, `LEVI-DEVIA`, `Ben-infosoluce`, `FannyTaffaneau` ; `lagenceX` en administrateur |
 | Responsable dans `CODEOWNERS` | `@yvesZIO10` seul, pour toutes les zones ; ce compte a bien accès au dépôt |
-| Pull requests revues par une autre personne que l'auteur | **aucune** : dix pull requests, zéro revue. La pull request n° 9, qui porte toute la remédiation, compte 29 commits et aucune revue demandée |
+| Pull requests revues par une autre personne que l'auteur | **aucune** : dix pull requests, zéro revue. La pull request n° 9, qui porte toute la remédiation, compte 29 commits et aucune revue demandée. Mise à jour du 16/10/2026 : 15 pull requests au moment de la fusion du 15/10/2026 (22 au 16/10, les suivantes ouvertes par Dependabot), toujours aucune revue ; le lot 1 est dans la n° 9, le lot 2 dans la n° 11, fusionnées dans `main` le 15/10/2026 (`664b20b`) sans approbation de revue, le commentaire de fusion précisant qu'elle « ne vaut pas approbation » |
 | Protection locale | un hook git versionné refuse la poussée directe sur `main` ; il ne s'applique que s'il est activé sur chaque poste |
 
 ## Ce qui a été fait sans décision
@@ -70,10 +70,14 @@ Réglages à appliquer sur `main` une fois B ou C en place :
 | Approbations requises | au moins une, d'une autre personne que l'auteur |
 | Revue des responsables de zone requise | oui |
 | Approbation annulée par un nouveau commit | oui |
-| Contrôles requis | les neuf jobs de la CI |
+| Contrôles requis | les neuf jobs de la CI, non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Poussée directe et poussée forcée | interdites, administrateurs compris |
 
 ## Décision 3 : la pull request n° 9
+
+Dépassé : le lot 1 (n° 9) et le lot 2 (n° 11) ont été fusionnés dans `main`
+le 15/10/2026 sans approbation de revue. La revue reste à faire a
+posteriori, sur la version fusionnée (branche `fusion/v51`). Texte d'origine :
 
 Toute la remédiation est dans une seule pull request, sans revue. Avant de
 la fusionner, une revue par une autre personne que son auteur est la
@@ -87,4 +91,4 @@ possible.
 | --- | --- | --- | --- |
 | Responsables désignés, tableau de la décision 1 rempli : | | | |
 | Option retenue pour la décision 2 : | | | |
-| Revue de la pull request n° 9 confiée à : | | | |
+| Revue a posteriori des pull requests n° 9 et n° 11 confiée à : | | | |

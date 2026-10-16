@@ -1,11 +1,13 @@
 # US-071 / US-072 / US-074 / US-075 / US-076 — Stockage objet des fichiers
 
+**Statut dans la version fusionnée (branche `fusion/v51`) : reporté après l'ouverture du 28/10.** La version fusionnée garde les fichiers sur le disque du serveur (stockage local seulement) : le code S3 de la remédiation n'y est pas repris et la sonde du stockage objet a été retirée des contrôles de santé. Ce qui suit décrit la branche du lot 2. Voir [FUSION-V51.md](FUSION-V51.md).
+
 Date : 2026-09-29. Documentation :
 [docs/infrastructure/STORAGE.md](../../infrastructure/STORAGE.md). Journal
 de la recette : [US-071-object-storage-log.txt](US-071-object-storage-log.txt).
 
 Environnement de recette : pile Docker isolée, `ENVIRONMENT=prod`,
-MySQL 8.0.46, stockage compatible S3 SeaweedFS 4.48. Le fournisseur de
+MySQL 8.0.46 (exécuté sur 8.0 ; à rejouer sur 8.4), stockage compatible S3 SeaweedFS 4.48. Le fournisseur de
 production n'est pas encore choisi (US-070) : le code livré fonctionne avec
 tout fournisseur compatible S3.
 

@@ -1,0 +1,57 @@
+# Version fusionnée (branche `fusion/v51`) : ce que devient le dossier de preuve
+
+Note du 16/10/2026.
+
+## Ce qui a changé
+
+Ce dossier de preuve a été écrit sur la branche de remédiation de Levi :
+lot 1 dans la pull request n° 9, lot 2 dans la n° 11, fusionnées dans `main`
+le 15/10/2026 (`664b20b`) sans approbation de revue. Ses preuves portent sur
+le commit `50c6c30` du 08/10/2026.
+
+La version fusionnée, branche `fusion/v51`, réunit ces corrections et le
+produit V5.1. Elle remplace la branche de Levi comme version de référence :
+c'est elle que le test d'intrusion d'Infosoluces doit viser
+([US-180](US-180-pentest-scope.md)), une fois figée avec une CI verte
+([US-174](US-174-reference-version-decision.md)). Les preuves sur `50c6c30`
+restent dans le dossier comme historique ; les journaux bruts (`.txt`) ne
+sont pas modifiés.
+
+## À refaire sur la version fusionnée
+
+| Preuve | Document | Pourquoi |
+| --- | --- | --- |
+| Recette finale | [US-182-acceptance-report.md](US-182-acceptance-report.md) | rejouée sur `50c6c30` ; la CI a échoué au commit suivant (`618975e`, test instable des tâches planifiées, corrigé par `0e0c181`) |
+| Scan Trivy, SBOM | [US-018-scan-report.md](US-018-scan-report.md) | dépendances et code différents ; la CI fusionnée ne scanne pas l'image Docker |
+| Empreintes SHA-256, diff d'arborescence | [US-170-delivery-package.md](US-170-delivery-package.md), [US-173-traceability-note.md](US-173-traceability-note.md), [US-174-reference-version-decision.md](US-174-reference-version-decision.md) | à régénérer sur le commit figé de `fusion/v51` |
+| Tests sur MySQL | [US-056-mysql-production.md](US-056-mysql-production.md) et notes liées | exécutés sur MySQL 8.0.46 ; la CI fusionnée et `docker-compose.yml` utilisent MySQL 8.4.10 |
+| Santé | [US-060-health-endpoints.md](US-060-health-endpoints.md) | `/health/version` reste public dans la version fusionnée (lu par le script de déploiement) ; sonde du stockage objet retirée |
+| Sauvegarde et restauration par la CI | [US-084-restoration-test.md](US-084-restoration-test.md) | le job `docker-stack` (C2-09) n'est pas dans la CI fusionnée ; il revient avec l'étape Docker |
+| Scan hebdomadaire (C2-12, US-016) | [CHECKLIST.md](CHECKLIST.md), point 1 | actif seulement quand le workflow est sur la branche par défaut (`main`) ; preuve d'une première exécution planifiée à joindre |
+| Preuves de la CI de Levi | exécution [37763876809](https://github.com/lagenceX/portia/actions/runs/37763876809) | ses artefacts expirent le 22/10/2026 : à télécharger et archiver hors du dépôt avant cette date |
+
+La CI fusionnée compte neuf jobs de pull request, les mêmes que les neuf
+contrôles requis de `.github/rulesets/main-protection.json`. Ils ne sont pas
+imposés tant que la protection de `main` n'existe pas
+([US-151](US-151-branch-protection.md)).
+
+## Reporté
+
+| Sujet | Stories | État dans la version fusionnée |
+| --- | --- | --- |
+| Stockage objet S3 | US-070 à US-076 | reporté après l'ouverture du 28/10 : stockage local seulement, code S3 et sonde de santé du bucket non repris |
+| Miroir des fichiers du bucket de l'application | US-081, C2-07 | la commande `app:backup:vault` est reprise (copie hors site du jeu de sauvegarde) ; `mirror-files` et `restore-files` n'ont rien à copier tant que les fichiers restent sur le disque local |
+
+## Décisions en attente
+
+Aucune des décisions suivantes n'a de trace d'approbation. Chacune est une
+proposition, décision attendue, approbateur à désigner.
+
+| Sujet | Document |
+| --- | --- |
+| Exceptions CVE de `.trivyignore.yaml` (US-017) : l'approbation était attendue dans la revue de la PR n° 11, fusionnée sans approbation | [US-012-go-binary.md](US-012-go-binary.md), [US-018-scan-report.md](US-018-scan-report.md) |
+| Avis Debian sans correctif (C2-11) | [US-018-unfixed-cve-decision.md](US-018-unfixed-cve-decision.md) |
+| Purge de l'historique Git déjà exécutée le 25/09/2026 : validation du force-push non tracée | [US-002-history-purge.md](US-002-history-purge.md) |
+| « Décisions du 04/10/2026 » : hébergeur Scaleway, bucket sans versionnement, retrait du module Publication (C2-38) | [US-054-iac-decision.md](US-054-iac-decision.md), [US-073-storage-retention-decision.md](US-073-storage-retention-decision.md), [US-173-traceability-note.md](US-173-traceability-note.md) |
+| RTO et RPO (24 h cités comme acquis dans la note IaC) | [US-086-rto-rpo-decision.md](US-086-rto-rpo-decision.md), [US-054-iac-decision.md](US-054-iac-decision.md) |
+| Revue a posteriori des pull requests n° 9 et n° 11 | [US-150-code-owners-decision.md](US-150-code-owners-decision.md) |
