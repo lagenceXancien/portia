@@ -379,11 +379,14 @@ export class DatePickerElement extends HTMLElement {
     render() {
         this.options = { ...this.options, ...this.getOptions() };
         let data = JSON.stringify(this.options);
+        // The id goes to the field, so a <label for> opens the picker (kept for a re-render).
+        this.fieldId = this.id || this.fieldId || '';
+        this.removeAttribute('id');
 
         this.innerHTML = `
             <div class="relative" data-datepicker-root x-data='datepicker(${data})' @mousedown.window="handlePointerDown($event)" @focusout="handleFocusOut" @resize.window="showDatepicker && positionDatepicker()" @scroll.window="showDatepicker && positionDatepicker()">
                 <div class="relative">
-                    <input type="text" id="${this.id || ''}" class="pe-11 cursor-pointer input" readonly x-ref="input" :placeholder="options.placeholder" @focus="openDatepicker()" @click="openDatepicker()" x-model="datepickerValue"/>
+                    <input type="text" ${this.fieldId ? `id="${pickerAttribute(this.fieldId)}"` : ''} class="pe-11 cursor-pointer input" readonly x-ref="input" :placeholder="options.placeholder" @focus="openDatepicker()" @click="openDatepicker()" x-model="datepickerValue"/>
                     ${this.options.name ? `<input type="hidden" name="${pickerAttribute(this.options.name)}" :value="fieldValue()">` : ''}
                     <template x-if="options.value">
                         <button type="button" @click="clearValue()" class="block absolute end-3 top-1/2 text-xl -translate-y-1/2 ti ti-x text-content-dimmed hover:text-content"></button>

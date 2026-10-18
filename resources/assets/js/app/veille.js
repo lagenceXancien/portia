@@ -703,6 +703,7 @@ export function watchView() {
         time: (p.wall_time || '09:00').slice(0, 5),
         weekday: next ? ((next.getDay() + 6) % 7) + 1 : 1,
       } : { every: 'weekdays', time: '09:00' });
+      this.routineFormLeaving = false;
       this.routineForm = {
         id: routine?.id || null,
         name: p.label || '',
@@ -768,7 +769,13 @@ export function watchView() {
 
     unconnectedConnectors() { return this.connectorChoices().filter((connector) => !connector.connected); },
 
-    closeRoutineForm() { this.routineForm = null; this.routineFormError = ''; },
+    // The form leaves first, then its object: emptied in the same tick, Alpine
+    // still ran every binding of the form once against null before x-if released them.
+    routineFormLeaving: false,
+    closeRoutineForm() {
+      this.routineFormLeaving = true;
+      this.$nextTick(() => { if (this.routineFormLeaving) { this.routineForm = null; this.routineFormError = ''; this.routineFormLeaving = false; } });
+    },
 
     /** « En semaine à 09:00 », comme les modèles de Claude. */
     routineFormSummary() {

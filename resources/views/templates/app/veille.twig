@@ -296,7 +296,7 @@
   {# « Nouvelle routine » for an Agent, laid out as Claude's form: name,
      instructions with the folder and the Agent under them, the trigger, then
      the Comportement and Notifications tabs. Connecteurs arrive with Composio. #}
-  <template x-if="routineForm">
+  <template x-if="routineForm && !routineFormLeaving">
     <form class="flex flex-col gap-8 w-full max-w-3xl" @submit.prevent="saveRoutineForm()" novalidate>
       <nav class="flex gap-1 items-center text-sm" aria-label="{{ __('Breadcrumb') }}">
         <a href="app/routines" class="font-semibold hover:underline" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
