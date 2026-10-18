@@ -24,6 +24,11 @@ final class ClientPresentationPasswordGuard
     private const SCOPE = 'client_presentation_password';
     private const FAILURES = 10;
     private const WINDOW_SECONDS = 900;
+    // Tous visiteurs confondus : des essais répartis sur de nombreuses adresses
+    // sont arrêtés aussi. Assez haut pour qu'un groupe de vrais destinataires
+    // ne l'atteigne pas.
+    private const LINK_SCOPE = 'client_presentation_password_link';
+    private const LINK_FAILURES = 50;
 
     public function __construct(private PersistentRateLimiter $limiter)
     {
@@ -37,8 +42,12 @@ final class ClientPresentationPasswordGuard
             return null;
         }
 
-        $who = (string) $presentation->getPublicToken() . '|' . self::clientIp($request);
-        if ($this->limiter->isExhausted(self::SCOPE, $who, self::FAILURES, self::WINDOW_SECONDS)) {
+        $link = (string) $presentation->getPublicToken();
+        $who = $link . '|' . self::clientIp($request);
+        if (
+            $this->limiter->isExhausted(self::SCOPE, $who, self::FAILURES, self::WINDOW_SECONDS)
+            || $this->limiter->isExhausted(self::LINK_SCOPE, $link, self::LINK_FAILURES, self::WINDOW_SECONDS)
+        ) {
             return $this->tooMany(self::WINDOW_SECONDS);
         }
 
@@ -47,10 +56,11 @@ final class ClientPresentationPasswordGuard
         }
 
         $decision = $this->limiter->consume(self::SCOPE, $who, self::FAILURES, self::WINDOW_SECONDS);
+        $linkDecision = $this->limiter->consume(self::LINK_SCOPE, $link, self::LINK_FAILURES, self::WINDOW_SECONDS);
 
-        return $decision->allowed
+        return $decision->allowed && $linkDecision->allowed
             ? new JsonResponse(['message' => __('Incorrect password.')], StatusCode::FORBIDDEN)
-            : $this->tooMany($decision->retryAfter);
+            : $this->tooMany(max($decision->retryAfter, $linkDecision->retryAfter));
     }
 
     private function tooMany(int $retryAfter): ResponseInterface

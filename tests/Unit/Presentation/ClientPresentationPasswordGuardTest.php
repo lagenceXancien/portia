@@ -38,6 +38,23 @@ final class ClientPresentationPasswordGuardTest extends TestCase
         self::assertNull($guard->refusal($presentation, 'right', $this->request('198.51.100.2')));
     }
 
+    public function testFiftyFailuresSpreadOverManyAddressesLockTheLink(): void
+    {
+        $guard = new ClientPresentationPasswordGuard(new PersistentRateLimiter($this->entityManager(), 'test-key'));
+        $presentation = $this->presentation('right');
+
+        // Une adresse par essai : la limite par adresse n'est jamais atteinte.
+        for ($i = 1; $i <= 49; $i++) {
+            self::assertSame(403, $guard->refusal($presentation, 'wrong', $this->request('203.0.113.' . $i))?->getStatusCode());
+        }
+        self::assertNull($guard->refusal($presentation, 'right', $this->request('198.51.100.2')));
+
+        self::assertSame(403, $guard->refusal($presentation, 'wrong', $this->request('203.0.113.50'))?->getStatusCode());
+        // Le lien est bloqué pour tous, même avec le bon mot de passe.
+        self::assertSame(429, $guard->refusal($presentation, 'right', $this->request('198.51.100.2'))?->getStatusCode());
+        self::assertSame(429, $guard->refusal($presentation, 'wrong', $this->request('203.0.113.51'))?->getStatusCode());
+    }
+
     /**
      * The guard counts per client address; behind a proxy that address is set
      * by ClientIpMiddleware only. Without it every visitor shares the proxy's
