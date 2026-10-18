@@ -474,4 +474,3 @@ Règles d'usage :
 - avec Docker Compose, `docker compose ps` affiche l'état `healthy` calculé
   par le `HEALTHCHECK` (`/health/live`, toutes les 30 s, 30 s de délai au
   démarrage, 3 échecs tolérés).
-
