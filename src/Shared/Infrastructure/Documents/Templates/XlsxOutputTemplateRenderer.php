@@ -289,7 +289,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
     private function createTempPath(string $extension): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'preset-output-');
+        $path = $this->files()->temporaryFile('preset-output-');
         if ($path === false) {
             throw new RuntimeException('Unable to create a temporary XLSX file.');
         }

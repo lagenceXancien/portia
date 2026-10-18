@@ -38,6 +38,24 @@ final class ClientPresentationPasswordGuardTest extends TestCase
         self::assertNull($guard->refusal($presentation, 'right', $this->request('198.51.100.2')));
     }
 
+    /**
+     * The guard counts per client address; behind a proxy that address is set
+     * by ClientIpMiddleware only. Without it every visitor shares the proxy's
+     * address and ten wrong guesses lock the real recipients out.
+     */
+    public function testEveryRouteThatChecksThePasswordReadsTheClientAddress(): void
+    {
+        foreach (['Unlock', 'Review', 'Comment', 'Event'] as $name) {
+            $class = 'Presentation\\RequestHandlers\\Api\\PublicClientPresentation' . $name . 'RequestHandler';
+            $middlewares = array_map(
+                static fn (\ReflectionAttribute $attribute): mixed => $attribute->getArguments()[0] ?? null,
+                (new \ReflectionClass($class))->getAttributes(\Easy\Router\Attributes\Middleware::class),
+            );
+
+            self::assertContains(\Presentation\Middlewares\ClientIpMiddleware::class, $middlewares, $class);
+        }
+    }
+
     private function presentation(string $password): ClientPresentationEntity
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

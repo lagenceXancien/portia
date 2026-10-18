@@ -17,7 +17,9 @@ use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface
 use Doctrine\ORM\OptimisticLockException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Resources\Api\ClientPresentationCommentResource;
 use Presentation\Response\JsonResponse;
@@ -31,6 +33,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\SortDirection;
 use Shared\Infrastructure\Email\EmailService;
 
+// The password attempts are counted per client address, read behind trusted proxies (C2-33).
+#[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/api/public/presentations/[*:token]/review', method: RequestMethod::POST)]
 class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {

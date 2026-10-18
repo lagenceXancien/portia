@@ -60,6 +60,25 @@ final class PublicUploadHardeningTest extends TestCase
         self::assertStringNotContainsString('fastcgi_pass', $uploads);
     }
 
+    /** C2-17: HSTS is sent on static files and uploads too, only behind HTTPS. */
+    public function testNginxSendsHstsOnEveryAnswerServedOverHttpsOnly(): void
+    {
+        $main = (string) file_get_contents(dirname(__DIR__, 3) . '/docker/nginx-main.conf');
+        $rules = $this->nginx();
+
+        self::assertStringContainsString('map $http_x_forwarded_proto $forwarded_scheme', $main);
+        self::assertStringContainsString('"~*(^|,)\s*https\s*$" "https";', $main, 'the rightmost token decides');
+        self::assertStringContainsString('map "$https:$forwarded_scheme" $hsts_value', $main);
+        self::assertStringContainsString('default "";', $main, 'no value, no header, outside HTTPS');
+        self::assertStringContainsString('"max-age=31536000; includeSubDomains"', $main);
+        self::assertStringNotContainsString('preload', $main);
+        self::assertSame(
+            3,
+            substr_count($rules, 'add_header Strict-Transport-Security $hsts_value always;'),
+            'server block, /uploads/ location and static assets location',
+        );
+    }
+
     private function nginx(): string
     {
         return (string) file_get_contents(dirname(__DIR__, 3) . '/docker/nginx.conf');

@@ -365,7 +365,7 @@ XML;
             throw new RuntimeException('ZipArchive extension is required to generate XLSX files.');
         }
 
-        $path = tempnam(sys_get_temp_dir(), $prefix);
+        $path = $this->files()->temporaryFile($prefix);
         if ($path === false) {
             throw new RuntimeException('Unable to prepare the XLSX archive.');
         }

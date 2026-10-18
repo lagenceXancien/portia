@@ -13,7 +13,9 @@ use ClientPresentation\Domain\Repositories\ClientPresentationRecipientRepository
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Response\JsonResponse;
 use Presentation\Security\ClientPresentationPasswordGuard;
@@ -22,6 +24,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
+// The password attempts are counted per client address, read behind trusted proxies (C2-33).
+#[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/api/public/presentations/[*:token]/events', method: RequestMethod::POST)]
 class PublicClientPresentationEventRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
