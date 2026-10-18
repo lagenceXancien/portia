@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Option\Infrastructure;
 
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Application;
 use Easy\Container\Container;
 use Easy\Container\Attributes\Inject;
@@ -39,7 +40,13 @@ class OptionModuleBootstrapper implements BootstrapperInterface
             // Force a complete authenticated decode during production boot.
             // Tampered envelopes and forbidden legacy plaintext then fail
             // before a request can consume integration credentials.
-            $this->resolver->verifyStorage();
+            try {
+                $this->resolver->verifyStorage();
+            } catch (TableNotFoundException) {
+                // Fresh database: the option storage does not exist yet, so
+                // there is nothing to verify. The migrations run by this very
+                // boot (bin/console migrations:migrate) create it.
+            }
         }
 
         $this->applyAdminSettings();
