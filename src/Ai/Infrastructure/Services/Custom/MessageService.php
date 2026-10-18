@@ -43,6 +43,9 @@ use Psr\Log\LoggerInterface;
 class MessageService extends AbstractBaseService implements
     MessageServiceInterface
 {
+    /** Seconds a fusion request may stay silent: the ceiling of every call. */
+    private const FUSION_TIMEOUT = 600.0;
+
     private const REASONING_EFFORTS = [
         'minimal',
         'low',
@@ -133,7 +136,10 @@ class MessageService extends AbstractBaseService implements
             $body['stream'] = false;
             unset($body['stream_options']);
 
-            $resp = $this->client->sendRequest($model, 'POST', '/chat/completions', $body);
+            // Several models answer, then one merges them: nothing arrives before
+            // the end, so the call may stay silent beyond the two-minute idle limit
+            // of streamed calls; the ten-minute ceiling of every call still holds (C2-23).
+            $resp = $this->client->sendRequest($model, 'POST', '/chat/completions', $body, timeout: self::FUSION_TIMEOUT);
             $data = json_decode(
                 $resp->getBody()->getContents(),
                 flags: JSON_THROW_ON_ERROR

@@ -15,6 +15,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use RuntimeException;
+use Symfony\Component\HttpClient\Psr18Client;
 use Workspace\Domain\ValueObjects\ByokProvider;
 use Workspace\Infrastructure\Security\ByokKeyContext;
 
@@ -42,6 +43,9 @@ class Client
      * @throws ApiException
      * @throws RuntimeException
      */
+    /** Seconds without a byte for a call that answers in one block (image, transcription). */
+    public const BLOCK_ANSWER_TIMEOUT = 300;
+
     public function sendRequest(
         string $method,
         string $path,
@@ -49,6 +53,7 @@ class Client
         array $params = [],
         array $headers = [],
         int $attempt = 0,
+        ?int $timeout = null,
     ): ResponseInterface {
         $this->requestPolicy->assertHeaders($headers);
         $url = $this->requestPolicy->fixedOriginUrl(
@@ -114,7 +119,13 @@ class Client
                 ));
         }
 
-        $resp = $this->client->sendRequest($req);
+        // A call that answers in one block (an image, a transcription) is
+        // silent until it is done: it may wait longer than the two-minute
+        // idle limit every other provider call keeps (C2-23).
+        $client = $timeout !== null && $this->client instanceof Psr18Client
+            ? $this->client->withOptions(['timeout' => $timeout])
+            : $this->client;
+        $resp = $client->sendRequest($req);
 
         $code = $resp->getStatusCode();
         if ($code === 401) {
@@ -158,7 +169,8 @@ class Client
                 $body,
                 $params,
                 $headers,
-                $attempt + 1
+                $attempt + 1,
+                $timeout
             );
         } elseif ($code !== 200) {
             $contents = $resp->getBody()->getContents();

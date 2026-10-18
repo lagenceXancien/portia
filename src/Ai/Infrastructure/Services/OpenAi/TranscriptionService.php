@@ -80,7 +80,9 @@ class TranscriptionService implements TranscriptionServiceInterface
                     + (is_string($params['prompt'] ?? null) && trim($params['prompt']) !== '' ? ['prompt' => mb_substr(trim($params['prompt']), 0, 800)] : [])),
             headers: [
                 'Content-Type' => 'multipart/form-data'
-            ]
+            ],
+            // The transcript comes back in one block, after the whole part is heard.
+            timeout: Client::BLOCK_ANSWER_TIMEOUT
         );
 
         $data = json_decode($resp->getBody()->getContents());
