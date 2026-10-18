@@ -7,6 +7,8 @@ namespace Presentation\RequestHandlers;
 use ClientPresentation\Application\Services\ClientPresentationPublicAccess;
 use ClientPresentation\Domain\Exceptions\ClientPresentationNotFoundException;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -32,7 +34,8 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
         private ClientPresentationPublicAccess $publicAccess,
         private FileRepositoryInterface $files,
         private FileService $fileService,
-        private CdnInterface $cdn
+        private CdnInterface $cdn,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -66,6 +69,13 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
         try {
             $file = $this->files->ofId(new Id($fileId));
         } catch (FileNotFoundException) {
+            return $this->notFound();
+        }
+
+        // A signed block only proves the presentation names this file id: a
+        // member could have written another workspace's id into a block. Only
+        // the files of the publishing workspace are served (C2-32).
+        if (!$this->isOwnedByWorkspace($presentation->getWorkspace()->getId(), $file->getId())) {
             return $this->notFound();
         }
 
@@ -148,5 +158,24 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
             'pdf' => 'application/pdf',
             default => 'application/octet-stream',
         };
+    }
+
+    /**
+     * Whether a library item or a source of the workspace references the
+     * file: where every file of a presentation block comes from.
+     */
+    private function isOwnedByWorkspace(Id $workspace, Id $file): bool
+    {
+        $parameters = ['workspace' => $workspace->getValue()->getBytes(), 'file' => $file->getValue()->getBytes()];
+        $connection = $this->entityManager->getConnection();
+
+        return (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM library_item WHERE workspace_id = :workspace'
+            . ' AND (output_file_id = :file OR input_file_id = :file OR cover_image_file_id = :file)',
+            $parameters,
+        ) + (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM data_unit WHERE workspace_id = :workspace AND file_id = :file',
+            $parameters,
+        ) > 0;
     }
 }
