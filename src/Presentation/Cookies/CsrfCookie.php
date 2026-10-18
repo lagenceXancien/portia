@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Cookies;
 
-use Application;
 use DateTime;
 use DateTimeInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -15,14 +14,15 @@ final class CsrfCookie extends Cookie
 
     public function __construct(string $value, DateTimeInterface $expiresAt)
     {
+        $secure = (new CookieSecurityPolicy())->isSecure();
+
         parent::__construct(
             self::name(),
             $value,
             $expiresAt,
             '/',
             env('COOKIE_DOMAIN', ''),
-            secure: env('ENVIRONMENT', 'install') === 'prod'
-                || (bool) Application::make('option.site.is_secure', false),
+            secure: $secure,
             httpOnly: false,
             sameSite: 'lax',
         );

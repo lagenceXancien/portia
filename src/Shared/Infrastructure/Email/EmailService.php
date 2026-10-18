@@ -12,12 +12,16 @@ use Symfony\Component\Mime\Email;
 use Shared\Infrastructure\I18n\LocaleTranslator;
 use Twig\Environment;
 use Shared\Infrastructure\Email\Attachment;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
 use Twig\Loader\FilesystemLoader;
 
 class EmailService
 {
+    /** Attempts to hand an e-mail to the transport before giving up (C2-37). */
+    public const DELIVERY_ATTEMPTS = 3;
+
     public function __construct(
         private TransportInterface $transport,
         private FilesystemLoader $loader,
@@ -60,6 +64,9 @@ class EmailService
     /**
      * Sends a template while preserving transport failures for durable jobs.
      * Existing request/response callers should keep using sendTemplate().
+     * A transport failure is retried, then reported (C2-37).
+     *
+     * @throws EmailDeliveryException
      */
     public function sendTemplateOrFail(
         string|array $recipients,
@@ -91,60 +98,96 @@ class EmailService
             $this->loader->prependPath($this->rootDir . '/resources/emails/' . $data['locale'], "emails");
         }
 
-        $email = $this->createEmail();
-        $email->to(
-            ...(is_array($recipients) ? $recipients : [$recipients])
-        );
-        if ($messageId !== null) {
-            $email->getHeaders()->addIdHeader('Message-ID', $messageId);
-        }
-
-        if ($template) {
-            // Render the template to get both subject and content
-            $wrapper = $this->twig->load($template);
-            $render = static fn (): array => [
-                trim($wrapper->renderBlock('subject', $data)),
-                $wrapper->render($data),
-            ];
-            [$subject, $content] = $this->locales
-                ? $this->locales->within($locale, $render)
-                : $render();
-            $email
-                ->subject($subject)
-                ->html($content);
-        }
-
-        /** @var Attachment $attachment */
-        foreach ($attachments as $attachment) {
-            $email->attach(
-                $attachment->content,
-                $attachment->name,
-                $attachment->contentType
+        try {
+            $email = $this->createEmail();
+            $email->to(
+                ...(is_array($recipients) ? $recipients : [$recipients])
             );
+            if ($messageId !== null) {
+                $email->getHeaders()->addIdHeader('Message-ID', $messageId);
+            }
+
+            if ($template) {
+                // Render the template to get both subject and content
+                $wrapper = $this->twig->load($template);
+                $render = static fn (): array => [
+                    trim($wrapper->renderBlock('subject', $data)),
+                    $wrapper->render($data),
+                ];
+                [$subject, $content] = $this->locales
+                    ? $this->locales->within($locale, $render)
+                    : $render();
+                $email
+                    ->subject($subject)
+                    ->html($content);
+            }
+
+            /** @var Attachment $attachment */
+            foreach ($attachments as $attachment) {
+                $email->attach(
+                    $attachment->content,
+                    $attachment->name,
+                    $attachment->contentType
+                );
+            }
+        } catch (Throwable $error) {
+            // A template or address error does not improve by retrying.
+            $this->alert($template, 1, $error);
+            throw new EmailDeliveryException($template, 1, $error);
         }
 
         $this->deliver($email, $template);
     }
 
     /**
-     * Hands the message to the transport. A failure is never silent: it is
-     * logged as a critical email_delivery_failed alert, then rethrown for the
-     * callers whose outcome depends on it (audit C2-37).
+     * Hands the message to the transport. A transport failure is retried; the
+     * last one is never silent: it is logged as a critical
+     * email_delivery_failed alert, then rethrown for the callers whose outcome
+     * depends on it (audit C2-37).
+     *
+     * @throws EmailDeliveryException
      */
     private function deliver(Email $email, ?string $template): void
     {
-        try {
-            $this->transport->send($email);
-        } catch (Throwable $error) {
-            $this->logger?->critical('E-mail delivery failed.', [
-                'event' => 'email_delivery_failed',
-                'template' => $template,
-                'recipients' => count($email->getTo()),
-                'exception' => $error,
-            ]);
+        for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
+            try {
+                $this->transport->send($email);
+                return;
+            } catch (TransportExceptionInterface $error) {
+                if ($attempt === self::DELIVERY_ATTEMPTS) {
+                    $this->alert($template, $attempt, $error, count($email->getTo()));
+                    throw new EmailDeliveryException($template, $attempt, $error);
+                }
 
-            throw $error;
+                $this->logger?->warning('E-mail transport failed, retrying.', [
+                    'event' => 'email_delivery_retry',
+                    'template' => $template,
+                    'attempt' => $attempt,
+                    'exception' => $error,
+                ]);
+                $this->pauseBeforeRetry($attempt);
+            } catch (Throwable $error) {
+                $this->alert($template, $attempt, $error, count($email->getTo()));
+                throw new EmailDeliveryException($template, $attempt, $error);
+            }
         }
+    }
+
+    /** The alert the operators watch for: no address, no content. */
+    private function alert(?string $template, int $attempts, Throwable $error, int $recipients = 0): void
+    {
+        $this->logger?->critical('E-mail delivery failed.', [
+            'event' => 'email_delivery_failed',
+            'template' => $template,
+            'attempts' => $attempts,
+            'recipients' => $recipients,
+            'exception' => $error,
+        ]);
+    }
+
+    protected function pauseBeforeRetry(int $attempt): void
+    {
+        usleep(250_000 * $attempt);
     }
 
     /** A plain-text message, for operations alerts that must not depend on a template. */

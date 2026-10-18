@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Cookies;
 
-use Application;
 use DateTimeImmutable;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -19,8 +18,7 @@ final class OAuthTransactionCookie extends Cookie
         string $provider,
         ?string $path = null,
     ) {
-        $secure = env('ENVIRONMENT', 'install') === 'prod'
-            || (bool) Application::make('option.site.is_secure', false);
+        $secure = (new CookieSecurityPolicy())->isSecure();
         $prefix = (string) env('COOKIE_PREFIX', '');
 
         parent::__construct(

@@ -11,6 +11,7 @@ use Shared\Infrastructure\Config\ModelRegistryStorageGuard;
 use Shared\Infrastructure\Config\ProviderWebhookConfigurationGuard;
 use Shared\Infrastructure\Config\ProviderRemoteAssetConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionConfigurationGuard;
+use Shared\Infrastructure\Config\ProductionDatabaseGuard;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 
@@ -73,6 +74,20 @@ ProductionConfigurationGuard::assertSafe(
     $environment,
     $modelRegistryLegacyReadEnabled,
 );
+
+// Production runs on MySQL; SQLite needs a dated and approved exception,
+// traced once a day (US-056).
+$databaseGuard = new ProductionDatabaseGuard();
+$today = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+$sqliteException = $databaseGuard->assertSafe(
+    $environment,
+    (string) env('DB_DRIVER', ''),
+    (string) env('PRODUCTION_SQLITE_EXCEPTION', ''),
+    $today,
+);
+if ($sqliteException !== null) {
+    $databaseGuard->trace($sqliteException, $rootDir . '/var/log', $today);
+}
 
 // Load configuration.
 $config = new Config();

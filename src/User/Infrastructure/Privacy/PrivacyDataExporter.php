@@ -583,16 +583,28 @@ final class PrivacyDataExporter
         };
 
         $orderColumn = $table->hasColumn('id') ? 'id' : $columns[0];
-        $sql = 'SELECT ' . implode(', ', array_map(
-            fn(string $column): string => $this->quote($column),
-            $columns
-        )) . ' FROM ' . $this->quote($definition['table'])
-            . ' WHERE ' . $where . ' ORDER BY ' . $this->quote($orderColumn);
+        $sql = $this->selectSql($definition['table'], $columns, $where, $orderColumn);
 
         // Table and columns come from CATEGORIES and are quoted by the platform; the user id is bound.
         // nosemgrep: php.doctrine.security.audit.doctrine-dbal-dangerous-query.doctrine-dbal-dangerous-query
         return $this->connection->executeQuery($sql, $params, $types)
             ->iterateAssociative();
+    }
+
+    /**
+     * Assembles the export statement from internal identifiers only: every
+     * table and column name is quoted by the database platform, the WHERE
+     * fragment is one of the literal scope clauses, values stay bound.
+     *
+     * @param list<string> $columns
+     */
+    private function selectSql(string $table, array $columns, string $where, string $orderColumn): string
+    {
+        return 'SELECT ' . implode(', ', array_map(
+            fn(string $column): string => $this->quote($column),
+            $columns
+        )) . ' FROM ' . $this->quote($table)
+            . ' WHERE ' . $where . ' ORDER BY ' . $this->quote($orderColumn);
     }
 
     private function scopeIsAvailable(string $scope, Table $table): bool

@@ -18,7 +18,7 @@ const OUTPUT = 'docs/legal/OPEN_SOURCE_INVENTORY.md';
 
 /** Licences that ask for attribution only. */
 export const PERMISSIVE = new Set([
-    'MIT', 'ISC', '0BSD', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'BlueOak-1.0.0', 'Unlicense', 'CC0-1.0',
+    'MIT', 'MIT-0', 'ISC', '0BSD', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'BlueOak-1.0.0', 'Unlicense', 'CC0-1.0',
 ]);
 
 /**
@@ -27,6 +27,7 @@ export const PERMISSIVE = new Set([
  */
 export const DECLARED_ELSEWHERE = {
     'npm:@ryangjchandler/alpine-tooltip': { license: 'MIT', source: 'LICENSE.md of the package' },
+    'npm:@tabler/icons-webfont': { license: 'MIT', source: 'LICENSE of the package' },
 };
 
 /**
@@ -40,6 +41,7 @@ export const REVIEWED = {
     'composer:phpoffice/phpword': 'LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md',
     'composer:smalot/pdfparser': 'LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md',
     'composer:phpcompatibility/php-compatibility': 'LGPL : outil de développement, absent de la production',
+    'composer:avatawork/ax-brain': 'paquet interne du dépôt (packages/)',
     'composer:avatawork/composer': 'paquet interne du dépôt (packages/)',
     'composer:avatawork/default': 'paquet interne du dépôt (packages/)',
     'composer:avatawork/loops': 'paquet interne du dépôt (packages/)',

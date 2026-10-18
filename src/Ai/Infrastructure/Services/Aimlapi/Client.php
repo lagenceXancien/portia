@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Aimlapi;
 
+use Ai\Domain\Exceptions\ApiException;
 use Ai\Infrastructure\Services\ProviderNetwork\AuthenticatedProviderRequestPolicy;
 use Easy\Container\Attributes\Inject;
 use Http\Message\MultipartStream\MultipartStreamBuilder;
@@ -85,6 +86,26 @@ class Client
             $req = $req->withBody($stream);
         }
 
-        return $this->client->sendRequest($req);
+        return self::assertSucceeded($this->client->sendRequest($req));
+    }
+
+    /** Reported here, before any caller reads the body as a result (C2-23). */
+    private static function assertSucceeded(ResponseInterface $resp): ResponseInterface
+    {
+        $code = $resp->getStatusCode();
+        if ($code === 401) {
+            throw new ApiException('Incorrect AI/ML API key provided. Please contact your workspace owner.');
+        }
+
+        if ($code < 200 || $code >= 300) {
+            $body = json_decode(substr((string) $resp->getBody(), 0, 4_096));
+            $message = is_string($body->message ?? null) ? ' // ' . trim($body->message) : '';
+            $reason = $code === 429
+                ? 'AI/ML API quota exceeded or rate limit reached'
+                : 'Unexpected error occurred while communicating with AI/ML API';
+            throw new ApiException($reason . $message . ' // ' . $code);
+        }
+
+        return $resp;
     }
 }

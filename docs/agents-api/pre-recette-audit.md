@@ -16,7 +16,7 @@ Les constats ci-dessous distinguent : **confirmé dans le code**, **risque à re
 
 Exemple à tester : règlement de 20, interruption avant sauvegarde de la mission, reprise avec usage observé à 27. Le portefeuille doit rester débité de 20, la mission afficher 20 réglés et 7 absorbés ou à rapprocher, jamais 27 facturés au client. Vérifier aussi une réservation expirée parmi plusieurs réservations : elle ne doit pas consommer artificiellement la part à imputer aux réservations encore valides.
 
-Preuves : [MissionBilling.php](../../src/AgentWork/Application/MissionBilling.php:55), [CreditReservationSettlementService.php](../../src/Billing/Domain/Services/CreditReservationSettlementService.php:207), [MissionRunner.php](../../src/AgentWork/Application/MissionRunner.php:276).
+Preuves : [MissionBilling.php](../../src/AgentWork/Application/MissionBilling.php#L55), [CreditReservationSettlementService.php](../../src/Billing/Domain/Services/CreditReservationSettlementService.php#L207), [MissionRunner.php](../../src/AgentWork/Application/MissionRunner.php#L276).
 
 Sortie : relire les règlements effectifs, conserver le cumul et couvrir réponse perdue, usage tardif et règlements partiels dans les véritables transactions Billing.
 
@@ -24,13 +24,13 @@ Sortie : relire les règlements effectifs, conserver le cumul et couvrir répons
 
 **Développement partiel et preuve manquante.** Le journal de restitution existe au niveau mission, mais ne porte pas l’attribution détaillée à une tentative et une opération. Les tests MySQL démontrent deux demandes sur un même mandat et deux restitutions identiques ; ils ne démontrent pas les courses entre mandats différents utilisant le même portefeuille, lancement, extension, annulation, expiration et règlement.
 
-Preuves : [MissionCreditCorrections.php](../../src/AgentWork/Application/MissionCreditCorrections.php:73), [qa-agents-mysql.php](../../scripts/qa-agents-mysql.php), [rapport MySQL](../../var/reports/agents-api-mysql-tests.txt).
+Preuves : [MissionCreditCorrections.php](../../src/AgentWork/Application/MissionCreditCorrections.php#L73), [qa-agents-mysql.php](../../scripts/qa-agents-mysql.php), rapport MySQL (`var/reports/agents-api-mysql-tests.txt`, produit par le script, non versionné).
 
 ### F3 — Rafraîchissement des identités sur MySQL
 
 **Risque à reproduire, pas une panne déclarée reproduite par cet audit.** Le correctif du rapprochement évite le rafraîchissement des montants immuables, mais `MissionAccess::identities()` conserve un `refresh()` du workspace. La représentation DECIMAL et les objets immuables ont déjà posé problème dans le parcours comptable. Vérifier le parcours Missions complet, notifications comprises, sur MySQL. L’activité Temporal vide bien l’identity map entre activités ; cela ne prouve pas tous les appels internes à une activité.
 
-Preuves : [MissionAccess.php](../../src/AgentWork/Application/MissionAccess.php:27), [CreditCount.php](../../src/Billing/Domain/ValueObjects/CreditCount.php:16), [MissionActivity.php](../../src/AgentWork/Infrastructure/Temporal/MissionActivity.php).
+Preuves : [MissionAccess.php](../../src/AgentWork/Application/MissionAccess.php#L27), [CreditCount.php](../../src/Billing/Domain/ValueObjects/CreditCount.php#L16), [MissionActivity.php](../../src/AgentWork/Infrastructure/Temporal/MissionActivity.php).
 
 ## 2. Privacy et conservation — compléter les mécanismes
 
@@ -40,7 +40,7 @@ Preuves : [MissionAccess.php](../../src/AgentWork/Application/MissionAccess.php:
 
 Sortie : conserver la politique comptable applicable, programmer l’échéance de l’archive, vérifier les obligations de conservation et garder un état de suppression reprenable. Ne pas inventer de durée commerciale.
 
-Preuves : [MissionAccountingArchive.php](../../src/AgentWork/Application/MissionAccountingArchive.php:10), [MissionRetention.php](../../src/AgentWork/Application/MissionRetention.php:31), [AgentsPrivacyErasureAdapter.php](../../src/AgentWork/Infrastructure/Privacy/AgentsPrivacyErasureAdapter.php).
+Preuves : [MissionAccountingArchive.php](../../src/AgentWork/Application/MissionAccountingArchive.php#L10), [MissionRetention.php](../../src/AgentWork/Application/MissionRetention.php#L31), [AgentsPrivacyErasureAdapter.php](../../src/AgentWork/Infrastructure/Privacy/AgentsPrivacyErasureAdapter.php).
 
 ### P2 — Politiques administrables, inventaire et fichiers
 
@@ -48,7 +48,7 @@ Preuves : [MissionAccountingArchive.php](../../src/AgentWork/Application/Mission
 
 Le nettoyage des documents vérifie les références de fichiers puis supprime les octets ; la course avec un nouveau référencement et la collecte ultérieure des orphelins restent à traiter et tester.
 
-Preuves : [MissionStore.php](../../src/AgentWork/Infrastructure/Persistence/MissionStore.php:164), [MissionRetentionRules.php](../../src/AgentWork/Application/MissionRetentionRules.php), [MissionDocumentCleanup.php](../../src/AgentWork/Application/MissionDocumentCleanup.php), [administration](../../resources/assets/js/admin/missions.js).
+Preuves : [MissionStore.php](../../src/AgentWork/Infrastructure/Persistence/MissionStore.php#L164), [MissionRetentionRules.php](../../src/AgentWork/Application/MissionRetentionRules.php), [MissionDocumentCleanup.php](../../src/AgentWork/Application/MissionDocumentCleanup.php), [administration](../../resources/assets/js/admin/missions.js).
 
 ## 3. Expérience utilisateur — fonctions encore absentes ou partielles
 
@@ -57,7 +57,7 @@ Preuves : [MissionStore.php](../../src/AgentWork/Infrastructure/Persistence/Miss
 - **Transferts et reprise après rechargement : partiel.** Un callback de progression existe pour l’import local ; les clés de ces imports reposent sur un `WeakMap` en mémoire. Cela ne démontre ni reprise durable après rechargement ni progression fournisseur. La réponse Files API perdue a un rapprochement, à conserver et compléter.
 - **Ergonomie : preuve incomplète.** Les composants partagés et une mission authentifiée mobile sont vérifiés. Il reste clavier/focus, longues conversations, erreurs et révocations pendant transfert ou approbation avec deux membres et deux entreprises.
 
-Preuves : [MissionInputs.php](../../src/AgentWork/Application/MissionInputs.php:25), [mission-preparation.js](../../resources/assets/js/app/mission-preparation.js:4), [missions.js](../../resources/assets/js/app/missions.js:180), [MissionRunner.php](../../src/AgentWork/Application/MissionRunner.php:230), [vue Missions](../../resources/views/templates/app/missions.twig:49), [tests authentifiés](../../tests/e2e/missions-authenticated.spec.ts).
+Preuves : [MissionInputs.php](../../src/AgentWork/Application/MissionInputs.php#L25), `mission-preparation.js` (absent de ce dépôt), [missions.js](../../resources/assets/js/app/missions.js#L180), [MissionRunner.php](../../src/AgentWork/Application/MissionRunner.php#L230), [vue Missions](../../resources/views/templates/app/missions.twig#L49), tests authentifiés (`tests/e2e/missions-authenticated.spec.ts`, absent de ce dépôt).
 
 ## 4. Administration — éviter de confondre service disponible et parcours fini
 
@@ -65,7 +65,7 @@ Preuves : [MissionInputs.php](../../src/AgentWork/Application/MissionInputs.php:
 - **Catalogue des exécutables : partiel.** Publication immuable des profils et preuves de combinaison existent. La saisie reste un JSON ; le catalogue versionné et sélectionnable des environnements, skills, plugins et dépendances n’est pas un parcours achevé.
 - **Vaults : partiel.** Création, récupération après réponse perdue et mise à jour d’identifiant existent dans `ensure()`. Il manque le cycle administrable complet et la coordination d’une rotation/révocation avec une session active.
 
-Preuves : [ConnectionGrants.php](../../src/AgentWork/Application/ConnectionGrants.php:21), [formulaire délégation](../../resources/assets/js/app/missions.js:290), [profil JSON](../../resources/views/templates/admin/settings/missions.twig:73), [MissionVault.php](../../src/AgentWork/Application/MissionVault.php:11), [routes administration](../../src/Presentation/RequestHandlers/Admin/Api/MissionAdministrationRequestHandler.php:14).
+Preuves : [ConnectionGrants.php](../../src/AgentWork/Application/ConnectionGrants.php#L21), [formulaire délégation](../../resources/assets/js/app/missions.js#L290), [profil JSON](../../resources/views/templates/admin/settings/missions.twig#L73), [MissionVault.php](../../src/AgentWork/Application/MissionVault.php#L11), [routes administration](../../src/Presentation/RequestHandlers/Admin/Api/MissionAdministrationRequestHandler.php#L14).
 
 Les contrats fournisseur devront être revérifiés dans la documentation officielle lors de la finalisation des adaptateurs. Cet audit local ne requalifie aucune capacité OpenAI.
 
@@ -78,7 +78,7 @@ Les contrats fournisseur devront être revérifiés dans la documentation offici
 - **Sauvegarde MySQL : développement/procédure et exercice manquants.** Le bundle disponible utilise SQLite. Préparer et exercer la restauration conjointe MySQL/fichiers privés ainsi que le stockage S3 isolé.
 - **Supervision : partielle.** Métriques OTLP et sonde existent ; terminer alertes, incidents opérateur et vérification de leur déclenchement. Les seuils réels restent à fixer puis mesurer.
 
-Preuves : [MissionNotifications.php](../../src/AgentWork/Application/MissionNotifications.php:28), [MissionWorkflow.php](../../src/AgentWork/Infrastructure/Temporal/MissionWorkflow.php), [collecteur](../../src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php), [MissionBackupBundle.php](../../src/AgentWork/Infrastructure/Backup/MissionBackupBundle.php:6), [procédures locales](local-operations.md).
+Preuves : [MissionNotifications.php](../../src/AgentWork/Application/MissionNotifications.php#L28), [MissionWorkflow.php](../../src/AgentWork/Infrastructure/Temporal/MissionWorkflow.php), [collecteur](../../src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php), [MissionBackupBundle.php](../../src/AgentWork/Infrastructure/Backup/MissionBackupBundle.php#L6), [procédures locales](local-operations.md).
 
 ## 6. Ce qui est déjà prouvé et ce qui viendra en recette
 

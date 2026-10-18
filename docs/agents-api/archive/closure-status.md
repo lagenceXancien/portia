@@ -4,7 +4,7 @@ Mise à jour : 14 septembre 2026. Base de travail : `10a7fdaa980beeb93b4a877688d
 
 ## Décision de jalon
 
-**Le jalon « développement local terminé » a été réexaminé.** L’[audit frontend/backend du 13 septembre](frontend-backend-audit-2026-09-13.md) avait reproduit des défauts dans l’application réellement servie. Ses 26 points ont été vérifiés un par un contre le code, puis corrigés : le détail, les décisions prises et ce qui reste ouvert sont dans [le backlog](backlog.md). Les chiffres ci-dessous portent la date de la campagne qui les a produits.
+**Le jalon « développement local terminé » a été réexaminé.** L’[audit frontend/backend du 13 septembre](../frontend-backend-audit-2026-09-13.md) avait reproduit des défauts dans l’application réellement servie. Ses 26 points ont été vérifiés un par un contre le code, puis corrigés : le détail, les décisions prises et ce qui reste ouvert sont dans [le backlog](../backlog.md). Les chiffres ci-dessous portent la date de la campagne qui les a produits.
 
 **La production n’est pas qualifiée et reste désactivée.** Les durées commerciales, les seuils d’exploitation, les capacités du compte OpenAI, les tarifs réels et les intégrations Microsoft/Composio réelles ne sont pas déduits des simulations locales.
 
@@ -21,7 +21,7 @@ Mise à jour : 14 septembre 2026. Base de travail : `10a7fdaa980beeb93b4a877688d
 
 ## Campagne finale locale
 
-Campagne du 14 septembre 2026, branche `codex/recette-fiabilite-modules`. Le détail des commandes est dans [le rapport de qualification locale](local-qualification-report-2026-09-14.md).
+Campagne du 14 septembre 2026, branche `codex/recette-fiabilite-modules`. Le détail des commandes est dans [le rapport de qualification locale](../local-qualification-report-2026-09-14.md).
 
 | Contrôle | Résultat |
 |---|---|
@@ -53,7 +53,7 @@ Les parcours navigateur utilisent les vraies routes, l’authentification, Acces
 
 ## Reste après la clôture locale
 
-Le développement restant est listé dans [le backlog](backlog.md), point par point, avec sa définition de terminé. Les lots A (sécurité et cohérence), B (parcours utilisateur) et C (administration) y sont fermés ; il reste D25 — la campagne finale — et D26, ce document.
+Le développement restant est listé dans [le backlog](../backlog.md), point par point, avec sa définition de terminé. Les lots A (sécurité et cohérence), B (parcours utilisateur) et C (administration) y sont fermés ; il reste D25 — la campagne finale — et D26, ce document.
 
 Les étapes suivantes ne dépendent plus du code mais des services et décisions réels :
 

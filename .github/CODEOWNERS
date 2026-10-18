@@ -1,13 +1,61 @@
-# Le propriétaire du dépôt reste le dernier approbateur tant que les équipes
-# GitHub dédiées sécurité, données et production n'ont pas été créées.
+# Responsables de revue par zone (US-150).
+#
+# ETAT : chaque zone n'a encore qu'un responsable. La fiche US-150 en demande
+# au moins deux par zone critique ; les noms sont a fournir par l'acquereur
+# (docs/audit/remediation/US-150-code-owners-decision.md). Pour ajouter un
+# responsable, ecrire son identifiant a la suite sur la ligne de la zone :
+#   /src/Billing/ @premier @second
+#
+# Regle de lecture : la derniere ligne qui correspond a un fichier l'emporte.
+# Les zones precises sont donc placees apres les zones larges.
+
+# Par defaut : tout le depot.
 * @yvesZIO10
 
-# Surfaces nécessitant une revue explicite avant fusion.
+# --- Infrastructure : image, deploiement, CI, scripts d'exploitation -------
 /.github/ @yvesZIO10
+/Dockerfile @yvesZIO10
+/docker/ @yvesZIO10
+/docker-compose.yml @yvesZIO10
+/docker-compose.override.yml @yvesZIO10
 /bootstrap/ @yvesZIO10
+/config/ @yvesZIO10
+/scripts/ @yvesZIO10
+/cron.php @yvesZIO10
+/src/Shared/Infrastructure/Config/ @yvesZIO10
+/src/Shared/Infrastructure/Backup/ @yvesZIO10
+/docs/infrastructure/ @yvesZIO10
+
+# --- Migrations : schema et migrations de donnees --------------------------
 /migrations/ @yvesZIO10
+/src/Shared/Infrastructure/Database/ @yvesZIO10
+
+# --- Intelligence artificielle : fournisseurs, generations, outils ---------
+/src/Ai/ @yvesZIO10
+
+# --- Paiements : commandes, abonnements, passerelles -----------------------
 /src/Billing/ @yvesZIO10
-/src/Presentation/Middlewares/ @yvesZIO10
-/src/Shared/Infrastructure/Security/ @yvesZIO10
+/packages/avatawork/paystack/ @yvesZIO10
+
+# --- Authentification : comptes, connexion, SSO, recuperation --------------
 /src/User/ @yvesZIO10
+/src/Presentation/RequestHandlers/Api/Auth/ @yvesZIO10
+
+# --- Privacy : export, effacement, suspension legale -----------------------
+/src/User/Application/Privacy/ @yvesZIO10
+/src/User/Infrastructure/Privacy/ @yvesZIO10
+
+# --- Stockage : fichiers, televersements, stockage objet -------------------
+/src/File/ @yvesZIO10
+/src/Shared/Infrastructure/FileSystem/ @yvesZIO10
+/src/Shared/Infrastructure/Uploads/ @yvesZIO10
+
+# --- Securite : controles d'acces, intergiciels, chiffrement, audit --------
+/src/Presentation/Middlewares/ @yvesZIO10
+/src/Presentation/AccessControls/ @yvesZIO10
+/src/Shared/Infrastructure/Security/ @yvesZIO10
+/src/Shared/Infrastructure/Audit/ @yvesZIO10
+/src/Workspace/Infrastructure/Security/ @yvesZIO10
+/SECURITY.md @yvesZIO10
 /docs/audit/ @yvesZIO10
+/docs/legal/ @yvesZIO10
