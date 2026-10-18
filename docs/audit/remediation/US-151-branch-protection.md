@@ -37,7 +37,7 @@ Contenu des règles, critère par critère :
 | --- | --- |
 | PR obligatoire | fusion par pull request seulement ; une approbation au moins, d'une autre personne que l'auteur du dernier commit ; conversations résolues |
 | Approbation des code owners | requise |
-| CI verte requise | les neuf jobs (les neuf contextes de `main-protection.json`), branche à jour avec `main` ; non imposés tant que la protection de `main` n'existe pas (US-151) |
+| CI verte requise | les dix jobs (les dix contextes de `main-protection.json`), branche à jour avec `main` ; non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Force-push interdit | interdit, ainsi que la suppression de la branche |
 | Approbation périmée | annulée par tout nouveau commit |
 | Contournement | aucun, administrateurs compris |

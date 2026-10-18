@@ -26,11 +26,11 @@ sont pas modifiés.
 | Empreintes SHA-256, diff d'arborescence | [US-170-delivery-package.md](US-170-delivery-package.md), [US-173-traceability-note.md](US-173-traceability-note.md), [US-174-reference-version-decision.md](US-174-reference-version-decision.md) | à régénérer sur le commit figé de `fusion/v51` |
 | Tests sur MySQL | [US-056-mysql-production.md](US-056-mysql-production.md) et notes liées | exécutés sur MySQL 8.0.46 ; la CI fusionnée et `docker-compose.yml` utilisent MySQL 8.4.10 |
 | Santé | [US-060-health-endpoints.md](US-060-health-endpoints.md) | `/health/version` reste public dans la version fusionnée (lu par le script de déploiement) ; sonde du stockage objet retirée |
-| Sauvegarde et restauration par la CI | [US-084-restoration-test.md](US-084-restoration-test.md) | le job `docker-stack` (C2-09) n'est pas dans la CI fusionnée ; il revient avec l'étape Docker |
+| Sauvegarde et restauration par la CI | [US-084-restoration-test.md](US-084-restoration-test.md) | le job `docker-stack` (C2-09) est revenu dans la CI fusionnée le 16/10 ; il ne vérifie plus le mode production à la place du script, il exige que `first-start.sh` l'écrive ; preuve verte à joindre |
 | Scan hebdomadaire (C2-12, US-016) | [CHECKLIST.md](CHECKLIST.md), point 1 | actif seulement quand le workflow est sur la branche par défaut (`main`) ; preuve d'une première exécution planifiée à joindre |
 | Preuves de la CI de Levi | exécution [37763876809](https://github.com/lagenceX/portia/actions/runs/37763876809) | ses artefacts expirent le 22/10/2026 : à télécharger et archiver hors du dépôt avant cette date |
 
-La CI fusionnée compte neuf jobs de pull request, les mêmes que les neuf
+La CI fusionnée compte dix jobs de pull request, les mêmes que les dix
 contrôles requis de `.github/rulesets/main-protection.json`. Ils ne sont pas
 imposés tant que la protection de `main` n'existe pas
 ([US-151](US-151-branch-protection.md)).
@@ -41,6 +41,15 @@ imposés tant que la protection de `main` n'existe pas
 | --- | --- | --- |
 | Stockage objet S3 | US-070 à US-076 | reporté après l'ouverture du 28/10 : stockage local seulement, code S3 et sonde de santé du bucket non repris |
 | Miroir des fichiers du bucket de l'application | US-081, C2-07 | la commande `app:backup:vault` est reprise (copie hors site du jeu de sauvegarde) ; `mirror-files` et `restore-files` n'ont rien à copier tant que les fichiers restent sur le disque local |
+
+## Image Docker et Agents
+
+Décision d'Yves du 16/10/2026 : avant l'ouverture du 28/10, l'image Docker
+fait tourner le site, les tâches planifiées et les sauvegardes, comme livrée
+par la remédiation. Les processus des Agents (Temporal, ouvriers RoadRunner,
+collecteur d'événements, rendu des montages, ffmpeg) n'y sont pas : ils
+tournent sur la recette, installée sans Docker (`scripts/provision-vps.sh`).
+Ils seront ajoutés à l'image après le 28/10.
 
 ## Décisions en attente
 

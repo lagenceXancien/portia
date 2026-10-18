@@ -70,7 +70,7 @@ Réglages à appliquer sur `main` une fois B ou C en place :
 | Approbations requises | au moins une, d'une autre personne que l'auteur |
 | Revue des responsables de zone requise | oui |
 | Approbation annulée par un nouveau commit | oui |
-| Contrôles requis | les neuf jobs de la CI, non imposés tant que la protection de `main` n'existe pas (US-151) |
+| Contrôles requis | les dix jobs de la CI, non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Poussée directe et poussée forcée | interdites, administrateurs compris |
 
 ## Décision 3 : la pull request n° 9

@@ -289,7 +289,7 @@ La fréquence de ce test et son responsable sont à fixer par l'acquéreur
 (US-088).
 
 En plus de ce test manuel, le job `docker-stack` de la CI de la branche du
-lot 2 (absent de la CI fusionnée, il revient avec l'étape Docker) exécutait à chaque
+lot 2, revenu dans la CI fusionnée le 16/10, exécute à chaque
 PR `backup.sh` puis `restore.sh --latest --yes --replace-existing` sur une
 pile jetable (image construite depuis le commit, MySQL, fichiers sur le
 disque local) après avoir détruit la base et un fichier témoin : le job

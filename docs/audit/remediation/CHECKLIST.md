@@ -58,7 +58,7 @@ Lecture des états :
 
 | N° | Point | État | Preuve |
 | --- | --- | --- | --- |
-| 20 | Scripts de sauvegarde créés | Fait : exécuté sur la recette le 08/10 et à chaque PR par le job CI `docker-stack` (C2-09) ; ce job est absent de la CI fusionnée, recette à refaire | [US-084-restoration-test.md](US-084-restoration-test.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §6 |
+| 20 | Scripts de sauvegarde créés | Fait : exécuté sur la recette le 08/10 et à chaque PR par le job CI `docker-stack` (C2-09) ; ce job est revenu dans la CI fusionnée le 16/10, preuve verte et recette à refaire | [US-084-restoration-test.md](US-084-restoration-test.md), [US-182-acceptance-log.txt](US-182-acceptance-log.txt) §6 |
 | 21 | Scripts de restauration créés | Fait | [US-084-restoration-test.md](US-084-restoration-test.md) |
 | 22 | Test de restauration documenté | Fait : environnement vierge le 30/09, et à chaque PR sur une pile jetable, « identical to the backup » (C2-09) ; job absent de la CI fusionnée | [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt), [US-084-restoration-test.md](US-084-restoration-test.md) |
 | 23 | DRP, RTO, RPO documentés | Fait, décision attendue : RTO et RPO à fixer, DRP en version de travail | [US-086-rto-rpo-decision.md](US-086-rto-rpo-decision.md), [../../infrastructure/DISASTER_RECOVERY.md](../../infrastructure/DISASTER_RECOVERY.md) |

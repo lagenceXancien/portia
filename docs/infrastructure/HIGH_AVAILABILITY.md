@@ -93,7 +93,7 @@ d'exploitation. Ils ne sont pas fixés ici.
 | Environnement | Rôle | État |
 | --- | --- | --- |
 | Développement | poste du développeur, `docker compose up` avec le fichier de surcharge | en place |
-| Intégration continue | tests sur SQLite et MySQL 8.4.10 ; stockage S3 reporté après l'ouverture du 28/10 dans la version fusionnée | en place, neuf jobs, non imposés tant que la protection de `main` n'existe pas (US-151) |
+| Intégration continue | tests sur SQLite et MySQL 8.4.10 ; stockage S3 reporté après l'ouverture du 28/10 dans la version fusionnée | en place, dix jobs, non imposés tant que la protection de `main` n'existe pas (US-151) |
 | Recette | pile Docker de référence, `ENVIRONMENT=prod` | en place |
 | Production | à construire | hébergeur et outil à décider (US-054, US-055) |
 
