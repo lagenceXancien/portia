@@ -48,6 +48,7 @@ RUN install-php-extensions \
     opcache \
     sodium \
     mbstring \
+    sockets \
     exif
 
 # The base image keeps its compilation toolchain (PHPIZE_DEPS and what they
