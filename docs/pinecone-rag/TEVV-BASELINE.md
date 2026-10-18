@@ -1,7 +1,7 @@
 # TEVV — baseline synthétique RAG
 
-Date : 2026-08-23  
-Mode de preuve : **simulated_fake**  
+Date : 2026-08-23\
+Mode de preuve : **simulated_fake**\
 Décision : utile pour la régression locale uniquement ; **HOLD pilote/production**
 
 Le jeu `tests/Fixtures/rag/reference-set.json` contient six cas synthétiques et non sensibles : récupération, classement, citation, abstention, fraîcheur, injection documentaire et fuite inter-workspace. Il ne remplace pas le corpus/questions métier que l'utilisateur doit fournir.

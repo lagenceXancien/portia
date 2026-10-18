@@ -5,7 +5,7 @@
 
 <div class="flex flex-col gap-2">
 	<h4>{{ p__('heading', 'Insights') }}</h4>
-	
+
 	<div class="grid grid-cols-2 gap-1">
 		{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
 			{{ stats.tile(p__('label', 'Usage'), '$insights.round(item.cost)', null, null, __("credits")) }}

@@ -32,7 +32,7 @@
 		<template x-if="$store.privateMode.isChecking">
 			{% include "/snippets/spinner.twig" with {size: '12px', class: 'block'} %}
 		</template>
-		
+
 		<template x-if="!$store.privateMode.isChecking">
 			<i class="text-base ti ti-ghost-3 group-data-temporary/html:hidden"></i>
 		</template>

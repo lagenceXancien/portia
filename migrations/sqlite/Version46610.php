@@ -13,4 +13,3 @@ final class Version46610 extends AbstractMigration
     }
     public function down(Schema $schema): void { $schema->dropTable('agent_work_dependency'); }
 }
-

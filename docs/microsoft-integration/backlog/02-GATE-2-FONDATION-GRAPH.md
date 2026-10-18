@@ -1,8 +1,8 @@
 # Gate 2 — Fondation Microsoft Graph hybride
 
-Statut d’entrée : Gate 1 validée  
-Statut de sortie attendu : GO vers Gate 3  
-Priorité : P0  
+Statut d’entrée : Gate 1 validée\
+Statut de sortie attendu : GO vers Gate 3\
+Priorité : P0\
 Portée : acquisition des jetons, permissions Selected et client Graph ; aucune UI complète de navigation
 
 ## Objectif
@@ -150,4 +150,3 @@ La séparation des identités de workload est une frontière de sécurité. Le m
 - Retirer les grants Selected des deux applications.
 - Révoquer le consentement des applications Graph si nécessaire.
 - Conserver les tables additives et désactiver les surfaces par feature flag.
-

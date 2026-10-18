@@ -2,13 +2,13 @@
 
 Version : 1.1 ; auteur : analyse Codex ; propriétaire produit : demandeur ; responsables techniques et relecteur indépendant : à désigner.
 
-Niveau de décision : Investment-grade  
-Statut : HOLD pour l'ouverture production ; plan de développement complet livré  
-Confiance : Élevée sur les observations locales et restrictions citées ; non établie sur l'exécution API en environnement cible  
-Couverture des preuves : Non mesurée  
-Inconnues bloquantes : support App Server, hébergement et isolation, coût bornable, droits/modèles API, SLO et volumétrie, traitement des données  
-Décisions humaines requises : résolution du support fournisseur, objectifs de service, règles tarifaires, acceptation des risques et recette indépendante  
-Validité des sources au : 2026-09-08  
+Niveau de décision : Investment-grade\
+Statut : HOLD pour l'ouverture production ; plan de développement complet livré\
+Confiance : Élevée sur les observations locales et restrictions citées ; non établie sur l'exécution API en environnement cible\
+Couverture des preuves : Non mesurée\
+Inconnues bloquantes : support App Server, hébergement et isolation, coût bornable, droits/modèles API, SLO et volumétrie, traitement des données\
+Décisions humaines requises : résolution du support fournisseur, objectifs de service, règles tarifaires, acceptation des risques et recette indépendante\
+Validité des sources au : 2026-09-08\
 Date de revue : À définir par l'autorité ; nouvelle vérification à chaque changement de runtime, modèle ou contrat.
 
 ## Décision déjà prise

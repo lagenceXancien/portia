@@ -36,7 +36,7 @@ modal-element {
     fixed bottom-0 left-0 w-full max-h-[85dvh] overflow-auto overscroll-contain
 
     before:absolute before:top-4 before:left-1/2 before:-translate-x-1/2 before:w-[40px] before:h-1 before:bg-line before:rounded-full before:transform before:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[[clicked]]/modal:before:scale-x-125
-    
+
     md:max-h-[calc(100dvh-4rem)]
     md:overflow-auto
     md:before:hidden
@@ -44,13 +44,13 @@ modal-element {
     md:pt-8
     md:pb-8
     md:w-[min(32.75rem,calc(100%_-_3rem))]
-    md:absolute 
-    md:-translate-x-1/2 
+    md:absolute
+    md:-translate-x-1/2
     md:-translate-y-1/2
     md:bottom-auto
     md:top-1/2
-    md:left-1/2 
-    
+    md:left-1/2
+
     transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility]
     md:group-[[clicked]]/modal:scale-105;
 

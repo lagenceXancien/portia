@@ -31,8 +31,8 @@
 
 .message x-markdown > div {
   @apply prose
-    max-w-none 
-    font-editor 
+    max-w-none
+    font-editor
     prose-headings:font-editor-heading
     prose-headings:font-semibold
     prose-pre:relative

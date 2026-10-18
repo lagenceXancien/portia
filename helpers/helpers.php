@@ -1,7 +1,7 @@
 <?php
 
 /**
- * This file will be autoloaded by Composer. 
+ * This file will be autoloaded by Composer.
  * @see composer.json > autoload > files
  */
 

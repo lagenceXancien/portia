@@ -1,8 +1,8 @@
 # Gate 4 — Import SharePoint explicite pour le RAG
 
-Statut d’entrée : Gate 3 validée  
-Statut de sortie attendu : GO vers Gate 5  
-Priorité : P0  
+Statut d’entrée : Gate 3 validée\
+Statut de sortie attendu : GO vers Gate 5\
+Priorité : P0\
 Portée : copie contrôlée de documents choisis ; aucun import automatique de bibliothèque
 
 ## Objectif
@@ -149,4 +149,3 @@ SharePoint reste le système source. L’import crée une copie Avatawork gouver
 - Annuler les jobs non terminés et purger les temporaires.
 - Conserver les copies réussies selon la politique de rétention approuvée.
 - Ne jamais supprimer ou modifier le document SharePoint source pendant le rollback.
-

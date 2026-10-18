@@ -1,12 +1,12 @@
 # Backlog maître — Microsoft Entra ID, Graph et SharePoint
 
-Niveau de décision : Investment-grade  
-Statut : GO vers Gate 1 — SSO Microsoft multitenant  
-Confiance : Élevée — architecture locale auditée et choix structurants validés provisoirement  
-Couverture des preuves : Non mesurée  
-Inconnues bloquantes pour Gate 1 : Aucune  
-Décisions humaines requises avant pilote externe : nommer les responsables Sécurité, Produit, Architecture et DPO ; accepter les risques résiduels  
-Validité des sources au : 2026-08-12  
+Niveau de décision : Investment-grade\
+Statut : GO vers Gate 1 — SSO Microsoft multitenant\
+Confiance : Élevée — architecture locale auditée et choix structurants validés provisoirement\
+Couverture des preuves : Non mesurée\
+Inconnues bloquantes pour Gate 1 : Aucune\
+Décisions humaines requises avant pilote externe : nommer les responsables Sécurité, Produit, Architecture et DPO ; accepter les risques résiduels\
+Validité des sources au : 2026-08-12\
 Date de revue : À définir par l’autorité
 
 ## Finalité
@@ -121,4 +121,3 @@ Même si Gates 1 à 5 sont techniquement terminées, le pilote reste en `HOLD` t
 - [Admin consent](https://learn.microsoft.com/en-us/entra/identity-platform/v2-admin-consent)
 - [Permissions Microsoft Graph](https://learn.microsoft.com/en-us/graph/permissions-reference)
 - [Selected permissions SharePoint/OneDrive](https://learn.microsoft.com/en-us/graph/permissions-selected-overview)
-

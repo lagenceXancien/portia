@@ -1,8 +1,8 @@
 # Gate 5 — Écriture SharePoint et préparation du pilote externe
 
-Statut d’entrée : Gate 4 validée  
-Statut de sortie attendu : GO vers pilote externe contrôlé, ou HOLD si les signataires/preuves manquent  
-Priorité : P0  
+Statut d’entrée : Gate 4 validée\
+Statut de sortie attendu : GO vers pilote externe contrôlé, ou HOLD si les signataires/preuves manquent\
+Priorité : P0\
 Portée : création de dossiers et dépôt de fichiers ; aucune suppression SharePoint dans la V1 pilote
 
 ## Objectif
@@ -178,4 +178,3 @@ Ces tâches sont des conditions suspensives. Elles ne peuvent pas être déclar�
 5. Retirer les grants Selected `write` de l’application Delegated.
 6. Conserver les opérations `UNKNOWN_OUTCOME` pour réconciliation manuelle.
 7. Ne jamais compenser automatiquement par une suppression SharePoint sans décision humaine.
-

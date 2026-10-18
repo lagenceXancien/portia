@@ -30,10 +30,10 @@ Ce tableau marque les informations absentes au lieu de les inventer. Le plan peu
 
 ## Hypothèses d'architecture à qualifier
 
-H01 : un runner TypeScript séparé peut être exploité sur l'infrastructure retenue.  
-H02 : la frontière OS permet de cacher les credentials du moteur aux commandes exécutées.  
-H03 : des bundles de sessions peuvent être restaurés sur le runtime épinglé sans credential.  
-H04 : l'usage peut être rapproché assez précisément pour soutenir la grille commerciale.  
+H01 : un runner TypeScript séparé peut être exploité sur l'infrastructure retenue.\
+H02 : la frontière OS permet de cacher les credentials du moteur aux commandes exécutées.\
+H03 : des bundles de sessions peuvent être restaurés sur le runtime épinglé sans credential.\
+H04 : l'usage peut être rapproché assez précisément pour soutenir la grille commerciale.\
 H05 : les capacités MCP nécessaires sont qualifiables avec l'identité et le transport retenus.
 
 Chaque hypothèse a un test D02/D04/D05/Vxx ; aucun diagramme ne la transforme en fait. Date de revue des décisions : À définir par l'autorité, et obligatoirement lors d'un changement matériel.

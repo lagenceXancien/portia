@@ -1,8 +1,8 @@
 # Gate 1 — SSO Microsoft multitenant et gouvernance Entra
 
-Statut d’entrée : GO depuis Gate 0 provisoirement clôturé  
-Statut de sortie attendu : GO vers Gate 2  
-Priorité : P0  
+Statut d’entrée : GO depuis Gate 0 provisoirement clôturé\
+Statut de sortie attendu : GO vers Gate 2\
+Priorité : P0\
 Portée : environnement hors production et tenants de test contrôlés
 
 ## Objectif
@@ -164,4 +164,3 @@ Gate 1 ne demande aucune permission Microsoft Graph et ne stocke aucun refresh t
 - Révoquer les sessions Microsoft via les versions d’autorisation.
 - Conserver les migrations additives ; ne pas exécuter de `down` destructif en production.
 - Les comptes locaux et fournisseurs existants doivent continuer de fonctionner.
-

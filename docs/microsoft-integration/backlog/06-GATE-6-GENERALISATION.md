@@ -249,4 +249,3 @@ Tous les endpoints :
 3. Quelles durées de rétention et règles de suppression s'appliquent aux imports RAG, métadonnées, audits et sauvegardes ?
 4. Quelles cohortes et quels critères quantitatifs autorisent le passage d'une ouverture limitée à la généralisation ?
 5. Quel modèle de support, d'astreinte et de communication d'incident est contractualisé ?
-

@@ -1,8 +1,8 @@
 # Gate 3 — Connexions SharePoint, navigation et bindings WorkFolder
 
-Statut d’entrée : Gate 2 validée  
-Statut de sortie attendu : GO vers Gate 4  
-Priorité : P0  
+Statut d’entrée : Gate 2 validée\
+Statut de sortie attendu : GO vers Gate 4\
+Priorité : P0\
 Portée : site, bibliothèque, dossier, fichier, ouverture et binding ; aucun import RAG ni écriture
 
 ## Objectif
@@ -141,4 +141,3 @@ Le parcours interactif utilise le mode délégué. Le mode service est réservé
 - Suspendre les connexions de site et marquer les bindings inactifs.
 - Conserver les IDs et métadonnées nécessaires au diagnostic ; ne supprimer aucun contenu SharePoint.
 - Révoquer les grants Selected si l’arrêt doit être complet.
-

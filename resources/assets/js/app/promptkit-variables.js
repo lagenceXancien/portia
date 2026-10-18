@@ -114,4 +114,3 @@ export const promptVariables = {
         return { template_variables: this.templateVariables };
     },
 };
-

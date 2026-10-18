@@ -19,4 +19,3 @@ status:
 logs:
   mode: production
   level: ${TEMPORAL_LOG_LEVEL:-info}
-
