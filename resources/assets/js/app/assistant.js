@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { mergeById, pageCursor, sourceRetryDelay } from './chat-utils';
+import { getCategoryList } from './helpers';
+
 
 export function assistantView() {
   Alpine.data('assistant', (
@@ -15,10 +17,13 @@ export function assistantView() {
     assistant: null,
     availableModels: Array.isArray(recommendedModelKeys) ? recommendedModelKeys : [],
     unavailableRecommendedModel,
+    categories: [],
+    categoriesFetched: false,
     model: {
       visibility: 0,
     },
     isProcessing: false,
+    publicSourcesConfirmed: false,
     resources: [],
     resourceIndex: 0,
     isDeleting: false,
@@ -37,9 +42,12 @@ export function assistantView() {
       }
 
       this.model = { ...this.model, ...this.assistant };
+      this.normalizeCategory();
+      this.fetchCategories();
+      // Flagged, not cleared: wiping the key here would silently unset the
+      // recommendation on the next save. The server resolves what it can use.
       if (this.model.model && !this.availableModels.includes(this.model.model)) {
         this.unavailableRecommendedModel = this.unavailableRecommendedModel || this.model.model;
-        this.model.model = '';
       }
 
       this._onSourceAdded = (e) => {
@@ -93,26 +101,40 @@ export function assistantView() {
       try {
         const data = { ...this.model };
 
+        // The stored URL is not an upload: the server re-stores whatever
+        // `avatar` it receives, and fails when that URL cannot be read back.
+        // Only a newly chosen file travels.
+        delete data.avatar;
+        delete data.file;
+
         if (this.model.file) {
           data.avatar = await this.readFileAsBase64(this.model.file);
-          delete data.file;
         }
 
         if (this.requiresPublicSourcesConfirmation(data)) {
-          const confirmed = window.confirm(
-            __('Cet assistant contient des sources. Confirmez-vous sa publication ?')
-          );
-          if (!confirmed) {
+          if (!this.publicSourcesConfirmed) {
             this.isProcessing = false;
+            window.modal.open('assistant-public-sources-modal');
             return;
           }
           data.confirm_public_sources = true;
         }
 
         await (this.assistant ? this.update(data) : this.create(data));
+        window.modal.close();
       } catch (error) {
         console.error('Unable to save assistant.', error);
-        toast.error(__('Impossible d’enregistrer l’assistant.'));
+        window.modal.close();
+
+        // Le serveur explique pourquoi il refuse : la taire laissait la
+        // personne devant un bouton qui ne faisait rien.
+        const refus = error?.response?.data?.message ?? null;
+
+        toast.error(
+          typeof refus === 'string' && refus !== ''
+            ? refus
+            : __('Couldn’t save the assistant.')
+        );
         this.isProcessing = false;
       }
     },
@@ -122,9 +144,10 @@ export function assistantView() {
         const response = await api.patch(`/assistants/${this.assistant.id}`, data);
         this.assistant = response.data;
         this.model = { ...this.assistant };
+        this.normalizeCategory();
         this.revokeAvatarPreview();
         this.isEditing = false;
-        toast.success(__('Assistant mis à jour avec succès.'));
+        toast.success(__('Assistant updated.'));
       } finally {
         this.isProcessing = false;
       }
@@ -134,6 +157,7 @@ export function assistantView() {
       const response = await api.post('/assistants', data);
       this.assistant = response.data;
       this.model = { ...this.assistant };
+      this.normalizeCategory();
       this.revokeAvatarPreview();
 
       const url = new URL(window.location.href);
@@ -145,10 +169,10 @@ export function assistantView() {
       this.isProcessing = false;
 
       if (this.resources.length > 0) {
-        toast.success(__('Assistant créé. Ses ressources sont en cours de préparation...'));
+        toast.success(__('Assistant created. Its resources are being prepared...'));
         this.processNextPendingResource();
       } else {
-        toast.success(__('Assistant créé avec succès.'));
+        toast.success(__('Assistant created.'));
       }
     },
 
@@ -162,12 +186,12 @@ export function assistantView() {
       api
         .delete(`/assistants/${this.assistant.id}`)
         .then(() => {
-          toast.defer(__('Assistant supprime avec succes.'));
+          toast.defer(__('Assistant deleted.'));
           window.location.href = '/app/assistants';
         })
         .catch(() => {
           window.modal.close();
-          toast.error(__('Impossible de supprimer l assistant.'));
+          toast.error(__('Couldn’t delete the assistant.'));
           this.isProcessing = false;
         });
     },
@@ -213,7 +237,35 @@ export function assistantView() {
     cancelEditing() {
       this.revokeAvatarPreview();
       this.model = { visibility: 0, ...(this.assistant || {}) };
+      this.normalizeCategory();
       this.isEditing = false;
+    },
+
+    normalizeCategory() {
+      this.model.category_id = this.model.category?.id
+        || this.model.category_id
+        || '';
+    },
+
+    async fetchCategories() {
+      try {
+        this.categories = await getCategoryList('assistants') || [];
+      } catch {
+        this.categories = [];
+      } finally {
+        this.categoriesFetched = true;
+      }
+    },
+
+    // Asked in a V5 modal (assistant-public-sources-modal) instead of
+    // window.confirm: its confirm button re-runs submit() with the flag set.
+    async confirmPublicSources() {
+      this.publicSourcesConfirmed = true;
+      try {
+        await this.submit();
+      } finally {
+        this.publicSourcesConfirmed = false;
+      }
     },
 
     requiresPublicSourcesConfirmation(data) {
@@ -276,7 +328,7 @@ export function assistantView() {
           return;
         }
 
-        resource.error = error?.message || __('Impossible d’attacher la source.');
+        resource.error = error?.message || __('Couldn’t attach the source.');
         if (resource.attempts < this.maxResourceAttempts) {
           resource.status = 'retrying';
           await this.waitForResourceRetry(sourceRetryDelay(resource.attempts));
@@ -330,6 +382,30 @@ export function assistantView() {
       }
     },
 
+    /**
+     * Une pièce entrée sans vecteur reste lisible par l'agent, mais la
+     * recherche sémantique ne la retrouve pas. La reprise coûte des crédits :
+     * elle est demandée, jamais faite dans le dos.
+     */
+    reindexUnit(unit) {
+      if (!unit?.id || unit.reindexing) {
+        return;
+      }
+
+      unit.reindexing = true;
+
+      api
+        .post(`/sources/${unit.id}/index`, {}, { errorHandler: false })
+        .then((response) => {
+          Object.assign(unit, response.data, { reindexing: false });
+          toast.success(__('The source is indexed.'));
+        })
+        .catch((error) => {
+          unit.reindexing = false;
+          toast.error(error?.message || __('Indexing didn’t complete.'));
+        });
+    },
+
     detachResource(resource, closeModal = false) {
       if (!resource?.id || this.isDeleting) {
         return;
@@ -347,11 +423,11 @@ export function assistantView() {
           }
 
           this.currentResource = null;
-          toast.show(__('Ressource detachee avec succes.'), 'ti ti-trash');
+          toast.show(__('Resource detached.'), 'ti ti-trash');
         })
         .catch((error) => {
           console.error('Unable to detach assistant source.', error);
-          toast.error(__('Impossible de détacher la ressource.'));
+          toast.error(__('Couldn’t detach the resource.'));
         })
         .finally(() => {
           this.isDeleting = false;
@@ -449,7 +525,9 @@ export function assistantView() {
       this._onFiltered = (e) => {
         clearTimeout(timer);
         timer = setTimeout(() => {
-          this.showSearchResults = e.detail.query !== '' && e.detail.query !== null;
+          this.showSearchResults = Object.entries(e.detail).some(
+            ([key, value]) => key !== 'sort' && value !== '' && value !== null
+          );
         }, 200);
       };
       this._filterTimer = () => timer;
@@ -530,7 +608,7 @@ export function assistantView() {
         })
         .catch((error) => {
           console.error('Unable to load assistants.', error);
-          toast.error(__('Impossible de charger les assistants.'));
+          toast.error(__('Couldn’t load assistants.'));
           if (scope && this.list[scope]) {
             this.list[scope].hasMore = false;
           }
@@ -551,7 +629,7 @@ export function assistantView() {
 
           window.modal.close();
           this.currentResource = null;
-          toast.show(__('Assistant supprime avec succes.'), 'ti ti-trash');
+          toast.show(__('Assistant deleted.'), 'ti ti-trash');
         })
         .finally(() => {
           this.isDeleting = false;
@@ -563,7 +641,7 @@ export function assistantView() {
         || resource?.title
         || resource?.description
         || resource?.id
-        || __('Ressource sans titre');
+        || __('Untitled resource');
     },
   }));
 }

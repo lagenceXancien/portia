@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Access\Domain\Services\AccessDecisionService;
 use DomainException;
 use Easy\Container\Attributes\Inject;
 use Firebase\JWT\BeforeValidException;
@@ -14,6 +15,7 @@ use Override;
 use Presentation\Cookies\UserCookie;
 use Presentation\Jwt\UserJwt;
 use Presentation\Security\AuthenticationContext;
+use Presentation\Security\AccessSerializationContext;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -24,6 +26,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Throwable;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\ApiKey;
 use User\Infrastructure\Presence\UserPresenceRecorder;
@@ -43,6 +46,7 @@ class UserMiddleware implements MiddlewareInterface
         #[Inject('option.features.admin_api.is_enabled')]
         private ?bool $isAdminApiEnabled = null,
         private ?UserPresenceRecorder $presenceRecorder = null,
+        private ?AccessDecisionService $access = null,
     ) {
     }
 
@@ -90,7 +94,10 @@ class UserMiddleware implements MiddlewareInterface
                 $workspace = $user->getCurrentWorkspace();
             }
 
-            if ($workspace->hasUser($user)) {
+            if (
+                $workspace instanceof WorkspaceEntity
+                && ($workspace->hasUser($user) || $user->getRole() === Role::ADMIN)
+            ) {
                 $request = $request->withAttribute(
                     WorkspaceEntity::class,
                     $workspace
@@ -98,7 +105,47 @@ class UserMiddleware implements MiddlewareInterface
             }
         }
 
-        return $handler->handle($request);
+        AccessSerializationContext::set($user);
+        $this->access?->beginRequest();
+        try {
+            $response = $handler->handle($request);
+        } finally {
+            $this->access?->endRequest();
+            AccessSerializationContext::clear();
+        }
+
+        return $sessionMethod === AuthenticationContext::COOKIE && $session instanceof UserJwt && $user === $session->user
+            ? self::renewSession($request, $response, $session)
+            : $response;
+    }
+
+    /**
+     * Someone working keeps their session (t28): a page opened or an action taken renews a short
+     * session past half its life. Requests the page makes by itself (GETs for JSON: polling, status)
+     * do not, so an open tab left alone still ends 2 h after the last gesture.
+     */
+    private static function renewSession(ServerRequestInterface $request, ResponseInterface $response, UserJwt $session): ResponseInterface
+    {
+        $byPerson = !in_array($request->getMethod(), ['GET', 'HEAD'], true)
+            || str_contains($request->getHeaderLine('Accept'), 'text/html');
+        $cookieName = (string) env('COOKIE_PREFIX', '') . 'user=';
+        $sets = implode("\n", $response->getHeader('Set-Cookie'));
+        // A login or a logout writes its own cookie; a refused request renews nothing.
+        if (!$byPerson || $response->getStatusCode() >= 400 || str_contains($sets, $cookieName)) {
+            return $response;
+        }
+        $renewed = $session->renewed();
+        $csrf = \Presentation\Cookies\CsrfCookie::createFromRequest($request);
+        if ($renewed === null || $csrf === null) {
+            return $response;
+        }
+        try {
+            return $response
+                ->withAddedHeader('Set-Cookie', (new UserCookie($renewed->getJwtString(), $renewed->getExpiresAt()))->toHeaderValue())
+                ->withAddedHeader('Set-Cookie', (new \Presentation\Cookies\CsrfCookie($csrf->getValue(), $renewed->getExpiresAt()))->toHeaderValue());
+        } catch (Throwable) {
+            return $response;
+        }
     }
 
     private function getApiUser(ServerRequestInterface $request): ?UserEntity

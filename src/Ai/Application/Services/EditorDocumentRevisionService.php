@@ -13,7 +13,7 @@ use User\Domain\Entities\UserEntity;
 final class EditorDocumentRevisionService
 {
     public function __construct(
-        private EntityManagerInterface $em
+        private EntityManagerInterface $entityManager
     ) {
     }
 
@@ -23,10 +23,10 @@ final class EditorDocumentRevisionService
         string $reason = 'autosave'
     ): EditorDocumentRevisionEntity {
         $reason = trim($reason) ?: 'autosave';
-        $last = $this->em->getRepository(EditorDocumentRevisionEntity::class)
+        $last = $this->entityManager->getRepository(EditorDocumentRevisionEntity::class)
             ->createQueryBuilder('r')
             ->where('r.document = :document')
-            ->setParameter('document', $document)
+            ->setParameter('document', $document->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::BINARY)
             ->orderBy('r.createdAt', 'DESC')
             ->setMaxResults(1)
             ->getQuery()
@@ -49,7 +49,7 @@ final class EditorDocumentRevisionService
             $reason
         );
 
-        $this->em->persist($revision);
+        $this->entityManager->persist($revision);
 
         return $revision;
     }

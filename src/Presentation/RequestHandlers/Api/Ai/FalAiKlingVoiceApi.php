@@ -9,14 +9,16 @@ use Ai\Domain\Exceptions\DomainException;
 use Ai\Infrastructure\Services\FalAi\KlingVoiceService;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
+use Presentation\Exceptions\AiProviderException;
+use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -64,12 +66,9 @@ class FalAiKlingVoiceApi extends AiServicesApi implements RequestHandlerInterfac
         } catch (UnprocessableEntityException $th) {
             throw $th;
         } catch (ApiException | DomainException $th) {
-            throw new UnprocessableEntityException($th->getMessage(), previous: $th);
-        } catch (Throwable $th) {
-            throw new UnprocessableEntityException(
-                'Unable to prepare voice. Please try again later.',
-                previous: $th
-            );
+            throw new AiProviderException($th);
+        } catch (ClientExceptionInterface $th) {
+            throw new AiProviderUnreachableException($th);
         }
 
         return new JsonResponse($this->voices->toSafeArray($voice));
@@ -104,6 +103,8 @@ class FalAiKlingVoiceApi extends AiServicesApi implements RequestHandlerInterfac
             'mode' => 'required|string',
             'file' => 'required|uploaded_file',
             'label' => 'sometimes|nullable|string|max:255',
+            // g01: the person's consent, required server-side and kept as proof.
+            'consent' => 'required|integer|in:1',
         ]);
 
         /** @var UploadedFileInterface|null $file */
@@ -120,7 +121,8 @@ class FalAiKlingVoiceApi extends AiServicesApi implements RequestHandlerInterfac
             $user,
             $file,
             $sourceType,
-            $label !== '' ? $label : null
+            $label !== '' ? $label : null,
+            true,
         );
     }
 }

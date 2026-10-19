@@ -2,23 +2,22 @@
 	<div class="flex justify-between items-center p-4">
 		<div class="flex gap-4 items-center">
 			<a href="{{ view_namespace == 'admin' ? 'admin' : 'app' }}">
-				<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden group-data-[mode=dark]/html:block max-w-[120px]">
-				<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block group-data-[mode=dark]/html:hidden  max-w-[120px]">
+				<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden group-data-[mode=dark]/html:block max-w-[120px] max-h-8 w-auto">
+				<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block group-data-[mode=dark]/html:hidden max-w-[120px] max-h-8 w-auto">
 			</a>
 		</div>
 
 		<div class="flex gap-2 items-center">
-			{% if mobile_head_button is defined %}
-				<a href="{{ mobile_head_button.link }}" class="p-0 w-8 h-8 rounded-full button button-outline md:hidden">
-					<i class="text-base ti ti-plus"></i>
-				</a>
-			{% endif %}
+			{% include "/snippets/private-toggle.twig" with { variant: 'mobile' } %}
+			{% include "/snippets/new-button.twig" with { variant: 'mobile' } %}
 
-			<button type="button" data-mobile-menu-toggle="account">
+			{# Theme is chosen on the General settings page now. #}
+
+			<button @click="document.documentElement.dataset.mobileMenu !== 'account' ? document.documentElement.dataset.mobileMenu='account' : delete document.documentElement.dataset.mobileMenu">
 				<x-avatar class="w-8 h-8 group-data-[mobile-menu=account]/html:outline-offset-2 group-data-[mobile-menu=account]/html:outline-1 group-data-[mobile-menu=account]/html:outline-line" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 			</button>
 
-			<button type="button" data-mobile-menu-toggle="nav" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2">
+			<button data-testid="mobile-nav-toggle" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2" @click=" document.documentElement.dataset.mobileMenu !=='nav' ? document.documentElement.dataset.mobileMenu='nav' : delete document.documentElement.dataset.mobileMenu">
 				<i class="text-2xl ti ti-menu-deep group-data-[mobile-menu=nav]/html:hidden rotate-180 block"></i>
 				<i class="hidden text-2xl ti ti-x group-data-[mobile-menu=nav]/html:inline"></i>
 			</button>
@@ -32,40 +31,13 @@
 	</div>
 
 	<div class="hidden group-data-[mobile-menu=account]/html:flex flex-col gap-4">
-		<div class="border-b border-line-dimmed">
-			<div class="flex gap-4 justify-between items-center px-4">
-				<a href="app/account" class="flex gap-3 items-center py-4 w-full text-start">
-					<x-avatar class="bg-accent text-accent-content" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
-
-					<div class="max-w-[156px]">
-						<div class="overflow-hidden text-sm font-semibold text-ellipsis">
-							{{ user.first_name }}
-							{{ user.last_name }}
-						</div>
-
-						<div class="overflow-hidden text-xs text-content-dimmed text-ellipsis">
-							{{ user.email }}</div>
-					</div>
-				</a>
-
-				{% if option.color_scheme.modes is not defined or option.color_scheme.modes|length > 1 %}
-					<mode-switcher>
-						<button type="button" class="w-10 h-10 text-content-dimmed hover:text-content" @click.stop>
-							<i class="text-lg ti ti-moon group-data-[mode=dark]/html:hidden"></i>
-							<i class="text-lg ti ti-sun hidden group-data-[mode=dark]/html:block"></i>
-						</button>
-					</mode-switcher>
-				{% endif %}
-			</div>
-
+		<div>
 			{% if view_namespace == 'app' %}
-				<hr>
-
 				<div class="flex gap-4 justify-between items-center px-4">
 					<a href="app/workspace" class="flex gap-3 items-center py-4 w-full">
-						<x-avatar :title="$store.workspace.name.substring(0,1)"></x-avatar>
+						<x-avatar icon="building" class="bg-button text-button-content"></x-avatar>
 
-						<div class="max-w-[120px] whitespace-nowrap">
+						<div class="max-w-[180px] whitespace-nowrap">
 							<div class="overflow-hidden text-sm font-semibold text-ellipsis" x-text="$store.workspace.name">
 								{{ workspace.name }}
 							</div>
@@ -79,35 +51,62 @@
 					</a>
 
 					<button type="button" class="w-10 h-10 text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Switch workspace') }}" @click="modal.open('workspace-switch')">
-						<i class="text-lg ti ti-switch-horizontal"></i>
+						<i class="text-lg ti ti-selector"></i>
 					</button>
 				</div>
+			{% else %}
+				<a href="app/settings/account" class="flex gap-3 items-center px-4 py-4 w-full text-start">
+					<x-avatar class="bg-accent text-accent-content" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 
+					<div class="max-w-[180px]">
+						<div class="overflow-hidden text-sm font-semibold text-ellipsis">
+							{{ user.first_name }}
+							{{ user.last_name }}
+						</div>
+
+						<div class="overflow-hidden text-xs text-content-dimmed text-ellipsis">
+							{{ user.email }}
+						</div>
+					</div>
+				</a>
 			{% endif %}
 		</div>
 
-		<ul class="text-sm flex flex-col gap-0.5">
-			{% if user.role == 'admin' %}
+		{% if user.role == 'admin' %}
+			<hr>
+
+			<ul class="text-sm flex flex-col gap-0.5">
 				{% if view_namespace == 'admin' %}
 					<li>
-						<a href="app" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
+						<a href="app" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content" data-shortcut="switch_area">
 							<i class="text-lg ti ti-sparkles"></i>
 							{{ p__('button', 'Switch to app') }}
 						</a>
 					</li>
 				{% else %}
 					<li>
-						<a href="admin" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
+						<a href="admin" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content" data-shortcut="switch_area">
 							<i class="text-lg ti ti-lock-cog"></i>
 							{{ p__('button', 'Switch to admin') }}
 						</a>
 					</li>
 				{% endif %}
-			{% endif %}
+			</ul>
+		{% endif %}
+
+		<hr>
+
+		<ul class="text-sm flex flex-col gap-0.5">
+			<li>
+				<a href="app/settings/account" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
+					<i class="text-lg ti ti-user-circle"></i>
+					{{ p__('button', 'Account') }}
+				</a>
+			</li>
 
 			{% if view_namespace == 'app' %}
 				<li>
-					<a href="app/billing" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:no-underline">
+					<a href="app/billing" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
 						<i class="text-lg ti ti-credit-card"></i>
 						{{ p__('button', 'Billing') }}
 					</a>
@@ -115,9 +114,9 @@
 			{% endif %}
 
 			<li>
-				<a href="app/account" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
-					<i class="text-lg ti ti-user-circle"></i>
-					{{ p__('button', 'Account') }}
+				<a href="app/settings" class="flex gap-2 items-center px-4 py-1 hover:bg-intermediate hover:text-intermediate-content">
+					<i class="text-lg ti ti-settings"></i>
+					{{ p__('button', 'Settings') }}
 				</a>
 			</li>
 
@@ -139,27 +138,50 @@
 			</li>
 		</ul>
 
-		<hr>
+		{% set show_admin_api_docs = user.role == 'admin' %}
+		{% set show_policies = (option.policies.tos is defined and option.policies.tos is not empty)
+			or (option.policies.privacy is defined and option.policies.privacy is not empty)
+			or (option.policies.refund is defined and option.policies.refund is not empty) %}
 
-		<ul class="flex flex-col gap-2 px-4 py-1 text-xs text-content-dimmed">
-			{% if option.policies.tos is defined and option.policies.tos is not empty %}
-				<li>
-					<a href="policies/terms" class="hover:text-content hover:underline">
-						{{ p__('button', 'Terms of services') }}
-					</a>
-				</li>
-			{% endif %}
+		{% if show_admin_api_docs or show_policies %}
+			<hr>
 
-			{% if option.policies.privacy is defined and option.policies.privacy is not empty %}
-				<li>
-					<a href="policies/privacy" class="hover:text-content hover:underline">
-						{{ p__('button', 'Privacy policy') }}
-					</a>
-				</li>
-			{% endif %}
+			<ul class="flex flex-col gap-2 px-4 py-1 text-xs text-content-dimmed">
+				{% if show_admin_api_docs %}
+					<li>
+						<a href="admin/api-docs" class="flex gap-1 items-center hover:text-content group" target="_blank">
+							<span class="group-hover:underline">
+								{{ p__('button', 'Admin API Docs') }}
+							</span>
 
-			{% if option.policies.refund is defined and option.policies.refund is not empty %}
-				<li><a href="policies/refund" class="hover:text-content hover:underline">{{ p__('button', 'Refund policy') }}</a></li>
+							<i class="text-xs ti ti-external-link"></i>
+						</a>
+					</li>
+				{% endif %}
+
+				{% if option.policies.tos is defined and option.policies.tos is not empty %}
+					<li>
+						<a href="policies/terms" class="hover:text-content hover:underline">
+							{{ p__('button', 'Terms of services') }}
+						</a>
+					</li>
+				{% endif %}
+
+				{% if option.policies.privacy is defined and option.policies.privacy is not empty %}
+					<li>
+						<a href="policies/privacy" class="hover:text-content hover:underline">
+							{{ p__('button', 'Privacy policy') }}
+						</a>
+					</li>
+				{% endif %}
+
+				{% if option.policies.refund is defined and option.policies.refund is not empty %}
+					<li>
+						<a href="policies/refund" class="hover:text-content hover:underline">
+							{{ p__('button', 'Refund policy') }}
+						</a>
+					</li>
+				{% endif %}
 			</ul>
 		{% endif %}
 	</div>

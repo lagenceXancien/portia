@@ -73,6 +73,12 @@ class WorkFolderContextPackBuilder
 
         foreach ($blocks as $candidate) {
             $block = $candidate->block;
+            // Defence in depth: SharePoint passages must only be emitted by
+            // WorkspaceKnowledgeRetrievalService after a delegated Graph
+            // access check. A work-folder permission is never sufficient.
+            if ($block->getSourceType() === 'sharepoint_import') {
+                continue;
+            }
             $group = $block->getSourceType() . ':' . ($block->getSourceId() ?? (string) $block->getId());
             $groups[$group] ??= 0;
 
@@ -81,6 +87,10 @@ class WorkFolderContextPackBuilder
             }
 
             $content = $this->truncateToBudget($block->getContent(), $remaining);
+            $metadata = $block->getMetadata();
+            if (($metadata['untrusted_external_content'] ?? false) === true) {
+                $content = \Microsoft\Application\Import\SharePointUntrustedContent::wrap($content);
+            }
             $tokens = $this->estimateTokens($content);
 
             if ($tokens <= 0 || $tokens > $remaining) {
@@ -99,7 +109,7 @@ class WorkFolderContextPackBuilder
                 'lexical_score' => round($candidate->lexicalScore, 4),
                 'reasons' => $candidate->reasons,
                 'content' => $content,
-                'metadata' => $block->getMetadata(),
+                'metadata' => $metadata,
             ];
 
             $remaining -= $tokens;

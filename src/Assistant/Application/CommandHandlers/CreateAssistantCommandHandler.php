@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Assistant\Application\CommandHandlers;
 
 use Assistant\Application\Commands\CreateAssistantCommand;
+use Assistant\Application\Services\AssistantCategoryResolver;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use Assistant\Domain\ValueObjects\SortParameter;
@@ -21,17 +22,21 @@ class CreateAssistantCommandHandler
 {
     public function __construct(
         private Dispatcher $dispatcher,
-        private AssistantRepositoryInterface $repo
-    ) {}
+        private AssistantRepositoryInterface $repo,
+        private AssistantCategoryResolver $categoryResolver,
+    ) {
+    }
 
     public function handle(CreateAssistantCommand $cmd): AssistantEntity
     {
-        $ws = $cmd->workspace;
+        $workspace = $cmd->workspace;
         $user = $cmd->user;
 
-        if ($ws instanceof Id) {
+        if ($workspace instanceof Id) {
             /** @var WorkspaceEntity */
-            $ws = $this->dispatcher->dispatch(new ReadWorkspaceCommand($ws));
+            $workspace = $this->dispatcher->dispatch(
+                new ReadWorkspaceCommand($workspace)
+            );
         }
 
         if ($user instanceof Id) {
@@ -39,7 +44,13 @@ class CreateAssistantCommandHandler
             $user = $this->dispatcher->dispatch(new ReadUserCommand($user));
         }
 
+        $category = $this->categoryResolver->resolve($cmd->category);
+
         $assistant = new AssistantEntity($cmd->name);
+
+        if ($category) {
+            $assistant->setCategory($category);
+        }
 
         if ($cmd->expertise) {
             $assistant->setExpertise($cmd->expertise);
@@ -65,8 +76,8 @@ class CreateAssistantCommandHandler
             $assistant->setStatus($cmd->status);
         }
 
-        if ($ws && $user) {
-            $assistant->setOwner($ws, $user);
+        if ($workspace && $user) {
+            $assistant->setOwner($workspace, $user);
         }
 
         $assistant->setVisibility($cmd->visibility);

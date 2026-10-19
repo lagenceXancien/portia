@@ -1,0 +1,8 @@
+[Unit]
+Description=Dispatch Avatawork missions every minute
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=60
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -8,7 +8,6 @@ use Dataset\Application\Services\DataUnitCleanupService;
 use Preset\Application\Commands\DeletePresetCommand;
 use Preset\Application\Services\OutputTemplateCleanupService;
 use Preset\Domain\Events\PresetDeletedEvent;
-use Preset\Domain\Exceptions\LockedPresetException;
 use Preset\Domain\Exceptions\PresetNotFoundException;
 use Preset\Domain\Repositories\PresetRepositoryInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -25,15 +24,10 @@ class DeletePresetCommandHandler
 
     /**
      * @throws PresetNotFoundException
-     * @throws LockedPresetException
      */
     public function handle(DeletePresetCommand $cmd): void
     {
         $preset = $this->repo->ofId($cmd->id);
-
-        if ($preset->isLocked()) {
-            throw new LockedPresetException();
-        }
 
         foreach (iterator_to_array($preset->getDataset(), false) as $unit) {
             if ($unit->getWorkspace() || $unit->getUser()) {

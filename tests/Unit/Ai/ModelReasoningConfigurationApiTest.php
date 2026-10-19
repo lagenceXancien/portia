@@ -29,10 +29,14 @@ final class ModelReasoningConfigurationApiTest extends TestCase
         $updated = json_decode((string) $response->getBody(), true);
 
         self::assertArrayNotHasKey('reasoning', $updated['capabilities']);
+        self::assertArrayNotHasKey('reasoning_level', $updated['specs']);
+        self::assertSame(5, $updated['specs']['speed']);
 
         $reloaded = $this->registry($root);
         $model = $reloaded['directory'][0]['models'][0];
         self::assertArrayNotHasKey('reasoning', $model['capabilities']);
+        self::assertArrayNotHasKey('reasoning_level', $model['specs']);
+        self::assertSame(5, $model['specs']['speed']);
     }
 
     public function testIncompleteEnabledProfileIsRejected(): void
@@ -110,6 +114,10 @@ final class ModelReasoningConfigurationApiTest extends TestCase
             'key' => 'test/reasoning-model',
             'name' => 'Reasoning model',
             'capabilities' => $capabilities,
+            'specs' => [
+                'reasoning_level' => 4,
+                'speed' => 5,
+            ],
         ];
         file_put_contents(
             $registryDir . '/registry.json',

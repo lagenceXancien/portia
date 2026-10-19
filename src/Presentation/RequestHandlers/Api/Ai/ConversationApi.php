@@ -6,7 +6,6 @@ namespace Presentation\RequestHandlers\Api\Ai;
 
 use Ai\Application\Commands\CreateConversationCommand;
 use Ai\Domain\Entities\ConversationEntity;
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
@@ -15,6 +14,7 @@ use Presentation\Resources\Api\ConversationResource;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Presentation\Services\ChatFeatureGate;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
@@ -26,10 +26,9 @@ class ConversationApi extends AiServicesApi implements RequestHandlerInterface
 {
     public function __construct(
         private Dispatcher $dispatcher,
-
-        #[Inject('option.features.chat.temporary_chat.is_enabled')]
-        private bool $temporaryChatEnabled = false,
-    ) {}
+        private ?ChatFeatureGate $chat = null,
+    ) {
+    }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -39,23 +38,22 @@ class ConversationApi extends AiServicesApi implements RequestHandlerInterface
 
         /** @var WorkspaceEntity $workspace */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
-        $payload = (object) ($request->getParsedBody() ?? []);
 
+        // The chat view redirected when the feature was off, but the API
+        // kept creating conversations.
+        $this->chat?->assertEnabled($workspace);
+
+        // Private mode, not the request, decides whether it is temporary.
         $command = new CreateConversationCommand($workspace, $user);
-
-        if (
-            !empty($payload->temporary)
-            && $this->temporaryChatEnabled
-            && $workspace->getSubscription()?->getPlan()->getConfig()->chat->temporaryChat
-        ) {
-            $command->temporary = true;
-        }
 
         /** @var ConversationEntity $conversation */
         $conversation = $this->dispatcher->dispatch($command);
 
         return new JsonResponse(
-            new ConversationResource($conversation, ['messages'])
+            new ConversationResource($conversation, ['messages']),
+            headers: $conversation->isTemporary()
+                ? ['Cache-Control' => 'no-store, private']
+                : []
         );
     }
 }

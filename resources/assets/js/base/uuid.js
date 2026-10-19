@@ -3,6 +3,8 @@
 import { copyTextToClipboard, inIframe } from "./helpers";
 import { toast } from "./toast";
 
+import { __ } from './translate';
+
 export class Uuid extends HTMLElement {
     constructor() {
         super();
@@ -18,14 +20,14 @@ export class Uuid extends HTMLElement {
             'select-none'
         );
 
-        this.setAttribute('title', "Click to copy")
+        this.setAttribute('title', __("Click to copy"))
         this.dataset.tippyPlacement = 'right';
 
         this.addEventListener('click', async () => {
             const copied = await copyTextToClipboard(this.innerText);
             if (copied) {
                 toast.show(
-                    'Resource UUID is copied to the clipboard.',
+                    __('Resource UUID is copied to the clipboard.'),
                     'ti ti-copy'
                 );
             }

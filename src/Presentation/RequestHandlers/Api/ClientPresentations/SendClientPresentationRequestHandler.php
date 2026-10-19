@@ -10,6 +10,7 @@ use ClientPresentation\Domain\Repositories\ClientPresentationCommentRepositoryIn
 use ClientPresentation\Domain\Repositories\ClientPresentationRecipientRepositoryInterface;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
@@ -60,7 +61,8 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
             $this->presentations,
             (string) $request->getAttribute('id'),
             $workspace,
-            $user
+            $user,
+            \Access\Domain\ValueObjects\AccessCapability::PUBLISH,
         );
         if ($presentation->getStatus() !== ClientPresentationEntity::STATUS_PUBLISHED) {
             $this->recordPublishedVersion($presentation);
@@ -73,27 +75,34 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         $email = $contact?->getEmail() ?: trim((string) ($payload->email ?? ''));
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new ValidationException('Adresse email invalide.', 'email');
+            throw new ValidationException(__('Invalid email address.'), 'email');
         }
 
         $recipient = new ClientPresentationRecipientEntity($presentation, $name ?: $email, $email, $contact);
         $recipientToken = $recipient->getIssuedToken() ?? $recipient->issueToken();
         $reviewTokens = $recipient->issueReviewTokens();
-        $this->recipients->add($recipient);
+        $this->recipients->add($recipient)->flush();
 
-        // The recipient is recorded as sent only once the transport took
-        // the message: a delivery failure fails the request and records
-        // nothing (C2-37).
-        $this->email->sendTemplate(
-            $recipient->getEmail(),
-            '@emails/client-presentation-share.twig',
-            [
-                'presentation' => $presentation,
-                'recipient' => $recipient,
-                'sender' => $user,
-                'public_url' => $this->reviewUrl($request, $presentation, $recipientToken, $reviewTokens),
-            ]
-        );
+        // Marked as sent only once the transport took the message; otherwise
+        // the owner is told and can send again (audit C2-37).
+        try {
+            $this->email->sendTemplateOrFail(
+                $recipient->getEmail(),
+                '@emails/client-presentation-share.twig',
+                [
+                    'presentation' => $presentation,
+                    'recipient' => $recipient,
+                    'sender' => $user,
+                    'public_url' => $this->reviewUrl($request, $presentation, $recipientToken, $reviewTokens),
+                ]
+            );
+        } catch (\Throwable) {
+            return new JsonResponse(
+                ['message' => __('The e-mail could not be sent. Try again in a moment.')],
+                StatusCode::BAD_GATEWAY
+            );
+        }
+
         $recipient->markSent();
         $this->recipients->flush();
 

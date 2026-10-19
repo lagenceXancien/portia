@@ -4,7 +4,6 @@ namespace Ai\Domain\Entities;
 
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\RequestParams;
-use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -55,7 +54,7 @@ class SpeechEntity extends AbstractLibraryItemEntity
         $this->content = $content;
         $this->outputFile = $outputFile;
         $this->voice = $voice;
-        $this->state = State::COMPLETED;
+        $this->markCompleted();
     }
 
     public function getOutputFile(): FileEntity
@@ -76,6 +75,7 @@ class SpeechEntity extends AbstractLibraryItemEntity
     #[Override]
     public function getFiles(): Traversable
     {
+        yield from parent::getFiles();
         yield $this->outputFile;
     }
 }

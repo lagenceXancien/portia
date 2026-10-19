@@ -2,12 +2,60 @@
 
 import Alpine from 'alpinejs';
 import api from './api';
-import { buildTranscriptionExport } from './transcription-export';
+import { buildTranscriptionExport, speakerName } from './transcription-export';
+import { saveChunk, clearBackup, readBackup } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 
 export function transcriberView() {
-    Alpine.data('transcriber', (transcription = null) => ({
+    // `embedded` (t24): the capture box hosted by another page (the edit editor's sound). It keeps out of
+    // the backup of an interrupted meeting, which it would otherwise offer, overwrite or clear.
+    Alpine.data('transcriber', (transcription = null, maxBytes = 25 * 1024 * 1024, creditsPerMinute = null, { embedded = false } = {}) => ({
+        maxBytes,
+        creditsPerMinute,
+        /** Length of the chosen file, read from its metadata, for the estimate shown before sending (t05). */
+        fileSeconds: null,
+        get estimatedCredits() {
+            const seconds = this.isRecording ? this.recordingSeconds : this.fileSeconds;
+            if (!this.creditsPerMinute || !seconds) return null;
+            return Math.max(0.1, Math.round(seconds / 60 * this.creditsPerMinute * 10) / 10);
+        },
+        readFileSeconds(file) {
+            this.fileSeconds = null;
+            const url = URL.createObjectURL(file);
+            const audio = new Audio();
+            audio.preload = 'metadata';
+            audio.onloadedmetadata = () => { this.fileSeconds = Number.isFinite(audio.duration) ? audio.duration : null; URL.revokeObjectURL(url); };
+            audio.onerror = () => URL.revokeObjectURL(url);
+            audio.src = url;
+        },
+        /**
+         * Warns before leaving while a meeting is being recorded or sent: the audio
+         * lives only in this tab. Set only then, so the page stays in the
+         * back-forward cache the rest of the time (motion-navigation test).
+         */
+        /** Speakers of the open transcription, in order of first appearance (t05). */
+        speakers() {
+            return [...new Set((this.preview?.content?.segments || []).map((segment) => segment.speaker).filter(Boolean))];
+        },
+        speakerLabel(speaker) {
+            const name = speakerName(this.preview, speaker);
+            return name === speaker ? __('Speaker :name').replace(':name', speaker) : name;
+        },
+        async renameSpeaker(speaker, name) {
+            if (!this.preview?.id) return;
+            const speakers = { ...(this.preview.meta?.speakers || {}), [speaker]: String(name || '').trim() };
+            this.preview.meta = { ...(this.preview.meta || {}), speakers };
+            try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers } }); }
+            catch { toast.error(__('The name could not be saved.')); }
+        },
+        guardLeaving() {
+            // Hosted, the page around it guards leaving, for its own work and this recording alike (t24).
+            if (embedded) return;
+            window.onbeforeunload = this.isRecording || this.isProcessing
+                ? (event) => { event.preventDefault(); event.returnValue = ''; return ''; }
+                : null;
+        },
         isProcessing: false,
         isDeleting: false,
         isOpeningEditor: false,
@@ -17,9 +65,6 @@ export function transcriberView() {
         isLoadingWorkFolders: false,
         isLinkingWorkFolder: false,
         isSavingWorkFolderMemory: false,
-
-        history: [],
-        historyLoaded: false,
 
         preview: transcription,
         previewTime: 0,
@@ -58,39 +103,28 @@ export function transcriberView() {
             title: '',
         },
 
-        init() {
-            this.$watch('preview', (value) => {
-                // Update the item in the history list
-                if (this.history && value) {
-                    let index = this.history.findIndex(item => item.id === value.id);
-                    if (index >= 0) {
-                        this.history[index] = value;
-                    }
-                }
-            });
-
-            this.fetchHistory();
+        /** A recording interrupted by a crash or a closed tab, found in this browser (t05). */
+        recovered: null,
+        async recover() {
+            if (!this.recovered) return;
+            this.audioChunks = [this.recovered.blob];
+            this.recordingMimeType = this.recovered.mimeType;
+            this.recovered = null;
+            this.finalizeRecording();
+        },
+        async discardRecovered() {
+            this.recovered = null;
+            await clearBackup();
         },
 
-        fetchHistory() {
-            let params = {
-                limit: 25
-            };
-
-            if (this.history && this.history.length > 0) {
-                params.starting_after = this.history[this.history.length - 1].id;
-            }
-
-            api.get('/library/transcriptions', params)
-                .then(response => response.json())
-                .then(list => {
-                    let data = list.data;
-                    this.history.push(...data);
-
-                    if (data.length < params.limit) {
-                        this.historyLoaded = true;
-                    }
-                });
+        init() {
+            if (!transcription && !embedded) { readBackup().then((backup) => { this.recovered = backup; }); }
+            this.$watch('preview', (value) => {
+                // Update the item in the history list
+                if (value) {
+                    this.$store.recents.upsert(value);
+                }
+            });
         },
 
         /** @param {File} file */
@@ -102,6 +136,7 @@ export function transcriberView() {
 
             let isValid = this.isFileValid(file);
             this.file = isValid ? file : null;
+            if (this.file) this.readFileSeconds(this.file);
         },
 
         /** @param {File} file */
@@ -120,8 +155,8 @@ export function transcriberView() {
                 'video/webm'
             ];
 
-            if (file.size > 25 * 1024 * 1024) {
-                toast.error(__('File size must be less than 25MB.'));
+            if (file.size > this.maxBytes) {
+                toast.error(__('The file must be :size MB or less.').replace(':size', Math.floor(this.maxBytes / 1048576)));
                 return false;
             }
 
@@ -144,11 +179,11 @@ export function transcriberView() {
 
         micUnavailableMessage() {
             if (!window.isSecureContext) {
-                return __("L'enregistrement nécessite une connexion sécurisée (HTTPS ou localhost).");
+                return __("Recording requires a secure connection (HTTPS or localhost).");
             }
 
             if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-                return __("L'enregistrement audio n'est pas supporté par ce navigateur.");
+                return __("This browser doesn’t support audio recording.");
             }
 
             return null;
@@ -182,7 +217,7 @@ export function transcriberView() {
             }
 
             if (!navigator.mediaDevices?.getDisplayMedia) {
-                toast.error(__("La capture d'onglet n'est pas supportée par ce navigateur (utilisez Chrome ou Edge)."));
+                toast.error(__("This browser doesn’t support tab capture (use Chrome or Edge)."));
                 return;
             }
 
@@ -190,7 +225,7 @@ export function transcriberView() {
                 .then(async (displayStream) => {
                     if (!displayStream.getAudioTracks().length) {
                         displayStream.getTracks().forEach((track) => track.stop());
-                        toast.error(__("Aucun son d'onglet capturé. Cochez « Partager l'audio de l'onglet » dans la fenêtre de partage."));
+                        toast.error(__("No tab audio captured. Check “Share tab audio” in the sharing window."));
                         return;
                     }
 
@@ -203,7 +238,7 @@ export function transcriberView() {
 
                     this.beginMixedRecorder(displayStream, micStream);
                 })
-                .catch(() => toast.error(__('Capture annulée ou refusée.')));
+                .catch(() => toast.error(__('Capture canceled or denied.')));
         },
 
         /**
@@ -215,7 +250,7 @@ export function transcriberView() {
             if (!AudioContextClass) {
                 this.stopStreamTracks(displayStream);
                 this.stopStreamTracks(micStream);
-                toast.error(__("L'enregistrement audio n'est pas supporté par ce navigateur."));
+                toast.error(__("This browser doesn’t support audio recording."));
                 return;
             }
 
@@ -254,7 +289,7 @@ export function transcriberView() {
 
             const mimeType = this.supportedRecordingMimeType();
             if (!mimeType) {
-                toast.error(__("Aucun format d'enregistrement compatible n'est supporté par ce navigateur."));
+                toast.error(__("This browser doesn’t support any compatible recording format."));
                 this.cleanupRecording();
                 return;
             }
@@ -266,7 +301,7 @@ export function transcriberView() {
                     audioBitsPerSecond: 32000,
                 });
             } catch (error) {
-                toast.error(__("Impossible de démarrer l'enregistrement audio sur ce navigateur."));
+                toast.error(__("Couldn’t start audio recording in this browser."));
                 this.mediaRecorder = null;
                 this.cleanupRecording();
                 return;
@@ -274,9 +309,11 @@ export function transcriberView() {
 
             this.recordingMimeType = mimeType;
 
+            if (!embedded) clearBackup();
             this.mediaRecorder.ondataavailable = (event) => {
                 if (event.data && event.data.size > 0) {
                     this.audioChunks.push(event.data);
+                    if (!embedded) saveChunk(mimeType, event.data);
                 }
             };
 
@@ -289,6 +326,7 @@ export function transcriberView() {
             this.mediaRecorder.start(1000);
 
             this.isRecording = true;
+            this.guardLeaving();
             this.recordingSeconds = 0;
             this.recordingTime = '00:00';
             this.recordingTimer = setInterval(() => this.tickRecording(), 1000);
@@ -446,9 +484,9 @@ export function transcriberView() {
             const seconds = this.recordingSeconds % 60;
             this.recordingTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
-            // ~1h at 32kbps stays under the 25MB transcription limit.
-            if (this.recordingSeconds >= 3600) {
-                toast.show(__("Enregistrement arrêté à la limite d'une heure."), 'ti ti-microphone');
+            // 1 h 30 at 32 kb/s is about 21 MB: under the provider's 25 MB even without ffmpeg (t05).
+            if (this.recordingSeconds >= 5400) {
+                toast.show(__('Recording stopped at the 1 h 30 limit.'), 'ti ti-microphone');
                 this.stopRecording();
             }
         },
@@ -518,6 +556,7 @@ export function transcriberView() {
         cleanupRecording() {
             this.stopSpeechRecognition();
             this.isRecording = false;
+            this.guardLeaving();
             this.isPaused = false;
             this.recordingLevel = 0;
 
@@ -614,7 +653,7 @@ export function transcriberView() {
 
         markerMeta(type) {
             const map = {
-                decision: { icon: 'ti-flag-3', label: __('Décision') },
+                decision: { icon: 'ti-flag-3', label: __('Decision') },
                 action: { icon: 'ti-list-check', label: __('Action') },
                 important: { icon: 'ti-star', label: __('Important') },
             };
@@ -664,6 +703,7 @@ export function transcriberView() {
             }
 
             this.isProcessing = true;
+            this.guardLeaving();
 
             try {
                 const formData = new FormData();
@@ -671,6 +711,8 @@ export function transcriberView() {
 
                 const response = await api.post('/ai/transcriptions', formData);
                 let transcription = await response.json();
+                // Received by the server: the copy kept in this browser is no longer needed.
+                clearBackup();
                 let captureMetaSaved = true;
 
                 if (this.captureMarkers.length || this.captureNotes.trim()) {
@@ -694,18 +736,19 @@ export function transcriberView() {
                     } catch (error) {
                         captureMetaSaved = false;
                         toast.show(
-                            __('La transcription est créée, mais les notes et marqueurs n’ont pas pu être sauvegardés. Ils restent visibles dans cette session.'),
-                            'ti ti-alert-circle'
+                            __('The transcription was created, but the notes and markers couldn’t be saved. They remain visible in this session.'),
+                            'ti ti-alert-square-rounded'
                         );
                     }
                 }
 
-                if (this.history === null) {
-                    this.history = [];
+                // A page hosting the capture (a document, e09) takes the transcription where it was asked for.
+                if (typeof this.onGenerated === 'function') {
+                    this.onGenerated(transcription);
+                } else {
+                    this.$store.recents.add(transcription);
+                    this.select(transcription);
                 }
-
-                this.history.push(transcription);
-                this.select(transcription);
 
                 if (el?.reset) {
                     el.reset();
@@ -721,6 +764,7 @@ export function transcriberView() {
                 // selected file and capture draft so the user can retry.
             } finally {
                 this.isProcessing = false;
+                this.guardLeaving();
             }
         },
 
@@ -789,7 +833,7 @@ export function transcriberView() {
 
             this.workFolderLink = {
                 folder_id: '',
-                title: transcription.title || __('Ressource sans titre'),
+                title: transcription.title || __('Untitled resource'),
             };
             this.fetchWorkFolders();
             window.modal.open('link-work-folder-modal');
@@ -802,7 +846,7 @@ export function transcriberView() {
 
             this.workFolderMemory = {
                 folder_id: '',
-                title: `Synthèse - ${transcription.title || __('Transcription')}`,
+                title: __('Summary - :title').replace(':title', transcription.title || __('Transcription')),
             };
             this.fetchWorkFolders();
             window.modal.open('save-work-folder-memory-modal');
@@ -844,7 +888,7 @@ export function transcriberView() {
             })
                 .then(() => {
                     window.modal.close();
-                    toast.success(__('Objet lié au dossier.'));
+                    toast.success(__('Item linked to the folder.'));
                 })
                 .finally(() => {
                     this.isLinkingWorkFolder = false;
@@ -869,10 +913,10 @@ export function transcriberView() {
             }, { errorHandler: false })
                 .then(() => {
                     window.modal.close();
-                    toast.success(__('Synthèse enregistrée dans la mémoire du dossier.'));
+                    toast.success(__('Summary saved to the folder’s memory.'));
                 })
                 .catch(() => {
-                    toast.error(__('Impossible d’enregistrer la synthèse dans la mémoire du dossier.'));
+                    toast.error(__('Couldn’t save the summary to the folder’s memory.'));
                 })
                 .finally(() => {
                     this.isSavingWorkFolderMemory = false;
@@ -895,14 +939,14 @@ export function transcriberView() {
                     this.preview = null;
                     window.modal.close();
 
-                    toast.show(__('La transcription a été supprimée.'), 'ti ti-trash');
+                    toast.show(__('Transcription deleted.'), 'ti ti-trash');
                     this.isDeleting = false;
 
                     let url = new URL(window.location.href);
                     url.pathname = '/app/transcriber/';
                     window.history.pushState({}, '', url);
 
-                    this.history.splice(this.history.indexOf(transcription), 1);
+                    this.$store.recents.remove(transcription.id);
                 })
                 .catch(error => this.isDeleting = false);
         },

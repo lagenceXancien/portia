@@ -5,6 +5,7 @@ import { __ } from "./translate";
 export class CreditElement extends HTMLElement {
     static observedAttributes = [
         'data-value',
+        'data-empty-label',
         'lang',
 
         'format',
@@ -32,7 +33,7 @@ export class CreditElement extends HTMLElement {
         let showFraction = this.getAttribute('fraction') || this.dataset.fraction;
 
         if (value === '' || value === 'null' || isNaN(value) || value === null) {
-            this.textContent = format.replaceAll(':count', __('Unlimited'));;
+            this.textContent = format.replaceAll(':count', this.dataset.emptyLabel ?? __('Unlimited'));
             return;
         }
 

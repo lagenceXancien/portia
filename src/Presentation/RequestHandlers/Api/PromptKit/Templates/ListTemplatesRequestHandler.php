@@ -12,6 +12,7 @@ use Preset\Application\Services\PromptKitPlanService;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\ValueObjects\Scope;
 use Preset\Domain\ValueObjects\Status;
+use Preset\Domain\ValueObjects\Type;
 use Presentation\Resources\Api\PromptKitTemplateResource;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -42,6 +43,7 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
         if (!$this->plans->isEnabled($workspace)) {
             return new JsonResponse([
                 'object' => 'promptkit_template_list',
+                'data' => [],
                 'system' => [],
                 'mine' => [],
                 'workspace' => [],
@@ -52,7 +54,7 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
 
         $system = $this->listSystemTemplates($params);
         $mine = $this->listOwnedTemplates($workspace, $user, $params);
-        $shared = $this->listWorkspaceTemplates($workspace, $params);
+        $shared = $this->listWorkspaceTemplates($workspace, $user, $params);
 
         $seen = [];
         $map = static function (array $items) use (&$seen): array {
@@ -71,11 +73,20 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
             return $output;
         };
 
-        return new JsonResponse([
-            'object' => 'promptkit_template_list',
+        $groups = [
             'system' => $map($system),
             'mine' => $map($mine),
             'workspace' => $map($shared),
+        ];
+
+        return new JsonResponse([
+            'object' => 'promptkit_template_list',
+
+            // The three groups drive the PromptKit library, which shows them
+            // apart. Every other picker in the app reads the collection shape
+            // the rest of the API returns, so serve that too.
+            'data' => array_merge(...array_values($groups)),
+            ...$groups,
         ]);
     }
 
@@ -119,11 +130,13 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
      */
     private function listWorkspaceTemplates(
         WorkspaceEntity $workspace,
+        UserEntity $user,
         object $params,
     ): array {
         $cmd = new ListPresetsCommand();
         $cmd->status = Status::ACTIVE;
         $cmd->workspace = $workspace;
+        $cmd->user = $user;
         $cmd->sharedWithWorkspace = true;
         $this->applyFilters($cmd, $params);
 
@@ -147,7 +160,21 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
             $cmd->setOrderBy($sort[0], $sort[1] ?? 'asc');
         }
 
-        $cmd->setLimit(MaxResults::MAX);
+        $cmd->setLimit($this->limitOf($params));
+    }
+
+    /**
+     * The library shows every template it can, so the default stays unbounded.
+     * A picker asking for a page used to be served the whole catalogue
+     * regardless; its `limit` is honoured now.
+     */
+    private function limitOf(object $params): int
+    {
+        if (!property_exists($params, 'limit') || !is_numeric($params->limit)) {
+            return MaxResults::MAX;
+        }
+
+        return max(1, min((int) $params->limit, MaxResults::MAX));
     }
 
     /**
@@ -164,7 +191,10 @@ class ListTemplatesRequestHandler extends TemplateApi implements RequestHandlerI
 
     private function isDisplayableTemplate(PresetEntity $preset): bool
     {
-        return trim($preset->getTitle()->value) !== ''
+        // PromptKit's templates are written ones. The Studios' styles and the Image and Video templates (V5) share the
+        // table and were listed here too (06/10).
+        return $preset->getType() === Type::COMPLETION
+            && trim($preset->getTitle()->value) !== ''
             && trim((string) $preset->getTemplate()->value) !== '';
     }
 }

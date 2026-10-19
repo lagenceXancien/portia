@@ -80,8 +80,11 @@ class XlsxGenerator
             );
         }
 
+        // Une variable, pas un littéral : le paramètre est passé par référence
+        // et « [] » faisait planter tout export de texte (audit C2-22).
+        $used = [];
         return $rows === [] ? [] : [[
-            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
+            'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $used),
             'rows' => $rows,
         ]];
     }
@@ -132,8 +135,9 @@ class XlsxGenerator
 
         if ($this->isList($decoded)) {
             $rows = $this->rowsFromValue($decoded);
+            $used = [];
             return $rows === [] ? [] : [[
-                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $this->noSheetNames()),
+                'name' => $this->uniqueSheetName($title !== '' ? $title : 'Sheet 1', $used),
                 'rows' => $rows,
             ]];
         }
@@ -399,17 +403,6 @@ XML;
             return trim($m[1]);
         }
         return $content;
-    }
-
-    /**
-     * A fresh, writable list for a single-sheet workbook: a literal cannot
-     * be passed by reference, which crashed every textual export (C2-22).
-     *
-     * @return array<int,string>
-     */
-    private function noSheetNames(): array
-    {
-        return [];
     }
 
     private function uniqueSheetName(string $name, array &$used): string

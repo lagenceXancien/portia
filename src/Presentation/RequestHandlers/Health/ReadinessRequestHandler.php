@@ -47,6 +47,7 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
         private bool $lumaSweeperEnabled = false,
         #[Inject('config.security.luma_temp_input_sweeper_max_staleness')]
         private int $lumaSweeperMaxStaleness = 7_200,
+        private ?\AgentWork\Application\MissionObservability $missions = null,
         private ?CacheInterface $cache = null,
     ) {
     }
@@ -94,7 +95,13 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
             'database' => $this->databaseIsReady(),
             'configuration' => $this->configuration->isConfigured(),
             ...$this->storage->checks(),
+            // V5.1, 04/10: a stale metadata cache answered "ready" while every page failed.
+            'doctrine_mapping' => $this->mappingIsReady(),
         ];
+
+        if ($this->missions !== null) {
+            $checks['mission_dispatcher'] = $this->missions->isFresh();
+        }
 
         if ($this->providerRemoteAssetsEnabled) {
             $checks['luma_input_sweeper'] = $this->lumaSweeperEnabled
@@ -139,6 +146,26 @@ final class ReadinessRequestHandler implements RequestHandlerInterface
             return (string) $this->entityManager
                 ->getConnection()
                 ->fetchOne('SELECT 1') === '1';
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * 04/10: after a deploy the metadata cache held « id_id », « title_title »…
+     * for every embedded column; the site answered « ready » while each page
+     * failed. Reading a row through the mapping of three core entities fails on
+     * such a cache (an empty table still runs the query).
+     */
+    private function mappingIsReady(): bool
+    {
+        try {
+            foreach ([\Billing\Domain\Entities\PlanEntity::class, \User\Domain\Entities\UserEntity::class, \Workspace\Domain\Entities\WorkspaceEntity::class] as $class) {
+                $this->entityManager->getRepository($class)->createQueryBuilder('e')
+                    ->select('e')->setMaxResults(1)->getQuery()->getResult();
+            }
+            $this->entityManager->clear();
+            return true;
         } catch (Throwable) {
             return false;
         }

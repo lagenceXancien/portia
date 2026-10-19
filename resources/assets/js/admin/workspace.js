@@ -5,9 +5,39 @@ import api from './api';
 import { toast } from '../base/toast';
 import { listResources } from './helpers';
 
+import { __ } from '../base/translate';
+
 export function workspaceView() {
-    Alpine.data('workspace', (workspace, ranges = [], range = 'last_30_days') => ({
+    Alpine.data('workspace', (workspace, ranges = [], range = 'last_30_days', knowledge = {}) => ({
         workspace: workspace,
+        knowledge: {
+            globally_authorized: false,
+            platform_operational: false,
+            workspace_enabled: false,
+            effective_access_approved: false,
+            ...knowledge,
+        },
+        knowledgeProcessing: false,
+        knowledgeVerifying: false,
+
+        // One state for the badge, the service tile and the alert, so they
+        // can never contradict each other (it said « Operational » during the
+        // 30/09 outage because it only looked at the platform settings).
+        get knowledgeState() {
+            if (this.workspace.kind !== 'shared') {
+                return 'personal';
+            }
+            const k = this.knowledge;
+            if (k.workspace_enabled && k.connection_healthy === false && k.status !== 'not_configured') {
+                return 'interrupted';
+            }
+            if (!k.globally_authorized || !k.platform_operational || !k.workspace_enabled || !k.effective_access_approved) {
+                return 'setup';
+            }
+
+            return k.status === 'ready' ? 'operational' : 'verifying';
+        },
+        kindSelection: workspace.kind || 'shared',
         isProcessing: false,
         plans: [],
         orders: [],
@@ -56,10 +86,100 @@ export function workspaceView() {
                     this.workspace = response.data;
                     this.isProcessing = false;
 
-                    toast.success('Workspace name updated!');
+                    toast.success(__('Workspace name updated!'));
 
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);
+        },
+
+        updateKind() {
+            const confirmsSuggestedKind = this.workspace.kind_review_required
+                && this.kindSelection === this.workspace.kind;
+
+            if (this.isProcessing || (!confirmsSuggestedKind && this.kindSelection === this.workspace.kind)) {
+                return;
+            }
+            // Passer en personnel coupe Microsoft 365 : la fenêtre de
+            // confirmation appelle saveKind().
+            if (this.kindSelection === 'personal') {
+                window.modal.open('workspace-kind-modal');
+                return;
+            }
+
+            this.saveKind();
+        },
+
+        saveKind() {
+            if (this.isProcessing) {
+                return;
+            }
+
+            const confirmsSuggestedKind = this.workspace.kind_review_required
+                && this.kindSelection === this.workspace.kind;
+
+            this.isProcessing = true;
+            api.patch(`/workspaces/${this.workspace.id}`, { kind: this.kindSelection })
+                .then(response => {
+                    this.workspace = response.data;
+                    this.kindSelection = response.data.kind;
+                    toast.success(confirmsSuggestedKind
+                        ? __('Workspace classification confirmed.')
+                        : __('Workspace type updated.'));
+                    window.modal.close();
+                })
+                .catch(() => {
+                    this.kindSelection = this.workspace.kind;
+                })
+                .finally(() => this.isProcessing = false);
+        },
+
+        updateKnowledgeApproval(approved) {
+            if (this.knowledgeProcessing) {
+                return;
+            }
+            // Approuver passe par la fenêtre de confirmation, qui appelle
+            // saveKnowledgeApproval(true).
+            if (approved) {
+                window.modal.open('workspace-knowledge-approval-modal');
+                return;
+            }
+
+            this.saveKnowledgeApproval(false);
+        },
+
+        verifyKnowledge() {
+            if (this.knowledgeVerifying) {
+                return;
+            }
+
+            this.knowledgeVerifying = true;
+            api.post(`/workspaces/${this.workspace.id}/knowledge/verify`)
+                .then(response => {
+                    this.knowledge = response.data;
+                    if (this.knowledge.connection_healthy) {
+                        toast.success(__('The document service answers again. AX BRAIN is back for this workspace.'));
+                    } else {
+                        toast.error(this.knowledge.error_label || __('The document service still doesn’t answer.'));
+                    }
+                })
+                .finally(() => this.knowledgeVerifying = false);
+        },
+
+        saveKnowledgeApproval(approved) {
+            if (this.knowledgeProcessing) {
+                return;
+            }
+
+            this.knowledgeProcessing = true;
+            api.patch(`/workspaces/${this.workspace.id}/knowledge`, {
+                effective_access_approved: approved,
+            }).then(response => {
+                this.knowledge = response.data;
+                toast.success(approved
+                    ? __('Secure check V2 approved for this workspace.')
+                    : __('Secure check approval withdrawn.'));
+                window.modal.close();
+            }).finally(() => this.knowledgeProcessing = false);
         },
 
         subscribe(plan_id) {
@@ -77,7 +197,7 @@ export function workspaceView() {
                     this.workspace.subscription = response.data;
                     this.isProcessing = false;
 
-                    toast.success('Subscription created successfully!');
+                    toast.success(__('Subscription created successfully!'));
 
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);
@@ -97,7 +217,7 @@ export function workspaceView() {
                     this.workspace = { ...this.workspace, ...response.data };
                     this.isProcessing = false;
 
-                    toast.success('Add-on credits adjusted successfully!');
+                    toast.success(__('Add-on credits adjusted successfully!'));
 
                     window.modal.close();
                 }).catch(error => this.isProcessing = false);

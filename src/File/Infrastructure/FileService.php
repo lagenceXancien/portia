@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace File\Infrastructure;
 
 use File\Domain\Entities\AbstractFileEntity;
-use League\Flysystem\FilesystemOperator;
 use Shared\Infrastructure\FileSystem\CdnInterface;
-use Shared\Infrastructure\FileSystem\StorageResolver;
+use Shared\Infrastructure\FileSystem\FileSystemInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 
 class FileService
@@ -15,13 +14,17 @@ class FileService
     public function __construct(
         private CdnInterface $cdn,
         private PrivateStorageInterface $privateStorage,
-        private ?StorageResolver $storages = null,
     ) {
     }
 
     public function getFileContents(AbstractFileEntity $file): string
     {
         return $this->storageFor($file)->read($file->getObjectKey()->value);
+    }
+    /** @return resource */
+    public function getFileStream(AbstractFileEntity $file)
+    {
+        return $this->storageFor($file)->readStream($file->getObjectKey()->value);
     }
 
     public function delete(AbstractFileEntity $file): void
@@ -34,17 +37,17 @@ class FileService
         }
     }
 
-    private function storageFor(AbstractFileEntity $file): FilesystemOperator
+    /** Resume a server-recorded deletion after its database reference was removed. */
+    public function deleteRecordedObject(string $storageName, string $path): void
     {
-        $key = $file->getStorage()->value;
-        if ($key === PrivateStorageInterface::LOOKUP_KEY) {
-            return $this->privateStorage;
-        }
+        $storage = $storageName === PrivateStorageInterface::LOOKUP_KEY ? $this->privateStorage : $this->cdn;
+        if ($storage->fileExists($path)) { $storage->delete($path); }
+    }
 
-        // A file stays in the storage recorded with it until it is migrated:
-        // the adapter selected today is only the one new files go to.
-        if ($this->storages !== null && $key !== $this->cdn->getAdapterLookupKey()) {
-            return $this->storages->forKey($key);
+    private function storageFor(AbstractFileEntity $file): FileSystemInterface
+    {
+        if ($file->getStorage()->value === PrivateStorageInterface::LOOKUP_KEY) {
+            return $this->privateStorage;
         }
 
         return $this->cdn;

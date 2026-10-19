@@ -29,6 +29,7 @@ class Client
         private StreamFactoryInterface $streamFactory,
         #[Inject('option.falai.api_key')]
         private ?string $apiKey = null,
+        private ?\Ai\Application\Services\ProviderAlerts $alerts = null,
     ) {
     }
 
@@ -89,7 +90,7 @@ class Client
         $code = $response->getStatusCode();
 
         if ($code === 401) {
-            throw new ApiException('Incorrect Fal AI API key provided. Please contact your workspace owner.');
+            throw new ApiException('The Fal AI API key is incorrect. Contact your workspace owner.');
         }
         if ($code < 200 || $code >= 300) {
             throw $this->responseException(
@@ -206,7 +207,7 @@ class Client
         ) {
             $error = $this->responseDetails(
                 $response,
-                'La génération a échoué chez le fournisseur.',
+                'Generation failed at the provider.',
             );
             if ($error['retryable']) {
                 return null;
@@ -224,12 +225,18 @@ class Client
                 $response,
                 ProviderResponseReader::MAX_RESULT_JSON_BYTES,
             ));
+            $billableUnits = trim(
+                $response->getHeaderLine('x-fal-billable-units')
+            );
 
             return (object) [
                 'status' => 'OK',
                 'payload' => $payload instanceof stdClass
                     ? $payload
                     : new stdClass(),
+                'billable_units' => is_numeric($billableUnits)
+                    ? (float) $billableUnits
+                    : null,
             ];
         } catch (Throwable) {
             return null;
@@ -267,7 +274,7 @@ class Client
         string $contentType
     ): string {
         if (!$this->apiKey) {
-            throw new ApiException('Incorrect Fal AI API key provided. Please contact your workspace owner.');
+            throw new ApiException('The Fal AI API key is incorrect. Contact your workspace owner.');
         }
 
         $initReq = $this->requestFactory
@@ -397,6 +404,11 @@ class Client
         string $fallbackMessage,
     ): ApiException {
         $error = $this->responseDetails($response, $fallbackMessage);
+        // « User is locked. Reason: Exhausted balance » (403, 28/09): the admins are told, the person is not.
+        if (stripos($error['message'], 'exhausted balance') !== false) {
+            $this->alerts?->exhausted('fal', $error['message']);
+            return new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException();
+        }
 
         return new ApiException($error['message']);
     }
@@ -501,9 +513,9 @@ class Client
                 )
             ) {
                 $suggestion = trim((string) ($error->extra_info->prompt_suggestion ?? ''));
-                $friendly = 'Cette demande a été refusée par le contrôle de sécurité du modèle. '
-                    . 'Vérifiez que le texte et les médias fournis respectent les règles du '
-                    . 'fournisseur, puis réessayez avec une autre description ou un autre média.';
+                $friendly = 'This request was blocked by the model’s safety check. '
+                    . 'Make sure your text and media follow the provider’s rules, '
+                    . 'then try again with a different description or media.';
 
                 if ($suggestion !== '') {
                     $friendly .= ' Suggestion: ' . $suggestion;
@@ -513,7 +525,9 @@ class Client
             }
 
             if ($message !== '') {
-                return $message;
+                // « Field required » sans le champ n'apprend rien : fal le donne dans loc (30/09, Kling O1 Image sans image_urls).
+                $field = is_array($error->loc ?? null) ? end($error->loc) : null;
+                return is_string($field) && $field !== 'body' ? $message . ': ' . $field : $message;
             }
 
             if (isset($error->error)) {

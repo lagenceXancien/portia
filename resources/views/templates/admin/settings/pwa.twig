@@ -33,7 +33,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="pwa[is_enabled]" class="hidden peer" {{ option.pwa.is_enabled is defined and option.pwa.is_enabled ? 'checked' : '' }} x-model="status">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('input-value', 'Disabled') }}
@@ -124,7 +124,7 @@
 							<label class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" class="hidden peer" value="1" {{ pwa.icons[0].purpose is defined and "maskable" in pwa.icons[0].purpose ? 'checked' : '' }} disabled>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Disabled') }}

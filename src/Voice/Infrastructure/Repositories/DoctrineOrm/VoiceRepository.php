@@ -99,6 +99,24 @@ class VoiceRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->filter(static function (QueryBuilder $qb) use ($ids): void {
+            if ($ids === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+            $qb->andWhere(self::ALIAS . '.id.value IN (:accessIds)')
+                ->setParameter(
+                    'accessIds',
+                    array_map(static fn (Id $id): string => $id->getValue()->getBytes(), $ids),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
     public function filterByAccess(
         Id|UserEntity $user,
         Id|WorkspaceEntity $workspace
@@ -328,7 +346,7 @@ class VoiceRepository extends AbstractRepository implements
      * Returns the sort key based on the given SortParameter.
      *
      * @param SortParameter $param The sort parameter.
-     * @return null|string The sort key or null if the sort parameter is not 
+     * @return null|string The sort key or null if the sort parameter is not
      * recognized.
      */
     private function getSortKey(
@@ -345,11 +363,11 @@ class VoiceRepository extends AbstractRepository implements
     }
 
     /**
-     * Returns the compare value based on the current sort parameter 
+     * Returns the compare value based on the current sort parameter
      * and the given VoiceEntity.
      *
      * @param VoiceEntity $cursor The category entity to compare.
-     * @return null|string|DateTimeInterface The compare value or null if the 
+     * @return null|string|DateTimeInterface The compare value or null if the
      * sort parameter is not recognized.
      */
     private function getCompareValue(

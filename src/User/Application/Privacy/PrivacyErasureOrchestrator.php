@@ -37,6 +37,14 @@ final class PrivacyErasureOrchestrator implements
         ?UserEntity $actor = null,
         string $actorType = 'user',
     ): PrivacyErasureReceipt {
+        return $this->eraseImmediately($user, $actor, $actorType);
+    }
+
+    private function createRequest(
+        UserEntity $user,
+        ?UserEntity $actor = null,
+        string $actorType = 'user',
+    ): PrivacyErasureReceipt {
         $this->assertRequestActor($actor, $actorType);
         $digest = $this->hasher->forUser($user);
         $existing = $this->store->receiptByDigest($digest);
@@ -69,6 +77,40 @@ final class PrivacyErasureOrchestrator implements
             $receipt,
             $decision->policyVersion,
         );
+
+        return $receipt;
+    }
+
+    public function eraseImmediately(
+        UserEntity $user,
+        ?UserEntity $actor = null,
+        string $actorType = 'user',
+    ): PrivacyErasureReceipt {
+        $receipt = $this->createRequest($user, $actor, $actorType);
+        $maximumPasses = (count(PrivacyErasureStep::ordered()) * 3) + 3;
+
+        for ($pass = 0; $pass < $maximumPasses; $pass++) {
+            if (in_array($receipt->status, [
+                PrivacyErasureStatus::COMPLETED,
+                PrivacyErasureStatus::HELD,
+                PrivacyErasureStatus::FAILED,
+            ], true)) {
+                break;
+            }
+
+            $receipt = $this->process($receipt->receiptId);
+        }
+
+        if (!in_array($receipt->status, [
+            PrivacyErasureStatus::COMPLETED,
+            PrivacyErasureStatus::HELD,
+        ], true)) {
+            throw new \RuntimeException(
+                'Immediate account erasure did not complete: '
+                . $receipt->status->value
+                . ($receipt->failureCode === null ? '' : ':' . $receipt->failureCode)
+            );
+        }
 
         return $receipt;
     }
@@ -122,7 +164,11 @@ final class PrivacyErasureOrchestrator implements
         try {
             $this->executor->execute($requestId, $step);
         } catch (Throwable $error) {
-            $failureCode = $this->errorCode($error);
+            $failureCode = substr(
+                $this->errorCode($error) . '_' . $step->value,
+                0,
+                64,
+            );
             $this->store->steps()->failStep(
                 $requestId,
                 $step,
@@ -171,6 +217,13 @@ final class PrivacyErasureOrchestrator implements
         );
     }
 
+    /**
+     * Seul consommateur a vouloir la version stricte de `record()`.
+     *
+     * L'outbox a besoin que l'echec remonte : sans exception, l'etape serait
+     * acquittee alors que rien n'a ete inscrit, et la trace d'une suppression
+     * irreversible disparaitrait. Ne pas basculer sur `recordBestEffort()`.
+     */
     private function flushPendingStepAudits(string $requestId): bool
     {
         while (

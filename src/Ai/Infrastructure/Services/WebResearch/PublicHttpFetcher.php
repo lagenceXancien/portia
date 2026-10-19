@@ -25,6 +25,7 @@ final class PublicHttpFetcher
         int $redirectsLeft = self::DEFAULT_MAX_REDIRECTS,
         ?array $allowedHosts = null,
         bool $requireHttps = false,
+        int $maxDurationSeconds = self::DEFAULT_TIMEOUT_SECONDS,
     ): PublicHttpResponse {
         try {
             return $this->doFetch(
@@ -33,6 +34,7 @@ final class PublicHttpFetcher
                 $redirectsLeft,
                 $allowedHosts,
                 $requireHttps,
+                $maxDurationSeconds,
             );
         } catch (WebResearchRequestException $error) {
             throw $error;
@@ -50,19 +52,61 @@ final class PublicHttpFetcher
         int $redirectsLeft,
         ?array $allowedHosts,
         bool $requireHttps,
+        int $maxDurationSeconds,
     ): PublicHttpResponse {
         if ($maxBytes < 1) {
             throw new WebResearchRequestException('Response size limit must be positive.');
+        }
+        if ($maxDurationSeconds < 1) {
+            throw new WebResearchRequestException('Response duration limit must be positive.');
         }
 
         $validated = $this->guard->validate($url);
         $this->assertAllowedTransport($validated->url, $requireHttps);
         $this->assertAllowedHost($validated->host, $allowedHosts);
+
+        $lastTransportError = null;
+        foreach ($validated->ips as $ip) {
+            try {
+                return $this->doFetchFromAddress(
+                    $validated,
+                    $ip,
+                    $maxBytes,
+                    $redirectsLeft,
+                    $allowedHosts,
+                    $requireHttps,
+                    $maxDurationSeconds,
+                );
+            } catch (TransportExceptionInterface $error) {
+                // A hostname can legitimately expose several public routes
+                // (for example IPv4 plus a DNS64/NAT64 address). Pinning is
+                // still required against DNS rebinding, but an unreachable
+                // first route must not make a completed provider asset
+                // impossible to retrieve.
+                $lastTransportError = $error;
+            }
+        }
+
+        throw new WebResearchRequestException(
+            'The remote resource could not be reached.',
+            previous: $lastTransportError,
+        );
+    }
+
+    private function doFetchFromAddress(
+        ValidatedPublicUrl $validated,
+        string $ip,
+        int $maxBytes,
+        int $redirectsLeft,
+        ?array $allowedHosts,
+        bool $requireHttps,
+        int $maxDurationSeconds,
+    ): PublicHttpResponse {
         $response = $this->client->request('GET', $validated->url, [
             'max_redirects' => 0,
             'timeout' => self::DEFAULT_TIMEOUT_SECONDS,
-            'max_duration' => self::DEFAULT_TIMEOUT_SECONDS,
-            'resolve' => [$validated->host => $validated->ips[0]],
+            'max_duration' => $maxDurationSeconds,
+            'resolve' => [$validated->host => $ip],
             'headers' => [
                 'Accept' => 'text/html,application/pdf,text/plain,application/json,application/xml;q=0.9,*/*;q=0.1',
                 'User-Agent' => 'Avatawork-SafeFetcher/1.0',
@@ -85,12 +129,20 @@ final class PublicHttpFetcher
                 $redirectsLeft - 1,
                 $allowedHosts,
                 $requireHttps,
+                $maxDurationSeconds,
             );
         }
 
         if ($status < 200 || $status >= 300) {
             $response->cancel();
-            throw new WebResearchRequestException('Remote server returned HTTP ' . $status . '.');
+            // Carrying the status is what lets a caller tell a definitive
+            // refusal from a transient failure. Every throw site left this
+            // null, so WebIngestionCrawlLaunchService::isDefinitiveRejection()
+            // could never return true and a 403 was retried like a timeout.
+            throw new WebResearchRequestException(
+                'Remote server returned HTTP ' . $status . '.',
+                $status,
+            );
         }
 
         $declaredLength = isset($headers['content-length'][0])

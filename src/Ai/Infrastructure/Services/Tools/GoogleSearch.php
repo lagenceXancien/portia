@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Tools;
 
+use Ai\Domain\Entities\MessageEntity;
 use DateTimeImmutable;
 use DateTimeZone;
 use Ai\Domain\Entities\ConversationEntity;
@@ -18,6 +19,9 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Billing\Domain\Services\BillingService;
 
 class GoogleSearch extends AbstractTool implements ToolInterface
 {
@@ -29,13 +33,13 @@ class GoogleSearch extends AbstractTool implements ToolInterface
         private RequestFactoryInterface $requestFactory,
         private StreamFactoryInterface $streamFactory,
         private CostCalculator $calc,
-
         #[Inject('option.serper.api_key')]
         private ?string $apiKey = null,
-
         #[Inject('option.features.tools.google_search.is_enabled')]
         private ?bool $isEnabled = null,
-    ) {}
+        private ?BillingService $billing = null,
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -50,7 +54,9 @@ class GoogleSearch extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
         $date = $this->currentDateContext();
 
@@ -493,6 +499,18 @@ class GoogleSearch extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        // Provider first, cost afterwards was the rule here: a workspace at
+        // zero credit could drive twenty rounds of paid calls. Check first,
+        // and hand the model a result instead of failing the whole answer.
+        try {
+            $this->billing?->assertCanConsume($workspace, new Model('serper'));
+        } catch (InsufficientCreditsException | UsageLimitException $error) {
+            throw new CallException(
+                'Not enough credit for Google search. Answer without it and tell the user.',
+                previous: $error
+            );
+        }
+
         $query = (string) ($params['query'] ?? '');
         $hl = (string) ($params['hl'] ?? 'en');
         $gl = (string) ($params['gl'] ?? 'us');

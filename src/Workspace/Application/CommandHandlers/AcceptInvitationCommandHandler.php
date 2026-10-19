@@ -20,6 +20,7 @@ class AcceptInvitationCommandHandler
     /**
      * @throws WorkspaceNotFoundException
      * @throws InvitationNotFoundException
+     * @throws \Workspace\Domain\Exceptions\InvitationEmailMismatchException
      */
     public function handle(AcceptInvitationCommand $cmd): WorkspaceEntity
     {

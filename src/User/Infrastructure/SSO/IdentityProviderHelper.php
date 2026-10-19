@@ -177,6 +177,59 @@ class IdentityProviderHelper
         return new OAuthTokenResponse($data->access_token, $idToken);
     }
 
+    /**
+     * Exchanges an authorization code using certificate/workload assertion
+     * parameters supplied by a credential adapter. No static secret is
+     * required by this path.
+     *
+     * @param array<string,string> $clientAuthentication
+     */
+    public function exchangeCodeWithClientAuthentication(
+        string $provider,
+        string $tokenUrl,
+        string $clientId,
+        array $clientAuthentication,
+        string $code,
+        OAuthTransaction $transaction,
+    ): OAuthTokenResponse {
+        if (
+            trim($clientId) === ''
+            || trim($code) === ''
+            || $transaction->provider !== $provider
+            || isset($clientAuthentication['client_secret'])
+            || trim((string) ($clientAuthentication['client_assertion'] ?? '')) === ''
+        ) {
+            throw new InvalidCodeException($code);
+        }
+
+        $payload = array_merge($clientAuthentication, [
+            'client_id' => $clientId,
+            'code' => $code,
+            'grant_type' => 'authorization_code',
+            'redirect_uri' => $this->redirects->forProvider($provider),
+            'code_verifier' => $transaction->codeVerifier,
+        ]);
+        $request = $this->factory->createRequest(RequestMethod::POST->value, $tokenUrl)
+            ->withHeader('Accept', 'application/json')
+            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+            ->withBody($this->streamFactory->createStream(http_build_query($payload)));
+        $response = $this->client->sendRequest($request);
+        if ($response->getStatusCode() !== StatusCode::OK->value) {
+            throw new InvalidCodeException($code);
+        }
+
+        try {
+            $data = json_decode($response->getBody()->getContents(), false, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw new InvalidCodeException($code, previous: $exception);
+        }
+        if (!is_object($data) || !is_string($data->id_token ?? null) || trim($data->id_token) === '') {
+            throw new InvalidCodeException($code);
+        }
+
+        return new OAuthTokenResponse('', $data->id_token);
+    }
+
     /** @param array<string,mixed> $params */
     public function resolveUser(
         string $provider,

@@ -31,13 +31,14 @@ class RequestEmailVerificationCommandHandler
             ? $cmd->id
             : $this->repo->ofUniqueKey($cmd->id);
 
+        $email = $user->requireContactEmail();
         $user->unverifyEmail();
 
         try {
-            $otherUser = $this->repo->ofEmail($user->getEmail());
+            $otherUser = $this->repo->ofEmail($email);
 
             if ($otherUser->getId() != $user->getId()) {
-                throw new EmailTakenException($user->getEmail());
+                throw new EmailTakenException($email);
             }
         } catch (UserNotFoundException $th) {
             // Do nothing

@@ -30,6 +30,9 @@ use Traversable;
 
 class VideoService implements VideoServiceInterface
 {
+    /** How many frames a start/end endpoint takes: the first and the last. */
+    private const START_END_FRAME_CAPACITY = 2;
+
     private ?array $models = null;
 
     public function __construct(
@@ -61,10 +64,12 @@ class VideoService implements VideoServiceInterface
 
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
         if ($requiresPrompt && !$this->hasPromptInput($params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
-        $estimate = $this->calc->estimate($model);
+        // Un lipsync, des bruitages, un agrandissement se paient selon la vidéo fournie.
+        $inputSeconds = $this->inputSeconds($params);
+        $estimate = $this->calc->estimate($model, params: $params + ($inputSeconds !== null ? ['input_seconds' => $inputSeconds] : []));
         if ($this->billing !== null) {
             $this->billing->reserve($workspace, $estimate, $model);
         } else {
@@ -121,6 +126,8 @@ class VideoService implements VideoServiceInterface
 
         $this->client->queuePath((string) ($content->response_url ?? ''));
         $entity->addMeta('reserved_credit', $estimate->value);
+        // Sa facture, rapportée à cette durée, fera l'estimation suivante (CostCalculator).
+        if ($inputSeconds !== null) { $entity->addMeta('input_seconds', $inputSeconds); }
         $entity->addMeta('falai_id', $content->request_id);
         $entity->addMeta('falai_response_url', $content->response_url);
 
@@ -197,7 +204,17 @@ class VideoService implements VideoServiceInterface
             }
         }
 
+        // Fields a model always receives, whatever is asked (t16): a detouring on green, in H.264, for the chroma key.
+        $body = array_replace($body, $card['config']['fixed'] ?? []);
+
         $framesConfig = $card['config']['frames'] ?? [];
+        if (isset($body['prompt'])) {
+            $body['prompt'] = $this->normalizeReferenceTags(
+                $body['prompt'],
+                $framesConfig
+            );
+        }
+
         $frameType = $framesConfig['mode'] ?? $this->resolveFrameType($params, $framesConfig);
         $frameUrls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
         $count = null;
@@ -271,11 +288,11 @@ class VideoService implements VideoServiceInterface
         $sourceAudioTarget = trim((string) ($params['source_audio_target'] ?? 'media:audio')) ?: 'media:audio';
 
         if ($hasSourceVideo && !$sourceVideoUrl) {
-            throw new DomainException('Source video URL could not be prepared.');
+            throw new DomainException('The source video couldn’t be prepared.');
         }
 
         if ($hasSourceAudio && !$sourceAudioUrl) {
-            throw new DomainException('Source audio URL could not be prepared.');
+            throw new DomainException('The source audio couldn’t be prepared.');
         }
 
         foreach ($card['config']['media_inputs'] ?? [] as $input) {
@@ -327,21 +344,43 @@ class VideoService implements VideoServiceInterface
         }
     }
 
+    /**
+     * Which endpoint of a card takes the frames the user actually attached.
+     *
+     * Two things send a card to its reference endpoint: an invite addressing
+     * them as `@image1 …`, or simply more of them than the start/end endpoint
+     * accepts. Without the second rule, five references with no tag were
+     * assembled as references but posted to the image-to-video endpoint, which
+     * takes two — the body and the endpoint disagreed.
+     */
     private function resolveFrameType(array $params, array $framesConfig): string
     {
         $frameType = $params['frame_type'] ?? 'auto';
+        $frameCount = $this->countFrames($params);
 
         if (
             ($framesConfig['reference_auto'] ?? false)
-            && isset($params['frames'])
-            && count($params['frames']) > 0
-            && $this->promptHasReferenceTags($params['prompt'], $framesConfig)
+            && $frameCount > 0
             && ($frameType === 'auto' || $frameType === '')
+            && (
+                $this->promptHasReferenceTags((string) ($params['prompt'] ?? ''), $framesConfig)
+                || $frameCount > self::START_END_FRAME_CAPACITY
+            )
         ) {
             return 'reference';
         }
 
         return $frameType === '' ? 'auto' : $frameType;
+    }
+
+    private function countFrames(array $params): int
+    {
+        $urls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
+        if ($urls) {
+            return count($urls);
+        }
+
+        return is_array($params['frames'] ?? null) ? count($params['frames']) : 0;
     }
 
     private function promptHasReferenceTags(string $prompt, array $framesConfig): bool
@@ -351,6 +390,27 @@ class VideoService implements VideoServiceInterface
         }
 
         return false;
+    }
+
+    private function normalizeReferenceTags(string $prompt, array $framesConfig): string
+    {
+        $referenceMode = $framesConfig['reference_mode'] ?? null;
+        $referenceTag = $framesConfig['reference_tag'] ?? null;
+        $elementsAlso = (bool) ($framesConfig['elements_also'] ?? false);
+
+        if ($referenceMode === 'image_urls' || $referenceTag === 'Image' || $elementsAlso) {
+            $prompt = preg_replace('/[@#]image(\d+)/i', '@Image$1', $prompt) ?? $prompt;
+        }
+
+        if ($referenceMode === 'elements' || $referenceTag === 'Element' || $elementsAlso) {
+            $prompt = preg_replace('/[@#]element(\d+)/i', '@Element$1', $prompt) ?? $prompt;
+
+            if ($referenceMode === 'elements') {
+                $prompt = preg_replace('/[@#]image(\d+)/i', '@Element$1', $prompt) ?? $prompt;
+            }
+        }
+
+        return $prompt;
     }
 
     /**
@@ -529,8 +589,15 @@ class VideoService implements VideoServiceInterface
         }
 
         $allowed = array_map(fn($o) => $o['value'], $config['options'] ?? []);
-        if ($allowed && !in_array($value, $allowed, false)) {
-            return null;
+        if ($allowed) {
+            if (!in_array($value, $allowed, false)) {
+                return null;
+            }
+
+            // Send the option's own value rather than the submitted string, so
+            // an endpoint that takes an integer (or an "auto"-or-integer enum)
+            // gets an integer.
+            $value = $allowed[array_search($value, $allowed, false)];
         }
 
         return $this->castParamValue($value, $config['type'] ?? 'string');
@@ -672,7 +739,7 @@ class VideoService implements VideoServiceInterface
                 $allowedContentTypes,
             );
             if ($allowed !== [] && !in_array($contentType, $allowed, true)) {
-                throw new DomainException('Uploaded provider media type is not allowed.');
+                throw new DomainException('This file type isn’t allowed.');
             }
 
             if (str_starts_with($contentType, 'image/')) {
@@ -694,7 +761,7 @@ class VideoService implements VideoServiceInterface
                     PATHINFO_EXTENSION,
                 ));
                 if ($clientExtension !== '' && $clientExtension !== $extension) {
-                    throw new DomainException('Uploaded provider media extension is invalid.');
+                    throw new DomainException('This file extension isn’t valid.');
                 }
 
                 $filename = 'provider-media.' . $extension;
@@ -749,6 +816,28 @@ class VideoService implements VideoServiceInterface
                 'Uploaded provider media type is not supported.'
             ),
         };
+    }
+
+    /**
+     * La durée de la vidéo fournie : envoyée avec la demande (media_<clé>), ou prise dans la
+     * Bibliothèque par le Studio (source_video_object_key, sur le CDN). Null si inconnue.
+     */
+    private function inputSeconds(array $params): ?float
+    {
+        $seconds = \Ai\Infrastructure\Services\MediaDuration::ofInputs($params);
+        $key = trim((string) ($params['source_video_object_key'] ?? ''));
+        if ($key !== '') {
+            try {
+                $stream = $this->cdn->readStream($key);
+                try { $source = \Ai\Infrastructure\Services\MediaDuration::seconds($stream); }
+                finally { if (is_resource($stream)) { fclose($stream); } }
+                if ($source !== null) { $seconds = max($seconds ?? 0.0, $source); }
+            } catch (Throwable) {
+                // Illisible : l'estimation garde le prix d'une génération.
+            }
+        }
+
+        return $seconds;
     }
 
     private function hasSourceVideoParams(array $params): bool

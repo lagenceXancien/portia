@@ -8,7 +8,15 @@ use InvalidArgumentException;
 use JsonSerializable;
 use Override;
 
-final class TextPart implements MessagePartInterface
+/**
+ * Plain text in a message.
+ *
+ * Deliberately not final: every provider's history builder decides what reaches
+ * the model with an `instanceof TextPart` check, so subclassing is the only way
+ * to add a part that carries text without touching all six of them. PresetPart
+ * is the one subclass today.
+ */
+class TextPart implements MessagePartInterface
 {
     public function __construct(
         public readonly string $text,

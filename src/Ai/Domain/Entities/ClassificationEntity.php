@@ -6,7 +6,6 @@ use Ai\Domain\ValueObjects\Classification;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
-use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -42,7 +41,7 @@ class ClassificationEntity extends AbstractLibraryItemEntity
         );
 
         $this->content = new Content(json_encode($content));
-        $this->state = State::COMPLETED;
+        $this->markCompleted();
     }
 
     public function getContent(): Classification

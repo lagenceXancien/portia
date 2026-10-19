@@ -35,8 +35,6 @@ class SpeechService implements SpeechServiceInterface
     private array $models = [
         'eleven_multilingual_v2',
         'eleven_turbo_v2_5',
-        'eleven_multilingual_v1',
-        'eleven_monolingual_v1'
     ];
 
     private $languages = [
@@ -244,12 +242,15 @@ class SpeechService implements SpeechServiceInterface
             throw new DomainException('Missing parameter: prompt');
         }
 
+        // A performed read (t17): Eleven v3 plays the text and its [emotion] tags; other models would say the tags aloud.
+        $acting = ($params['acting'] ?? false) === true;
+        $text = $acting ? $params['prompt'] : self::withoutTags($params['prompt']);
         $resp = $this->sendRequest(
             'POST',
             '/text-to-speech/' . $voice->getExternalId()->value,
             [
-                'text' => $params['prompt'],
-                'model_id' => $voice->getModel()->value
+                'text' => $text,
+                'model_id' => $acting ? 'eleven_v3' : $voice->getModel()->value
             ]
         );
 
@@ -260,6 +261,12 @@ class SpeechService implements SpeechServiceInterface
             $resp->getBody(),
             $cost
         );
+    }
+
+    /** Text without performance tags such as [whispers] or [laughs] (t17). */
+    public static function withoutTags(string $text): string
+    {
+        return trim((string) preg_replace(['/\[[\p{L} ,’\'-]{1,40}\]\s*/u', '/ {2,}/'], ['', ' '], $text));
     }
 
     private function sendRequest(

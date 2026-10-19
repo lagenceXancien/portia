@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
+use Access\Domain\ValueObjects\AccessCapability;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -41,7 +42,22 @@ class UpdateVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi i
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $payload = (object) ($request->getParsedBody() ?: []);
-        $project = $this->findProject($this->projects, (string) $request->getAttribute('id'), $workspace, $user);
+        $project = $this->findProject(
+            $this->projects,
+            (string) $request->getAttribute('id'),
+            $workspace,
+            $user,
+            AccessCapability::EDIT,
+        );
+        if (property_exists($payload, 'visibility') || property_exists($payload, 'system')) {
+            $project = $this->findProject(
+                $this->projects,
+                (string) $request->getAttribute('id'),
+                $workspace,
+                $user,
+                AccessCapability::PUBLISH,
+            );
+        }
         $metadata = $project->getMetadata() ?? [];
 
         if (($metadata['document_type'] ?? null) !== 'visual_studio_template') {
@@ -51,7 +67,7 @@ class UpdateVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi i
         if (property_exists($payload, 'system')) {
             if ($user->getRole() !== Role::ADMIN) {
                 throw new HttpException(
-                    message: 'Seuls les administrateurs peuvent publier des modèles Canva système.',
+                    message: 'Only administrators can publish system Canva templates.',
                     statusCode: StatusCode::FORBIDDEN
                 );
             }
@@ -70,7 +86,8 @@ class UpdateVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi i
 
             if ($isSystem) {
                 $metadata['template_visibility'] = 'published';
-                $metadata['template_published_at'] = trim((string) ($metadata['template_published_at'] ?? '')) ?: date(DATE_ATOM);
+                $publishedAt = trim((string) ($metadata['template_published_at'] ?? ''));
+                $metadata['template_published_at'] = $publishedAt ?: date(DATE_ATOM);
             }
         }
 

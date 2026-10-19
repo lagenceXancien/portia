@@ -21,6 +21,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\OrderResource;
 use Presentation\Response\JsonResponse;
@@ -46,7 +47,7 @@ class CheckoutRequestHandler extends BillingApi implements
         #[Inject('option.billing.custom_credits.enabled')]
         private bool $customCreditsEnabled = false,
         #[Inject('option.billing.credits_per_currency')]
-        private int $creditsPerCurrency = 0,
+        private float $creditsPerCurrency = 0,
         #[Inject('option.billing.currency')]
         private ?string $currency = "USD",
     ) {
@@ -74,6 +75,12 @@ class CheckoutRequestHandler extends BillingApi implements
             $amount = $payload->amount;
             if (!$amount || $amount <= 0) {
                 throw new UnprocessableEntityException('Invalid amount');
+            }
+
+            if ($this->creditsPerCurrency <= 0) {
+                throw new UnprocessableEntityException(
+                    'Credits per currency must be greater than zero.'
+                );
             }
 
             $fraction = Currencies::getFractionDigits($this->currency);
@@ -145,8 +152,11 @@ class CheckoutRequestHandler extends BillingApi implements
                     StatusCode::CREATED
                 );
             } catch (GatewayNotFoundException | PaymentException $th) {
-                throw new UnprocessableEntityException(
+                throw new HttpException(
+                    message: 'Payment could not be started.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                     previous: $th,
+                    errorCode: 'payment_gateway_error',
                 );
             }
         }

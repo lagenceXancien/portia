@@ -98,7 +98,13 @@ final class ProviderMediaInspector
             ),
         };
 
-        if (self::normalizeAudioType($declaredType) !== $media->contentType) {
+        // A provider that ships audio as a plain binary stream declares
+        // nothing, so there is nothing to contradict. The envelope above has
+        // already identified the format from the bytes themselves.
+        if (
+            self::baseType($declaredType) !== 'application/octet-stream'
+            && self::normalizeAudioType($declaredType) !== $media->contentType
+        ) {
             throw new ApiException('Provider audio MIME type does not match its bytes.');
         }
 

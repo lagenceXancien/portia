@@ -1,0 +1,51 @@
+# What the app ships and can import into a running installation.
+#
+# Every set is imported by id, so importing twice updates rather than
+# duplicates. The union of ids across these files is also how the admin knows
+# which presets came from us: there is no "built-in" column.
+#
+# `requires` names sets that must be imported first -- presets reference their
+# category by id, so the categories have to exist.
+#
+# `kind: model` and `kind: llm-server` are the odd ones out: they have no file
+# here. Their entries are the model registry's import catalogs
+# (config/registry/import.json and servers.json), and importing only adds what
+# an installation does not have yet. Servers come first: a server's models can
+# only be imported once the server is in the registry, so "import everything"
+# has to create the servers before it reaches the models.
+#
+# `recommended` sets are pre-selected in the installer and badged as such.
+
+- key: llm-servers
+  label: LLM servers
+  description: OpenAI-compatible services such as Groq and OpenRouter, ready for your API key.
+  kind: llm-server
+
+- key: models
+  label: Models
+  description: The AI model catalog.
+  kind: model
+  recommended: true
+
+- key: categories
+  label: Categories
+  description: Groups the Writer templates are filed under.
+  file: categories.yml
+  kind: category
+
+# writer-templates is left out on purpose: Avatawork already ships the same 137
+# templates as its PromptKit catalogue, adapted and under its own ids, so
+# importing presets/writer.yml would duplicate every one of them (seen on
+# 2026-09-18). The version 5 Writer wizard reads Avatawork's templates as they are.
+
+- key: image-templates
+  label: Image templates
+  description: Starting points for the Imagine tool, with preview artwork.
+  file: presets/image.yml
+  kind: preset
+
+- key: video-templates
+  label: Video templates
+  description: Starting points for the Video tool, with preview artwork.
+  file: presets/video.yml
+  kind: preset

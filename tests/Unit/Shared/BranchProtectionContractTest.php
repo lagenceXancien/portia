@@ -20,7 +20,7 @@ final class BranchProtectionContractTest extends TestCase
         sort($jobs);
         sort($required);
 
-        self::assertGreaterThanOrEqual(9, count($required));
+        self::assertGreaterThanOrEqual(10, count($required));
         self::assertSame(
             $jobs,
             $required,
@@ -83,8 +83,9 @@ final class BranchProtectionContractTest extends TestCase
         $jobs = substr($workflow, (int) strpos($workflow, "\njobs:\n") + 7);
 
         return array_values(array_filter(
-            preg_split('/^(?=  [a-z-]+:\n)/m', $jobs) ?: [],
-            static fn (string $block): bool => preg_match('/^  [a-z-]+:\n/', $block) === 1,
+            // Job ids may hold digits ("release-authenticated-e2e").
+            preg_split('/^(?=  [a-z0-9_-]+:\n)/m', $jobs) ?: [],
+            static fn (string $block): bool => preg_match('/^  [a-z0-9_-]+:\n/', $block) === 1,
         ));
     }
 

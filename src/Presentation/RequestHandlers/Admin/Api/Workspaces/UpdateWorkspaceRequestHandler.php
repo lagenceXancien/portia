@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api\Workspaces;
 
+use DomainException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Admin\Api\WorkspaceResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
+use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\UpdateWorkspaceCommand;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
@@ -25,7 +29,8 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
 {
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?SecurityAuditTrail $audit = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -33,7 +38,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
 
         $this->validateRequest($request);
 
-        /** @var object{name?:string} */
+        /** @var object{name?:string,kind?:string} */
         $payload = $request->getParsedBody();
 
         $id = $request->getAttribute('id');
@@ -47,6 +52,10 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $cmd->setCreditCount($payload->credit_count === '' ? null : (float) $payload->credit_count);
         }
 
+        if (property_exists($payload, 'kind')) {
+            $cmd->setKind($payload->kind);
+        }
+
         
         try {
             /** @var WorkspaceEntity */
@@ -55,6 +64,27 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             throw new NotFoundException(
                 param: 'id',
                 previous: $th
+            );
+        } catch (DomainException $th) {
+            throw new ValidationException(
+                'Un workspace personnel ne peut contenir ni membre ni invitation.',
+                'kind',
+                previous: $th,
+            );
+        }
+
+        if (property_exists($payload, 'kind')) {
+            /** @var UserEntity|null $actor */
+            $actor = $request->getAttribute(UserEntity::class);
+            $this->audit?->recordBestEffort(
+                'workspace.kind_classified',
+                'success',
+                'user',
+                $actor === null ? null : (string) $actor->getId(),
+                'workspace',
+                (string) $ws->getId(),
+                (string) $ws->getId(),
+                ['kind' => $ws->getKind()->value],
             );
         }
 
@@ -65,7 +95,8 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
     {
         $this->validator->validateRequest($req, [
             'name' => 'string|max:50',
-            'credit_count' => 'nullable|numeric|min:0'
+            'credit_count' => 'nullable|numeric|min:0',
+            'kind' => 'sometimes|string|in:personal,shared',
         ]);
     }
 }

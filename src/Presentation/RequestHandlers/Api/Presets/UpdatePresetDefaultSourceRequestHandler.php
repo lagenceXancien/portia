@@ -64,7 +64,7 @@ class UpdatePresetDefaultSourceRequestHandler extends PresetApi implements Reque
 
         $this->ac->denyUnlessGranted(Permission::PRESET_USE, $user, $preset);
 
-        $payload = (object) $this->getPayload($request);
+        $payload = (object) $this->payload($request);
         $sourceId = property_exists($payload, 'source_id') && $payload->source_id
             ? (string) $payload->source_id
             : null;
@@ -72,7 +72,7 @@ class UpdatePresetDefaultSourceRequestHandler extends PresetApi implements Reque
         $source = $this->resolver->resolve($sourceId, $workspace, $user);
         if ($sourceId && !$source) {
             throw new HttpException(
-                message: 'La source sélectionnée est introuvable ou inaccessible.',
+                message: 'The selected source can’t be found or isn’t accessible.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 param: 'source_id'
             );
@@ -94,21 +94,6 @@ class UpdatePresetDefaultSourceRequestHandler extends PresetApi implements Reque
             'object' => 'preset_default_source',
             'source' => $this->resource($source),
         ]);
-    }
-
-    private function getPayload(ServerRequestInterface $request): array
-    {
-        $parsed = $request->getParsedBody();
-
-        if (is_array($parsed)) {
-            return $parsed;
-        }
-
-        if (is_object($parsed)) {
-            return json_decode(json_encode($parsed), true) ?: [];
-        }
-
-        return [];
     }
 
     private function resource(

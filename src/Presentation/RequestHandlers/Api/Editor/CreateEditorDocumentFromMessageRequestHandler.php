@@ -151,6 +151,12 @@ class CreateEditorDocumentFromMessageRequestHandler extends EditorApi implements
         $changed = false;
         $conversation = $message->getConversation();
 
+        // In the folder itself, not only its name: the page then inherits the folder's sharing (e19).
+        if ($document->getWorkFolder() === null && $conversation->getWorkFolder() !== null) {
+            $document->setWorkFolder($conversation->getWorkFolder());
+            $changed = true;
+        }
+
         foreach (
             [
                 'work_folder_id',

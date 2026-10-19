@@ -4,32 +4,29 @@ declare(strict_types=1);
 
 namespace Preset\Application\CommandHandlers;
 
-use Category\Application\Commands\ReadCategoryCommand;
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Repositories\CategoryRepositoryInterface;
+use Category\Domain\Target;
 use Preset\Application\Commands\UpdatePresetCommand;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Events\PresetUpdatedEvent;
 use Preset\Domain\Exceptions\PresetNotFoundException;
-use Preset\Domain\Exceptions\LockedPresetException;
 use Preset\Domain\Exceptions\TemplateExistsException;
 use Preset\Domain\Repositories\PresetRepositoryInterface;
 use Preset\Domain\ValueObjects\Scope;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use Shared\Infrastructure\CommandBus\Dispatcher;
-use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 
 class UpdatePresetCommandHandler
 {
     public function __construct(
         private PresetRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
-        private Dispatcher $bus
+        private CategoryRepositoryInterface $categories
     ) {
     }
 
     /**
      * @throws PresetNotFoundException
-     * @throws NoHandlerFoundException
-     * @throws LockedPresetException
      * @throws TemplateExistsException
      */
     public function handle(UpdatePresetCommand $cmd): PresetEntity
@@ -37,8 +34,14 @@ class UpdatePresetCommandHandler
         $preset = $this->repo->ofId($cmd->id);
 
         if ($cmd->categoryId) {
-            $command = new ReadCategoryCommand((string) $cmd->categoryId->getValue());
-            $category = $this->bus->dispatch($command);
+            $category = $this->categories->ofId($cmd->categoryId);
+
+            if (!$category->supports(Target::PROMPTKIT)) {
+                throw new CategoryNotAvailableForTargetException(
+                    Target::PROMPTKIT
+                );
+            }
+
             $preset->setCategory($category);
         } elseif ($cmd->removeCategory === true) {
             $preset->setCategory(null);
@@ -72,24 +75,54 @@ class UpdatePresetCommandHandler
             $preset->setScope($cmd->scope);
         }
 
-        if ($cmd->settings !== null) {
-            $preset->setSettings($cmd->settings);
+        if ($cmd->model) {
+            $preset->setModel($cmd->model);
         }
 
-        if ($cmd->defaultModel) {
-            $preset->setDefaultModel($cmd->defaultModel);
+        if ($cmd->settings !== null) {
+            $preset->setSettings($cmd->settings);
         }
 
         if ($cmd->updateOwner) {
             $preset->setOwner($cmd->workspace, $cmd->user);
         }
 
-        $otherPreset = $preset->getScope() === Scope::SYSTEM
-            ? $this->repo->ofTemplate($preset->getTemplate())
-            : null;
+        if ($cmd->lock !== null) {
+            $preset->setLocked($cmd->lock);
+        }
 
-        if ($otherPreset && !$otherPreset->getId()->equals($preset->getId())) {
-            throw new TemplateExistsException($preset->getTemplate());
+        if ($cmd->removePreview) {
+            $preset->setPreviewFile(null);
+        }
+
+        if ($cmd->removeHover) {
+            $preset->setHoverFile(null);
+        }
+
+        // After the removals: a slot the admin refilled in the same save ends
+        // up holding the replacement, not empty.
+        if ($cmd->previewFile) {
+            $preset->setPreviewFile($cmd->previewFile);
+        }
+
+        if ($cmd->hoverFile) {
+            $preset->setHoverFile($cmd->hoverFile);
+        }
+
+        // Writer prompts stay unique within the system catalog; image/video
+        // templates and personal or workspace PromptKit templates may reuse one.
+        if (
+            !$preset->getType()->isTemplate()
+            && $preset->getScope() === Scope::SYSTEM
+        ) {
+            $otherPreset = $this->repo->ofTemplate($preset->getTemplate());
+
+            if (
+                $otherPreset
+                && !$otherPreset->getId()->equals($preset->getId())
+            ) {
+                throw new TemplateExistsException($preset->getTemplate());
+            }
         }
 
         if ($cmd->after || $cmd->before) {

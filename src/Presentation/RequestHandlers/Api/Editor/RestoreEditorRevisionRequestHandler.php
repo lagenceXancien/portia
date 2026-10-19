@@ -39,7 +39,8 @@ final class RestoreEditorRevisionRequestHandler extends EditorApi implements Req
         private Dispatcher $dispatcher,
         private EntityManagerInterface $em,
         private EditorDocumentRevisionService $revisionService,
-        ?EditorDocumentFormatter $formatter = null
+        ?EditorDocumentFormatter $formatter = null,
+        private ?\Presentation\Services\EditorAssetAccess $assets = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -64,17 +65,28 @@ final class RestoreEditorRevisionRequestHandler extends EditorApi implements Req
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
 
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+
         $editorValue = $this->formatter->normalizeEditorValue($revision->getEditorValue());
         $content = $revision->getContent() !== ''
             ? $revision->getContent()
             : $this->formatter->editorValueToMarkdown($editorValue);
 
+        // A media this person cannot read stays as it is now, as in any of their saves (e20).
+        if ($this->assets !== null) {
+            [$editorValue, $kept] = $this->assets->keepHidden($editorValue, $document->getEditorValue(), $user, $document);
+            if ($kept) {
+                $content = $this->formatter->editorValueToMarkdown($editorValue);
+            }
+        }
+
+        $before = $document->getEditorValue()['blocks'] ?? [];
         $document->setTitle(new Title($revision->getTitle()));
         $document->setContent(new Content($content));
         $document->setEditorValue($editorValue);
 
-        /** @var UserEntity $user */
-        $user = $request->getAttribute(UserEntity::class);
+        (new \Ai\Application\Services\EditorBlockAuthors($this->formatter))->record($document, $before, $user);
         $this->revisionService->record($document, $user, 'restore');
         $this->em->flush();
 

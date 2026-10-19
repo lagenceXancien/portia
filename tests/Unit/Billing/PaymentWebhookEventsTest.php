@@ -219,6 +219,23 @@ final class PaymentWebhookEventsTest extends TestCase
         self::assertRecordedOutcome($this->commands[1], SubscriptionPaymentOutcome::FAILED);
     }
 
+    /** Relecture du 15/10 : depuis l'API 2025-03-31, l'abonnement d'une facture est sous parent.subscription_details. */
+    public function testStripeInvoiceOfARecentApiVersionIsReadFromItsParent(): void
+    {
+        $invoice = ['id' => 'in_test', 'object' => 'invoice', 'parent' => [
+            'type' => 'subscription_details',
+            'subscription_details' => ['subscription' => self::SUBSCRIPTION],
+        ]];
+        $this->stripe()->handle($this->stripeRequest(json_encode([
+            'id' => 'evt_basil', 'object' => 'event', 'type' => 'invoice.payment_failed', 'created' => 1792000000,
+            'data' => ['object' => $invoice],
+        ], JSON_THROW_ON_ERROR)));
+
+        self::assertSame(self::SUBSCRIPTION, $this->commands[0]->externalId->value);
+        self::assertRecordedOutcome($this->commands[1], SubscriptionPaymentOutcome::FAILED);
+        self::assertSame(1792000000, $this->commands[1]->reportedAt?->getTimestamp());
+    }
+
     public function testStripeInvoiceWithoutASubscriptionRecordsNothing(): void
     {
         $this->stripe()->handle(

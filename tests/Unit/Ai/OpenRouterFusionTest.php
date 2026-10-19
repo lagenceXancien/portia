@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Exceptions\ApiException;
@@ -115,7 +116,7 @@ final class OpenRouterFusionTest extends TestCase
         self::assertSame('openai/gpt-5.1', $modelName);
     }
 
-    public function testCustomMessageServiceMapsAikeedoReasoningControls(): void
+    public function testCustomMessageServiceMapsPortiaReasoningControls(): void
     {
         $extended = [
             'mode' => 'extended',
@@ -204,6 +205,7 @@ final class OpenRouterFusionTest extends TestCase
             $calculator,
             $this->createMock(FileService::class),
             $tools,
+            new PersonalizationBuilder(),
             new Helper(),
             $this->registry([
                 [
@@ -265,7 +267,7 @@ final class OpenRouterFusionTest extends TestCase
 
                 return count($requests) === 1
                     ? $this->streamingToolCallResponse('generate_pdf', '{"content":"Hello"}')
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -316,7 +318,16 @@ final class OpenRouterFusionTest extends TestCase
         self::assertInstanceOf(ToolResultPart::class, $chunks[2]);
     }
 
-    public function testCustomMessageServiceRetriesTransientProviderStreamError(): void
+    public static function transientFailures(): iterable
+    {
+        yield 'provider error in the stream' => [false];
+        // What OpenRouter did on 2026-09-21: the HTTP/2 stream reset before
+        // any byte arrived.
+        yield 'connection reset before headers' => [true];
+    }
+
+    /** @dataProvider transientFailures */
+    public function testCustomMessageServiceRetriesTransientProviderStreamError(bool $networkReset): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $conversation = Fixtures::conversation($workspace, $user);
@@ -338,8 +349,17 @@ final class OpenRouterFusionTest extends TestCase
                 string $method,
                 string $path,
                 array $body
-            ) use (&$requests): Response {
+            ) use (&$requests, $networkReset): Response {
                 $requests[] = $body;
+
+                if (count($requests) === 1 && $networkReset) {
+                    throw new class ('HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)') extends \RuntimeException implements \Psr\Http\Client\NetworkExceptionInterface {
+                        public function getRequest(): \Psr\Http\Message\RequestInterface
+                        {
+                            return new \Laminas\Diactoros\Request();
+                        }
+                    };
+                }
 
                 return count($requests) === 1
                     ? $this->streamingProviderErrorResponse()
@@ -426,7 +446,7 @@ final class OpenRouterFusionTest extends TestCase
 
                 return count($requests) === 1
                     ? $this->streamingMessageToolCallResponse('generate_pdf', '{"content":"Hello"}')
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -474,6 +494,49 @@ final class OpenRouterFusionTest extends TestCase
         self::assertSame('PDF generated successfully.', $toolResults[0]->result);
     }
 
+    /** 04/10: resuming after a refused action, Gemini refused the whole request for a call replayed with « [] » as arguments. */
+    public function testAReplayedCallWithoutArgumentsIsSentAsAnObject(): void
+    {
+        $arguments = new \ReflectionMethod(MessageService::class, 'arguments');
+        self::assertSame('{}', $arguments->invoke(null, []));
+        self::assertSame(['chemin' => '/api/threads/x', 'corps' => []], json_decode($arguments->invoke(null, ['chemin' => '/api/threads/x', 'corps' => []]), true));
+    }
+
+    /** 04/10: tools read, then a round with no text: the person saw nothing. One more request, without tools. */
+    public function testATurnThatEndsWithoutTextIsAskedOnceForTheAnswer(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $message = Fixtures::userMessage($conversation, $user, 'Commente le premier projet.');
+        $requests = [];
+        $tool = $this->customTool('HTTP 200 {}');
+        $client = $this->getMockBuilder(Client::class)->disableOriginalConstructor()->onlyMethods(['sendRequest'])->getMock();
+        $client->expects(self::exactly(3))->method('sendRequest')
+            ->willReturnCallback(function (Model $sentModel, string $method, string $path, array $body) use (&$requests): Response {
+                $requests[] = $body;
+                return match (count($requests)) {
+                    1 => $this->streamingMessageToolCallResponse('generate_pdf', '{}'),
+                    2 => $this->emptyStreamingResponse(),
+                    default => $this->answerStreamingResponse(),
+                };
+            });
+        $tools = $this->createMock(ToolCollection::class);
+        $tools->method('getSystemInstructionsForMessage')->willReturn([]);
+        $tools->method('getToolsForMessage')->willReturn(new \ArrayIterator(['generate_pdf' => $tool]));
+        $tools->method('find')->willReturn($tool);
+        $service = $this->customMessageService($client, $tools, [[
+            'custom' => true, 'type' => 'llm', 'key' => 'openrouter/google/gemini-flash-latest', 'name' => 'Gemini Flash',
+            'enabled' => true, 'capabilities' => ['function_calling' => true], 'config' => [],
+        ]]);
+
+        $chunks = iterator_to_array($service->generateMessage(new Model('openrouter/google/gemini-flash-latest'), $message), false);
+        $text = implode('', array_map(static fn ($p) => $p instanceof \Ai\Domain\ValueObjects\Stream\TextDeltaPart ? $p->delta : '', $chunks));
+
+        self::assertArrayNotHasKey('tools', $requests[2], 'the retry offers no tool');
+        self::assertSame('user', end($requests[2]['messages'])['role']);
+        self::assertSame('Terminé.', $text);
+    }
+
     public function testCustomMessageServiceDoesNotDropToolCallWithoutId(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -502,7 +565,7 @@ final class OpenRouterFusionTest extends TestCase
 
                 return count($requests) === 1
                     ? $this->streamingToolCallResponse('generate_pdf', '{"content":"Hello"}', null)
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -580,7 +643,7 @@ final class OpenRouterFusionTest extends TestCase
 
                 return count($requests) === 1
                     ? $this->streamingNullContentToolCallResponse('generate_pdf', '{"content":"Hello"}')
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -655,7 +718,7 @@ final class OpenRouterFusionTest extends TestCase
 
                 return count($requests) === 1
                     ? $this->streamingDsmlReasoningToolCallResponse()
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -737,7 +800,7 @@ final class OpenRouterFusionTest extends TestCase
                         ['id' => 'call_pdf', 'name' => 'generate_pdf', 'arguments' => '{"content":"PDF"}'],
                         ['id' => 'call_doc', 'name' => 'generate_document', 'arguments' => '{"content":"DOC"}'],
                     ])
-                    : $this->emptyStreamingResponse();
+                    : $this->answerStreamingResponse();
             });
 
         $tools = $this->createMock(ToolCollection::class);
@@ -901,6 +964,28 @@ final class OpenRouterFusionTest extends TestCase
                 'llm'
             )
         );
+
+        // 15/10: an Agent's direct model may be off for the chat and still run, if the plan grants it.
+        $granted = $this->workspaceWithPlanModels(['openrouter/fusion:general-budget' => true]);
+        self::assertFalse($disabledService->isAccessible($granted, 'openrouter/fusion:general-budget'));
+        self::assertTrue($disabledService->isAccessible($granted, 'openrouter/fusion:general-budget', offStillRuns: true));
+        self::assertFalse($disabledService->isAccessible(
+            $this->workspaceWithPlanModels(['openrouter/fusion:general-budget' => false]),
+            'openrouter/fusion:general-budget',
+            offStillRuns: true,
+        ));
+    }
+
+    public function testTheProviderTheAdminNamedLeadsOpenRoutersRouting(): void
+    {
+        $helper = new Helper();
+        $body = $helper->prepareChatCompletionsBody(new Model('openrouter/anthropic/claude-sonnet-5.5'), ['messages' => []], ['config' => ['provider' => 'Anthropic']]);
+        self::assertSame('anthropic/claude-sonnet-5.5', $body['model']);
+        self::assertSame(['order' => ['Anthropic'], 'allow_fallbacks' => true], $body['provider']);
+
+        // Another OpenAI-compatible server is not sent OpenRouter's field.
+        $local = $helper->prepareChatCompletionsBody(new Model('ollama/llama'), ['messages' => []], ['config' => ['provider' => 'Meta']]);
+        self::assertArrayNotHasKey('provider', $local);
     }
 
     public function testRegistrySeedsFusionModelsIntoOpenRouterCustomService(): void
@@ -1119,6 +1204,7 @@ final class OpenRouterFusionTest extends TestCase
             $calculator,
             $this->createMock(FileService::class),
             $tools,
+            new PersonalizationBuilder(),
             new Helper(),
             $this->registry([
                 [
@@ -1237,7 +1323,7 @@ final class OpenRouterFusionTest extends TestCase
                 return new CallResponse($this->content, new CreditCount(0));
             }
 
-            public function getSystemInstructions(): ?string
+            public function getSystemInstructions(?\Ai\Domain\Entities\MessageEntity $message = null): ?string
             {
                 return null;
             }
@@ -1446,6 +1532,18 @@ final class OpenRouterFusionTest extends TestCase
                 . "data: [DONE]\n\n"
             )
         );
+    }
+
+    private function answerStreamingResponse(): Response
+    {
+        return (new Response())->withBody((new StreamFactory())->createStream(
+            'data: ' . json_encode(['choices' => [['delta' => ['content' => 'Terminé.']]]], JSON_THROW_ON_ERROR) . "
+
+"
+            . "data: [DONE]
+
+"
+        ));
     }
 
     private function emptyStreamingResponse(): Response

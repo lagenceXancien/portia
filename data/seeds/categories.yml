@@ -1,0 +1,23 @@
+# Categories the shipped presets belong to.
+# Ids are fixed so that a re-import updates rather than duplicates.
+-
+  id: 2a54dd8f-ba1c-5c3f-89d4-92452594e09a
+  title: "Rédaction"
+-
+  id: 1ebc0762-c080-54e4-bbe6-86c6c12993f2
+  title: "Publicité"
+-
+  id: 0502ece7-e67c-5a6a-9a07-9ff3d7704f14
+  title: "Marque et communication"
+-
+  id: 5d36d506-2213-5d9f-95cd-4764bb4195c4
+  title: "Marché et concurrence"
+-
+  id: 207432df-b638-5b64-b4f6-af58c1f5fe3b
+  title: "E-mail"
+-
+  id: 83a02da2-35a2-5204-abab-9fe6c5f22578
+  title: "Réseaux sociaux"
+-
+  id: 96d8103d-e887-5a0b-91c8-cac8bf3f0f65
+  title: "Site web"

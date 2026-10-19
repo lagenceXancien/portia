@@ -101,12 +101,33 @@ final class GoogleRecaptchaTest extends TestCase
         yield 'hostname in capitals' => ['app.example.test', 'APP.EXAMPLE.TEST'];
     }
 
-    public function testWithoutAConfiguredDomainNothingIsAccepted(): void
+    /** Relecture du 15/10 : sans domaine réglé, tout refuser bloquait toute connexion. */
+    public function testWithoutAConfiguredDomainTheHostCannotBeCheckedAndIsNotHeldAgainstTheVisitor(): void
     {
-        $this->expectException(VerificationFailedException::class);
-
         $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'app.example.test']), '')
             ->verifyToken('token-of-the-browser');
+        $this->addToAssertionCount(1);
+    }
+
+    public function testTheWwwTwinAndTheDeclaredExtraHostsAreThisSite(): void
+    {
+        $previous = $_ENV['RECAPTCHA_ALLOWED_HOSTS'] ?? null;
+        $_ENV['RECAPTCHA_ALLOWED_HOSTS'] = 'recette.example.test';
+        try {
+            $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'www.example.test']), 'example.test')->verifyToken('t');
+            $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'example.test']), 'www.example.test')->verifyToken('t');
+            $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'recette.example.test']), 'example.test')->verifyToken('t');
+            $this->addToAssertionCount(3);
+
+            $this->expectException(VerificationFailedException::class);
+            $this->captcha(new JsonResponse(['success' => true, 'hostname' => 'evil.test']), 'example.test')->verifyToken('t');
+        } finally {
+            if ($previous === null) {
+                unset($_ENV['RECAPTCHA_ALLOWED_HOSTS']);
+            } else {
+                $_ENV['RECAPTCHA_ALLOWED_HOSTS'] = $previous;
+            }
+        }
     }
 
     public function testRefusalOfTheProviderIsReportedAsAFailedVerification(): void

@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace Ai\Application\CommandHandlers;
 
+use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateClassificationCommand;
+use Ai\Application\Services\OptionalTitleGenerator;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Classification\ClassificationServiceInterface;
 use Ai\Domain\Entities\ClassificationEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
-use Ai\Domain\Title\TitleServiceInterface;
 use Ai\Domain\ValueObjects\Content;
-use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
+use Ai\Domain\ValueObjects\Title;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use User\Domain\Entities\UserEntity;
@@ -23,11 +25,14 @@ use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 class GenerateClassificationCommandHandler
 {
     public function __construct(
+        private Titler $titler,
         private AiServiceFactoryInterface $factory,
         private WorkspaceRepositoryInterface $wsRepo,
         private UserRepositoryInterface $userRepo,
         private LibraryItemRepositoryInterface $repo,
         private BillingService $billing,
+        private ?OptionalTitleGenerator $titles = null,
+        private PrivateModeContext $privateMode = new PrivateModeContext(),
     ) {}
 
     public function handle(
@@ -53,31 +58,23 @@ class GenerateClassificationCommandHandler
             $cmd->input
         );
 
-        $service = $this->factory->create(
-            TitleServiceInterface::class,
-            $ws->getSubscription()
-                ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                : new Model('gpt-3.5-turbo')
-        );
+        // The classification already exists and has already been paid for at
+        // the provider. A title is worth an attempt, never the result.
+        $titleResp = ($this->titles ??= new OptionalTitleGenerator($this->titler))
+            ->generate($ws, new Content($cmd->input), $user->getLanguage());
 
-        $content = new Content($cmd->input);
-        $titleResp = $service->generateTitle(
-            $content,
-            $ws->getSubscription()
-                ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                : new Model('gpt-3.5-turbo')
-        );
+        $title = $titleResp?->title ?? new Title();
 
         /** @var CreditCount */
         $cost = $resp->cost;
         $cost = new CreditCount(
-            (float) $cost->value + (float) $titleResp->cost->value
+            (float) $cost->value + (float) ($titleResp?->cost->value ?? 0)
         );
 
         $entity = new ClassificationEntity(
             $ws,
             $user,
-            $titleResp->title,
+            $title,
             $resp->classification,
             $cmd->model,
             RequestParams::fromArray([
@@ -86,6 +83,7 @@ class GenerateClassificationCommandHandler
             $cost
         );
 
+        $this->privateMode->apply($entity);
         $this->repo->add($entity);
         $this->billing->consume($ws, $cost, $cmd->model);
 

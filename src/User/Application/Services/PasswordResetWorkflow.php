@@ -65,7 +65,7 @@ final class PasswordResetWorkflow
         string $outcome,
         string $reason,
     ): void {
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'auth.password_reset',
             $outcome,
             'anonymous',

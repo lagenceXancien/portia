@@ -13,7 +13,7 @@ final class ProviderMetadataPolicy
             return false;
         }
 
-        foreach (['falai_', 'luma_', 'provider_'] as $prefix) {
+        foreach (['falai_', 'luma_', 'provider_', 'agent_'] as $prefix) {
             if (str_starts_with($key, $prefix)) {
                 return true;
             }

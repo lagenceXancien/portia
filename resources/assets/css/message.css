@@ -34,7 +34,7 @@
     max-w-none
     font-editor
     prose-headings:font-editor-heading
-    prose-headings:font-medium
+    prose-headings:font-semibold
     prose-pre:relative
     leading-6;
 
@@ -115,4 +115,22 @@ x-markdown .fade-in-word {
   animation: fadeInWord 0.7s;
   opacity: 1;
   display: inline;
+}
+
+/*
+  A URL, a tag, or any long unbroken run has no wrap opportunity, so it pushes
+  the whole thread sideways — the message column has no horizontal scroll of
+  its own to absorb it. `anywhere` breaks inside such a run as a last resort
+  and, unlike `break-word`, also lets the box shrink below that run's width,
+  which is what stops a flex parent being stretched by it. Ordinary prose still
+  wraps between words as before.
+
+  Fenced code keeps its own horizontal scroll, so it is left to scroll.
+*/
+.message .content {
+  overflow-wrap: anywhere;
+}
+
+.message .content pre {
+  overflow-wrap: normal;
 }

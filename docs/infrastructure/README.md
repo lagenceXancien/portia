@@ -16,10 +16,10 @@ Docker, le [README](../../README.md).
 | Composer | 2.10.3 (image `composer:2.10.3`) | 2.10.3 | Composer 2 |
 | Node.js (build des assets uniquement) | 24.18.0 (`node:24.18.0-alpine`) | 24.18.0 | dépend du lockfile Vite |
 | npm | fourni avec Node 24 | `npm ci` | — |
-| MySQL | 8.0.46 (`mysql:8.0.46`) | 8.0.46, même image (job `mysql-integration`) ; tests unitaires sur SQLite en mémoire | MySQL 8.0 en production ; SQLite pour dev, tests et installation fraîche |
+| MySQL | 8.4.10 (`mysql:8.4.10`, épinglé par digest) | 8.4.10, même image (job `mysql-migrations`) ; tests unitaires sur SQLite en mémoire | MySQL 8.4 en production ; SQLite pour dev, tests et installation fraîche |
 | Supervisor | 4.2.5 (Debian) | — | tout superviseur de processus |
 | phpMyAdmin (recette uniquement) | 5.2.3 | — | — |
-| Stockage S3 (recette et CI uniquement) | SeaweedFS 4.48, profil Compose `s3` | 4.48, même image | tout fournisseur compatible S3 en production |
+| Stockage S3 (recette et CI uniquement) | SeaweedFS 4.48, profil Compose `s3` | 4.48, même image ; absent de la CI fusionnée (reporté après l'ouverture du 28/10) | tout fournisseur compatible S3 en production |
 | Trivy (scan CVE) | 0.74.0 | 0.74.0 | — |
 | Semgrep (SAST) | 1.172.0 | 1.172.0 | — |
 | Gitleaks (secrets) | 8.30.1 | 8.30.1 | — |
@@ -128,12 +128,13 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
 
 ## 6. Écarts connus et suites
 
-- La production cible n'est pas encore arrêtée : l'hébergeur est Scaleway
-  (US-070), l'outil d'infrastructure as code attend la décision préparée
+- La production cible n'est pas encore arrêtée : l'hébergeur proposé est
+  Scaleway (US-070 ; proposition — décision attendue, approbateur à désigner), l'outil d'infrastructure as code attend la décision préparée
   dans [US-054-iac-decision.md](../audit/remediation/US-054-iac-decision.md),
   la description de la production (US-055) suit cette décision.
 - Stockage des fichiers : disque local ou bucket S3 privé, voir
-  [STORAGE.md](STORAGE.md). Le fournisseur de production reste à choisir
+  [STORAGE.md](STORAGE.md) ; le bucket S3 est reporté après l'ouverture du 28/10 dans la version
+  fusionnée (stockage local seulement). Le fournisseur de production reste à choisir
   (US-070) et la politique de rétention à décider (US-073).
 - Base de données : connexion, compte, tests MySQL et migration de données
   sont décrits dans [DATABASE.md](DATABASE.md). La revue du schéma et ses

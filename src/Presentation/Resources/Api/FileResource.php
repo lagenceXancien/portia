@@ -37,7 +37,7 @@ class FileResource implements JsonSerializable
             $cdn = Application::make(CdnInterface::class);
 
             if ($file->getStorage()->value === $cdn->getAdapterLookupKey()) {
-                $url = $cdn->getTemporaryUrl($file->getObjectKey()->value);
+                $url = $cdn->getUrl($file->getObjectKey()->value);
             }
         }
 
@@ -51,7 +51,10 @@ class FileResource implements JsonSerializable
             'size' => $file->getSize(),
 
             'extension' => $file->getExtension(),
+            // Le nom d'origine d'une pièce jointe, quand il a été gardé.
+            'name' => is_string($file->getMeta('name')) ? $file->getMeta('name') : null,
             'is_vectorized' => $file->isVectorized(),
+            'meta' => $file->getMeta(),
         ];
     }
 }

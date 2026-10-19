@@ -23,12 +23,12 @@ function readState(namespace, key) {
     return null;
 }
 
-function writeState(namespace, key, open) {
+function writeState(namespace, key, expanded) {
     const id = `${namespace}.${key}`;
 
     try {
         const stored = readAll();
-        stored[id] = open;
+        stored[id] = expanded;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
     } catch (error) {
         console.error('Failed to save navigation section state to localStorage:', error);
@@ -40,11 +40,15 @@ export function navSectionView() {
         const stored = readState(namespace, key);
 
         return {
-            open: stored !== null ? stored : Boolean(defaultOpen),
+            // Deliberately not named `open`: a section can wrap a nested
+            // component (Recents does), and Alpine resolves both the state and
+            // `this` inside toggleSection() through the merged scope chain, so
+            // a name the child also uses would be read and written there.
+            expanded: stored !== null ? stored : defaultOpen,
 
-            toggle() {
-                this.open = !this.open;
-                writeState(namespace, key, this.open);
+            toggleSection() {
+                this.expanded = !this.expanded;
+                writeState(namespace, key, this.expanded);
             },
         };
     });

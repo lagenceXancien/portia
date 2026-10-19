@@ -1,0 +1,37 @@
+[Unit]
+Description=Avatawork SharePoint Temporal worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=avatawork
+Group=avatawork
+WorkingDirectory=/var/www/avatawork
+EnvironmentFile=/var/www/avatawork/.env
+EnvironmentFile=-/etc/avatawork/sharepoint-worker.env
+ExecStart=/usr/local/bin/rr serve -c config/temporal/sharepoint-rr.yaml -w /var/www/avatawork
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=always
+RestartSec=5
+TimeoutStartSec=30
+TimeoutStopSec=90
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+ReadWritePaths=/var/www/avatawork/var
+
+[Install]
+WantedBy=multi-user.target

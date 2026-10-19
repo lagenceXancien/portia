@@ -11,8 +11,10 @@ use Billing\Domain\Events\SubscriptionCreatedEvent;
 use Easy\EventDispatcher\Mapper\ArrayMapper;
 use Override;
 use Shared\Infrastructure\BootstrapperInterface;
+use Stat\Domain\Repositories\ProductEventRepositoryInterface;
 use Stat\Domain\Repositories\StatRepositoryInterface;
 use Stat\Infrastructure\Listeners\SaveStat;
+use Stat\Infrastructure\Repositories\DoctrineOrm\ProductEventRepository;
 use Stat\Infrastructure\Repositories\DoctrineOrm\StatRepository;
 use User\Domain\Events\UserCreatedEvent;
 
@@ -30,6 +32,11 @@ class StatModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             StatRepositoryInterface::class,
             StatRepository::class
+        );
+
+        $this->app->set(
+            ProductEventRepositoryInterface::class,
+            ProductEventRepository::class
         );
 
         $this->arrayMapper

@@ -63,12 +63,27 @@ class GoogleRecaptcha
         }
     }
 
+    /**
+     * The configured site, its www twin, and RECAPTCHA_ALLOWED_HOSTS (a recette
+     * or a second domain). With no site domain configured the check cannot be
+     * made: refusing every captcha then locked everyone out of sign-in.
+     */
     private function answersForThisSite(object $body): bool
     {
         $expected = $this->expectedHostname();
-        $answered = strtolower(trim((string) ($body->hostname ?? '')));
+        if ($expected === '') {
+            return true;
+        }
 
-        return $expected !== '' && $answered !== '' && hash_equals($expected, $answered);
+        $bare = preg_replace('/^www\./', '', $expected);
+        $allowed = [$bare, 'www.' . $bare];
+        foreach (explode(',', (string) env('RECAPTCHA_ALLOWED_HOSTS', '')) as $host) {
+            if (trim($host) !== '') {
+                $allowed[] = strtolower(trim($host));
+            }
+        }
+
+        return in_array(strtolower(trim((string) ($body->hostname ?? ''))), $allowed, true);
     }
 
     /** The host of the configured site address, without its port, lowercased. */

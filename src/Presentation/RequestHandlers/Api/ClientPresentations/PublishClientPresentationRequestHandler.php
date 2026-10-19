@@ -43,7 +43,8 @@ class PublishClientPresentationRequestHandler extends ClientPresentationsApi imp
             $this->presentations,
             (string) $request->getAttribute('id'),
             $request->getAttribute(WorkspaceEntity::class),
-            $request->getAttribute(UserEntity::class)
+            $request->getAttribute(UserEntity::class),
+            \Access\Domain\ValueObjects\AccessCapability::PUBLISH,
         );
         $payload = (object) ($request->getParsedBody() ?: []);
         $expiresAt = null;

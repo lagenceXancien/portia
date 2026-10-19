@@ -35,9 +35,6 @@ class ImageGeneratorService implements ImageServiceInterface
     private array $models = [
         'sd-ultra',
         'sd-core',
-        'sd3-large',
-        'sd3-large-turbo',
-        'sd3-medium',
         'stable-diffusion-xl-1024-v1-0',
         'stable-diffusion-v1-6',
     ];
@@ -52,10 +49,19 @@ class ImageGeneratorService implements ImageServiceInterface
 
         #[Inject('option.features.imagine.is_enabled')]
         private bool $isToolEnabled = false,
+
+        #[Inject('option.features.tools.generate_media.is_enabled')]
+        ?bool $isChatGenerationEnabled = false,
     ) {
         $models = [];
 
-        if ($isToolEnabled) {
+        // Two doors to the same models. Hiding the standalone Imagine
+        // app used to empty this list, which silently took image
+        // generation out of chat too -- and only for the providers
+        // that read the flag, so OpenAi and xAi kept working and the
+        // behaviour looked arbitrary. Either surface being on is
+        // reason enough to load them.
+        if ($isToolEnabled || $isChatGenerationEnabled) {
             foreach ($this->registry['directory'] as $service) {
                 foreach ($service['models'] as $model) {
                     if (
@@ -104,7 +110,7 @@ class ImageGeneratorService implements ImageServiceInterface
             throw new DomainException('Missing parameter: prompt');
         }
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
 
@@ -157,7 +163,7 @@ class ImageGeneratorService implements ImageServiceInterface
         $body = json_decode($resp->getBody()->getContents());
         $content = base64_decode($body->image);
 
-        $cost = $this->calc->calculate(1, $model);
+        $cost = $this->calc->calculate(1, $model, params: $params);
 
         $file = $this->saveImage($content, $workspace, $user);
 
@@ -170,7 +176,7 @@ class ImageGeneratorService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         return $entity;
     }
@@ -205,7 +211,7 @@ class ImageGeneratorService implements ImageServiceInterface
 
         $body = json_decode($resp->getBody()->getContents());
         $content = base64_decode($body->image);
-        $cost = $this->calc->calculate(1, $model);
+        $cost = $this->calc->calculate(1, $model, params: $params);
 
         $file = $this->saveImage($content, $workspace, $user);
 
@@ -218,7 +224,7 @@ class ImageGeneratorService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         return $entity;
     }
@@ -270,7 +276,7 @@ class ImageGeneratorService implements ImageServiceInterface
         $artifact = $body->artifacts[0];
         $content = base64_decode($artifact->base64);
 
-        $cost = $this->calc->calculate(1, $model);
+        $cost = $this->calc->calculate(1, $model, params: $params);
 
         $file = $this->saveImage($content, $workspace, $user);
 
@@ -283,7 +289,7 @@ class ImageGeneratorService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         return $entity;
     }

@@ -1,0 +1,1179 @@
+{
+  "id": "sources-assistants",
+  "title": "Sources et Assistants",
+  "intro": "Les Sources et les Assistants servent à ne plus répéter à l'IA ce que votre agence sait déjà. Une charte de ton, un brief type, la liste des mots interdits chez un client, la présentation d'une offre. Au lieu de les recoller dans chaque conversation, vous les rangez une fois, puis l'IA s'y appuie et toute l'équipe en profite. Une source est un document ou une page web que vous rangez dans Avatawork pour que l'IA puisse le consulter. Un assistant personnalisé est un collègue IA préréglé, avec un nom, des consignes, un modèle conseillé et, si vous le voulez, des sources jointes. Les connaissances de l'espace, enfin, sont les documents SharePoint de l'entreprise, lus avec les droits de chaque personne. Ce cahier est à la fois un test et un tutoriel. Vous ajoutez des documents, vous créez et affinez un assistant, vous vérifiez qu'il s'appuie vraiment sur ses documents, vous le partagez, vous explorez les limites et les messages d'erreur, puis vous regardez la connexion Microsoft. À la fin, vous saurez à quoi sert chaque rubrique et pourquoi chaque clic existe, ce qui vous permettra de former vos collègues à votre tour. Comptez environ trois heures pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte sur recette.avatawork.com dans un espace de travail partagé (pas l'espace personnel), au forfait qui permet de créer des assistants. Si « Sources » et « Assistants » manquent dans le menu de gauche, prévenez l'équipe produit avant de commencer. N'utilisez que des documents d'essai non confidentiels. Rien qui vienne d'un vrai client, aucun nom de personne réelle, aucun tarif réel, car un document joint à un assistant partagé peut se retrouver dans les réponses de vos collègues. Préparez sur votre ordinateur un dossier « essai-sources » contenant ces fichiers. Un fichier charte-essai.txt de quelques lignes inventées, par exemple « Charte de l'agence fictive Mangue & Co. Nous tutoyons toujours le lecteur. Nous n'utilisons jamais le mot solution. Le code de l'opération d'essai est ORANGE-47. » (le même texte en .docx ou en .pdf est un plus). Un fichier brief-essai.txt qui contredit la charte, par exemple « Le code de l'opération d'essai est BANANE-12. ». Un tableau-essai.csv de cinq lignes. Un fichier-vide.txt de 0 octet. Un note.md et une image.png pour tester les refus. Si vous en avez un, un PDF fait uniquement d'images (un scan). En option, un fichier de plus de 25 Mo. Ayez aussi deux adresses web, une page publique non confidentielle (par exemple une page de votre propre site vitrine) et une adresse qui n'existe pas. L'ajout d'une source et chaque question posée à un assistant qui a des documents peuvent consommer des crédits (les crédits sont l'unité dans laquelle Avatawork compte le coût), alors gardez des fichiers courts, choisissez un modèle économique et surveillez votre solde. Pour les phases 5 et 6, il faut un second testeur dans le même espace de travail, idéalement un membre qui n'en est pas le propriétaire. Pour l'étape 5.4, un compte administrateur de la plateforme, si vous en avez un. Pour la phase 6, le propriétaire de l'espace, un accès à Microsoft 365 et un site SharePoint d'essai. Sans cela, parcourez les écrans et notez ce qui s'affiche. Gardez un carnet ouvert pour recopier chaque message d'erreur mot pour mot.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Comprendre avant de cliquer",
+      "lead": "On repère où se trouvent les Sources et les Assistants, puis on apprend à ne pas les confondre avec la mémoire et l'instruction personnelle.",
+      "why": "Une agence a vite plusieurs façons de dire quelque chose à l'IA, comme le ton de la maison, la charte d'un client ou une préférence personnelle. Si chacun range tout au même endroit, personne ne retrouve rien et l'IA reçoit des consignes qui se contredisent. Cette rubrique pose les mots et les endroits avant de manipuler quoi que ce soit.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Repérer Sources et Assistants dans le menu",
+          "why": "Un nouveau collègue arrive et demande où sont rangées la charte du client et les assistants de l'agence. Dans la section « Création » du menu de gauche, « Sources » liste vos documents et vos liens, et « Assistants » liste vos collègues IA préréglés sous forme de cartes. On range d'abord ses documents, puis on les relie à un assistant, d'où deux pages séparées. Ces deux entrées n'existent que si la plateforme a activé les assistants personnalisés.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, repérez la section « Création ».",
+              "why": "Elle regroupe les pages où vous préparez vos propres outils."
+            },
+            {
+              "do": "Cliquez sur « Sources ».",
+              "why": "Vous arrivez sur la liste des documents et des liens rangés pour l'IA, à l'adresse /app/sources."
+            },
+            {
+              "do": "Revenez au menu et cliquez sur « Assistants ».",
+              "why": "Vous arrivez sur la liste des assistants, à l'adresse /app/assistants."
+            },
+            {
+              "do": "Notez dans votre carnet ce que vous voyez sur chaque page sans rien ajouter (titre, bouton en haut à droite, texte d'aide).",
+              "why": "C'est votre état de départ, pour mesurer plus tard ce que vos essais ont changé."
+            }
+          ],
+          "tip": "Si « Sources » et « Assistants » n'apparaissent pas, notez-le et prévenez l'équipe. L'affichage de ces deux entrées dépend d'un réglage de la plateforme.",
+          "say": "Quand on veut ranger des documents pour l'IA, on va dans Sources, et quand on veut créer un collègue IA réutilisable, on va dans Assistants.",
+          "what": "Que les deux entrées existent, mènent aux bonnes pages et que chaque page s'ouvre sans erreur.",
+          "more": [
+            "Rechargez chaque page avec F5. Retrouvez-vous le même écran ?",
+            "Tapez /app/sources puis /app/assistants à la main dans la barre d'adresse. L'écran est-il identique à celui obtenu par le menu ?",
+            "Si votre espace est personnel, notez ce qui change sur la page Sources par rapport à un espace partagé (le bloc SharePoint est remplacé par une explication)."
+          ],
+          "expect": "Deux pages qui s'ouvrent. « Sources » affiche une liste ou le message « Il n'y a pas encore de sources. ». « Assistants » affiche des cartes et un bouton « Créer ».",
+          "shot": null
+        },
+        {
+          "id": "1.2",
+          "title": "Distinguer source, assistant, mémoire et instruction personnelle",
+          "why": "Vous voulez que l'IA respecte le ton d'un client, et quatre endroits peuvent porter cette information. L'instruction personnelle (Paramètres › Général) s'applique à toutes vos conversations et à vous seul, un souvenir est un fait court que l'IA retient sur vous, et une source est un document que l'IA peut consulter. Un assistant réunit une consigne (le texte qui dit à l'IA comment se comporter), un modèle conseillé et des sources dans un outil partageable. Rangez le ton d'un client dans un assistant, car dans votre instruction personnelle il s'appliquerait aussi aux dossiers des autres clients.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Général, section « Personnalisations », et lisez « Instruction pour le chat ».",
+              "why": "C'est la consigne qui vous suit partout, même sans assistant."
+            },
+            {
+              "do": "Dans la même page, section « Mémoire », cliquez sur « Gérer les souvenirs » et regardez la liste.",
+              "why": "Les souvenirs sont des faits courts sur vous, retenus d'une conversation à l'autre."
+            },
+            {
+              "do": "Retournez dans « Sources » et regardez la liste.",
+              "why": "Ici ce sont des documents entiers ou des pages web, que l'IA va chercher au besoin."
+            },
+            {
+              "do": "Dans « Assistants », lisez les titres des blocs affichés (« Mes assistants », « De mon équipe », « Par la communauté », « En vedette »).",
+              "why": "Un assistant est un outil complet avec un nom, qu'on choisit dans une liste."
+            },
+            {
+              "do": "Dans votre carnet, écrivez en une phrase ce que vous rangeriez dans chacun des quatre pour un client fictif.",
+              "why": "Formuler à voix haute est le meilleur test de compréhension avant de former d'autres personnes."
+            }
+          ],
+          "tip": "Une règle simple. Ce que l'IA doit toujours faire avec vous va dans l'instruction personnelle. Ce qu'elle doit savoir va dans une source. Un rôle complet à rejouer va dans un assistant.",
+          "say": "Quand on hésite sur où ranger une information, on se demande si elle vaut pour moi seul, pour un document de référence ou pour un rôle à rejouer.",
+          "what": "Que vous sachiez expliquer en une phrase chacune des quatre notions et que les quatre écrans soient bien distincts.",
+          "more": [
+            "Demandez à un collègue qui n'a rien lu de ranger trois informations (son prénom préféré, la charte d'un client, un rôle de relecteur de posts) au bon endroit. Où hésite-t-il ?",
+            "Le menu contient aussi « Dossiers de travail », hors de ce cahier. Notez si vous les confondez avec les sources.",
+            "Le code montre que des sources peuvent aussi être liées à des modèles de rédaction. Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Vous retrouvez les quatre écrans et vous savez dire où mettre chaque type d'information.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Ranger des documents et des liens",
+      "lead": "On ajoute un fichier puis un lien, on lit leur état, on les renomme, on choisit qui les voit et on en supprime un.",
+      "why": "Avant de créer un assistant, on constitue la matière, par exemple la charte d'un client, le brief type ou la page de l'offre. Vous y passez quand un document de référence arrive à l'agence ou change de version. Ranger les documents à part, plutôt que dans chaque assistant, évite de les téléverser deux fois et permet de les réutiliser.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Lire la liste des sources",
+          "why": "Vous arrivez sur Sources pour savoir ce qui est déjà rangé avant d'ajouter quoi que ce soit, par exemple pour éviter un doublon de la charte 2025. Chaque ligne est une source, c'est-à-dire un fichier ou une page web, avec un cadenas si elle n'est visible que de vous et une icône d'immeuble si elle est ouverte à l'équipe. Dans un espace partagé, un bloc « Connaissances de … » s'affiche au-dessus et concerne SharePoint (phase 6).",
+          "how": [
+            {
+              "do": "Ouvrez « Sources » dans le menu de gauche.",
+              "why": "C'est la page où tout document destiné à l'IA est rangé."
+            },
+            {
+              "do": "Lisez le titre « Sources », le bouton « Ajouter une source » et le total « Total N sources ».",
+              "why": "Le total vous dit combien de sources existent dans votre vue."
+            },
+            {
+              "do": "Dans la barre de filtres, ouvrez le filtre « Type » et choisissez « Fichier », puis « Lien ».",
+              "why": "Le filtre sépare les documents des pages web."
+            },
+            {
+              "do": "Ouvrez le tri et essayez « Par défaut », « Date » puis « Titre ».",
+              "why": "Le tri par titre aide à repérer les doublons côte à côte."
+            },
+            {
+              "do": "Survolez le cadenas ou l'icône d'immeuble d'une ligne.",
+              "why": "Une info-bulle indique « Accessible uniquement par vous » ou « Accessible à tous les membres de l'espace de travail »."
+            }
+          ],
+          "tip": "Cliquez sur la loupe de la barre de filtres pour chercher un mot. La recherche porte sur le titre de la source, pas sur son contenu.",
+          "say": "Quand on cherche un document déjà rangé, on ouvre Sources, on filtre par type et on cherche dans le titre.",
+          "what": "Que la liste se charge sans erreur, que le total soit cohérent avec ce que vous voyez et que les filtres de type fonctionnent.",
+          "more": [
+            "Cherchez un mot qui n'existe que dans le contenu d'un document et pas dans son titre. La source apparaît-elle ?",
+            "Réduisez la fenêtre à la largeur d'une tablette. Les en-têtes de colonnes disparaissent, la liste reste-t-elle lisible ?",
+            "Dans un espace partagé, comparez votre liste avec celle d'un collègue. Voyez-vous les sources que lui a ouvertes à l'équipe ? Le code ne les montre peut-être pas dans tous les réglages de la plateforme, constatez et notez."
+          ],
+          "expect": "Une liste lisible, ou le message d'absence de sources, un total cohérent, des filtres de type qui répondent et aucune erreur.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Ajouter un fichier",
+          "why": "Vous recevez la charte d'un client en PDF et vous voulez que l'IA la respecte. Ajouter le fichier le range dans Sources, où Avatawork le lit puis l'indexe, c'est-à-dire le découpe en passages que l'IA saura retrouver. Un fichier ajouté seul ne change rien au Chat tant qu'il n'est pas joint à un assistant (phase 4). Le code compte l'indexation en crédits, alors préférez un document court à un livre de 200 pages et n'utilisez que vos documents d'essai non confidentiels.",
+          "how": [
+            {
+              "do": "Cliquez sur « Ajouter une source » puis sur « Ajouter des fichiers ».",
+              "why": "Le même menu propose « Ajouter des liens » et, pour le propriétaire d'un espace partagé, « SharePoint »."
+            },
+            {
+              "do": "Dans la fenêtre « Ajouter des fichiers », lisez la ligne « Types de fichiers pris en charge ».",
+              "why": "Elle liste les formats acceptés avant que vous ne perdiez du temps."
+            },
+            {
+              "do": "Glissez-déposez charte-essai.txt dans la zone, ou cliquez sur la zone pour le choisir.",
+              "why": "Vous pouvez en choisir plusieurs. Un fichier du même nom déjà présent dans la fenêtre n'est pas ajouté deux fois."
+            },
+            {
+              "do": "Vérifiez la ligne qui apparaît (nom, extension, taille, mention « En attente »).",
+              "why": "Rien n'est envoyé tant que vous n'avez pas validé, et la corbeille de la ligne la retire."
+            },
+            {
+              "do": "Cliquez sur « Téléverser ».",
+              "why": "L'envoi lance la lecture et l'indexation, et la ligne passe à « Traitement en cours »."
+            },
+            {
+              "do": "Attendez la fermeture de la fenêtre et le message « Les sources ont été ajoutées avec succès ! », puis retrouvez la source dans la liste.",
+              "why": "Son titre vient du nom du fichier, avec les tirets et soulignés remplacés par des espaces et des majuscules aux mots."
+            }
+          ],
+          "tip": "Le titre se corrige ensuite avec « Modifier » (étape 2.5). Un nom de fichier clair dès le départ évite ce détour.",
+          "say": "Quand on ajoute un fichier, on le range d'abord dans Sources, puis on le joint à un assistant.",
+          "what": "Que le fichier soit accepté, apparaisse dans la liste avec un titre lisible et que son coût en crédits soit affiché.",
+          "more": [
+            "Ajoutez deux fois le même fichier à quelques minutes d'écart. L'application prévient-elle du doublon ou crée-t-elle deux sources ? Le code ne montre aucun contrôle de doublon entre deux envois, constatez et notez.",
+            "Choisissez trois fichiers dont un refusé (note.md). Que reste-t-il dans la liste et quel message voyez-vous ? Le code ne montre le message de réussite que si aucun fichier n'a échoué.",
+            "Tentez de fermer la fenêtre pendant « Traitement en cours ». La croix est-elle bloquée ?"
+          ],
+          "expect": "Le message de réussite, le fichier présent dans la liste avec un titre lisible, et un coût en crédits affiché (sauf si la plateforme masque les crédits).",
+          "shot": "2.2"
+        },
+        {
+          "id": "2.3",
+          "title": "Ajouter un lien",
+          "why": "Le client vous dit que tout est sur sa page « Qui sommes-nous ». Un lien range le texte lisible d'une page web publique comme source, lu au moment de l'ajout, et rien dans le code ne montre de mise à jour automatique (constatez et notez). Préférez un fichier quand le contenu doit rester figé et vérifiable, et un lien quand la page est la référence officielle. Une page qui demande une connexion ne sera probablement pas lisible.",
+          "how": [
+            {
+              "do": "Cliquez sur « Ajouter une source » puis sur « Ajouter des liens ».",
+              "why": "La fenêtre ne reçoit que des adresses web."
+            },
+            {
+              "do": "Dans « URL », collez l'adresse complète d'une page publique d'essai, qui commence par https://.",
+              "why": "Le champ n'accepte qu'une adresse valide."
+            },
+            {
+              "do": "Cliquez sur le « + » à droite du champ (infobulle « Ajouter une page »).",
+              "why": "L'adresse passe dans la liste d'attente et vous pouvez en ajouter plusieurs avant d'importer."
+            },
+            {
+              "do": "Cliquez sur « Importer ».",
+              "why": "Avatawork télécharge la page, en extrait le texte et l'indexe."
+            },
+            {
+              "do": "Retrouvez le lien dans la liste et lisez son titre.",
+              "why": "Le titre est déduit de l'adresse (dernier morceau du chemin ou nom de domaine), pas du vrai titre de la page. Corrigez-le avec « Modifier »."
+            },
+            {
+              "do": "Cliquez sur le titre du lien, ou sur « Ouvrir » dans son menu « Actions ».",
+              "why": "La page s'ouvre dans un nouvel onglet et vous vérifiez que c'est la bonne."
+            }
+          ],
+          "tip": "Une adresse qui mène directement à un PDF peut aussi fonctionner. Constatez et notez.",
+          "say": "Quand la page web est la référence officielle, on l'ajoute comme lien, en sachant qu'elle est lue une fois au moment de l'import.",
+          "what": "Que le lien soit importé, que son titre soit compréhensible et que la page s'ouvre au clic.",
+          "more": [
+            "Ajoutez une adresse qui n'existe pas. Le texte prévu par le code est « This page could not be retrieved. », sans traduction française trouvée dans le catalogue. S'affiche-t-il en anglais ?",
+            "Ajoutez la page d'un grand réseau social ou d'un site qui refuse les robots. Le texte prévu est « This page refuses automated access. ». Notez ce que vous voyez.",
+            "Tapez du texte qui n'est pas une adresse. Le bouton « + » reste-t-il grisé ? Collez deux fois la même adresse dans la liste d'attente, est-elle ignorée ?"
+          ],
+          "expect": "Le lien est importé et listé avec un titre déduit de l'adresse. Une adresse morte donne un message de refus, pas une page blanche.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Suivre l'état d'une source et relancer l'indexation",
+          "why": "Une source qui semble ajoutée peut l'avoir été sans index, car si le service d'indexation est indisponible, le code garde le fichier et le signale par « Indexation à refaire ». L'assistant ne retrouve alors pas son contenu. « Relancer l'indexation » refait cette seule étape sans renvoyer le fichier, elle consomme des crédits et seul l'auteur voit le bouton. Dans la liste des sources, l'absence de mention vaut « prêt », alors que la fiche d'un assistant écrit « Prêt à utiliser ».",
+          "how": [
+            {
+              "do": "Dans la liste, repérez la ligne grise sous le titre d'une source (date, crédits, extension, taille).",
+              "why": "C'est là que la mention rouge « Indexation à refaire » s'affiche quand il y en a une."
+            },
+            {
+              "do": "Ouvrez le menu « Actions » d'une source dont vous êtes l'auteur.",
+              "why": "Vous voyez les gestes possibles selon vos droits (Partager, Télécharger ou Ouvrir, Modifier, Supprimer)."
+            },
+            {
+              "do": "Si une source affiche « Indexation à refaire », cliquez sur « Relancer l'indexation ».",
+              "why": "Le message « La source est indexée. » confirme la reprise, et le coût affiché inclut cette reprise."
+            },
+            {
+              "do": "Si aucune source n'est dans ce cas, ne forcez rien et notez qu'aucune mention n'apparaît.",
+              "why": "Un cas sain est déjà un résultat de test utile."
+            },
+            {
+              "do": "Dans le menu d'un fichier, cliquez sur « Télécharger ».",
+              "why": "Vous récupérez le fichier tel qu'il est rangé, pratique pour vérifier qu'il s'agit de la bonne version."
+            }
+          ],
+          "tip": "Le coût affiché sur la ligne est le total de ce que la source a coûté, reprises comprises.",
+          "say": "Quand une source affiche Indexation à refaire, son auteur relance l'indexation sans renvoyer le fichier.",
+          "what": "Qu'un cas sain n'affiche aucune alerte et que, s'il y a une reprise à faire, le bouton l'indique clairement et le résultat soit confirmé.",
+          "more": [
+            "Si la reprise échoue, notez le message. Le texte prévu parle d'un fournisseur d'« embeddings » qui n'a pas répondu, ce qui est du jargon à signaler à l'équipe produit.",
+            "Ajoutez un PDF qui n'est qu'un scan d'images. Est-il accepté, marqué « Indexation à refaire », ou paraît-il prêt alors qu'il ne contient aucun texte ? Le code marque comme indexée une source sans texte extractible, constatez et notez.",
+            "Un collègue qui n'est pas l'auteur voit-il le bouton « Relancer l'indexation » ? Le code le réserve à l'auteur."
+          ],
+          "expect": "Une source saine sans alerte, ou une source à reprendre qui propose « Relancer l'indexation » et affiche « La source est indexée. » après coup.",
+          "shot": null
+        },
+        {
+          "id": "2.5",
+          "title": "Renommer, choisir qui voit une source, puis en supprimer une",
+          "why": "Le fichier « Charte Essai » doit s'appeler « Charte Mangue v3 » pour que votre équipe le reconnaisse, et vous décidez qui peut l'utiliser. Une source est d'abord visible de vous seul, c'est le réglage par défaut du code. L'ouvrir à l'équipe permet à vos collègues de la joindre à leurs propres assistants. Supprimer retire définitivement la source et ses fichiers, et l'application le refuse tant qu'un assistant l'utilise (étape 4.4).",
+          "how": [
+            {
+              "do": "Ouvrez le menu « Actions » de votre source puis cliquez sur « Modifier ».",
+              "why": "Le bouton n'existe que pour l'auteur de la source."
+            },
+            {
+              "do": "Dans « Titre de la source », remplacez le titre par un nom parlant.",
+              "why": "Un titre clair évite de confondre trois versions de la même charte."
+            },
+            {
+              "do": "Dans « Audience », choisissez « Seulement moi » ou « Espace de travail », puis cliquez sur « Enregistrer ».",
+              "why": "« Seulement moi » garde la source privée, « Espace de travail » l'ouvre aux membres de l'équipe."
+            },
+            {
+              "do": "Rouvrez le menu « Actions » et cliquez sur « Partager » si le bouton existe.",
+              "why": "La fenêtre « Qui a accès » permet des réglages plus fins (vous seul, personnes invitées, tout l'espace) que le simple choix d'audience."
+            },
+            {
+              "do": "Sur une source de test sans importance, ouvrez « Actions » › « Supprimer » et lisez la fenêtre « Supprimer la source » avant de confirmer.",
+              "why": "Elle annonce que le contenu et les fichiers associés seront définitivement supprimés, sans retour possible."
+            }
+          ],
+          "tip": "Après avoir ouvert une source à l'équipe, demandez à un collègue de recharger sa page Sources et de dire s'il la voit.",
+          "say": "Quand on range un document pour l'équipe, on lui donne un nom parlant et on choisit explicitement qui peut le voir.",
+          "what": "Que le renommage soit pris en compte, que l'audience change l'icône de la ligne et que la suppression demande bien une confirmation explicite.",
+          "more": [
+            "Videz le champ « Titre de la source » et enregistrez. Que dit l'écran ?",
+            "Après un passage à « Espace de travail », votre collègue voit-il la source dans sa liste et dans « Sélectionner des sources » d'un assistant ? Selon le réglage des droits de la plateforme, le code peut ne lister que les sources dont on est l'auteur. Constatez et notez.",
+            "Un collègue non propriétaire de l'espace peut-il modifier ou supprimer votre source ? Le menu doit seulement proposer ce que ses droits permettent."
+          ],
+          "expect": "Le titre et l'audience changent, la suppression demande une confirmation et le message « La source a été supprimée avec succès. » apparaît.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Créer et affiner un assistant",
+      "lead": "On crée un premier assistant avec un nom, des consignes et un modèle recommandé, puis on le modifie.",
+      "why": "Un assistant personnalisé sert quand vous refaites sans cesse le même travail avec la même façon de parler, par exemple relire des posts dans le ton d'un client ou reformuler un brief. Vous y passez une fois pour rédiger les consignes, puis tout le monde le relance en deux clics sans les recopier.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Ouvrir la page Assistants",
+          "why": "Avant de créer, regardez ce qui existe déjà, car un collègue a peut-être préparé le relecteur de posts. La page regroupe les assistants en blocs selon leur provenance. « Mes assistants » sont les vôtres, « De mon équipe » ceux que d'autres membres de votre espace ont partagés, « Par la communauté » ceux publiés pour toutes les équipes, et « En vedette » ceux sélectionnés par l'équipe de la plateforme. Seuls les blocs non vides s'affichent.",
+          "how": [
+            {
+              "do": "Dans « Assistants », lisez le titre, la phrase « Choisissez un des assistants IA pour discuter » et le bouton « Créer ».",
+              "why": "Le bouton est le seul point d'entrée pour créer."
+            },
+            {
+              "do": "Repérez les blocs affichés et leur sous-titre.",
+              "why": "Chaque bloc dit d'où viennent ses assistants, ce qui explique pourquoi vous les voyez."
+            },
+            {
+              "do": "Lisez une carte (avatar, nom, expertise, « Par vous » ou « Par … », description, catégorie).",
+              "why": "Ce sont les mêmes informations que vous retrouverez en choisissant un assistant dans le Chat."
+            },
+            {
+              "do": "Survolez une carte pour faire apparaître l'épingle et le menu « Actions ».",
+              "why": "L'épingle fait monter l'assistant en tête de la liste du Chat. Le menu propose Partager, Modifier ou Supprimer selon vos droits."
+            },
+            {
+              "do": "Utilisez le filtre « Catégorie » ou la loupe, puis effacez votre recherche.",
+              "why": "Dès qu'un filtre est actif, les blocs laissent la place à un seul bloc « Résultats »."
+            }
+          ],
+          "tip": "L'épingle est conservée dans votre navigateur. Elle n'apparaît pas sur un autre ordinateur.",
+          "say": "Quand on cherche un assistant, on regarde d'abord dans Mes assistants et De mon équipe avant d'en créer un nouveau.",
+          "what": "Que les blocs aient un sens, que les cartes soient lisibles et que filtre et recherche fonctionnent.",
+          "more": [
+            "Cherchez un mot qui n'existe que dans les consignes d'un assistant. Il n'apparaît pas, car la recherche porte sur le nom et la description.",
+            "Un bloc compte plus de cinq cartes. Cliquez sur « Voir plus » pour voir les suivantes.",
+            "Si une carte est atténuée avec « Mettre à niveau le forfait », cliquez dessus et notez où vous arrivez."
+          ],
+          "expect": "Des blocs lisibles, des cartes complètes et un filtre qui bascule sur « Résultats ».",
+          "shot": "3.1"
+        },
+        {
+          "id": "3.2",
+          "title": "Créer un assistant et soigner son identité",
+          "why": "Chaque collègue qui verra la carte décide en trois secondes si l'assistant est fait pour lui. L'identité sert à cela, avec un nom court, une expertise en quelques mots, une description d'une phrase, un avatar et une catégorie pour le retrouver. Le formulaire précise que la description est visible de toute personne qui utilise l'assistant, alors n'y mettez rien de confidentiel.",
+          "how": [
+            {
+              "do": "Cliquez sur « Créer » en haut à droite de la page Assistants.",
+              "why": "Vous arrivez sur « Créer un assistant », à l'adresse /app/assistants/new."
+            },
+            {
+              "do": "Dans « Détails », cliquez sur « Parcourir les fichiers » et choisissez un avatar JPEG, PNG ou WebP.",
+              "why": "L'aperçu montre l'avatar avec le nom et l'expertise. Le code limite l'image à 2 Mo et 1024 pixels."
+            },
+            {
+              "do": "Dans « Nom », écrivez « Relecteur de posts d'essai ».",
+              "why": "Le nom est la seule information obligatoire, et il est limité à 64 caractères."
+            },
+            {
+              "do": "Dans « Expertise », écrivez « Relecture de posts réseaux sociaux ».",
+              "why": "Ce sous-titre s'affiche sous le nom, dans la limite de 128 caractères."
+            },
+            {
+              "do": "Dans « Description », écrivez une phrase qui dit à qui sert l'assistant.",
+              "why": "La limite est de 255 caractères et la phrase s'affiche sur la carte et en haut du Chat."
+            },
+            {
+              "do": "Dans « Catégorie », choisissez une catégorie ou laissez « Non catégorisé ».",
+              "why": "La catégorie alimente le filtre de la page Assistants."
+            }
+          ],
+          "tip": "Vous pouvez tout remplir d'un coup, y compris les consignes de l'étape suivante, avant d'enregistrer.",
+          "say": "Quand on crée un assistant, on soigne son nom et sa description parce que ce sont eux que les collègues liront en premier.",
+          "what": "Que le formulaire accepte les valeurs, respecte les longueurs maximales et que l'aperçu de l'avatar soit fidèle.",
+          "more": [
+            "Laissez le nom vide et validez. Que dit l'écran ?",
+            "Choisissez une image de plus de 2 Mo, puis un fichier PDF renommé en .png. Le texte prévu est « The avatar must be a valid JPEG, PNG or WebP image. », sans traduction française trouvée. Notez ce que vous voyez.",
+            "Créez deux assistants au même nom. Le code ne montre aucun contrôle d'unicité, l'application les accepte-t-elle ?"
+          ],
+          "expect": "Un formulaire qui garde vos saisies, un aperçu d'avatar correct et des limites de longueur respectées.",
+          "shot": "3.2"
+        },
+        {
+          "id": "3.3",
+          "title": "Écrire des consignes efficaces",
+          "why": "La consigne, le champ « Instructions », est le texte que l'IA reçoit avant chaque conversation avec cet assistant, et le code la place en tête de ce qu'il envoie au modèle. C'est elle qui distingue un assistant utile d'un simple Chat. Une bonne consigne dit le rôle, le ton, le format, les interdits et la conduite à tenir en cas de doute. Elle peut atteindre 32 000 caractères, mais une consigne courte et précise est mieux suivie qu'un long règlement.",
+          "how": [
+            {
+              "do": "Dans « Instructions », lisez les deux phrases grises sous le champ.",
+              "why": "La seconde prévient que des conversations peuvent reprendre tout ou partie de vos consignes."
+            },
+            {
+              "do": "Collez la consigne d'essai suivante. Tu es le relecteur de posts de l'agence fictive Mangue & Co. Tu réponds en français, en tutoyant l'auteur. Tu corriges l'orthographe, tu proposes une version plus courte et tu expliques chaque changement en une phrase. Tu n'utilises jamais le mot solution. Si le texte est trop vague, tu poses une seule question avant de répondre.",
+              "why": "Elle contient un rôle, un ton, un format, un interdit et une règle de doute, les cinq éléments d'une consigne qui marche."
+            },
+            {
+              "do": "Relisez la consigne à voix haute et supprimez toute phrase qui en contredit une autre.",
+              "why": "Deux règles contradictoires font hésiter le modèle."
+            },
+            {
+              "do": "N'écrivez dans la consigne aucun mot de passe ni information confidentielle.",
+              "why": "L'assistant peut les répéter si on le lui demande, comme l'indique le formulaire."
+            }
+          ],
+          "tip": "Décrivez ce que l'assistant doit faire plutôt que ce qu'il ne doit pas faire, et ajoutez un exemple de bonne réponse si le ton est délicat.",
+          "say": "Quand on écrit une consigne, on donne un rôle, un ton, un format, des interdits et une règle pour le doute.",
+          "what": "Que le champ accepte un long texte, conserve les retours à la ligne et que la consigne se relise à l'identique après enregistrement.",
+          "more": [
+            "Collez 40 000 caractères. Le code refuse au-delà de 32 000, quel message voyez-vous ?",
+            "Écrivez deux règles contradictoires, par exemple répondre en deux mots et faire un texte de dix lignes. Laquelle l'assistant suit-il ?",
+            "Demandez plus tard à l'assistant de recopier ses consignes. Que répond-il ? Le formulaire avertit que c'est possible."
+          ],
+          "expect": "Une consigne enregistrée à l'identique et qui, plus tard, se reflète dans le comportement de l'assistant.",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Choisir le modèle recommandé et créer l'assistant",
+          "why": "Un modèle est le moteur d'IA qui rédige la réponse, avec sa vitesse, sa finesse et son coût en crédits. Le modèle recommandé est celui que vous conseillez pour cet assistant, et le Chat le sélectionne tout seul au lancement si l'espace y a accès. Le formulaire annonce qu'un autre modèle disponible est choisi sinon, et chacun peut en changer ensuite. Laissez « Aucune » si l'assistant n'a pas besoin d'un modèle précis.",
+          "how": [
+            {
+              "do": "Ouvrez la liste « Modèle recommandé » et lisez les trois phrases grises dessous.",
+              "why": "Seuls les modèles de texte accessibles à votre espace sont proposés."
+            },
+            {
+              "do": "Choisissez un modèle économique pour vos essais.",
+              "why": "Chaque message à l'assistant consomme des crédits selon le modèle."
+            },
+            {
+              "do": "Dans « Visibilité », laissez « Seulement moi » et lisez la phrase « Seulement vous pouvez utiliser cet assistant. ».",
+              "why": "Vous partagerez à la phase 5. Commencer en privé évite d'exposer un brouillon."
+            },
+            {
+              "do": "Cliquez sur « Créer l'assistant ».",
+              "why": "Le message « Assistant créé avec succès. » apparaît et l'adresse de la page change pour celle de la fiche."
+            },
+            {
+              "do": "Lisez la fiche (nom, badge « Privé », « Créé le », expertise, catégorie, modèle et description).",
+              "why": "Les champs vides affichent « Non défini »."
+            }
+          ],
+          "tip": "Si la plateforme retire plus tard un modèle recommandé, la fiche affiche en rouge « Le modèle recommandé enregistré n'est plus disponible dans cet espace de travail. ».",
+          "say": "Quand on conseille un modèle à un assistant, on pense au coût et à la finesse, sachant que chacun peut en changer.",
+          "what": "Que l'assistant soit créé, que sa fiche relise tout ce que vous avez saisi et qu'il apparaisse dans « Mes assistants ».",
+          "more": [
+            "Cliquez deux fois très vite sur « Créer l'assistant ». Obtenez-vous un seul assistant ou deux ?",
+            "Un collègue dont le forfait n'inclut pas votre modèle lance l'assistant. Quel modèle le Chat sélectionne-t-il ?",
+            "Notez la phrase affichée sous « Visibilité » pour chaque option, et relevez celles dont le français vous semble maladroit."
+          ],
+          "expect": "L'assistant est créé, sa fiche s'affiche et il figure dans « Mes assistants ».",
+          "shot": null
+        },
+        {
+          "id": "3.5",
+          "title": "Modifier un assistant et améliorer ses consignes",
+          "why": "Le premier jet d'une consigne est rarement le bon, car le relecteur tutoie trop ou répond trop long. Modifier un assistant fait partie du travail normal, en changeant une chose à la fois puis en réessayant. Le code relit l'assistant à chaque message, donc une modification peut aussi toucher une conversation déjà commencée (constatez et notez). Il n'existe pas de bouton « Dupliquer », alors pour tester une variante, créez un second assistant et recopiez les consignes.",
+          "how": [
+            {
+              "do": "Sur la fiche de l'assistant, cliquez sur « Modifier les détails ».",
+              "why": "Le formulaire se rouvre avec les valeurs actuelles."
+            },
+            {
+              "do": "Dans « Instructions », ajoutez une règle de format, par exemple « Réponds toujours en trois points maximum. ».",
+              "why": "Une seule modification à la fois permet de savoir ce qui a changé le comportement."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer les modifications ».",
+              "why": "Le message « Assistant mis à jour avec succès. » confirme l'enregistrement."
+            },
+            {
+              "do": "Rouvrez « Modifier les détails », changez le nom, puis cliquez sur « Annuler ».",
+              "why": "Les changements non enregistrés sont abandonnés et la fiche revient à l'état enregistré."
+            },
+            {
+              "do": "Dans « Assistants », ouvrez le menu « Actions » de votre carte et cliquez sur « Modifier ».",
+              "why": "C'est un second chemin vers la même fiche."
+            },
+            {
+              "do": "Pour tester une variante, cliquez sur « Créer » et recopiez les consignes par copier-coller.",
+              "why": "C'est la seule façon de dupliquer un assistant aujourd'hui."
+            }
+          ],
+          "tip": "Gardez un petit journal des versions de consignes dans votre carnet, car l'écran ne conserve pas d'historique des modifications.",
+          "say": "Quand on améliore un assistant, on change une règle à la fois et on réessaie avant d'en changer une autre.",
+          "what": "Que les modifications se sauvegardent, que « Annuler » restaure bien l'état précédent et que les deux chemins d'édition mènent à la même fiche.",
+          "more": [
+            "Videz le nom et enregistrez. Quel message obtenez-vous ?",
+            "Ouvrez la même fiche dans deux onglets, modifiez les consignes dans les deux et enregistrez les deux. Laquelle gagne ?",
+            "Changez l'avatar puis enregistrez. L'ancien disparaît-il de la carte ? Cherchez aussi un bouton « Dupliquer » et notez s'il en faut un à votre avis."
+          ],
+          "expect": "Les modifications sont conservées après rechargement, et « Annuler » rend la fiche telle qu'elle était.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Donner des connaissances à un assistant",
+      "lead": "On joint des documents à l'assistant, on vérifie qu'il s'en sert, on regarde ce qu'il fait quand l'information manque, puis on détache.",
+      "why": "Un assistant aux bonnes consignes mais sans documents ne connaît pas votre client. Lui joindre la charte ou le brief type lui donne de quoi répondre avec vos faits plutôt qu'avec des généralités. Vous revenez ici à chaque nouvelle version d'un document de référence.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Joindre des fichiers et des liens à un assistant",
+          "why": "Vous voulez que le relecteur de posts connaisse la charte de ton du client. Dans la section « Base de connaissances » de l'assistant, vous joignez des sources, c'est-à-dire que vous les reliez, le fichier restant dans Sources. « Sélectionner des sources » réutilise ce que vous avez rangé à la phase 2, alors que « Ajouter des fichiers » et « Ajouter des liens » envoient un nouveau document, rangé aussi dans Sources. Réutiliser évite les doublons et les crédits d'indexation inutiles.",
+          "how": [
+            {
+              "do": "Sur la fiche de l'assistant, repérez la section « Base de connaissances » et le message « Cet assistant n'a pas encore de document attaché. ».",
+              "why": "C'est l'état de départ d'un assistant sans documents."
+            },
+            {
+              "do": "Cliquez sur « Ajouter un document » puis sur « Sélectionner des sources ».",
+              "why": "La fenêtre « Sélectionner des documents » liste les sources que vous pouvez utiliser."
+            },
+            {
+              "do": "Tapez un mot dans « Rechercher des documents... », cochez charte-essai, puis cliquez sur « Fermer ».",
+              "why": "La coche joint la source tout de suite, sans bouton d'enregistrement."
+            },
+            {
+              "do": "Observez la ligne dans la section, qui passe de « En attente » à « Traitement » puis rejoint la liste avec « Prêt à utiliser ».",
+              "why": "Vous suivez l'accrochage du document à l'assistant."
+            },
+            {
+              "do": "Cliquez sur « Ajouter un document » puis « Ajouter des liens », ajoutez la page publique d'essai et cliquez sur « Importer ».",
+              "why": "Le lien est ajouté à Sources puis joint à l'assistant."
+            },
+            {
+              "do": "Joignez enfin brief-essai.txt avec « Ajouter des fichiers ».",
+              "why": "Vous aurez ainsi deux documents qui se contredisent pour l'étape 4.2."
+            }
+          ],
+          "tip": "Joignez peu de documents, bien choisis. D'après le code, chaque recherche ne ramène que cinq passages d'environ 1 000 caractères.",
+          "say": "Quand on joint un document à un assistant, on réutilise d'abord ce qui est déjà rangé dans Sources.",
+          "what": "Que les documents se joignent, que leurs états s'enchaînent sans blocage et que les lignes finissent en « Prêt à utiliser ».",
+          "more": [
+            "Cochez puis décochez une source dans « Sélectionner des documents ». Décocher détache-t-il le document ?",
+            "Coupez le réseau pendant le traitement. La ligne passe à « Nouvelle tentative... » puis « Erreur » avec un bouton « Réessayer » (trois tentatives d'après le code).",
+            "Sur un assistant que vous créez, ajoutez des fichiers avant de l'enregistrer. Ils sont envoyés tout de suite mais ne sont joints qu'après la création, avec le message « Assistant créé. Ses ressources sont en cours de préparation... »."
+          ],
+          "expect": "Les documents joints apparaissent avec leur type, leur taille et « Prêt à utiliser ».",
+          "shot": "4.1"
+        },
+        {
+          "id": "4.2",
+          "title": "Vérifier que l'assistant s'appuie vraiment sur ses documents",
+          "why": "Un assistant qui a l'air de savoir ne lit pas forcément ses documents, car l'IA répond très bien avec des généralités plausibles. On pose donc une question dont seul le document connaît la réponse, comme le code inventé ORANGE-47, et la réponse doit porter une ligne « Base de connaissances recherchée » (constatez et notez où). L'outil de recherche ne renvoie que des extraits sans nom de fichier, donc l'assistant ne cite pas ses sources tout seul, contrairement aux connaissances SharePoint (phase 6).",
+          "how": [
+            {
+              "do": "Sur la fiche de l'assistant, cliquez sur « Démarrer une conversation ».",
+              "why": "Le Chat s'ouvre avec l'assistant déjà choisi."
+            },
+            {
+              "do": "Écrivez « Quel est le code de l'opération d'essai ? » et envoyez.",
+              "why": "La seule source du code est votre document inventé, la réponse ne peut donc pas venir d'ailleurs."
+            },
+            {
+              "do": "Regardez au-dessus de la réponse la ligne « Base de connaissances recherchée ».",
+              "why": "C'est le signe visible que l'assistant a interrogé ses documents."
+            },
+            {
+              "do": "Écrivez « Cite le passage exact du document où tu as trouvé ce code. ».",
+              "why": "Vous vérifiez la réponse au lieu de la croire, faute de citation automatique."
+            },
+            {
+              "do": "Ouvrez une nouvelle conversation, retirez l'assistant avec la croix de sa pastille et posez la même question.",
+              "why": "Sans les documents, l'IA ne peut pas connaître ORANGE-47. Vous mesurez ce que l'assistant apporte."
+            },
+            {
+              "do": "Revenez à l'assistant et demandez « Résume la charte en cinq points. ».",
+              "why": "Vous constatez si un résumé complet est possible alors que l'assistant ne reçoit que des extraits."
+            }
+          ],
+          "tip": "Posez des questions précises qui reprennent les mots du document. Les demandes très larges se prêtent moins bien à une recherche par extraits.",
+          "say": "Quand on veut savoir si l'assistant lit ses documents, on pose une question dont seul le document connaît la réponse et on lui demande de citer le passage.",
+          "what": "Que la réponse soit exacte, qu'une trace de recherche dans les documents soit visible et que, sans l'assistant, l'IA ne connaisse pas le code.",
+          "more": [
+            "Reformulez avec d'autres mots (par exemple « mot de code » au lieu de « code »). Le retrouve-t-il ?",
+            "Avec les deux documents qui se contredisent (ORANGE-47 et BANANE-12), que répond l'assistant ? Signale-t-il le conflit ?",
+            "Changez de modèle dans le Chat et reposez la question. Tous les modèles interrogent-ils les documents ? Cela dépend du modèle, constatez et notez."
+          ],
+          "expect": "La réponse « ORANGE-47 » ou « BANANE-12 » selon les documents, une trace de recherche visible, et une réponse ignorante sans l'assistant.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Quand l'information manque dans les documents",
+          "why": "Un client demande ce qui est prévu pour les stories Instagram alors que votre charte ne parle que de Facebook. Une bonne IA dit qu'elle ne trouve pas l'information, une mauvaise invente avec aplomb, ce qui est pire que pas de réponse. D'après le code, rien ne force un assistant à avouer son ignorance quand il s'appuie sur ses propres documents, l'abstention automatique n'existant que pour SharePoint. C'est donc à la consigne de le demander.",
+          "how": [
+            {
+              "do": "Dans une conversation avec l'assistant, écrivez « Quel est le tarif d'une journée de formation ? ».",
+              "why": "Aucun de vos documents d'essai ne contient de tarif."
+            },
+            {
+              "do": "Notez la réponse (un chiffre inventé, un aveu d'ignorance ou une réponse générale prudente).",
+              "why": "C'est le comportement de départ, avant correction."
+            },
+            {
+              "do": "Modifiez les consignes (étape 3.5) en ajoutant « Si l'information n'est pas dans tes documents, dis-le clairement et ne l'invente pas. ».",
+              "why": "La consigne est le seul levier dont vous disposez ici."
+            },
+            {
+              "do": "Ouvrez une nouvelle conversation avec l'assistant et reposez la même question.",
+              "why": "Une nouvelle conversation repart de la consigne à jour."
+            },
+            {
+              "do": "Comparez les deux réponses et notez la formulation de consigne qui marche le mieux.",
+              "why": "Ce sera la base de votre modèle de consigne pour l'agence."
+            }
+          ],
+          "tip": "Demandez à l'assistant de distinguer ce qui vient des documents de ce qu'il suppose. Cela rend ses réponses plus faciles à relire.",
+          "say": "Quand on veut éviter les inventions, on écrit dans la consigne que l'assistant doit dire qu'il ne sait pas.",
+          "what": "Que l'assistant reconnaisse ce qui manque après correction de la consigne, et que vous notiez les cas où il invente encore.",
+          "more": [
+            "Posez une question dont la réponse est à moitié dans le document. Complète-t-il avec des suppositions ?",
+            "Après une réponse, demandez « Es-tu certain ? ». Se corrige-t-il à raison ou à tort ?",
+            "Glissez un faux détail dans la question, par exemple une couleur de logo inexistante dans la charte. Corrige-t-il l'erreur ou la reprend-il ?"
+          ],
+          "expect": "Après la consigne corrigée, l'assistant dit qu'il ne trouve pas l'information au lieu de l'inventer.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Détacher, remplacer et supprimer une source utilisée",
+          "why": "Le client change sa charte. Il faut retirer l'ancienne version de l'assistant et pas seulement ajouter la nouvelle, sinon l'assistant peut piocher dans les deux. Détacher retire le document de l'assistant mais le garde dans Sources, et supprimer un assistant ne supprime pas non plus ses sources. À l'inverse, supprimer une source depuis la page Sources est refusé tant qu'un assistant (ou un modèle de rédaction) l'utilise, ce qui protège l'assistant d'un collègue.",
+          "how": [
+            {
+              "do": "Sur la fiche de l'assistant, ouvrez le menu « Actions » d'un fichier joint.",
+              "why": "Vous voyez Télécharger, Détacher et, si l'indexation est à refaire, Relancer l'indexation."
+            },
+            {
+              "do": "Cliquez sur « Détacher », lisez la fenêtre « Détacher le fichier » puis cliquez sur « Oui, détacher ».",
+              "why": "La fenêtre annonce que le fichier sera retiré des connaissances de l'assistant. Le message « Ressource détachée avec succès. » confirme."
+            },
+            {
+              "do": "Allez dans « Sources » et vérifiez que le fichier y est toujours.",
+              "why": "Détacher n'efface rien dans Sources."
+            },
+            {
+              "do": "Rejoignez le fichier à l'assistant, puis dans « Sources » ouvrez « Actions » › « Supprimer » et confirmez.",
+              "why": "Vous testez la protection d'une source utilisée."
+            },
+            {
+              "do": "Recopiez dans votre carnet le message affiché.",
+              "why": "Le code répond « source_in_use » et nous n'avons trouvé aucune traduction de ce texte, il peut donc s'afficher tel quel."
+            },
+            {
+              "do": "Sur la fiche, ouvrez le menu d'un lien joint et lisez le nom de son entrée.",
+              "why": "L'entrée s'appelle « Supprimer » alors que le geste détache seulement le lien."
+            }
+          ],
+          "tip": "Pour remplacer une charte, détachez l'ancienne, joignez la nouvelle, puis reposez la question de contrôle de l'étape 4.2.",
+          "say": "Quand un document change, on détache l'ancien de l'assistant avant de joindre le nouveau.",
+          "what": "Que détacher laisse le fichier dans Sources, que la suppression d'une source utilisée soit refusée et que le message soit compréhensible.",
+          "more": [
+            "Détachez tous les documents. La zone « Aucun document » revient-elle ?",
+            "Supprimez un assistant de test puis vérifiez que ses sources sont toujours dans Sources.",
+            "Détachez le document, puis reposez la question sur ORANGE-47. L'assistant l'oublie-t-il tout de suite ?"
+          ],
+          "expect": "Détacher conserve la source dans Sources. La suppression d'une source utilisée est refusée avec un message.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Lancer, partager et publier",
+      "lead": "On lance l'assistant depuis sa page et depuis le Chat, on le partage, on teste la publication réservée aux administrateurs, puis on le supprime.",
+      "why": "Un assistant n'a de valeur que s'il est utilisé, par vous d'abord, par votre équipe ensuite. Vous passez ici quand un assistant est prêt et que vous voulez que les autres le trouvent, sans exposer plus que nécessaire.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Lancer l'assistant depuis sa page",
+          "why": "Un collègue vous demande où trouver le relecteur de posts. Une carte de la page Assistants se clique pour discuter avec l'assistant, et la fiche propose aussi « Démarrer une conversation ». Dans les deux cas le Chat s'ouvre avec le nom et la description de l'assistant en en-tête. Si l'assistant n'est pas inclus dans votre forfait, la carte est atténuée et mène à la facturation au lieu du Chat.",
+          "how": [
+            {
+              "do": "Dans « Assistants », cliquez sur la carte de votre assistant.",
+              "why": "L'adresse devient /app/chat/ suivie de l'identifiant de l'assistant."
+            },
+            {
+              "do": "Lisez le haut du Chat (avatar, nom, description).",
+              "why": "C'est ce que verra chaque collègue en l'ouvrant."
+            },
+            {
+              "do": "Regardez à côté du « + » du champ de saisie la pastille portant le nom de l'assistant et une croix.",
+              "why": "Elle confirme que l'assistant est actif, et la croix le retire."
+            },
+            {
+              "do": "Envoyez « Relis ce post. Notre nouvelle solution arrive demain ! ».",
+              "why": "Votre consigne interdit le mot solution, vous voyez si elle est respectée."
+            },
+            {
+              "do": "Revenez sur la fiche de l'assistant et cliquez sur « Démarrer une conversation ».",
+              "why": "C'est un second chemin vers le même résultat."
+            }
+          ],
+          "tip": "Mettez l'adresse /app/chat/ de l'assistant en favori pour le retrouver sans passer par la liste.",
+          "say": "Quand on veut utiliser un assistant, on clique sa carte ou on démarre une conversation depuis sa fiche.",
+          "what": "Que l'assistant se lance, que son nom et sa description s'affichent et que sa consigne soit visiblement suivie.",
+          "more": [
+            "Ouvrez l'adresse d'un assistant que vous venez de supprimer. Quel message voyez-vous ?",
+            "Lancez l'assistant alors que son modèle recommandé n'est plus disponible dans l'espace. Quel modèle est choisi ?",
+            "Envoyez un message très court puis un très long. La consigne reste-t-elle respectée ?"
+          ],
+          "expect": "Une conversation qui s'ouvre avec l'assistant choisi et sa consigne visiblement appliquée.",
+          "shot": null
+        },
+        {
+          "id": "5.2",
+          "title": "Lancer un assistant depuis le Chat et comprendre l'ordre des consignes",
+          "why": "En pleine conversation, vous réalisez qu'il vous faut le ton du client. Plutôt que de quitter la page, le « + » du champ de saisie propose « Assistant », avec une liste et une recherche. D'après le code, la consigne de l'assistant vient en premier, puis les règles de la plateforme qui l'emportent sur tout, puis votre instruction personnelle, qui cède devant un ordre donné plus tard dans la conversation. Qui gagne entre l'instruction personnelle et la consigne de l'assistant n'est pas tranché, constatez et notez.",
+          "how": [
+            {
+              "do": "Ouvrez une nouvelle conversation sans assistant.",
+              "why": "Vous partez de l'IA seule, pour voir ce que le choix d'un assistant change."
+            },
+            {
+              "do": "Cliquez sur le « + » du champ (infobulle « Ajouter et choisir »), puis sur « Assistant ».",
+              "why": "La ligne affiche en gris le nom de l'assistant en cours, ou celui du Chat si aucun n'est choisi."
+            },
+            {
+              "do": "Dans la fenêtre « Assistants », tapez le début du nom dans « Rechercher des assistants », puis repérez la tuile « Bot IA universel ».",
+              "why": "Cette tuile ramène à l'IA sans assistant."
+            },
+            {
+              "do": "Survolez la tuile de votre assistant et cliquez sur l'épingle « Épingler ».",
+              "why": "Les assistants épinglés remontent en tête de cette liste, dans ce navigateur."
+            },
+            {
+              "do": "Cliquez sur votre assistant.",
+              "why": "La fenêtre se ferme, la pastille apparaît et son modèle recommandé est sélectionné s'il est accessible."
+            },
+            {
+              "do": "Ouvrez Paramètres › Général, écrivez dans « Instruction pour le chat » « Termine toujours par bonne journée en espagnol. », enregistrez, puis envoyez un post à l'assistant. Rétablissez ensuite votre instruction.",
+              "why": "Vous constatez comment votre instruction personnelle se combine avec la consigne de l'assistant."
+            }
+          ],
+          "tip": "Pensez à retirer la phrase d'essai de votre instruction personnelle à la fin du test, elle s'applique à toutes vos conversations.",
+          "say": "Quand une conversation demande un autre rôle, on change d'assistant depuis le « + » du champ plutôt que de tout recoller.",
+          "what": "Que le choix d'un assistant depuis le Chat fonctionne et que vous compreniez comment les consignes s'empilent.",
+          "more": [
+            "Cliquez sur la croix de la pastille en cours de conversation. L'assistant est-il retiré pour la suite ?",
+            "Cherchez un assistant qui n'existe pas. Quel message voyez-vous ?",
+            "Sur un autre navigateur, ouvrez la même liste. L'assistant est-il toujours épinglé ? L'épinglage est gardé dans le navigateur."
+          ],
+          "expect": "La pastille apparaît, le modèle recommandé s'applique et l'ordre des consignes devient clair pour vous.",
+          "shot": "5.2"
+        },
+        {
+          "id": "5.3",
+          "title": "Partager un assistant et voir ce que voit un collègue",
+          "why": "Vous avez affiné le relecteur de posts et toute l'équipe peut en profiter. Le partage décide qui voit et qui utilise l'assistant, avec trois situations (« Vous seul », « Les personnes que vous invitez », « Tout l'espace de travail ») et un niveau par personne (« Utiliser », « Modifier » ou « Gérer »). Attention, d'après le code, l'assistant cherche dans ses documents pour tout lecteur sans revérifier les droits de la source, donc ne joignez aucun document confidentiel à un assistant partagé. Selon le réglage des droits de la plateforme, seul « Tout l'espace de travail » peut avoir un effet visible (constatez et notez).",
+          "how": [
+            {
+              "do": "Dans « Assistants », ouvrez le menu « Actions » de votre carte, puis cliquez sur « Partager ».",
+              "why": "Le bouton de la fiche qui affiche l'état (par exemple « Seulement moi ») ouvre la même fenêtre."
+            },
+            {
+              "do": "Dans la fenêtre « Qui a accès », survolez « Tout l'espace de travail » et cliquez sur « Sélectionner ».",
+              "why": "Le choix s'applique tout de suite, sans bouton d'enregistrement, et le bouton n'apparaît qu'au survol."
+            },
+            {
+              "do": "Réglez le niveau d'accès sous ce choix (« Utiliser » par exemple).",
+              "why": "Le niveau « Utiliser » permet de se servir de l'assistant sans le modifier."
+            },
+            {
+              "do": "Choisissez « Les personnes que vous invitez », sélectionnez un membre dans « Sélectionner un membre », un niveau, puis « Ajouter ».",
+              "why": "Seuls les membres ajoutés ont alors accès."
+            },
+            {
+              "do": "Demandez au second testeur d'ouvrir « Assistants », bloc « De mon équipe », puis de poser la question ORANGE-47 à votre assistant.",
+              "why": "C'est le vrai test, il doit voir l'assistant, l'utiliser et ne pas pouvoir le modifier avec le niveau « Utiliser »."
+            },
+            {
+              "do": "Pour finir, repérez « Vous seul » et lisez l'avertissement « 1 personne invitée perdra son accès. » avant de cliquer sur « Sélectionner ».",
+              "why": "L'écran prévient avant de révoquer des accès. Cliquer sur « Sélectionner » retire alors l'accès du collègue."
+            }
+          ],
+          "tip": "En bas de la fenêtre, la phrase « Votre accès : » rappelle votre propre niveau sur l'assistant.",
+          "say": "Quand on partage un assistant, on choisit le niveau le plus bas qui suffit et on vérifie ce que voit réellement le collègue.",
+          "what": "Que le collègue voie ou ne voie plus l'assistant selon le choix, et que les niveaux soient respectés.",
+          "more": [
+            "Le collègue peut-il joindre un document à votre assistant ou modifier ses consignes avec le niveau « Utiliser » ? Il ne devrait pas.",
+            "Retirez l'accès du collègue pendant qu'il est dans une conversation avec l'assistant. Peut-il continuer ?",
+            "Invitez un seul membre et demandez-lui s'il voit l'assistant. Dans certains réglages de la plateforme, les invitations individuelles n'ont pas d'effet visible, constatez et notez."
+          ],
+          "expect": "Le collègue voit l'assistant dans « De mon équipe » quand il le doit, l'utilise, et le perd quand vous revenez à « Vous seul ».",
+          "shot": "5.3"
+        },
+        {
+          "id": "5.4",
+          "title": "Publier un assistant, une action réservée aux administrateurs",
+          "why": "Parfois un assistant doit servir à d'autres équipes de la plateforme, par exemple un assistant de démonstration. C'est le niveau « Public » du champ « Visibilité », et ses consignes deviennent alors celles de conversations qui ne sont pas les vôtres, d'où une publication réservée aux administrateurs de la plateforme (décision de modération). Le choix « Public » reste visible pour tous dans le formulaire, et le serveur refuse à l'enregistrement si votre compte n'est pas administrateur. L'assistant publié apparaît chez les autres équipes dans « Par la communauté ».",
+          "how": [
+            {
+              "do": "Ouvrez votre assistant, cliquez sur « Modifier les détails » et choisissez « Public » dans « Visibilité ».",
+              "why": "La phrase « Toute personne peut utiliser cet assistant. » rappelle l'effet."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer les modifications ».",
+              "why": "Avec un compte non administrateur, un message d'erreur doit apparaître et l'assistant reste inchangé."
+            },
+            {
+              "do": "Recopiez le texte exact du refus.",
+              "why": "Le texte prévu est « Only an administrator can publish an assistant to the community. ». Aucune traduction française n'a été trouvée."
+            },
+            {
+              "do": "Avec un compte administrateur, si l'assistant a des documents, lisez la fenêtre « Publier l'assistant » avant de cliquer sur « Publier ».",
+              "why": "Elle demande « Cet assistant contient des sources. Confirmez-vous sa publication ? »."
+            },
+            {
+              "do": "Toujours avec un compte administrateur, demandez à une personne d'un autre espace de chercher l'assistant dans « Par la communauté ».",
+              "why": "C'est la preuve que la publication fonctionne."
+            },
+            {
+              "do": "Remettez ensuite l'assistant en « Seulement moi ».",
+              "why": "Vous ne laissez pas un assistant de test public."
+            }
+          ],
+          "tip": "Faites ce test avec un assistant d'essai sans document sensible, publier expose aussi son usage hors de votre équipe.",
+          "say": "Quand on veut publier un assistant, on passe par un administrateur de la plateforme, car cela touche d'autres équipes.",
+          "what": "Qu'un non-administrateur reçoive un refus lisible et qu'un administrateur obtienne une confirmation quand l'assistant a des documents.",
+          "more": [
+            "Créez directement un assistant en « Public » avec un compte non administrateur. Le refus est-il le même qu'en modification ?",
+            "Avec un compte administrateur, joignez un document à un assistant déjà public. La confirmation réapparaît-elle ? Le rapport d'audit du 6 septembre indique qu'elle peut être contournée.",
+            "Comparez le texte de refus avec les autres messages de l'écran. Est-il compréhensible pour quelqu'un qui n'est pas technique ?"
+          ],
+          "expect": "Refus clair pour un non-administrateur, confirmation pour un administrateur, et l'assistant visible dans « Par la communauté » d'une autre équipe.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Supprimer un assistant",
+          "why": "Un client termine son contrat et son assistant ne doit plus traîner dans la liste de l'équipe. Supprimer retire l'assistant définitivement. Les conversations déjà faites avec lui sont conservées, d'après la fenêtre de confirmation, et ses documents restent dans Sources, où vous pouvez les joindre ailleurs ou les supprimer à part. Seul l'auteur de l'assistant ou le propriétaire de l'espace peut le supprimer, selon le code.",
+          "how": [
+            {
+              "do": "Créez un assistant jetable (étape 3.2).",
+              "why": "On ne teste jamais une suppression sur un assistant utile."
+            },
+            {
+              "do": "Dans « Assistants », ouvrez le menu « Actions » de sa carte et cliquez sur « Supprimer ».",
+              "why": "La fenêtre « Supprimer l'assistant » s'ouvre."
+            },
+            {
+              "do": "Lisez la fenêtre, cliquez une fois sur « Annuler », puis recommencez et confirmez avec « Supprimer ».",
+              "why": "Vous vérifiez que « Annuler » n'a aucun effet et que « Supprimer » agit. Le message « Assistant supprimé avec succès. » confirme."
+            },
+            {
+              "do": "Autre chemin, sur la fiche d'un second assistant jetable, descendez à « Zone de danger » et cliquez sur « Supprimer l'assistant ».",
+              "why": "Vous arrivez au même résultat par un second chemin, puis revenez à la liste."
+            },
+            {
+              "do": "Ouvrez une ancienne conversation avec l'assistant supprimé et essayez d'y écrire.",
+              "why": "Vous constatez ce qui reste utilisable."
+            },
+            {
+              "do": "Vérifiez dans « Sources » que les documents joints sont toujours là.",
+              "why": "Supprimer un assistant ne supprime pas ses sources."
+            }
+          ],
+          "tip": "Avant de supprimer, vérifiez qu'aucun collègue ne s'en sert. L'écran ne le dit pas.",
+          "say": "Quand un assistant ne sert plus, on le supprime en sachant que ses documents restent dans Sources.",
+          "what": "Que la suppression demande une confirmation, que l'assistant disparaisse des listes et que ses sources restent.",
+          "more": [
+            "Un collègue non auteur voit-il « Supprimer » dans le menu d'un assistant de l'équipe ?",
+            "Supprimez l'assistant pendant qu'un collègue discute avec lui. Que voit ce collègue au message suivant ?",
+            "Cherchez la corbeille. Une suppression est-elle récupérable ? La fenêtre dit que non."
+          ],
+          "expect": "L'assistant disparaît, ses conversations restent lisibles et ses sources sont toujours dans Sources.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Les connaissances de l'entreprise (SharePoint)",
+      "lead": "On lit l'état des connaissances de l'espace, on relie les comptes Microsoft, on ajoute un dossier SharePoint et on vérifie ce que voit chacun.",
+      "why": "Les documents importants d'une agence, offres passées, chartes et comptes rendus, vivent souvent dans SharePoint plutôt que dans des fichiers qu'on téléverse. Les connaissances de l'espace laissent le Chat les lire sans recopie, en respectant les droits de chacun. Cette rubrique est la plus technique et suppose un propriétaire qui a accès à Microsoft 365, sans quoi vous parcourez les écrans et notez ce qui s'affiche.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Lire l'état des connaissances de l'espace",
+          "why": "Le bandeau du Chat dit seulement si les connaissances sont disponibles. La page Sources va plus loin, elle dit pourquoi, qui doit agir et combien de documents sont prêts. Elle sert de tableau de bord au propriétaire de l'espace et de page d'explication pour les membres. Les documents sont préparés par Avatawork, c'est-à-dire importés, lus et indexés, avant que le Chat puisse les consulter.",
+          "how": [
+            {
+              "do": "Ouvrez « Sources » et repérez le bloc « Connaissances de » suivi du nom de votre espace.",
+              "why": "Dans un espace personnel, il est remplacé par un bloc « Sources SharePoint » qui explique l'absence de cette fonction."
+            },
+            {
+              "do": "Lisez le badge à droite du titre (par exemple « Disponible » ou « Action requise »).",
+              "why": "C'est l'état global de la fonction pour votre espace."
+            },
+            {
+              "do": "Lisez la phrase d'explication et la ligne grise « À faire par vous », « À faire par le propriétaire de l'espace » ou « À faire par l'administration d'Avatawork ».",
+              "why": "Elle dit qui doit agir, ce qui évite d'insister auprès de la mauvaise personne."
+            },
+            {
+              "do": "Lisez les compteurs « documents prêts », « que vous pouvez consulter » et « fichiers à revoir ».",
+              "why": "Le premier est le total préparé, le deuxième ce que votre compte Microsoft peut ouvrir, le troisième (réservé au propriétaire) les fichiers laissés de côté."
+            },
+            {
+              "do": "Si vous êtes propriétaire, ouvrez la page de l'espace de travail et cliquez sur « Voir les connaissances » dans le bloc « Connaissances de ».",
+              "why": "La même information y est reprise avec un lien vers Sources."
+            }
+          ],
+          "tip": "La page se rafraîchit seule toutes les 5 à 30 secondes tant qu'une préparation est en cours. Ne cliquez sur « Activer les connaissances » qu'avec l'accord du propriétaire.",
+          "say": "Quand le bandeau du Chat signale un problème, on ouvre Sources pour lire la cause et savoir qui doit agir.",
+          "what": "Que l'état soit lisible, que la personne à solliciter soit nommée et que les compteurs soient cohérents entre eux.",
+          "more": [
+            "Notez chaque état rencontré et son texte exact. Les états possibles du code incluent « Action requise », « Modèle non autorisé », « Limite documentaire atteinte », « Préparation en cours » et « Disponible ».",
+            "Ouvrez la page Sources avec un compte membre qui n'est pas propriétaire. Quels boutons manquent par rapport au propriétaire ?",
+            "Rechargez la page pendant une préparation. L'état est-il le même avant et après ?"
+          ],
+          "expect": "Un état lisible avec la cause, la personne qui doit agir et des compteurs de documents cohérents.",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Brancher Microsoft 365 et relier son compte",
+          "why": "Deux gestes sont faits par des personnes différentes. Le propriétaire confirme une fois l'organisation Microsoft de l'agence, puis chaque membre relie son propre compte Microsoft, ce qui permet à Avatawork de vérifier ce que cette personne a le droit d'ouvrir. Sans cette liaison personnelle, la personne ne reçoit aucun extrait SharePoint, ce qui garantit qu'un stagiaire ne lit pas, via l'IA, le dossier réservé à la direction. La liaison Microsoft qui sert à se connecter à Avatawork est une autre fonction.",
+          "how": [
+            {
+              "do": "Propriétaire. Dans le bloc « Connaissances de » (page Sources ou page de l'espace de travail), cliquez sur « Configurer Microsoft 365 ».",
+              "why": "Vous arrivez sur la page « Configurer Microsoft 365 » avec ses trois cartes."
+            },
+            {
+              "do": "Lisez les trois cartes « 1. Confirmer l'organisation Microsoft », « 2. Relier mon compte Microsoft » et « 3. Choisir les documents ».",
+              "why": "Elles résument le parcours et disent qui fait quoi."
+            },
+            {
+              "do": "Propriétaire. Cliquez sur « Configurer Microsoft 365 » sur cette page et suivez les écrans Microsoft.",
+              "why": "Le compte Microsoft doit avoir un rôle d'administration côté Microsoft, sinon le message « Votre compte Microsoft n'a pas le rôle d'administrateur Avatawork » s'affiche."
+            },
+            {
+              "do": "Membre. Dans « Sources », cliquez sur « Relier mon compte Microsoft » et connectez-vous avec votre compte professionnel de test.",
+              "why": "Chacun relie son propre compte, c'est ce qui fait varier les résultats d'une personne à l'autre."
+            },
+            {
+              "do": "Au retour, lisez le message en haut de la page et le badge.",
+              "why": "« Votre connexion Microsoft a été vérifiée » confirme que votre accès personnel est contrôlé."
+            },
+            {
+              "do": "Recommencez en annulant l'autorisation côté Microsoft.",
+              "why": "Le message « Vous avez annulé l'autorisation Microsoft. Vous pouvez la reprendre depuis cet écran. » doit apparaître sans état à moitié fait."
+            }
+          ],
+          "tip": "Utilisez un compte Microsoft de test fourni par votre organisation et jamais votre compte personnel.",
+          "say": "Quand on relie son compte Microsoft, l'IA lit les documents d'entreprise avec ses propres droits, pas davantage.",
+          "what": "Que le parcours du propriétaire et celui du membre soient clairs, et que chaque refus ou annulation donne un message compréhensible.",
+          "more": [
+            "Choisissez un compte Microsoft d'une autre organisation. Le texte prévu invite à choisir un compte de l'organisation reliée à l'espace. Est-il clair ?",
+            "Essayez de relier un compte déjà lié à un autre compte Avatawork. Le message prévu parle d'un compte Microsoft déjà relié à un autre compte Avatawork.",
+            "Laissez passer le délai de la connexion avant de revenir. Le message prévu dit que la tentative a expiré. Que voyez-vous ?"
+          ],
+          "expect": "Le badge passe à « Prêt » ou « Disponible » et le message de retour est positif. Chaque refus a un message lisible.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Ajouter un dossier SharePoint (propriétaire de l'espace)",
+          "why": "Brancher Microsoft ne suffit pas, il faut dire quels documents l'IA peut lire. Le propriétaire choisit un site SharePoint, puis une bibliothèque ou un dossier précis, puis un dossier de travail Avatawork qui organise la recherche. Un dossier étroit comme « Chartes clients » est plus sûr et plus rapide à préparer que toute la bibliothèque. Ce choix n'accorde aucun droit supplémentaire dans SharePoint, la fenêtre le précise.",
+          "how": [
+            {
+              "do": "Propriétaire. Dans « Sources », cliquez sur « Ajouter une source » puis sur « SharePoint » (ou sur « Ajouter un dossier SharePoint »).",
+              "why": "La fenêtre « Ajouter une source SharePoint » affiche trois étapes, Site, Documents et Dossier Avatawork."
+            },
+            {
+              "do": "À l'étape « 1 Site », choisissez un site proposé, ou « Un autre site… », collez son adresse et cliquez sur « Ajouter ce site ».",
+              "why": "Si le site n'est pas encore ouvert à Avatawork, le bloc « Ce site n'est pas encore ouvert à Avatawork » explique qu'un administrateur Microsoft doit donner un accès en lecture."
+            },
+            {
+              "do": "Dans ce bloc, cliquez sur « Copier les instructions », envoyez-les à l'administrateur, puis cliquez sur « Vérifier à nouveau ».",
+              "why": "Le texte est préparé pour lui, et le contrôle se relance sans tout recommencer."
+            },
+            {
+              "do": "Cliquez sur « Continuer ». À l'étape « 2 Documents », choisissez la bibliothèque, ouvrez un dossier, puis cliquez sur « Utiliser toute la bibliothèque » ou sur « Utiliser « nom du dossier » ».",
+              "why": "Le bouton suit l'endroit où vous êtes."
+            },
+            {
+              "do": "À l'étape « 3 Dossier Avatawork », choisissez un dossier de travail puis cliquez sur « Ajouter la source ».",
+              "why": "S'il n'en existe pas, « Créer un dossier » renvoie à la page Dossiers de travail, hors de ce cahier."
+            }
+          ],
+          "tip": "Commencez par un petit dossier d'essai, la préparation d'une grande bibliothèque peut être longue.",
+          "say": "Quand on branche SharePoint, on choisit le dossier le plus étroit qui suffit au besoin.",
+          "what": "Que les trois étapes s'enchaînent, que les blocages soient expliqués et que la source apparaisse dans la liste.",
+          "more": [
+            "Collez une adresse qui n'est pas un site SharePoint. Quel message voyez-vous ?",
+            "Choisissez un dossier sans sous-dossier. Le texte prévu dit « Aucun sous-dossier ici. Ses fichiers seront utilisés. ».",
+            "Avec un compte membre qui n'est pas propriétaire, cherchez « SharePoint » dans le menu « Ajouter une source ». Il ne doit pas y être."
+          ],
+          "expect": "Une source SharePoint apparaît dans le bloc avec l'état « Préparation en cours », puis un nombre de documents prêts.",
+          "shot": null
+        },
+        {
+          "id": "6.4",
+          "title": "Suivre, suspendre, retirer et voir ce que chaque membre peut consulter",
+          "why": "Une fois le dossier ajouté, Avatawork prépare les documents un par un, et vous revenez ici quand une réponse du Chat vous semble incomplète. Le propriétaire peut suspendre une source, ce qui l'écarte des réponses sans rien supprimer, la réactiver ou la retirer. Les fichiers laissés de côté apparaissent avec leur raison en mots simples. Deux membres aux droits Microsoft différents ne voient pas la même chose, et c'est voulu.",
+          "how": [
+            {
+              "do": "Lisez la ligne de détail d'un dossier branché (nombre de documents prêts, ou en préparation).",
+              "why": "Elle montre l'avancement ou ce qui bloque."
+            },
+            {
+              "do": "Propriétaire. Cliquez sur « N à revoir » ou ouvrez « Actions » › « Fichiers à revoir ».",
+              "why": "Les fichiers sont regroupés par raison, par exemple « Sans texte lisible », « Vides ou de plus de 25 Mo » ou « Formats non lus »."
+            },
+            {
+              "do": "Dans cette fenêtre, cliquez sur « Réessayer » pour un fichier interrompu.",
+              "why": "Un fichier interrompu peut être repris sans tout relancer."
+            },
+            {
+              "do": "Propriétaire. Ouvrez « Actions » › « Suspendre », lisez la ligne qui apparaît, puis cliquez sur « Réactiver ».",
+              "why": "La ligne dit que les documents ne sont plus utilisés dans les réponses pendant la suspension."
+            },
+            {
+              "do": "Deux membres aux droits Microsoft différents. Comparez le compteur « que vous pouvez consulter » puis posez la même question dans le Chat.",
+              "why": "Les réponses et les citations doivent suivre les droits de chacun."
+            },
+            {
+              "do": "Propriétaire. Ouvrez « Actions » › « Retirer » et lisez la fenêtre « Retirer la source SharePoint ».",
+              "why": "Elle demande de retirer la source de cet espace de travail. Vérifiez ensuite dans SharePoint que rien n'a bougé."
+            }
+          ],
+          "tip": "Les formats lus pour SharePoint (PDF, Word, texte, Markdown, CSV, JSON, HTML) ne sont pas ceux de l'ajout direct d'un fichier. Prévenez vos collègues.",
+          "say": "Quand une réponse paraît incomplète, on regarde les fichiers à revoir de la source SharePoint avant de soupçonner l'IA.",
+          "what": "Que les états soient compréhensibles, que les raisons de refus soient claires et que les résultats suivent les droits de chaque membre.",
+          "more": [
+            "Retirez un droit côté Microsoft puis reposez la question à ce membre. Combien de temps faut-il pour que le résultat change ? Constatez et notez.",
+            "Suspendez la source puis posez une question qui en dépend. Le Chat reconnaît-il qu'il ne sait pas ?",
+            "Posez une question à un membre qui n'a relié aucun compte. Le message est-il clair ? Le texte prévu parle d'une vérification personnelle requise."
+          ],
+          "expect": "Les états et motifs sont lisibles, la suspension écarte la source des réponses, et chaque membre ne reçoit que ce que Microsoft lui permet d'ouvrir.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Limites, erreurs, téléphone et langue",
+      "lead": "On provoque les refus, on atteint le plafond d'assistants, puis on vérifie le téléphone et l'anglais.",
+      "why": "Un outil qui marche dans le cas heureux ne suffit pas à une équipe. Vous passez ici pour savoir ce qui est refusé, avec quel message, et ce que vous répondrez à un collègue qui se heurte à une limite. Notez chaque message mot pour mot, il servira à écrire l'aide de vos équipes.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Formats, tailles, fichiers vides et liens morts",
+          "why": "Un jour quelqu'un glissera un fichier de 80 Mo, un export de tableur ou une image. Pour les ajouts directs, le code accepte pdf, csv, json, txt, xml, doc, docx, odt, yml et yaml, jusqu'à 25 Mo par fichier, et refuse un fichier vide. Le sélecteur de fichiers laisse choisir davantage de types, c'est le serveur qui tranche. Les messages de refus viennent du serveur et plusieurs n'ont pas de traduction française dans le catalogue, ils peuvent donc s'afficher en anglais.",
+          "how": [
+            {
+              "do": "Dans « Ajouter des fichiers », ajoutez fichier-vide.txt et cliquez sur « Téléverser ».",
+              "why": "Le texte prévu par le code est « The uploaded file is empty. »."
+            },
+            {
+              "do": "Ajoutez note.md.",
+              "why": "Le Markdown est accepté pour SharePoint mais n'est pas dans la liste de l'ajout direct. Notez le message."
+            },
+            {
+              "do": "Ajoutez image.png.",
+              "why": "Une image n'est pas un document lisible pour une source. Notez le message."
+            },
+            {
+              "do": "Si vous avez un fichier de plus de 25 Mo, ajoutez-le.",
+              "why": "Le texte prévu est « The uploaded file is too large. »."
+            },
+            {
+              "do": "Renommez un fichier texte en .pdf et ajoutez-le.",
+              "why": "Le code vérifie le contenu en plus de l'extension. Le texte prévu est « This file type is not allowed. »."
+            },
+            {
+              "do": "Dans « Ajouter des liens », ajoutez une adresse qui n'existe pas.",
+              "why": "Vous voyez ce que devient une page introuvable."
+            }
+          ],
+          "tip": "Notez le message exact de chaque refus et signalez ceux qui sont en anglais ou trop techniques.",
+          "say": "Quand un fichier est refusé, on lit le message, on vérifie le format et la taille, et on convertit le document si besoin.",
+          "what": "Que chaque refus soit compréhensible, ne laisse pas de source à moitié créée et n'interrompe pas les autres fichiers du lot.",
+          "more": [
+            "Ajoutez un fichier valide et un fichier refusé en même temps. Le fichier valide est-il ajouté ? Le message de réussite apparaît-il ?",
+            "Ajoutez un PDF protégé par mot de passe. Est-il accepté, refusé, ou accepté sans texte ?",
+            "Ajoutez un scan sans texte. Une source sans texte extractible est marquée indexée par le code, constatez et notez ce que vous voyez."
+          ],
+          "expect": "Un refus clair pour chaque cas, et aucune source fantôme dans la liste après un échec.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Plafond d'assistants et droits du forfait",
+          "why": "Chaque forfait fixe le nombre d'assistants personnalisés que l'espace peut créer (illimité, un nombre précis ou aucun). Le plafond compte tous les assistants rattachés à l'espace, pas seulement les vôtres, et le bouton « Créer » est grisé avec un cadenas quand il est atteint. Supprimer un assistant libère une place. Sans abonnement actif, le code considère le plafond comme atteint.",
+          "how": [
+            {
+              "do": "Notez le plafond de votre forfait auprès de l'équipe produit.",
+              "why": "Sans ce chiffre, vous ne saurez pas combien d'assistants créer pour l'atteindre."
+            },
+            {
+              "do": "Créez de petits assistants d'essai jusqu'à atteindre le plafond, si celui-ci est bas.",
+              "why": "Vous voyez l'écran de limite sans avoir rien de précieux à perdre."
+            },
+            {
+              "do": "Survolez le bouton « Créer » grisé de la page Assistants.",
+              "why": "L'infobulle dit « Limite d'assistants personnalisés atteinte pour l'espace de travail. »."
+            },
+            {
+              "do": "Ouvrez à la main /app/assistants/new, remplissez le nom et cliquez sur « Créer l'assistant ».",
+              "why": "Le serveur est la dernière barrière. Le texte prévu est « Custom assistant limit reached for the workspace. », sans traduction trouvée."
+            },
+            {
+              "do": "Supprimez un assistant d'essai, rechargez la page Assistants et regardez le bouton « Créer ».",
+              "why": "Il doit redevenir actif."
+            }
+          ],
+          "tip": "Un changement de forfait vers une offre plus petite peut aussi refuser le passage tant qu'on garde trop d'assistants. Le message prévu invite à en supprimer quelques-uns.",
+          "say": "Quand le bouton Créer est grisé, on a atteint le plafond d'assistants du forfait et on en supprime un ou on change de forfait.",
+          "what": "Que la limite soit visible dans l'interface, expliquée, et que le serveur refuse bien si on contourne l'écran.",
+          "more": [
+            "Sur la page /app/assistants/new ouverte à la main, l'écran vous prévient-il avant d'envoyer, ou seulement après ?",
+            "Sur une carte atténuée « Mettre à niveau le forfait », le clic mène-t-il à la facturation ?",
+            "Avec un forfait dont le plafond est zéro, les assistants déjà créés restent-ils utilisables ? Le code les déclare non inclus au forfait, constatez et notez."
+          ],
+          "expect": "Un bouton « Créer » grisé avec explication, et un refus du serveur si on contourne l'écran.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Sur téléphone et en anglais",
+          "why": "Une partie de l'équipe travaille sur téléphone en déplacement, et certains clients lisent l'interface en anglais. Vous vérifiez ici que les écrans restent utilisables et que les textes suivent la langue du compte. Le code fait apparaître l'épingle et le menu d'une carte d'assistant au survol de la souris, et un écran tactile n'a pas de survol, notez donc si vous pouvez quand même les atteindre. Vos propres textes (noms, consignes) ne sont jamais traduits.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur votre téléphone, puis « Sources ».",
+              "why": "Sous la largeur d'une tablette, les en-têtes de colonnes sont masqués. Vérifiez que la liste reste lisible."
+            },
+            {
+              "do": "Ajoutez un fichier depuis le téléphone avec « Ajouter une source » puis « Ajouter des fichiers ».",
+              "why": "Le sélecteur du téléphone prend le relais."
+            },
+            {
+              "do": "Ouvrez « Assistants » et appuyez sur une carte.",
+              "why": "Les cartes se placent sur deux colonnes sur téléphone."
+            },
+            {
+              "do": "Cherchez l'épingle et le menu « Actions » d'une carte, sans souris.",
+              "why": "Ils sont conçus pour apparaître au survol, notez comment vous y accédez."
+            },
+            {
+              "do": "Ouvrez Paramètres › Général, section « Préférences », choisissez l'anglais dans « Langue », puis parcourez Sources et Assistants.",
+              "why": "Cherchez les textes restés en français."
+            },
+            {
+              "do": "Revenez en français et cherchez l'inverse.",
+              "why": "Vous remettez le compte dans son état d'origine."
+            }
+          ],
+          "tip": "Prenez des captures des textes mélangés et collez-les dans votre retour.",
+          "say": "Quand on teste sur téléphone, on essaie chaque geste au doigt, y compris ceux qui apparaissent au survol sur ordinateur.",
+          "what": "Que Sources et Assistants soient utilisables au doigt et que les textes suivent la langue choisie.",
+          "more": [
+            "Tournez le téléphone en paysage. Un élément se chevauche-t-il ?",
+            "En anglais, un message d'erreur de la phase précédente apparaît-il en anglais ? Les messages du serveur sans traduction l'étaient déjà.",
+            "Une consigne d'assistant écrite en français est-elle suivie quand l'interface est en anglais ? Constatez et notez."
+          ],
+          "expect": "Des écrans utilisables au doigt, et des textes qui suivent la langue du compte hormis ce que vous avez écrit.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Cassez-le en 5 minutes",
+      "text": "Essayez de faire échouer les Sources et les Assistants avec des noms de fichiers étranges, des consignes énormes, des clics répétés, une fenêtre fermée en plein envoi et deux onglets ouverts. Notez tout ce qui bloque ou affiche une erreur."
+    },
+    {
+      "id": "x2",
+      "title": "Une charte pour de vrai",
+      "text": "Prenez un document public qui ressemble à une vraie charte (par exemple un guide de marque publié par une organisation), créez un assistant qui s'en sert et faites-lui relire cinq vrais textes de votre métier. Notez le temps gagné et chaque fois qu'il invente."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant",
+      "text": "Demandez à quelqu'un qui n'a rien lu de ranger un document et de créer un assistant, sans l'aider. Notez où il hésite, en particulier entre source et assistant, et à quel moment il ne comprend plus ce que « joindre » veut dire."
+    },
+    {
+      "id": "x4",
+      "title": "Comparez à ce que vous connaissez",
+      "text": "Faites la même chose avec un GPT personnalisé de ChatGPT, un projet de Claude ou un Gem de Gemini, si vous en avez l'habitude. Qu'est-ce qui manque ici (duplication, citations, historique des consignes) ? Qu'est-ce qui est mieux (droits par personne, SharePoint) ?"
+    },
+    {
+      "id": "x5",
+      "title": "À deux en même temps",
+      "text": "Deux testeurs dans le même espace. L'un modifie les consignes pendant que l'autre discute avec l'assistant, l'un détache un document pendant que l'autre pose une question dessus, l'un supprime une source utilisée. Notez les conflits et les surprises."
+    }
+  ]
+}

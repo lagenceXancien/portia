@@ -28,9 +28,18 @@ interface WorkFolderRepositoryInterface extends RepositoryInterface
 
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
 
+    /** @param Id|array<Id> $ids */
+    public function filterById(Id|array $ids): static;
+
+    public function excludeOwnedBy(\User\Domain\Entities\UserEntity $user): static;
+
     public function filterByParent(WorkFolderEntity $parent): static;
 
     public function filterRoot(): static;
+
+    public function filterNotTrashed(): static;
+
+    public function filterTrashed(): static;
 
     public function filterUnfiled(): static;
 

@@ -16,12 +16,6 @@ use User\Domain\ValueObjects\Status;
 
 class AuthorizationMiddleware implements MiddlewareInterface
 {
-    /** Routes reachable without an account: the authentication API (C2-35). */
-    private const PUBLIC_PREFIXES = ['/api/auth'];
-
-    /** Routes reserved to administrators (C2-35). */
-    private const ADMINISTRATION_PREFIXES = ['/admin'];
-
     /**
      * @param ServerRequestInterface $request 
      * @param RequestHandlerInterface $handler 
@@ -35,10 +29,9 @@ class AuthorizationMiddleware implements MiddlewareInterface
         $user = $request->getAttribute(UserEntity::class);
         $path = $request->getUri()->getPath();
 
-        // The prefixes are compared with the start of the path, never
-        // searched inside it: "/api/x/auth/y" is not an authentication
-        // route and "/app/administration" is not the administration (C2-35).
-        if ($this->startsWithOneOf($path, self::PUBLIC_PREFIXES)) {
+        // Le début du chemin, jamais une sous-chaîne : « /api/x/auth/y » ouvrait
+        // la route aux anonymes (audit Infosoluces C2-35).
+        if (self::under($path, '/api/auth')) {
             return $handler->handle($request);
         }
 
@@ -50,22 +43,20 @@ class AuthorizationMiddleware implements MiddlewareInterface
             throw new UnauthorizedException();
         }
 
-        if ($this->startsWithOneOf($path, self::ADMINISTRATION_PREFIXES) && $user->getRole() !== Role::ADMIN) {
+        if (self::under($path, '/admin') && $user->getRole() !== Role::ADMIN) {
+            // Connecté mais pas admin : une page d'admin renvoie vers l'app. Le 401
+            // envoyait vers la connexion en effaçant le cookie, donc déconnectait (24/09).
+            if (!str_starts_with($path, '/admin/api')) {
+                return new \Laminas\Diactoros\Response\RedirectResponse('/app');
+            }
             throw new UnauthorizedException();
         }
 
         return $handler->handle($request);
     }
 
-    /** @param list<string> $prefixes */
-    private function startsWithOneOf(string $path, array $prefixes): bool
+    private static function under(string $path, string $prefix): bool
     {
-        foreach ($prefixes as $prefix) {
-            if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
-                return true;
-            }
-        }
-
-        return false;
+        return $path === $prefix || str_starts_with($path, $prefix . '/');
     }
 }

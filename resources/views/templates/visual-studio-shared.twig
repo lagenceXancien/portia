@@ -1,9 +1,10 @@
 {% extends "/layouts/base.twig" %}
 
-{% block title %}{{ project.title|default('Canva partagé') }}{% endblock %}
+{% block title %}{{ title|default(__('Shared canvas')) }}{% endblock %}
 
 {% block styles %}
   <link rel="stylesheet" href="{{ '/resources/assets/css/visual-studio-shared.css'|asset }}">
+  {% include "/snippets/react-refresh-preamble.twig" %}
 {% endblock %}
 
 {% block layout %}

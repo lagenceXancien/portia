@@ -29,6 +29,18 @@ final class ReasoningProfileTest extends TestCase
         );
     }
 
+    public function testAnAlwaysThinkingModelKeepsItsLevelsAndStaysOnWithoutValidOnes(): void
+    {
+        self::assertSame(
+            ['mode' => 'intrinsic', 'effort' => ['options' => ['low', 'max']]],
+            ReasoningProfile::normalize(['mode' => 'intrinsic', 'effort' => ['options' => ['max', 'low', 'bogus']]])
+        );
+        self::assertSame(
+            ['mode' => 'intrinsic'],
+            ReasoningProfile::normalize(['mode' => 'intrinsic', 'effort' => ['options' => []]])
+        );
+    }
+
     public function testEffortProfilesAreFilteredDeduplicatedAndOrdered(): void
     {
         self::assertSame(
@@ -45,6 +57,13 @@ final class ReasoningProfileTest extends TestCase
                 ],
             ])
         );
+    }
+
+    public function testAModelMayNameHowThinkingIsTurnedOff(): void
+    {
+        // Claude Sonnet 5.5 refuses `disabled` (400) and takes `between_tools`.
+        self::assertSame('between_tools', ReasoningProfile::normalize(['mode' => 'adaptive', 'off' => 'between_tools', 'effort' => ['options' => ['low']]])['off']);
+        self::assertArrayNotHasKey('off', ReasoningProfile::normalize(['mode' => 'adaptive', 'off' => 'anything', 'effort' => ['options' => ['low']]]));
     }
 
     /**

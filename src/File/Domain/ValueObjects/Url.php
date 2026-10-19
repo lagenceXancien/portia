@@ -30,12 +30,26 @@ class Url implements JsonSerializable
 
     private function ensureValueIsValid(?string $value): void
     {
-        if (!is_null($value) && !filter_var($value, FILTER_VALIDATE_URL)) {
-            throw new InvalidValueException(sprintf(
-                '<%s> does not allow the value <%s>.',
-                static::class,
-                $value
-            ));
+        if (
+            is_null($value)
+            || filter_var($value, FILTER_VALIDATE_URL)
+            || $this->isSafeRootRelativeUrl($value)
+        ) {
+            return;
         }
+
+        throw new InvalidValueException(sprintf(
+            '<%s> does not allow the value <%s>.',
+            static::class,
+            $value
+        ));
+    }
+
+    private function isSafeRootRelativeUrl(string $value): bool
+    {
+        return str_starts_with($value, '/')
+            && !str_starts_with($value, '//')
+            && !str_contains($value, '\\')
+            && preg_match('/[\x00-\x1F\x7F]/', $value) !== 1;
     }
 }

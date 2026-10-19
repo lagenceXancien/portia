@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function categoryView() {
     Alpine.data('category', (category) => ({
         category: {},
@@ -12,11 +14,16 @@ export function categoryView() {
 
         init() {
             this.category = category;
-            this.model = { ...this.category };
+            this.model = {
+                title: '',
+                is_for_promptkit: true,
+                is_for_assistants: false,
+                ...this.category,
+            };
         },
 
         submit() {
-            if (this.isProcessing) {
+            if (this.isProcessing || !this.hasTarget()) {
                 return;
             }
 
@@ -32,7 +39,7 @@ export function categoryView() {
 
                     this.isProcessing = false;
 
-                    toast.success('Category has been updated successfully!');
+                    toast.success(__('Category has been updated successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         },
@@ -40,10 +47,17 @@ export function categoryView() {
         create() {
             api.post('/categories', this.model)
                 .then(response => {
-                    toast.defer('Category has been created successfully!');
+                    toast.defer(__('Category has been created successfully!'));
                     window.location = '/admin/categories';
                 })
                 .catch(error => this.isProcessing = false);
+        },
+
+        hasTarget() {
+            return Boolean(
+                this.model.is_for_promptkit
+                || this.model.is_for_assistants
+            );
         }
     }))
 }

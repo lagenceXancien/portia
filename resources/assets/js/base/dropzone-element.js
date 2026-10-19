@@ -1,5 +1,7 @@
 'use strict';
 
+import '../../css/dropzone.css';
+
 export class DropzoneElement extends HTMLElement {
     constructor() {
         super();
@@ -8,17 +10,17 @@ export class DropzoneElement extends HTMLElement {
     connectedCallback() {
         this.dataset.state = 'hidden';
 
-        document.body.addEventListener('dragover', (e) => {
+        this.onDragOver = (e) => {
             e.preventDefault();
             this.dataset.state = 'visible';
-        });
+        };
 
-        document.body.addEventListener('dragleave', (e) => {
+        this.onDragLeave = (e) => {
             e.preventDefault();
             this.dataset.state = 'hidden';
-        });
+        };
 
-        document.body.addEventListener('drop', (e) => {
+        this.onDrop = (e) => {
             e.preventDefault();
 
             this.dataset.state = 'hidden';
@@ -49,6 +51,15 @@ export class DropzoneElement extends HTMLElement {
                     fileInput.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             }
-        });
+        };
+        document.body.addEventListener('dragover', this.onDragOver);
+        document.body.addEventListener('dragleave', this.onDragLeave);
+        document.body.addEventListener('drop', this.onDrop);
+    }
+
+    disconnectedCallback() {
+        document.body.removeEventListener('dragover', this.onDragOver);
+        document.body.removeEventListener('dragleave', this.onDragLeave);
+        document.body.removeEventListener('drop', this.onDrop);
     }
 }

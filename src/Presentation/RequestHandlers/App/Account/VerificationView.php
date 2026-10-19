@@ -34,7 +34,7 @@ class VerificationView extends AccountView implements
             $user->isEmailVerified()->value
             || !in_array($this->policy, ['strict', 'relaxed'])
         ) {
-            return new RedirectResponse('/app/account');
+            return new RedirectResponse('/app/settings');
         }
 
         return new ViewResponse(

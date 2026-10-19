@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -90,6 +91,27 @@ class WorkFolderLinkRepository extends AbstractRepository implements WorkFolderL
     }
 
     #[Override]
+    public function filterByTasks(array $tasks): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($tasks) {
+            if ($tasks === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+
+            $qb->andWhere(self::ALIAS . '.task IN (:tasks)')
+                ->setParameter(
+                    ':tasks',
+                    array_map(
+                        static fn (WorkFolderTaskEntity $task): string => $task->getId()->getValue()->getBytes(),
+                        $tasks,
+                    ),
+                    ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
     public function filterByType(WorkFolderLinkType $type): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($type) {
@@ -106,6 +128,16 @@ class WorkFolderLinkRepository extends AbstractRepository implements WorkFolderL
                 ->andWhere(self::ALIAS . '.resourceId = :resource_id')
                 ->setParameter(':type', $type->value, Types::STRING)
                 ->setParameter(':resource_id', $resourceId->getValue()->getBytes(), Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function withOverviewRelations(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            $qb->innerJoin(self::ALIAS . '.folder', 'overviewFolder')->addSelect('overviewFolder')
+                ->leftJoin(self::ALIAS . '.task', 'overviewTask')->addSelect('overviewTask')
+                ->leftJoin(self::ALIAS . '.user', 'overviewUser')->addSelect('overviewUser');
         });
     }
 

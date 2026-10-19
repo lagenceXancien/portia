@@ -15,7 +15,10 @@ export function listResources(endpoint, params = {}) {
 
         if (response.data.data.length == 0) {
             fetchedAll = true;
-            return;
+
+            // An empty first page must still resolve to a list, or callers
+            // waiting for one would wait forever.
+            return resources;
         }
 
         resources.push(...response.data.data);

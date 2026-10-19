@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function affiliatesView() {
     Alpine.data('affiliates', () => ({
         payouts: [],
@@ -28,7 +30,7 @@ export function affiliatesView() {
                     this.$store.user = data;
 
                     window.modal.close();
-                    toast.success('Changes saved successfully!');
+                    toast.success(__('Changes saved successfully!'));
                 });
         },
 
@@ -38,7 +40,7 @@ export function affiliatesView() {
             api.post('/account/affiliate/payouts')
                 .then(response => response.json())
                 .then(data => {
-                    toast.defer('Withdrawal request sent successfully!');
+                    toast.defer(__('Withdrawal request sent successfully!'));
                     window.location.reload();
                 });
         },

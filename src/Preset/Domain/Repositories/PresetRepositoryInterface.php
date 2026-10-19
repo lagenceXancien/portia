@@ -22,53 +22,53 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 interface PresetRepositoryInterface extends RepositoryInterface
 {
     /**
-     * @param PresetEntity $preset 
-     * @return static 
+     * @param PresetEntity $preset
+     * @return static
      */
     public function add(PresetEntity $preset): static;
 
     /**
-     * @param PresetEntity $preset 
-     * @return static 
+     * @param PresetEntity $preset
+     * @return static
      */
     public function remove(PresetEntity $preset): static;
 
     /**
-     * @param Id $id 
-     * @return PresetEntity 
+     * @param Id $id
+     * @return PresetEntity
      * @throws PresetNotFoundException
      */
     public function ofId(Id $id): PresetEntity;
 
     /**
-     * @param Template $template 
-     * @return null|PresetEntity 
+     * @param Template $template
+     * @return null|PresetEntity
      */
     public function ofTemplate(Template $template): ?PresetEntity;
 
     /**
-     * @param Status $status 
-     * @return static 
+     * @param Status $status
+     * @return static
      */
     public function filterByStatus(Status $status): static;
 
     public function filterByScope(Scope $scope): static;
 
     /**
-     * @param Type $type 
-     * @return static 
+     * @param Type $type
+     * @return static
      */
     public function filterByType(Type $type): static;
 
     /**
-     * @param bool $isLocked 
-     * @return static 
+     * @param bool $isLocked
+     * @return static
      */
     public function filterByLock(bool $isLocked): static;
 
     /**
-     * @param Id|CategoryEntity $category 
-     * @return static 
+     * @param Id|CategoryEntity $category
+     * @return static
      */
     public function filterByCategory(Id|CategoryEntity $category): static;
 
@@ -77,6 +77,8 @@ interface PresetRepositoryInterface extends RepositoryInterface
      * @return static
      */
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
+
+    public function excludeOwnedBy(Id|UserEntity $user): static;
 
     /**
      * @param Id|UserEntity $user
@@ -97,15 +99,24 @@ interface PresetRepositoryInterface extends RepositoryInterface
     public function filterById(Id|array $ids): static;
 
     /**
+     * The categories the presets filtered so far are filed under -- what a
+     * page listing them offers as its category filter, since categories are
+     * shared with other kinds of items.
+     *
+     * @return list<Id>
+     */
+    public function categoryIds(): array;
+
+    /**
      * @param string $query 
      * @return static 
      */
     public function search(string $query): static;
 
     /**
-     * @param SortDirection $dir 
-     * @param null|SortParameter $sortParameter 
-     * @return static 
+     * @param SortDirection $dir
+     * @param null|SortParameter $sortParameter
+     * @return static
      */
     public function sort(
         SortDirection $dir,
@@ -113,13 +124,13 @@ interface PresetRepositoryInterface extends RepositoryInterface
     ): static;
 
     /**
-     * @param PresetEntity $cursor 
+     * @param PresetEntity $cursor
      * @return Iterator<PresetEntity>
      */
     public function startingAfter(PresetEntity $cursor): Iterator;
 
     /**
-     * @param PresetEntity $cursor 
+     * @param PresetEntity $cursor
      * @return Iterator<PresetEntity>
      */
     public function endingBefore(PresetEntity $cursor): Iterator;

@@ -19,14 +19,20 @@ final class ChatFrontend41ContractTest extends TestCase
         self::assertStringContainsString("type === 'error'", $template);
     }
 
-    public function testTemporaryConversationCanBeCreatedAndSaved(): void
+    public function testPrivateModeDecidesWhetherAConversationIsTemporary(): void
     {
+        // Portia 5.1: private mode rides on the request header (api.js), the
+        // chat no longer asks for a temporary conversation, and Save lives in
+        // the head bar (snippets/head.twig), not in an incognito bar.
         $chat = $this->read('resources/assets/js/app/chat.js');
+        $api = $this->read('resources/assets/js/api.js');
+        $head = $this->read('resources/views/snippets/head.twig');
 
-        self::assertStringContainsString('const temporary = this.isTemporary', $chat);
-        self::assertStringContainsString('const data = temporary ? { temporary: true } : {};', $chat);
-        self::assertStringContainsString('async saveTemporaryConversation()', $chat);
-        self::assertStringContainsString('{ temporary: false }', $chat);
+        self::assertStringContainsString("api.post(this.conversationEndpoint || '/ai/conversations', {})", $chat);
+        self::assertStringNotContainsString('saveTemporaryConversation', $chat);
+        self::assertStringNotContainsString('isTemporary', str_replace('isTemporaryConversation', '', $chat));
+        self::assertStringContainsString("opts.headers['X-Private-Mode'] = header;", $api);
+        self::assertStringContainsString("shown_item ~ ' && item.is_temporary'", $head);
         self::assertStringContainsString("parts: text ? [{ type: 'text', text }] : []", $chat);
     }
 
@@ -42,8 +48,10 @@ final class ChatFrontend41ContractTest extends TestCase
         self::assertStringContainsString('messages_loaded: false,', $chat);
         self::assertStringNotContainsString('this.mergeConversation(conversation, msg.conversation);', $chat);
         self::assertStringContainsString('this.sortHistory();', $chat);
-        self::assertStringContainsString('async toggleConversationPin(conversation)', $chat);
-        self::assertStringContainsString('is_pinned: conversation.is_pinned', $chat);
+        // Pinning moved to the V5 Recents menu (recents.js togglePin).
+        $recents = (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/js/app/recents.js');
+        self::assertStringContainsString('togglePin(item)', $recents);
+        self::assertStringContainsString('is_pinned: pinned', $recents);
     }
 
     public function testReasoningSummaryIsSanitizedAndLateStreamErrorsAreReconciled(): void
@@ -97,11 +105,15 @@ final class ChatFrontend41ContractTest extends TestCase
     public function testChatFileValidationHelpersAreDefinedBeforeUse(): void
     {
         $chat = $this->read('resources/assets/js/app/chat.js');
+        $template = $this->read('resources/views/snippets/chat/composer.twig');
 
         self::assertStringContainsString('function buildFileAccept(fileTypes)', $chat);
         self::assertStringContainsString('function isFileTypeAllowed(file, fileTypes)', $chat);
         self::assertStringContainsString('function needsImageNormalization(file)', $chat);
         self::assertStringContainsString('function normalizeImageFile(file)', $chat);
+        self::assertStringContainsString("parts.push('image/*')", $chat);
+        self::assertStringContainsString("['heic', 'heif'].includes(extension)", $chat);
+        self::assertStringContainsString(':accept="adapter.file_accept"', $template);
     }
 
     public function testChatComposerExposesTheScrollToBottomControl(): void
@@ -121,22 +133,29 @@ final class ChatFrontend41ContractTest extends TestCase
             '{% include "snippets/typing.twig" with {size: \'20px\'} %}',
             $template
         );
-        self::assertStringContainsString('aria-label="{{ __(\'Aller en bas\') }}"', $template);
+        self::assertStringContainsString('aria-label="{{ __(\'Jump to bottom\') }}"', $template);
     }
 
-    public function testChatComposerExposesMotionEnhancementsWithoutChangingUploadActions(): void
+    public function testChatComposerIsTheSharedV5ComposerWithItsInPlaceAttachments(): void
     {
-        $template = $this->read('resources/views/templates/app/chat.twig')
+        $page = $this->read('resources/views/templates/app/chat.twig');
+        $template = $page
+            . $this->read('resources/views/snippets/chat/composer.twig')
             . $this->read('resources/views/snippets/chat/attachment-stack.twig');
 
+        self::assertStringContainsString('{% include "snippets/chat/composer.twig"', $page);
+        self::assertStringContainsString('<x-composer-input', $template);
+        self::assertStringContainsString('has-[[contenteditable]:focus]:shadow-lg', $template);
         self::assertStringContainsString("attachment_stack_testid|default('chat-attachment-stack')", $template);
         self::assertStringContainsString('files.slice(files.length > 3 ? -2 : 0)', $template);
+        // Object URLs go through previewUrl(), which revokes them when a file
+        // leaves the composer.
         self::assertStringContainsString(':src="previewUrl(file)"', $template);
-        self::assertStringContainsString('@click="modal.open(\'attachments\')"', $template);
-        self::assertStringContainsString('data-testid="chat-composer-glow"', $template);
-        self::assertStringContainsString('has-[textarea:focus]:shadow-lg', $template);
+        self::assertStringNotContainsString('URL.createObjectURL', $template);
+        // V5: the pile opens in place, there is no attachments modal.
+        self::assertStringContainsString('@click="attachmentsExpanded = true"', $template);
         self::assertStringContainsString('data-testid="chat-empty-state"', $template);
-        self::assertStringContainsString(":class=\"isTemporary ? 'grayscale-100 opacity-90' : ''\"", $template);
+        self::assertStringContainsString('{% include "/snippets/private-note.twig" %}', $template);
     }
 
     public function testChatTemplateTagsRemainBalanced(): void
@@ -146,10 +165,6 @@ final class ChatFrontend41ContractTest extends TestCase
         self::assertSame(
             substr_count($template, '<template'),
             substr_count($template, '</template>')
-        );
-        self::assertStringContainsString(
-            '<template x-for="i in pinnedHistory"',
-            $template
         );
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ai\Domain\Entities;
 
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\ValueObjects\Comments;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Meta;
 use Ai\Domain\ValueObjects\Model;
@@ -50,6 +51,9 @@ class MessageEntity
 
     #[ORM\Embedded(class: Quote::class, columnPrefix: false)]
     private Quote $quote;
+
+    #[ORM\Embedded(class: Comments::class, columnPrefix: false)]
+    private Comments $comments;
 
     #[ORM\Embedded(class: CreditCount::class, columnPrefix: 'used_credit_')]
     private CreditCount $cost;
@@ -107,6 +111,7 @@ class MessageEntity
         ?MessageEntity $parent = null,
         ?AssistantEntity $assistant = null,
         ?Quote $quote = null,
+        ?Comments $comments = null,
 
         // Backward compatibility for single file (used in migration plugin)
         null|array|AbstractFileEntity $files = []
@@ -118,6 +123,7 @@ class MessageEntity
         $entity->content = new Content();
         $entity->setParts($parts);
         $entity->quote = $quote ?? new Quote();
+        $entity->comments = $comments ?? new Comments();
         $entity->cost = $cost;
         $entity->meta = new Meta();
         $entity->createdAt = new DateTimeImmutable();
@@ -154,6 +160,7 @@ class MessageEntity
         $entity->content = new Content(null);
         $entity->setParts($parts);
         $entity->quote = new Quote();
+        $entity->comments = new Comments();
         $entity->cost = $cost;
         $entity->meta = new Meta();
         $entity->createdAt = new DateTimeImmutable();
@@ -234,9 +241,29 @@ class MessageEntity
         return $this->content->value;
     }
 
+    /**
+     * The text the model should read, which differs from getText() only for a
+     * preset seed message: there getText() returns the answers the user gave
+     * and this returns the filled preset template.
+     */
+    public function getModelText(): ?string
+    {
+        $fromParts = $this->getParts()->toModelText();
+        if ($fromParts !== null) {
+            return $fromParts;
+        }
+
+        return $this->content->value;
+    }
+
     public function getQuote(): Quote
     {
         return $this->quote;
+    }
+
+    public function getComments(): Comments
+    {
+        return $this->comments;
     }
 
     public function getCost(): CreditCount
@@ -341,6 +368,20 @@ class MessageEntity
     public function getUser(): ?UserEntity
     {
         return $this->user;
+    }
+
+    /**
+     * Whose conversation this is.
+     *
+     * getUser() is who *wrote* the message, so it is null on every assistant
+     * message. Callers that want an identity for the request — the API's user
+     * identifier, whose tool preferences apply — want this instead, because a
+     * turn can legitimately be generated from an assistant message: resuming a
+     * clarifying-questions call replays from the message that asked.
+     */
+    public function getOwner(): UserEntity
+    {
+        return $this->user ?? $this->conversation->getUser();
     }
 
     public function addFile(AbstractFileEntity $file): void

@@ -35,7 +35,7 @@ class UserResource implements JsonSerializable
             'workspace_cap' => $u->getWorkspaceCap(),
 
             'avatar' => "https://www.gravatar.com/avatar/" .
-                md5($u->getEmail()->value) . "?d=blank",
+                md5((string) $u->getId()) . "?d=blank",
 
             'status' => $u->getStatus(),
             'created_at' => new DateTimeResource($u->getCreatedAt()),
@@ -48,9 +48,9 @@ class UserResource implements JsonSerializable
 
             'is_email_verified' => $u->isEmailVerified(),
 
-            'workspace' => new WorkspaceResource(
-                $u->getCurrentWorkspace()
-            ),
+            'workspace' => $u->getCurrentWorkspace() === null
+                ? null
+                : new WorkspaceResource($u->getCurrentWorkspace()),
             'referred_by' => $u->getReferredBy()
                 ? $u->getReferredBy()->getId()
                 : null,
@@ -75,7 +75,9 @@ class UserResource implements JsonSerializable
         }
 
         if (env('ENVIRONMENT') == 'demo') {
-            $data['email'] = $this->maskEmail($u->getEmail());
+            $data['email'] = $u->getEmail() === null
+                ? null
+                : $this->maskEmail($u->getEmail());
         }
 
         return $data;

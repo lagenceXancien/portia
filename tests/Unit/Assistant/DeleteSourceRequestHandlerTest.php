@@ -45,7 +45,8 @@ final class DeleteSourceRequestHandlerTest extends TestCase
             self::fail('A referenced source must not be deleted.');
         } catch (HttpException $exception) {
             self::assertSame(StatusCode::CONFLICT, $exception->statusCode);
-            self::assertSame('source_in_use', $exception->getMessage());
+            // The code stays for the logic; the person reads a sentence (r20).
+            self::assertSame('source_in_use', $exception->errorCode);
         }
     }
 }

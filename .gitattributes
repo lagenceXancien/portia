@@ -37,3 +37,7 @@ Thumbs.db export-ignore
 .idea/ export-ignore
 .vscode/ export-ignore
 empreinte_output/ export-ignore
+
+# Markdown hard line breaks (two trailing spaces) inside translatable strings:
+# they are part of the catalogue keys in every locale.
+resources/views/templates/app/promptkit-template-guide.twig whitespace=-trailing-space

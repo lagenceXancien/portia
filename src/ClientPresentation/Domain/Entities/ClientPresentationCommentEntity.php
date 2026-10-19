@@ -10,6 +10,7 @@ use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'client_presentation_comment')]
@@ -31,6 +32,10 @@ class ClientPresentationCommentEntity
     #[ORM\JoinColumn(name: 'recipient_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?ClientPresentationRecipientEntity $recipient = null;
 
+    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\JoinColumn(name: 'author_user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?UserEntity $authorUser = null;
+
     #[ORM\Column(type: Types::STRING, length: 128, name: 'block_id', nullable: true)]
     private ?string $blockId = null;
 
@@ -48,6 +53,15 @@ class ClientPresentationCommentEntity
 
     #[ORM\Column(type: Types::TEXT, name: 'message')]
     private string $message;
+
+    /**
+     * The points a client placed on the render (e26): x and y from 0 to 1 over the picture, t the second
+     * of a video, and the remark. Null for a plain comment.
+     *
+     * @var null|list<array{x: float, y: float, t: ?float, text: string}>
+     */
+    #[ORM\Column(type: Types::JSON, name: 'annotations', nullable: true)]
+    private ?array $annotations = null;
 
     #[ORM\Column(type: Types::STRING, length: 32, name: 'status')]
     private string $status = self::STATUS_OPEN;
@@ -69,11 +83,13 @@ class ClientPresentationCommentEntity
         ?ClientPresentationRecipientEntity $recipient = null,
         ?string $blockId = null,
         ?string $assetType = null,
-        ?string $assetId = null
+        ?string $assetId = null,
+        ?UserEntity $authorUser = null,
     ) {
         $this->id = new Id();
         $this->presentation = $presentation;
         $this->recipient = $recipient;
+        $this->authorUser = $authorUser;
         $this->authorName = trim($authorName);
         $this->authorEmail = trim($authorEmail);
         $this->message = trim($message);
@@ -127,6 +143,62 @@ class ClientPresentationCommentEntity
     public function getMessage(): string
     {
         return $this->message;
+    }
+
+    public function setMessage(string $message): self
+    {
+        $message = trim($message);
+        if ($message === '') {
+            throw new \DomainException('A comment cannot be empty.');
+        }
+        $this->message = $message;
+        return $this;
+    }
+
+    /** @return null|list<array{x: float, y: float, t: ?float, text: string}> */
+    public function getAnnotations(): ?array
+    {
+        return $this->annotations;
+    }
+
+    /**
+     * At most 8 points, kept inside the picture, each with a remark (e26).
+     *
+     * @return null|list<array{x: float, y: float, t: ?float, text: string}>
+     */
+    public static function cleanAnnotations(mixed $points): ?array
+    {
+        if (!is_array($points)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach (array_slice(array_values($points), 0, 8) as $point) {
+            $point = (array) $point;
+            $text = trim(mb_substr((string) ($point['text'] ?? ''), 0, 500));
+            if ($text === '' || !is_numeric($point['x'] ?? null) || !is_numeric($point['y'] ?? null)) {
+                continue;
+            }
+            $clean[] = [
+                'x' => round(max(0.0, min(1.0, (float) $point['x'])), 4),
+                'y' => round(max(0.0, min(1.0, (float) $point['y'])), 4),
+                't' => is_numeric($point['t'] ?? null) ? round(max(0.0, (float) $point['t']), 2) : null,
+                'text' => $text,
+            ];
+        }
+
+        return $clean === [] ? null : $clean;
+    }
+
+    public function setAnnotations(?array $annotations): self
+    {
+        $this->annotations = self::cleanAnnotations($annotations);
+        return $this;
+    }
+
+    public function getAuthorUser(): ?UserEntity
+    {
+        return $this->authorUser;
     }
 
     public function getStatus(): string

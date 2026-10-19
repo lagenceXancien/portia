@@ -49,9 +49,11 @@ class SetWorkspaceRequestHandler extends AccountApi implements
             $this->dispatcher->dispatch($cmd);
         } catch (WorkspaceNotFoundException $th) {
             throw new HttpException(
-                $th->getMessage(),
+                message: 'The requested workspace is not available.',
+                param: 'id',
                 previous: $th,
-                statusCode: StatusCode::UNPROCESSABLE_ENTITY
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                errorCode: 'workspace_unavailable',
             );
         }
 

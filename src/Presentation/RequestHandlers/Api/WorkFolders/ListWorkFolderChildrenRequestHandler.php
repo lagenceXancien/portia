@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\WorkFolders;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
@@ -29,15 +30,15 @@ class ListWorkFolderChildrenRequestHandler extends WorkFoldersApi implements Req
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_READ);
-        $params = (object) $request->getQueryParams();
-        $children = $this->folders->filterByParent($folder)->sortByCreated(\Shared\Domain\ValueObjects\SortDirection::DESC);
+        $pagination = CollectionCursorPagination::fromParams($request->getQueryParams());
+        $children = $this->folders
+            ->filterByParent($folder)
+            ->sortByCreated(\Shared\Domain\ValueObjects\SortDirection::DESC)
+            ->setMaxResults(new MaxResults($pagination->fetchLimit()));
+        $page = $pagination->page($children);
 
-        if (property_exists($params, 'limit')) {
-            $children = $children->setMaxResults(new MaxResults(max(1, (int) $params->limit)));
-        }
-
-        $res = new ListResource();
-        foreach ($children as $child) {
+        $res = new ListResource(meta: $page['meta']);
+        foreach ($page['items'] as $child) {
             $res->pushData(new WorkFolderResource($child));
         }
 

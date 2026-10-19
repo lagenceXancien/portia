@@ -24,6 +24,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -33,19 +34,19 @@ class EditorView extends AppView implements RequestHandlerInterface
     private const CHAT_MODEL_CATEGORIES = [
         'instant' => [
             'label' => 'Instant',
-            'description' => 'Rapide pour les questions simples.',
+            'description' => 'Fast for simple questions.',
         ],
         'standard' => [
             'label' => 'Standard',
-            'description' => 'Equilibre recommande pour le quotidien.',
+            'description' => 'Balanced, recommended for everyday use.',
         ],
         'pro' => [
             'label' => 'Pro',
-            'description' => 'Meilleure qualite pour documents et analyses.',
+            'description' => 'Best quality for documents and analysis.',
         ],
         'expert' => [
             'label' => 'Expert',
-            'description' => 'Raisonnement fort pour demandes complexes.',
+            'description' => 'Strong reasoning for complex requests.',
         ],
     ];
 
@@ -58,7 +59,11 @@ class EditorView extends AppView implements RequestHandlerInterface
         #[Inject('option.features.writer.is_enabled')]
         private bool $isEnabled = true,
         #[Inject('option.features.chat.model_categories')]
-        private mixed $modelCategories = []
+        private mixed $modelCategories = [],
+        private ?\Ai\Infrastructure\Services\AudioPreparation $preparation = null,
+        private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
+        private ?\Presentation\Services\DocumentTemplates $templates = null,
+        private ?\Access\Domain\Services\AccessDecisionService $access = null,
     ) {
     }
 
@@ -70,6 +75,17 @@ class EditorView extends AppView implements RequestHandlerInterface
 
         $data = [
             'services' => $this->getServices($request),
+            // The templates of a blank page (e15): the platform's and the admin's.
+            'document_templates' => ($this->templates ?? new \Presentation\Services\DocumentTemplates())->all(),
+            // « / Record a meeting » (e09): the Meetings capture, with its size limit and its price per minute.
+            'meeting_capture' => [
+                'max_bytes' => $this->preparation?->available() === true
+                    ? \Shared\Infrastructure\Uploads\UploadPolicy::MEETING_MAX_BYTES
+                    : \Shared\Infrastructure\Uploads\UploadPolicy::AUDIO_MAX_BYTES,
+                'credits_per_minute' => $this->costs !== null
+                    ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
+                    : null,
+            ],
         ];
 
         $id = $request->getAttribute('id');
@@ -85,15 +101,17 @@ class EditorView extends AppView implements RequestHandlerInterface
         try {
             $item = $this->dispatcher->dispatch(new ReadLibraryItemCommand($id));
         } catch (LibraryItemNotFoundException) {
-            return new RedirectResponse('/app/editor');
+            // A dead link says so (r08): /app/editor would create a new, empty document.
+            return new ViewResponse('/templates/app/editor-missing.twig');
         }
 
         if (
             !$item instanceof DocumentEntity
-            || !$item->getWorkspace()->getId()->equals($workspace->getId())
+            || ($user->getRole() !== Role::ADMIN
+                && !$item->getWorkspace()->getId()->equals($workspace->getId()))
             || !$this->accessControl->isGranted(Permission::LIBRARY_ITEM_READ, $user, $item)
         ) {
-            return new RedirectResponse('/app/editor');
+            return new ViewResponse('/templates/app/editor-missing.twig');
         }
 
         $workFolderMeta = $this->workFolderMeta($item);
@@ -117,7 +135,12 @@ class EditorView extends AppView implements RequestHandlerInterface
         }
 
         $data['document'] = new EditorDocumentResource($item, $this->formatter, $extra);
+        // Who may resolve a thread, as the comment handlers decide it (r10).
+        $data['can_moderate_comments'] = \Access\Domain\ValueObjects\AccessPolicyMode::current() !== \Access\Domain\ValueObjects\AccessPolicyMode::ENFORCE
+            || ($this->access?->decide($user, $item)->role?->includes(\Access\Domain\ValueObjects\AccessRole::MANAGER) ?? false);
         $data['model'] = $item->getModel()->value;
+        // Opened in the chat's Canvas (02/10): the page alone, without the app around it.
+        $data['embedded'] = ($request->getQueryParams()['embed'] ?? null) === 'canvas';
 
         return new ViewResponse('/templates/app/editor.twig', $data);
     }
@@ -222,7 +245,7 @@ class EditorView extends AppView implements RequestHandlerInterface
                     $category = $this->modelCategory((string) ($model['key'] ?? ''), $categories);
                     $model['chat_category'] = $category;
                     $model['chat_category_label'] = self::CHAT_MODEL_CATEGORIES[$category]['label'];
-                    $model['chat_category_description'] = self::CHAT_MODEL_CATEGORIES[$category]['description'];
+                    $model['chat_category_description'] = __(self::CHAT_MODEL_CATEGORIES[$category]['description']);
                 }
             );
 

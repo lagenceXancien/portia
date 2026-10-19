@@ -1,0 +1,1028 @@
+{
+  "id": "promptkit",
+  "title": "PromptKit",
+  "intro": "PromptKit est l'endroit d'Avatawork où l'agence range ses modèles de rédaction. Un modèle de rédaction est une demande toute prête, avec quelques questions à remplir, qui fait écrire l'IA, par exemple un brief créatif, un compte rendu ou un post pour un lancement. Dans une agence, les mêmes documents reviennent chaque semaine avec des clients différents. PromptKit évite de réécrire la consigne à chaque fois et garde la même forme d'une personne à l'autre. Le texte produit s'ouvre ensuite dans l'éditeur de documents, où l'on relit, corrige, demande de l'aide à l'IA, commente, garde l'historique des versions et partage. Ce cahier est à la fois un test et un tutoriel. Vous parcourez la liste des modèles, créez le vôtre, générez un document, le retravaillez, le commentez, le partagez, puis vous essayez de le mettre en difficulté. À la fin, vous saurez à quoi sert chaque écran et pourquoi chaque clic existe, ce qui vous permettra de former vos collègues. Les cahiers du Chat et de la Bibliothèque couvrent ces deux modules, celui-ci va plus loin sur PromptKit et sur l'éditeur. Comptez environ trois heures pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com, dont le forfait inclut PromptKit (l'entrée « PromptKit » du menu de gauche doit ouvrir une page de modèles). Les générations consomment des crédits réels (le crédit est l'unité dans laquelle Avatawork compte le coût d'une génération). Fixez-vous donc un budget avant de commencer, au plus trois générations complètes d'un modèle PromptKit et une dizaine d'actions de l'IA dans l'éditeur pour tout le cahier. Choisissez à chaque fois le modèle d'IA le moins coûteux, écrivez des demandes courtes et arrêtez-vous dès que le résultat suffit. N'utilisez aucune donnée réelle de client, seulement des textes d'essai inventés, par exemple une marque fictive de café et un lancement imaginaire. Ne créez ni image, ni vidéo, ni musique, ni voix off depuis l'éditeur, car elles coûtent bien plus qu'un texte, sauf si l'équipe produit vous le demande. Notez l'heure de vos essais, elle servira à les retrouver dans les journaux d'utilisation. Pour l'étape 6.3, il faut un deuxième testeur dans le même espace de travail (l'espace de travail est l'espace commun où vous et vos collègues partagez ce que vous créez), idéalement sur un autre navigateur pour l'étape 7.3. Les commentaires avec « @ » suivi d'un nom envoient une vraie notification et un vrai e-mail, ne mentionnez donc que des collègues testeurs. Préparez un petit fichier Word ou texte d'essai pour l'étape 4.2, et un petit fichier Word contenant ${sujet} si vous voulez tester les modèles de sortie.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Découvrir PromptKit",
+      "lead": "On ouvre PromptKit, on lit la page, on cherche un modèle, on repère qui peut faire quoi.",
+      "why": "Vous ouvrez PromptKit quand un texte revient souvent dans l'agence, comme le brief d'un nouveau client, le compte rendu d'une réunion ou la déclinaison d'un message pour trois cibles. Au lieu de repartir d'une page blanche dans le Chat, vous choisissez un modèle qui pose les bonnes questions. Cette rubrique vous apprend à lire la page et à retrouver le bon modèle parmi ceux du système, les vôtres et ceux de l'espace de travail.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir PromptKit et lire la page",
+          "why": "Une chargée de projet doit rédiger une recommandation créative pour un client et ne veut pas improviser sa demande à l'IA. PromptKit est la page qui rassemble les modèles de rédaction. Un modèle de rédaction (on dit aussi modèle PromptKit) est une demande déjà écrite avec des trous à remplir, par exemple le sujet, la cible et le ton. Chaque carte de la page est un modèle. Quand vous n'avez aucune forme de texte à répéter, le Chat reste le bon outil.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, cliquez sur « PromptKit ».",
+              "why": "C'est l'entrée unique vers les modèles de rédaction. D'après le code, l'entrée n'apparaît que si le Chat et la rédaction sont activés dans votre version d'Avatawork. Si elle manque, notez-le."
+            },
+            {
+              "do": "Lisez le titre « PromptKit » et la phrase sous le titre, sans cliquer.",
+              "why": "La phrase annonce « Choisissez un modèle PromptKit, créez le vôtre ou lancez un PromptKit libre ». Notez si le mot « libre » vous parle, car la carte qui y correspond s'appelle « Commencer une discussion »."
+            },
+            {
+              "do": "Repérez le bouton « Créer un modèle PromptKit » en haut à droite et la ligne « Total N modèles PromptKit » dans la barre de filtres.",
+              "why": "Le bouton sert à fabriquer son propre modèle (phase 2). Le total vous dit combien de modèles vous avez sous les yeux avec le filtre actuel."
+            },
+            {
+              "do": "Repérez la carte « Commencer une discussion » et lisez sa phrase.",
+              "why": "Elle mène au Chat pour demander librement quelque chose, sans modèle. D'après le code, elle s'affiche seulement quand la liste est chargée et contient au moins un modèle."
+            },
+            {
+              "do": "Lisez trois cartes de modèles en regardant l'icône colorée, le titre, la description et la catégorie en bas de carte.",
+              "why": "L'icône et la couleur servent à reconnaître un modèle d'un coup d'œil, la catégorie à le ranger, la description à savoir ce qu'il produit."
+            }
+          ],
+          "tip": "Ne cliquez sur aucun modèle pour l'instant, vous en lancerez un à la phase 3. Notez simplement combien de modèles vous voyez et lesquels vous parlent le plus.",
+          "say": "Quand un texte revient souvent, ne le redemandez pas au Chat, ouvrez PromptKit et prenez le modèle qui correspond.",
+          "what": "Que la page se charge sans erreur et que chaque carte se comprenne sans explication.",
+          "more": [
+            "Rechargez la page avec F5 pendant le chargement. Voyez-vous des cartes grises puis les vraies cartes, et jamais une page vide sans explication ?",
+            "Dans un onglet déjà ouvert, coupez votre connexion puis changez de catégorie dans le filtre. D'après le code, un échec de chargement n'affiche aucun message. Constatez et notez ce que vous voyez.",
+            "Comparez la phrase de la carte « Documents » de la Bibliothèque (« Documents générés ou édités avec PromptKit et l'éditeur ») avec ce que vous voyez ici. Le lien entre les deux vous paraît-il évident ?"
+          ],
+          "expect": "Une page « PromptKit » avec le bouton de création, un total, la carte « Commencer une discussion » et des cartes de modèles lisibles, sans message d'erreur.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Chercher, filtrer et trier les modèles",
+          "why": "Avec le temps, l'agence a des dizaines de modèles, ceux du système et ceux de chaque chef de projet. Le jour où il faut un compte rendu de réunion, personne ne veut faire défiler quarante cartes. La recherche retrouve un modèle par un mot de son titre ou de sa description, la catégorie regroupe par métier, le tri par titre met l'ordre alphabétique. Retrouver vite évite de recréer un modèle qui existe déjà.",
+          "how": [
+            {
+              "do": "Cliquez dans le champ « Rechercher... » et tapez un mot présent dans le titre d'un modèle que vous avez vu.",
+              "why": "La liste se réduit après un court instant. D'après le code, la recherche porte sur le titre et la description du modèle."
+            },
+            {
+              "do": "Tapez un mot qui n'existe pas, par exemple « zzzz ».",
+              "why": "Pour voir le message de liste vide « Aucun modèle PromptKit ne correspond à votre recherche. » et vérifier qu'il est compréhensible."
+            },
+            {
+              "do": "Cliquez sur « Réinitialiser » ou videz le champ.",
+              "why": "Pour revenir à toute la liste sans recharger la page."
+            },
+            {
+              "do": "Ouvrez le filtre « Catégorie » et choisissez une catégorie.",
+              "why": "Une catégorie est une étiquette de rangement. D'après le code, le filtre ne propose que les catégories qui contiennent au moins un modèle que vous pouvez voir."
+            },
+            {
+              "do": "Ouvrez « Trier par » et choisissez « Titre ».",
+              "why": "Pour obtenir l'ordre alphabétique. Le choix « Par défaut » remet l'ordre d'origine."
+            }
+          ],
+          "tip": "Cherchez avec un mot court plutôt qu'une phrase. Le moteur cherche le texte tel que vous le tapez, sans chercher les synonymes.",
+          "say": "Quand vous cherchez un modèle, tapez un mot de son titre, ou filtrez par catégorie si vous ne le connaissez pas.",
+          "what": "Que la recherche, le filtre et le tri réduisent ou réordonnent la liste, et que le retour à la liste complète fonctionne.",
+          "more": [
+            "Tapez le mot en majuscules, puis sans accent (par exemple « redaction » pour « rédaction »). La liste répond-elle de la même façon ?",
+            "Combinez une catégorie et une recherche, puis réinitialisez. Tout revient-il ?",
+            "Triez par « Titre » et regardez où se placent vos propres modèles par rapport à ceux du système."
+          ],
+          "expect": "La liste réagit à chaque geste, le message de liste vide est clair, et « Réinitialiser » rend toute la liste.",
+          "shot": null
+        },
+        {
+          "id": "1.3",
+          "title": "Qui voit quoi, entre modèles du système, les vôtres et ceux de l'espace",
+          "why": "Dans une agence, certains modèles sont fournis par Avatawork, d'autres sont écrits par un chef de projet pour lui seul, d'autres encore sont partagés avec toute l'équipe. Savoir de quelle famille vient un modèle évite de modifier par erreur celui que tout le monde utilise. Le menu « Actions » d'une carte montre ce que vos droits permettent, et un cadenas signale un modèle que votre forfait ne comprend pas.",
+          "how": [
+            {
+              "do": "Survolez une carte de modèle et cherchez les trois points « Actions » en haut à droite de la carte.",
+              "why": "Le menu n'apparaît que pour les modèles sur lesquels vous avez au moins un droit. Une carte sans menu est un modèle que vous pouvez seulement utiliser."
+            },
+            {
+              "do": "Ouvrez le menu « Actions » d'une carte et lisez les entrées « Partager », « Modifier » et « Supprimer ».",
+              "why": "Selon vos droits, certaines entrées manquent. Notez celles que vous voyez sur un modèle du système, sur un modèle à vous et sur un modèle d'un collègue."
+            },
+            {
+              "do": "Repérez un éventuel cadenas sur une carte et survolez-le, l'infobulle dit « Mettre à niveau le forfait ».",
+              "why": "Le cadenas signale un modèle du système que votre forfait ne comprend pas. Un clic sur la carte mène alors à la page de facturation, pas au modèle."
+            },
+            {
+              "do": "Ne supprimez rien. Cliquez simplement sur « Partager » d'un de vos modèles, lisez la fenêtre « Qui a accès », puis fermez-la.",
+              "why": "Pour voir les niveaux possibles, qui ici s'appellent « Utiliser », « Commenter », « Modifier » et « Gérer ». Le partage détaillé est testé à l'étape 6.3."
+            }
+          ],
+          "tip": "Si votre compte n'a encore aucun modèle à lui, revenez à cette étape après la phase 2, vous verrez alors une carte avec « Modifier » et « Supprimer ».",
+          "say": "Quand un modèle sert à toute l'équipe, partagez-le avec l'espace de travail et ne gardez en privé que vos essais.",
+          "what": "Que le menu « Actions » corresponde aux droits que vous avez sur chaque carte et que le cadenas mène à la facturation.",
+          "more": [
+            "Un collègue a un modèle partagé avec l'espace. Voyez-vous « Modifier » sur sa carte ? Notez ce que son niveau d'accès vous permet.",
+            "Cliquez sur une carte cadenassée. Arrivez-vous sur la page de facturation sans message d'explication ?",
+            "Le menu « Actions » d'un modèle du système reste-t-il vide ? Est-ce logique pour vous ?"
+          ],
+          "expect": "Chaque carte propose uniquement les gestes que vos droits autorisent, et le cadenas envoie vers la facturation.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Créer son propre modèle",
+      "lead": "On écrit un modèle avec des champs, on se fait aider par l'IA, puis on le règle, le modifie et le supprime.",
+      "why": "Une agence a ses façons de faire, avec son propre plan de brief, sa façon de présenter une recommandation et ses formules. Un chef de projet qui rédige toujours le même type de texte gagne du temps en en faisant un modèle que toute l'équipe réutilise. Cette rubrique vous montre comment fabriquer un modèle, comment l'IA peut écrire sa consigne à votre place, et comment le régler, le corriger ou le retirer.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Créer un modèle simple avec des champs",
+          "why": "Vous écrivez chaque semaine un post LinkedIn pour un client différent, et c'est toujours la même demande avec un sujet et une cible qui changent. Vous en faites un modèle. Un champ est un emplacement entre accolades dans la consigne, par exemple { sujet }, qui deviendra une question posée à celui qui utilisera le modèle. Créer un modèle ne consomme aucun crédit, seule sa génération en consomme. Pour une demande unique que personne ne reverra, le Chat suffit.",
+          "how": [
+            {
+              "do": "Sur la page « PromptKit », cliquez sur « Créer un modèle PromptKit ».",
+              "why": "Pour ouvrir le formulaire de création. Si votre forfait limite le nombre de modèles personnalisés, une ligne sous le titre dit « N modèles PromptKit personnalisés sur M utilisés sur ce forfait »."
+            },
+            {
+              "do": "Dans « Titre », tapez « Essai - Post LinkedIn de lancement ». Dans « Description », tapez « Post court pour annoncer un lancement, texte d'essai ».",
+              "why": "Le titre et la description sont ce que vos collègues liront sur la carte. Un « Essai » dans le titre évite de confondre ce modèle avec un vrai."
+            },
+            {
+              "do": "Dans « Invite » puis « Prompt PromptKit », collez la consigne d'essai donnée dans l'astuce ci-dessous.",
+              "why": "C'est la demande envoyée à l'IA, où chaque champ entre accolades deviendra une question. Elle est obligatoire, le formulaire refuse la création sans consigne."
+            },
+            {
+              "do": "Laissez « Statut » sur « Actif » et « Visibilité » sur « Seulement moi », puis laissez « Modèle recommandé » sur « Aucune ».",
+              "why": "Actif veut dire que le modèle apparaît dans la liste. Seulement moi garde l'essai privé. Sans modèle recommandé, c'est votre dernier modèle d'IA choisi qui sera utilisé."
+            },
+            {
+              "do": "Cliquez sur « Créer un modèle PromptKit » en bas de page.",
+              "why": "Pour enregistrer. Le texte « Création en cours… » s'affiche pendant l'enregistrement, puis la page de questions du nouveau modèle s'ouvre directement."
+            }
+          ],
+          "tip": "Consigne d'essai à coller. Écris un post LinkedIn pour { audience | type:enum | label:Cible | options:Grand public,Fondateurs,Experts } sur le sujet { sujet | label:Sujet | placeholder:Lancement d'un café de spécialité fictif }. Contexte utile { contexte | multiline | optional | label:Contexte }. Ton { tone } Langue { language } Réponds seulement avec le post final. Les champs « { tone } » et « { language } » sont deux champs prévus par Avatawork, ils proposent une liste de tons et de langues.",
+          "say": "Quand vous écrivez une demande qui reviendra, mettez ce qui change entre accolades pour en faire un champ.",
+          "what": "Que le formulaire accepte un modèle valide, refuse un modèle sans titre ni consigne, et ouvre la page de questions après la création.",
+          "more": [
+            "Validez avec le titre vide, puis avec la consigne vide. Le message d'erreur dit-il clairement ce qui manque ?",
+            "Tapez dans « Couleur » le code court « ABC ». D'après le code, une couleur à trois chiffres est complétée par des zéros (« #ABC000 »), ce qui change la couleur attendue. Constatez et notez.",
+            "Créez un modèle sans aucun champ dans la consigne. Que voit-on sur la page de questions ?"
+          ],
+          "expect": "Le modèle est créé, une notification de succès apparaît et la page de questions du modèle s'ouvre.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Laisser l'IA écrire la consigne",
+          "why": "Tout le monde ne sait pas écrire une bonne consigne avec des champs. Le bouton d'étincelles du formulaire vous laisse décrire votre besoin en une phrase, et l'IA propose une consigne prête à l'emploi que vous relisez avant de la garder. Cet appel à l'IA consomme des crédits réels, donc on le fait une seule fois, avec un besoin court. Si vous maîtrisez déjà la syntaxe des champs, écrire la consigne à la main reste plus rapide et ne coûte rien.",
+          "how": [
+            {
+              "do": "Sur le formulaire de création, cliquez sur l'icône d'étincelles à droite de « Invite » (infobulle « Décrire le modèle PromptKit avec l'IA »).",
+              "why": "Pour ouvrir la fenêtre « Rédiger le prompt avec l'IA ». Le texte d'aide précise que l'IA génère une consigne que vous relirez avant de l'appliquer."
+            },
+            {
+              "do": "Dans « Décrivez votre besoin », tapez « Un modèle qui rédige un compte rendu de réunion client à partir de la date, des participants et des décisions. Texte d'essai. »",
+              "why": "Une phrase courte suffit et limite le coût. Plus votre description est précise sur les informations à demander, meilleurs seront les champs proposés."
+            },
+            {
+              "do": "Cliquez sur « Générer un brouillon » et attendez que « Rédaction... » disparaisse.",
+              "why": "Pour lancer l'IA. Le brouillon s'écrit dans le champ « Prompt proposé », que vous pouvez corriger à la main."
+            },
+            {
+              "do": "Relisez le brouillon, puis cliquez sur « Utiliser ce prompt ».",
+              "why": "Pour copier la consigne dans le formulaire. D'après la fenêtre, si le titre ou la description sont vides, ils sont aussi préremplis à ce moment."
+            },
+            {
+              "do": "Cliquez sur « Annuler » en bas de page, sans créer ce modèle.",
+              "why": "Cet essai servait seulement à vérifier le fonctionnement. Annuler évite d'encombrer la liste de modèles de test."
+            }
+          ],
+          "tip": "Dans la fenêtre, le bouton « Annuler » ferme sans rien appliquer, mais le brouillon déjà généré a consommé des crédits. Notez le coût dans les journaux d'utilisation si vous y avez accès. Une page « Guide de prompting pour les modèles PromptKit » existe à l'adresse /app/presets/prompting-guide. Cherchez un lien qui y mène depuis les écrans de création et notez si vous n'en trouvez aucun.",
+          "say": "Quand vous ne savez pas comment écrire la consigne, décrivez le besoin en une phrase et relisez toujours le brouillon avant de l'utiliser.",
+          "what": "Que le brouillon arrive, soit modifiable, et que « Utiliser ce prompt » le place dans le formulaire.",
+          "more": [
+            "Cliquez sur « Générer un brouillon » avec « Décrivez votre besoin » vide. Que se passe-t-il ?",
+            "Cliquez deux fois de suite et très vite sur « Générer un brouillon ». Une seule génération doit partir, notez ce que vous constatez.",
+            "Fermez la fenêtre avec la croix pendant « Rédaction... » puis rouvrez-la. Le brouillon est-il perdu, ou arrive-t-il quand même ?"
+          ],
+          "expect": "Un brouillon de consigne relisible s'écrit, « Utiliser ce prompt » le recopie dans le formulaire, et un échec éventuel affiche un message clair.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Modifier, régler et supprimer un modèle",
+          "why": "Un modèle évolue. La consigne s'améliore, une équipe veut le partager, un autre ne sert plus. La page de modification permet de corriger le texte, de choisir qui le voit et de fixer des valeurs par défaut. On peut aussi y joindre des modèles de sortie, c'est-à-dire des fichiers Word, Excel, PowerPoint ou HTML déjà mis en page par l'agence, que PromptKit remplit avec le texte généré. Supprimer enfin retire le modèle, mais les documents déjà générés restent dans la Bibliothèque.",
+          "how": [
+            {
+              "do": "Dans la liste, ouvrez le menu « Actions » de votre modèle d'essai et cliquez sur « Modifier ».",
+              "why": "Pour ouvrir la page « Modifier le modèle PromptKit ». Le bouton « Ouvrir dans PromptKit » en haut renvoie à la page de questions."
+            },
+            {
+              "do": "Changez le titre en « Essai - Post LinkedIn (v2) » et cliquez sur « Enregistrer les modifications ».",
+              "why": "Pour vérifier qu'une correction est bien prise en compte. Une notification « Le modèle PromptKit a été mis à jour avec succès. » doit apparaître."
+            },
+            {
+              "do": "Dans « Valeurs par défaut », choisissez une « Langue par défaut » et un « Ton de la voix », et tapez dans « Gabarit de titre du document » la valeur « Essai - { sujet } ». Enregistrez.",
+              "why": "L'écran annonce que ces valeurs s'appliquent quand la personne laisse le champ correspondant vide. Vous les testerez à l'étape 3.1 pour vérifier qu'elles servent vraiment."
+            },
+            {
+              "do": "Faites passer « Statut » sur « Inactif », enregistrez, puis retournez dans la liste « PromptKit ».",
+              "why": "Pour voir ce que devient un modèle désactivé. D'après le code, seuls les modèles actifs sont listés, donc le modèle devrait disparaître de la liste, même pour vous. Pour le réactiver, revenez en arrière avec le bouton de retour du navigateur."
+            },
+            {
+              "do": "Dans « Zone de danger », cliquez sur « Supprimer le modèle PromptKit » puis confirmez avec le même libellé dans la fenêtre.",
+              "why": "La suppression est définitive. La fenêtre le dit, ainsi que le fait que les documents déjà générés restent dans la Bibliothèque. Une notification « Le modèle PromptKit a été supprimé avec succès. » confirme."
+            }
+          ],
+          "tip": "Pour tester les modèles de sortie (un fichier .docx, .xlsx, .html ou .pptx dans « Modèles de sortie PromptKit »), préparez un petit fichier Word contenant ${sujet} dans une phrase. Le texte d'aide explique que ${champ} sert aux valeurs simples. Utilisez uniquement un fichier d'essai sans contenu client.",
+          "say": "Quand un modèle ne sert plus, supprimez-le, et avant de le désactiver, vérifiez qu'il disparaît bien de la liste.",
+          "what": "Que les modifications s'enregistrent, que la suppression demande confirmation, et que les valeurs par défaut et le statut aient l'effet annoncé à l'écran.",
+          "more": [
+            "Importez un fichier qui n'est ni Word, ni Excel, ni PowerPoint, ni HTML. Le message de refus est-il clair ?",
+            "Dans un autre onglet, supprimez le modèle pendant que vous le modifiez ici, puis enregistrez. Que voit-on ?",
+            "Ouvrez la page de modification d'un modèle du système. Quels champs sont modifiables, et lesquels sont refusés à l'enregistrement ?"
+          ],
+          "expect": "Chaque réglage s'enregistre, la suppression exige une confirmation, et les modifications se retrouvent dans la liste.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Générer un document depuis un modèle",
+      "lead": "On répond aux questions du modèle, on vérifie, on génère, puis on lit et on récupère le résultat.",
+      "why": "C'est le geste de tous les jours. Un brief client arrive, vous prenez le modèle adapté, vous répondez à quelques questions et l'IA écrit le premier jet. Le gain est double, la demande à l'IA est toujours bien formulée et le résultat garde la même forme d'un collègue à l'autre. Cette rubrique suit le trajet complet, des questions jusqu'au fichier téléchargé, et c'est ici que les crédits se dépensent, donc suivez le budget indiqué au début.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Répondre aux questions du modèle",
+          "why": "Un chef de projet junior ne sait pas toujours quelles informations donner à l'IA pour obtenir un bon texte. Le modèle les lui demande une par une, dans l'ordre voulu par son auteur, et c'est ce qui rend le résultat comparable d'un collègue à l'autre. Chaque question correspond à un champ du modèle. Une question marquée « Optionnel » peut rester vide, les autres bloquent le bouton « Suivant » tant qu'elles ne sont pas remplies.",
+          "how": [
+            {
+              "do": "Sur la page « PromptKit », cliquez sur la carte de votre modèle d'essai « Essai - Post LinkedIn (v2) » (ou « Essai - Post LinkedIn de lancement »).",
+              "why": "La carte entière est cliquable. Elle ouvre l'assistant de questions du modèle, avec son icône et sa description rappelées en haut."
+            },
+            {
+              "do": "Lisez le titre « Question 1 sur N » et le libellé de la question « Cible », puis choisissez une réponse dans la liste (vous pouvez aussi taper le chiffre de l'option au clavier).",
+              "why": "Pour une question à choix, les chiffres du clavier gagnent du temps. Pour une question de texte, ils servent à écrire, ils ne choisissent rien."
+            },
+            {
+              "do": "Essayez de cliquer sur « Suivant » avec une question obligatoire laissée vide.",
+              "why": "Le bouton doit rester grisé tant que la réponse manque. Cela évite d'envoyer à l'IA une demande incomplète qui coûterait des crédits pour rien."
+            },
+            {
+              "do": "À la question « Sujet », tapez « Lancement d'un café de spécialité fictif », puis appuyez sur Entrée pour passer à la suite.",
+              "why": "Entrée avance dans une question d'une ligne. Dans un grand champ de texte, Entrée fait un retour à la ligne, il faut alors utiliser Ctrl+Entrée."
+            },
+            {
+              "do": "Laissez la question « Contexte » vide et passez, puis choisissez un « Ton de la voix » et une « Langue ».",
+              "why": "Une question optionnelle peut rester vide. La liste des langues est une liste déroulante parce qu'elle compte beaucoup d'entrées, les tons sont de simples choix."
+            },
+            {
+              "do": "Cliquez sur « Retour » pour revenir à la question précédente, puis sur « Vérifier » à la dernière question.",
+              "why": "« Retour » permet de corriger une réponse sans tout recommencer. Le dernier bouton s'appelle « Vérifier » et mène à la page de récapitulatif."
+            }
+          ],
+          "tip": "Si vous avez fixé une langue ou un ton par défaut sur le modèle à l'étape 2.3, regardez ce qui est présélectionné ici et notez si votre réglage est repris. D'après le code de l'assistant, seule la langue de l'interface est préremplie. Constatez et notez.",
+          "say": "Quand vous lancez un modèle, répondez à chaque question avec des informations précises, car l'IA ne verra que vos réponses.",
+          "what": "Que les questions s'enchaînent dans l'ordre, que les champs obligatoires bloquent « Suivant » et que « Retour » conserve vos réponses.",
+          "more": [
+            "Collez un texte très long (plusieurs pages) dans une question. L'écran reste-t-il utilisable ?",
+            "Tapez des caractères spéciaux (guillemets, accolades, émojis) dans « Sujet ». Retrouve-t-on le texte à l'identique au récapitulatif ?",
+            "Rechargez la page avec F5 en pleine saisie. Les réponses sont-elles perdues ? Notez ce que vous constatez."
+          ],
+          "expect": "Un assistant « Question 1 sur N » qui avance et recule sans perdre vos réponses, et qui bloque sur les champs obligatoires.",
+          "shot": "3.1"
+        },
+        {
+          "id": "3.2",
+          "title": "Vérifier ses réponses et lancer la génération",
+          "why": "Avant de dépenser des crédits, on relit. Le récapitulatif rassemble vos réponses, le modèle d'IA qui va écrire et, si vous le voulez, une source de l'entreprise (un document de référence dont l'IA tirera des extraits). Corriger ici coûte zéro, corriger après la génération coûte une génération de plus. Comme aucune estimation de coût n'apparaît à cet écran, le choix du modèle d'IA est votre principal levier.",
+          "how": [
+            {
+              "do": "Sur la page « Vérifiez vos réponses », relisez chaque ligne.",
+              "why": "Seules les réponses remplies apparaissent. Une réponse optionnelle laissée vide n'est pas listée."
+            },
+            {
+              "do": "Cliquez sur « Modifier » à côté d'une réponse, changez-la, puis revenez au récapitulatif.",
+              "why": "Le bouton renvoie directement à la question concernée, sans repasser par les autres."
+            },
+            {
+              "do": "À la ligne « Modèle », cliquez sur « Modifier » et choisissez le modèle d'IA le moins coûteux de la liste, puis validez.",
+              "why": "Chaque modèle d'IA consomme un nombre de crédits différent pour un même texte. Pour un essai, le plus économique suffit."
+            },
+            {
+              "do": "À la ligne « Source pour cette génération », lisez « Aucune source sélectionnée pour le moment. » et ne choisissez pas de source.",
+              "why": "Une source permet à l'IA de s'appuyer sur un document de l'entreprise. D'après le code, le choix d'une source déclenche une recherche d'extraits qui consomme déjà des crédits avant la génération."
+            },
+            {
+              "do": "Cliquez sur « Générer ».",
+              "why": "Pour créer la conversation et ouvrir le Chat, qui écrit le texte. Si votre forfait ne comprend pas le Chat ou la rédaction, le bouton est remplacé par « Mettre à niveau le forfait »."
+            }
+          ],
+          "tip": "Avant de cliquer sur « Générer », vérifiez le nom du modèle d'IA. C'est le seul endroit où vous pouvez encore le changer sans refaire les questions. Notez le coût réel à l'étape suivante dans « Détails » du Chat.",
+          "say": "Quand le récapitulatif est exact et que le modèle d'IA est le bon, un seul clic sur « Générer » suffit.",
+          "what": "Que le récapitulatif reflète vos réponses, que les corrections fonctionnent, et que « Générer » ouvre bien le Chat.",
+          "more": [
+            "Cliquez deux fois très vite sur « Générer ». Une seule conversation doit se créer, vérifiez dans la Bibliothèque.",
+            "Laissez la fenêtre ouverte sans cliquer pendant plusieurs minutes, puis cliquez sur « Générer ». La génération part-elle normalement ?",
+            "Si le compte de test n'a presque plus de crédits (demandez à l'équipe de recette), cliquez sur « Générer » et lisez le message de refus. Dit-il quoi faire ?"
+          ],
+          "expect": "Le Chat s'ouvre sur une nouvelle conversation et la génération démarre. Un manque de crédits ou de forfait est signalé clairement.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Lire le résultat dans le Canvas",
+          "why": "Une fois le texte généré, vous devez le juger. Respecte-t-il le brief, le ton, la langue ? Pour un modèle PromptKit, l'IA a pour consigne d'écrire le contenu dans un document du Canvas, le panneau de droite du Chat, et de ne laisser dans la conversation qu'une courte phrase. Le texte se lit donc comme un document, pas comme un message. Si le Canvas n'est pas activé pour votre forfait, la consigne ne s'applique pas et le texte s'écrit dans la conversation.",
+          "how": [
+            {
+              "do": "Attendez la fin de l'écriture, quand le mot « Rédaction... » disparaît du panneau.",
+              "why": "Pendant l'écriture, le texte arrive petit à petit. Lire avant la fin donne une idée fausse du résultat."
+            },
+            {
+              "do": "Dans le fil du Chat, repérez la carte de vos réponses et la phrase de l'IA, puis lisez le document à droite.",
+              "why": "La carte de vos réponses rappelle ce que le modèle a demandé. Comparez-la au texte pour vérifier que chaque information a été utilisée."
+            },
+            {
+              "do": "Cherchez dans le texte des mentions « À préciser » à la place d'informations vérifiables.",
+              "why": "D'après le code, la consigne interdit d'inventer des faits (chiffres d'audience, noms de contacts, prix) et demande d'écrire « À préciser » à leur place. C'est à vous de les compléter."
+            },
+            {
+              "do": "Utilisez les boutons « Source » et « Aperçu » du panneau.",
+              "why": "Pour voir le texte tel qu'il sera lu ou son écriture brute, sans le modifier."
+            },
+            {
+              "do": "Ouvrez « Détails » dans le Chat et relevez l'« Utilisation » de cette conversation.",
+              "why": "Pour connaître les crédits réellement consommés par cette génération. Notez ce chiffre avec le nom du modèle d'IA, il vous servira de repère pour la suite."
+            }
+          ],
+          "tip": "Si vous fermez l'onglet pendant l'écriture, rouvrez la conversation depuis la Bibliothèque. D'après le code, un bouton « Générer » apparaît sous la carte de vos réponses quand la première réponse n'a jamais été donnée. Cliquez dessus une seule fois.",
+          "say": "Quand le texte est généré, relisez-le avec vos réponses sous les yeux et complétez chaque « À préciser ».",
+          "what": "Que le texte respecte les réponses données (sujet, cible, ton, langue) et que le document s'affiche proprement dans le panneau.",
+          "more": [
+            "Mettez une phrase interdite dans le sujet, par exemple « inventer des chiffres d'audience ». L'IA écrit-elle quand même « À préciser » ?",
+            "Générez deux fois avec les mêmes réponses. Les deux textes sont-ils proches, ou très différents ? Qu'en pensez-vous pour un usage client ?",
+            "Réduisez la fenêtre. Le panneau Canvas passe-t-il sous la conversation ou reste-t-il lisible ?"
+          ],
+          "expect": "Un document écrit dans le Canvas en suivant vos réponses, avec « À préciser » aux endroits non connus, sans message d'erreur.",
+          "shot": "3.3"
+        },
+        {
+          "id": "3.4",
+          "title": "Télécharger ou exporter le résultat",
+          "why": "Le client veut un fichier Word, pas un lien vers Avatawork. Le panneau du Canvas propose plusieurs formats, et si le modèle a des modèles de sortie, il propose aussi des fichiers déjà mis en page par l'agence (par exemple une proposition commerciale avec le logo). Savoir quel format choisir évite de refaire la mise en page à la main. Le Word proposé ici est un fichier de type page web que Word ouvre, ce n'est pas un vrai fichier .docx.",
+          "how": [
+            {
+              "do": "Dans le panneau du document, cliquez sur « Copier ».",
+              "why": "Pour coller le texte dans un mail ou dans un autre outil. Une notification « Copié dans le presse-papiers » confirme."
+            },
+            {
+              "do": "Cliquez sur la petite flèche à droite de « Copier » et lisez la liste de formats.",
+              "why": "Vous devez voir « Word (.doc) », « HTML », « Markdown » et « Texte brut ». Si le modèle a des modèles de sortie, des lignes comme « DOCX · Nom du modèle » s'ajoutent."
+            },
+            {
+              "do": "Choisissez « Word (.doc) » et ouvrez le fichier téléchargé dans Word.",
+              "why": "Pour vérifier que le texte, les titres et les listes s'affichent correctement dans le logiciel que le client utilisera."
+            },
+            {
+              "do": "Si une ligne « DOCX · ... » existe, choisissez-la et ouvrez le fichier.",
+              "why": "Le serveur remplit le fichier d'agence avec le texte généré. D'après le texte d'aide du modèle, un champ que le prompt ne demande pas est lu dans le document généré."
+            }
+          ],
+          "tip": "Les lignes de modèles de sortie ne s'ajoutent à la liste que pour un document déjà enregistré. Si elles manquent, rouvrez la flèche après la fin de l'écriture, et notez-le si elles n'apparaissent jamais alors que le modèle a des modèles de sortie.",
+          "say": "Quand le texte est validé, choisissez le format du client dans la flèche à côté de « Copier » et ouvrez le fichier avant de l'envoyer.",
+          "what": "Que chaque format se télécharge, s'ouvre sans erreur et conserve titres, listes et tableaux.",
+          "more": [
+            "Téléchargez le même texte en « Markdown » puis en « Texte brut ». La mise en forme est-elle perdue comme attendu ?",
+            "Donnez un titre avec des accents et un point d'interrogation. Le nom du fichier téléchargé reste-t-il lisible ?",
+            "Un modèle de sortie contient un tableau. Les lignes se répètent-elles correctement dans le fichier généré ?"
+          ],
+          "expect": "Les fichiers se téléchargent avec un nom lisible et s'ouvrent dans Word ou le navigateur avec le texte complet.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Relire et corriger dans l'éditeur",
+      "lead": "On ouvre le texte dans l'éditeur, on démarre un document, on écrit, on met en forme et on regarde l'enregistrement.",
+      "why": "Le premier jet de l'IA n'est jamais envoyé tel quel à un client. Il faut le relire, corriger un chiffre, remettre le ton de la maison, ajouter un tableau de budget. L'éditeur de documents est la page de travail pour cela. Un document est ici un texte conservé dans la Bibliothèque, que vous pouvez rouvrir, partager et commenter. Cette rubrique montre comment y entrer, comment démarrer sans page blanche, et comment s'y repérer.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Ouvrir un texte dans l'éditeur",
+          "why": "Le texte généré par PromptKit est d'abord un document du Canvas, dans le Chat. Pour le travailler avec toute la panoplie d'écriture (mise en forme, commentaires, historique des versions), il faut passer dans l'éditeur. Trois portes y mènent, depuis le Canvas, depuis la Bibliothèque et depuis un bouton « Nouveau document ». Pour une simple retouche d'une phrase, le Canvas suffit. Pour un travail à plusieurs, préférez l'éditeur.",
+          "how": [
+            {
+              "do": "Dans le panneau du Canvas d'un texte généré, cliquez sur « Modifier ».",
+              "why": "L'éditeur de document s'ouvre dans le panneau, sans quitter le Chat. Deux boutons « Annuler » et « Enregistrer » remplacent « Copier »."
+            },
+            {
+              "do": "Changez une phrase puis cliquez sur « Enregistrer ».",
+              "why": "D'après le code, l'enregistrement écrit le texte comme une nouvelle version du document du Canvas. « Annuler » abandonne vos changements."
+            },
+            {
+              "do": "Dans le menu de gauche, cliquez sur « Bibliothèque », puis sur la carte « Documents », puis sur la ligne d'un document.",
+              "why": "C'est la façon de retrouver un document le lendemain. Un clic sur la ligne ouvre l'éditeur sur la page entière. Notez si le texte que vous venez de modifier dans le Canvas apparaît dans cette liste, ou dans la carte « Artefacts »."
+            },
+            {
+              "do": "Sous une réponse ordinaire du Chat (pas celle d'un modèle PromptKit), cliquez sur l'icône « Ouvrir dans l'éditeur ».",
+              "why": "Pour transformer cette réponse en document. D'après le code, un deuxième clic sur la même réponse rouvre le même document au lieu d'en créer un nouveau."
+            },
+            {
+              "do": "Essayez la même icône sous la courte phrase d'un modèle PromptKit.",
+              "why": "Le texte de l'IA est dans le Canvas, pas dans la phrase. Notez ce que contient le document créé."
+            }
+          ],
+          "tip": "Si vous voulez retravailler le texte d'un modèle PromptKit, passez par « Modifier » dans le Canvas. C'est lui qui contient le vrai document.",
+          "say": "Quand le texte généré demande plus qu'une retouche, ouvrez-le dans l'éditeur plutôt que de recopier dans un autre outil.",
+          "what": "Que chacune des portes ouvre le bon document, sans doublon et sans perte de texte.",
+          "more": [
+            "Cliquez deux fois de suite sur « Ouvrir dans l'éditeur » sous la même réponse. Un seul document apparaît-il dans « Documents » ?",
+            "Dans le Canvas, cliquez sur « Modifier », écrivez trois mots, puis fermez le panneau sans enregistrer. Les trois mots sont-ils conservés ?",
+            "Ouvrez un document dans l'éditeur, puis supprimez la conversation d'origine. Le document reste-t-il lisible ?"
+          ],
+          "expect": "Le texte s'ouvre dans l'éditeur avec son contenu intact, le titre du document est visible et le bouton « Annuler » ou « Enregistrer » du Canvas est clair.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Démarrer un nouveau document sans page blanche",
+          "why": "Il y a des textes que l'on n'écrit pas à partir d'un modèle PromptKit, comme un compte rendu de réunion de dix minutes ou une note à l'équipe. L'éditeur propose alors trois façons de ne pas partir d'une page vide, faire écrire un premier jet par l'IA, importer un fichier existant, ou partir d'un modèle de document. Un modèle de document est un plan déjà posé, avec des consignes grisées qui disparaissent quand vous écrivez. Ne le confondez pas avec un modèle PromptKit, qui lui fait écrire l'IA à partir de questions.",
+          "how": [
+            {
+              "do": "Dans la colonne de gauche de l'éditeur, cliquez sur « Nouveau document ».",
+              "why": "Pour ouvrir une page vide. D'après le code, le document est créé dès l'ouverture de la page, avant que vous écriviez quoi que ce soit."
+            },
+            {
+              "do": "Lisez les trois propositions « Rédiger avec l'IA », « Importer un fichier » et la section « Partir d'un modèle ».",
+              "why": "Les propositions disparaissent dès que le document contient du texte, ce qui évite de les voir sans arrêt."
+            },
+            {
+              "do": "Cliquez sur la carte « Brief créatif ».",
+              "why": "La structure s'insère d'un coup, avec des consignes grisées comme « Nom de la campagne ». Un seul « Annuler » (flèche arrière en haut) reprend toute la structure."
+            },
+            {
+              "do": "Tapez un titre à la place de la consigne grisée « Nom de la campagne », puis cliquez ailleurs.",
+              "why": "La consigne grisée disparaît dès que vous écrivez. D'après le code, un document sans titre prend le nom de son premier titre et le suit jusqu'à ce que vous le renommiez."
+            },
+            {
+              "do": "Ouvrez un nouveau document et cliquez sur « Note de cadrage ». Dans la fenêtre, lisez « Ce que l'IA va faire » puis cliquez sur « Juste la structure ».",
+              "why": "Ce modèle peut se remplir tout seul avec ce que contient un dossier client. La fenêtre annonce le prix estimé avant de lancer quoi que ce soit, et « Juste la structure » n'en consomme aucun."
+            },
+            {
+              "do": "Ouvrez un autre nouveau document, cliquez sur « Importer un fichier » et choisissez un petit fichier Word ou texte d'essai.",
+              "why": "Pour reprendre un texte déjà écrit. D'après le code, les formats Word, PDF, Markdown, texte et HTML sont acceptés jusqu'à 10 Mo, et le texte est coupé à 200 000 caractères."
+            }
+          ],
+          "tip": "Ne cliquez pas sur « Remplir avec l'IA » ni sur « Rédiger avec l'IA » dans cette étape, ils consomment des crédits. Vous verrez « Rédiger avec l'IA » à la phase 5.",
+          "say": "Quand vous démarrez un document, prenez un modèle de document ou importez un fichier au lieu de fixer une page vide.",
+          "what": "Que les trois propositions s'affichent sur une page vide, que le modèle choisi s'insère d'un coup et qu'un fichier importé remplace la page.",
+          "more": [
+            "Importez un fichier de 12 Mo ou un format non prévu (une image). Le message d'erreur « Ce fichier n'a pas pu être lu » est-il clair ?",
+            "Ouvrez « Nouveau document » trois fois sans rien écrire, puis regardez la liste « Documents » de la Bibliothèque. Y a-t-il trois lignes vides ? Constatez et notez.",
+            "Importez un document très long (plus de 50 pages). L'éditeur reste-t-il fluide, et le texte est-il complet à la fin ?"
+          ],
+          "expect": "Un document vierge propose ses trois entrées, un modèle de document s'insère proprement, et un fichier importé apparaît dans la page.",
+          "shot": "4.2"
+        },
+        {
+          "id": "4.3",
+          "title": "Écrire et mettre en forme",
+          "why": "Une recommandation client doit être lisible, avec des titres, des listes, un tableau de budget. L'éditeur propose trois façons d'y arriver. Une barre apparaît au-dessus du texte sélectionné, le menu « / » s'ouvre quand on tape une barre oblique au début d'une ligne, et un menu de bloc s'ouvre à gauche de chaque paragraphe. Les connaître évite de chercher partout et de refaire la mise en forme dans Word.",
+          "how": [
+            {
+              "do": "Sélectionnez un mot en double-cliquant dessus et lisez la petite barre qui apparaît.",
+              "why": "Elle propose « Gras », « Italique », « Souligné », « Lien », « Surlignage » et « Code en ligne », avec aussi « Convertir en », « Demander à l'IA » et « Commenter »."
+            },
+            {
+              "do": "Cliquez sur « Gras », puis sélectionnez une phrase et cliquez sur « Lien ». Collez l'adresse https://example.com et validez avec « Appliquer ».",
+              "why": "Pour vérifier la mise en forme et la création d'un lien. Le lien se rouvre ensuite avec « Ouvrir le lien », « Modifier le lien » ou « Retirer le lien »."
+            },
+            {
+              "do": "Sur une ligne vide, tapez « / », puis « tab ».",
+              "why": "Le menu se filtre au fur et à mesure. Vous devez voir « Tableau », qui insère un tableau modifiable avec ses lignes et colonnes."
+            },
+            {
+              "do": "Survolez la gauche d'un paragraphe, cliquez sur la poignée « Ouvrir le menu du bloc » et lisez les entrées.",
+              "why": "Le menu propose « Convertir en » (Titre 1 à 3, Liste à puces, Liste numérotée, Liste de cases à cocher, Citation, Code), « Monter », « Descendre » et « Supprimer ». C'est la façon de réorganiser un document sans copier-coller."
+            },
+            {
+              "do": "Dans la barre du haut, cliquez sur le titre du document, remplacez-le par « Essai - Recommandation créative » et validez avec Entrée.",
+              "why": "Le titre est celui que vos collègues verront dans la Bibliothèque. L'infobulle du titre dit « Renommer »."
+            }
+          ],
+          "tip": "Le menu « / » contient aussi des entrées qui créent des images, vidéos, musiques, voix off ou enregistrent une réunion. Elles consomment des crédits, n'y touchez pas pendant ce cahier sauf demande de l'équipe produit.",
+          "say": "Quand vous cherchez une mise en forme, sélectionnez le texte pour la barre ou tapez / pour le menu, sans chercher dans les menus du haut.",
+          "what": "Que la barre, le menu « / » et le menu de bloc proposent les actions annoncées et que le résultat s'affiche comme attendu.",
+          "more": [
+            "Collez un texte copié depuis Word avec des titres et un tableau. La mise en forme est-elle conservée ou aplatie ?",
+            "Tapez « / » au milieu d'un mot. Le menu s'ouvre-t-il, alors que d'après le code il ne s'ouvre qu'en début de mot ?",
+            "Insérez un tableau de 4 colonnes et ajoutez une ligne avec « Ajouter une ligne en dessous ». Le tableau reste-t-il lisible sur une fenêtre étroite ?"
+          ],
+          "expect": "La barre de sélection, le menu « / » et le menu de bloc répondent, et la mise en forme se voit tout de suite dans le texte.",
+          "shot": "4.3"
+        },
+        {
+          "id": "4.4",
+          "title": "L'enregistrement automatique, annuler et rétablir",
+          "why": "Personne ne pense à enregistrer en pleine rédaction, et une coupure de réseau ou un onglet fermé ne doit pas coûter une demi-heure de travail. L'éditeur enregistre tout seul, un peu moins d'une seconde après votre dernière frappe. Une petite icône en forme de nuage, en haut à droite, dit où en est l'enregistrement. Les flèches « Annuler » et « Rétablir » défont ou refont vos dernières actions.",
+          "how": [
+            {
+              "do": "Tapez une phrase, puis regardez l'icône de nuage en haut à droite pendant deux secondes.",
+              "why": "Elle passe de « Modifications non enregistrées » à « Enregistrement... » puis à « Enregistré ». L'infobulle donne l'état en toutes lettres."
+            },
+            {
+              "do": "Rechargez la page avec F5 dès que l'icône dit « Enregistré ».",
+              "why": "Pour vérifier que le texte tapé est bien rangé côté serveur, et pas seulement affiché."
+            },
+            {
+              "do": "Cliquez sur la flèche « Annuler », puis sur « Rétablir ». Essayez aussi Ctrl+Z et Ctrl+Y.",
+              "why": "Pour revenir en arrière après une fausse manœuvre et la rétablir. Une insertion de modèle de document s'annule en une seule fois."
+            },
+            {
+              "do": "Tapez une phrase, puis fermez l'onglet immédiatement, avant que l'icône ne passe à « Enregistré ». Rouvrez le document.",
+              "why": "D'après le code, ce qui n'était pas encore parti est gardé dans le navigateur et renvoyé à la réouverture. C'est ce garde-fou que vous testez."
+            },
+            {
+              "do": "Coupez votre connexion (mode avion), tapez une phrase, puis rétablissez la connexion.",
+              "why": "L'icône doit passer à « Hors ligne » puis revenir à « Enregistré » une fois le réseau revenu."
+            }
+          ],
+          "tip": "Sur un écran étroit (téléphone), l'icône d'état n'est pas affichée. D'après le code, elle est cachée sous la largeur d'une tablette. Voir l'étape 7.4.",
+          "say": "Quand l'icône dit Enregistré, vous pouvez fermer. Tant qu'elle dit autre chose, attendez.",
+          "what": "Que l'enregistrement soit rapide, que le texte revienne après un rechargement et que le travail non parti soit repris.",
+          "more": [
+            "Collez un texte de plusieurs dizaines de milliers de caractères et regardez l'icône. L'enregistrement aboutit-il, ou passe-t-il à « Erreur d'enregistrement » ?",
+            "Ouvrez le même document dans deux onglets, tapez dans le premier, puis dans le second sans recharger. Voyez-vous « Conflit détecté » ou un message de fusion ?",
+            "Tapez pendant trois minutes en continu puis ouvrez l'historique à l'étape 6.1. Voyez-vous une ou plusieurs versions ?"
+          ],
+          "expect": "Le texte tapé est enregistré tout seul, revient après un rechargement, et l'icône reflète l'état réel.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "L'IA dans l'éditeur",
+      "lead": "On demande à l'IA de reformuler, corriger, traduire ou continuer un passage, puis on accepte ou on refuse.",
+      "why": "Dans l'éditeur, l'IA n'écrit pas à votre place, elle retravaille un passage précis que vous lui désignez. C'est utile quand un paragraphe est trop long pour une proposition client, qu'une traduction est demandée en urgence, ou qu'il reste des fautes à corriger avant l'envoi. Chaque demande consomme des crédits, mais jamais sans que vous voyiez le résultat avant de l'accepter. Cette rubrique montre comment demander, comment relire et comment garder le contrôle.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Demander à l'IA sur un passage",
+          "why": "Une phrase de votre recommandation est lourde et pleine de fautes, et vous voulez la corriger sans tout réécrire. Vous la sélectionnez et vous demandez à l'IA, soit avec une action toute faite, soit avec une demande libre. Les actions toutes faites évitent de formuler la demande. La demande libre sert quand aucune ne convient. Pour un nouveau texte entier, préférez un modèle PromptKit.",
+          "how": [
+            {
+              "do": "Dans un document d'essai, tapez deux phrases avec des fautes volontaires, par exemple « Notre café et sans doutes le meilleur de la ville, venez le decouvrire demain ».",
+              "why": "Un texte court avec des fautes permet de juger la correction sans dépenser beaucoup de crédits."
+            },
+            {
+              "do": "Sélectionnez les deux phrases, puis cliquez sur « Demander à l'IA » dans la barre qui apparaît (ou appuyez sur Ctrl+J).",
+              "why": "Pour ouvrir le petit panneau de l'IA juste au-dessus du texte sélectionné. Le raccourci évite de quitter le clavier."
+            },
+            {
+              "do": "Lisez la liste d'actions, de « Améliorer le texte » à « Poursuivre la rédaction », en passant par « Allonger », « Raccourcir », « Corriger l'orthographe et la grammaire », « Simplifier le langage » et « Traduire ».",
+              "why": "Ce sont les actions toutes faites. Chacune envoie votre sélection à l'IA avec une consigne adaptée."
+            },
+            {
+              "do": "Cliquez sur « Corriger l'orthographe et la grammaire ».",
+              "why": "C'est l'action la plus sobre pour un essai. Le texte corrigé s'affiche en direct à mesure que l'IA l'écrit."
+            },
+            {
+              "do": "Recommencez avec le champ « Demandez n'importe quoi à l'IA... », tapez « Réécris sur un ton chaleureux » et validez avec la flèche.",
+              "why": "Pour voir la demande libre, qui s'applique au passage sélectionné."
+            }
+          ],
+          "tip": "D'après le code, le texte entier du document accompagne chaque demande pour que l'IA comprenne le contexte. Plus le document est long, plus une demande peut coûter. Faites vos essais dans un document court, et notez le coût dans « Détails » du panneau de conversation du document, s'il est affiché.",
+          "say": "Quand un passage doit être amélioré, sélectionnez-le et choisissez une action, au lieu de tout réécrire.",
+          "what": "Que le panneau s'ouvre sur la sélection, que chaque action produise un résultat cohérent avec le texte choisi et que la demande libre soit prise en compte.",
+          "more": [
+            "Cliquez sur « Traduire », une liste de langues s'ouvre avec « Rechercher une langue ». Cherchez « Fra » puis « Esp ». La colonne de droite affiche le nom de chaque langue dans sa propre écriture. Constatez si les noms sont corrects, accents compris, et notez les écarts.",
+            "Sans rien sélectionner, appuyez sur Ctrl+J puis choisissez « Poursuivre la rédaction ». Que prend l'IA pour contexte ?",
+            "Envoyez une demande libre vide en cliquant sur la flèche. Le champ reçoit-il le focus sans rien envoyer ?"
+          ],
+          "expect": "Le panneau de l'IA s'ouvre sur la sélection, l'action choisie lance une génération visible et l'indicateur « Génération en cours » apparaît.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Relire, accepter ou refuser la proposition",
+          "why": "Une IA se trompe parfois. Elle supprime un mot important, change un chiffre, ou ajoute une phrase de trop. C'est pourquoi la proposition s'affiche d'abord comme un brouillon, sans toucher à votre texte. Vous décidez ensuite de l'accepter, de la refuser, de la placer sous le passage ou de redemander. Le brouillon ne consomme plus rien une fois généré, mais chaque nouvel essai consomme à nouveau.",
+          "how": [
+            {
+              "do": "Une fois la proposition affichée, lisez-la et cliquez sur « Voir les changements ».",
+              "why": "Les mots enlevés apparaissent barrés et les mots ajoutés soulignés. Cela permet de repérer ce qui a vraiment changé. Le bouton devient « Voir le résultat » pour revenir au texte propre."
+            },
+            {
+              "do": "Cliquez sur « Réessayer ».",
+              "why": "Pour demander une autre version si la première ne convient pas. Ceci consomme à nouveau des crédits, n'abusez pas de ce bouton."
+            },
+            {
+              "do": "Cliquez sur « Insérer en dessous ».",
+              "why": "Pour garder votre texte d'origine et la proposition l'un sous l'autre, le temps de les comparer."
+            },
+            {
+              "do": "Refaites une demande puis cliquez sur « Accepter ».",
+              "why": "Le brouillon remplace alors le passage sélectionné dans le texte."
+            },
+            {
+              "do": "Cliquez sur la flèche « Annuler » en haut de l'écran.",
+              "why": "Pour revenir au texte d'avant. L'acceptation est une modification comme une autre, qui s'annule."
+            },
+            {
+              "do": "Refaites une demande puis cliquez sur « Ignorer ».",
+              "why": "Pour jeter la proposition sans toucher au texte."
+            }
+          ],
+          "tip": "Appuyez sur Échap pour fermer le panneau de l'IA quand aucune génération n'est en cours. Une proposition en attente reste affichée tant que vous n'avez pas choisi.",
+          "say": "Quand l'IA propose un texte, comparez avec « Voir les changements » avant d'accepter, et annulez si vous avez un doute.",
+          "what": "Que chaque bouton de choix ait l'effet annoncé sur le texte et que l'annulation rende le texte d'origine.",
+          "more": [
+            "Cliquez sur la croix ou ailleurs pendant la génération. La génération s'arrête-t-elle, et le brouillon à moitié écrit disparaît-il ?",
+            "Si un message « L'IA n'a renvoyé aucun texte exploitable » apparaît, notez l'action et le texte sélectionné qui l'ont provoqué.",
+            "Acceptez une proposition, enregistrez, puis ouvrez l'historique à l'étape 6.1. La version porte-t-elle votre nom ou celui de l'assistant ?"
+          ],
+          "expect": "Le brouillon se compare, se refuse ou s'accepte sans abîmer le texte d'origine, et l'annulation fonctionne.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Converser avec l'IA dans le panneau du document",
+          "why": "Quand la demande dépasse un paragraphe (« donne-moi trois titres alternatifs pour tout le document », « vérifie que le ton est cohérent »), on la pose dans le panneau de conversation à droite de l'éditeur. C'est une conversation propre à ce document, rangée dans la Bibliothèque comme les autres. L'entrée « Lire ce document » dit si l'IA a le texte sous les yeux. Pour une retouche ciblée, l'action sur sélection suffit.",
+          "how": [
+            {
+              "do": "Repérez le panneau à droite de l'éditeur. Sur un écran étroit, cliquez sur le bouton « Chat » en bas.",
+              "why": "Sous la largeur d'une tablette, le panneau devient une feuille que l'on ouvre et ferme, pour laisser la place au texte."
+            },
+            {
+              "do": "Dans la zone de saisie du panneau, cherchez l'entrée « Lire ce document » avec la mention « Contexte document activé » ou « désactivé ».",
+              "why": "Quand le contexte est activé, l'IA lit le document avant de répondre. Le désactiver évite que le texte entier soit envoyé à chaque question."
+            },
+            {
+              "do": "Tapez « Propose trois titres plus courts pour ce document » et envoyez.",
+              "why": "Pour vérifier que la réponse tient compte du texte. Le panneau a son propre modèle d'IA, que vous pouvez changer comme dans le Chat."
+            },
+            {
+              "do": "Observez le haut du panneau, où le coût de cette conversation s'affiche en crédits s'il est visible.",
+              "why": "Pour suivre ce que cette conversation a consommé. Notez le chiffre si vous le voyez."
+            },
+            {
+              "do": "Glissez la barre verticale sur le bord gauche du panneau pour l'élargir.",
+              "why": "Pour lire de longues réponses. D'après le code, le panneau garde sa taille d'une visite à l'autre."
+            }
+          ],
+          "tip": "Si le panneau affiche « Le panneau IA du document n'a pas pu être chargé. », cliquez sur « Réessayer » et notez si cela suffit. Pour savoir si l'IA modifie le texte toute seule, demandez-lui de raccourcir le premier paragraphe et regardez le document puis l'historique.",
+          "say": "Quand la question porte sur tout le document, posez-la dans le panneau de droite. Quand elle porte sur une phrase, sélectionnez-la.",
+          "what": "Que le panneau s'ouvre, qu'il lise bien le document quand le contexte est activé et qu'il se referme proprement sur écran étroit.",
+          "more": [
+            "Désactivez le contexte du document puis posez la même question. La réponse est-elle différente ?",
+            "Demandez à l'IA de modifier directement le texte. Modifie-t-elle le document, ou propose-t-elle seulement une réponse à copier ? Constatez et notez.",
+            "Ouvrez la Bibliothèque, onglet « Conversations ». La conversation du document y apparaît-elle ?"
+          ],
+          "expect": "Une réponse qui tient compte du document, un contexte activable, et un panneau qui se redimensionne.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Versions, commentaires et partage",
+      "lead": "À deux, on garde l'historique, on annote le texte, on le partage, puis on vérifie ce que le collègue peut faire.",
+      "why": "Un document d'agence passe entre plusieurs mains, celles du rédacteur, du directeur de création, du chef de projet et parfois du client. Il faut savoir qui a changé quoi, pouvoir revenir en arrière après une mauvaise modification, laisser une remarque précise sur une phrase plutôt qu'un mail vague, et choisir qui a le droit de lire ou de modifier. Cette rubrique réunit ces trois outils. Les étapes 6.2 et 6.3 se font mieux à deux.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Retrouver et restaurer une version",
+          "why": "Le directeur de création a réécrit l'introduction de la recommandation, puis vous préférez finalement l'ancienne. Une version est un instantané du document, rangé dans son historique que l'on appelle « Activité ». Elle dit qui a modifié le document, quand, et quels paragraphes ont changé. Vous pouvez comparer une version avec la précédente, puis la restaurer en un clic. Cela évite d'enregistrer des copies à la main sous des noms comme « V3-final-bis ».",
+          "how": [
+            {
+              "do": "Dans un document d'essai, écrivez trois paragraphes. Attendez l'icône « Enregistré », puis modifiez le deuxième paragraphe et attendez à nouveau.",
+              "why": "Pour créer au moins deux états à comparer. D'après le code, deux enregistrements du même auteur à moins de deux minutes d'écart se fondent en une seule version."
+            },
+            {
+              "do": "Attendez deux minutes sans écrire, puis modifiez le premier paragraphe.",
+              "why": "Pour obtenir une troisième version distincte, hors de la fenêtre de fusion des enregistrements."
+            },
+            {
+              "do": "En haut à droite, cliquez sur l'icône d'horloge « Activité ».",
+              "why": "Un panneau « Activité » s'ouvre à droite, avec une ligne par version, la plus récente en premier, avec l'auteur, l'heure relative et le nombre de blocs touchés."
+            },
+            {
+              "do": "Cliquez sur la ligne d'une ancienne version.",
+              "why": "Pour voir ce qu'elle a changé par rapport à la précédente, bloc par bloc, avec les mots enlevés et ajoutés. Les blocs inchangés sont repliés en une ligne comme « 2 blocs inchangés »."
+            },
+            {
+              "do": "Cliquez sur « Restaurer cette version », puis confirmez dans la fenêtre « Restaurer cette version du document ? ».",
+              "why": "Pour remettre le texte de cette version. La fenêtre vous prévient parce que cela remplace le texte actuel. Une notification « Version restaurée. » confirme."
+            },
+            {
+              "do": "Cliquez sur « Toutes les versions » pour revenir à la liste.",
+              "why": "Vous devez voir une nouvelle ligne « Restaurée par » suivie de votre nom. La restauration est donc elle-même une version, et reste annulable."
+            }
+          ],
+          "tip": "Le bouton « Restaurer cette version » n'apparaît que si vous avez le droit de modifier le document. Un collègue en lecture voit l'historique sans pouvoir l'utiliser. À ne pas confondre avec les « Version N de M » du Canvas dans le Chat, qui sont un autre historique.",
+          "say": "Quand vous hésitez à modifier un passage, allez-y, car l'historique permet de revenir à la version d'avant.",
+          "what": "Que chaque version porte le bon auteur et la bonne date, que la comparaison montre les vrais changements et que la restauration remette le bon texte.",
+          "more": [
+            "Faites accepter une proposition de l'IA à l'étape 5.2. La ligne s'intitule-t-elle « Assistant · autorisé par » votre nom ?",
+            "Restaurez la toute première version. Le titre du document revient-il aussi à son état d'origine ?",
+            "D'après le code, la liste ne montre que les 50 versions les plus récentes et n'a pas de bouton « Charger plus ». Constatez ce qui se passe si le document en a davantage."
+          ],
+          "expect": "Une liste de versions fidèle, une comparaison lisible et une restauration qui remet le texte et crée une nouvelle ligne « Restaurée par ».",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Commenter un passage",
+          "why": "Une remarque du type « le chiffre du budget me semble trop haut » n'a de sens que face à la phrase concernée. Un commentaire est une note attachée à un passage, qui ouvre un fil de réponses dans la marge. Il évite d'envoyer un mail avec une capture d'écran. Quand le fil est traité, on le résout. Pour une correction à faire tout de suite, modifiez le texte directement.",
+          "how": [
+            {
+              "do": "Sélectionnez une phrase, puis cliquez sur « Commenter » dans la barre de sélection (ou sur l'icône de bulle en haut, ou Ctrl+Maj+M).",
+              "why": "La carte « Nouveau commentaire » s'ouvre avec la phrase citée. Le commentaire s'accrochera à ce passage."
+            },
+            {
+              "do": "Écrivez « Vérifier ce chiffre avec le client (texte d'essai) » et appuyez sur Entrée.",
+              "why": "Entrée envoie le commentaire, Maj+Entrée fait un retour à la ligne. Une notification « Commentaire ajouté. » apparaît."
+            },
+            {
+              "do": "Repérez la petite bulle avec un chiffre dans la marge, en face du passage, et cliquez dessus.",
+              "why": "Le fil s'ouvre avec le texte cité, votre commentaire et un champ « Répondre »."
+            },
+            {
+              "do": "Répondez au fil, puis cliquez sur la coche « Résoudre ».",
+              "why": "Résoudre signifie que la remarque est traitée. Le fil disparaît alors de la marge. D'après le code, aucun écran ne permet de rouvrir un fil résolu, constatez et notez."
+            },
+            {
+              "do": "Rouvrez le menu « Détails » (trois points puis « Détails ») et lisez la tuile « Commentaires » dans « Analyses ».",
+              "why": "Elle compte les fils encore ouverts. Elle doit baisser d'un après « Résoudre »."
+            }
+          ],
+          "tip": "Si vous écrivez « @ » suivi d'un prénom et d'un nom de collègue testeur, il reçoit une vraie notification dans la cloche et un vrai e-mail avec un lien vers le fil. Écrire « @Assistant » (ou « @IA ») envoie la remarque à l'IA, qui propose une réécriture du passage, et consomme des crédits. N'utilisez ces deux mentions que pour un test voulu.",
+          "say": "Quand une remarque concerne une phrase, commentez cette phrase, ne l'écrivez pas dans un mail à part.",
+          "what": "Que le commentaire s'accroche au bon passage, que les réponses s'ajoutent au fil et que « Résoudre » le retire sans effacer le texte.",
+          "more": [
+            "Modifiez ou effacez la phrase commentée. La bulle reste-t-elle accrochée au bon endroit, ou disparaît-elle ?",
+            "Envoyez un commentaire vide ou composé d'espaces. Le bouton d'envoi reste-t-il grisé ?",
+            "En lecture seule (étape 6.3), ouvrez le composeur de commentaire avec l'icône du haut, écrivez et validez. D'après le code, le commentaire ne part pas, et aucun message ne le dit. Constatez et notez."
+          ],
+          "expect": "Un fil attaché au bon passage, des réponses visibles par le collègue, et un fil résolu qui quitte la marge.",
+          "shot": "6.2"
+        },
+        {
+          "id": "6.3",
+          "title": "Partager le document et vérifier les droits",
+          "why": "Vous finissez un brief et voulez que la directrice de création le relise, sans lui envoyer un fichier par mail. En partageant le document, vous choisissez qui y accède et à quel niveau, de la simple lecture jusqu'à la modification. Le bon niveau évite qu'un collègue écrase par erreur votre travail. Cette étape se fait à deux, dans le même espace de travail. Le testeur A partage, le testeur B vérifie ce qu'il voit et ce qu'il peut faire.",
+          "how": [
+            {
+              "do": "Testeur A, dans l'éditeur, cliquez sur « Partager » en haut à droite.",
+              "why": "La fenêtre « Qui a accès » s'ouvre. Elle propose trois situations, « Vous seul », « Les personnes que vous invitez » et « Tout l'espace de travail »."
+            },
+            {
+              "do": "Testeur A, choisissez « Tout l'espace de travail » et le niveau « Lire ». Lisez la phrase « Votre accès : » en bas.",
+              "why": "Le niveau « Lire » permet de lire sans rien changer. Les autres niveaux sont « Commenter », « Modifier » et, pour une personne invitée seulement, « Gérer »."
+            },
+            {
+              "do": "Testeur B, ouvrez le document depuis la Bibliothèque, puis essayez de taper dans le texte.",
+              "why": "Le texte doit être non modifiable. Notez si un message ou une indication le dit, car d'après le code, rien ne l'affiche."
+            },
+            {
+              "do": "Testeur B, ouvrez l'« Activité » et regardez si « Restaurer cette version » est proposé.",
+              "why": "Le bouton ne doit pas apparaître en lecture. C'est un geste qui change le texte de A."
+            },
+            {
+              "do": "Testeur A, passez le niveau à « Commenter », puis « Modifier », et refaites les essais de B à chaque fois.",
+              "why": "Pour vérifier que chaque niveau ouvre uniquement ce qu'il annonce. Avec « Modifier », B peut taper, et A voit sa présence."
+            },
+            {
+              "do": "Testeurs A et B, écrivez en même temps dans deux paragraphes différents.",
+              "why": "Des pastilles d'initiales indiquent qui est présent et à quel endroit. D'après le code, l'enregistrement fusionne les changements quand les passages sont différents."
+            }
+          ],
+          "tip": "Le partage d'un document ne propose pas de lien public. D'après le code, le lien public n'existe que pour les présentations clients et les projets de Studio visuel. Si vous le trouvez ici, notez-le. Les mentions « @nom » ne marchent que pour les personnes qui peuvent lire le document.",
+          "say": "Quand vous partagez, choisissez le niveau le plus bas qui suffit à votre collègue, car chaque niveau ouvre plus de gestes.",
+          "what": "Que le niveau choisi par A fixe exactement ce que B peut faire, et que les gestes interdits soient absents ou refusés clairement.",
+          "more": [
+            "A retire le partage pendant que B a le document ouvert. Que voit B quand il continue à taper ?",
+            "A et B écrivent au même endroit du même paragraphe. Voyez-vous « Conflit détecté » avec les boutons « Recharger la dernière version » et « Garder ma version » ?",
+            "B supprime le document partagé alors qu'il n'est pas propriétaire. Le menu le propose-t-il ?"
+          ],
+          "expect": "Chaque niveau d'accès donne à B exactement les droits annoncés, et A garde son texte intact à chaque essai.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Ranger, supprimer et cas limites",
+      "lead": "On retrouve ses documents, on les supprime, puis on les met en difficulté avec deux onglets, une coupure, un téléphone, une autre langue et un bilan de crédits.",
+      "why": "Un outil se juge aussi dans les mauvais jours. Dans la vraie vie, vous retrouvez un document écrit il y a trois semaines, vous en supprimez un par erreur, vous ouvrez deux onglets sans le vouloir, vous perdez le réseau dans le train, ou vous travaillez sur un téléphone. Cette rubrique vérifie que PromptKit et l'éditeur restent compréhensibles dans ces situations, et vous apprend ce qui est normal ou non, avant que vos collègues le rencontrent.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Retrouver, renommer et ranger un document",
+          "why": "Trois semaines plus tard, le client rappelle pour la recommandation de lancement. Il faut la retrouver vite, sans relancer une génération qui coûterait des crédits. La Bibliothèque garde tous les documents, avec recherche et tri. L'éditeur lui-même affiche aussi les documents récents dans la colonne de gauche. Renommer et lier à un dossier de travail (l'espace qui regroupe tout ce qui concerne un client) sont les deux façons de les ranger.",
+          "how": [
+            {
+              "do": "Dans la Bibliothèque, ouvrez la carte « Documents », tapez un mot du titre dans « Rechercher... » puis triez par « Date » ou « Titre ».",
+              "why": "La liste affiche « Total N documents » et se réduit à ce que vous cherchez. Le détail de la Bibliothèque est dans son propre cahier."
+            },
+            {
+              "do": "Dans l'éditeur, regardez la colonne de gauche, repérez « Récents · Documents » et le lien « Voir tout ».",
+              "why": "Pour retrouver un document sans quitter l'éditeur. « Charger plus » affiche la suite. Le menu d'une ligne propose notamment d'épingler, de partager, de renommer."
+            },
+            {
+              "do": "Cliquez sur le titre du document dans la barre du haut, tapez un nouveau nom et validez avec Entrée (Échap annule).",
+              "why": "Un bon titre est la première façon de retrouver un document. Si le document n'a pas de titre, la barre affiche « Ressource sans titre »."
+            },
+            {
+              "do": "Dans la liste « Documents » de la Bibliothèque, ouvrez le menu d'une ligne et cliquez sur « Lier à un dossier », puis choisissez un dossier d'essai.",
+              "why": "Pour rattacher le document au dossier d'un client. Il affiche ensuite le nom du dossier devant son titre dans l'éditeur, avec la liste des pages du dossier et « Nouvelle page dans ce dossier »."
+            },
+            {
+              "do": "Cherchez une entrée « Dupliquer » dans le menu du document et dans celui d'un modèle PromptKit.",
+              "why": "D'après le code, ni les documents ni les modèles n'ont de bouton pour dupliquer. Pour garder une copie, utilisez « Copier » dans le menu à trois points puis collez dans un nouveau document. Constatez et notez."
+            }
+          ],
+          "tip": "Ouvrir « Nouveau document » crée tout de suite un document, même si vous n'écrivez rien. Une ligne « Ressource sans titre » peut alors rester dans la liste. Notez combien vous en voyez après vos essais.",
+          "say": "Quand vous terminez un document, donnez-lui un vrai titre et rattachez-le au dossier du client.",
+          "what": "Que le document se retrouve par son titre, que le renommage se voie tout de suite partout et que le rattachement à un dossier fonctionne.",
+          "more": [
+            "Renommez un document avec un titre de 300 caractères. Que se passe-t-il à l'enregistrement ? D'après le code, le titre est limité à 255 caractères.",
+            "Renommez un document puis rechargez la liste « Documents ». Le nouveau titre y est-il, ou l'ancien ?",
+            "Cherchez un document par un mot qui ne se trouve que dans son texte, pas dans son titre. Est-il trouvé ?"
+          ],
+          "expect": "Le document se retrouve par son titre, garde le nom choisi et s'affiche dans son dossier.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Supprimer un document et la corbeille",
+          "why": "On supprime un document quand il est faux, en double, ou quand le client a changé d'avis. Quand une corbeille existe, la suppression reste récupérable pendant 30 jours. Sinon elle est définitive, et c'est pour cela que la fenêtre de confirmation compte. Supprimer ne rembourse pas les crédits déjà consommés pour écrire le texte.",
+          "how": [
+            {
+              "do": "Créez un document d'essai avec un titre reconnaissable, puis dans l'éditeur ouvrez le menu à trois points « Options » et cliquez sur « Supprimer ».",
+              "why": "Le menu à trois points regroupe les gestes à risque. Une fenêtre de confirmation s'ouvre avant d'effacer."
+            },
+            {
+              "do": "Lisez la fenêtre « Supprimer l'élément » et son avertissement, puis confirmez.",
+              "why": "Pour voir si l'avertissement correspond à la réalité. D'après le code, la fenêtre de l'éditeur dit « supprimés définitivement » alors que, quand la corbeille est active, le document y est envoyé. Constatez et notez."
+            },
+            {
+              "do": "Vous êtes ramené à la liste « Documents ». Si un onglet « Corbeille » apparaît à côté de « Documents », ouvrez-le.",
+              "why": "L'onglet n'existe que lorsque la corbeille est active dans votre version d'Avatawork. Notez si vous le voyez."
+            },
+            {
+              "do": "Dans la Corbeille, ouvrez le menu de votre document et cliquez sur « Restaurer ».",
+              "why": "Pour le remettre dans la liste normale. L'autre entrée, « Supprimer définitivement », efface sans retour possible et demande une confirmation."
+            },
+            {
+              "do": "Supprimez aussi un modèle PromptKit d'essai depuis la liste, puis vérifiez que les documents générés avec lui restent dans la Bibliothèque.",
+              "why": "La fenêtre de suppression du modèle dit que les documents déjà générés restent dans la Bibliothèque. Il faut le vérifier."
+            }
+          ],
+          "tip": "Sans onglet « Corbeille », la suppression est définitive. Dans ce cas, ne supprimez qu'un document d'essai. Voyez aussi le cahier de la Bibliothèque pour le détail de la corbeille.",
+          "say": "Quand vous supprimez un document, lisez la fenêtre, elle dit si c'est récupérable ou non.",
+          "what": "Que la confirmation soit claire, que la suppression fasse ce qu'elle annonce et que la restauration, quand elle existe, rende le document intact.",
+          "more": [
+            "Supprimez un document dans un onglet pendant qu'il est ouvert dans un autre, puis tapez dans le second. Que se passe-t-il à l'enregistrement ?",
+            "Supprimez un document que vous avez partagé à un collègue. Que voit le collègue en cliquant dessus ?",
+            "Restaurez un document de la Corbeille puis ouvrez son historique. Les versions sont-elles toujours là ?"
+          ],
+          "expect": "Le document disparaît de la liste normale, revient avec « Restaurer » s'il y a une corbeille, et l'avertissement correspond à ce qui se passe réellement.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Deux onglets, conflit et coupure de réseau",
+          "why": "Il arrive d'ouvrir le même document dans deux onglets, ou qu'un collègue modifie le texte pendant que vous écrivez. Dans ces cas, le plus grave serait de perdre des phrases sans le savoir. L'éditeur essaie de fusionner les changements tout seul. Quand ce n'est pas possible, il vous laisse choisir entre recharger la dernière version et garder la vôtre.",
+          "how": [
+            {
+              "do": "Ouvrez le même document dans deux onglets du même navigateur. Dans le premier, ajoutez une phrase et attendez « Enregistré ».",
+              "why": "Pour voir comment le second onglet réagit. D'après le code, les onglets d'un même navigateur se préviennent entre eux."
+            },
+            {
+              "do": "Passez au second onglet et regardez le texte sans le recharger.",
+              "why": "La phrase doit apparaître, ou au moins ne pas être écrasée à la prochaine frappe."
+            },
+            {
+              "do": "Ouvrez le document sur deux navigateurs différents (ou en navigation privée), tapez dans les deux au même endroit, puis laissez les deux enregistrer.",
+              "why": "C'est le cas le plus délicat. Une notification « Les modifications distantes ont été fusionnées avec vos changements. » peut apparaître. Sinon, l'icône passe à « Conflit détecté »."
+            },
+            {
+              "do": "En cas de conflit, cliquez sur l'icône « Recharger la dernière version » ou sur « Garder ma version » dans la barre du haut.",
+              "why": "Le premier reprend le texte du serveur et abandonne le vôtre, le second conserve le vôtre. Vérifiez dans l'« Activité » ce qui reste."
+            },
+            {
+              "do": "Coupez le réseau, tapez trois phrases, fermez l'onglet, rétablissez le réseau et rouvrez le document.",
+              "why": "Pour vérifier que le texte tapé hors ligne n'est pas perdu. D'après le code, il attend dans le navigateur d'être renvoyé à la réouverture."
+            }
+          ],
+          "tip": "Faites ce test à deux, un testeur dans chaque navigateur, pour avoir des changements vraiment simultanés. Notez l'heure exacte de chaque frappe.",
+          "say": "Quand l'icône parle de conflit, ne continuez pas à taper et choisissez d'abord entre la version du serveur et la vôtre.",
+          "what": "Qu'aucune phrase ne disparaisse sans que vous l'ayez choisi, et que les messages de fusion et de conflit soient compréhensibles.",
+          "more": [
+            "Passez le navigateur en mode avion puis restez 5 minutes sans réseau en tapant régulièrement. Tout le texte revient-il au retour du réseau ?",
+            "Tapez, puis cliquez sur « Retour » du navigateur avant « Enregistré ». Le texte est-il conservé ?",
+            "Mettez l'ordinateur en veille quelques minutes pendant la frappe, puis réveillez-le. L'icône d'état redevient-elle « Enregistré » ?"
+          ],
+          "expect": "Aucune perte silencieuse de texte, des messages clairs en cas de fusion ou de conflit, et un retour à « Enregistré ».",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "Sur téléphone et dans une autre langue",
+          "why": "Un directeur de création relit parfois une recommandation dans le taxi, sur son téléphone. Et une équipe internationale travaille parfois dans une autre langue. Il faut que l'éditeur et PromptKit restent utilisables sur un écran étroit et que les textes de l'interface suivent la langue du compte. Cette étape repère ce qui se dégrade, sans attendre que vos collègues le remarquent.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur un téléphone, ou réduisez la fenêtre du navigateur à environ 400 pixels de large. Ouvrez PromptKit.",
+              "why": "Pour voir si les cartes de modèles se lisent et si les boutons restent atteignables."
+            },
+            {
+              "do": "Lancez le modèle d'essai jusqu'à la page « Vérifiez vos réponses » sans générer.",
+              "why": "Pour vérifier que l'assistant de questions est confortable avec un clavier de téléphone qui cache la moitié de l'écran."
+            },
+            {
+              "do": "Ouvrez un document dans l'éditeur. Cliquez sur le bouton « Chat » en bas, puis fermez la feuille.",
+              "why": "Sous la largeur d'une tablette, le panneau de conversation devient une feuille qui se superpose au texte."
+            },
+            {
+              "do": "Tapez une phrase et cherchez l'icône de nuage d'enregistrement.",
+              "why": "D'après le code, elle est cachée sous la largeur d'une tablette. Notez comment vous savez si votre texte est enregistré."
+            },
+            {
+              "do": "Changez la langue de votre compte pour l'anglais (voir le cahier du Chat, étape 7.2), puis rouvrez l'assistant de questions d'un modèle et l'éditeur.",
+              "why": "Pour repérer les textes restés en français ou en anglais au mauvais endroit."
+            }
+          ],
+          "tip": "Remettez la langue de votre compte en français à la fin du test. D'après le code, deux libellés de l'écran de récapitulatif, « Choisir une source » et « Changer de source », sont écrits en français dans le programme lui-même, vous devriez donc les voir en français même en anglais.",
+          "say": "Quand un texte sert aussi sur téléphone, testez-le sur téléphone avant de promettre qu'il marche.",
+          "what": "Que l'essentiel reste utilisable sur écran étroit et que chaque texte suive la langue du compte.",
+          "more": [
+            "Faites pivoter le téléphone en mode paysage pendant que vous tapez. Le clavier masque-t-il la ligne en cours de frappe ?",
+            "Sélectionnez un mot avec le doigt. La barre de mise en forme apparaît-elle au bon endroit ?",
+            "En anglais, le menu « Traduire » liste-t-il les langues avec leurs noms anglais ? D'après le code, la colonne de droite de la liste n'a pas toujours les accents."
+          ],
+          "expect": "PromptKit et l'éditeur restent utilisables sur écran étroit, et les libellés suivent la langue du compte, à deux exceptions repérées.",
+          "shot": null
+        },
+        {
+          "id": "7.5",
+          "title": "Bilan des crédits consommés",
+          "why": "À la fin, vous devez pouvoir dire à un collègue ce que lui coûtera un document. Les crédits partent à plusieurs endroits, et seuls certains affichent leur prix à l'avance. Savoir où regarder évite les mauvaises surprises en fin de mois. Ce bilan ne consomme rien, il relit ce que vous avez dépensé pendant le cahier.",
+          "how": [
+            {
+              "do": "Listez ce que vous avez déclenché, soit la consigne écrite par l'IA (2.2), la génération d'un modèle (3.2), les actions de l'IA sur un passage (5.1 et 5.2), la conversation du document (5.3) et la mention @Assistant éventuelle (6.2).",
+              "why": "Ce sont les seuls gestes de ce cahier qui consomment. Écrire, mettre en forme, enregistrer, commenter, partager et restaurer ne consomment rien."
+            },
+            {
+              "do": "Ouvrez « Détails » dans la conversation d'une génération PromptKit et relevez « Utilisation ».",
+              "why": "Pour connaître le coût réel d'un document complet avec le modèle d'IA que vous aviez choisi."
+            },
+            {
+              "do": "Ouvrez le menu de votre compte en bas à gauche, puis « Facturation » ou Paramètres, Espace de travail, Journaux d'utilisation.",
+              "why": "Les journaux détaillent ce qui a consommé vos crédits et à quelle heure. Retrouvez vos essais grâce à l'heure notée au début."
+            },
+            {
+              "do": "Notez les endroits où un prix est annoncé avant le clic, par exemple la fenêtre « Note de cadrage » avec « ≈ N crédits avec le modèle du chat ».",
+              "why": "Ce sont les seuls endroits de PromptKit et de l'éditeur à montrer une estimation. Le récapitulatif de la phase 3 n'en montre pas."
+            },
+            {
+              "do": "Si un compte de test n'a presque plus de crédits (demandez à l'équipe de recette de le préparer), lancez une génération et une action IA dans l'éditeur, puis lisez les deux refus.",
+              "why": "Pour vérifier que le refus est clair et qu'il dit quoi faire."
+            }
+          ],
+          "tip": "Notez pour chaque geste coûteux le nom du modèle d'IA et les crédits relevés. Ce tableau aidera l'équipe à prévoir un budget par type de document.",
+          "say": "Quand vous voulez maîtriser la dépense, choisissez le modèle d'IA le moins cher qui suffit et relisez Détails après chaque génération.",
+          "what": "Que vous sachiez dire où l'on voit le coût d'un document et que les refus pour manque de crédits soient compréhensibles.",
+          "more": [
+            "Comparez le coût de la même génération avec deux modèles d'IA différents.",
+            "Une action IA sur un passage de deux lignes dans un document de 40 pages coûte-t-elle plus qu'à l'identique dans un document de 2 lignes ?",
+            "Un manque de crédits en pleine génération dans l'éditeur laisse-t-il le texte intact ?"
+          ],
+          "expect": "Un tableau de vos consommations par geste, et des messages de refus qui disent quoi faire.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Du brief au document prêt à relire",
+      "text": "Sans ce cahier, prenez un brief d'essai inventé. Choisissez ou créez le bon modèle PromptKit, générez un texte, ouvrez-le dans l'éditeur, corrigez-le, ajoutez deux commentaires, partagez-le avec un collègue testeur et téléchargez-le. Chronométrez-vous et notez chaque endroit où vous avez hésité sur ce qu'il fallait cliquer."
+    },
+    {
+      "id": "x2",
+      "title": "Cassez-la en 5 minutes",
+      "text": "Essayez de mettre l'éditeur en difficulté, avec un document très long, des collages énormes, une frappe très rapide, la fermeture de l'onglet en pleine saisie, deux onglets ouverts, des retours arrière en rafale. Faites de même avec l'assistant de questions d'un modèle (réponses interminables, caractères spéciaux, retour arrière). Notez tout ce qui bloque, se fige, perd du texte ou affiche une erreur."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant",
+      "text": "Montrez PromptKit à quelqu'un qui ne l'a jamais vu, sans l'aider. Demandez-lui de produire un compte rendu à partir d'un modèle, de corriger une phrase avec l'IA et de laisser un commentaire. Notez où il hésite, quels mots il ne comprend pas, et ce qu'il croit que fait chaque bouton."
+    },
+    {
+      "id": "x4",
+      "title": "Comparez à ce que vous connaissez",
+      "text": "Comparez l'éditeur avec Word, Google Docs ou Notion, et PromptKit avec une demande tapée dans le Chat. Qu'est-ce qui manque ici (export Word direct depuis l'éditeur, duplication, dossiers de modèles) ? Qu'est-ce qui est mieux ? Notez trois choses que vous voudriez absolument et trois dont vous pouvez vous passer."
+    },
+    {
+      "id": "x5",
+      "title": "Le lundi matin",
+      "text": "Sans ce cahier, retrouvez un document écrit il y a plusieurs jours, dites qui l'a modifié en dernier et ce qui a changé, puis revenez à la version précédente. Chronométrez-vous et notez ce qui vous a ralenti ou ce que vous n'avez pas su trouver."
+    }
+  ]
+}

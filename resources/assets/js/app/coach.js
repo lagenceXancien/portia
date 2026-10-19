@@ -4,61 +4,64 @@ import Alpine from 'alpinejs';
 import api from './api.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
+import {
+    normalizeTimePickerValue,
+} from '../base/time-picker.js';
 
 const VOCAB = {
     mastery: (score) =>
-        score >= 80 ? __('Solide') : score >= 60 ? __('En cours') : __('Fragile'),
+        score >= 80 ? __('Strong') : score >= 60 ? __('In progress') : __('Shaky'),
 
     verdict: {
-        pass: __('Validé'),
-        retry: __('À reprendre'),
-        remediate: __('À retravailler'),
-        fail: __('À retravailler'),
+        pass: __('Passed'),
+        retry: __('To revisit'),
+        remediate: __('Needs work'),
+        fail: __('Needs work'),
     },
 
     activityType: {
-        diagnostic_probe: __('Calibrage'),
-        micro_lesson: __('Méthode'),
-        memory_flashcard: __('Réflexe'),
-        cloze_exercise: __('Pratique'),
-        phrase_builder: __('Pratique'),
-        translation_drill: __('Mise en situation'),
-        choice_challenge: __('Choix tactique'),
-        roleplay_simulation: __('Mise en situation'),
-        rewrite_task: __('Pratique'),
-        case_study: __('Cas pratique'),
-        decision_audit: __('Cas pratique'),
-        prioritization_drill: __('Cas pratique'),
-        process_builder: __('Cas pratique'),
-        objection_handling: __('Mise en situation'),
-        management_feedback: __('Mise en situation'),
-        project_triage: __('Cas pratique'),
-        action_plan_challenge: __('Synthèse'),
-        final_assessment: __('Synthèse'),
+        diagnostic_probe: __('Calibration'),
+        micro_lesson: __('Method'),
+        memory_flashcard: __('Reflex'),
+        cloze_exercise: __('Practice'),
+        phrase_builder: __('Practice'),
+        translation_drill: __('Role-play'),
+        choice_challenge: __('Tactical choice'),
+        roleplay_simulation: __('Role-play'),
+        rewrite_task: __('Practice'),
+        case_study: __('Case study'),
+        decision_audit: __('Case study'),
+        prioritization_drill: __('Case study'),
+        process_builder: __('Case study'),
+        objection_handling: __('Role-play'),
+        management_feedback: __('Role-play'),
+        project_triage: __('Case study'),
+        action_plan_challenge: __('Wrap-up'),
+        final_assessment: __('Wrap-up'),
     },
 
     goalTypeLabel: {
-        professional_english: __('Anglais professionnel'),
-        job_skills: __('Compétences métier'),
+        professional_english: __('Business English'),
+        job_skills: __('Job skills'),
         communication: __('Communication'),
-        project_management: __('Gestion de projet'),
-        productivity: __('Productivité'),
+        project_management: __('Project management'),
+        productivity: __('Productivity'),
         leadership: __('Leadership'),
-        sales: __('Commercial'),
-        customer_success: __('Succès client'),
-        strategy: __('Stratégie'),
+        sales: __('Sales'),
+        customer_success: __('Customer success'),
+        strategy: __('Strategy'),
     },
 
     goalTypeDefault: {
-        professional_english: __('Maîtriser l\'anglais professionnel'),
-        job_skills: __('Développer mes compétences métier'),
-        communication: __('Améliorer ma communication'),
-        project_management: __('Gérer mes projets efficacement'),
-        productivity: __('Booster ma productivité'),
-        leadership: __('Développer mon leadership'),
-        sales: __('Progresser en vente'),
-        customer_success: __('Exceller en succès client'),
-        strategy: __('Affûter ma stratégie'),
+        professional_english: __('Master professional English'),
+        job_skills: __('Build my job skills'),
+        communication: __('Improve my communication'),
+        project_management: __('Manage my projects effectively'),
+        productivity: __('Boost my productivity'),
+        leadership: __('Develop my leadership'),
+        sales: __('Get better at sales'),
+        customer_success: __('Excel at customer success'),
+        strategy: __('Sharpen my strategy'),
     },
 
     goalTypeIcon: {
@@ -74,33 +77,33 @@ const VOCAB = {
     },
 
     frequencyLabel: {
-        daily: __('Tous les jours'),
-        selected_days: __('Jours choisis'),
-        weekly: __('Une fois par semaine'),
-        manual: __('À la demande'),
+        daily: __('Daily'),
+        selected_days: __('Selected days'),
+        weekly: __('Once a week'),
+        manual: __('On demand'),
     },
 
     intensityLabel: {
-        light: __('Léger · ~5 min'),
+        light: __('Light · ~5 min'),
         standard: __('Standard · ~15 min'),
-        deep: __('Intensif · ~30 min'),
+        deep: __('Intensive · ~30 min'),
     },
 
     weekdayLabel: {
-        monday: __('Lu'),
-        tuesday: __('Ma'),
-        wednesday: __('Me'),
-        thursday: __('Je'),
-        friday: __('Ve'),
+        monday: __('Mo'),
+        tuesday: __('Tu'),
+        wednesday: __('We'),
+        thursday: __('Th'),
+        friday: __('Fr'),
         saturday: __('Sa'),
-        sunday: __('Di'),
+        sunday: __('Su'),
     },
 
     sourceTypeLabel: {
         ai_conversation: __('Conversations'),
-        task: __('Tâches'),
+        task: __('Tasks'),
         note: __('Notes'),
-        project: __('Projets'),
+        project: __('Projects'),
         document: __('Documents'),
     },
 };
@@ -171,8 +174,6 @@ const ALL_GOAL_TYPES = [
 ];
 
 const ALL_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-const TIME_HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const TIME_MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const DEFAULT_SOURCE_TYPES = ['ai_conversation', 'task', 'note', 'project', 'document'];
 const DEFAULT_COACH_SETTINGS = {
     default_goal_type: 'professional_english',
@@ -276,6 +277,7 @@ export function coachView() {
 
         programs: [],
         selectedProgramId: null,
+        pendingDeleteProgram: null,
         notificationsEnabled: true,
 
         activeSession: null,
@@ -323,12 +325,22 @@ export function coachView() {
         editIntensity: 'standard',
         allGoalTypes: ALL_GOAL_TYPES,
         allWeekdays: ALL_WEEKDAYS,
-        timeHours: TIME_HOURS,
-        timeMinutes: TIME_MINUTES,
         vocab: VOCAB,
 
         init() {
-            this.fetchToday();
+            // The sidebar's "New" button lands here with ?new=1.
+            const url = new URL(window.location.href);
+            const wantsNew = url.searchParams.has('new');
+            if (wantsNew) {
+                url.searchParams.delete('new');
+                window.history.replaceState({}, '', url);
+            }
+
+            this.fetchToday().then(() => {
+                if (wantsNew && this.screen !== 'error') {
+                    this.startOnboarding();
+                }
+            });
         },
 
         fetchToday(showLoading = true) {
@@ -368,11 +380,11 @@ export function coachView() {
                     }
                 })
                 .catch(() => {
-                    this.loadError = __('Le Coach n’a pas pu charger tes programmes.');
+                    this.loadError = __('Coach couldn’t load your programs.');
                     if (!this.programs.length) {
                         this.screen = 'error';
                     }
-                    toast.error(__('Le Coach n’a pas pu charger tes programmes. Réessaie.'));
+                    toast.error(__('Coach couldn’t load your programs. Try again.'));
                 })
                 .finally(() => {
                     this.isLoading = false;
@@ -380,7 +392,13 @@ export function coachView() {
         },
 
         selectProgram(id) {
-            if (!id || id === this.selectedProgramId) return;
+            if (!id) return;
+            if (id === this.selectedProgramId) {
+                // From the sidebar: back to the programme's day, unless a
+                // session is under way.
+                if (this.screen !== 'session') this.screen = 'today';
+                return;
+            }
             this.selectedProgramId = id;
             this.notificationsEnabled = this.program?.notifications_enabled ?? true;
             this.pastSessions = [];
@@ -465,7 +483,7 @@ export function coachView() {
             api.patch(`/coach/programs/${id}`, payload)
                 .then(() => {
                     this.selectedProgramId = id;
-                    toast.success(__('Programme mis à jour.'));
+                    toast.success(__('Program updated.'));
                     return this.fetchToday();
                 })
                 .then(() => {
@@ -476,18 +494,23 @@ export function coachView() {
                 });
         },
 
-        deleteProgram(id = null) {
+        askDeleteProgram(id = null) {
             const program = id ? this.findProgram(id) : this.program;
             if (!program || this.isProcessing) return;
 
-            if (!window.confirm(__('Supprimer ce programme et ses séances ?'))) {
-                return;
-            }
+            this.pendingDeleteProgram = program;
+            window.modal.open('coach-delete-modal');
+        },
+
+        deleteProgram(program) {
+            if (!program || this.isProcessing) return;
 
             this.isProcessing = true;
             api.delete(`/coach/programs/${program.id}`)
                 .then(() => {
-                    toast.success(__('Programme supprimé.'));
+                    window.modal.close();
+                    this.pendingDeleteProgram = null;
+                    toast.success(__('Program deleted.'));
                     if (this.selectedProgramId === program.id) {
                         this.selectedProgramId = null;
                     }
@@ -501,7 +524,7 @@ export function coachView() {
                     }
                 })
                 .catch(() => {
-                    toast.error(__('Impossible de supprimer ce programme.'));
+                    toast.error(__('Couldn’t delete this program.'));
                 })
                 .finally(() => {
                     this.isProcessing = false;
@@ -524,53 +547,9 @@ export function coachView() {
         },
 
         normalizeTime(value) {
-            const match = String(value || '').match(/^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/);
-            if (!match) {
-                return '09:00';
-            }
-
-            const hour = Math.min(23, Math.max(0, Number.parseInt(match[1], 10)));
-            const minute = Math.min(59, Math.max(0, Number.parseInt(match[2], 10)));
-
-            return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+            return normalizeTimePickerValue(value);
         },
 
-        timeValue(path) {
-            const value = String(path || '').split('.').reduce((target, key) => target?.[key], this);
-            return this.normalizeTime(value);
-        },
-
-        setTimeValue(path, value) {
-            const keys = String(path || '').split('.').filter(Boolean);
-            const property = keys.pop();
-
-            if (!property) return;
-            if (!keys.length) {
-                this[property] = this.normalizeTime(value);
-                return;
-            }
-
-            const target = keys.reduce((current, key) => current?.[key], this);
-            if (!target || typeof target !== 'object') return;
-
-            target[property] = this.normalizeTime(value);
-        },
-
-        timeHour(value) {
-            return this.normalizeTime(value).slice(0, 2);
-        },
-
-        timeMinute(value) {
-            return this.normalizeTime(value).slice(3, 5);
-        },
-
-        setScheduleTimeHour(path, hour) {
-            this.setTimeValue(path, `${hour}:${this.timeMinute(this.timeValue(path))}`);
-        },
-
-        setScheduleTimeMinute(path, minute) {
-            this.setTimeValue(path, `${this.timeHour(this.timeValue(path))}:${minute}`);
-        },
 
         createProgram() {
             if (this.isProcessing) return;
@@ -617,8 +596,8 @@ export function coachView() {
                             reflexes: [],
                             progress: [],
                             message: autoPrepare
-                                ? __('Je prépare une séance fiable à partir de ton travail récent.')
-                                : __('Prépare une première séance fiable à partir de ton travail récent.'),
+                                ? __('I’m preparing a reliable session from your recent work.')
+                                : __('Prepare a first reliable session from your recent work.'),
                         },
                         ...this.programs.filter((entry) => entry.program?.id !== program.id),
                     ];
@@ -626,9 +605,9 @@ export function coachView() {
                         this.setSessionPreparationState(program.id, 'running');
                     }
 
-                    toast.success(__('Programme créé.'));
+                    toast.success(__('Program created.'));
                     if (autoPrepare) {
-                        toast.show(__('Je prépare une séance fiable à partir de ton travail récent.'), 'ti ti-clock-hour-4');
+                        toast.show(__('I’m preparing a reliable session from your recent work.'), 'ti ti-clock-hour-4');
                     }
 
                     return this.fetchToday(false)
@@ -640,7 +619,7 @@ export function coachView() {
                         });
                 })
                 .catch((error) => {
-                    toast.error(error?.message || __('Impossible de créer le programme. Réessaie.'));
+                    toast.error(error?.message || __('Couldn’t create the program. Try again.'));
                 })
                 .finally(() => {
                     this.isProcessing = false;
@@ -673,10 +652,10 @@ export function coachView() {
 
                     if (this.currentEntry?.session_state === 'ready') {
                         this.clearSessionPreparationState(programId);
-                        toast.success(__('Première séance prête.'));
+                        toast.success(__('First session ready.'));
                     } else {
                         this.setSessionPreparationState(programId, 'waiting');
-                        toast.show(__('Je prépare une séance fiable à partir de ton travail récent.'), 'ti ti-clock-hour-4');
+                        toast.show(__('I’m preparing a reliable session from your recent work.'), 'ti ti-clock-hour-4');
                     }
                 })
                 .catch((error) => {
@@ -684,7 +663,7 @@ export function coachView() {
                         return;
                     }
 
-                    const message = error?.message || __('Impossible de préparer une séance maintenant.');
+                    const message = error?.message || __('Couldn’t prepare a session right now.');
                     const reason = error?.response?.data?.reason || null;
                     this.setSessionPreparationState(programId, 'failed', message, reason);
                     toast.error(message);
@@ -722,10 +701,10 @@ export function coachView() {
 
                     if (this.currentEntry?.session_state === 'ready') {
                         this.clearSessionPreparationState(id);
-                        toast.success(__('Séance prête.'));
+                        toast.success(__('Session ready.'));
                     } else {
                         this.setSessionPreparationState(id, 'waiting');
-                        toast.show(__('Je prépare une séance fiable à partir de ton travail récent.'), 'ti ti-clock-hour-4');
+                        toast.show(__('I’m preparing a reliable session from your recent work.'), 'ti ti-clock-hour-4');
                     }
                 })
                 .catch((error) => {
@@ -733,7 +712,7 @@ export function coachView() {
                         return;
                     }
 
-                    const message = error?.message || __('Impossible de préparer une séance maintenant.');
+                    const message = error?.message || __('Couldn’t prepare a session right now.');
                     const reason = error?.response?.data?.reason || null;
                     this.setSessionPreparationState(id, 'failed', message, reason);
                     toast.error(message);
@@ -783,14 +762,14 @@ export function coachView() {
                     this.answer = r.data.answer_text || this.answer;
                     this.showCorrection = true;
                     if (this.currentAttempt?.evaluation_status === 'pending') {
-                        toast.show(__('Ta réponse est enregistrée. La correction fiable n’est pas encore prête.'), 'ti ti-clock-hour-4');
+                        toast.show(__('Your answer is saved. The reliable correction isn’t ready yet.'), 'ti ti-clock-hour-4');
                     } else {
                         this.playSound(this.currentAttempt?.verdict === 'pass' ? 'success' : 'soft_error');
                     }
                 })
                 .catch((error) => {
                     this.playSound('soft_error');
-                    toast.error(error?.message || __('Impossible d’envoyer ta réponse maintenant.'));
+                    toast.error(error?.message || __('Couldn’t send your answer right now.'));
                 })
                 .finally(() => {
                     this.isProcessing = false;
@@ -1393,14 +1372,14 @@ export function coachView() {
                     this.showCorrection = true;
 
                     if (this.currentAttempt?.evaluation_status === 'pending') {
-                        toast.show(__('La correction fiable n’est pas encore prête. Tu peux réessayer plus tard.'), 'ti ti-clock-hour-4');
+                        toast.show(__('The reliable correction isn’t ready yet. You can try again later.'), 'ti ti-clock-hour-4');
                         return;
                     }
 
-                    toast.success(__('Correction prête.'));
+                    toast.success(__('Correction ready.'));
                 })
                 .catch((error) => {
-                    toast.error(error?.message || __('Impossible de relancer la correction maintenant.'));
+                    toast.error(error?.message || __('Couldn’t restart the correction right now.'));
                 })
                 .finally(() => {
                     this.isProcessing = false;
@@ -1440,7 +1419,7 @@ export function coachView() {
             api.post(`/coach/sessions/${this.activeSession.id}/complete`, {})
                 .then(() => this.fetchDebrief(this.activeSession.id))
                 .catch(() => {
-                    toast.show(__('La séance sera terminée quand toutes les corrections fiables seront prêtes.'), 'ti ti-clock-hour-4');
+                    toast.show(__('The session will be complete once all reliable corrections are ready.'), 'ti ti-clock-hour-4');
                     this.screen = 'today';
                     this.fetchToday();
                 })
@@ -1459,7 +1438,7 @@ export function coachView() {
         copyToWork(text) {
             if (!text || !navigator.clipboard?.writeText) return;
             navigator.clipboard.writeText(text).then(() => {
-                toast.success(__('Copié. Colle-le dans ton travail.'));
+                toast.success(__('Copied. Paste it into your work.'));
             });
         },
 
@@ -1557,7 +1536,7 @@ export function coachView() {
 
             this.applyPrepareBlocked(programId, error.response.data);
             this.fetchToday(false).catch(() => null);
-            toast.show(error.response.data.message || this.sessionPreparationMessage(this.currentEntry), 'ti ti-info-circle');
+            toast.show(error.response.data.message || this.sessionPreparationMessage(this.currentEntry), 'ti ti-info-square-rounded');
 
             return true;
         },
@@ -1573,14 +1552,14 @@ export function coachView() {
 
         reasonMessage(reason) {
             if (reason === 'insufficient_sources') {
-                return __('Je ne trouve pas encore de source exploitable pour ce programme.');
+                return __('I can’t find a usable source for this program yet.');
             }
 
             if (reason === 'quality_rejected') {
-                return __('J’ai trouvé des sources, mais la séance n’est pas encore assez fiable.');
+                return __('I found sources, but the session isn’t reliable enough yet.');
             }
 
-            return __('La séance n’a pas pu être préparée maintenant. Tu peux réessayer.');
+            return __('The session couldn’t be prepared right now. You can try again.');
         },
 
         qualityRejectedMessage(entry = this.currentEntry) {
@@ -1588,7 +1567,7 @@ export function coachView() {
             const status = entry?.context?.status;
 
             if (count >= 5 || ['usable', 'strong'].includes(status)) {
-                return __('J’ai trouvé des sources, mais je dois renforcer la séance. Réessayer.');
+                return __('I found sources, but I need to strengthen the session. Try again.');
             }
 
             return this.reasonMessage('quality_rejected');
@@ -1596,26 +1575,26 @@ export function coachView() {
 
         sessionPreparationStageTitle() {
             if (this.sessionPreparationStage === 'session') {
-                return __('Construction de séance');
+                return __('Building session');
             }
 
             if (this.sessionPreparationStage === 'quality') {
-                return __('Vérification qualité');
+                return __('Quality check');
             }
 
-            return __('Analyse du contexte');
+            return __('Analyzing context');
         },
 
         sessionPreparationStageMessage() {
             if (this.sessionPreparationStage === 'session') {
-                return __('Je construis une séance à partir des preuves retenues.');
+                return __('I’m building a session from the selected evidence.');
             }
 
             if (this.sessionPreparationStage === 'quality') {
-                return __('Je vérifie que la séance est fiable avant de te la montrer.');
+                return __('I’m checking that the session is reliable before showing it to you.');
             }
 
-            return __('J’analyse les sources exploitables de ce programme.');
+            return __('I’m analyzing the usable sources for this program.');
         },
 
         isSessionPreparationActive(entry = this.currentEntry) {
@@ -1663,35 +1642,35 @@ export function coachView() {
 
             if (this.isSessionPreparationActive(entry)) {
                 if (this.sessionPreparationState === 'running') {
-                    return __('Préparation en cours');
+                    return __('Preparing now');
                 }
 
                 if (this.sessionPreparationState === 'waiting') {
-                    return __('Préparation demandée');
+                    return __('Preparation requested');
                 }
 
                 if (this.isSessionPreparationQualityBlocked(entry)) {
-                    return __('Séance à enrichir');
+                    return __('Session needs more material');
                 }
 
                 if (this.isSessionPreparationSourceBlocked(entry)) {
-                    return __('Sources à ajouter');
+                    return __('Sources needed');
                 }
 
-                return __('Préparation à relancer');
+                return __('Preparation to restart');
             }
 
             if (entry?.session_state === 'blocked') {
                 return entry?.generation?.reason === 'insufficient_sources'
-                    ? __('Sources à ajouter')
-                    : __('Séance à enrichir');
+                    ? __('Sources needed')
+                    : __('Session needs more material');
             }
 
             if (entry?.session_state === 'failed') {
-                return __('Préparation à relancer');
+                return __('Preparation to restart');
             }
 
-            return __('Séance en préparation');
+            return __('Session being prepared');
         },
 
         sessionPreparationMessage(entry = this.currentEntry) {
@@ -1701,11 +1680,11 @@ export function coachView() {
 
             if (this.isSessionPreparationActive(entry)) {
                 if (this.sessionPreparationState === 'running') {
-                    return __('Demande envoyée. Je prépare une séance fiable à partir de ton travail récent.');
+                    return __('Request sent. I’m preparing a reliable session from your recent work.');
                 }
 
                 if (this.sessionPreparationState === 'waiting') {
-                    return __('Demande prise en compte. Je te montre la séance dès qu’elle est prête.');
+                    return __('Request received. I’ll show you the session as soon as it’s ready.');
                 }
 
                 if (this.isSessionPreparationQualityBlocked(entry)) {
@@ -1717,7 +1696,7 @@ export function coachView() {
                 }
 
                 return this.sessionPreparationErrorMessage
-                    || __('La séance n’a pas pu être préparée maintenant. Tu peux réessayer.');
+                    || __('The session couldn’t be prepared right now. You can try again.');
             }
 
             return this.blockedLabel(entry);
@@ -1726,29 +1705,32 @@ export function coachView() {
         sessionPreparationButtonLabel(entry = this.currentEntry) {
             if (this.isSessionPreparationActive(entry)) {
                 if (this.sessionPreparationState === 'running') {
-                    return __('Préparation en cours');
+                    return __('Preparing now');
                 }
 
                 if (this.sessionPreparationState === 'waiting') {
-                    return __('Préparation demandée');
+                    return __('Preparation requested');
                 }
 
                 if (this.isSessionPreparationSourceBlocked(entry)) {
-                    return __('Ajouter des sources');
+                    return __('Add sources');
                 }
 
-                return __('Réessayer');
+                return __('Try again');
             }
 
-            return __('Préparer une séance');
+            return __('Prepare a session');
+        },
+
+        // The prepare button shows its spinner through :processing; the icon
+        // stays the resting one.
+        isSessionPreparationRunning(entry = this.currentEntry) {
+            return this.isSessionPreparationActive(entry)
+                && this.sessionPreparationState === 'running';
         },
 
         sessionPreparationButtonIcon(entry = this.currentEntry) {
             if (this.isSessionPreparationActive(entry)) {
-                if (this.sessionPreparationState === 'running') {
-                    return 'ti ti-loader-2 animate-spin';
-                }
-
                 if (this.sessionPreparationState === 'waiting') {
                     return 'ti ti-clock-hour-4';
                 }
@@ -1775,7 +1757,7 @@ export function coachView() {
                 return this.reasonMessage('insufficient_sources');
             }
 
-            return __('Je prépare une séance fiable à partir de ton travail récent.');
+            return __('I’m preparing a reliable session from your recent work.');
         },
 
         sourceTypeBadges(entry = this.currentEntry) {
@@ -1795,21 +1777,21 @@ export function coachView() {
             const status = this.contextStatusLabel(entry);
 
             if (count <= 0) {
-                return __('Aucune source exploitable pour ce programme.');
+                return __('No usable sources for this program.');
             }
 
             return count === 1
-                ? `${__('Sources exploitables')} : ${status} · ${__('1 source')}`
-                : `${__('Sources exploitables')} : ${status} · ${count} ${__('sources')}`;
+                ? `${__('Usable sources')} : ${status} · ${__('1 source')}`
+                : `${__('Usable sources')} : ${status} · ${count} ${__('sources')}`;
         },
 
         contextStatusLabel(entry = this.currentEntry) {
             return {
-                empty: __('vide'),
-                weak: __('faible'),
-                usable: __('utilisable'),
-                strong: __('solide'),
-            }[entry?.context?.status] || __('à vérifier');
+                empty: __('empty'),
+                weak: __('weak'),
+                usable: __('usable'),
+                strong: __('strong'),
+            }[entry?.context?.status] || __('to check');
         },
 
         sourceActionHref(entry = this.currentEntry) {
@@ -1826,18 +1808,10 @@ export function coachView() {
             const reason = this.sessionPreparationErrorReason || entry?.generation?.reason;
 
             if (reason === 'quality_rejected') {
-                return __('Ouvrir les dossiers');
+                return __('Open folders');
             }
 
-            return __('Ajouter des documents');
-        },
-
-        reflexCountLabel(entry = this.currentEntry) {
-            const count = entry?.reflexes?.length || 0;
-
-            return count === 1
-                ? __('1 réflexe')
-                : `${count} ${__('réflexes')}`;
+            return __('Add documents');
         },
 
         masteryLabel(score) {
@@ -1866,14 +1840,14 @@ export function coachView() {
 
         get reflexSectionTitle() {
             return this.sessionAvailable
-                ? __('Échauffement')
-                : __('Réflexes à réviser');
+                ? __('Warm-up')
+                : __('Reflexes to review');
         },
 
         get reflexSectionMessage() {
             return this.sessionAvailable
-                ? __('Avant de commencer, révise ces points issus de tes corrections validées.')
-                : __('Ces réflexes restent disponibles même si la prochaine séance n’est pas encore prête.');
+                ? __('Before you start, review these points from your validated corrections.')
+                : __('These reflexes stay available even if the next session isn’t ready yet.');
         },
 
         get snapshots() {
@@ -1898,7 +1872,7 @@ export function coachView() {
         },
 
         get activityLabel() {
-            return this.currentActivity?.label || __('Activité');
+            return this.currentActivity?.label || __('Activity');
         },
 
         get evaluationPending() {

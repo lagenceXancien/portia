@@ -29,7 +29,9 @@ class Email implements JsonSerializable
     /** @inheritDoc */
     public function jsonSerialize(): string
     {
-        return $this->value;
+        // Doctrine may hydrate a nullable embedded email as an instance whose
+        // readonly value is not initialized. Treat that state as no email.
+        return $this->value ?? '';
     }
 
     /**

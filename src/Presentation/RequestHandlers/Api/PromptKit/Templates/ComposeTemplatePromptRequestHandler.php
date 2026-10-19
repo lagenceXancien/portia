@@ -15,7 +15,6 @@ use Preset\Application\Services\PromptKitPromptAssistantService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -49,25 +48,17 @@ class ComposeTemplatePromptRequestHandler extends TemplateApi implements Request
             );
         }
 
-        $payload = $this->getJsonPayload($request);
+        $payload = $this->payload($request);
         $guidedContext = is_array($payload['guided_context'] ?? null)
             ? $payload['guided_context']
             : [];
 
-        try {
-            $draft = $this->assistant->generateDraftFromIdea(
-                $workspace,
-                $user,
-                trim((string) ($payload['idea'] ?? '')),
-                $guidedContext,
-            );
-        } catch (Throwable $th) {
-            throw new HttpException(
-                message: $th->getMessage() ?: 'The prompt assistant could not generate a reusable template right now.',
-                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
-            );
-        }
+        $draft = $this->assistant->generateDraftFromIdea(
+            $workspace,
+            $user,
+            trim((string) ($payload['idea'] ?? '')),
+            $guidedContext,
+        );
 
         return new JsonResponse([
             'object' => 'promptkit_template_prompt',

@@ -21,6 +21,7 @@ class ListLibraryItemsCommand extends CountLibraryItemsCommand
     public ?MaxResults $maxResults;
     public CursorDirection $cursorDirection = CursorDirection::STARTING_AFTER;
 
+
     public function __construct()
     {
         $this->maxResults = new MaxResults(MaxResults::DEFAULT);

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Assistant;
 
+use Ai\Domain\ValueObjects\Model;
+use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Ai\Domain\ValueObjects\Visibility;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\ValueObjects\Name as AssistantName;
@@ -78,6 +82,23 @@ final class AssistantAccessControlTest extends TestCase
         ));
     }
 
+    public function testARecommendedModelTheWorkspaceCannotUseDoesNotBlockTheAssistant(): void
+    {
+        $owner = $this->user('owner@example.test', 'Owner');
+        $assistant = $this->assistant($owner);
+        $assistant->setModel(new Model('retired-model'));
+        $this->subscribe($owner->getCurrentWorkspace(), []);
+
+        // Generation always runs on the model the request names; the pinned
+        // one is a hint. Before, a retired hint returned 403 "not in your plan"
+        // while the picker still showed the assistant as granted.
+        $models = $this->createMock(WorkspaceModelAccessService::class);
+        $models->method('isAccessible')->willReturn(false);
+        $ac = new AssistantAccessControl($this->createStub(Dispatcher::class), $models, null);
+
+        self::assertTrue($ac->isGranted(Permission::ASSISTANT_USE, $owner, $assistant));
+    }
+
     public function testUseRejectsAssistantMissingFromPlan(): void
     {
         $owner = $this->user('owner@example.test', 'Owner');
@@ -92,6 +113,35 @@ final class AssistantAccessControlTest extends TestCase
         ));
     }
 
+    public function testPublicAssistantUseDoesNotCreateAnInternalAccessRole(): void
+    {
+        $owner = $this->user('public-owner@example.test', 'Owner');
+        $assistant = $this->assistant($owner);
+        $assistant->setVisibility(Visibility::PUBLIC);
+
+        $viewer = $this->user('public-viewer@example.test', 'Viewer');
+        $this->subscribe($viewer->getCurrentWorkspace(), null);
+
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
+        $grants->method('ofResource')->willReturn([]);
+        $access = new AccessDecisionService($grants, new AccessResourceDescriptorFactory());
+        $control = $this->accessControl($access);
+        $previousMode = $_ENV['ACCESS_POLICY_MODE'] ?? null;
+        $_ENV['ACCESS_POLICY_MODE'] = 'enforce';
+
+        try {
+            self::assertNull($access->decide($viewer, $assistant)->role);
+            self::assertTrue($control->isGranted(Permission::ASSISTANT_USE, $viewer, $assistant));
+            self::assertFalse($control->isGranted(Permission::ASSISTANT_EDIT, $viewer, $assistant));
+        } finally {
+            if ($previousMode === null) {
+                unset($_ENV['ACCESS_POLICY_MODE']);
+            } else {
+                $_ENV['ACCESS_POLICY_MODE'] = $previousMode;
+            }
+        }
+    }
+
     private function assistant(UserEntity $owner): AssistantEntity
     {
         $assistant = new AssistantEntity(new AssistantName('Assistant'));
@@ -101,7 +151,7 @@ final class AssistantAccessControlTest extends TestCase
         return $assistant;
     }
 
-    private function subscribe(WorkspaceEntity $workspace, array $assistants): void
+    private function subscribe(WorkspaceEntity $workspace, ?array $assistants): void
     {
         $plan = new PlanEntity(
             new Title('Test'),
@@ -122,14 +172,15 @@ final class AssistantAccessControlTest extends TestCase
         ));
     }
 
-    private function accessControl(): AssistantAccessControl
+    private function accessControl(?AccessDecisionService $access = null): AssistantAccessControl
     {
         $models = $this->createMock(WorkspaceModelAccessService::class);
         $models->method('isAccessible')->willReturn(true);
 
         return new AssistantAccessControl(
             $this->createStub(Dispatcher::class),
-            $models
+            $models,
+            $access,
         );
     }
 

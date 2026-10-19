@@ -56,7 +56,11 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
                 $this->rootFromPayload($payload, $workspace)
             );
         } catch (InvalidArgumentException $th) {
-            throw new ValidationException($th->getMessage(), 'blueprint', previous: $th);
+            throw new ValidationException(
+                'Invalid work system blueprint.',
+                'blueprint',
+                previous: $th,
+            );
         }
 
         return new JsonResponse($result, StatusCode::CREATED);

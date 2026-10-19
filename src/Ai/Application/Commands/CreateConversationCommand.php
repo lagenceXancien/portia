@@ -15,7 +15,6 @@ class CreateConversationCommand
 {
     public Id|WorkspaceEntity $workspace;
     public Id|UserEntity $user;
-    public bool $temporary = false;
 
     public function __construct(
         string|Id|WorkspaceEntity $workspace,

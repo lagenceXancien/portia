@@ -101,6 +101,23 @@ export class Api {
             opts.headers['X-Workspace-Id'] = Alpine.store('workspace').id;
         }
 
+        // Private mode (app/private-mode.js). A write is what starts the
+        // session, so its id exists before the request that creates the
+        // session's first item leaves.
+        const privateMode = Alpine.store('privateMode');
+
+        if (privateMode) {
+            if (method.toUpperCase() !== 'GET') {
+                privateMode.ensureSession();
+            }
+
+            const header = privateMode.header();
+
+            if (header) {
+                opts.headers['X-Private-Mode'] = header;
+            }
+        }
+
         if (options.params) {
             Object.keys(options.params).forEach(key => url.searchParams.append(key, options.params[key]));
             delete options.params;

@@ -56,7 +56,7 @@ class SendPasswordRecoveryEmail
         ];
 
         $this->service->sendTemplate(
-            $user->getEmail()->value,
+            $user->requireContactEmail()->value,
             '@emails/password-reset.twig',
             $data
         );

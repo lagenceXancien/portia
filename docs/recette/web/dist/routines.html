@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Routines · Recette Portia</title>
+<script>window.CAHIER_API='api.php'</script></head><body>
+
+<style>
+/* Layout : en-tête + navigation des phases à gauche (au-dessus sur téléphone) + une carte par étape.
+   Aucun décor : même sobriété que l'app (gris neutres, rouge Portia réservé à l'action principale). */
+:root{
+  --bg:#f6f6f7; --surface:#fff; --surface-2:#f0f0f2; --line:#e3e3e7; --line-2:#cfcfd6;
+  --fg:#17171a; --fg-2:#55555e; --fg-3:#80808a;
+  --accent:#d6173f; --accent-fg:#fff;
+  --ok:#14804a; --ok-bg:#e3f5ea; --warn:#9a6200; --warn-bg:#fdf1d8; --ko:#c0182e; --ko-bg:#fde6e9; --block:#4a4a55; --block-bg:#e8e8ec;
+  --font:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-d:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);padding-inline:16px;padding-block:0 64px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin-inline:auto}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+a{color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* en-tête */
+.top{padding-block:28px 20px;display:grid;gap:14px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.1}
+.intro{max-width:68ch;color:var(--fg-2);margin:0}
+.hook{max-width:60ch;margin:0;font-size:clamp(17px,2.2vw,20px);line-height:1.45;color:var(--fg)}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--fg-2)}
+.facts b{color:var(--fg);font-weight:600}
+.kit{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.kit p{margin:0 0 6px;color:var(--fg);font-weight:600}
+.kit ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.kit .warn{margin:8px 0 0;font-weight:400;color:var(--fg-2)}
+.kit .warn b{color:var(--fg)}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none;font-size:15px}
+.cta:hover{opacity:.9}
+.ctx{max-width:68ch;font-size:14px;color:var(--fg-2)}
+.ctx summary{cursor:pointer;color:var(--fg-3);font-size:13px}
+.ctx[open] summary{margin-bottom:10px}
+.ctx .intro,.ctx .prereq{margin-bottom:10px}
+.prereq{max-width:68ch;margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg-2);font-size:14px}
+.prereq b{color:var(--fg);font-weight:600}
+.me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.me .dot{width:8px;height:8px;border-radius:50%;background:var(--fg-3)}
+.me.live .dot{background:var(--ok)}
+.banner{padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+
+/* progression : collée en haut */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+.pgrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.bar{flex:1 1 220px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .b-ok{background:var(--ok)}.bar .b-warn{background:var(--warn)}.bar .b-ko{background:var(--ko)}.bar .b-block{background:var(--block)}
+.counts{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.counts b{font-weight:600;color:var(--fg)}
+.filters{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:3px 12px;font-size:13px;cursor:pointer;color:var(--fg-2)}
+.chip[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* corps */
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;padding-top:24px;align-items:start}
+.nav{position:sticky;top:72px;display:grid;gap:2px;font-size:14px}
+.nav a{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;text-decoration:none;color:var(--fg-2)}
+.nav a:hover{background:var(--surface-2);color:var(--fg)}
+.nav a.on{background:var(--surface);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.nav small{font:500 12px var(--mono);color:var(--fg-3)}
+.main{display:grid;gap:40px;min-width:0}
+.phase{display:grid;gap:14px;scroll-margin-top:90px}
+.phead{display:grid;gap:2px}
+.phead h2{font-size:24px}
+.phead p{margin:0;color:var(--fg-2)}
+
+/* carte d'étape */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:16px;scroll-margin-top:90px;min-width:0}
+.step[data-st=ok]{border-left:3px solid var(--ok)}
+.step[data-st=remark]{border-left:3px solid var(--warn)}
+.step[data-st=ko]{border-left:3px solid var(--ko)}
+.step[data-st=block]{border-left:3px solid var(--block)}
+.shead{display:flex;gap:12px;align-items:baseline}
+.snum{font:600 13px var(--mono);color:var(--fg-3);flex:none}
+.shead h3{font-size:19px;line-height:1.25}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;min-width:0}
+.lbl{font:500 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3);margin:0 0 6px}
+.blk{min-width:0}
+.blk p{margin:0}
+ol.how{margin:0;padding-left:20px;display:grid;gap:5px}
+.shot{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:6px 10px;font-size:12px;color:var(--fg-3);border-top:1px solid var(--line)}
+.shot.empty{display:grid;place-items:center;aspect-ratio:16/10;color:var(--fg-3);font-size:13px;text-align:center;padding:12px;border-style:dashed}
+.tip,.more,.expect{padding:10px 12px;border-radius:12px;font-size:14px}
+.tip{background:var(--surface-2)}
+.more{border:1px dashed var(--line-2)}
+.more ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.expect{background:var(--ok-bg);color:var(--fg)}
+.expect .lbl{color:var(--ok)}
+.blkgrid{display:grid;gap:10px}
+
+/* tutoriel : à quoi ça sert, pas à pas expliqué, à retenir pour former */
+.role{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.role b{color:var(--fg);font-weight:600}
+.whyp{margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);color:var(--fg-2);max-width:78ch}
+.whyp .lbl{margin-bottom:4px}
+.why{padding:14px 16px;border-radius:12px;background:var(--surface-2)}
+.why p:last-child{margin:0}
+.why .lbl{color:var(--fg-2)}
+.tuto{display:grid;gap:14px;min-width:0;padding-top:12px}
+.gist{margin:-8px 0 0;color:var(--fg-2);font-size:15px;max-width:72ch}
+.cols.one{grid-template-columns:minmax(0,1fr)}
+.cols .shot{align-self:start}
+.blk .expect{margin-top:12px}
+.deep summary{cursor:pointer;font-size:13.5px;color:var(--fg-2);padding:6px 0;list-style:none;display:inline-flex;gap:6px;align-items:center}
+.deep summary::before{content:'+';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);font-size:12px;line-height:1}
+.deep[open] summary::before{content:'–'}
+.deep summary::-webkit-details-marker{display:none}
+.segrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important} /* « hidden » perdait contre display:grid hors de claude.ai : la fenêtre ne se fermait jamais (14/10). */
+.gate{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px}
+.gcard{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px}
+.gcard h2{font-size:24px}
+.gsub{margin:0;color:var(--fg-2);font-size:14px}
+.gcard label{display:grid;gap:4px;font-size:13.5px;font-weight:600}
+.gcard input{border:1px solid var(--line-2);background:var(--bg);border-radius:10px;padding:10px 12px;font-weight:400}
+.gcard .cta{border:0;cursor:pointer;justify-self:start}
+.gmsg{margin:0;min-height:1.2em;font-size:13.5px;color:var(--ko)}
+.kicker a{text-decoration:none}.kicker a:hover{color:var(--fg)}
+.ask{font-weight:600;font-size:14px}
+.fbmore{display:grid;gap:10px}
+ol.how li{padding-left:2px}
+ol.how .do{font-weight:550;display:block}
+ol.how .because{display:block;color:var(--fg-2);font-size:14px;margin-top:1px}
+.say{padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);font-size:14px}
+.say p:last-child{margin:0;font-weight:550}
+.testbox{display:grid;gap:12px;padding:14px 16px;border:1px dashed var(--line-2);border-radius:12px;min-width:0}
+.testbox .lbl:first-child{color:var(--accent)}
+
+/* retour */
+.fb{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:7px 14px;cursor:pointer;font-weight:550;font-size:14px}
+.seg button:hover{background:var(--surface-2)}
+.seg button[aria-pressed=true][data-v=ok],.seg button[aria-pressed=true][data-v=done]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.seg button[aria-pressed=true][data-v=remark]{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.seg button[aria-pressed=true][data-v=ko]{background:var(--ko-bg);border-color:var(--ko);color:var(--ko)}
+.seg button[aria-pressed=true][data-v=block]{background:var(--block-bg);border-color:var(--block);color:var(--block)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,textarea{width:100%;border:1px solid var(--line-2);background:var(--bg);border-radius:10px;padding:9px 11px}
+select{width:auto}
+textarea{min-height:76px;resize:vertical}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:13.5px}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{position:relative;width:96px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.thumb button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:20px;padding:0;cursor:pointer}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-3)}
+.saved{font-family:var(--mono)}
+.saved.err{color:var(--ko)}
+
+/* missions et bilan */
+.missions{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.final{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px}
+.stars{display:flex;gap:6px}
+.stars button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-weight:600}
+.stars button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* agrandissement */
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:50;padding:20px;cursor:zoom-out}
+.lb img{max-width:100%;max-height:100%;border-radius:8px}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .nav{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .nav a{white-space:nowrap;border:1px solid var(--line)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.step{transition:border-color .2s}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker" id="kicker"></div>
+    <h1 id="h1"></h1>
+    <p class="hook" id="hook"></p>
+    <ul class="facts" id="facts"></ul>
+    <div class="kit" id="kit"></div>
+    <div class="go">
+      <a class="cta" id="cta" href="#">Commencer →</a>
+      <span class="me" id="me"><span class="dot"></span><span id="meTxt">Connexion à la base de retours…</span></span>
+    </div>
+    <p class="role"><b>Vous êtes parmi les premiers à l'utiliser.</b> Un clic par étape (OK, Remarque, KO) suffit : c'est ce qui décide de ce qu'on corrige avant le lancement. Et vous saurez ensuite le montrer à vos collègues.</p>
+    <details class="ctx">
+      <summary>Tout le contexte et les consignes détaillées (facultatif)</summary>
+      <p class="intro" id="intro"></p>
+      <p class="prereq" id="prereq"></p>
+    </details>
+    <div class="banner" id="ro" hidden></div>
+  </header>
+
+  <div class="progress">
+    <div class="pgrow">
+      <div class="bar" id="bar" role="progressbar" aria-label="Avancement"></div>
+      <div class="counts" id="counts"></div>
+      <div class="filters" id="filters">
+        <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+        <button class="chip" data-f="todo" aria-pressed="false">À faire</button>
+        <button class="chip" data-f="bad" aria-pressed="false">KO et bloqués</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <nav class="nav" id="nav" aria-label="Phases"></nav>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div class="lb" id="lb" hidden><img alt=""></div>
+<div class="gate" id="gate" hidden>
+  <form class="gcard" id="g-form">
+    <p class="kicker">Recette Portia</p>
+    <h2>Bienvenue parmi les testeurs</h2>
+    <p class="gsub">Votre prénom, une seule fois : vos retours seront ensuite enregistrés tout seuls.</p>
+    <label>Votre prénom<input id="g-name" autocomplete="given-name" maxlength="60"></label>
+    <p class="gmsg" id="g-msg" role="alert"></p>
+    <button class="cta" type="submit">Entrer →</button>
+  </form>
+</div>
+
+<script type="application/json" id="mod">{"id":"routines","title":"Routines","hook":"Faites refaire un travail chaque lundi sans y penser. Vérifiez que c'est clair à programmer, et facile à arrêter.","cost":"Coût : ≈ 20 crédits","kit":["Une consigne simple à répéter (trois idées de posts)","Le cahier Agents parcouru (conseillé)"],"warn":"programmez vos routines d'essai au moins 4 jours plus tard et supprimez-les après le test.","intro":"Dans une agence, beaucoup de travail revient au même rythme : le point de veille du lundi matin, le compte rendu du vendredi, la revue de presse d'un client, le tri des demandes de la semaine. Les Routines servent à confier ces rendez-vous à un Agent, qui les refait sans que vous ayez à y penser. Une Routine est donc un Agent qui travaille sans vous, au rythme que vous choisissez. Chaque passage s'appelle une exécution. Il ouvre sa propre conversation, où vous retrouvez ce que l'Agent a fait et son livrable, c'est-à-dire le texte, le fichier ou le document qu'il rend. En contrepartie, une Routine consomme de vrais crédits (l'unité de consommation de votre espace) et personne ne la surveille pendant qu'elle tourne. C'est pourquoi on lui fixe un budget par exécution, un rythme raisonnable et un cadre précis. Ce cahier est à la fois un test et un tutoriel. Vous apprendrez à reconnaître la carte de routine proposée par le Chat, à créer une routine depuis la page Routines, à la lancer une fois pour la tester, à lire ses exécutions, à la mettre en pause, à la modifier et à la supprimer, puis à comprendre ses limites. À la fin, vous saurez expliquer à vos collègues à quoi sert chaque écran et pourquoi on clique à chaque endroit. Depuis la version précédente de ce cahier, l'application a changé : passage à une nouvelle version de la plateforme (08/10), nouvelle page « Connecteurs » dans vos Paramètres, vers laquelle mène désormais le lien « Connecter un outil » du formulaire, et connecteurs de cette page emportés par les Agents pendant leur travail, y compris pendant une exécution de routine. Ce cahier prolonge celui des Agents (rubrique 6), qu'il vaut mieux avoir parcouru d'abord. Comptez environ 2 h pour tout faire, ou une rubrique à la fois.","prereq":"Votre compte de testeur, membre (et non administrateur) de l'espace « L'Agence X » sur https://recette.avatawork.com. Vérifiez en bas à gauche que le nom de l'espace est bien « L'Agence X » avant chaque rubrique. Il vous faut la ligne « Routines » dans la section « Création » du menu de gauche, et au moins un Agent automatisable, c'est-à-dire qu'un administrateur a autorisé à travailler seul. Si la ligne est absente, ou si le formulaire affiche « Aucun Agent n'est automatisable », notez-le et prévenez l'équipe de recette. Rendre un Agent automatisable, fixer son budget maximum, lui ouvrir le rythme « Chaque heure » ou des connecteurs, préparer des modèles de routine et régler les limites du forfait demandent un administrateur : ce cahier vous apprend à reconnaître ces réglages, pas à les changer. Les crédits de l'espace de recette sont limités et partagés par toute l'équipe. Respectez ces règles du début à la fin. Un, relevez votre solde avant de commencer (menu de votre compte › « Facturation »). Deux, nommez toutes vos routines d'essai « TEST recette » suivi de votre prénom. Trois, gardez des budgets par exécution bas (20 crédits suffisent) et des consignes courtes. Quatre, n'utilisez que les rythmes « Une seule fois » ou « Chaque semaine », avec un rendez-vous éloigné d'au moins quatre jours. Cinq, ne choisissez aucun connecteur qui écrit ou envoie (messagerie, réseau social), et ne lancez rien tant que vous n'avez pas fait l'étape 1.3. Six, supprimez chaque routine d'essai avant de quitter la séance, et vérifiez qu'il n'en reste aucune dans « Les vôtres ». Facultatifs et utiles : un second compte de testeur pour l'étape 6.4, une boîte e-mail accessible pour l'étape 4.4, un téléphone pour l'étape 7.2. Aucune connaissance technique n'est nécessaire.","phases":[{"id":"p1","title":"Repérer la page et poser ses garde-fous","lead":"Trouver la page Routines, distinguer ses deux sortes de routines et fixer ses limites avant tout essai.","why":"C'est la première chose à faire, parce que les Routines travaillent sans vous. Dans une agence, on ouvre cette page pour savoir ce qui tourne en ce moment, ou avant de confier un rendez-vous de plus. Vous apprenez ici à lire la page, à reconnaître ses deux types de routines, puis à poser vos garde-fous de dépense avant de créer quoi que ce soit.","steps":[{"id":"1.1","title":"Trouver la page Routines et lire ses repères","why":"Quand un collègue vous dit « regarde dans Routines », vous devez savoir où aller et reconnaître l'écran. Cette page rassemble tout ce qui tourne sans vous : les routines d'Agent que vous avez créées et les Veilles auxquelles vous avez accès. Elle évite de découvrir un soir qu'une tâche d'essai travaille encore depuis des semaines.","what":"Que la page s'ouvre sans erreur, avec ses deux onglets, ses outils et la liste ou l'état vide.","how":[{"do":"Dans le menu de gauche, ouvrez la section « Création », puis cliquez sur « Routines ».","why":"C'est le seul endroit qui liste toutes vos routines. Si la ligne est absente, notez-le : elle dépend du forfait de l'espace."},{"do":"Lisez le titre « Routines » et les deux onglets « Les vôtres » et « Modèles ».","why":"« Les vôtres » liste ce qui existe déjà. « Modèles » propose des routines préparées par l'administration, à relire avant de les adopter (étape 1.2)."},{"do":"Repérez à droite la loupe, l'entonnoir (« État » au survol), les flèches (« Trier par » au survol) et le bouton « Nouvelle routine ».","why":"Les trois icônes servent à retrouver une routine quand la liste s'allonge (étape 5.1). Le bouton ouvre le choix du type de routine à créer."},{"do":"Si la liste contient des lignes, lisez les colonnes « Routine », « État » et « Prochaine exécution ».","why":"Ce sont les trois informations utiles d'un coup d'œil : qui travaille et à quel rythme, si c'est actif ou en pause, et quand aura lieu le prochain passage."},{"do":"Si la liste est vide, lisez la phrase « Aucune routine pour l'instant. » sous le dessin du chronomètre.","why":"C'est l'état normal d'un compte neuf. Les modèles s'affichent juste en dessous pour donner des idées."}],"tip":"Vos routines d'Agent ne sont visibles que par vous. Les Veilles d'autres personnes peuvent apparaître dans la liste si elles vous sont partagées : ne les modifiez pas.","say":"Quand vous voulez savoir ce qui tourne sans vous, ouvrez Création › Routines.","more":["Tapez /app/veille dans la barre d'adresse à la place de /app/routines. Arrivez-vous sur la page Routines ?","Passez sur l'onglet « Modèles ». L'entonnoir et les flèches de tri disparaissent, seule la loupe reste. Cela vous gêne-t-il ?","Si le mode privé est activé ailleurs dans l'application, lisez le bandeau en bas de la page Routines. Dit-il clairement que ce que vous créez ici est conservé ?"],"expect":"La page Routines s'ouvre avec son titre, ses deux onglets, ses outils et le bouton « Nouvelle routine ». La liste montre vos routines, ou un état vide suivi des modèles.","shot":"1.1"},{"id":"1.2","title":"Distinguer les deux sortes de routines et parcourir les modèles","why":"Le bouton « Nouvelle routine » propose jusqu'à deux choix. Une Veille surveille un sujet ou des sites et prévient quand un signal compte. Une routine d'Agent refait un travail à l'heure dite, comme un compte rendu. Les deux vivent sur la même page parce qu'elles tournent sans vous, mais elles se règlent très différemment. Ce cahier teste la routine d'Agent. La Veille a son propre fonctionnement, et sa recette est à préciser avec l'équipe produit. Un modèle est une routine préparée par l'administration, que vous relisez avant de l'enregistrer.","what":"Que le menu « Nouvelle routine » affiche les types ouverts à votre espace et que l'onglet « Modèles » montre des cartes lisibles.","how":[{"do":"Cliquez sur « Nouvelle routine ».","why":"Le menu s'ouvre sur les types de routine que votre espace a le droit de créer."},{"do":"Lisez la ligne « Veille » (« Surveiller un sujet ou des sites, avec des signaux vérifiés ») et la ligne « Routine d'Agent » (« Des instructions qu'un Agent exécute à l'heure dite »).","why":"Chacune porte sa définition. Si une seule ligne apparaît, l'autre n'est pas ouverte à votre espace."},{"do":"Fermez le menu en cliquant à côté, puis cliquez sur l'onglet « Modèles ».","why":"Les modèles ne sont pas des routines actives. Ce sont des points de départ."},{"do":"Lisez une carte de modèle : son nom, sa description sur deux lignes et son rythme (par exemple « En semaine à 09:00 »).","why":"Le rythme affiché est celui qui sera prérempli dans le formulaire si vous cliquez sur la carte."},{"do":"Repérez la carte « Surveiller un sujet » (« Tous les jours à 08:00 »), si elle est présente, sans cliquer dessus.","why":"C'est la porte d'entrée de la Veille. Ne créez pas de Veille pendant cette recette."}],"tip":"Un modèle ne lance rien. Il préremplit le formulaire de l'étape 3.1, que vous relisez avant d'enregistrer.","say":"Une Veille surveille un sujet, une routine d'Agent refait un travail à l'heure dite : choisissez selon ce que vous voulez recevoir.","more":["Si l'onglet « Modèles » ne montre que « Surveiller un sujet », notez-le : l'administration n'a peut-être préparé aucun modèle.","Cliquez sur un modèle, puis sur « Annuler » en bas du formulaire. La liste revient-elle normalement, sans écran figé ni routine créée ?","Ouvrez le menu « + » en haut du menu de gauche et choisissez « Routine ». Le formulaire qui s'ouvre est-il celui d'une Veille ou d'une routine d'Agent ? Notez ce que vous voyez."],"expect":"Le menu propose « Veille » et « Routine d'Agent » selon les droits de l'espace. L'onglet « Modèles » affiche des cartes avec nom, description et rythme.","shot":"1.2"},{"id":"1.3","title":"Poser ses garde-fous avant d'essayer","why":"Une routine dépense de vrais crédits à chaque exécution et personne ne la regarde travailler. Avant d'en créer une, on fixe ses limites, comme on fixe un budget avant une campagne. Le budget par exécution est le maximum qu'un seul passage a le droit de dépenser : l'exécution s'arrête à ce montant et seul ce qu'elle a utilisé est débité. Depuis la nouvelle version de la plateforme, un Agent emporte aussi pendant son travail les connecteurs de votre page « Connecteurs ». D'après le code, pendant une exécution de routine, un outil réglé « Nécessite une approbation » n'attend personne : seul « Ne jamais autoriser » le bloque. C'est pourquoi on vérifie cette page avant tout essai.","what":"Que vous savez où lire votre solde, que vos règles de dépense sont posées et que vos connecteurs ne peuvent rien envoyer pendant un essai.","how":[{"do":"Ouvrez le menu de votre compte, puis « Facturation », et notez votre solde de crédits.","why":"Vous le comparerez en fin de séance pour mesurer ce que vos essais ont réellement coûté."},{"do":"Notez le nom de vos routines d'essai : « TEST recette » suivi de votre prénom.","why":"Un nom reconnaissable permet de tout retrouver et de tout supprimer à la fin."},{"do":"Décidez de n'utiliser que « Une seule fois » ou « Chaque semaine », avec un rendez-vous dans au moins quatre jours.","why":"Un rythme fréquent multiplie la dépense. Un rendez-vous lointain vous laisse le temps de supprimer la routine avant qu'elle parte seule."},{"do":"Ouvrez le menu de votre compte › « Paramètres » › « Connecteurs » et lisez la liste de vos connexions, sans rien ajouter.","why":"Si un service qui écrit ou envoie (messagerie, réseau social) y est connecté, ses outils d'écriture pourraient servir pendant une exécution sans vous demander."},{"do":"Si c'est le cas, ouvrez ce connecteur et vérifiez que ses outils d'écriture sont sur « Ne jamais autoriser », ou prévenez l'équipe de recette avant d'aller plus loin.","why":"C'est le seul réglage qui empêche à coup sûr un envoi pendant une routine. En cas de doute, ne lancez aucune exécution."}],"tip":"Si le solde de l'espace est bas, prévenez l'équipe avant de commencer : une routine qui manque de crédits s'arrête et vous le signale.","say":"Avant de créer une routine, fixez le rythme le plus lent, le budget le plus bas, un nom reconnaissable, et vérifiez ce que vos connecteurs ont le droit d'écrire.","more":["Demandez à un collègue de quel montant il serait inquiet pour une seule exécution. Cela change-t-il votre budget d'essai ?","Sur la page « Connecteurs », lisez les trois choix d'un outil : « Toujours autoriser », « Nécessite une approbation », « Ne jamais autoriser ». Comprenez-vous lequel vaut pendant une routine ?","Relisez vos règles. Laquelle oublierait-on le plus facilement un vendredi soir ?"],"expect":"Vous avez relevé votre solde, choisi un nom d'essai, fixé vos règles de rythme et de budget, et vérifié qu'aucun connecteur ne peut écrire ou envoyer pendant vos essais.","shot":null}]},{"id":"p2","title":"Recevoir une routine proposée par le Chat","lead":"Reconnaître la carte « À activer », la personnaliser dans Routines, puis l'activer ou l'écarter.","why":"C'est la voie la plus naturelle. Vous travaillez avec un Agent dans le Chat, le résultat vous convient, et vous voulez qu'il se reproduise chaque semaine. Le Chat prépare une proposition sans rien lancer. Le cahier Agents (étapes 6.1 et 6.2) montre la carte et son activation. Ici, on se concentre sur le passage de la carte à la page Routines, où se règle tout ce que la carte ne montre pas.","steps":[{"id":"2.1","title":"Reconnaître la carte « À activer »","why":"Vous avez une tâche qui revient et vous la décrivez en une phrase au Chat. S'il comprend qu'il s'agit d'une répétition, il affiche une carte qui résume ce qu'il a compris : l'Agent, le travail, le rythme, la période et un budget par exécution. Cette carte est une proposition, rien ne tourne avant votre accord. Lire la carte avec attention évite d'activer une routine au mauvais jour, à la mauvaise heure ou avec un budget trop large. Le détail de ses boutons est dans le cahier Agents, étape 6.1.","what":"Que le Chat propose une routine sans la lancer, avec un rythme lisible, une période et un budget modifiable.","how":[{"do":"Dans le Chat, ouvrez une nouvelle conversation et écrivez « Chaque lundi à 9 h, rédige trois idées de posts pour une agence de communication, en cinq lignes au total. » puis envoyez.","why":"Les mots « chaque lundi à 9 h » signalent une répétition. Le Chat peut alors proposer une routine au lieu de répondre seulement."},{"do":"Attendez la carte qui porte le nom de la routine et la mention « à activer ».","why":"Tant que cette mention est affichée, rien ne tourne."},{"do":"Lisez la ligne grise : le nom de l'Agent, « Chaque semaine », « à partir du » une date et une heure, « jusqu'au » une date.","why":"Elle dit qui travaillera, quand part la première exécution et quand la routine cesse. Une routine demandée au Chat s'arrête par défaut 90 jours plus tard."},{"do":"Lisez le montant proposé dans « Budget par exécution » et comparez-le à ce que coûte un travail comparable.","why":"Le montant proposé est l'estimation d'une seule exécution. Il peut être très au-dessus du coût réel : c'est vous qui fixez la limite."}],"tip":"La proposition reste valable 7 jours. Passé ce délai, l'activation répond « Cette proposition a expiré. Redemandez l'automatisme dans la conversation. »","say":"Quand une tâche revient, dites-le en une phrase au Chat, puis relisez la carte avant tout autre geste.","more":["Demandez une exécution toutes les heures, sans l'activer. La carte affiche-t-elle « Chaque heure » alors que l'Agent n'y est peut-être pas autorisé ? Notez-le.","Demandez la routine sans préciser l'heure. Le Chat pose-t-il une question, ou choisit-il une heure à votre place ?","Si la carte affiche « indisponible » suivi d'une phrase, recopiez-la. Est-elle compréhensible pour un non-technicien ?"],"expect":"Une carte « à activer » donne l'Agent, la tâche, un rythme lisible, une période et un budget par exécution modifiable. Aucune exécution n'a démarré.","shot":"2.1"},{"id":"2.2","title":"Personnaliser la proposition dans Routines","why":"La carte du Chat est volontairement simple. Pour choisir un dossier, des connecteurs, un autre jour ou les notifications, vous passez par la page Routines. « Personnaliser dans Routines » ouvre le formulaire complet, prérempli avec la proposition. Ouvrir ce formulaire ne crée rien : c'est le clic sur « Créer » qui vaut accord, et il active la proposition du Chat. Deux chemins, deux niveaux de contrôle, et aucun ne lance quoi que ce soit tout de suite.","what":"Que le formulaire reprend la proposition, et que « Annuler » ne crée rien.","how":[{"do":"Sur la carte, cliquez sur « Personnaliser dans Routines ».","why":"La page Routines s'ouvre directement sur le formulaire, avec le fil d'Ariane « Routines / Nouvelle routine »."},{"do":"Comparez le nom, les instructions, l'Agent, le rythme, l'heure et, dans l'onglet « Comportement », le budget avec ceux de la carte.","why":"Le formulaire est prérempli. Une valeur qui diffère de la carte est un défaut à noter."},{"do":"Cherchez la date de fin que montrait la carte.","why":"Le formulaire n'a pas de champ de fin : une routine enregistrée ici vaut pour un an. Notez si cela vous surprend."},{"do":"Cliquez sur « Annuler » en bas du formulaire.","why":"Vous revenez à la liste sans rien créer. La proposition du Chat reste « à activer »."},{"do":"Revenez dans la conversation et cliquez sur « Annuler » sur la carte.","why":"La mention devient « annulé » et les boutons disparaissent : la proposition est écartée pour de bon."}],"tip":"Ouvrir le formulaire ne crée rien. Seuls « Créer » dans Routines ou « Activer » sur la carte valent accord.","say":"Pour régler finement une routine proposée, passez par « Personnaliser dans Routines ». Pour l'abandonner, cliquez sur « Annuler » sur la carte.","more":["Après « Annuler », revenez dans Routines. « Les vôtres » est-elle toujours sans la routine ?","Rouvrez le lien « Personnaliser dans Routines » d'une carte annulée. D'après le code, la page s'ouvre sur la liste sans message. Est-ce compréhensible ?","Comparez le budget de la carte avec ce que proposerait le formulaire laissé vide (trois fois l'estimation). Lequel vous paraît le plus juste ?"],"expect":"« Personnaliser » ouvre un formulaire prérempli. « Annuler » dans le formulaire ne crée rien, « Annuler » sur la carte affiche « annulé ».","shot":null},{"id":"2.3","title":"Activer une proposition et la retrouver dans Routines","why":"Activer est le geste qui compte : vous autorisez l'Agent à travailler seul aux dates prévues, dans la limite du budget accepté. Cette autorisation est datée et s'arrête d'elle-même à la date de fin de la carte. Le cahier Agents (étape 6.2) détaille la pause et la reprise depuis le panneau Travail. Ici, on vérifie que la routine née du Chat se retrouve dans la page Routines comme les autres, puis on la supprime.","what":"Que l'activation crée la routine, qu'elle apparaît dans le panneau Travail et dans « Les vôtres », et qu'elle se supprime proprement.","how":[{"do":"Redemandez la routine de l'étape 2.1 dans une conversation neuve, mettez « 20 » dans « Budget par exécution », puis cliquez sur « Activer ».","why":"L'activation crée la routine et l'autorisation sous laquelle elle tournera. Le premier passage est lundi : vous avez le temps de la supprimer."},{"do":"Lisez la mention « activé » et la ligne « Budget par exécution : 20 crédits · Gérer dans Routines ».","why":"La carte garde le montant accepté et renvoie vers la page où tout se règle."},{"do":"Ouvrez le panneau « Travail » de la conversation, onglet « Routines ».","why":"Il liste les routines nées de cette conversation, avec leur état et un bouton « Mettre en pause »."},{"do":"Cliquez sur « Gérer les routines », puis lisez la ligne de la routine dans « Les vôtres ».","why":"Sous le nom, vous lisez l'Agent et le rythme, par exemple « Tous les lundi à 09:00 » (le jour s'affiche sans « s », notez-le)."},{"do":"Supprimez-la : menu « Options » de la ligne (trois points) › « Supprimer » › « Supprimer ».","why":"Pour qu'elle ne parte pas lundi sans vous. L'étape 5.4 détaille cette fenêtre."}],"tip":"Pour un essai, activez avec un budget bas, vérifiez, puis supprimez aussitôt.","say":"Activer, c'est donner une autorisation datée : pour un essai, activez avec un petit budget puis supprimez aussitôt.","more":["Rechargez la conversation après la suppression. La carte affiche-t-elle encore « activé » ? Notez-le.","Le panneau Travail dit « Mettre en pause » et la page Routines dit « Pause ». Ce double vocabulaire gêne-t-il ?","Demandez une date de fin dans deux ans. Que répondent le Chat ou la carte ?"],"expect":"La carte passe à « activé » avec le budget accepté. La routine apparaît dans le panneau Travail et dans « Les vôtres », puis disparaît après suppression.","shot":null}]},{"id":"p3","title":"Créer une routine depuis la page Routines","lead":"Remplir le formulaire pas à pas, du nom jusqu'aux notifications.","why":"Quand vous savez exactement ce que vous voulez, ou que vous voulez choisir le dossier, les connecteurs et les notifications, vous passez par le formulaire. Il demande plus d'effort et montre tous les réglages. C'est aussi le seul endroit pour choisir un rythme précis, comme « En semaine à 09:00 » ou « Une seule fois ».","steps":[{"id":"3.1","title":"Ouvrir le formulaire et décrire le travail","why":"Une routine, c'est d'abord une consigne. Vous lui donnez un nom pour la reconnaître, des instructions qui disent à l'Agent quoi faire à chaque passage, et vous choisissez l'Agent. Les instructions doivent se suffire à elles-mêmes : l'Agent ne pourra pas vous poser de question pendant qu'il travaille. Le dossier est facultatif. Il donne à l'Agent le contexte d'un client ou d'un projet. Plus la consigne est précise, moins l'exécution coûte cher.","what":"Que le formulaire s'ouvre, qu'un Agent est présélectionné et que « Créer » ne s'active que lorsque tout est rempli.","how":[{"do":"Dans Routines, cliquez sur « Nouvelle routine », puis sur « Routine d'Agent ».","why":"Le formulaire remplace la liste. Le fil d'Ariane « Routines / Nouvelle routine » permet de revenir en arrière."},{"do":"Dans « Nom », saisissez « TEST recette » suivi de votre prénom.","why":"Ce nom s'affiche dans la liste, dans les notifications et dans le titre de chaque conversation d'exécution. Il compte 120 caractères au plus."},{"do":"Dans « Instructions », écrivez « Rédige trois idées de posts pour une agence de communication, en cinq lignes au total. »","why":"Une consigne courte garde la dépense basse. Le champ accepte jusqu'à 20 000 caractères."},{"do":"Sous les instructions, laissez la liste « Dossier » sur son choix vide.","why":"Un dossier donne du contexte à l'Agent pour une routine liée à un client. Il est aussi nécessaire aux déclencheurs liés à un dossier (étape 3.7)."},{"do":"À droite, dans la liste « Agent », vérifiez l'Agent présélectionné.","why":"Seuls les Agents automatisables y figurent. S'il n'y en a aucun, la phrase « Aucun Agent n'est automatisable. Votre administrateur peut en ouvrir un dans sa fiche. » s'affiche."}],"tip":"Le bouton « Créer » reste grisé tant que le nom, les instructions, l'Agent et un déclencheur ne sont pas renseignés.","say":"Écrivez la consigne comme pour un collègue absent : complète, sans question en suspens.","more":["Effacez le nom. Le bouton « Créer » se grise-t-il ?","Ouvrez la liste « Dossier ». Y trouvez-vous les dossiers de vos clients ?","Changez d'Agent après avoir choisi un connecteur (étape 3.4). Le connecteur choisi reste-t-il affiché ?"],"expect":"Un formulaire avec Nom, Instructions, Dossier, Agent, le bloc « Déclencheur », trois onglets et deux boutons. « Créer » est grisé tant qu'il manque une information.","shot":"3.1"},{"id":"3.2","title":"Choisir le rythme","why":"Le rythme dit quand l'Agent passe : une fréquence, un jour si c'est hebdomadaire, une date si c'est unique, et une heure. C'est la décision qui pèse le plus sur la dépense, puisque chaque passage coûte. Pour un point hebdomadaire, « Chaque semaine » suffit. « Une seule fois » convient à une tâche différée, comme préparer un dossier avant une réunion de jeudi.","what":"Que chaque rythme modifie les champs visibles et la phrase de résumé, et que « Chaque heure » n'apparaît que si l'Agent l'autorise.","how":[{"do":"Dans le bloc « Déclencheur », lisez la phrase sous « Planification ».","why":"Elle résume en clair votre choix, par défaut « En semaine à 09:00 ». C'est la meilleure vérification avant d'enregistrer."},{"do":"Ouvrez la liste « Rythme » et lisez les choix.","why":"Elle propose « Chaque jour », « En semaine », « Chaque semaine », « Une seule fois » et « Aucune planification ». « Chaque heure » n'apparaît que si l'administration l'a permis pour cet Agent."},{"do":"Choisissez « Chaque semaine », puis un jour éloigné d'au moins quatre jours dans la liste « Jour ».","why":"La liste « Jour » n'apparaît que pour un rythme hebdomadaire. La phrase devient par exemple « Tous les jeudi à 09:00 », avec le jour sans « s » : relevez-le comme faute d'affichage."},{"do":"Réglez « Heure » avec le sélecteur d'heure.","why":"L'heure suit le fuseau de votre navigateur. Vérifiez que la phrase de résumé reprend l'heure attendue."},{"do":"Essayez « Une seule fois » et choisissez une « Date » dans le calendrier, au moins quatre jours plus tard.","why":"La routine part une seule fois, puis passe à l'état « Terminée ». Le calendrier n'apparaît que pour ce rythme."}],"tip":"Pour tester sans attendre, ne rapprochez pas l'heure : utilisez « Lancer une fois maintenant » (étape 4.1).","say":"Choisissez le rythme le plus lent qui vous rend service, et relisez la phrase de résumé avant d'enregistrer.","more":["Choisissez « Aucune planification » sans autre déclencheur. Le bouton « Créer » se grise-t-il ?","Choisissez « Une seule fois » à la date du jour avec une heure déjà passée, puis cliquez sur « Créer ». Le message « Choisissez une heure, et pour « une seule fois » une date à venir. » s'affiche-t-il ?","Cliquez sur l'étiquette « Date ». Le calendrier s'ouvre-t-il ou prend-il la main au clavier ?"],"expect":"La phrase de résumé suit chaque changement, les champs « Jour » et « Date » apparaissent à leur tour, et « Chaque heure » est absent sauf autorisation.","shot":null},{"id":"3.3","title":"Fixer le budget maximum par exécution","why":"Le budget maximum par exécution est le plafond de dépense d'un seul passage. S'il est atteint, l'exécution s'arrête : l'Agent a un dernier tour pour rédiger ce qu'il a déjà trouvé, puis il s'arrête. C'est le garde-fou principal d'une routine. Laisser le champ vide n'est pas sans risque : l'application prend alors trois fois l'estimation d'une exécution, ce qui peut dépasser ce que vous imaginiez. Un plafond trop bas coupe le travail, un plafond trop haut ouvre la porte à une dépense inutile.","what":"Que le champ accepte un nombre, affiche le maximum de l'Agent s'il existe, et que la phrase d'aide est compréhensible.","how":[{"do":"Cliquez sur l'onglet « Comportement ».","why":"Le budget s'y règle. L'onglet ouvert au départ est « Connecteurs »."},{"do":"Lisez l'étiquette « Budget maximum par exécution » et le mot « Automatique » dans le champ.","why":"« Automatique » signifie que le champ est vide et que l'application choisira à votre place."},{"do":"Lisez la phrase d'aide sous le champ.","why":"Elle dit que, laissé vide, le budget vaut trois fois l'estimation d'une exécution, que chaque exécution s'arrête à ce montant et que seul ce qu'elle utilise est débité."},{"do":"Saisissez 20.","why":"C'est assez pour une consigne de cinq lignes. Un nombre entier suffit."},{"do":"Si la ligne « Maximum fixé par votre administrateur pour cet Agent : ... crédits » apparaît, notez le montant.","why":"L'administration borne chaque Agent. Une valeur plus haute est refusée à l'enregistrement."}],"tip":"Le budget ne monte jamais tout seul. L'application peut seulement le baisser d'une exécution à l'autre. Si les exécutions s'en approchent, la page propose de le relever (étape 6.1).","say":"Fixez toujours le budget par exécution vous-même, et gardez-le bas tant que vous n'avez pas vu une exécution réelle.","more":["Saisissez 0 puis cliquez sur « Créer ». Quel message s'affiche ?","Saisissez un montant supérieur au maximum de l'Agent. Le message « Ce budget dépasse le maximum que votre administrateur a fixé pour cet Agent. » apparaît-il ?","Saisissez un montant très supérieur au solde de l'espace, sans créer. Le formulaire vous prévient-il ?"],"expect":"Le champ accepte un nombre entier de crédits. Le maximum de l'Agent, s'il existe, est affiché. La phrase d'aide explique ce que vaut le champ vide.","shot":null},{"id":"3.4","title":"Choisir les connecteurs","why":"Un connecteur est le lien entre l'Agent et un outil que vous utilisez, comme une messagerie ou un agenda. Dans cet onglet, vous choisissez, parmi les applications que l'administration a permises à cet Agent, celles qu'il pourra utiliser avec vos propres connexions. C'est utile pour un briefing qui lit vos e-mails. D'après le code, pendant une exécution de routine, ces applications ne servent qu'à lire : leurs actions d'envoi ou de création sont retirées. En plus, si l'administration a ouvert cet Agent aux connecteurs de la page « Connecteurs », il les emporte sans qu'ils soient affichés ici (étape 1.3). Pour une première routine, mieux vaut n'en choisir aucun.","what":"Que les connecteurs proposés correspondent à l'Agent choisi, que ceux à connecter sont signalés et que l'avertissement suit vos choix.","how":[{"do":"Cliquez sur l'onglet « Connecteurs ».","why":"C'est l'onglet ouvert par défaut."},{"do":"Lisez le titre « Connecteurs » et la phrase « Les outils que l'Agent peut utiliser pendant chaque exécution, avec vos connexions. »","why":"Elle pose la règle : l'Agent utilise vos connexions, pas celles d'un collègue."},{"do":"Si un champ « Ajouter un outil… » apparaît, cliquez dedans et parcourez la liste sans rien choisir.","why":"La liste ne propose que les outils permis à cet Agent et déjà connectés à votre compte. Si l'Agent n'en a aucun, la phrase « Cet Agent n'a aucun connecteur. Votre administrateur peut lui en permettre dans sa fiche. » s'affiche."},{"do":"Lisez la ligne « Pas encore connectés : » et le lien « Connecter un outil », sans cliquer.","why":"Elle liste les outils permis mais pas encore reliés à votre compte. Le lien ouvre la page « Connecteurs » de vos Paramètres dans un nouvel onglet."},{"do":"Descendez et lisez le cadre d'avertissement orangé au-dessus des boutons.","why":"Sans connecteur choisi, il rappelle que l'Agent travaille sans vous demander, y compris quand ses outils écrivent ou envoient quelque chose. Son texte change si vous choisissez des connecteurs."}],"tip":"Un connecteur venu d'un modèle et pas encore relié à votre compte porte la mention « à connecter ». Tant qu'il n'est pas connecté, la routine saute ses rendez-vous sans rien débiter et vous prévient une fois.","say":"Ne choisissez que les outils indispensables, et vérifiez sur la page « Connecteurs » ce que l'Agent emporte en plus.","more":["Changez d'Agent dans le formulaire. La liste des connecteurs change-t-elle ?","Si vous choisissez un connecteur, l'avertissement peut dire que l'Agent utilisera « y compris leurs actions d'écriture ». D'après le code, une exécution de routine ne reçoit que les actions de lecture. Notez l'écart entre ce texte et ce que vous constatez.","Cliquez sur « Connecter un outil » (sans connecter quoi que ce soit). La page qui s'ouvre s'appelle-t-elle bien « Connecteurs » ?"],"expect":"L'onglet liste les outils permis pour l'Agent choisi, signale ceux qui ne sont pas connectés, mène à la page « Connecteurs » et affiche un avertissement sur le travail sans accord.","shot":"3.4"},{"id":"3.5","title":"Régler les notifications","why":"Une routine travaille sans vous, donc personne ne regarde l'écran quand elle finit. Une notification vous prévient : une ligne dans la cloche de l'application et un e-mail, avec un résumé d'une ligne et un lien vers la conversation de l'exécution. Sans notification, vous ne sauriez pas qu'un livrable vous attend. Avec trop de notifications, vous finiriez par les ignorer. C'est pourquoi on peut n'être prévenu que s'il y a quelque chose à signaler.","what":"Que l'interrupteur et la case se comportent comme décrit et que les textes sont clairs.","how":[{"do":"Cliquez sur l'onglet « Notifications ».","why":"C'est le troisième onglet du formulaire."},{"do":"Lisez l'interrupteur « Me notifier lorsque cette routine se termine » et sa phrase d'explication.","why":"Il est activé par défaut. La phrase annonce un e-mail d'une ligne à chaque fin d'exécution, avec le lien vers sa conversation, et promet qu'un échec est toujours signalé."},{"do":"Lisez la case « Seulement s'il y a quelque chose à signaler », sans la cocher.","why":"Pour une routine qui surveille quelque chose : si l'Agent conclut qu'il n'y a rien de nouveau, aucun message ne part."},{"do":"Désactivez puis réactivez l'interrupteur.","why":"La case disparaît puis revient. Laissez l'interrupteur activé pour la recette."}],"tip":"Gardez les notifications activées pendant la recette, pour vérifier la cloche et l'e-mail à l'étape 4.4.","say":"Gardez la notification de fin pour savoir qu'un livrable vous attend, et réservez « Seulement s'il y a quelque chose à signaler » aux routines de surveillance.","more":["La phrase parle d'e-mail, mais le message arrive aussi dans la cloche. Le texte vous paraît-il complet ?","D'après le code, avec l'interrupteur désactivé, un échec n'est pas signalé non plus, contrairement à ce que promet la phrase. Si l'occasion se présente, constatez et notez.","Lisez la phrase de l'interrupteur à un collègue. Comprend-il quand le message arrive ?"],"expect":"L'interrupteur est activé par défaut, la case n'apparaît que lorsqu'il est actif, et les phrases expliquent le comportement.","shot":null},{"id":"3.6","title":"Créer la routine et la retrouver dans la liste","why":"Le clic sur « Créer » vaut votre accord. L'application enregistre la routine avec une autorisation d'un an (jusqu'au lendemain du passage pour « Une seule fois »), puis calcule la première échéance. Le forfait vérifie au même moment que l'espace n'a pas déjà trop de routines actives. La routine apparaît ensuite dans « Les vôtres ». Vérifier la date et l'heure de la prochaine exécution est la meilleure assurance contre un passage au mauvais moment.","what":"Que la routine apparaît dans « Les vôtres » avec le bon état, le bon rythme et la bonne prochaine exécution.","how":[{"do":"Vérifiez le rythme : « Chaque semaine » avec un jour éloigné d'au moins quatre jours, et le budget de 20 crédits dans « Comportement ».","why":"Pour cet essai, vous ne voulez aucune exécution imprévue."},{"do":"Cliquez sur « Créer ».","why":"Le bouton affiche un indicateur pendant l'enregistrement."},{"do":"Attendez le message « Routine créée. » et lisez la liste « Les vôtres ».","why":"Le formulaire se referme et la nouvelle routine s'affiche."},{"do":"Sur la ligne, lisez le nom, la mention « Agent · rythme », l'état « Actif » et la « Prochaine exécution ».","why":"Ce sont les quatre informations qui disent que tout est en place."},{"do":"Vérifiez que la date et l'heure de « Prochaine exécution » sont bien celles choisies.","why":"Un décalage d'heure est le premier défaut à repérer."}],"tip":"Les trois points verticaux à droite de la ligne (« Options ») regroupent toutes les actions. Gardez cette routine pour les rubriques 4 et 5, puis supprimez-la à l'étape 5.4.","say":"Après « Créer », vérifiez toujours la colonne « Prochaine exécution ».","more":["Rechargez la page. La routine est-elle toujours là, avec la même heure ?","Cliquez sur sa ligne. Retrouvez-vous exactement les réglages saisis ? Revenez avec le fil d'Ariane « Routines ».","Si le message « Votre forfait ne permet pas plus de routines actives. Mettez-en une en pause ou changez de forfait. » s'affiche, notez-le et passez à l'étape 6.2."],"expect":"Le message « Routine créée. » s'affiche et la liste montre la routine avec son Agent, son rythme, l'état « Actif » et sa prochaine exécution.","shot":"3.6"},{"id":"3.7","title":"Reconnaître les autres déclencheurs (usage avancé)","why":"Une routine peut aussi partir sur un événement plutôt qu'à heure fixe. Un déclencheur est ce qui lance une exécution. Le formulaire en propose trois autres que l'horloge : l'arrivée d'un document dans le dossier de la routine, une nouvelle version SharePoint, et l'appel par un autre programme (« Appeler via l'API »), qui crée un jeton secret. Ces usages concernent plutôt des équipes techniques et leur intérêt pour une agence est à préciser avec l'équipe produit. Cette étape sert à les reconnaître et à ne pas les activer par erreur.","what":"Que les déclencheurs liés à un dossier restent grisés sans dossier, et qu'aucun jeton n'est créé sans enregistrement.","how":[{"do":"Ouvrez un nouveau formulaire (« Nouvelle routine » › « Routine d'Agent »), puis cliquez sur « Ajouter un autre déclencheur » sous le bloc « Déclencheur ».","why":"Le menu liste les déclencheurs possibles en plus de la planification."},{"do":"Constatez que « Document ajouté au dossier » et « Nouvelle version SharePoint » sont grisés avec « Choisissez d'abord un dossier. »","why":"Ces événements se produisent dans un dossier. Sans dossier choisi, ils n'ont pas de sens."},{"do":"Cliquez sur « Appeler via l'API » et lisez « Le jeton sera généré lors de l'enregistrement. »","why":"Un jeton est un mot de passe propre à la routine, qui permet à un autre programme de la lancer. Rien n'est créé tant que vous n'enregistrez pas."},{"do":"Retirez ce déclencheur avec la croix à droite, puis cliquez sur « Annuler » en bas du formulaire.","why":"Pour ne laisser aucun jeton derrière vous."}],"tip":"N'enregistrez jamais de routine avec « Appeler via l'API » pendant la recette : le jeton n'est montré qu'une fois et c'est un secret.","say":"Ignorez ces options tant que votre équipe technique ne vous les a pas expliquées.","more":["Choisissez un dossier, puis rouvrez « Ajouter un autre déclencheur ». Les deux choix liés au dossier se dégrisent-ils ? Ne les ajoutez pas.","Choisissez « Aucune planification » sans autre déclencheur. Le bouton « Créer » reste-t-il grisé ?","Dites avec vos mots à quoi servirait « Nouvelle version SharePoint » dans votre agence. Cet usage est à préciser avec l'équipe produit."],"expect":"Les choix liés à un dossier sont grisés sans dossier, l'appel par API annonce un jeton créé à l'enregistrement, et rien n'est créé après « Annuler ».","shot":null}]},{"id":"p4","title":"Lancer, suivre et lire une exécution","lead":"Tester sans attendre, relire un passage de l'Agent et vérifier qu'on en est prévenu.","why":"Une routine qu'on n'a jamais vue travailler ne mérite pas votre confiance. Avant de laisser tourner un rendez-vous hebdomadaire, on la lance une fois à la main pour lire ce que l'Agent produit, ce que cela coûte et si la notification arrive. Cette rubrique utilise la routine d'essai de l'étape 3.6 et ne lance qu'une seule exécution.","steps":[{"id":"4.1","title":"Lancer une fois maintenant","why":"« Lancer une fois maintenant » déclenche une exécution tout de suite, sans toucher au rythme prévu. C'est le moyen de vérifier qu'une routine fait ce que vous voulez avant qu'elle tourne seule, au lieu de découvrir un lundi qu'elle produit un texte inutilisable. Cette exécution consomme de vrais crédits, dans la limite du budget, et compte dans le nombre d'exécutions que le forfait autorise par jour. À ne pas confondre avec « Réactiver », qui remet une routine en pause sur ses rendez-vous.","what":"Qu'une exécution démarre, que le message de confirmation s'affiche et que l'exécution apparaît ensuite dans l'historique.","how":[{"do":"Sur la ligne de votre routine d'essai, cliquez sur les trois points verticaux (« Options »).","why":"Le menu rassemble les actions : « Modifier », « Lancer une fois maintenant », « Pause » et « Supprimer »."},{"do":"Choisissez « Lancer une fois maintenant » (icône éclair), une seule fois.","why":"Pendant le traitement, les actions du menu sont inactives pour éviter un double lancement."},{"do":"Lisez le message « Exécution lancée. Le résultat vous sera envoyé. »","why":"Il confirme le départ. Le résultat arrive plus tard : il ne s'affiche pas sur la page."},{"do":"Patientez deux ou trois minutes, rechargez la page, puis cliquez sur la ligne de la routine.","why":"L'historique ne se met pas à jour tout seul. Il se charge à l'ouverture de la routine."}],"tip":"Une seule exécution suffit pour toute la rubrique. Ne relancez pas pour « voir si ça change ».","say":"Avant de laisser une routine tourner seule, lancez-la une fois maintenant et lisez le résultat.","more":["Mettez la routine en pause puis rouvrez le menu. « Lancer une fois maintenant » est-il encore proposé ? Cela vous paraît-il logique ? Ne relancez pas.","Si un message d'échec s'affiche, recopiez-le. D'après le code, un connecteur débranché donne le message général « La demande n'a pas abouti. Votre saisie est conservée : vous pouvez réessayer. », sans en donner la raison.","Comptez le temps entre le clic et l'apparition de l'exécution dans l'historique."],"expect":"Le message de confirmation s'affiche. Une exécution part sous l'autorisation déjà donnée, sans changer le rythme de la routine.","shot":null},{"id":"4.2","title":"Lire l'historique des exécutions","why":"Quand on ouvre une routine, la section « Exécutions » liste ses passages, du plus récent au plus ancien. Chaque ligne dit quand l'exécution a eu lieu, ce qu'elle a fait en une phrase, combien elle a coûté et comment elle s'est terminée. Une simple pastille « terminé » ne dirait pas si le travail est fait. Ici, l'application distingue « Livré », « Terminé, sans fichier », « Non fait », « Livré · plafond atteint », « Arrêté au plafond », « Échoué », « Arrêté » et « En cours ».","what":"Que l'exécution lancée apparaît avec une pastille, les crédits débités et un résumé cohérent avec ce que l'Agent a produit.","how":[{"do":"Dans le formulaire ouvert, descendez jusqu'à la section « Exécutions ».","why":"Elle n'existe que pour une routine déjà créée. Sans passage, elle dit « Aucune exécution pour l'instant. « Lancer maintenant » en démarre une tout de suite. »"},{"do":"Lisez, sur la ligne, la date, la phrase de résumé, le nombre de crédits et la pastille de résultat.","why":"Le résumé est écrit par l'Agent lui-même à la fin de son travail. Les crédits sont ceux réellement débités."},{"do":"Si la pastille dit « En cours », fermez avec « Annuler », attendez, rechargez et rouvrez la routine.","why":"La section ne se rafraîchit pas seule."},{"do":"Repérez le cadre « Les dernières exécutions ont coûté jusqu'à ... crédits pour un budget de ... », s'il apparaît.","why":"Il apparaît quand le coût atteint 80 % du budget. Il propose « Porter à ... crédits » (étape 6.1)."},{"do":"Repérez la flèche à droite de la ligne.","why":"Elle indique que la ligne ouvre la conversation de l'exécution (étape 4.3)."}],"tip":"L'historique montre les 20 exécutions les plus récentes.","say":"Pour savoir si une routine a vraiment fait son travail, lisez la pastille et la phrase de résumé, pas seulement la date.","more":["Comparez le nombre de crédits de la ligne avec la baisse de votre solde dans Facturation. Les deux concordent-ils ?","La section dit « Lancer maintenant » alors que le menu dit « Lancer une fois maintenant ». Un collègue s'y retrouverait-il ?","Lisez la phrase de résumé. Dit-elle clairement ce qui a été fait, ou ce qui n'a pas pu l'être ?"],"expect":"La section « Exécutions » liste le passage avec sa date, son résumé, ses crédits et une pastille de résultat compréhensible.","shot":"4.2"},{"id":"4.3","title":"Ouvrir la conversation d'une exécution et lire son livrable","why":"Chaque exécution ouvre sa propre conversation, comme une séance de travail archivée. Vous y voyez la consigne, le travail de l'Agent et le livrable rendu. Vous pouvez aussi y poursuivre l'échange, par exemple pour demander une correction. C'est là qu'on juge le travail, bien plus que dans la liste. Si la routine est bonne, on la laisse tourner. Sinon, on corrige ses instructions dans la page Routines.","what":"Que la conversation s'ouvre, que son titre se rattache à la routine et que le livrable est lisible.","how":[{"do":"Cliquez sur la ligne de l'exécution.","why":"La conversation s'ouvre. Son titre reprend le nom de la routine, suivi de la date et de l'heure, par exemple « TEST recette Marie · 14/10 10:32 »."},{"do":"Lisez le premier message, « Routine · » suivi du nom.","why":"Il marque le départ d'une exécution automatique, sans personne derrière."},{"do":"Lisez la carte de l'Agent, son travail et son livrable.","why":"C'est la même présentation qu'un travail lancé à la main. Le cahier Agents (rubrique 5) détaille le panneau Travail et la Bibliothèque."},{"do":"Repérez sous le travail le lien « Voir la routine ».","why":"Il ramène à la page Routines. Il n'apparaît qu'une fois le travail terminé."},{"do":"Repérez le champ de saisie en bas, sans rien écrire.","why":"Vous pourriez y poursuivre l'échange avec l'Agent. Chaque message consomme des crédits, comme dans le Chat."}],"tip":"Vous retrouvez aussi cette conversation dans l'historique du Chat, par son titre.","say":"Pour juger une routine, ouvrez la conversation de son dernier passage et lisez le livrable.","more":["Le livrable est-il aussi dans votre Bibliothèque ? Cherchez-le par son nom.","Cherchez la conversation dans l'historique du Chat. Est-elle facile à reconnaître parmi les autres ?","Si la conversation affiche « Livrable déposé, puis arrêt au plafond de la routine », recopiez la phrase entière. Dit-elle quoi faire ?"],"expect":"La conversation s'ouvre avec un titre daté, un premier message « Routine · ... », la carte de l'Agent avec son livrable et un lien « Voir la routine ».","shot":"4.3"},{"id":"4.4","title":"Recevoir la notification (cloche et e-mail)","why":"Quand l'exécution est finie, vous en êtes prévenu une fois. Le message arrive dans la cloche « Notifications », en haut à droite, avec le nom de la routine et le résultat, par exemple « Votre routine « TEST recette Marie » : livré. ». Il part aussi par e-mail avec le résumé et un lien. Ce signal remplace le fait de regarder l'écran : sans lui, une routine pourrait produire pendant des semaines sans que personne ne lise rien.","what":"Que la cloche affiche un message cohérent avec l'exécution, que son clic mène à la bonne conversation, et que l'e-mail arrive.","how":[{"do":"Cliquez sur la cloche « Notifications » en haut à droite.","why":"Un point sur la cloche signale un message non lu."},{"do":"Repérez la ligne « Votre routine « ... » : ... » et le résumé en dessous.","why":"Le résultat dépend de l'exécution : livré, terminé sans fichier, livré puis arrêté à son budget, arrêté à son budget, échoué."},{"do":"Cliquez sur cette ligne.","why":"Elle ouvre la conversation de l'exécution."},{"do":"Rouvrez la cloche et cliquez sur « Tout marquer comme lu ».","why":"Les marques de non lu disparaissent."},{"do":"Ouvrez votre messagerie et cherchez le message dont l'objet commence par le nom de la routine entre guillemets.","why":"Il contient le résumé, le résultat et le lien « Ouvrir l'exécution ». La connexion à Portia est demandée à l'ouverture."}],"tip":"Les messages sont écrits dans la langue de votre compte. Notez le délai entre la fin de l'exécution et l'arrivée du message.","say":"Après chaque exécution de test, regardez la cloche, puis la messagerie, et notez le délai.","more":["Si aucun e-mail n'arrive, regardez dans les indésirables, puis notez-le.","Ouvrez l'e-mail sur un téléphone. Le lien fonctionne-t-il après connexion ?","Lisez la ligne de la cloche à un collègue. Comprend-il ce que la routine a fait sans ouvrir la conversation ?"],"expect":"Un message « Votre routine « ... » : ... » apparaît dans la cloche, mène à l'exécution, et un e-mail de résumé arrive.","shot":"4.4"}]},{"id":"p5","title":"Retrouver, mettre en pause, modifier et supprimer","lead":"Gérer le quotidien d'une routine, jusqu'à son retrait propre.","why":"Une routine vit longtemps. Au quotidien, il faut la retrouver, la suspendre quand le contexte change, la corriger quand l'Agent se trompe et la retirer proprement. Une campagne s'arrête, un client change de ton, une équipe part en congés. Cette rubrique montre les gestes qui évitent qu'une routine continue de dépenser sans raison.","steps":[{"id":"5.1","title":"Retrouver une routine par recherche, filtre et tri","why":"Avec deux routines, on se repère à l'œil. Avec dix, il faut chercher. La recherche trouve par nom, par texte de consigne ou par nom d'Agent. Le filtre par état isole celles qui demandent votre attention. Le tri classe par date ou par nom. Sans ces outils, une routine en difficulté peut passer inaperçue dans une longue liste.","what":"Que la recherche, le filtre et le tri modifient la liste, et que « Réinitialiser les filtres » remet tout à zéro.","how":[{"do":"Cliquez sur la loupe, puis tapez le début du nom de votre routine d'essai.","why":"La liste se réduit après une courte pause. La recherche porte aussi sur la consigne et sur le nom de l'Agent."},{"do":"Appuyez sur Échap.","why":"La recherche s'efface et le champ se referme."},{"do":"Cliquez sur l'entonnoir et choisissez « En pause ».","why":"Le menu propose « Tous », « Actives », « À surveiller », « En retard », « En pause », « Dégradées », « En erreur » et « Archivées ». Un point rouge sur l'entonnoir signale un filtre actif."},{"do":"Si la liste devient vide, lisez « Aucune routine ne correspond à cette recherche. » et cliquez sur « Réinitialiser les filtres ».","why":"Le bouton remet la recherche et le filtre à zéro."},{"do":"Cliquez sur les flèches de tri et choisissez « Nom », puis « Le plus récent ».","why":"« Nom » range par ordre alphabétique. « Le plus récent » garde l'ordre d'arrivée."}],"tip":"Pour une routine d'Agent, « En retard », « Dégradées » et « Archivées » donnent toujours une liste vide : ces états concernent les Veilles.","say":"Dès que la liste dépasse l'écran, cherchez par nom plutôt que de faire défiler.","more":["Cherchez un mot de la consigne plutôt que du nom. La routine est-elle trouvée ?","Cherchez le nom de l'Agent. La routine est-elle trouvée ?","Choisissez « À surveiller ». Quelles routines s'affichent, et est-ce clair pour vous ?"],"expect":"La recherche, le filtre et le tri réduisent ou réordonnent la liste, et « Réinitialiser les filtres » rétablit l'affichage complet.","shot":null},{"id":"5.2","title":"Mettre en pause et réactiver","why":"La pause suspend les passages sans supprimer la routine ni ses réglages. On l'utilise quand une campagne s'arrête un temps ou pendant des congés. Une routine en pause ne dépense plus rien et ne compte plus dans la limite de routines actives du forfait. Réactiver la remet sur son rythme : le lundi reste le lundi, et les rendez-vous manqués ne sont pas rattrapés.","what":"Que la pause et la reprise changent l'état et la prochaine exécution, sans supprimer la routine.","how":[{"do":"Ouvrez le menu « Options » de la ligne, puis cliquez sur « Pause ».","why":"La routine cesse de partir. Elle reste dans la liste avec ses réglages."},{"do":"Lisez l'état « En pause » et la colonne « Prochaine exécution ».","why":"Une routine en pause n'a plus de prochaine exécution : la colonne affiche un tiret."},{"do":"Rouvrez le menu et cliquez sur « Réactiver » (icône interrupteur).","why":"La routine reprend à son prochain rendez-vous. Si le forfait est au maximum de routines actives, un message l'explique."},{"do":"Relisez l'état « Actif » et la nouvelle « Prochaine exécution ».","why":"Vérifiez que la date est le prochain créneau normal, pas aujourd'hui."},{"do":"Remettez la routine en pause.","why":"Pour ne laisser aucune routine d'essai active jusqu'à sa suppression."}],"tip":"Le menu s'adapte à l'état : « Pause » quand la routine est active, « Réactiver » sinon. Une routine « Terminée » ne propose ni l'un ni l'autre.","say":"Quand un travail s'arrête un temps, mettez la routine en pause. Quand il s'arrête pour de bon, supprimez-la.","more":["Mettez en pause depuis la page, puis regardez une conversation d'où la routine est née, si vous en avez une. Le panneau Travail affiche-t-il le même état ?","Sur une fenêtre étroite, voyez-vous encore qu'une routine est en pause sans ouvrir son menu ?","Le menu d'une routine en pause propose-t-il encore « Lancer une fois maintenant » ? Notez-le sans cliquer."],"expect":"L'état passe à « En pause », la prochaine exécution disparaît, puis revient à la réactivation avec le prochain créneau normal.","shot":null},{"id":"5.3","title":"Modifier une routine","why":"Une routine se corrige comme un brief : l'Agent oublie un point, le client change de ton, l'heure ne convient plus. Modifier change ce qui part. L'application considère que vous donnez un nouvel accord : elle retire l'ancien et en crée un nouveau, valable un an à partir d'aujourd'hui. Une routine arrêtée par une erreur ou terminée repart après l'enregistrement. Une routine en pause reste en pause.","what":"Que la modification est enregistrée, que la prochaine exécution suit le nouveau rythme et que la pause est respectée.","how":[{"do":"Ouvrez le menu « Options » de la ligne, puis « Modifier ». Vous pouvez aussi cliquer sur la ligne.","why":"Le formulaire s'ouvre avec les réglages actuels et l'historique des exécutions."},{"do":"Changez le jour dans « Jour » et ajoutez une phrase aux instructions.","why":"Le but est de constater que le changement est pris en compte."},{"do":"Cliquez sur « Enregistrer ».","why":"Pour une routine existante, ce bouton remplace « Créer »."},{"do":"Lisez le message « Routine enregistrée. » puis la ligne dans la liste.","why":"La routine, en pause depuis l'étape 5.2, doit le rester."},{"do":"Rouvrez la routine pour vérifier que le jour et les instructions sont conservés, puis revenez avec le fil d'Ariane « Routines ».","why":"Un réglage enregistré doit se retrouver tel quel."}],"tip":"Les conversations d'exécution déjà créées ne changent pas.","say":"Pour corriger une routine, modifiez ses instructions puis relancez-la une fois avant de la laisser tourner.","more":["Réactivez la routine et regardez si « Prochaine exécution » suit le nouveau jour, puis remettez-la en pause.","Baissez le budget en dessous du coût de la dernière exécution. Le formulaire vous avertit-il ?","Quittez le formulaire avec le fil d'Ariane sans enregistrer. Vos changements sont-ils perdus sans avertissement ?"],"expect":"Le message « Routine enregistrée. » s'affiche, les changements sont conservés, et une routine en pause reste en pause.","shot":null},{"id":"5.4","title":"Supprimer la routine d'essai","why":"Supprimer retire la routine et l'accord qui lui avait été donné : plus rien ne partira en son nom. Les résultats déjà rendus restent dans leurs conversations. À la fin d'une recette, on supprime ses routines d'essai plutôt que de les laisser en pause : des routines oubliées finissent par peser sur la limite du forfait, partagée par toute l'équipe. Si vous voulez seulement arrêter un temps, préférez la pause.","what":"Que la fenêtre de confirmation est claire, que la routine disparaît et que ses conversations d'exécution restent consultables.","how":[{"do":"Ouvrez le menu « Options » de la ligne et cliquez sur « Supprimer » (en rouge).","why":"La suppression demande toujours une confirmation."},{"do":"Lisez la fenêtre « Supprimer la routine » : la question « Supprimer ... ? » et la phrase « Elle ne se lancera plus et l'accord donné pour elle est retiré. Les résultats déjà rendus restent dans leur conversation. »","why":"Elle dit clairement ce qui disparaît et ce qui reste."},{"do":"Cliquez sur « Supprimer ».","why":"« Annuler » refermerait la fenêtre sans rien changer."},{"do":"Lisez le message « Routine supprimée. » et vérifiez que la ligne a disparu.","why":"Plus aucun passage ne se produira."},{"do":"Cherchez dans l'historique du Chat la conversation de l'exécution de l'étape 4.3.","why":"Elle doit toujours être là : supprimer la routine n'efface pas ses résultats."}],"tip":"En fin de séance, vérifiez que « Les vôtres » ne contient plus aucune routine « TEST recette ».","say":"À la fin d'un essai, supprimez la routine. En cas de doute, mettez-la en pause.","more":["Cliquez d'abord sur « Annuler » dans la fenêtre. La routine est-elle toujours là ?","Après suppression, relevez votre solde une heure plus tard. A-t-il encore baissé ?","Cherchez la routine supprimée avec la loupe. Réapparaît-elle quelque part ?"],"expect":"La routine disparaît après confirmation. Ses conversations d'exécution restent accessibles et plus aucun passage ne se produit.","shot":null}]},{"id":"p6","title":"Budget atteint, limites du forfait et arrêts","lead":"Reconnaître les limites avant de les rencontrer par surprise.","why":"Les routines tournent sans vous, donc leurs limites doivent être claires avant que vous les rencontriez. Il y en a trois familles : le budget d'une exécution, le nombre de routines et d'exécutions que permet le forfait, et les arrêts décidés par l'application (autorisation échue, Agent retiré, solde insuffisant, outil débranché). Cette rubrique vous les fait reconnaître pour que vous puissiez les expliquer.","steps":[{"id":"6.1","title":"Quand le budget est atteint, l'exécution s'arrête au plafond","why":"Quand une exécution atteint son budget, personne n'est là pour le relever. Elle s'arrête donc toute seule. D'après le code, l'Agent a un dernier tour pour rédiger ce qu'il a déjà trouvé : vous voyez alors « Livré · plafond atteint ». Sans rien de rendu, la pastille dit « Arrêté au plafond ». Ce comportement protège votre solde, mais peut couper un travail utile. L'application propose alors de relever le budget et ne le relève jamais seule. On teste ici avec un budget très bas, sur une nouvelle routine d'essai.","what":"Qu'une exécution trop serrée s'arrête au plafond avec un message clair, et qu'aucun montant ne dépasse le budget fixé.","how":[{"do":"Créez une routine « TEST recette » « Une seule fois », dans au moins quatre jours, avec la consigne de l'étape 3.1 et un budget de 5 crédits dans « Comportement ».","why":"Un budget minimal garantit un arrêt rapide, sans dépense significative."},{"do":"Lancez-la avec « Lancer une fois maintenant », une seule fois.","why":"Vous provoquez volontairement l'arrêt au plafond."},{"do":"Après quelques minutes, rechargez, ouvrez la routine et lisez la pastille dans « Exécutions ».","why":"Elle doit dire « Arrêté au plafond » ou « Livré · plafond atteint ». Si le lancement est refusé, notez le message exact."},{"do":"Ouvrez la conversation de l'exécution et lisez la phrase qui explique l'arrêt.","why":"Elle dit que l'exécution s'est arrêtée au plafond de la routine et renvoie à « Routines, onglet Comportement »."},{"do":"Supprimez cette routine (menu « Options » › « Supprimer »).","why":"Pour ne laisser aucune routine à un budget qui la fait échouer."}],"tip":"Quand les exécutions approchent du budget, le formulaire affiche « Porter à ... crédits ». Cliquer remplit le champ, c'est l'enregistrement qui vaut accord.","say":"Un budget trop bas coupe le travail, un budget trop haut ouvre la dépense : regardez les premières exécutions avant de le fixer.","more":["Comparez le livrable partiel avec celui de l'étape 4.3. Est-il utilisable ?","Lisez le message d'arrêt à un collègue. Sait-il quoi faire ensuite ?","Si le cadre « Porter à ... crédits » apparaît, cliquez dessus puis quittez sans enregistrer. Le budget est-il resté inchangé ?"],"expect":"L'exécution s'arrête au plafond avec la pastille correspondante et une phrase d'explication. Le budget n'est relevé que par vous.","shot":null},{"id":"6.2","title":"Limites du forfait et messages de refus","why":"Le forfait fixe combien de routines peuvent être actives en même temps dans l'espace, et combien d'exécutions de routines l'espace peut lancer par jour. La limite vaut pour l'espace entier : les routines de vos collègues comptent avec les vôtres. Quand elle est atteinte, l'application refuse la création, l'activation ou la reprise et explique pourquoi. Le réglage de ces limites demande un administrateur. Cette étape fait voir les refus sans consommer de crédits.","what":"Que les refus sont expliqués en français clair et que la pause libère une place.","how":[{"do":"Demandez à l'équipe de recette les limites de routines actives et d'exécutions par jour du forfait de « L'Agence X ».","why":"Si la limite de routines actives est haute (10 par défaut), ne cherchez pas à l'atteindre seul : l'équipe peut l'abaisser à deux ou trois pour ce test."},{"do":"Si la limite est basse, créez des routines d'essai « Une seule fois » dans plusieurs jours, jusqu'à la limite, puis tentez d'en créer une de plus.","why":"Le message doit dire « Votre forfait ne permet pas plus de routines actives. Mettez-en une en pause ou changez de forfait. »"},{"do":"Mettez une routine en pause, puis recréez celle qui avait été refusée.","why":"Une routine en pause ou supprimée ne compte pas : la pause libère une place."},{"do":"Provoquez un refus sans coût : « Une seule fois » à la date du jour avec une heure déjà passée, puis « Créer ».","why":"Le message « Choisissez une heure, et pour « une seule fois » une date à venir. » s'affiche sous le formulaire."},{"do":"Supprimez toutes les routines créées pour cette étape.","why":"Pour rendre les places à l'équipe."}],"tip":"Quand la limite d'exécutions par jour est atteinte, un rendez-vous est sauté sans supprimer la routine, et vous recevez un message dans la cloche et par e-mail.","say":"Si une création est refusée, ouvrez « Les vôtres » et mettez en pause ou supprimez ce dont vous n'avez plus besoin.","more":["Réactivez une routine en pause alors que la limite est atteinte. Le même message s'affiche-t-il ?","Si un collègue remplit la limite, voyez-vous le refus alors que votre propre liste est courte ? Le message vous dit-il où chercher ?","Activez une carte du Chat alors que la limite est atteinte. Le message de la carte est-il le même ?"],"expect":"Les refus de création, de reprise et de formulaire s'affichent avec une phrase claire, et la mise en pause libère une place.","shot":null},{"id":"6.3","title":"Reconnaître une routine arrêtée","why":"Une routine peut s'arrêter sans que vous ayez rien fait. Son autorisation peut arriver à échéance : un an après sa création dans le formulaire, ou à la date de fin de la carte quand elle vient du Chat. L'Agent peut ne plus être automatisable, le solde peut ne plus couvrir une exécution. L'état passe alors à « À vérifier », une phrase rouge donne la cause, et un message part dans la cloche et par e-mail, au plus une fois par jour et par cause. Un connecteur débranché ne bloque pas la routine : elle saute ses rendez-vous sans rien débiter, vous prévient une fois, et reprend d'elle-même une fois reconnecté. Vous ne pourrez pas provoquer ces cas : cette étape apprend à les reconnaître.","what":"Que les états d'arrêt sont reconnaissables, que la cause est écrite en clair et que l'action proposée lui correspond.","how":[{"do":"Dans « Les vôtres », cherchez une ligne à l'état « À vérifier » ou « Reprise à confirmer ». S'il n'y en a aucune, lisez seulement la suite.","why":"« À vérifier » signale un arrêt à comprendre. « Reprise à confirmer » signale un calendrier interrompu, par exemple après une panne du serveur."},{"do":"Lisez la phrase rouge sous le nom de la routine.","why":"Par exemple « L'autorisation de budget doit être renouvelée. » Elle explique la cause en langage courant."},{"do":"Ouvrez le menu « Options » de cette ligne et repérez « Prolonger d'un an », s'il est proposé.","why":"Il n'apparaît que lorsque l'autorisation a expiré. Il donne un nouvel accord d'un an, et la routine reprend à son prochain rendez-vous."},{"do":"Pour « Reprise à confirmer », sachez que « Réactiver » lance tout de suite une exécution.","why":"D'après le code, c'est une seule exécution immédiate, sans rattraper les rendez-vous manqués. Elle coûte des crédits."},{"do":"Ouvrez la cloche et cherchez un message « Votre routine « ... » ne s'exécute plus : ... ».","why":"Il donne la cause, par exemple « son Agent n'est plus automatisable », et mène à la page Routines."}],"tip":"« Réactiver » une routine « À vérifier » sans corriger la cause la relance, mais elle risque de s'arrêter de nouveau au prochain rendez-vous.","say":"Une routine « À vérifier » demande un geste de votre part : lisez la phrase rouge, puis prolongez, modifiez ou réactivez selon la cause.","more":["Lisez la phrase rouge à un collègue. Sait-il ce qu'il doit faire ?","Si un connecteur de routine est débranché, le message dit-il qu'elle reprendra d'elle-même une fois reconnecté ? Constatez et notez.","Comptez les messages reçus pour une même cause sur une journée. En avez-vous plus d'un ?"],"expect":"Les états d'arrêt s'affichent avec une cause claire, et les actions proposées (prolonger, modifier, réactiver) correspondent à la cause.","shot":null},{"id":"6.4","title":"Ce que voit un collègue","why":"Une routine est personnelle. Elle tourne sous votre accord et avec vos connexions, donc ce qu'elle lit dans vos outils vous appartient. La liste Routines ne montre à chacun que ses propres routines d'Agent, alors que la limite du forfait est partagée par l'espace. Ce que voit un collègue des conversations d'exécution dépend des règles de partage du Chat. À vérifier avec un second compte de testeur.","what":"Que le collègue ne voit pas vos routines dans sa liste, et que vous comprenez ce qui est partagé ou non.","how":[{"do":"Avec votre compte, créez une routine d'essai « Une seule fois » dans au moins quatre jours, sans la lancer.","why":"Elle sert seulement à vérifier la visibilité."},{"do":"Avec un second compte de testeur du même espace, ouvrez Création › Routines › « Les vôtres ».","why":"Le collègue doit voir une liste sans votre routine."},{"do":"Avec ce second compte, cherchez dans l'historique du Chat la conversation de votre exécution de l'étape 4.3.","why":"Elle ne doit pas apparaître tant qu'elle n'a pas été partagée. Constatez et notez."},{"do":"Avec votre compte, supprimez la routine d'essai.","why":"Pour ne rien laisser derrière vous."}],"tip":"Ne partagez jamais une conversation d'exécution qui contient des informations clients sans l'accord de votre responsable.","say":"Une routine est personnelle, mais la limite de routines est celle de tout l'espace.","more":["Le collègue peut-il lancer, mettre en pause ou modifier votre routine d'une façon ou d'une autre ? Constatez et notez.","Demandez à votre responsable qui doit voir les livrables d'une routine hebdomadaire. L'écran le permet-il ?","Quand vous quittez l'agence, que doit-il arriver à vos routines ? Cet usage est à préciser avec l'équipe produit."],"expect":"Le collègue ne voit pas vos routines. La visibilité des conversations suit les règles de partage du Chat.","shot":null}]},{"id":"p7","title":"Langue et téléphone","lead":"Vérifier que tout est lisible dans les deux langues et utilisable sur mobile.","why":"Les routines concernent des personnes qui ne sont pas techniques, dans des équipes parfois bilingues, et qui lisent souvent leurs notifications sur téléphone. Les messages doivent donc être clairs, traduits et utilisables sur petit écran. Cette rubrique repère ce qui gênerait un collègue qui n'a rien lu de ce cahier.","steps":[{"id":"7.1","title":"Vérifier la langue et le vocabulaire","why":"Les textes des Routines sont écrits pour un public non technique, en français comme en anglais. Les messages de la cloche et de l'e-mail sont écrits dans la langue de la personne qui les reçoit. Cette étape vérifie que rien ne reste dans la mauvaise langue et qu'aucun mot ne trouble le lecteur.","what":"Que tous les textes des Routines sont lisibles, sans jargon, dans les deux langues.","how":[{"do":"Passez l'interface en anglais (menu du compte › « Paramètres » › « Général » › « Langue ») et rouvrez la page Routines.","why":"Pour contrôler la traduction de toute la page."},{"do":"Relevez les textes restés en français : onglets, menu « New routine », formulaire, messages.","why":"Un texte non traduit déroute une personne qui travaille en anglais."},{"do":"Remettez l'interface en français et relevez les mots qui vous arrêtent (« jeton », « API », « déclencheur », « automatisme »).","why":"Le vocabulaire doit être celui de votre métier. « Automatisme » est l'ancien nom des Routines."},{"do":"Comparez « Pause » (menu de la page) et « Mettre en pause » (panneau Travail), « Lancer une fois maintenant » et « Lancer maintenant ».","why":"Un même geste nommé de deux façons fait douter."}],"tip":"En anglais, les onglets s'appellent « Yours » et « Templates ».","say":"Quand un mot vous arrête, notez-le : un collègue s'y arrêtera aussi.","more":["Comptez les clics entre la page Routines et une routine créée et testée.","Demandez à quelqu'un qui n'a rien lu de créer une routine seul, sans l'enregistrer. Notez où il hésite.","Notez trois mots de l'écran des Routines que vous remplaceriez."],"expect":"Aucun texte technique ou mal traduit, dans les deux langues. Le compte est remis en français.","shot":null},{"id":"7.2","title":"Utiliser les Routines sur téléphone","why":"Beaucoup d'utilisateurs ouvrent Portia sur téléphone, souvent juste après une notification. Les gestes essentiels, retrouver sa routine, la mettre en pause, ouvrir une exécution, doivent y rester possibles au doigt. Sur petit écran, la liste n'affiche que le nom et le sous-titre de chaque routine : les colonnes « État » et « Prochaine exécution » sont masquées. Cette étape vérifie ce que cela change en pratique.","what":"Que la page, le menu d'actions, le formulaire et la cloche restent utilisables au doigt.","how":[{"do":"Sur un téléphone, ouvrez le menu de navigation puis Création › Routines.","why":"Si la ligne « Routines » est introuvable, notez le chemin suivi."},{"do":"Lisez une ligne de la liste.","why":"Vérifiez si vous voyez qu'une routine est active ou en pause. Notez ce qui manque."},{"do":"Ouvrez le menu « Options » d'une ligne, sans rien choisir.","why":"Le menu doit rester lisible et utilisable au doigt. « Pause » ou « Réactiver » y indique l'état."},{"do":"Ouvrez « Nouvelle routine » › « Routine d'Agent » et parcourez les trois onglets, puis « Annuler ».","why":"Chaque champ doit rester accessible sans défilement horizontal."},{"do":"Depuis la cloche du téléphone, ouvrez une notification de routine, si vous en avez une.","why":"Elle doit mener à la conversation de l'exécution."}],"tip":"Sans téléphone, réduisez la largeur du navigateur à environ 400 pixels.","say":"Sur téléphone, ouvrez le menu « Options » d'une routine pour savoir si elle est active (« Pause ») ou en pause (« Réactiver »).","more":["Sur téléphone, retrouvez la prochaine exécution d'une routine. Est-ce possible sans l'ouvrir ?","Touchez le bouton « + » rond en haut de l'écran sur la page Routines. Ouvre-t-il une routine d'Agent ou une Veille ? Notez-le, sans rien créer.","Dans le formulaire, le calendrier et le sélecteur d'heure sont-ils faciles à utiliser au doigt ?"],"expect":"Sur téléphone, on retrouve une routine, on ouvre son menu, on parcourt le formulaire et on ouvre une notification.","shot":null}]}],"missions":[{"id":"x1","title":"Le briefing du lundi, pour de vrai","text":"Créez depuis le formulaire une routine utile à votre métier, par exemple un point hebdomadaire sur le secteur d'un client, avec un rendez-vous dans plusieurs jours et un budget de 20 crédits. Lancez-la une fois, jugez le livrable comme si vous le receviez d'un stagiaire, puis supprimez-la. Notez le temps gagné, ce qui manquait à la consigne et si vous lui feriez confiance sans relire."},{"id":"x2","title":"Du Chat à la page Routines","text":"Faites rédiger un court texte par un Agent dans le Chat, puis demandez « refais-le chaque lundi à 9 h ». Passez par « Personnaliser dans Routines », réglez le budget et le jour, créez la routine, puis supprimez-la. Notez ce que la carte disait, ce que le formulaire a repris ou perdu, et lequel des deux chemins vous préférez."},{"id":"x3","title":"Le test du budget serré","text":"Avec la même consigne, essayez deux budgets, 5 crédits et 20 crédits, en lançant une fois chaque routine puis en la supprimant. Comparez le livrable, le coût réel et la pastille de résultat. Notez à partir de quel budget le travail devient utilisable, et si les messages vous ont aidé à comprendre."},{"id":"x4","title":"Le collègue et la limite","text":"À deux comptes de testeur, créez chacun une routine d'essai sans la lancer et observez qui voit quoi dans les listes, la cloche et l'historique du Chat. Si l'équipe a abaissé la limite du forfait, constatez qui est refusé et ce que le message lui apprend. Supprimez toutes vos routines d'essai ensuite."},{"id":"x5","title":"Le test du débutant sur téléphone","text":"Demandez à quelqu'un qui n'a rien lu de retrouver sur son téléphone une routine d'essai, de dire si elle est active, puis d'ouvrir sa dernière exécution, sans l'aider. Notez où il hésite, ce qu'il croit que « État », « Prochaine exécution » et « Pause » veulent dire, et ce qu'il n'ose pas toucher."}]}</script>
+<script type="application/json" id="shots">{"1.1":"shots/routines-1.1.jpg","1.2":"shots/routines-1.2.jpg","3.1":"shots/routines-3.1.jpg","3.4":"shots/routines-3.4.jpg"}</script>
+<script>
+(function(){
+  var M = JSON.parse(document.getElementById('mod').textContent);
+  var SHOTS = JSON.parse(document.getElementById('shots').textContent);
+  var ST = {ok:'OK', remark:'Remarque', ko:'KO', block:'Bloqué'};
+  var ST_M = {done:'Fait', remark:'Remarque', ko:'Défaut'};
+  var SEV = [['mineur','Gêne mineure'],['gênant','Gênant'],['bloquant','Bloquant']];
+  var db = null, uid = null, myName = '', unsub = null;
+  var mine = {};     // stepId -> doc data (mes retours)
+  var others = {};   // stepId -> {n, ko}
+  var timers = {}, filter = 'all';
+  var $ = function(s,r){return (r||document).querySelector(s)};
+  function el(t,a,k){var e=document.createElement(t);if(a)for(var x in a){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else e.setAttribute(x,a[x])}(k||[]).forEach(function(c){if(c)e.appendChild(c)});return e}
+  function docId(step){return M.id+'__'+step+'__'+uid}
+  function steps(){var o=[];M.phases.forEach(function(p){p.steps.forEach(function(s){o.push(s)})});return o}
+
+  /* ---------- rendu statique ---------- */
+  $('#kicker').textContent = 'Cahier de recette';
+  if (window.CAHIER_API) { $('#kicker').innerHTML = ''; $('#kicker').appendChild(el('a',{href:'./',text:'← Recette Portia · tous les cahiers'})); }
+  $('#h1').textContent = M.title;
+  document.title = 'Recette ' + M.title;
+  $('#intro').textContent = M.intro;
+  var pre = $('#prereq'); pre.innerHTML=''; pre.appendChild(el('b',{text:'Avant de commencer. '})); pre.appendChild(document.createTextNode(M.prereq));
+  $('#hook').textContent = M.hook || M.intro;
+  var nSteps = steps().length, mins = nSteps * 3, perPhase = Math.max(5, Math.round(mins / M.phases.length / 5) * 5);
+  var total = mins >= 60 ? '≈ ' + (Math.round(mins / 30) / 2).toString().replace('.', ',') + ' h' : '≈ ' + mins + ' min';
+  [['', total + ' en tout'], ['', M.phases.length + ' rubriques de ≈ ' + perPhase + ' min'], ['', nSteps + ' étapes']].concat(M.cost ? [['', M.cost]] : [])
+    .forEach(function(f){ $('#facts').appendChild(el('li',{text:f[1]})) });
+  var kit = $('#kit');
+  if (M.kit && M.kit.length) {
+    kit.appendChild(el('p',{text:'À préparer'}));
+    kit.appendChild(el('ul',{},M.kit.map(function(k){return el('li',{text:k})})));
+  }
+  if (M.warn) kit.appendChild(el('p',{class:'warn'},[el('b',{text:'À savoir : '}), document.createTextNode(M.warn)]));
+  if (!kit.childNodes.length) kit.hidden = true;
+  $('#cta').setAttribute('href', '#' + M.phases[0].id);
+
+  var nav = $('#nav'), main = $('#main');
+  M.phases.forEach(function(p,i){
+    nav.appendChild(el('a',{href:'#'+p.id,'data-p':p.id},[el('span',{text:p.title}),el('small',{id:'nc-'+p.id,text:'0/'+p.steps.length})]));
+    var sec = el('section',{class:'phase',id:p.id});
+    var ph = el('div',{class:'phead'},[el('h2',{text:p.title}),el('p',{text:p.lead})]);
+    if(p.why) ph.appendChild(el('details',{class:'deep'},[el('summary',{text:'À quoi sert cette rubrique'}),el('div',{class:'whyp',style:'margin-top:6px'},[el('p',{text:p.why,style:'margin:0'})])]));
+    sec.appendChild(ph);
+    p.steps.forEach(function(s){sec.appendChild(stepCard(s))});
+    main.appendChild(sec);
+  });
+  nav.appendChild(el('a',{href:'#missions'},[el('span',{text:'Explorer'}),el('small',{text:M.missions.length+''})]));
+  nav.appendChild(el('a',{href:'#bilan'},[el('span',{text:'Votre avis'}),el('small',{text:'1'})]));
+
+  var ms = el('section',{class:'phase',id:'missions'});
+  ms.appendChild(el('div',{class:'phead'},[el('h2',{text:'Missions d\'exploration'}),el('p',{text:'Pas de script ici. Sortez du chemin prévu : c\'est là qu\'on trouve le plus de défauts.'})]));
+  var mg = el('div',{class:'missions'});
+  M.missions.forEach(function(m){
+    var c = el('div',{class:'step','data-id':m.id,'data-kind':'m'});
+    c.appendChild(el('div',{class:'shead'},[el('h3',{text:m.title})]));
+    c.appendChild(el('p',{text:m.text,style:'margin:0;color:var(--fg-2)'}));
+    c.appendChild(feedback(m.id,'m'));
+    mg.appendChild(c);
+  });
+  ms.appendChild(mg); main.appendChild(ms);
+
+  var fin = el('section',{class:'phase',id:'bilan'});
+  fin.appendChild(el('div',{class:'phead'},[el('h2',{text:'Votre avis d\'ensemble'}),el('p',{text:'Une fois le parcours terminé.'})]));
+  var fc = el('div',{class:'final','data-id':'_global'});
+  fc.appendChild(el('p',{class:'lbl',text:'Prise en main : de 1 (très difficile) à 5 (évidente)'}));
+  var stars = el('div',{class:'stars'});
+  [1,2,3,4,5].forEach(function(n){var b=el('button',{type:'button','data-n':n,'aria-pressed':'false',text:n});b.onclick=function(){setField('_global',{score:n})};stars.appendChild(b)});
+  fc.appendChild(stars);
+  fc.appendChild(el('p',{class:'lbl',text:'Ce qui vous a le plus gêné, ce qui vous a le plus plu, ce que vous ajouteriez'}));
+  var gt = el('textarea',{id:'g-comment','aria-label':'Avis d\'ensemble'}); gt.oninput=function(){setField('_global',{comment:gt.value})};
+  fc.appendChild(gt);
+  fc.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-_global'})]));
+  fin.appendChild(fc); main.appendChild(fin);
+
+  function stepCard(s){
+    var c = el('article',{class:'step',id:'s'+s.id.replace('.','-'),'data-id':s.id,'data-kind':'s'});
+    c.appendChild(el('div',{class:'shead'},[el('span',{class:'snum',text:s.id}),el('h3',{text:s.title})]));
+    if(s.say) c.appendChild(el('p',{class:'gist',text:s.say}));
+    /* l'essentiel : les gestes, la capture, l'attendu */
+    var left = el('div',{class:'blk'});
+    var ol = el('ol',{class:'how'});
+    s.how.forEach(function(h){ ol.appendChild(el('li',{text:typeof h==='string'?h:h.do})) });
+    left.appendChild(ol);
+    left.appendChild(el('div',{class:'expect'},[el('p',{class:'lbl',text:'Vous devez obtenir'}),el('p',{text:s.expect})]));
+    var cols = [left];
+    var url = s.shot && SHOTS[s.shot];
+    if(url){
+      var im = el('img',{src:url,alt:'Capture de l\'étape '+s.id,loading:'lazy'});
+      var b = el('button',{type:'button','aria-label':'Agrandir la capture'},[im]); b.onclick=function(){lightbox(url)};
+      cols.push(el('figure',{class:'shot'},[b,el('figcaption',{text:'Ce que vous devez voir · cliquer pour agrandir'})]));
+    }
+    c.appendChild(el('div',{class:url?'cols':'cols one'},cols));
+    /* le reste, à la demande */
+    var det = el('details',{class:'deep'});
+    det.appendChild(el('summary',{text:'Comprendre, astuce et pistes pour aller plus loin'}));
+    var inner = el('div',{class:'tuto'});
+    if(s.why) inner.appendChild(el('div',{class:'why'},[el('p',{class:'lbl',text:'À quoi ça sert'}),el('p',{text:s.why})]));
+    var why = s.how.filter(function(h){return typeof h!=='string'&&h.why});
+    if(why.length){
+      var ol2 = el('ol',{class:'how'});
+      s.how.forEach(function(h){var li=el('li');if(typeof h==='string'){li.textContent=h}else{li.appendChild(el('span',{class:'do',text:h.do}));if(h.why)li.appendChild(el('span',{class:'because',text:h.why}))}ol2.appendChild(li)});
+      inner.appendChild(el('div',{class:'blk'},[el('p',{class:'lbl',text:'Pourquoi chaque geste'}),ol2]));
+    }
+    if(s.tip) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Astuce'}),el('p',{text:s.tip})]));
+    if(s.what) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Ce que vous vérifiez'}),el('p',{text:s.what})]));
+    if(s.more && s.more.length){var ul = el('ul'); s.more.forEach(function(m){ul.appendChild(el('li',{text:m}))});
+      inner.appendChild(el('div',{class:'more'},[el('p',{class:'lbl',text:'Allez plus loin'}),ul]));}
+    det.appendChild(inner);
+    c.appendChild(det);
+    c.appendChild(feedback(s.id,'s'));
+    return c;
+  }
+
+  function feedback(id,kind){
+    var f = el('div',{class:'fb'});
+    var seg = el('div',{class:'seg',role:'group','aria-label':'Résultat'});
+    var set = kind==='m' ? ST_M : ST;
+    Object.keys(set).forEach(function(k){
+      var b = el('button',{type:'button','data-v':k,'aria-pressed':'false',text:set[k]});
+      b.onclick=function(){var cur=(mine[id]||{}).status; setField(id,{status:cur===k?'':k})};
+      seg.appendChild(b);
+    });
+    f.appendChild(el('div',{class:'segrow'},[el('span',{class:'ask',text:kind==='m'?'Mission :':'Votre avis :'}),seg]));
+    var full = f; f = el('div',{class:'fbmore','data-more':'1',hidden:''}); full.appendChild(f);
+    var sevRow = el('div',{class:'row','data-sev':'1',hidden:''});
+    var sel = el('select',{'aria-label':'Gravité'},[el('option',{value:'',text:'Gravité…'})].concat(SEV.map(function(x){return el('option',{value:x[0],text:x[1]})})));
+    sel.onchange=function(){setField(id,{severity:sel.value})};
+    sevRow.appendChild(sel); f.appendChild(sevRow);
+    var ta = el('textarea',{'aria-label':'Commentaire',placeholder:kind==='m'?'Ce que vous avez essayé, ce qui s\'est passé':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.'});
+    ta.oninput=function(){setField(id,{comment:ta.value})};
+    ta.onpaste=function(e){var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(i){return i.type.indexOf('image/')===0})[0];if(it){e.preventDefault();addImage(id,it.getAsFile())}};
+    f.appendChild(ta);
+    var th = el('div',{class:'thumbs','data-th':'1'}); f.appendChild(th);
+    var fi = el('input',{type:'file',accept:'image/*',hidden:''}); fi.onchange=function(){if(fi.files[0])addImage(id,fi.files[0]);fi.value=''};
+    var add = el('button',{type:'button',class:'btn',text:'Joindre une capture'}); add.onclick=function(){fi.click()};
+    f.appendChild(el('div',{class:'row'},[add,fi]));
+    full.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-'+id}),el('span',{id:'ot-'+id})]));
+    return full;
+  }
+
+  /* ---------- état et écriture ---------- */
+  function setField(id,patch){
+    if(!db||!uid){ro('Vos retours ne sont pas enregistrés : base indisponible.');return}
+    mine[id]=Object.assign({},mine[id]||{},patch);
+    paint(id);
+    clearTimeout(timers[id]);
+    sv(id,'Enregistrement…');
+    timers[id]=setTimeout(function(){save(id)},700);
+  }
+  var queue={};
+  function save(id){
+    if(queue[id]){timers[id]=setTimeout(function(){save(id)},400);return}
+    var d=Object.assign({mod:M.id,step:id,uid:uid,at:new Date().toISOString(),env:navigator.userAgent.slice(0,140)+' · '+innerWidth+'x'+innerHeight},mine[id]);
+    queue[id]=1;
+    db.doc('retours/'+docId(id)).set(d).then(function(){sv(id,'Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))},function(e){sv(id,'Échec de l\'enregistrement ('+(e&&e.code||'erreur')+')',1)}).then(function(){delete queue[id]});
+  }
+  function sv(id,t,err){var n=document.getElementById('sv-'+id);if(n){n.textContent=t;n.className='saved'+(err?' err':'')}}
+  function ro(t){var b=$('#ro');b.textContent=t;b.hidden=!t}
+
+  function addImage(id,file){
+    var cur=(mine[id]||{}).imgs||[];
+    if(cur.length>=2){sv(id,'Deux captures au maximum par étape.',1);return}
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1280/Math.max(w,h)),cv=document.createElement('canvas');
+      cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      var q=.72,out=cv.toDataURL('image/jpeg',q);
+      while(out.length>110000&&q>.35){q-=.1;out=cv.toDataURL('image/jpeg',q)}
+      if(out.length>140000){sv(id,'Capture trop lourde, recadrez-la.',1);return}
+      setField(id,{imgs:cur.concat([out])});
+    };
+    im.onerror=function(){sv(id,'Image illisible.',1)};
+    im.src=u;
+  }
+
+  function paint(id){
+    var d=mine[id]||{};
+    if(id==='_global'){
+      [].forEach.call($('#bilan').querySelectorAll('.stars button'),function(b){b.setAttribute('aria-pressed',String(+b.dataset.n===d.score))});
+      var g=$('#g-comment');if(g&&document.activeElement!==g)g.value=d.comment||'';
+      return;
+    }
+    var c=document.querySelector('[data-id="'+id+'"][data-kind]');if(!c)return;
+    c.dataset.st=d.status||'';
+    [].forEach.call(c.querySelectorAll('.seg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.v===d.status))});
+    var fm=c.querySelector('[data-more]');if(fm)fm.hidden=!(d.status||d.comment||(d.imgs&&d.imgs.length));
+    var ta0=c.querySelector('textarea');if(ta0)ta0.placeholder=(d.status==='ok'||d.status==='done')?'Un mot si vous voulez (facultatif)':(d.status==='remark'?'Votre remarque : ce qui vous a gêné ou surpris':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.');
+    var sr=c.querySelector('[data-sev]');sr.hidden=!(d.status==='ko'||d.status==='block');
+    if(!sr.hidden){sr.querySelector('select').value=d.severity||''}
+    var ta=c.querySelector('textarea');if(document.activeElement!==ta)ta.value=d.comment||'';
+    var th=c.querySelector('[data-th]');th.innerHTML='';
+    (d.imgs||[]).forEach(function(src,i){
+      var im=el('img',{src:src,alt:'Capture jointe '+(i+1)});im.onclick=function(){lightbox(src)};
+      var x=el('button',{type:'button','aria-label':'Retirer la capture',text:'×'});x.onclick=function(){var a=(mine[id].imgs||[]).slice();a.splice(i,1);setField(id,{imgs:a})};
+      th.appendChild(el('div',{class:'thumb'},[im,x]));
+    });
+    var o=others[id];var on=document.getElementById('ot-'+id);if(on)on.textContent=o&&o.n?(o.n+' autre'+(o.n>1?'s':'')+' testeur'+(o.n>1?'s':'')+' ont répondu'+(o.ko?' · '+o.ko+' KO':'')):'';
+    summary();
+  }
+
+  function summary(){
+    var all=steps(),n={ok:0,remark:0,ko:0,block:0},done=0;
+    all.forEach(function(s){var st=(mine[s.id]||{}).status;if(st&&n[st]!==undefined){n[st]++;done++}});
+    var t=all.length;
+    $('#bar').innerHTML='';
+    ['ok','warn','ko','block'].forEach(function(k,i){var v=n[['ok','remark','ko','block'][i]];$('#bar').appendChild(el('i',{class:'b-'+k,style:'width:'+(100*v/t)+'%'}))});
+    $('#bar').setAttribute('aria-valuenow',done);$('#bar').setAttribute('aria-valuemax',t);
+    $('#counts').innerHTML='<span><b>'+done+'/'+t+'</b> étapes</span><span><b>'+n.ok+'</b> OK</span><span><b>'+n.remark+'</b> remarques</span><span><b>'+n.ko+'</b> KO</span><span><b>'+n.block+'</b> bloquées</span>';
+    M.phases.forEach(function(p){var c=p.steps.filter(function(s){return (mine[s.id]||{}).status}).length;var e=$('#nc-'+p.id);if(e)e.textContent=c+'/'+p.steps.length});
+    applyFilter();
+  }
+  function applyFilter(){
+    steps().forEach(function(s){
+      var c=document.querySelector('[data-id="'+s.id+'"][data-kind="s"]'),st=(mine[s.id]||{}).status,show=true;
+      if(filter==='todo')show=!st;if(filter==='bad')show=st==='ko'||st==='block';
+      c.hidden=!show;
+    });
+  }
+  $('#filters').onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;[].forEach.call(this.children,function(x){x.setAttribute('aria-pressed',String(x===b))});applyFilter()};
+
+  function lightbox(src){var l=$('#lb');l.querySelector('img').src=src;l.hidden=false}
+  $('#lb').onclick=function(){this.hidden=true};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')$('#lb').hidden=true});
+
+  /* phase active dans la navigation */
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){[].forEach.call(nav.children,function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    [].forEach.call(document.querySelectorAll('.phase'),function(p){io.observe(p)});
+  }
+
+  summary();
+
+  function applyRows(rows){
+    var oth={};
+    rows.forEach(function(x){
+      x=x||{};
+      if(x.uid===uid){ if(!queue[x.step]&&!timers[x.step]){mine[x.step]=x;paint(x.step)} }
+      else if(x.status){var o=oth[x.step]||(oth[x.step]={n:0,ko:0});o.n++;if(x.status==='ko'||x.status==='block')o.ko++}
+    });
+    others=oth;steps().forEach(function(s){paint(s.id)});M.missions.forEach(function(m){paint(m.id)});paint('_global');
+  }
+
+  /* ---------- version web (serveur de recette) : prénom, API (plus de code d'accès, 14/10) ---------- */
+  function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function webReady(){
+    var api=window.CAHIER_API, name=lsGet('cahier.name');
+    uid=lsGet('cahier.uid'); if(!uid){uid='t'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsSet('cahier.uid',uid)}
+    function get(){return fetch(api+'?mod='+encodeURIComponent(M.id)).then(function(r){if(!r.ok)throw {code:r.status};return r.json()})}
+    function start(){
+      myName=name;
+      db={doc:function(){return {set:function(d){
+        return fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},d,{name:name}))})
+          .then(function(r){if(!r.ok)throw {code:r.status};return r.json()});
+      }}}};
+      $('#me').classList.add('live');
+      $('#meTxt').textContent=name+' · vos retours sont enregistrés automatiquement.';
+      var load=function(){get().then(function(j){applyRows(j.rows||[])},function(){})};
+      load(); setInterval(load,20000);
+    }
+    function gate(msg){
+      var g=$('#gate'); g.hidden=false; $('#g-msg').textContent=msg||'';
+      $('#g-name').value=name;
+      $('#g-form').onsubmit=function(e){
+        e.preventDefault(); name=$('#g-name').value.trim();
+        if(!name){$('#g-msg').textContent='Indiquez votre prénom : il accompagne vos retours.';return}
+        lsSet('cahier.name',name); g.hidden=true; start();
+      };
+      setTimeout(function(){$('#g-name').focus()},50);
+    }
+    if(name){start()} else gate();
+  }
+
+  /* ---------- capacités : se brancher quand elles répondent ---------- */
+  function ready(){
+    if(window.CAHIER_API){webReady();return}
+    if(!window.claude||!window.claude.use){setTimeout(ready,150);return}
+    Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+      db=r[0];var user=r[1];
+      if(!db||!user){$('#meTxt').textContent='Lecture seule';ro('Vous consultez ce cahier sans pouvoir y répondre. Ouvrez-le depuis votre compte Claude pour que vos retours soient enregistrés.');return}
+      return Promise.all([user.id(),user.me()]).then(function(v){
+        uid=v[0];myName=(v[1]&&v[1].name)||'';
+        if(!uid){$('#meTxt').textContent='Lecture seule';ro('Identité introuvable : vos retours ne seront pas enregistrés.');db=null;return}
+        $('#me').classList.add('live');
+        $('#meTxt').textContent=(myName?'Connecté en tant que '+myName+' · ':'')+'vos retours sont enregistrés automatiquement.';
+        unsub=db.collection('retours').where('mod','==',M.id).onSnapshot(function(snap){
+          applyRows(snap.docs.map(function(d){return d.data()}));
+        },function(e){ro('Lecture des retours impossible ('+(e&&e.code||'erreur')+').')});
+      });
+    });
+  }
+  ready();
+})();
+</script>
+
+</body></html>

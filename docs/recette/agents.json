@@ -1,0 +1,1461 @@
+{
+  "id": "agents",
+  "title": "Agents",
+  "hook": "Confiez un vrai travail à un Agent : il planifie, vous demande votre accord, livre. Votre rôle : vérifier qu'on peut lui faire confiance.",
+  "cost": "Coût : 40 à 100 crédits par travail",
+  "kit": [
+    "Une demande concrète et courte (un texte, une image)",
+    "Le cahier Chat déjà parcouru (conseillé)"
+  ],
+  "warn": "répartissez les rubriques entre testeurs pour ne pas épuiser les crédits de l'espace.",
+  "intro": "Dans une agence, beaucoup de tâches prennent du temps sans demander de génie : une veille concurrentielle, un compte rendu, une série de visuels à décliner, un dossier à préparer avant une réunion. Les Agents sont faits pour cela. Un Agent est un collaborateur IA spécialisé, réglé par l'administration : son métier, ses consignes, les outils qu'il a le droit d'utiliser, les modes qu'il accepte. Vous lui confiez un travail depuis le Chat. Il l'exécute en plusieurs étapes que vous voyez défiler, puis il rend un livrable, c'est-à-dire le texte, l'image, la vidéo ou le son qu'il a produit pour vous. Le Chat simple répond tout de suite et convient aux questions et aux idées rapides. L'Agent convient aux tâches plus longues ou plus concrètes. En contrepartie, il consomme des crédits (l'unité de consommation de votre espace) : on lui fixe donc un budget, et il vous demande votre accord avant une action sensible. Depuis le 08/10, l'application a changé sur trois points que ce cahier couvre : les Agents utilisent vos propres connecteurs (page « Connecteurs »), une action d'application qui écrit (envoyer un e-mail, créer un événement) attend votre accord dans une carte, et les Agents Claude cherchent de nouveau sur le web. Ce cahier est à la fois un test et un tutoriel. Il vous apprend à confier un travail, à le surveiller, à l'arrêter, à le reprendre, à récupérer son livrable, à régler ce que l'Agent peut faire avec vos connecteurs et à le faire répéter avec une Routine. À la fin, vous saurez expliquer à vos collègues à quoi sert chaque écran et pourquoi on clique à chaque endroit. Comptez environ 2 h 30 pour tout faire, ou une rubrique à la fois.",
+  "prereq": "Un compte membre de l'espace « L'Agence X » sur https://recette.avatawork.com, avec au moins un Agent visible dans le Chat (pastilles rondes sous le titre, ou ligne « Agent » dans le menu « + »). Le 10/10, quatre Agents étaient ouverts : « Rapports (Claude) », « Rapports (OpenAI) », « Studio vidéo » et « Analyste marché ». Si vous n'en voyez aucun, notez-le et passez directement à l'étape 8.1. Aucune connaissance technique n'est nécessaire. Attention aux crédits : ils sont ceux de l'espace, partagés avec les autres testeurs, et le solde est limité. Le cahier complet coûte environ 1 000 à 1 500 crédits. Prévenez la personne qui pilote la recette avant de commencer, répartissez les rubriques entre testeurs, gardez les consignes courtes et ne lancez ni vidéo ni série d'images. Chaque étape payante indique son coût approximatif dans son astuce. Trois étapes demandent un administrateur (8.2 pour comprendre les réglages, 3.3 et 8.3 pour les provoquer) : faites-les avec la personne qui pilote la recette ou passez-les. L'administration des Agents (/admin/agents) n'est pas testée ici. Pour la rubrique 7, il faut un connecteur relié à votre compte (page « Connecteurs ») ; sinon, faites seulement 7.1, 7.2 et 7.5. Prévoyez deux onglets ouverts et, si possible, une vidéo ou un son déjà créés dans votre Bibliothèque. Les fonctions générales du Chat (modèles, pièces jointes, conversations) sont dans le cahier « Chat », le détail des Routines dans le cahier « Routines ».",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Premier travail, simple et peu coûteux",
+      "lead": "Repérer les Agents, en choisir un, lui confier une petite tâche.",
+      "why": "C'est la première chose à savoir faire avec les Agents. On y va dès qu'on a une tâche à déléguer plutôt qu'une simple question à poser. Vous apprenez ici à voir qui est disponible, à choisir un collaborateur IA et à lui confier un petit travail pour comprendre comment il fonctionne. Les essais restent volontairement courts pour consommer très peu de crédits.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Repérer les Agents sur l'accueil",
+          "why": "Quand vous arrivez dans le Chat avec une tâche à déléguer, vous devez voir d'un coup d'œil qui peut vous aider, comme on regarde l'organigramme d'une équipe avant de choisir à qui écrire. Chaque Agent a un nom et un rôle fixés par l'administration. Les pastilles rondes de l'accueil sont leurs visages. Sans ce repère, on poserait tout au Chat simple sans penser à déléguer.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, ouvrez « Chat ». Puis cliquez sur le « + » en haut de la barre de gauche (info-bulle « Nouveau ») et choisissez « Nouvelle conversation ».",
+              "why": "Pour partir d'un écran vide. Les pastilles d'Agents ne s'affichent que sur l'accueil d'une conversation neuve."
+            },
+            {
+              "do": "Sous le titre « Discuter avec l'IA », repérez la rangée de pastilles rondes.",
+              "why": "Chaque pastille est un Agent que l'administration a ouvert à votre espace. Aucune pastille veut dire qu'aucun Agent n'est disponible pour vous."
+            },
+            {
+              "do": "Passez la souris sur chaque pastille.",
+              "why": "L'info-bulle affiche « Nom · rôle ». C'est ce qui permet de choisir le bon collaborateur pour la bonne tâche."
+            },
+            {
+              "do": "Regardez le texte gris du champ de saisie.",
+              "why": "Il s'écrit lettre à lettre et commence par « @ » suivi du nom d'un Agent et du début de sa description. Il rappelle qu'on peut appeler un Agent en tapant @ (étape 1.3)."
+            },
+            {
+              "do": "Cliquez sur une pastille.",
+              "why": "Cela choisit cet Agent pour votre prochain message et place le curseur dans le champ, prêt à écrire."
+            }
+          ],
+          "tip": "L'accueil montre 8 pastilles au plus. Les autres Agents sont dans le menu « + » › « Agent ». Coût : aucun.",
+          "say": "Repérez les pastilles rondes de l'accueil et survolez-les pour savoir quel Agent fait quoi.",
+          "what": "Que les Agents se voient dès l'accueil du Chat et que l'on devine ce que chacun sait faire.",
+          "more": [
+            "Après avoir cliqué sur une pastille, retirez la puce avec sa croix. Revenez-vous bien à l'état de départ ?",
+            "Choisissez un assistant (« + » › « Assistant »). Les pastilles restent-elles sur l'accueil ?",
+            "Sans lire les rôles, devinez à quel Agent confier un script vidéo, un rapport client ou une veille. Les noms suffisent-ils ?",
+            "Une description contient-elle encore une mention de test, comme « (essai t20) » ? Notez-la."
+          ],
+          "expect": "Les pastilles s'affichent sans erreur, chacune avec un nom et un rôle au survol. Le texte du champ présente les Agents tour à tour.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Choisir un Agent avec le menu « + »",
+          "why": "Vous avez une tâche précise et vous voulez choisir vous-même le collaborateur plutôt que de laisser le Chat décider. Le menu « + » regroupe tout ce qui accompagne un message : fichiers, Bibliothèque, dossier de travail, Agent. Choisir soi-même évite qu'une demande parte au Chat simple alors qu'elle mérite un Agent, ou vers un Agent qui n'a pas les bons outils. Pour une question simple, ce choix est inutile.",
+          "how": [
+            {
+              "do": "Cliquez sur le « + » à gauche du champ de saisie (info-bulle « Ajouter et choisir »).",
+              "why": "C'est le menu de tout ce qui accompagne votre message. Il garde le champ de saisie propre."
+            },
+            {
+              "do": "Repérez la ligne « Agent » et son texte gris, par exemple « Automatique · Demander mon accord ».",
+              "why": "Le premier mot dit qui travaille (« Automatique » : le Chat décide). Le second dit ce que l'Agent pourra faire sans vous demander (le mode, étape 2.1)."
+            },
+            {
+              "do": "Cliquez sur « Agent » et lisez la liste.",
+              "why": "« Automatique » porte la phrase « Le chat fait appel à un Agent quand il faut agir. ». Chaque Agent suit avec sa description."
+            },
+            {
+              "do": "Repérez la ligne « Utilise : » sous certains Agents.",
+              "why": "Elle nomme vos propres connecteurs que cet Agent pourra utiliser quand vous le lancez (rubrique 7). Sans connecteur relié à votre compte, la ligne n'apparaît pas : c'est normal."
+            },
+            {
+              "do": "Choisissez un Agent.",
+              "why": "Une puce à son nom apparaît à côté du « + », avec le sélecteur de mode, et le texte du champ reprend sa description. Ce choix vaut pour le prochain message seulement : après l'envoi, la puce repasse sur « Automatique »."
+            },
+            {
+              "do": "Cliquez sur la croix de la puce (« Revenir à l'automatique »).",
+              "why": "Pour annuler votre choix et rendre la décision au Chat, sans rien envoyer."
+            }
+          ],
+          "tip": "La croix de la puce remet aussi le mode par défaut. Coût : aucun.",
+          "say": "Quand vous voulez choisir vous-même le collaborateur, ouvrez le « + » puis « Agent ». La croix de la puce rend la décision au Chat.",
+          "what": "Que le menu « + » permette de choisir un Agent précis ou de laisser le Chat décider.",
+          "more": [
+            "Comparez la ligne « Utilise : » avec vos connecteurs de la page « Connecteurs ». Les noms correspondent-ils ?",
+            "Choisissez un Agent puis rechargez la page avec F5. La puce est-elle conservée ou perdue ?",
+            "Ouvrez le menu « + » sur un téléphone. La liste des Agents reste-t-elle lisible et cliquable ?"
+          ],
+          "expect": "La liste propose « Automatique » et au moins un Agent avec sa description. Le choix se voit dans une puce que l'on peut retirer.",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Appeler un Agent avec « @ »",
+          "why": "Quand vous écrivez et que vous ne voulez pas lâcher le clavier, taper @ est plus rapide que le menu. C'est comme mentionner un collègue dans un message : vous nommez celui qui doit faire le travail. Le résultat est le même qu'avec le menu « + ».",
+          "how": [
+            {
+              "do": "Dans un champ vide, tapez « @ » suivi des deux premières lettres du nom d'un Agent.",
+              "why": "Le Chat reconnaît la mention et propose les Agents dont le nom contient ces lettres."
+            },
+            {
+              "do": "Cliquez sur l'un des Agents de la liste, ou appuyez sur Entrée.",
+              "why": "Entrée prend le premier de la liste. C'est pratique quand vos lettres suffisent à l'identifier."
+            },
+            {
+              "do": "Vérifiez que la mention a disparu du texte et que la puce de l'Agent est apparue à côté du « + ».",
+              "why": "La mention n'est qu'un moyen de choisir. Elle s'efface pour ne pas partir avec votre consigne."
+            },
+            {
+              "do": "N'envoyez rien. Cliquez sur la croix de la puce.",
+              "why": "Pour annuler le test sans lancer de travail ni dépenser de crédits."
+            }
+          ],
+          "tip": "La liste montre 6 Agents au plus : tapez plus de lettres pour affiner. Une adresse e-mail ne déclenche pas la liste. Coût : aucun.",
+          "say": "Tapez « @ » et le début d'un nom pour appeler un Agent sans quitter le clavier.",
+          "what": "Que la mention « @ » soit un raccourci fiable pour choisir un Agent en écrivant.",
+          "more": [
+            "Tapez « @xyz » avec des lettres qui ne correspondent à aucun Agent. Que montre l'écran ?",
+            "Écrivez « paul@agence.com ». La liste des Agents s'ouvre-t-elle à tort ?",
+            "Choisissez un Agent avec « @ », puis un autre avec le menu « + ». Lequel est retenu ?"
+          ],
+          "expect": "La liste suit ce que vous tapez. Le choix pose la puce et efface la mention du texte.",
+          "shot": null
+        },
+        {
+          "id": "1.4",
+          "title": "Confier une première petite tâche",
+          "why": "C'est le cœur du module. Vous confiez un vrai petit travail et vous regardez l'Agent du début à la fin. Un travail est une demande confiée à un Agent, de son lancement à sa fin. Contrairement à une réponse de Chat qui arrive d'un bloc, l'Agent travaille en étapes visibles, montre ce qu'il dépense et rend un livrable. Pour une phrase ou une idée rapide, le Chat simple suffit et coûte moins.",
+          "how": [
+            {
+              "do": "Choisissez « Rapports (OpenAI) » ou un autre Agent qui rédige. Écrivez « Rédige en 5 lignes une présentation d'agence de communication pour un site web, ton chaleureux. » et appuyez sur Entrée.",
+              "why": "Une consigne courte et précise limite le temps et les crédits. Plus elle est claire, moins l'Agent risque de se tromper."
+            },
+            {
+              "do": "Lisez la première phrase du Chat, du type « Je confie votre demande à… ».",
+              "why": "C'est la passation. Le Chat vous dit à quel Agent il a confié la tâche : vous savez qui travaille."
+            },
+            {
+              "do": "Cliquez sur « Ma consigne pour… » pour déplier le texte transmis à l'Agent.",
+              "why": "Vous voyez exactement ce que l'Agent a reçu. Quand le résultat déçoit, on vérifie d'abord ici si la consigne a été bien transmise."
+            },
+            {
+              "do": "Si une carte avec « Lancer » et « Annuler » apparaît, cliquez sur « Lancer ».",
+              "why": "Certains Agents demandent un budget avant de travailler (étape 2.2). Sinon, l'Agent part tout seul."
+            },
+            {
+              "do": "Repérez le badge « … s'en occupe », puis la ligne de l'Agent avec son nom, son rôle et l'heure.",
+              "why": "Le badge confirme que le travail a démarré. La ligne montre qui travaille et depuis quand."
+            },
+            {
+              "do": "Regardez le bas du bloc : une ligne animée dit ce que l'Agent fait maintenant, avec un chronomètre et le bouton « Arrêter ».",
+              "why": "Vous suivez ce qu'il fait au lieu d'attendre sans rien voir. La ligne « Travail en cours » au-dessus se déplie pour lire les étapes passées."
+            },
+            {
+              "do": "Attendez que la ligne devienne « N étapes traitées » et que « Terminé » apparaisse.",
+              "why": "Ce sont les signes que le travail est fini. La carte du livrable apparaît dans le bloc."
+            },
+            {
+              "do": "À droite de la ligne de l'Agent, lisez la durée et le coût en crédits.",
+              "why": "Ces deux chiffres disent ce que ce type de travail coûte. Ils aident à choisir plus tard entre un Chat simple et un Agent."
+            },
+            {
+              "do": "Lisez la phrase finale du Chat, « C'est fait : … a terminé, et ce qu'il vous a préparé est juste au-dessus. ».",
+              "why": "Le Chat reprend la parole pour clore la tâche et vous montre où est le livrable."
+            }
+          ],
+          "tip": "Coût : environ 40 à 100 crédits (un texte de 400 mots a coûté 55 crédits le 09/10). Notez le temps avant le premier signe de vie de l'Agent.",
+          "say": "Quand vous confiez un petit travail, regardez les étapes, la durée et le coût en crédits, puis ouvrez le livrable.",
+          "what": "Que l'Agent prenne une consigne courte, travaille sous vos yeux et rende un résultat.",
+          "more": [
+            "Envoyez une consigne volontairement floue, comme « Fais-moi un truc pour demain ». L'Agent pose-t-il une question ou invente-t-il ?",
+            "Pendant qu'il travaille, ouvrez une autre conversation dans « Récents » puis revenez. Le travail est-il toujours là ?",
+            "Lancez la même consigne avec « Rapports (Claude) ». Comparez la durée, le coût et le ton avec « Rapports (OpenAI) »."
+          ],
+          "expect": "Le Chat annonce la passation, la consigne est lisible, l'Agent travaille sous son nom, le livrable apparaît, la durée et le coût s'affichent à la fin.",
+          "shot": "1.4"
+        },
+        {
+          "id": "1.5",
+          "title": "Laisser le Chat décider (Automatique)",
+          "why": "Au quotidien, vous n'allez pas choisir un Agent à chaque message. « Automatique » laisse le Chat juger si la demande se règle en une réponse ou si elle mérite un Agent. C'est le mode que la plupart de vos collègues utiliseront : il ne doit pas mobiliser un Agent, et dépenser des crédits, pour une simple idée de slogan. L'administration précise pour chaque Agent quand le proposer. Les critères exacts du Chat sont à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Ouvrez une nouvelle conversation et vérifiez qu'aucune puce d'Agent n'est posée à côté du « + ».",
+              "why": "Sans puce, vous êtes en « Automatique » : c'est le Chat qui décide."
+            },
+            {
+              "do": "Envoyez « Donne-moi trois idées de slogan pour une boulangerie. » et notez si le Chat répond seul.",
+              "why": "Une réponse suffit. On vérifie que le Chat ne mobilise pas un Agent pour rien."
+            },
+            {
+              "do": "Envoyez « Cherche deux articles récents sur la publicité à Abidjan et résume chacun en deux lignes avec son lien, budget maximum 80 crédits. »",
+              "why": "Cette demande a plusieurs étapes (chercher, trier, résumer, citer). C'est le genre de travail que l'on délègue. Le budget dans la phrase plafonne la dépense."
+            },
+            {
+              "do": "Si un Agent prend la main, relevez son nom et dites s'il convient à la demande.",
+              "why": "C'est ainsi que l'on juge si le choix automatique est pertinent. Un mauvais choix se signale."
+            }
+          ],
+          "tip": "Coût : environ 5 crédits pour la première demande, jusqu'à 80 pour la seconde. Cliquez sur « Arrêter » si elle s'éternise.",
+          "say": "Laissez « Automatique » quand vous hésitez : le Chat répond seul aux demandes simples et confie les plus longues à un Agent.",
+          "what": "Que le Chat réponde seul aux demandes simples et ne confie à un Agent que ce qui demande du travail.",
+          "more": [
+            "Demandez au Chat « Quels Agents puis-je utiliser ? ». Sa réponse correspond-elle aux pastilles de l'accueil ?",
+            "Envoyez deux fois la même demande à plusieurs étapes dans deux conversations. Le même Agent est-il choisi ?",
+            "Notez toute phrase du Chat qui annonce qu'un Agent travaille alors qu'aucun bloc d'Agent n'apparaît."
+          ],
+          "expect": "La demande simple reste dans le Chat. La demande à plusieurs étapes est confiée à un Agent nommé, ou le Chat y répond seul sans prétendre avoir fait appel à quelqu'un.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Accords, questions et plan",
+      "lead": "Décider ce que l'Agent peut faire seul, répondre à ses questions, lui demander un plan.",
+      "why": "Un Agent peut agir : créer des images, utiliser vos connecteurs, dépenser des crédits. Cette rubrique vous apprend à garder le contrôle. On règle ce qu'il peut faire sans demander, on fixe son budget, on valide ou on refuse ses actions sensibles, on répond à ses questions et on lui demande un plan avant qu'il agisse. C'est ce qui permet de lui confier un travail en confiance, y compris quand il touche à quelque chose de coûteux ou de visible par un client.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Régler ce que l'Agent peut faire sans demander",
+          "why": "Quand vous confiez un travail à un stagiaire, soit il vous demande avant chaque geste important, soit il décide seul. Le sélecteur de mode règle exactement cela. Un accord est le « oui » que l'Agent attend avant une action sensible, comme créer une image payante ou utiliser un connecteur. Les simples lectures et les actions pré-autorisées n'en demandent pas. Le mode est figé à l'envoi de la demande : on ne peut plus le changer pour un travail parti. Pour débuter, gardez « Demander mon accord ».",
+          "how": [
+            {
+              "do": "Choisissez « Studio vidéo » dans le menu « + » › « Agent ».",
+              "why": "Les modes dépendent de l'Agent : l'administration décide lesquels il permet. Studio vidéo les permet tous."
+            },
+            {
+              "do": "Repérez le petit sélecteur vertical à droite de la puce.",
+              "why": "C'est une molette qui se tourne cran par cran, du plus prudent au plus libre, puis « Planifier d'abord » si l'Agent l'autorise."
+            },
+            {
+              "do": "Survolez-le.",
+              "why": "Une info-bulle explique en une phrase le cran courant."
+            },
+            {
+              "do": "Faites-le tourner avec la molette de la souris, en le faisant glisser, avec les flèches du clavier ou avec ses petits chevrons.",
+              "why": "Pour passer d'un cran à l'autre et lire l'aide de chacun avant de choisir."
+            },
+            {
+              "do": "Arrêtez-vous sur « Demander mon accord ».",
+              "why": "L'aide dit « Il vous demande avant chaque modification. ». C'est le cran à garder pour la suite du cahier."
+            },
+            {
+              "do": "Arrêtez-vous sur « Décider pour moi ».",
+              "why": "« Une relecture automatique décide à votre place pour les actions sensibles, et vous rend la main si elle refuse trois fois. »"
+            },
+            {
+              "do": "Arrêtez-vous sur « Accès complet ».",
+              "why": "« Il agit sans rien demander et ne vous interrompt jamais, pas même pour une question. » Seule limite : un outil de connecteur réglé sur « Ne jamais autoriser » reste bloqué (rubrique 7)."
+            },
+            {
+              "do": "Arrêtez-vous sur « Planifier d'abord ».",
+              "why": "« Il prépare un plan et ne modifie rien. » L'icône de la puce devient une liste cochée. C'est le sujet de l'étape 2.6."
+            },
+            {
+              "do": "Revenez sur « Demander mon accord ».",
+              "why": "Les étapes suivantes en ont besoin pour voir apparaître les cartes d'accord."
+            }
+          ],
+          "tip": "Après l'envoi, la puce repasse sur « Automatique » mais le cran choisi reste. Vérifiez-le avant chaque nouveau message. Coût : aucun.",
+          "say": "Choisissez le cran selon la confiance que vous avez dans le travail, et gardez « Demander mon accord » pour débuter.",
+          "what": "Que le sélecteur de mode soit compréhensible et que chaque cran change vraiment le comportement.",
+          "more": [
+            "Choisissez « Analyste marché » puis « Rapports (Claude) ». Combien de crans chacun propose-t-il ? Sur quel cran le sélecteur démarre-t-il ?",
+            "Changez d'Agent alors qu'un cran est choisi. Le cran est-il conservé ou remplacé ?",
+            "Sans lire l'aide, devinez la différence entre « Décider pour moi » et « Accès complet ». Notez ce qui vous inquiète."
+          ],
+          "expect": "Le sélecteur propose les crans permis par l'Agent choisi, chacun avec une aide lisible. Le cran de départ est celui que l'administration a fixé pour l'Agent.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "La carte « Lancer » et son budget maximum",
+          "why": "Avant de lancer un travail, il est prudent de fixer un plafond. Le budget maximum est la somme de crédits à laquelle l'Agent s'arrête, même s'il n'a pas fini. Seul ce qu'il utilise est débité : un budget de 20 crédits ne coûte pas 20 crédits si le travail en utilise 6. La carte « Lancer » apparaît seulement si l'administration a activé « Demander un budget avant de travailler » pour cet Agent et si le cran est « Demander mon accord ». Sinon l'Agent part aussitôt, plafonné au montant écrit dans la demande s'il y en a un.",
+          "how": [
+            {
+              "do": "Gardez « Demander mon accord », choisissez un Agent et envoyez « Rédige en 3 lignes une accroche pour un salon de coiffure. »",
+              "why": "Une petite consigne teste la carte sans dépenser beaucoup."
+            },
+            {
+              "do": "Si une carte apparaît sous « Ma consigne pour… », lisez-la.",
+              "why": "Elle porte le mode choisi, un lien « Budget : N crédits » et deux boutons, « Lancer » et « Annuler ». L'estimation du travail s'affiche à droite de la ligne de l'Agent (« ≈ N crédits »)."
+            },
+            {
+              "do": "Cliquez sur « Budget : N crédits ».",
+              "why": "Le champ « Budget maximum » s'ouvre avec « L'Agent s'arrête à ce montant. Seul ce qu'il utilise est débité. » et votre solde (« Disponible : N crédits »)."
+            },
+            {
+              "do": "Gardez le montant proposé et cliquez sur « Lancer ».",
+              "why": "Vous signez ce plafond. Le travail démarre et le badge « … s'en occupe » remplace la carte."
+            },
+            {
+              "do": "Si aucune carte n'apparaît et que l'Agent part aussitôt, notez son nom.",
+              "why": "C'est un réglage d'administration propre à chaque Agent, pas une panne. La note permet de savoir lesquels demandent un budget."
+            }
+          ],
+          "tip": "Coût : environ 20 à 40 crédits. Vous pouvez aussi écrire le plafond dans la demande, par exemple « budget maximum 20 crédits ».",
+          "say": "Quand une carte « Lancer » apparaît, relisez la consigne et fixez le budget maximum avant de cliquer.",
+          "what": "Que la carte de lancement laisse fixer le budget maximum avant que l'Agent démarre.",
+          "more": [
+            "Saisissez 0, puis un montant supérieur à votre solde. « Lancer » se bloque-t-il ?",
+            "Cliquez sur « Annuler », puis rechargez la page. La carte reste-t-elle annulée ?",
+            "Laissez la carte plus d'une heure sans y toucher. L'en-tête doit annoncer « proposition expirée »."
+          ],
+          "expect": "Le budget est modifiable, borné par le solde, et « Lancer » démarre le travail. « Annuler » ferme définitivement la proposition.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Autoriser une action",
+          "why": "C'est le garde-fou central des Agents. Quand un Agent veut faire une action qui a un effet, comme créer une image payante ou utiliser un de vos connecteurs, il s'arrête, dit ce qu'il va faire et ce que cela coûte, et attend votre autorisation. Vous évitez les dépenses imprévues et les envois non voulus. La carte n'apparaît qu'en « Demander mon accord » et seulement pour les actions qui ne sont pas pré-autorisées. Écrire une réponse ou déposer un fichier livrable est pré-autorisé : ne vous attendez pas à une carte pour cela.",
+          "how": [
+            {
+              "do": "Choisissez « Studio vidéo » et vérifiez que le sélecteur indique « Demander mon accord ».",
+              "why": "Créer une image coûte des crédits : c'est l'action typique qui demande un accord. En « Décider pour moi », une relecture automatique peut trancher sans carte."
+            },
+            {
+              "do": "Écrivez « Crée une image carrée d'une tasse de café fumante sur une table en bois. » et envoyez.",
+              "why": "Une consigne simple suffit. L'Agent choisit d'abord un modèle d'image, puis prépare la génération : comptez une minute avant la carte. Si le Chat écrit « Je lance la génération tout de suite », rien n'est encore lancé."
+            },
+            {
+              "do": "Regardez la ligne d'état sous le bloc : « Studio vidéo attend votre autorisation ».",
+              "why": "Le travail est en pause tant que vous n'avez pas répondu. Le fil indique « En pause »."
+            },
+            {
+              "do": "Lisez la carte « Autoriser cette action ? ».",
+              "why": "Elle nomme l'action, ses réglages lisibles (modèle, format, description, titre) et « Coût estimé : environ N crédits » (44 avec Seedream 4.5 le 10/10). Vous décidez en connaissance de cause."
+            },
+            {
+              "do": "Pour cette étape, ne cliquez pas sur « Autoriser » : passez à l'étape 2.4 et refusez.",
+              "why": "« Autoriser » débite réellement le coût annoncé. Refuser ne coûte pas l'image."
+            }
+          ],
+          "tip": "Coût : environ 20 à 60 crédits de réflexion de l'Agent, sans l'image si vous refusez. Avec « Rapports (OpenAI) » en « Demander mon accord », la création d'un fichier (bienvenue.txt) s'est faite sans carte et a coûté environ 39 crédits : c'est normal, un livrable est pré-autorisé.",
+          "say": "Quand l'Agent demande « Autoriser cette action ? », lisez ce qu'elle fera et ce qu'elle coûte avant de répondre.",
+          "what": "Que l'Agent s'arrête pour demander l'accord avant une action sensible, en disant ce qu'elle fera et ce qu'elle coûtera.",
+          "more": [
+            "Ouvrez la flèche à côté d'« Autoriser » et lisez les choix avant d'en utiliser un : « Autoriser », « Toujours pour ce travail », « Modifier avant d'autoriser », « Refuser ».",
+            "Ouvrez la même conversation dans un second onglet. La carte y est-elle aussi ?",
+            "Demandez à un collègue d'ouvrir une conversation partagée avec une carte en attente. Seule la personne qui a lancé le travail doit voir les boutons."
+          ],
+          "expect": "La carte dit ce que l'action fera et son coût estimé, et l'Agent « attend votre autorisation ». Une création de fichier ou une réponse écrite ne déclenche pas de carte.",
+          "shot": "2.3"
+        },
+        {
+          "id": "2.4",
+          "title": "Refuser, modifier, autoriser pour tout le travail",
+          "why": "Autoriser n'est pas la seule réponse. Vous pouvez corriger l'action avant qu'elle parte, la refuser en disant quoi faire à la place, ou l'autoriser pour la suite du travail. Cela évite de recommencer toute la demande quand l'Agent est presque dans le bon, et de cliquer vingt fois sur « Autoriser ». Un refus est transmis à l'Agent avec la consigne de ne pas retenter la même action.",
+          "how": [
+            {
+              "do": "Sur la carte de l'étape 2.3, ouvrez la flèche et choisissez « Refuser ».",
+              "why": "Les réponses autres qu'« Autoriser » sont rangées dans ce menu pour que le bouton principal reste simple."
+            },
+            {
+              "do": "Dans « À faire à la place (facultatif) », écrivez « Propose plutôt trois idées d'images en texte. » puis cliquez sur « Refuser ».",
+              "why": "Votre alternative est transmise à l'Agent pour qu'il propose autre chose au lieu de s'arrêter. Le champ accepte 500 caractères. Si le premier clic ne répond pas, cliquez une seconde fois et notez-le."
+            },
+            {
+              "do": "Lisez « Action refusée. » puis la suite.",
+              "why": "Le travail continue : l'Agent tient compte de votre refus. Ses crédits peuvent encore monter un peu le temps qu'il réponde."
+            },
+            {
+              "do": "Provoquez une nouvelle carte avec une autre scène (« un croissant sur une assiette blanche »). Ouvrez la flèche et choisissez « Modifier avant d'autoriser ».",
+              "why": "Vous corrigez un champ de la demande, par exemple la description, sans refaire toute la consigne."
+            },
+            {
+              "do": "Changez la description et regardez la ligne de coût.",
+              "why": "« Calcul du coût… » s'affiche quand vous changez un nombre, puis le coût recalculé. Vous validez en connaissant le nouveau prix."
+            },
+            {
+              "do": "Cliquez sur « Autoriser avec mes modifications », ou sur « Annuler » puis « Refuser » si vous ne voulez pas payer l'image.",
+              "why": "L'action part avec vos corrections, pas avec la version de l'Agent. C'est la seule réponse de l'étape qui dépense le coût de l'image."
+            },
+            {
+              "do": "Sur un autre travail qui enchaîne des actions identiques, choisissez « Toujours pour ce travail ».",
+              "why": "« Action autorisée. Elle ne vous sera plus demandée pour cette demande. » Cela ne vaut ni pour votre espace ni pour une autre demande."
+            }
+          ],
+          "tip": "Coût : environ 40 à 80 crédits, plus 44 si vous autorisez l'image modifiée. « Toujours pour ce travail » et « Modifier avant d'autoriser » manquent pour certaines actions, notamment celles d'un connecteur (étape 7.3) : c'est prévu.",
+          "say": "Quand une carte ne convient pas tout à fait, modifiez-la, ou refusez en disant quoi faire à la place, plutôt que de tout recommencer.",
+          "what": "Que refuser ou modifier une action soit simple et que l'Agent s'adapte.",
+          "more": [
+            "Refusez trois fois la même action. L'Agent insiste-t-il, abandonne-t-il, ou vous le dit-il ?",
+            "Collez un texte très long dans « À faire à la place ». Le champ s'arrête-t-il à 500 caractères ?",
+            "Après un refus, cliquez sur « Arrêter ». Le Chat annonce-t-il « C'est fait » alors que rien n'a été produit ? Notez la phrase."
+          ],
+          "expect": "Une action modifiée part avec vos changements et le coût mis à jour. Un refus est pris en compte et l'Agent en tient compte dans la suite.",
+          "shot": null
+        },
+        {
+          "id": "2.5",
+          "title": "Répondre aux questions de l'Agent",
+          "why": "Une consigne floue donne un résultat flou. Plutôt que de deviner et de vous faire payer un livrable à refaire, l'Agent peut s'arrêter pour vous poser jusqu'à trois questions dans une seule carte. Vous répondez en quelques clics et il reprend avec les bonnes informations. En « Accès complet », il ne pose jamais de question. Avant une production coûteuse, il peut aussi joindre « Le plan » : ses étapes avec un coût estimé.",
+          "how": [
+            {
+              "do": "Choisissez un Agent en « Demander mon accord » et envoyez « Prépare-moi une présentation pour le client. »",
+              "why": "La consigne est volontairement floue (quel client, quel sujet, quel ton ?) pour provoquer des questions."
+            },
+            {
+              "do": "Quand la ligne d'état dit « … attend vos réponses », lisez la carte de questions.",
+              "why": "Le travail est suspendu tant que vous n'avez pas répondu. Toutes les questions arrivent dans une seule carte, sous le bloc de l'Agent, pour vous faire gagner du temps."
+            },
+            {
+              "do": "Si un encadré « Le plan » apparaît au-dessus, lisez les étapes et le « Total estimé ».",
+              "why": "Vous savez ce que l'Agent prévoit de produire et combien cela coûtera avant de répondre."
+            },
+            {
+              "do": "Choisissez une réponse proposée, puis « Suivant ».",
+              "why": "Les réponses proposées vont plus vite que d'écrire. Rien n'est coché d'avance : vous choisissez vraiment."
+            },
+            {
+              "do": "Sur une autre question, utilisez « Autre chose... » et écrivez votre réponse.",
+              "why": "Les choix proposés ne couvrent pas tout. Vous pouvez toujours répondre avec vos mots."
+            },
+            {
+              "do": "Sur une question sans importance, cliquez sur « Passer la question ».",
+              "why": "L'Agent reçoit « Pas de préférence : décidez vous-même. » et continue."
+            },
+            {
+              "do": "Revenez en arrière avec « Question précédente », puis validez la dernière avec « Continuer ».",
+              "why": "Pour relire ou corriger avant d'envoyer. « Réponse transmise. » confirme l'envoi."
+            },
+            {
+              "do": "Dépliez ensuite la ligne « Questions » au-dessus du fil.",
+              "why": "Vos réponses y sont gardées pour les relire plus tard."
+            }
+          ],
+          "tip": "Coût : environ 40 à 80 crédits. La croix de la carte (« Fermer et répondre avec vos propres mots ») la ferme : vous répondez alors dans le champ de saisie.",
+          "say": "Répondez aux questions de l'Agent plutôt que de les passer : une bonne réponse évite un livrable à refaire.",
+          "what": "Que l'Agent pose ses questions quand la consigne est ambiguë et que répondre soit simple.",
+          "more": [
+            "Passez toutes les questions. L'Agent travaille-t-il quand même ?",
+            "Passez le sélecteur sur « Accès complet » et renvoyez la même consigne floue. L'Agent pose-t-il des questions ?",
+            "Les questions et les réponses proposées sont-elles en bon français, avec leurs accents ?"
+          ],
+          "expect": "Les questions arrivent dans une seule carte. On peut répondre, passer ou écrire sa réponse. L'Agent reprend en tenant compte des réponses.",
+          "shot": null
+        },
+        {
+          "id": "2.6",
+          "title": "Demander un plan d'abord, puis approuver ou refuser",
+          "why": "Pour un travail important ou coûteux, vous pouvez demander à l'Agent de réfléchir avant d'agir. En « Planifier d'abord », il prend connaissance de ce dont il dispose, vous pose ses questions (trois au plus, dans une carte), puis rend un plan : ce qu'il ferait, dans quel ordre, avec quels résultats. Il ne modifie rien, n'envoie rien, n'écrit rien. Vous approuvez ou vous refusez. Tous les Agents n'ont pas ce cran : l'administration l'autorise Agent par Agent.",
+          "how": [
+            {
+              "do": "Choisissez « Studio vidéo » et tournez le sélecteur jusqu'au dernier cran, « Planifier d'abord ».",
+              "why": "Sur Studio vidéo l'ordre est « Demander mon accord », « Décider pour moi », « Accès complet », « Planifier d'abord ». Analyste marché et Rapports (Claude) n'ont pas ce cran : c'est un réglage, pas une panne."
+            },
+            {
+              "do": "Écrivez « Propose le plan d'un message de bienvenue de 5 lignes pour un nouveau client. » et envoyez.",
+              "why": "Une demande courte donne un plan court et peu coûteux à relire."
+            },
+            {
+              "do": "Répondez aux questions (canal, ton, éléments à inclure le 10/10) avec « Suivant » puis « Continuer ».",
+              "why": "En mode plan, l'Agent ne devine pas : il vous interroge avant de rédiger. Passer une question est permis, mais le plan sera plus générique."
+            },
+            {
+              "do": "Quand l'Agent a fini, faites défiler jusqu'à la carte « Plan » (« Prêt pour votre décision »).",
+              "why": "Le Chat annonce « Voici le plan de Studio vidéo. Approuvez-le pour lancer le travail, ou dites-moi ce qu'il faut changer. ». Rien n'a été produit."
+            },
+            {
+              "do": "Lisez le plan dans la réponse de l'Agent, juste au-dessus de la carte.",
+              "why": "Le plan est écrit dans la réponse. La carte ne porte la décision que par « Approuver » et son menu. Un bouton « Ouvrir » n'apparaît que si l'Agent a aussi déposé son plan dans un fichier : son absence n'est pas un défaut."
+            },
+            {
+              "do": "Cliquez sur « Approuver ».",
+              "why": "Le message « Plan approuvé : exécute-le comme prévu. » part tout seul et le même Agent se met au travail, avec son cran par défaut. Arrêtez-le si vous ne voulez pas payer l'exécution."
+            },
+            {
+              "do": "Refaites un plan, ouvrez la flèche d'« Approuver » et choisissez « Refuser ».",
+              "why": "Refuser ne lance rien. Le champ affiche « Une autre idée ? Écrivez-la ici » pour que vous disiez ce qu'il faut changer."
+            }
+          ],
+          "tip": "Coût : environ 40 à 100 crédits par plan, autant pour l'exécution. Le plan ne s'approuve que s'il est le dernier message de la conversation. Après le plan, remettez le sélecteur sur « Demander mon accord » : le cran « Planifier d'abord » reste choisi pour le message suivant.",
+          "say": "Quand le travail est important, demandez un plan d'abord, puis approuvez ou refusez avant que l'Agent agisse.",
+          "what": "Que « Planifier d'abord » prépare un plan sans rien modifier et laisse la décision à l'utilisateur.",
+          "more": [
+            "Envoyez un autre message avant d'approuver. Les boutons « Approuver » disparaissent-ils ?",
+            "Essayez d'approuver pendant qu'un autre travail tourne. Le bouton est-il bloqué ?",
+            "La ligne « Le suivi en direct a été interrompu. Les résultats enregistrés sont récupérés. » apparaît-elle au-dessus de la carte sans raison ? Notez-le."
+          ],
+          "expect": "L'Agent pose ses questions puis rend le plan sans rien produire d'autre, avec une carte « Plan — Prêt pour votre décision ». « Approuver » lance l'exécution par le même Agent. « Refuser » rend la main avec « Une autre idée ? Écrivez-la ici ».",
+          "shot": "2.6"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Budget et crédits",
+      "lead": "Suivre ce que coûte un travail et voir ce qui se passe quand le budget ou les crédits manquent.",
+      "why": "Chaque travail d'un Agent consomme des crédits. Cette rubrique montre comment lire ce qu'un travail coûte, ce qui se passe quand son budget est atteint et quand l'espace n'a plus de crédits. C'est ce qui permet de garder la maîtrise des dépenses quand on délègue, et d'expliquer à un collègue pourquoi un travail s'est arrêté.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Suivre le coût d'un travail",
+          "why": "Avant de faire confiance aux Agents, il faut savoir ce qu'ils coûtent. Trois chiffres se croisent : le coût estimé avant d'agir (cartes « Lancer » et « Autoriser »), les crédits engagés pendant le travail, et le coût final. Le coût final doit correspondre à la baisse du solde. Vous pouvez ainsi estimer ce que coûte un compte rendu avant de le proposer à toute l'équipe.",
+          "how": [
+            {
+              "do": "Ouvrez le menu de votre compte (en bas à gauche) › « Facturation » et notez le solde de crédits. Si la page ne vous montre pas le solde, demandez-le à la personne qui pilote la recette.",
+              "why": "Sans point de départ, on ne peut pas vérifier le coût réel."
+            },
+            {
+              "do": "Lancez « Rédige en 3 lignes une accroche pour un salon de coiffure. »",
+              "why": "Un travail court a un coût faible, facile à mesurer."
+            },
+            {
+              "do": "Pendant le travail, regardez à droite de la ligne de l'Agent.",
+              "why": "Le nombre de créations et les crédits engagés se mettent à jour : c'est le coût en direct."
+            },
+            {
+              "do": "À la fin, notez la durée et les crédits affichés.",
+              "why": "Ce sont les chiffres finaux de ce travail."
+            },
+            {
+              "do": "Retournez dans « Facturation », rechargez la page et comparez.",
+              "why": "Pour vérifier que ce qui est affiché correspond à ce qui est débité. D'autres testeurs dépensent peut-être en même temps : tenez-en compte."
+            }
+          ],
+          "tip": "Coût : environ 20 à 40 crédits.",
+          "say": "Comparez le coût affiché sur la ligne de l'Agent avec la baisse du solde pour savoir ce que coûte un type de travail.",
+          "what": "Que le coût affiché pendant et après un travail corresponde à ce qui est réellement débité.",
+          "more": [
+            "Lancez deux fois la même consigne. Les deux coûts sont-ils proches ?",
+            "Comparez le « Coût estimé » d'une carte « Autoriser cette action ? » avec le coût final.",
+            "Cliquez sur « Annuler » sur une carte « Lancer ». Le solde bouge-t-il ?"
+          ],
+          "expect": "Le coût final affiché correspond à la baisse du solde. Un travail annulé avant son lancement ne coûte rien. Notez tout écart.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Atteindre le budget maximum",
+          "why": "Un budget sert à une chose : empêcher qu'un travail coûte plus que prévu. Quand l'Agent atteint le montant fixé, il s'arrête et vous demande quoi faire. Ce qu'il a déjà produit reste. Si vous aviez signé un budget, vous ajoutez un montant. Si l'Agent travaillait sans plafond signé, « Continuer » lui accorde une tranche de plus.",
+          "how": [
+            {
+              "do": "Envoyez à « Analyste marché » : « Fais une recherche web sur trois agences de communication à Abidjan et résume-les, budget maximum 3 crédits. »",
+              "why": "Un budget minuscule fait atteindre vite la limite sans dépenser beaucoup."
+            },
+            {
+              "do": "Si la carte « Lancer » apparaît, cliquez sur « Budget : N crédits », saisissez 3 puis « Lancer ».",
+              "why": "Le budget signé sur la carte est celui que l'Agent respecte."
+            },
+            {
+              "do": "Attendez la bande au-dessus du champ : « Analyste marché a atteint son budget : X crédits engagés sur 3. »",
+              "why": "Le travail est en pause. La ligne d'état dit « a atteint son budget »."
+            },
+            {
+              "do": "Si la bande propose un champ « Crédits » et « Ajouter », saisissez un petit montant (10) et cliquez sur « Ajouter ».",
+              "why": "Vous relevez le plafond de la somme que vous décidez. L'Agent ne dépensera pas au-delà sans nouveau feu vert."
+            },
+            {
+              "do": "Si elle propose seulement « Continuer », ne cliquez pas tout de suite : lisez la phrase sous le travail.",
+              "why": "« Le budget prévu pour ce travail est atteint. Continuer lui accorde une nouvelle tranche. » Une tranche peut valoir plusieurs centaines de crédits : arrêtez plutôt le travail si vous voulez rester économe."
+            }
+          ],
+          "tip": "Coût : environ 3 à 15 crédits si vous ajoutez 10 crédits. Si l'Agent termine sans atteindre 3 crédits, notez son coût réel.",
+          "say": "Quand l'Agent a atteint son budget, ajoutez des crédits ou continuez seulement si le travail en vaut la peine.",
+          "what": "Que l'Agent s'arrête proprement à son budget et que l'on puisse décider de la suite.",
+          "more": [
+            "Fermez la bande avec la croix. L'invitation « Le budget fixé pour ce travail est atteint. Il ne reprend que si vous l'augmentez. » apparaît-elle sous le travail ?",
+            "Saisissez 0 puis un montant négatif dans « Crédits ». « Ajouter » reste-t-il bloqué ?",
+            "Le texte déjà produit s'interrompt-il au milieu d'une phrase ?"
+          ],
+          "expect": "La bande annonce le budget atteint avec le détail, propose d'ajouter ou de continuer, et le travail reprend après l'ajout.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Quand les crédits de l'espace sont épuisés",
+          "why": "Quand le solde de l'espace tombe à zéro, plus aucun Agent ne travaille, quel que soit le budget de chaque demande. L'écran doit le dire clairement, proposer d'ajouter des crédits et garder le travail en pause pour qu'il reprenne ensuite. En formation, c'est le moment d'expliquer qu'il faut prévenir la personne qui gère les crédits de l'espace.",
+          "how": [
+            {
+              "do": "Faites cette étape seulement dans un espace de test dont le solde est presque à zéro, préparé par un administrateur. Sinon, passez-la.",
+              "why": "Pour ne pas vider les crédits de l'espace de recette, partagés par tous."
+            },
+            {
+              "do": "Choisissez un Agent et envoyez une consigne courte.",
+              "why": "Une demande suffit pour voir comment l'écran réagit."
+            },
+            {
+              "do": "Lisez le message.",
+              "why": "Avant le lancement : « Les crédits de votre espace sont épuisés. Ajoutez des crédits pour lancer ce travail. ». Pendant le travail, une bande dit « Les crédits de votre espace sont épuisés : … est en pause. »"
+            },
+            {
+              "do": "Cliquez sur « Ajouter des crédits ».",
+              "why": "Cela ouvre la page « Facturation », où le solde se recharge (souvent réservé au propriétaire de l'espace)."
+            },
+            {
+              "do": "Après le rechargement, revenez au Chat et reprenez le travail.",
+              "why": "Le travail en pause repart. Si la bande demande un montant, saisissez-le puis « Ajouter »."
+            }
+          ],
+          "tip": "Demande un administrateur. Coût : celui du travail repris.",
+          "say": "Quand les crédits de l'espace sont épuisés, le travail se met en pause : faites ajouter des crédits puis reprenez.",
+          "what": "Que le manque de crédits soit annoncé clairement et qu'aucun travail ne soit perdu.",
+          "more": [
+            "Rechargez la page avec un solde à zéro. La bande reste-t-elle affichée ?",
+            "Le message arrive-t-il avant ou après l'envoi ? Est-il compréhensible sans aide ?"
+          ],
+          "expect": "Le message nomme le problème et propose « Ajouter des crédits ». Le travail en pause reprend une fois les crédits ajoutés.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Arrêt, reprise et file d'attente",
+      "lead": "Garder la main : arrêter, reprendre, écrire pendant le travail, fermer l'onglet.",
+      "why": "Un Agent peut travailler plusieurs minutes. Pendant ce temps vous continuez votre journée : vous écrivez, vous changez d'onglet, vous fermez votre ordinateur. Cette rubrique vérifie que vous gardez la main et que le travail continue sans vous. C'est ce qui permet de confier une tâche de vingt minutes pendant que vous préparez une réunion.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Arrêter un travail",
+          "why": "Parfois la demande était mal formulée ou n'est plus utile. Arrêter l'Agent évite qu'il dépense des crédits pour rien. L'arrêt demande une confirmation, pour qu'un clic involontaire ne coupe pas un travail utile. Ce que l'Agent a déjà livré reste dans la conversation, et vous pourrez reprendre. Seule la personne qui a lancé le travail peut l'arrêter.",
+          "how": [
+            {
+              "do": "Lancez « Rédige un texte de 400 mots sur le métier de community manager, avec un titre et trois intertitres. »",
+              "why": "Ce travail dure assez pour avoir le temps de l'arrêter."
+            },
+            {
+              "do": "Pendant le travail, cliquez sur « Arrêter » à droite de la ligne animée, en bas du bloc de l'Agent.",
+              "why": "Le bouton est là où l'on regarde pendant l'attente."
+            },
+            {
+              "do": "Dans la fenêtre « Arrêter ce travail ? », lisez le texte puis cliquez sur « Continuer le travail ».",
+              "why": "On vérifie que l'on peut renoncer. Le texte rappelle que l'Agent s'arrête là où il en est et que ce qu'il a livré reste."
+            },
+            {
+              "do": "Cliquez de nouveau sur « Arrêter », puis sur « Arrêter » dans la fenêtre.",
+              "why": "« Arrêt demandé. » s'affiche, puis la ligne d'état dit « … a été arrêté »."
+            }
+          ],
+          "tip": "Coût : environ 20 à 40 crédits. « Arrêter » est aussi présent quand l'Agent attend votre accord ou vos réponses.",
+          "say": "Arrêtez un Agent dès que la demande n'est plus bonne : ce qu'il a livré reste dans la conversation.",
+          "what": "Que l'on puisse arrêter un Agent à tout moment, avec une confirmation, sans perdre ce qu'il a déjà livré.",
+          "more": [
+            "Arrêtez pendant qu'une carte « Autoriser cette action ? » est affichée. Que devient la carte ?",
+            "Fermez la fenêtre de confirmation avec la croix ou Échap. Le travail continue-t-il ?",
+            "Comparez les crédits débités avec ce qui a été fait avant l'arrêt."
+          ],
+          "expect": "L'arrêt demande confirmation, s'exécute en quelques secondes, et ce qui a déjà été livré reste dans la conversation.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Reprendre un travail arrêté",
+          "why": "Un travail arrêté n'est pas perdu. « Reprendre » relance l'Agent là où il s'était arrêté, sans refaire ce qui est produit, ce qui évite de repayer le début. « Reprendre avec une précision » permet d'ajouter une consigne au passage, par exemple changer le ton. Ces liens n'apparaissent ni sur un travail réussi, ni sur une exécution de routine, ni pour une personne qui n'a pas lancé le travail.",
+          "how": [
+            {
+              "do": "Sous le travail arrêté à l'étape 4.1, repérez « Reprendre » et « Reprendre avec une précision ».",
+              "why": "Deux façons de relancer, avec ou sans consigne supplémentaire."
+            },
+            {
+              "do": "Cliquez sur « Reprendre avec une précision ».",
+              "why": "La bande « Reprise du travail : ajoutez une précision pour l'Agent, puis envoyez. » s'affiche au-dessus du champ."
+            },
+            {
+              "do": "Écrivez « Termine avec un ton plus décontracté. » et appuyez sur Entrée.",
+              "why": "La précision part avec la reprise. « Reprise préparée. » s'affiche."
+            },
+            {
+              "do": "Attendez la fin et lisez le texte.",
+              "why": "Pour vérifier que la précision est prise en compte sans que l'Agent recommence tout."
+            },
+            {
+              "do": "Sur un autre travail arrêté, cliquez sur « Reprendre » seul.",
+              "why": "Reprendre sans précision repart d'un clic. C'est le bon choix quand le travail s'était simplement interrompu."
+            }
+          ],
+          "tip": "Coût : environ 30 à 60 crédits. « Annuler » dans la bande ferme la reprise sans rien envoyer.",
+          "say": "Reprenez un travail arrêté, avec une précision si vous voulez corriger le tir, pour ne pas repayer le début.",
+          "what": "Que la reprise redémarre là où l'Agent s'était arrêté, avec ou sans précision.",
+          "more": [
+            "Cliquez deux fois très vite sur « Reprendre ». Un seul travail repart-il ?",
+            "Joignez un fichier à une reprise avec précision. Le message d'erreur est-il clair ?",
+            "Reprenez un travail arrêté la veille depuis « Récents ». Fonctionne-t-il encore ?"
+          ],
+          "expect": "La reprise repart du travail existant, la précision est prise en compte, et aucun doublon n'apparaît.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Écrire pendant que l'Agent travaille",
+          "why": "Un Agent est lent et vous ne voulez pas rester à le regarder. Vous pensez à une précision, ou à une demande qui dépend de son résultat. Vous écrivez tout de suite et vous choisissez où va votre message. « Après le travail » le met dans la file d'attente : il partira seul quand l'Agent aura fini. « Préciser à l'Agent » le lui envoie tout de suite. « Chat » pose une question au Chat sans toucher au travail. La file est gardée dans ce navigateur seulement.",
+          "how": [
+            {
+              "do": "Lancez le texte de 400 mots de l'étape 4.1.",
+              "why": "Il faut un Agent qui travaille pour voir le choix de destination."
+            },
+            {
+              "do": "Pendant qu'il tourne, regardez au-dessus du champ : « Votre prochain message » et un bouton « Après le travail ».",
+              "why": "Par défaut, ce que vous écrivez attend la fin du travail. Le champ affiche « Envoyer après le travail »."
+            },
+            {
+              "do": "Écrivez « Merci, et résume tout en une phrase. » et envoyez.",
+              "why": "Le message entre dans « File d'attente (1) » avec la mention « Chat après le travail »."
+            },
+            {
+              "do": "Ouvrez le bouton de destination et choisissez « Préciser à l'Agent ».",
+              "why": "Ce message ne doit pas attendre : il corrige le travail en cours. Le champ affiche « Préciser le travail en cours »."
+            },
+            {
+              "do": "Écrivez « Ajoute un titre court. » et envoyez.",
+              "why": "Le message est transmis tout de suite à l'Agent."
+            },
+            {
+              "do": "Dans la file, survolez le message puis essayez le crayon (« Modifier ») et la corbeille (« Supprimer »).",
+              "why": "Le crayon remet le texte dans le champ pour le corriger. La corbeille le retire sans l'envoyer."
+            },
+            {
+              "do": "Cliquez sur la pause (« Suspendre l'envoi de la file »), puis sur la lecture pour reprendre.",
+              "why": "En pause, la file ne part plus seule. La mention « en pause » s'affiche."
+            },
+            {
+              "do": "Cliquez sur la flèche de retour (« Envoyer maintenant ») d'un message de la file.",
+              "why": "Il part tout de suite : à l'Agent comme une précision s'il travaille encore, sinon au Chat."
+            }
+          ],
+          "tip": "Coût : environ 40 à 70 crédits. Arrêtez le travail après l'essai. Les boutons de la file n'apparaissent qu'au survol. Le 09/10, un message de la file a affiché « Chat · envoi à vérifier » : notez-le s'il revient.",
+          "say": "Pendant qu'un Agent travaille, écrivez quand même et choisissez où va votre message : après le travail, à l'Agent ou au Chat.",
+          "what": "Que l'on puisse écrire pendant le travail et choisir où va le message.",
+          "more": [
+            "Mettez deux messages en file et glissez le second au-dessus du premier avec la poignée.",
+            "Joignez un fichier puis envoyez avec « Préciser à l'Agent ». Le message d'erreur est-il clair ?",
+            "Fermez l'onglet avec des messages en file puis rouvrez la conversation. La file est-elle encore là ?"
+          ],
+          "expect": "Les messages en file partent à la fin du travail, ceux envoyés à l'Agent le précisent tout de suite, et la file se règle sans erreur.",
+          "shot": "4.3"
+        },
+        {
+          "id": "4.4",
+          "title": "Fermer l'onglet et lancer plusieurs travaux",
+          "why": "Un Agent travaille sur les serveurs de Portia, pas dans votre navigateur. Vous pouvez fermer l'onglet ou ouvrir une autre conversation : le travail continue. Au retour, vous retrouvez l'état exact et les livrables. Vous pouvez aussi lancer plusieurs travaux. L'administration limite toutefois le nombre de travaux simultanés : quand les places sont prises, un nouveau travail attend son tour et l'écran l'explique.",
+          "how": [
+            {
+              "do": "Lancez un travail un peu long. Quand la ligne d'état dit « … travaille… », fermez l'onglet.",
+              "why": "On vérifie que le travail ne dépend pas de votre écran."
+            },
+            {
+              "do": "Attendez une minute, rouvrez Portia et ouvrez la conversation dans « Récents ».",
+              "why": "« Récents » liste vos conversations. Vous y retrouvez celle du travail."
+            },
+            {
+              "do": "Regardez si l'Agent a continué ou terminé, et si le livrable est là.",
+              "why": "C'est la preuve que le travail a avancé sans vous. « Chargement du suivi… » est normal quelques secondes."
+            },
+            {
+              "do": "Ouvrez deux onglets avec deux conversations. Lancez dans chacun un travail court avec le même Agent.",
+              "why": "Pour voir comment Portia gère deux travaux en même temps."
+            },
+            {
+              "do": "Si l'un dit « … attend son tour », notez le texte et cliquez sur « Ouvrir » s'il apparaît.",
+              "why": "L'écran doit dire qui occupe la place (« après « … » » pour un de vos travaux) et mener à la conversation qui la bloque."
+            }
+          ],
+          "tip": "Coût : environ 80 à 150 crédits pour les trois travaux. Le nombre de places est à préciser avec l'équipe produit.",
+          "say": "Fermez l'onglet sans crainte : le travail continue sur le serveur et vous le retrouvez dans « Récents ».",
+          "what": "Que le travail continue si l'on quitte l'écran et que plusieurs travaux ne se perturbent pas.",
+          "more": [
+            "Coupez le Wi-Fi 20 secondes pendant un travail. Que dit l'écran sur le suivi en direct ?",
+            "Mettez l'ordinateur en veille pendant un travail et revenez dix minutes plus tard.",
+            "Chaque livrable arrive-t-il dans la bonne conversation ?"
+          ],
+          "expect": "Le travail continue sans l'onglet. Au retour on retrouve l'état exact et les livrables. Quand une place manque, l'attente est expliquée.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Livrables, panneau Travail et Bibliothèque",
+      "lead": "Suivre l'Agent, retrouver ce qu'il rend, le faire corriger, le partager, lui donner de la matière.",
+      "why": "Un travail se juge à ce qu'il rend. Cette rubrique suit les livrables, de leur apparition dans la conversation jusqu'à la Bibliothèque. Elle montre aussi comment les corriger, les partager, et comment donner de la matière à l'Agent : une vidéo de votre Bibliothèque, un dossier client. C'est ici que l'on passe de « l'IA a travaillé » à « j'ai un document que je peux envoyer au client ».",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Ouvrir le panneau Travail",
+          "why": "Quand un Agent travaille, vous voulez voir ce qu'il fait sans lire tout le fil. Le panneau « Travail », à droite, est la salle de contrôle. « Suivi » montre l'action en cours. « Tâches » liste les travaux de la conversation. « Livrables » liste ce qui a été rendu. « Sources » rappelle le dossier de travail et les connaissances de l'espace. « Routines » liste les répétitions de la conversation.",
+          "how": [
+            {
+              "do": "Lancez un travail court.",
+              "why": "Le panneau n'a rien à montrer tant qu'aucun Agent ne travaille."
+            },
+            {
+              "do": "Sur un écran large (au moins 1 024 px), laissez le panneau s'ouvrir seul. Sinon, cliquez sur les pastilles d'Agent en haut de la conversation (info-bulle « Suivre les agents »).",
+              "why": "Il s'ouvre seul une fois par travail quand l'interrupteur « Suivre les agents » est allumé et que la fenêtre est assez large."
+            },
+            {
+              "do": "Dans « Suivi », regardez l'action en cours et ce qui arrive.",
+              "why": "C'est la vue en direct, comme une caméra sur le bureau de l'Agent."
+            },
+            {
+              "do": "Cliquez sur « Tâches ».",
+              "why": "Les travaux de la conversation s'y listent avec « En cours » ou « Terminé » et « N tâches ». L'interrupteur « Suivre les agents » se coupe, pour que le panneau ne saute plus pendant que vous lisez."
+            },
+            {
+              "do": "Parcourez « Livrables », « Sources » et « Routines ».",
+              "why": "Chaque onglet répond à une question : quels fichiers, avec quelle matière, quelles répétitions."
+            },
+            {
+              "do": "Rallumez « Suivre les agents ».",
+              "why": "Le panneau revient sur « Suivi ». Ce réglage est gardé dans ce navigateur."
+            }
+          ],
+          "tip": "Coût : celui du travail lancé (vous pouvez réutiliser celui de 4.3). « Revenir au direct » ramène à ce que l'Agent fait maintenant quand vous avez cliqué sur une étape.",
+          "say": "Ouvrez le panneau « Travail » pour voir ce que l'Agent fait en direct et retrouver ses tâches, ses livrables, ses sources et ses routines.",
+          "what": "Que le panneau Travail montre en direct ce que fait l'Agent et propose ses cinq onglets.",
+          "more": [
+            "Rétrécissez la fenêtre sous 1 024 px et relancez un travail. Le panneau s'ouvre-t-il encore seul ?",
+            "Cliquez sur une étape dans le fil. Le détail s'ouvre-t-il dans « Suivi » ?",
+            "Changez de conversation. Le panneau reste-t-il ouvert sur l'ancienne ?"
+          ],
+          "expect": "Les cinq onglets (Suivi, Tâches, Livrables, Sources, Routines) s'ouvrent. Le Suivi montre l'action en cours. Les Tâches listent les travaux avec leur état.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Retrouver et ouvrir un livrable",
+          "why": "Le livrable est la raison d'être du travail. Il doit être facile à trouver, à lire et à télécharger. La carte dans le bloc de l'Agent, l'onglet « Livrables » et la Bibliothèque mènent au même document. Un texte s'ouvre dans le Canvas, le panneau de droite où l'on lit et retouche un document. Une image ou une vidéo s'ouvre dans un aperçu.",
+          "how": [
+            {
+              "do": "Dans la conversation de l'étape 1.4, repérez la carte du livrable.",
+              "why": "Elle porte l'icône, le nom, le type et la version : c'est sa carte d'identité."
+            },
+            {
+              "do": "Cliquez sur la carte.",
+              "why": "Le document s'ouvre à droite sans quitter la conversation."
+            },
+            {
+              "do": "Ouvrez le menu « … » de la carte (« Plus d'actions »).",
+              "why": "Les autres actions y sont rangées : « Télécharger », « Ouvrir dans le Canvas », « Studio Image » ou « Studio Vidéo » pour un média, « Partager dans l'espace »."
+            },
+            {
+              "do": "Cliquez sur « Télécharger » et ouvrez le fichier.",
+              "why": "On vérifie que le fichier est utilisable hors de Portia, par exemple pour l'envoyer à un client."
+            },
+            {
+              "do": "Ouvrez l'onglet « Livrables » du panneau Travail et retrouvez le même document.",
+              "why": "Cet onglet rassemble les livrables de la conversation. Utile quand il y en a plusieurs."
+            }
+          ],
+          "tip": "Coût : aucun. Le menu peut proposer « Modifier dans la Toile » : notez si ce nom vous paraît différent de « Canvas ».",
+          "say": "Cliquez sur la carte du livrable pour l'ouvrir et utilisez le menu « … » pour le télécharger ou le retoucher.",
+          "what": "Que le livrable soit facile à retrouver, à ouvrir et à télécharger.",
+          "more": [
+            "Ouvrez la Bibliothèque. Le livrable y figure-t-il, et dans quel onglet ?",
+            "Cliquez sur la vignette d'une image créée par un Agent. S'ouvre-t-elle en grand ?"
+          ],
+          "expect": "La carte, le menu et l'onglet « Livrables » mènent au même document, qui se télécharge et s'ouvre.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Demander une nouvelle version",
+          "why": "Un premier jet est rarement le bon. Vous demandez une correction en langage courant (« deux fois plus court ») et la correction produit une nouvelle version sans effacer l'ancienne. Vous pouvez comparer et garder la trace de ce qui a été envoyé au client. Que le Chat confie la correction à l'Agent ou la fasse lui-même dépend de la demande ; le critère est à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Dans la conversation de l'étape 1.4, écrivez « Reprends ton texte et rends-le deux fois plus court. »",
+              "why": "Vous parlez de la correction comme à un collègue, sans refaire la consigne."
+            },
+            {
+              "do": "Notez qui traite la correction : l'Agent (nouveau bloc) ou le Chat seul.",
+              "why": "Dans certains cas, le Chat réécrit lui-même."
+            },
+            {
+              "do": "Repérez la carte portant « Version 2 ».",
+              "why": "Le numéro indique la version suivante du même document."
+            },
+            {
+              "do": "Dans l'onglet « Livrables », cliquez sur « Version précédente ».",
+              "why": "Pour revoir l'ancien texte et comparer. Rien n'a été effacé."
+            }
+          ],
+          "tip": "Coût : environ 20 à 60 crédits. Précisez le document visé quand la conversation en contient plusieurs.",
+          "say": "Demandez une correction en langage courant : le livrable passe à la version suivante sans effacer la précédente.",
+          "what": "Que l'on puisse faire corriger un livrable et que les versions restent consultables.",
+          "more": [
+            "Demandez « Reviens à la première version ». L'Agent sait-il le faire ?",
+            "Modifiez le livrable à la main dans le Canvas puis demandez à l'Agent de poursuivre. Tient-il compte de vos changements ?"
+          ],
+          "expect": "La correction produit une nouvelle version sans effacer la précédente, qui reste accessible.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Partager un livrable avec l'espace",
+          "why": "Pour qu'un collègue de l'espace ouvre un livrable, par exemple le directeur de création qui doit le valider, vous le partagez avec l'espace. Le partage exige que vous cochiez avoir vérifié le document. Cela évite de diffuser par erreur un contenu qui nomme un client ou une information confidentielle. Seule la personne qui a lancé le travail peut partager.",
+          "how": [
+            {
+              "do": "Sur la carte d'un livrable, ouvrez « … » puis « Partager dans l'espace ».",
+              "why": "Le partage est rangé dans ce menu pour éviter un clic involontaire."
+            },
+            {
+              "do": "Lisez « Les membres de votre espace pourront ouvrir ce document. »",
+              "why": "Vous savez à qui le document devient accessible avant de valider."
+            },
+            {
+              "do": "Vérifiez que « Partager » est grisé tant que « J'ai vérifié ce document et j'autorise son partage. » n'est pas cochée. Cochez.",
+              "why": "La case oblige à relire avant de diffuser."
+            },
+            {
+              "do": "Cliquez sur « Partager ».",
+              "why": "« Livrable partagé avec votre espace. » le confirme."
+            },
+            {
+              "do": "Demandez à un collègue de l'espace de retrouver le document.",
+              "why": "Pour vérifier le résultat du côté du destinataire."
+            }
+          ],
+          "tip": "Coût : aucun. Ce partage ne concerne que le document. Le partage de la conversation passe par « Partager » en haut de l'écran (cahier « Chat »).",
+          "say": "Partagez un livrable avec l'espace seulement après l'avoir relu et avoir coché la case de confirmation.",
+          "what": "Que le partage d'un livrable demande une relecture et reste réservé à la personne qui a lancé le travail.",
+          "more": [
+            "Partagez la conversation avec l'espace. Le collègue voit-il « Arrêter » ou « Partager dans l'espace » sur votre travail ?",
+            "Partagez deux fois le même livrable. Que se passe-t-il ?"
+          ],
+          "expect": "Le partage exige la case cochée, confirme par un message, et le collègue retrouve le document sans pouvoir piloter votre travail.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Joindre une vidéo ou un son de la Bibliothèque à l'Agent",
+          "why": "Vous avez déjà créé une vidéo, une musique ou une voix off, et vous voulez que l'Agent travaille à partir d'elle. Plutôt que de la téléverser de nouveau, vous la joignez depuis la Bibliothèque : pas de fichier en double. Les images vont au Chat comme à l'Agent. Les vidéos et les sons vont à l'Agent seulement.",
+          "how": [
+            {
+              "do": "Choisissez un Agent dans « + » › « Agent ».",
+              "why": "Les vidéos et les sons sont destinés à l'Agent : choisissez-le d'abord."
+            },
+            {
+              "do": "Cliquez sur « + » puis « Joindre depuis la Bibliothèque ».",
+              "why": "La fenêtre « Votre Bibliothèque » s'ouvre. Sa phrase d'en-tête rappelle « Les images vont au chat et à l'Agent ; les vidéos et les sons, à l'Agent »."
+            },
+            {
+              "do": "Passez de « Images » à « Vidéos », « Musiques » puis « Voix ».",
+              "why": "Un onglet par type de création."
+            },
+            {
+              "do": "Sélectionnez une vidéo courte ou un son et cliquez sur « Joindre ».",
+              "why": "Une pièce courte suffit pour tester."
+            },
+            {
+              "do": "Survolez la vignette qui apparaît à côté du « + ».",
+              "why": "L'info-bulle finit par « pour l'Agent » : la pièce est bien destinée à l'Agent."
+            },
+            {
+              "do": "Écrivez « Décris en deux phrases ce que contient ce fichier. » et envoyez.",
+              "why": "La réponse doit porter sur le fichier joint. Si l'Agent dit ne pas pouvoir le lire, notez-le."
+            }
+          ],
+          "tip": "Coût : environ 30 à 80 crédits. Un onglet vide affiche « Rien de ce type dans votre Bibliothèque pour le moment. ».",
+          "say": "Joignez depuis la Bibliothèque pour donner à l'Agent une vidéo ou un son déjà créés, sans les téléverser de nouveau.",
+          "what": "Que l'Agent reçoive une vidéo ou un son de la Bibliothèque sans nouveau téléversement.",
+          "more": [
+            "Sélectionnez plus d'éléments que le maximum affiché (« N maximum »). Que se passe-t-il ?",
+            "Joignez une vidéo en « Automatique ». Le Chat confie-t-il le travail à un Agent ?",
+            "Retirez la vignette avec sa croix (« Retirer ») avant d'envoyer. Le message part-il sans le fichier ?"
+          ],
+          "expect": "Les quatre onglets se remplissent, la pièce jointe porte la mention « pour l'Agent », et la réponse porte sur le bon fichier.",
+          "shot": null
+        },
+        {
+          "id": "5.6",
+          "title": "Donner un dossier de travail à l'Agent",
+          "why": "Pour un client, vous avez un dossier de travail dans Portia. En le choisissant pour la conversation, l'Agent travaille avec ce contexte au lieu de repartir de zéro, et son livrable est rangé avec les autres pièces du client. Exemple : résumer le contexte d'un client avant une réunion. Jusqu'où l'Agent lit le dossier est à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Cliquez sur « + » puis « Contexte de travail » (sous-titre « Aucun dossier »). Choisissez un dossier client de test.",
+              "why": "Le dossier choisi devient le contexte de la conversation."
+            },
+            {
+              "do": "Vérifiez qu'une puce au nom du dossier apparaît.",
+              "why": "Elle confirme le dossier utilisé. Sa croix le retire."
+            },
+            {
+              "do": "Envoyez à un Agent « Résume en 3 lignes le contexte de ce dossier. »",
+              "why": "Une consigne qui ne réussit que si l'Agent s'appuie sur le dossier."
+            },
+            {
+              "do": "Ouvrez le panneau Travail › « Sources ».",
+              "why": "« Dossier de travail » rappelle le dossier utilisé, avec « Changer » et « Ouvrir le dossier »."
+            },
+            {
+              "do": "Cliquez sur « Ouvrir le dossier » et cherchez le livrable de l'Agent.",
+              "why": "Pour vérifier qu'il est rangé avec les pièces du client."
+            }
+          ],
+          "tip": "Coût : environ 30 à 70 crédits. Le bloc « Connaissances » du même onglet dit si les sources de l'espace répondent ; « Voir les connaissances » ouvre la page Sources.",
+          "say": "Choisissez un dossier de travail pour que l'Agent travaille avec le contexte du client et range son livrable au bon endroit.",
+          "what": "Que le dossier choisi serve de contexte à l'Agent et que l'on retrouve ses livrables.",
+          "more": [
+            "Changez de dossier en cours de conversation. L'Agent suit-il le nouveau dossier ?",
+            "Retirez la puce du dossier puis redemandez. La réponse change-t-elle ?"
+          ],
+          "expect": "L'Agent s'appuie sur le dossier choisi, l'onglet « Sources » le rappelle, et le livrable se retrouve dans le dossier ou la Bibliothèque.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Routines demandées depuis le Chat",
+      "lead": "Faire refaire un travail à intervalle régulier, sans formulaire.",
+      "why": "Certaines tâches reviennent chaque semaine : un point de veille le lundi, un reporting, une revue de presse. Une Routine est un travail qu'un Agent refait seul, à un rythme régulier, sans que vous soyez devant l'écran. Cette rubrique montre comment la demander en une phrase au Chat et la garder sous contrôle. Le réglage détaillé des Routines est dans le cahier « Routines ».",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Demander une répétition depuis le Chat",
+          "why": "Quand vous voyez que vous allez refaire une tâche (« refais ce texte chaque lundi à 9 h »), vous la demandez au Chat, qui prépare une Routine. Rien ne tourne avant que vous cliquiez sur « Activer ». La carte montre l'Agent, le travail, le rythme et un budget par exécution. Ce budget borne chaque passage : la dépense totale est au plus le nombre de passages multiplié par ce budget. Une Routine travaille sans vous et ne pose donc aucune question.",
+          "how": [
+            {
+              "do": "Dans la conversation où un Agent a rendu un texte (étape 1.4), écrivez « Refais ce texte chaque lundi à 9 h. »",
+              "why": "Le Chat comprend une demande de répétition et la transforme en proposition, sans formulaire."
+            },
+            {
+              "do": "Lisez la carte : nom de la routine ou de l'Agent, état « à activer », travail, puis « Agent · Chaque semaine · à partir du … ».",
+              "why": "Vérifiez l'Agent, le jour, l'heure et la date de fin avant d'aller plus loin."
+            },
+            {
+              "do": "Lisez « Il travaillera sans vous. Chaque exécution ouvre sa propre conversation, que vous retrouverez dans Routines avec ses réglages. »",
+              "why": "Ce texte rappelle le principe : l'Agent agit sans surveillance, vous retrouvez chaque exécution plus tard."
+            },
+            {
+              "do": "Regardez le champ « Budget par exécution ».",
+              "why": "« Chaque exécution s'arrête à ce montant. Seul ce qu'elle utilise est débité. » Comparez-le au coût réel du texte de l'étape 1.4."
+            },
+            {
+              "do": "Cliquez sur « Annuler ».",
+              "why": "Rien n'est activé. L'état passe à « annulé »."
+            }
+          ],
+          "tip": "Coût : environ 5 à 20 crédits pour la réponse du Chat. Le 09/10, la carte a nommé « Analyste marché » alors que le texte venait de « Rapports », et proposé 605 crédits par exécution pour un texte qui en coûtait 55 : vérifiez ces deux points.",
+          "say": "Quand une tâche revient, demandez-la en une phrase au Chat, relisez la carte et gardez un budget par exécution bas : rien ne tourne avant « Activer ».",
+          "what": "Que le Chat propose une routine sans la lancer et que l'accord reste à l'utilisateur.",
+          "more": [
+            "Demandez une exécution toutes les 5 minutes. Que répond le Chat ?",
+            "Si la carte affiche « Indisponible » avec une raison, notez-la. Est-elle claire ? (« Cet Agent ne travaille pas sans vous : votre administrateur doit le rendre automatisable. » est attendu pour un Agent non automatisable.)",
+            "Cliquez sur « Personnaliser dans Routines ». La page s'ouvre-t-elle avec votre proposition préremplie ?"
+          ],
+          "expect": "La carte montre l'Agent, le rythme et un budget par exécution modifiable. Rien ne se lance avant « Activer ».",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Activer, retrouver et mettre en pause",
+          "why": "Une fois activée, la Routine doit se retrouver et se mettre en pause facilement. Le panneau Travail montre les routines nées dans la conversation, la page « Routines » les rassemble toutes. Mettez toujours vos routines de test en pause en fin d'essai, pour qu'elles ne consomment pas de crédits chaque semaine.",
+          "how": [
+            {
+              "do": "Redemandez la routine de l'étape 6.1, saisissez un budget par exécution très bas (5 crédits) et cliquez sur « Activer ».",
+              "why": "« Activer » est votre accord pour que l'Agent travaille seul aux dates prévues, dans la limite de ce budget."
+            },
+            {
+              "do": "Lisez la ligne qui suit : « Budget par exécution : 5 crédits · Gérer dans Routines ».",
+              "why": "Elle dit où retrouver et régler la Routine."
+            },
+            {
+              "do": "Ouvrez le panneau Travail › « Routines ».",
+              "why": "Cet onglet liste les routines de la conversation avec leur état."
+            },
+            {
+              "do": "Cliquez sur « Mettre en pause ».",
+              "why": "La pause suspend les exécutions sans supprimer la Routine. Le bouton devient « Reprendre »."
+            },
+            {
+              "do": "Cliquez sur « Gérer les routines » et repérez votre routine dans la page.",
+              "why": "La page « Routines » rassemble toutes vos routines. Son mode d'emploi complet est dans le cahier « Routines »."
+            }
+          ],
+          "tip": "Coût : aucun tant que la routine est en pause. Vérifiez en fin de recette qu'elle l'est toujours.",
+          "say": "Activez une Routine avec un budget bas, puis mettez-la en pause dès que l'essai est fini.",
+          "what": "Que la routine activée se retrouve dans le panneau et dans la page Routines, et se mette en pause.",
+          "more": [
+            "Rechargez la conversation. La carte affiche-t-elle « activé » ?",
+            "Une exécution de routine affiche-t-elle « Reprendre » ? (Elle ne doit pas : la suivante arrive seule.)"
+          ],
+          "expect": "La routine apparaît dans le panneau et dans la page Routines, et se met en pause sans erreur.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Connecteurs et web",
+      "lead": "Savoir ce que l'Agent peut toucher hors de Portia, et le régler.",
+      "why": "Un Agent devient vraiment utile quand il lit vos outils (un agenda, un espace documentaire, un outil métier) ou cherche sur le web. Depuis le 08/10, il utilise vos propres connecteurs, réglés outil par outil sur la page « Connecteurs », et une action qui écrit attend votre accord. Depuis le 09/10, les Agents Claude cherchent de nouveau sur le web. Cette rubrique vous apprend à savoir ce qu'un Agent peut toucher et à le régler avant de lui confier un travail sensible.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Savoir quels connecteurs un Agent utilisera",
+          "why": "Avant de lancer un Agent sur un travail qui touche un outil externe, vous voulez savoir s'il y aura accès. La ligne « Utilise : » le dit. Elle liste vos propres connecteurs, reliés à votre compte dans cet espace, que cet Agent a le droit d'utiliser. L'Agent agit alors avec votre compte. Un connecteur absent de la ligne ne sera pas utilisé.",
+          "how": [
+            {
+              "do": "Ouvrez « + » › « Agent » et lisez la ligne « Utilise : » sous chaque Agent.",
+              "why": "Elle apparaît seulement si vous avez relié au moins un connecteur utilisable par cet Agent."
+            },
+            {
+              "do": "Si aucun Agent ne l'affiche, ouvrez le menu de votre compte › « Paramètres » › « Connecteurs » et regardez « Vos connecteurs ».",
+              "why": "Sans connecteur relié à votre compte, aucun Agent n'en utilise. C'est la situation normale d'un compte neuf."
+            },
+            {
+              "do": "Comparez la ligne entre « Rapports (Claude) », « Rapports (OpenAI) » et « Studio vidéo ».",
+              "why": "Elle peut différer : l'administration décide quels Agents acceptent les connecteurs, et le créateur d'un connecteur de l'espace peut le réserver à certains Agents."
+            },
+            {
+              "do": "Lancez un petit travail avec un Agent qui affiche « Utilise : ». Regardez sous la ligne de l'Agent dans son bloc.",
+              "why": "La même ligne « Utilise : » rappelle avec quels connecteurs ce travail est parti."
+            }
+          ],
+          "tip": "Coût : aucun pour la lecture, environ 20 à 40 crédits pour le petit travail. Le 09/10, la ligne affichait « Utilise : L'Agence X (production) » pour tous : cet ancien système a été retiré le 08/10. Si ce texte apparaît encore, notez-le.",
+          "say": "Lisez la ligne « Utilise : » avant de lancer un Agent : elle dit quels connecteurs il pourra toucher avec votre compte.",
+          "what": "Que l'on sache, avant de lancer un Agent, quels connecteurs il utilisera.",
+          "more": [
+            "Mettez un connecteur en pause (interrupteur « Utiliser dans les discussions » de sa page). Disparaît-il de la ligne « Utilise : » ?",
+            "Demandez à un Agent depuis le Chat d'utiliser votre messagerie (Gmail, Outlook). Dit-il clairement qu'il ne le peut pas ? Les Agents lancés du Chat n'utilisent pas les Applications : seules les routines s'en servent, en lecture seule."
+          ],
+          "expect": "La ligne « Utilise : » liste vos connecteurs utilisables par l'Agent, ou n'apparaît pas si vous n'en avez aucun.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Régler ce qu'un connecteur peut faire",
+          "why": "Un connecteur propose des outils : lire, chercher, créer, supprimer. Pour chacun, vous choisissez si l'IA peut l'utiliser sans demander, seulement avec votre accord, ou jamais. Ce réglage vaut pour le Chat comme pour vos Agents. C'est l'endroit à connaître avant de confier à un Agent un travail qui touche un outil client : on y bloque ce qui supprime ou envoie.",
+          "how": [
+            {
+              "do": "Menu de votre compte › « Paramètres » › « Connecteurs » (description « Services que l'assistant peut utiliser pour vous »). Ouvrez un de « Vos connecteurs ».",
+              "why": "C'est la page de votre connexion à ce service."
+            },
+            {
+              "do": "Lisez la section « Autorisations des outils » (« Choisissez quand l'IA est autorisée à utiliser ces outils. »).",
+              "why": "Les outils sont rangés en groupes, par exemple « Outils en lecture seule » et « Outils d'écriture/suppression »."
+            },
+            {
+              "do": "Survolez les trois boutons d'un outil : « Toujours autoriser », « Nécessite une approbation », « Ne jamais autoriser ».",
+              "why": "« Toujours » : il part sans demander. « Nécessite une approbation » : une carte vous demande avant. « Ne jamais » : l'outil est invisible pour l'IA, même en « Accès complet »."
+            },
+            {
+              "do": "Pour la suite, mettez un outil de lecture sur « Nécessite une approbation ».",
+              "why": "C'est ce qui fera apparaître une carte d'accord à l'étape 7.3, sans risque puisque l'outil ne fait que lire."
+            },
+            {
+              "do": "Sur la page de description du connecteur, repérez « Agents » : « Tous les Agents » ou une liste de noms.",
+              "why": "Pour un connecteur créé dans l'espace, son créateur ou le propriétaire de l'espace peut le réserver à certains Agents. Vous ne pouvez que le constater."
+            },
+            {
+              "do": "Cliquez sur le bouton à flèches circulaires à droite d'« Autorisations des outils » (info-bulle « Vérifier le serveur pour de nouveaux outils ou des outils modifiés »).",
+              "why": "Si le service a changé la description d'un outil que vous aviez mis sur « Toujours autoriser », cet outil repasse sur « Nécessite une approbation ». C'est une protection : vous aviez autorisé l'ancien outil, pas le nouveau."
+            }
+          ],
+          "tip": "Coût : aucun. Relier un nouveau connecteur passe par la page de connexion du service, avec vos propres identifiants : faites-le vous-même. Remettez vos réglages comme avant à la fin de la rubrique.",
+          "say": "Réglez chaque outil d'un connecteur avant de confier un travail sensible : « Ne jamais autoriser » bloque l'outil pour le Chat comme pour les Agents.",
+          "what": "Que l'on puisse régler outil par outil ce que l'IA et les Agents peuvent faire avec un connecteur.",
+          "more": [
+            "Un outil que vous aviez mis sur « Toujours autoriser » est-il repassé seul sur « Nécessite une approbation » ? Notez quand.",
+            "Un connecteur affiche-t-il « Reconnectez-vous pour continuer à utiliser ce connecteur » ? Le bouton « Se connecter » fonctionne-t-il ?",
+            "Le libellé « Agents » est-il compréhensible sans explication ?"
+          ],
+          "expect": "Chaque outil se règle en un clic sur trois choix. Le champ « Agents » dit quels Agents peuvent utiliser un connecteur de l'espace.",
+          "shot": "7.2"
+        },
+        {
+          "id": "7.3",
+          "title": "Un Agent qui veut utiliser un connecteur",
+          "why": "Quand un Agent veut se servir d'un outil réglé sur « Nécessite une approbation », il s'arrête et vous montre la même carte « Autoriser cette action ? » qu'à l'étape 2.3, avec le nom du connecteur et de l'outil. Vous voyez ce qu'il va envoyer avant qu'il agisse avec votre compte. Le comportement dépend du moteur de l'Agent : c'est ce que cette étape compare.",
+          "how": [
+            {
+              "do": "Choisissez « Rapports (Claude) », cran « Demander mon accord ». Demandez un travail qui lit votre connecteur, par exemple « Avec mon connecteur, liste les 3 derniers éléments disponibles, sans rien modifier, et résume-les en une ligne chacun. »",
+              "why": "L'outil de lecture réglé à l'étape 7.2 sur « Nécessite une approbation » doit déclencher une carte."
+            },
+            {
+              "do": "Lisez la carte : « Autoriser cette action ? » suivi de « Nom du connecteur · outil », puis ce qui sera envoyé.",
+              "why": "Vous savez quel service sera touché et avec quelles informations."
+            },
+            {
+              "do": "Ouvrez la flèche à côté d'« Autoriser ».",
+              "why": "Pour une action de connecteur, le menu ne propose qu'« Autoriser » et « Refuser » : pas de modification, pas d'autorisation pour tout le travail. Chaque appel se décide."
+            },
+            {
+              "do": "Cliquez sur « Autoriser » et lisez le résultat.",
+              "why": "L'Agent lit le service avec votre compte et poursuit son travail."
+            },
+            {
+              "do": "Refaites la même demande avec « Rapports (OpenAI) », toujours en « Demander mon accord ».",
+              "why": "Ce moteur ne sait pas s'arrêter pour une carte : un outil réglé sur « Nécessite une approbation » ne lui est proposé qu'en « Accès complet ». L'Agent doit dire qu'il ne peut pas, sans carte."
+            }
+          ],
+          "tip": "Coût : environ 40 à 100 crédits par Agent. En « Planifier d'abord », seuls les outils de lecture sont proposés. Un outil sur « Ne jamais autoriser » n'est jamais proposé, même en « Accès complet ».",
+          "say": "Quand un Agent veut utiliser votre connecteur, lisez le nom du service et ce qui sera envoyé avant d'autoriser.",
+          "what": "Que l'Agent demande l'accord avant d'utiliser un outil de connecteur réglé sur « Nécessite une approbation », et que la différence entre moteurs soit compréhensible.",
+          "more": [
+            "Refaites l'essai avec « Rapports (Claude) » en « Décider pour moi ». Une carte apparaît-elle quand même ? Notez le résultat.",
+            "Mettez l'outil sur « Ne jamais autoriser » et relancez. L'Agent l'utilise-t-il ? Explique-t-il pourquoi il ne peut pas ?",
+            "Si un message parle d'« en-tête personnalisé », de « jeton » ou de « Paramètres › Connecteurs », notez-le mot pour mot."
+          ],
+          "expect": "Avec Rapports (Claude), une carte nomme le connecteur et l'outil, et l'action ne part qu'après « Autoriser ». Avec Rapports (OpenAI), l'outil n'est pas utilisé hors « Accès complet » et l'Agent le dit.",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "La carte d'un connecteur dans le Chat, et « Toujours autoriser »",
+          "why": "Le Chat seul, sans Agent, utilise aussi vos connecteurs et vos Applications (Gmail, Outlook, Slack…). Depuis le 08/10, une action d'application qui écrit (envoyer, créer, supprimer) attend votre accord dans une carte « Autoriser ce connecteur à s'exécuter ? ». Ses boutons ne sont pas ceux de la carte d'un Agent, d'où cette étape. Point clé pour la formation : « Toujours autoriser » est retenu sur l'outil, donc vaut ensuite pour le Chat et pour vos Agents.",
+          "how": [
+            {
+              "do": "Sans choisir d'Agent, demandez au Chat une action qui écrit avec une application reliée, par exemple « Crée un brouillon d'e-mail adressé à moi-même avec pour objet Test recette. »",
+              "why": "Une action qui écrit déclenche la carte. Restez sur vous-même comme destinataire."
+            },
+            {
+              "do": "Lisez la carte : « Autoriser ce connecteur à s'exécuter ? », le nom de l'action, puis « Ce qu'il enverra ».",
+              "why": "Vous voyez exactement ce qui partira."
+            },
+            {
+              "do": "Lisez la phrase « N'autorisez que les outils que vous attendez que l'IA utilise pour cette demande. Les connecteurs agissent avec votre compte sur le service auquel ils se connectent. »",
+              "why": "Elle résume la règle à transmettre aux collègues."
+            },
+            {
+              "do": "Repérez les trois boutons « Refuser », « Toujours autoriser », « Autoriser une fois ». Cliquez sur « Refuser ».",
+              "why": "Refuser ne fait rien partir. « Autoriser une fois » vaut pour cet appel. « Toujours autoriser » change le réglage de l'outil pour la suite."
+            },
+            {
+              "do": "Ouvrez « Paramètres » › « Connecteurs » › « Applications » et ouvrez l'application. Regardez « Ce que l'assistant peut faire » et ses actions.",
+              "why": "Chaque action y est réglée sur « Toujours autoriser », « Nécessite une approbation » ou « Ne jamais autoriser ». Un clic sur « Toujours autoriser » dans la carte s'y retrouve."
+            }
+          ],
+          "tip": "Coût : environ 5 à 20 crédits. Si votre forfait n'inclut pas les applications ou si aucune n'est reliée, lisez seulement l'étape. Ne cliquez jamais sur « Toujours autoriser » pour une action qui envoie.",
+          "say": "Dans le Chat, préférez « Autoriser une fois » : « Toujours autoriser » vaut ensuite sans demander, pour le Chat comme pour vos Agents.",
+          "what": "Que l'action d'une application qui écrit attende votre accord et que les choix de la carte soient compréhensibles.",
+          "more": [
+            "Fermez la carte avec sa croix (« Fermer et répondre avec vos propres mots »). Que devient l'action ?",
+            "Mettez une action sur « Ne jamais autoriser » puis redemandez-la. Le Chat le dit-il clairement ?",
+            "Une action qui lit seulement (« Liste mes trois derniers e-mails ») part-elle sans carte ?"
+          ],
+          "expect": "L'action qui écrit attend la carte, « Refuser » ne fait rien partir, et le réglage choisi se retrouve sur la page de l'application.",
+          "shot": null
+        },
+        {
+          "id": "7.5",
+          "title": "Le web des Agents",
+          "why": "Une veille ou une étude de marché vaut par ses sources. Depuis le 07/10, les Agents Claude ne trouvaient plus rien sur le web, sans le dire. C'est corrigé le 09/10. Un Agent qui a un outil web cherche désormais sur tout le web, ou seulement sur les sites que l'administration lui a fixés (« Sites autorisés »). Cette étape vérifie que les recherches aboutissent et que les sources sont citées.",
+          "how": [
+            {
+              "do": "Choisissez « Analyste marché » et envoyez « Cherche les tarifs actuels de Yango à Abidjan, une seule recherche, et donne le lien de ta source. Budget maximum 80 crédits. »",
+              "why": "Une demande courte et vérifiable. Le budget dans la phrase plafonne la dépense."
+            },
+            {
+              "do": "Dépliez « Travail en cours » et cherchez des lignes du type « Chercher « … » sur le Web » ou « Lire la page … ».",
+              "why": "Elles prouvent que l'Agent a vraiment cherché et lu des pages, au lieu de répondre de mémoire."
+            },
+            {
+              "do": "Ouvrez le lien de la source cité dans la réponse.",
+              "why": "On vérifie que la page existe et dit bien ce que l'Agent rapporte."
+            },
+            {
+              "do": "Demandez ensuite une information d'un site précis, par exemple « Que dit la page d'accueil de insee.fr aujourd'hui ? »",
+              "why": "Si l'Agent est limité à certains sites, il doit dire qu'il ne peut pas lire celui-ci plutôt qu'inventer."
+            }
+          ],
+          "tip": "Coût : environ 40 à 100 crédits par demande. Une veille sans plafond peut dépenser des centaines de crédits en recherches : écrivez toujours un budget.",
+          "say": "Vérifiez qu'un Agent a vraiment cherché sur le web en dépliant ses étapes, et ouvrez toujours le lien de sa source.",
+          "what": "Que les Agents avec un outil web trouvent et citent leurs sources.",
+          "more": [
+            "Refaites la demande avec « Rapports (Claude) ». A-t-il un outil web ? Le dit-il ?",
+            "Une ligne d'étape montre-t-elle du code ou une commande incompréhensible ? Notez-la.",
+            "La réponse contient-elle des balises comme « cite index » ? Notez-le."
+          ],
+          "expect": "L'Agent montre ses recherches dans ses étapes, cite une source qui existe, et dit clairement quand un site lui est fermé.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p8",
+      "title": "Droits, réglages et erreurs",
+      "lead": "Ce qui est absent, grisé ou refusé, et la façon dont l'écran l'explique.",
+      "why": "Tout le monde ne voit pas les mêmes Agents, et tout ne fonctionne pas toujours. Cette rubrique vous prépare aux questions de vos collègues : « pourquoi je n'ai pas cet Agent ? », « pourquoi ça ne démarre pas ? ». Elle vérifie aussi que les messages sont compréhensibles par des non-techniciens, dans les deux langues et sur téléphone.",
+      "steps": [
+        {
+          "id": "8.1",
+          "title": "Quand les Agents sont absents",
+          "why": "Un collègue vous dit qu'il ne voit aucun Agent. Vous devez savoir lui expliquer pourquoi. Un Agent manque quand l'administration ne l'a pas ouvert à l'espace, quand son modèle n'est pas dans le forfait, ou quand le mode privé est activé : les Agents n'y sont pas proposés. Le mode privé remplace l'ancien bouton « incognito » depuis la mise à jour du 08/10.",
+          "how": [
+            {
+              "do": "Repérez le bouton « Mode privé » (un fantôme) à côté du « + » en haut de la barre de gauche, et cliquez dessus.",
+              "why": "En mode privé, ce que vous créez ne va ni dans l'historique ni dans la Bibliothèque. Les Agents n'y sont pas proposés. Si le bouton est absent, votre forfait ne l'inclut pas : notez-le."
+            },
+            {
+              "do": "Cherchez les pastilles de l'accueil et la ligne « Agent » du menu « + ».",
+              "why": "Elles doivent avoir disparu, comme « Contexte de travail » et « Mode Studio »."
+            },
+            {
+              "do": "Ouvrez « Routines » dans le menu de gauche.",
+              "why": "Un bandeau doit dire « Le mode privé ne s'applique pas ici : ce que vous créez sur cet écran est conservé. »"
+            },
+            {
+              "do": "Quittez le mode privé (même bouton, info-bulle « Quitter le mode privé »).",
+              "why": "Pour retrouver les Agents."
+            },
+            {
+              "do": "Si vous disposez d'un compte dont l'espace n'a aucun Agent, ouvrez le Chat avec lui et écrivez « Fais une étude comparative de 5 concurrents ».",
+              "why": "Le Chat doit répondre lui-même ou expliquer, sans prétendre confier le travail à un Agent."
+            }
+          ],
+          "tip": "Coût : aucun, environ 5 crédits pour la dernière demande.",
+          "say": "Quand un collègue ne voit aucun Agent, vérifiez le mode privé, l'ouverture de l'Agent à son espace et son forfait.",
+          "what": "Que l'absence des Agents soit compréhensible pour l'utilisateur.",
+          "more": [
+            "Comparez avec un collègue d'un autre espace. Voit-il les mêmes Agents ?",
+            "Demandez au Chat « Quels Agents puis-je utiliser ? » en mode privé. Que répond-il ?"
+          ],
+          "expect": "En mode privé, aucun Agent n'est proposé. Sans Agent ouvert à l'espace, ni pastilles ni ligne « Agent », et le Chat ne promet pas un travail qu'il ne peut pas confier.",
+          "shot": null
+        },
+        {
+          "id": "8.2",
+          "title": "Ce qui dépend de l'administration",
+          "why": "Beaucoup de différences entre deux Agents, ou entre deux collègues, viennent de réglages d'administration que vous ne voyez pas. Les connaître permet de répondre à « pourquoi chez moi c'est différent ? » sans chercher une panne. L'administration des Agents (/admin/agents) n'est pas testée dans ce cahier : cette étape sert seulement à relier ce que vous voyez à son réglage, pour le signaler à la bonne personne.",
+          "how": [
+            {
+              "do": "Relisez vos notes des étapes 2.1, 2.2, 2.6, 6.1 et 7.1.",
+              "why": "Chaque écart observé correspond à un réglage précis de l'Agent."
+            },
+            {
+              "do": "Crans du sélecteur et cran de départ : réglages « Modes d'exécution permis » et « Mode par défaut ».",
+              "why": "C'est pourquoi Studio vidéo a quatre crans et Analyste marché deux."
+            },
+            {
+              "do": "Carte « Lancer » : réglage « Demander un budget avant de travailler ».",
+              "why": "Désactivé, l'Agent part aussitôt, plafonné au montant écrit dans la demande."
+            },
+            {
+              "do": "Ligne « Utilise : » : réglage « Accepte les connexions MCP » de l'Agent, et choix « Agents » du connecteur.",
+              "why": "Un Agent qui n'accepte pas les connecteurs n'en utilise aucun, même si vous en avez."
+            },
+            {
+              "do": "Web limité : réglage « Sites autorisés » (Agents Claude).",
+              "why": "Vide, l'Agent a tout le web. Rempli, il ne lit que ces sites."
+            },
+            {
+              "do": "Agents différents d'un espace à l'autre : choix « Partout » ou « Certains espaces ».",
+              "why": "C'est l'une des raisons pour lesquelles deux testeurs voient des Agents différents."
+            },
+            {
+              "do": "Routine refusée : l'Agent n'est pas automatisable, ou son budget maximum par exécution est plus bas que celui demandé.",
+              "why": "« Ce budget dépasse le maximum que votre administrateur a fixé pour cet Agent. » est alors attendu."
+            }
+          ],
+          "tip": "Coût : aucun. Ne demandez aucun changement de réglage sans l'accord de la personne qui pilote la recette.",
+          "say": "Quand deux personnes voient des choses différentes, cherchez d'abord le réglage d'administration de l'Agent avant de conclure à une panne.",
+          "what": "Que chaque différence observée puisse être reliée à un réglage d'administration et signalée clairement.",
+          "more": [
+            "Relevez un écart que vous n'arrivez à relier à aucun réglage de cette liste. Décrivez-le.",
+            "Les descriptions d'Agents contiennent-elles des mentions de test visibles par tous les membres ?"
+          ],
+          "expect": "Les écarts notés pendant la recette sont expliqués par un réglage, ou signalés comme anomalies.",
+          "shot": null
+        },
+        {
+          "id": "8.3",
+          "title": "Quand un Agent n'est plus disponible",
+          "why": "Un Agent peut être désactivé par l'administration pendant que vous l'utilisez. Le message doit dire ce qui se passe et quoi faire, sans perdre ce que vous avez écrit. En formation, c'est l'exemple qui montre que le Chat ne reste pas muet.",
+          "how": [
+            {
+              "do": "Avec un administrateur, faites rendre « Inactif » un Agent de test pendant que vous avez sa puce posée ou une carte « Lancer » ouverte.",
+              "why": "Cela reproduit un Agent retiré en cours de route."
+            },
+            {
+              "do": "Envoyez une consigne courte et lisez le message.",
+              "why": "Attendu : « Cet agent n'est plus actif. Choisissez un autre agent ou demandez sa réactivation. »"
+            },
+            {
+              "do": "Choisissez un autre Agent et renvoyez la consigne.",
+              "why": "C'est l'issue que propose le message."
+            },
+            {
+              "do": "Faites réactiver l'Agent puis rechargez la page.",
+              "why": "Il doit réapparaître dans le menu « + » et sur les pastilles."
+            }
+          ],
+          "tip": "Demande un administrateur. Coût : celui de la consigne renvoyée.",
+          "say": "Quand un Agent n'est plus disponible, choisissez-en un autre : votre consigne n'est pas perdue.",
+          "what": "Que la désactivation d'un Agent en cours de route donne un message clair et une issue.",
+          "more": [
+            "Répétez avec un travail déjà en cours. Le travail continue-t-il ?",
+            "Cherchez un message qui parle de « moteur », de « clé » ou de « jeton » sans dire qui doit agir."
+          ],
+          "expect": "Le message nomme le problème et indique une issue. La consigne saisie n'est pas perdue.",
+          "shot": null
+        },
+        {
+          "id": "8.4",
+          "title": "Langue, vocabulaire et téléphone",
+          "why": "Ce cahier sert à former des professionnels de la communication, pas des techniciens. Les textes des Agents doivent être clairs, sans jargon, dans les deux langues et utilisables sur téléphone. Cette étape repère tout ce qui gênerait un collègue qui n'a rien lu.",
+          "how": [
+            {
+              "do": "Passez l'interface en anglais (« Paramètres » › « Général », langue) et refaites un travail court.",
+              "why": "Pour contrôler la traduction de toute la chaîne, de la consigne au livrable."
+            },
+            {
+              "do": "Relevez tout texte resté dans la mauvaise langue : puce, sélecteur, cartes, panneau Travail, bandes, page Connecteurs.",
+              "why": "Un texte non traduit déroute un utilisateur non technicien."
+            },
+            {
+              "do": "Relevez les mots techniques que vous ne comprenez pas (nom d'outil, « MCP », code, identifiant).",
+              "why": "Le vocabulaire doit être celui de votre métier."
+            },
+            {
+              "do": "Sur un téléphone, refaites les étapes 1.2 et 1.4.",
+              "why": "Le menu, la molette, les cartes et le panneau doivent rester utilisables au doigt."
+            }
+          ],
+          "tip": "Coût : environ 40 à 80 crédits. « Voir le détail » d'une carte d'autorisation peut montrer du code : c'est prévu pour qui veut vérifier avant d'autoriser. Remettez l'interface en français à la fin.",
+          "say": "Quand un mot ou un écran vous arrête, notez-le : un utilisateur non technicien s'y arrêtera aussi.",
+          "what": "Que tous les textes des Agents soient lisibles, sans jargon, dans les deux langues et sur téléphone.",
+          "more": [
+            "Comptez les clics entre un Chat vide et un livrable téléchargé.",
+            "Sur téléphone, la molette de mode se tourne-t-elle au doigt ?",
+            "Notez trois mots de l'écran des Agents que vous remplaceriez."
+          ],
+          "expect": "Aucun texte technique ni mal traduit. Sur téléphone, on peut choisir un Agent, lire sa carte et ouvrir un livrable.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Le vrai petit travail",
+      "text": "Confiez à un Agent une vraie tâche courte de votre métier (un compte rendu, un mail client, trois idées de posts), avec un budget maximum écrit dans la demande. Notez le temps gagné ou perdu, ce qui manquait à la consigne, et si vous auriez fait confiance au résultat sans le relire."
+    },
+    {
+      "id": "x2",
+      "title": "Parlez-lui comme à un stagiaire",
+      "text": "Donnez des consignes imprécises, changez d'avis en cours de route avec « Préciser à l'Agent », contredisez-vous, demandez de tout recommencer. Notez comment l'Agent réagit et si vous gardez la main."
+    },
+    {
+      "id": "x3",
+      "title": "Trois travaux en même temps",
+      "text": "Lancez trois travaux courts dans trois onglets, avec deux Agents différents. Arrêtez-en un, reprenez-le, laissez les autres finir. Notez les mélanges, les attentes et ce que montre le panneau Travail."
+    },
+    {
+      "id": "x4",
+      "title": "Un dossier client de bout en bout",
+      "text": "Avec un dossier client de test, demandez un plan, approuvez-le, faites corriger le livrable deux fois, puis partagez-le. Comparez le coût en crédits et le temps passé à ce que vous auriez fait seul."
+    },
+    {
+      "id": "x5",
+      "title": "Ce que l'Agent peut toucher",
+      "text": "Avant de lancer un Agent, essayez de prédire ce qu'il pourra faire avec vos connecteurs : lire, écrire, rien. Vérifiez sur la ligne « Utilise : » et sur la page « Connecteurs », puis lancez-le. Notez chaque surprise : une action sans carte, une carte inattendue, un outil absent."
+    },
+    {
+      "id": "x6",
+      "title": "Le test du débutant sur téléphone",
+      "text": "Faites lancer un travail à quelqu'un qui n'a rien lu, depuis son téléphone, sans l'aider. Notez où il hésite, ce qu'il pense que la molette et les cartes veulent dire, et ce qu'il ose ou n'ose pas autoriser."
+    }
+  ]
+}

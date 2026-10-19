@@ -25,10 +25,10 @@ class SignupViewRequestHandler extends AbstractRequestHandler implements
 {
     public function __construct(
         private IdentityProviderFactoryInterface $factory,
-
+        #[Inject('option.microsoft.sso.login_v2_enabled')]
+        private bool $microsoftLoginV2Enabled = true,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
-
         #[Inject('option.site.user_signup_enabled')]
         private bool $userSignupEnabled = true,
     ) {
@@ -51,22 +51,21 @@ class SignupViewRequestHandler extends AbstractRequestHandler implements
             return new RedirectResponse('/login');
         }
 
+        $providers = $this->factory->listAll();
+        if (!$this->microsoftLoginV2Enabled) {
+            unset($providers['microsoft']);
+        }
+        // Seulement sur un serveur de démo (audit C2-18).
+        $demo = env('ENVIRONMENT') === 'demo';
         $data = [
-            // The demonstration account reaches the page in ENVIRONMENT=demo
-            // only: anywhere else the values stay in the process (C2-18).
-            'demo_account_email' => $this->isDemo() ? env('DEMO_ACCOUNT_EMAIL') : null,
-            'demo_account_password' => $this->isDemo() ? env('DEMO_ACCOUNT_PASSWORD') : null,
-            'identity_providers' => $this->factory->listAll(),
+            'demo_account_email' => $demo ? env('DEMO_ACCOUNT_EMAIL') : null,
+            'demo_account_password' => $demo ? env('DEMO_ACCOUNT_PASSWORD') : null,
+            'identity_providers' => $providers,
         ];
 
         return new ViewResponse(
             '/templates/auth/signup.twig',
             $data
         );
-    }
-
-    private function isDemo(): bool
-    {
-        return strtolower(trim((string) env('ENVIRONMENT', 'install'))) === 'demo';
     }
 }

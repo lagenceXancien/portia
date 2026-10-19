@@ -16,7 +16,8 @@ final class StreamResponse implements IteratorAggregate
 {
     public function __construct(
         private readonly ResponseInterface $response,
-    ) {}
+    ) {
+    }
 
     /**
      * @inheritDoc
@@ -104,6 +105,31 @@ final class StreamResponse implements IteratorAggregate
                         ],
                     ];
                 }
+
+                // The signature is what lets the block be sent back on the
+                // next tool round; without it the API rejects the turn.
+                $signature = $block->signature ?? '';
+                if ($signature !== '') {
+                    yield (object) [
+                        'type' => 'content_block_delta',
+                        'index' => $index,
+                        'delta' => (object) [
+                            'type' => 'signature_delta',
+                            'signature' => $signature,
+                        ],
+                    ];
+                }
+
+                $index++;
+                continue;
+            }
+
+            if ($type === 'redacted_thinking') {
+                yield (object) [
+                    'type' => 'content_block_start',
+                    'index' => $index,
+                    'content_block' => $block,
+                ];
 
                 $index++;
                 continue;

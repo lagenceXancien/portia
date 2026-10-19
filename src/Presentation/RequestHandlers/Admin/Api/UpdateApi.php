@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Exception;
@@ -34,8 +33,6 @@ class UpdateApi extends AdminApi implements
     public function __construct(
         private ContainerInterface $container,
         private SafeFileRemover $files,
-        #[Inject('config.enable_debugging')]
-        private bool $debug = false,
     ) {
     }
 
@@ -63,16 +60,23 @@ class UpdateApi extends AdminApi implements
             $file->moveTo($filepath);
         } catch (Throwable $th) {
             throw new UnprocessableEntityException(
-                $this->debug && $th->getMessage() ? $th->getMessage() : 'Failed to update',
+                'Failed to upload update archive.',
                 previous: $th
             );
         }
 
         try {
-            $this->validateZipFile(
-                $filepath
-            );
+            $this->validateZipFile($filepath);
+        } catch (Throwable $th) {
+            $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
 
+            throw new UnprocessableEntityException(
+                'Invalid update archive.',
+                previous: $th
+            );
+        }
+
+        try {
             $in = new ArrayInput([
                 'file' => $filepath,
             ]);
@@ -86,16 +90,10 @@ class UpdateApi extends AdminApi implements
             if ($resp !== Command::SUCCESS) {
                 throw new Exception('Failed to update');
             }
-        } catch (Throwable $th) {
+        } finally {
             $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
-
-            throw new UnprocessableEntityException(
-                $th->getMessage() ?: 'Invalid update file',
-                previous: $th
-            );
         }
 
-        $this->files->removeFile($filepath, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         return new EmptyResponse();
     }
 
@@ -132,7 +130,7 @@ class UpdateApi extends AdminApi implements
             );
         } catch (JsonException $e) {
             throw new Exception(
-                message: "Failed to decode composer.json file with following error: " . $e->getMessage(),
+                message: 'Invalid composer.json metadata.',
                 previous: $e
             );
         }

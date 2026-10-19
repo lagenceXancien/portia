@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Ai\Application\Services\EditorBlockAuthors;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Domain\Entities\DocumentEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
+use Presentation\Services\EditorAssetAccess;
 
 class EditorDocumentResource implements JsonSerializable
 {
+    use Traits\SerializesResourceAccess;
     use Traits\TwigResource;
 
     public function __construct(
@@ -31,6 +35,15 @@ class EditorDocumentResource implements JsonSerializable
             $document->getEditorValue(),
             $content
         );
+        // The Library media this reader may not see keep their place, nothing else.
+        $viewer = AccessSerializationContext::viewer();
+        if ($viewer !== null) {
+            $assets = \Application::make(EditorAssetAccess::class);
+            [$editorValue, $hidden] = $assets->forViewer($editorValue, $viewer, $document);
+            if ($hidden) {
+                $content = $this->formatter->editorValueToMarkdown($editorValue);
+            }
+        }
         $base = [
             'object' => 'editor_document',
             'id' => $document->getId(),
@@ -49,6 +62,10 @@ class EditorDocumentResource implements JsonSerializable
             'editor' => [
                 'value' => $editorValue,
                 'version' => $document->getEditorVersion(),
+                // Who last wrote each block, keyed by block id.
+                'authors' => (object) (is_array($document->getMeta(EditorBlockAuthors::META_KEY))
+                    ? $document->getMeta(EditorBlockAuthors::META_KEY)
+                    : []),
                 'updated_at' => $document->getEditorUpdatedAt()
                     ? new DateTimeResource($document->getEditorUpdatedAt())
                     : null,
@@ -60,6 +77,7 @@ class EditorDocumentResource implements JsonSerializable
                     ? new DateTimeResource($document->getEditorReviewUpdatedAt())
                     : null,
             ],
+            ...$this->resourceAccessEnvelope($document),
         ];
 
         $workFolderMeta = $this->workFolderMeta($document);

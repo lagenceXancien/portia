@@ -23,6 +23,8 @@ use Psr\Cache\CacheItemPoolInterface;
 use Ramsey\Uuid\Doctrine\UuidBinaryType;
 use RuntimeException;
 use Shared\Infrastructure\BootstrapperInterface;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
+use Shared\Infrastructure\Performance\SqlQueryCountingLogger;
 
 class DoctrineBootstrapper implements BootstrapperInterface
 {
@@ -43,6 +45,7 @@ class DoctrineBootstrapper implements BootstrapperInterface
         private bool $isDebug = false,
         #[Inject('config.enable_caching')]
         private bool $isCache = false,
+        private ?PerformanceRecorder $performance = null,
     ) {
     }
 
@@ -94,6 +97,15 @@ class DoctrineBootstrapper implements BootstrapperInterface
             proxyDir: $this->proxyDir,
             cache: $this->isCache ? $this->cache : null
         );
+
+        // Counted only when this request's measures are kept: the logger wrapped every query of every request (27/09).
+        if ($this->performance?->isSampled()) {
+            $config->setMiddlewares([
+                new \Doctrine\DBAL\Logging\Middleware(
+                    new SqlQueryCountingLogger($this->performance),
+                ),
+            ]);
+        }
 
         if ($isDevMode && DIRECTORY_SEPARATOR === '\\') {
             // On Windows, regenerating file-based Doctrine proxies during

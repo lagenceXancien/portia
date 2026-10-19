@@ -165,7 +165,7 @@ Démarrer avec `ENVIRONMENT=install`, ouvrir `/install` et suivre les étapes :
 6. import des presets ;
 7. finalisation.
 
-L'installateur final règle `ENVIRONMENT=prod` et `DEBUG=false`. Il ne génère pas à lui seul toutes les clés de production et n'active pas automatiquement `CACHE=true`. **Avant le premier bootstrap en production**, installer les trousseaux de sécurité et activer le cache, sinon le démarrage fail-closed est normal.
+L'installateur final règle `ENVIRONMENT=prod`, `DEBUG=false` et `CACHE=true`. Il ne génère pas à lui seul toutes les clés de production. **Avant le premier bootstrap en production**, installer les trousseaux de sécurité, sinon le démarrage fail-closed est normal.
 
 ### Option B : CLI
 
@@ -208,6 +208,11 @@ AUDIT_LOG_HMAC_CURRENT_VERSION=1
 BYOK_KEK_KEYRING='{"1":"<base64-strict-de-32-octets>"}'
 BYOK_KEK_CURRENT_VERSION=1
 ```
+
+En développement uniquement, le fournisseur local peut initialiser un
+trousseau isolé dans `var/security/byok-kek-keyring.json` lors de la première
+sauvegarde d'un secret. Ce comportement est désactivé de force en production,
+où le trousseau doit provenir du gestionnaire de secrets approuvé.
 
 Conserver ces valeurs dans un secret manager. La perte du trousseau BYOK peut rendre les clés fournisseurs irrécupérables ; la perte d'une ancienne clé HMAC empêche de vérifier la partie historique de la chaîne d'audit.
 
@@ -278,6 +283,18 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
+
+    # Activer aussi `brotli on` et `brotli_static on` lorsque le module Brotli
+    # est installé sur l'infrastructure.
+    location ~* \.[a-f0-9]{8,}\.(?:css|js|mjs|woff2?|svg|png|webp|avif)$ {
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
     # Seul le contrôleur frontal est exécuté.
     location = /index.php {
         include fastcgi_params;
@@ -318,6 +335,7 @@ Le répertoire `public/` contient le document root mais les bundles générés s
 npm ci
 npm run test:unit
 npm run build
+php bin/console app:cache:warm --clear
 ```
 
 Déployer le manifest et tous les fichiers hashés du même build de manière atomique. Un manifest et des chunks de versions différentes provoquent des erreurs intermittentes.
@@ -376,16 +394,17 @@ La procédure pas à pas, rejouée et journalisée, est dans [docs/infrastructur
 
 1. Déployer un commit identifié, jamais un répertoire de production modifié à la main.
 2. Sauvegarder base, stockage privé et clés nécessaires à la restauration.
-3. Installer les dépendances avec les lockfiles.
-4. Construire les assets.
+3. Installer les dépendances avec `composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader` et `npm ci`.
+4. Construire les assets avec `npm run build`.
 5. Installer `.env` depuis le secret manager, sans le copier depuis Git.
 6. Vérifier droits, document root, proxy et PHP.
 7. Mettre l'application en maintenance si la migration n'est pas rétrocompatible.
-8. Lancer les migrations avec `--no-interaction`.
-9. Remplacer la release de façon atomique ; conserver la précédente.
-10. Vider/réchauffer les caches selon la stratégie de release.
-11. Vérifier cron, page d'accueil, login, route authentifiée, API et intégrations critiques.
-12. Observer erreurs, temps de réponse, webhooks et jobs avant de clore la fenêtre.
+8. Lancer `php bin/console migrations:migrate --no-interaction`.
+9. Exécuter `php bin/console app:cache:warm --clear` et refuser la release si la commande échoue.
+10. Contrôler que OPcache est actif pour PHP-FPM (`opcache.enable=1`) ; le statut CLI seul n'est pas une preuve suffisante.
+11. Remplacer la release et son manifest de façon atomique, puis basculer le trafic ; conserver la précédente.
+12. Vérifier cron, page d'accueil, login, route authentifiée, API et intégrations critiques.
+13. Observer erreurs, temps de réponse, webhooks, jobs et `var/log/performance*.log` avant de clore la fenêtre.
 
 ## 12. Rollback
 
@@ -436,7 +455,7 @@ serveur web, sans authentification sauf la dernière :
 | `GET /health/live` | le processus répond (aucune dépendance externe) | 200 | orchestrateur ou superviseur de processus : `HEALTHCHECK` de l'image Docker, sonde *liveness* Kubernetes ; un échec répété justifie un redémarrage |
 | `GET /health/ready` | base de données joignable, répertoires `var/cache`, `var/private/*` et `public/uploads` accessibles en écriture, secrets obligatoires configurés (JWT, trousseaux d'audit et BYOK), balayeur Luma récent si les actifs distants sont activés | 200 prêt, 503 avec `Retry-After: 10` sinon | load balancer ou reverse proxy : une instance en 503 sort du pool sans être redémarrée |
 | `GET /health` (alias `/healthz`) | résumé : `live` plus chaque composant de readiness, une valeur booléenne par composant | 200 `healthy`, 503 `degraded` | supervision (Uptime Kuma, Zabbix, Grafana, etc.) et diagnostic humain |
-| `GET /health/version` | produit, version et SHA de build | 200 pour un administrateur actif, 404 pour tout autre appel | exploitation authentifiée uniquement : la version est une information de configuration |
+| `GET /health/version` | produit, version et SHA de build | 200 pour tout appel dans la version fusionnée (le script de déploiement le lit) | information publique ; ne renvoie ni configuration ni secret |
 
 Exemple de réponse de `/health` :
 
@@ -455,4 +474,3 @@ Règles d'usage :
 - avec Docker Compose, `docker compose ps` affiche l'état `healthy` calculé
   par le `HEALTHCHECK` (`/health/live`, toutes les 30 s, 30 s de délai au
   démarrage, 3 échecs tolérés).
-

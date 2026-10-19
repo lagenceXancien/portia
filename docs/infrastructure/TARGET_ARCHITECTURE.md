@@ -36,7 +36,7 @@ indépendante du fournisseur et ce que chaque palier demande.
         |            |        |        |               |
   +-----+------+  +--+--------+--+  +--+-----------+   |
   |   MySQL    |  | Bucket S3    |  | Gestionnaire |   |
-  |   8.0      |  | privé        |  | de secrets   |   |
+  |   8.4      |  | privé        |  | de secrets   |   |
   | (état)     |  | (fichiers)   |  +--------------+   |
   +-----+------+  +------+-------+                     |
         |                |              +--------------+--------------+
@@ -119,7 +119,7 @@ Mesure avec trois instances sur la même base, 175 s :
 | Répartiteur de charge avec TLS | à fournir | contrôle de santé sur `/health/ready` ; aucune affinité de session nécessaire |
 | Adresse du client | réglage | `TRUSTED_PROXY_IPS` doit lister le répartiteur, sinon toutes les limites par adresse portent sur la sienne |
 | Stockage objet partagé | prêt | `STORAGE_DRIVER=s3` et migration des fichiers, voir STORAGE.md ; fournisseur à choisir (US-070) |
-| Base managée avec réplication | à fournir | MySQL 8.0 ; le verrou des tâches exige que toutes les instances parlent au même primaire |
+| Base managée avec réplication | à fournir | MySQL 8.4 (8.4.10) ; le verrou des tâches exige que toutes les instances parlent au même primaire |
 | Secrets centralisés | à fournir | `JWT_TOKEN`, `BYOK_KEK_KEYRING`, `AUDIT_LOG_HMAC_KEYS` et les identifiants S3 identiques sur toutes les instances, servis par un gestionnaire de secrets |
 | Journaux centralisés | à fournir | l'application écrit dans `var/log` ; seuls nginx, php-fpm et la boucle cron écrivent sur la sortie standard |
 | Migrations de schéma | réglage | `RUN_MIGRATIONS=false` sur les instances ; les migrations sont lancées une fois, par le déploiement |

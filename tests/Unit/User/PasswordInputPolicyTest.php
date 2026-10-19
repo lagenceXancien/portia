@@ -49,6 +49,7 @@ final class PasswordInputPolicyTest extends TestCase
 
     public static function invalidRequestPasswords(): iterable
     {
+        yield 'too short' => ['short'];
         yield 'too long' => [str_repeat('a', Password::MAX_BYTES + 1)];
         yield 'null byte' => ["secure-pass\0word"];
     }

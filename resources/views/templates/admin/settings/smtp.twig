@@ -43,7 +43,12 @@
 				<div>
 					<label for="smtp.password">{{ p__('label', 'Password') }}</label>
 
-					<input type="password" id="smtp.password" name="smtp[password]" class="mt-2 input" autocomplete="new-password" placeholder="{{ __('Password to authenticate') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.smtp.password ?? '' }}" required/>
+					{% include "/snippets/secret-field.twig" with {
+						name: 'smtp[password]',
+						current: environment == 'demo' ? 'hidden-in-demo' : option.smtp.password ?? '',
+						placeholder: __('Password to authenticate'),
+						id: 'smtp.password',
+					} only %}
 				</div>
 			</section>
 

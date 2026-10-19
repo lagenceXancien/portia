@@ -1,12 +1,24 @@
 'use strict';
 
+import '../../css/studio-cinema.css';
+import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
+import { onBrainstormApply } from './brainstorm';
+import { reviseNotice } from './model-picker';
+import { generationFeedbackBindings } from './generation-feedback';
+import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
+import { studioStylesBindings } from './studio-styles';
+import { cinemaBindings } from './studio-cinema';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { lastUsed } from './last-used';
-import { modelParamBindings } from './model-params';
+import { isInFlight, isSuccess } from './item-state';
+import { toolTemplates } from './templates';
+import { promptTools } from './prompt-tools';
+import { modelParamBindings, releaseReferencePreviewUrl } from './model-params';
 import {
     activeModelConfig as workflowActiveModelConfig,
     applyAliasGrants,
@@ -22,28 +34,46 @@ import {
     workflowLabel as visibleWorkflowLabel,
 } from './model-workflows';
 
+/** VideoApi rejects a request carrying more library frames than this. */
+const MAX_LIBRARY_FRAMES = 16;
+
 export function videoView() {
-    Alpine.data('video', (model, services = [], video = null) => ({
+    Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
+        // V5: templates shelf/tab, community feed, Enhance and Surprise me.
+        // Spread first so the studio's own definitions below win where both
+        // exist (canSubmit, which folds the template rules in).
+        ...toolTemplates,
+        ...promptTools,
+
+        /** The prompt tools write for video, not stills. */
+        promptTool: 'video',
+
         ...modelParamBindings(),
+        ...generationFeedbackBindings('video'),
+        ...studioStylesBindings(),
+        ...cinemaBindings(api, templates.color_palettes || []),
+        ...libraryWorkFolderLinkBindings(),
 
         adapters: [],
         adapter: null,
         query: '',
         workflow: null,
-        workflowTabs: [
-            { key: 'video.create', label: 'Créer', icon: 'ti-video-plus', description: 'Créer une vidéo à partir d’une invite, d’une image ou de frames.' },
-            { key: 'video.reference', label: 'Référence', icon: 'ti-photo-search', description: 'Guider le style, le sujet ou la continuité avec des références.' },
-            { key: 'video.edit', label: 'Modifier', icon: 'ti-cut', description: 'Transformer une vidéo existante avec une instruction ciblée.' },
-            { key: 'video.motion', label: 'Mouvement', icon: 'ti-route', description: 'Contrôler la caméra, le mouvement ou la trajectoire.' },
-            { key: 'video.upscale', label: 'Améliorer', icon: 'ti-maximize', description: 'Augmenter la netteté, la résolution ou la qualité.' },
-            { key: 'video.lipsync', label: __('Lip sync'), icon: 'ti-microphone-2', description: 'Synchroniser une voix, une narration ou un chant clair avec un visage.' },
-            { key: 'video.swap', label: __('Swap'), icon: 'ti-replace', description: 'Remplacer un visage ou un élément dans une vidéo.' },
-            { key: 'video.sound-effects', label: 'Son', icon: 'ti-wave-sine', description: 'Générer ou ajouter un design sonore à la vidéo.' },
-            { key: 'all', label: 'Tous', icon: 'ti-layout-grid', description: 'Voir tous les workflows vidéo disponibles.' },
-        ],
 
-        history: [],
-        historyLoaded: false,
+        /** The params surfaced as composer chips, in display order (V5). */
+        quickKeys: ['resolution', 'aspect_ratio', 'duration'],
+
+        // Getters: labels are translated when shown, once the catalogue has loaded.
+        workflowTabs: [
+            { key: 'video.create', get label() { return __('Create'); }, icon: 'ti-video-plus', get description() { return __('Create a video from a prompt, an image or frames.'); } },
+            { key: 'video.reference', get label() { return __('Reference'); }, icon: 'ti-photo-search', get description() { return __('Guide style, subject or continuity with references.'); } },
+            { key: 'video.edit', get label() { return __('Edit'); }, icon: 'ti-cut', get description() { return __('Transform an existing video with a targeted instruction.'); } },
+            { key: 'video.motion', get label() { return __('Motion'); }, icon: 'ti-route', get description() { return __('Control the camera, motion or path.'); } },
+            { key: 'video.upscale', get label() { return __('Upscale'); }, icon: 'ti-maximize', get description() { return __('Increase sharpness, resolution or quality.'); } },
+            { key: 'video.lipsync', get label() { return __('Lip sync'); }, icon: 'ti-microphone', get description() { return __('Sync a voice, narration or clear singing to a face.'); } },
+            { key: 'video.swap', get label() { return __('Swap'); }, icon: 'ti-replace', get description() { return __('Replace a face or an element in a video.'); } },
+            { key: 'video.sound-effects', get label() { return __('Sound'); }, icon: 'ti-wave-sine', get description() { return __('Generate or add sound design to the video.'); } },
+            { key: 'all', get label() { return __('All'); }, icon: 'ti-layout-grid', get description() { return __('See all available video workflows.'); } },
+        ],
 
         isProcessing: false,
         isDeleting: false,
@@ -51,22 +81,82 @@ export function videoView() {
 
         prompt: null,
         negativePrompt: null,
-        frames: [],
+
+        /**
+         * The frames, in the order the provider will receive them.
+         *
+         * One ordered list rather than two, because frame order is not
+         * cosmetic: on the eleven two-frame models it decides which image is the
+         * start and which is the end, and the models exposing `@image1 … @imageN`
+         * are addressed by index from the prompt. Two parallel lists made that
+         * order accidental — library picks were always assembled first.
+         *
+         * Entries are `{ source: 'file', file }` or `{ source: 'library',
+         * resource }`. A library pick still travels as an id: VideoApi reads the
+         * stored file itself, so nothing is downloaded client-side.
+         */
+        frameItems: [],
+
         media: {},
         sourceVideo: null,
         sourceAudio: null,
 
+        libraryPicker: {
+            slotKey: null,
+            label: '',
+            multiple: true,
+            remaining: 1,
+            items: [],
+            selected: [],
+            loading: false,
+            loaded: false,
+        },
+
         params: {},
         original: {},
 
-        timer: 0,
+        // Whether the prompt under a finished generation is showing in full,
+        // and whether it is long enough to be worth a toggle at all (V5).
+        promptExpanded: false,
+        promptOverflows: false,
+
+        // Whether the composer's pile of references is opened out (V5).
+        attachmentsExpanded: false,
+
         form: true,
 
-        get currentCost() {
-            return Number(this.adapter?.model?.estimation || 0);
-        },
-
         init() {
+            // Avatawork: a prompt handed over by the head bar's studio menu,
+            // applied once the rest of init() has set the composer up.
+            // Embarqué dans le chat (mode Studio) : le prompt en attente est pour la page du Studio.
+            const handedPrompt = templates.embedded ? null : takeStudioPrompt();
+
+            if (handedPrompt) {
+                this.$nextTick(() => this.prompt = handedPrompt);
+            }
+
+            // Le mode Studio du chat n'ouvre pas le module : il ne se compte pas comme tel.
+            if (!templates.embedded) {
+                trackProductEvent(PRODUCT_EVENTS.MODULE_OPENED, '', 'video');
+            }
+
+            // The floating brainstorm panel hands its answer back by event, so
+            // this works whether the panel sits inside our Alpine scope or not.
+            onBrainstormApply('prompt', (content) => {
+                this.prompt = content;
+                this.$nextTick(() => this.$refs.prompt?.focus());
+            });
+
+            this.initTemplates({
+                shelf: templates.shelf || [],
+                count: templates.count || 0,
+                presetType: 'video-generation',
+                itemType: 'videos',
+                communityAvailable: templates.community_available || false,
+                communityEnabled: templates.community_enabled || false,
+                labels: templates.labels || {},
+            });
+
             services.forEach(service => {
                 service.models.forEach(model => {
                     let adapter = this.buildAdapter(service, model);
@@ -80,14 +170,22 @@ export function videoView() {
             this.selectModel(this.findModel());
 
             this.$watch('preview', (value) => {
-                // Update the item in the history list
-                if (this.history && value) {
-                    let index = this.history.findIndex(item => item.id === value.id);
-                    if (index >= 0) {
-                        this.history[index] = value;
-                    }
+                if (value) {
+                    if (!templates.embedded) this.$store.recents?.upsert(value);
                 }
+
+                this.promptExpanded = false;
+                this.$nextTick(() => this.measurePrompt());
             });
+
+            // A narrower column clamps at a different point (V5).
+            this.onResize = () => {
+                clearTimeout(this.resizeTimer);
+                this.resizeTimer = setTimeout(() => this.measurePrompt(), 150);
+            };
+
+            window.addEventListener('resize', this.onResize);
+            document.fonts?.ready.then(() => this.measurePrompt());
 
             this.$watch('adapter', () => this.reset());
 
@@ -95,7 +193,16 @@ export function videoView() {
                 this.select(video);
             }
 
-            this.fetchHistory();
+            // Image → vidéo sans détour : le Studio Image ouvre
+            // `/app/video?image=<id>`. Le paramètre est consommé une fois,
+            // pour qu'un rafraîchissement ne rattache pas l'image en boucle.
+            const handoffUrl = new URL(window.location.href);
+            const handoffImageId = handoffUrl.searchParams.get('image');
+            if (handoffImageId) {
+                handoffUrl.searchParams.delete('image');
+                window.history.replaceState({}, '', handoffUrl);
+                this.attachHandoffImage(handoffImageId);
+            }
         },
 
         findModel() {
@@ -168,6 +275,14 @@ export function videoView() {
                     return grantedB - grantedA; // Sort granted models first (true values come before false)
                 }
 
+                // En retrait : après tous les autres du même forfait.
+                const retiredA = Boolean(a.model.attributes?.deprecated);
+                const retiredB = Boolean(b.model.attributes?.deprecated);
+
+                if (retiredA !== retiredB) {
+                    return retiredA - retiredB;
+                }
+
                 // If granted status is the same, sort by pinned status
                 const pinnedA = a.pinned || false;
                 const pinnedB = b.pinned || false;
@@ -229,7 +344,6 @@ export function videoView() {
                     const workflow = this.findWorkflowForAdapter(adapter);
                     if (workflow) {
                         this.workflow = workflow;
-                        lastUsed.setLastUsed(workflow, 'video.workflow');
                     }
                 }
 
@@ -237,13 +351,78 @@ export function videoView() {
                 this.reset();
                 this.syncSourceVideoCompatibility();
                 this.syncSourceAudioCompatibility();
+            }
+        },
 
-                // Save the selected model
-                lastUsed.setLastUsed(key, 'video.model');
-                if (this.workflow) {
-                    lastUsed.setLastUsed(key, `video.model.${this.workflow}`);
+        /** V5 name used by templates.js: point the studio at a model. */
+        applyModel(key) {
+            this.selectModel(key);
+        },
+
+        /**
+         * Record the model (and the tool it served) as last used, when
+         * something is generated with it, never on a mere look (V5).
+         */
+        rememberModel() {
+            if (!this.adapter) {
+                return;
+            }
+
+            lastUsed.setLastUsed(this.adapter.model.key, 'video.model');
+
+            if (this.workflow) {
+                lastUsed.setLastUsed(this.workflow, 'video.workflow');
+                lastUsed.setLastUsed(this.adapter.model.key, `video.model.${this.workflow}`);
+            }
+        },
+
+        /** What the shared template code counts against a requirement. */
+        inputCount() {
+            return this.frameCount();
+        },
+
+        /**
+         * Which reference tag names the selected model accepts (V5).
+         *
+         * Mirrors FalAi\VideoService::normalizeReferenceTags -- if the two
+         * disagree, the composer styles a tag the backend will not honour, or
+         * leaves a working one looking like plain text.
+         */
+        tagNames() {
+            const frames = this.activeFramesConfig();
+
+            if (!frames?.reference_tag) {
+                return [];
+            }
+
+            const mode = frames.reference_mode;
+            const also = !!frames.elements_also;
+            const names = [];
+
+            if (mode === 'image_urls' || frames.reference_tag === 'Image' || also) {
+                names.push('image');
+            }
+
+            if (mode === 'elements' || frames.reference_tag === 'Element' || also) {
+                names.push('element');
+
+                // In elements mode @image1 is accepted too, and rewritten to
+                // @Element1 on the way out.
+                if (mode === 'elements' && !names.includes('image')) {
+                    names.push('image');
                 }
             }
+
+            return names;
+        },
+
+        /** The `@image1` tag pattern as a regex source for <x-composer-input>. */
+        tagPattern() {
+            const names = this.tagNames();
+
+            return names.length
+                ? `[@#](?:${names.join('|')})\\d+`
+                : '';
         },
 
         selectWorkflow(key) {
@@ -254,7 +433,11 @@ export function videoView() {
 
             const previousWorkflow = this.workflow;
             this.workflow = workflow;
-            lastUsed.setLastUsed(workflow, 'video.workflow');
+
+            // Before the model-resolution branches below, all of which return
+            // early: the acknowledgement is about the click, not about which
+            // model the choice settles on.
+            this.acknowledgeWorkflowChange(workflow, previousWorkflow);
 
             const savedModel = workflow !== 'all'
                 ? lastUsed.getLastUsed(`video.model.${workflow}`)
@@ -284,6 +467,23 @@ export function videoView() {
             }
         },
 
+        /**
+         * Make a workflow choice visibly do something.
+         *
+         * Testers reported that picking an option changed nothing on screen, so
+         * they had to guess that "Paramètres" held the settings that came with
+         * it. The inline pills and the references zone now redraw for the chosen
+         * workflow; moving the caret into the prompt is what says the app
+         * registered the click and is ready for the next step.
+         */
+        acknowledgeWorkflowChange(workflow, previousWorkflow) {
+            if (workflow === previousWorkflow) {
+                return;
+            }
+
+            this.$nextTick(() => this.$refs.prompt?.focus());
+        },
+
         normalizeWorkflow(key) {
             return this.workflowTabs.some(tab => tab.key === key) ? key : null;
         },
@@ -304,52 +504,7 @@ export function videoView() {
             return visibleWorkflowAdapters(this.adapters, this.workflow || this.defaultWorkflow(), 'video');
         },
 
-        groupedWorkflowAdapters() {
-            const groups = [];
-            const index = new Map();
-
-            for (const adapter of this.workflowAdapters()) {
-                if (!this.search(this.query, adapter)) {
-                    continue;
-                }
-
-                const label = this.adapterProviderLabel(adapter);
-                const key = this.adapterProviderKey(label);
-
-                if (!index.has(key)) {
-                    const group = { key, label, adapters: [] };
-                    index.set(key, group);
-                    groups.push(group);
-                }
-
-                index.get(key).adapters.push(adapter);
-            }
-
-            return groups;
-        },
-
-        adapterProviderLabel(adapter) {
-            return adapter?.model?.config?.product?.family
-                || adapter?.model?.provider?.name
-                || adapter?.model?.provider
-                || adapter?.name
-                || 'Autres modèles';
-        },
-
-        adapterProviderKey(label) {
-            return String(label || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'other';
-        },
-
         adapterWorkflows(adapter) {
-            return workflowAdapterWorkflows(adapter, 'video');
-        },
-
-        hasProductWorkflows(adapter) {
-            const workflows = adapter?.model?.config?.product?.workflows;
-            return Array.isArray(workflows) && workflows.length > 0;
-        },
-
-        legacyAdapterWorkflows(adapter) {
             return workflowAdapterWorkflows(adapter, 'video');
         },
 
@@ -382,34 +537,24 @@ export function videoView() {
         },
 
         activeMediaInputs() {
-            const inputs = this.activeModelConfig()?.media_inputs || [];
+            const config = this.activeModelConfig() || {};
+            let inputs = config.media_inputs || [];
+
+            // Deux zones pour une seule entrée du fournisseur : sur Kling O3, la
+            // zone frames route déjà vers l'endpoint références sur ce champ, et
+            // une entrée média visait le même. Les deux chemins restent valides
+            // côté serveur ; l'écran n'en montre qu'un, celui qui sait aussi
+            // piocher dans la bibliothèque.
+            const referenceField = config.frames?.reference_mode;
+            if (referenceField) {
+                inputs = inputs.filter(input => input.field !== referenceField);
+            }
 
             if (!this.sourceVideo && !this.sourceAudio) {
                 return inputs;
             }
 
             return inputs.filter(input => !this.sourceVideoMatchesInput(input) && !this.sourceAudioMatchesInput(input));
-        },
-
-        fetchHistory() {
-            let params = {
-                limit: 25
-            };
-
-            if (this.history && this.history.length > 0) {
-                params.starting_after = this.history[this.history.length - 1].id;
-            }
-
-            api.get('/library/videos', params)
-                .then(response => response.json())
-                .then(list => {
-                    let data = list.data;
-                    this.history.push(...data);
-
-                    if (data.length < params.limit) {
-                        this.historyLoaded = true;
-                    }
-                })
         },
 
         reset() {
@@ -422,8 +567,453 @@ export function videoView() {
                 this.params[key] = this.original[key];
             }
 
-            this.frames = [];
+            this.clearAttachments();
+            this.refreshQuickParams();
+        },
+
+        /** Frames from both sources: uploads and library picks. */
+        frameCount() {
+            return this.frameItems.length;
+        },
+
+        /** The uploaded files, in list order — what leaves as `frames[]`. */
+        frameFiles() {
+            return this.frameItems
+                .filter(item => item.source === 'file')
+                .map(item => item.file);
+        },
+
+        /**
+         * The references zone, normalised for snippets/model-references.twig.
+         *
+         * Frames come first, then every non-mask media input, so the zone shows
+         * everything the model will look at with a thumbnail and a counter.
+         *
+         * Uploaded and library frames share one ordered `frameItems` list.
+         * `frame_library_item_positions[]` carries that exact order to VideoApi;
+         * the library-first assembly is kept only as a fallback for older
+         * clients that do not send positions.
+         */
+        referenceSlots() {
+            const config = this.activeModelConfig() || {};
+            const slots = [];
+            const framesConfig = config.frames;
+
+            if (framesConfig) {
+                const limit = framesConfig.limit || 1;
+                const items = [];
+
+                this.frameItems.forEach((entry, index) => {
+                    items.push(entry.source === 'library'
+                        ? {
+                            key: `frames:library:${entry.resource.id}`,
+                            name: entry.resource.title,
+                            url: entry.resource.output_file?.url || null,
+                            source: 'library',
+                            resource: entry.resource,
+                            position: index,
+                        }
+                        : {
+                            key: `frames:file:${index}:${entry.file.name}`,
+                            name: entry.file.name,
+                            file: entry.file,
+                            source: 'file',
+                            position: index,
+                        });
+                });
+
+                // Ce que chaque frame est, déclaré par la carte : « Image de
+                // départ », « Image de fin ». L'ordre décidait déjà du départ et
+                // de la fin, mais rien ne le disait.
+                const positions = Array.isArray(framesConfig.labels) ? framesConfig.labels : [];
+
+                items.forEach((item, index) => {
+                    item.positionLabel = positions[index]?.short || null;
+                    item.positionTitle = positions[index]?.label || null;
+                });
+
+                slots.push({
+                    key: 'frames',
+                    ...this.referenceMeta({
+                        key: 'frames',
+                        label: framesConfig.label || __('Keyframes'),
+                        short_label: framesConfig.short_label || null,
+                    }),
+                    limit,
+                    accept: (framesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(','),
+                    multiple: limit > 1,
+                    required: !!framesConfig.required,
+                    canAdd: items.length < limit,
+                    // Provider-agnostic: VideoApi turns the library item into a
+                    // real upload whoever the provider is.
+                    supportsLibrary: items.length < limit,
+                    // Order decides start vs end frame, and indexes the @image
+                    // placeholders a prompt can address. Only worth a control
+                    // where more than one frame fits.
+                    orderable: limit > 1,
+                    referenceTag: framesConfig.reference_tag || null,
+                    // La tuile d'ajout annonce la frame qu'elle attend : on
+                    // ajoute « une image de fin », pas « une image » de plus.
+                    nextLabel: positions[items.length]?.short || null,
+                    nextTitle: positions[items.length]?.label || null,
+                    positions,
+                    items,
+                });
+            }
+
+            for (const input of this.activeMediaInputs()) {
+                const limit = input.limit || 1;
+                const items = this.mediaInputFiles(input).map((file, index) => ({
+                    key: `media:${input.key}:file:${index}:${file.name}`,
+                    name: file.name,
+                    file,
+                    source: 'file',
+                }));
+
+                slots.push({
+                    key: `media:${input.key}`,
+                    ...this.referenceMeta(input),
+                    inputKey: input.key,
+                    limit,
+                    accept: this.mediaAccept(input),
+                    multiple: limit > 1,
+                    required: !!input.required,
+                    canAdd: items.length < limit,
+                    // Only frames have a library path; a media input still leaves
+                    // as media_<key>[] and there is no id-based route for it.
+                    supportsLibrary: false,
+                    orderable: false,
+                    referenceTag: null,
+                    items,
+                });
+            }
+
+            return slots;
+        },
+
+        /** The frames slot, for the views that still address frames directly. */
+        framesSlot() {
+            return this.referenceSlots().find(slot => slot.key === 'frames') || null;
+        },
+
+        /**
+         * Files dropped on the references zone.
+         *
+         * Routed to the first slot that still has room and accepts the type, so
+         * dragging an image straight from the desktop lands where it belongs
+         * instead of opening a dialog first.
+         */
+        dropOnReferences($event) {
+            const files = Array.from($event.dataTransfer?.files || []);
+            if (!files.length) {
+                return;
+            }
+
+            for (const slot of this.referenceSlots()) {
+                if (!slot.canAdd) {
+                    continue;
+                }
+
+                const accepted = files.filter(file => this.fileMatchesAccept(file, slot.accept));
+                if (!accepted.length) {
+                    continue;
+                }
+
+                this.attachReferenceFiles(slot, accepted);
+                return;
+            }
+
+            toast.show(
+                __('No reference slot can take this file with the selected model.'),
+                'ti ti-alert-square-rounded'
+            );
+        },
+
+        referenceTotal() {
+            return this.referenceSlots().reduce((total, slot) => total + slot.items.length, 0);
+        },
+
+        referenceLimit() {
+            return this.referenceSlots().reduce((total, slot) => total + slot.limit, 0);
+        },
+
+        addReferenceFiles(slot, $event) {
+            const files = Array.from($event.target?.files || []);
+            $event.target.value = null;
+
+            this.attachReferenceFiles(slot, files);
+        },
+
+        attachReferenceFiles(slot, files) {
+            if (!files.length) {
+                return;
+            }
+
+            const remaining = Math.max(0, slot.limit - slot.items.length);
+            const accepted = files.slice(0, remaining);
+
+            if (!accepted.length) {
+                toast.show(
+                    (slot.limit > 1
+                        ? __('This reference accepts up to :count files.')
+                        : __('This reference accepts up to :count file.')).replace(':count', slot.limit),
+                    'ti ti-alert-square-rounded'
+                );
+                return;
+            }
+
+            if (slot.key === 'frames') {
+                this.frameItems = [
+                    ...this.frameItems,
+                    ...accepted.map(file => ({ source: 'file', file })),
+                ];
+                return;
+            }
+
+            const inputKey = slot.inputKey;
+            this.media = {
+                ...this.media,
+                [inputKey]: [...(this.media[inputKey] || []), ...accepted],
+            };
+        },
+
+        removeReferenceItem(slot, item) {
+            if (slot.key === 'frames') {
+                if (item.source === 'file') {
+                    releaseReferencePreviewUrl(item.file);
+                }
+
+                this.frameItems = this.frameItems.filter(entry => (
+                    item.source === 'library'
+                        ? entry.resource?.id !== item.resource?.id
+                        : entry.file !== item.file
+                ));
+                return;
+            }
+
+            releaseReferencePreviewUrl(item.file);
+
+            this.media = {
+                ...this.media,
+                [slot.inputKey]: (this.media[slot.inputKey] || []).filter(file => file !== item.file),
+            };
+        },
+
+        /**
+         * Move a frame one slot earlier or later.
+         *
+         * Operates on the single ordered list, so a library pick and an upload
+         * can be interleaved freely; `submit()` then tells the API where each
+         * library frame sits.
+         */
+        moveReferenceItem(slot, item, direction) {
+            if (slot.key !== 'frames') {
+                return;
+            }
+
+            const from = this.frameItems.findIndex(entry => (
+                item.source === 'library'
+                    ? entry.resource?.id === item.resource?.id
+                    : entry.file === item.file
+            ));
+
+            const to = from + direction;
+            if (from < 0 || to < 0 || to >= this.frameItems.length) {
+                return;
+            }
+
+            const next = [...this.frameItems];
+            [next[from], next[to]] = [next[to], next[from]];
+            this.frameItems = next;
+        },
+
+        openReferenceLibrary(slot) {
+            this.libraryPicker.slotKey = slot.key;
+            this.libraryPicker.label = slot.label;
+            this.libraryPicker.multiple = slot.limit > 1;
+            // VideoApi accepts at most sixteen library frames per request.
+            this.libraryPicker.remaining = Math.min(
+                MAX_LIBRARY_FRAMES,
+                Math.max(0, slot.limit - slot.items.length)
+            );
+            this.libraryPicker.selected = [];
+
+            window.modal.open('reference-library');
+
+            if (!this.libraryPicker.loaded) {
+                this.fetchReferenceLibrary();
+            }
+        },
+
+        fetchReferenceLibrary(more = false) {
+            if (this.libraryPicker.loading) {
+                return;
+            }
+
+            const params = { limit: 24 };
+            const items = this.libraryPicker.items;
+
+            if (more && items.length > 0) {
+                params.starting_after = items[items.length - 1].id;
+            }
+
+            this.libraryPicker.loading = true;
+
+            api.get('/library/images', params)
+                .then(response => response.json())
+                .then(list => {
+                    const data = list.data || [];
+                    const seen = new Set(this.libraryPicker.items.map(item => item.id));
+
+                    for (const item of data) {
+                        if (!item?.id || seen.has(item.id) || !isSuccess(item.state) || !item.output_file?.url) {
+                            continue;
+                        }
+
+                        seen.add(item.id);
+                        this.libraryPicker.items.push(item);
+                    }
+
+                    if (data.length < params.limit) {
+                        this.libraryPicker.loaded = true;
+                    }
+                })
+                .finally(() => {
+                    this.libraryPicker.loading = false;
+                });
+        },
+
+        isReferenceLibrarySelected(resource) {
+            return this.libraryPicker.selected.some(item => item.id === resource.id);
+        },
+
+        toggleReferenceLibraryItem(resource) {
+            if (this.isReferenceLibrarySelected(resource)) {
+                this.libraryPicker.selected = this.libraryPicker.selected
+                    .filter(item => item.id !== resource.id);
+                return;
+            }
+
+            if (!this.libraryPicker.multiple) {
+                this.libraryPicker.selected = [resource];
+                return;
+            }
+
+            if (this.libraryPicker.selected.length >= this.libraryPicker.remaining) {
+                toast.show(
+                    (this.libraryPicker.remaining > 1
+                        ? __('You can choose up to :count images.')
+                        : __('You can choose up to :count image.')).replace(':count', this.libraryPicker.remaining),
+                    'ti ti-alert-square-rounded'
+                );
+                return;
+            }
+
+            this.libraryPicker.selected = [...this.libraryPicker.selected, resource];
+        },
+
+        confirmReferenceLibrary() {
+            const selected = this.libraryPicker.selected;
+            if (selected.length === 0) {
+                return;
+            }
+
+            const known = new Set(
+                this.frameItems
+                    .filter(entry => entry.source === 'library')
+                    .map(entry => entry.resource.id)
+            );
+            const added = selected.filter(resource => !known.has(resource.id));
+
+            this.frameItems = [
+                ...this.frameItems,
+                ...added.map(resource => ({ source: 'library', resource })),
+            ];
+            this.libraryPicker.selected = [];
+
+            window.modal.close();
+        },
+
+        /**
+         * Une image générée devient l'image de départ de la vidéo (exigence 13).
+         *
+         * Même contrat qu'un choix dans le sélecteur de bibliothèque : la frame
+         * voyage par id, VideoApi vérifie les droits et lit le fichier stocké —
+         * rien n'est téléchargé ni réimporté. Si le modèle courant n'accepte
+         * aucune frame, on bascule vers le premier modèle accordé qui en accepte,
+         * en le disant, plutôt que de perdre l'image en silence.
+         *
+         * La frame est posée au tick suivant : le watcher `adapter` déclenche
+         * `reset()` après une bascule de modèle et viderait une frame posée
+         * dans le même tour.
+         */
+        attachHandoffImage(id) {
+            trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'animate', 'video');
+
+            return api.get(`/library/images/${id}`)
+                .then(response => response.json())
+                .then(resource => {
+                    if (!resource?.id || !resource.output_file?.url) {
+                        throw new Error('Image indisponible');
+                    }
+
+                    let switched = null;
+                    if (!this.activeFramesConfig()) {
+                        const adapter = [...this.workflowAdapters(), ...this.adapters].find(candidate => (
+                            candidate.model.granted
+                            && this.activeModelConfig(candidate, this.findWorkflowForAdapter(candidate) || this.workflow)?.frames
+                        ));
+
+                        if (!adapter) {
+                            toast.show(__('No video model in your plan accepts a start image.'), 'ti ti-lock');
+                            return;
+                        }
+
+                        this.selectModel(adapter.model.key);
+                        switched = this.adapterDisplayName(adapter);
+                    }
+
+                    this.$nextTick(() => {
+                        this.frameItems = [
+                            { source: 'library', resource },
+                            ...this.frameItems.filter(entry => entry.resource?.id !== resource.id),
+                        ];
+
+                        toast.show(
+                            switched
+                                ? __(':model selected: it accepts a start image. “:title” is in place.', { ':model': switched, ':title': resource.title })
+                                : __('“:title” is the video’s start image.', { ':title': resource.title }),
+                            'ti ti-video-plus'
+                        );
+                        this.$refs?.prompt?.focus();
+                    });
+                })
+                .catch(() => {
+                    toast.show(__('This image can’t be found or is no longer accessible.'), 'ti ti-alert-square-rounded');
+                });
+        },
+
+        /**
+         * Drop every attachment, releasing the thumbnail URLs they pinned.
+         *
+         * A cached object URL keeps its blob alive until revoked, so emptying
+         * the lists without this leaks one blob per file for the rest of the
+         * page session. Library frames hold no blob — they are ids.
+         */
+        clearAttachments() {
+            for (const file of this.frameFiles()) {
+                releaseReferencePreviewUrl(file);
+            }
+
+            for (const files of Object.values(this.media)) {
+                for (const file of files) {
+                    releaseReferencePreviewUrl(file);
+                }
+            }
+
+            this.frameItems = [];
             this.media = {};
+            this.attachmentsExpanded = false;
         },
 
         canSubmit() {
@@ -431,39 +1021,117 @@ export function videoView() {
                 return false;
             }
 
-            const requiresPrompt = this.activeModelConfig()?.prompt !== false;
+            // A locked template carries its own instructions.
+            const requiresPrompt = this.activeModelConfig()?.prompt !== false && !this.isTemplateLocked();
 
             return (!requiresPrompt || !!this.prompt || !!this.params.multi_prompt)
                 && !!this.adapter?.model?.granted
-                && !this.hasMissingRequiredInputs();
+                && !this.hasMissingRequiredInputs()
+                && this.inputsMissing(this.inputCount()) === 0;
+        },
+
+        /**
+         * The required inputs the model is still waiting for, by name.
+         *
+         * Named rather than counted, because this list is what tells the user
+         * which reference is missing instead of leaving them with a disabled
+         * button and no explanation.
+         */
+        missingRequiredInputs() {
+            const config = this.activeModelConfig();
+            const missing = [];
+
+            if (config.frames?.required && this.frameCount() === 0) {
+                missing.push(config.frames.label || 'Frames');
+            }
+
+            if (
+                this.workflow === 'video.reference'
+                && this.isWorkflowVariant()
+                && !this.hasAnyReferenceInput()
+            ) {
+                missing.push(__('at least one reference'));
+            }
+
+            for (const input of (config.media_inputs || [])) {
+                if (!input.required) {
+                    continue;
+                }
+
+                if (
+                    this.sourceVideoMatchesInput(input)
+                    || this.sourceAudioMatchesInput(input)
+                    || this.mediaInputFiles(input).length > 0
+                ) {
+                    continue;
+                }
+
+                missing.push(this.referenceMeta(input).label);
+            }
+
+            return missing;
         },
 
         hasMissingRequiredInputs() {
+            return this.missingRequiredInputs().length > 0;
+        },
+
+        /**
+         * Why the generation cannot start yet, in the user's words.
+         *
+         * Same conditions `canSubmit()` applies — one source, so the button and
+         * the explanation can never disagree.
+         */
+        submitBlockers() {
+            const blockers = [];
             const config = this.activeModelConfig();
 
-            if (config.frames?.required && this.frames.length === 0) {
-                return true;
+            if (config?.prompt !== false && !this.isTemplateLocked() && !this.prompt && !this.params.multi_prompt) {
+                blockers.push(__('Write a prompt'));
             }
 
-            if (this.workflow === 'video.reference' && this.isWorkflowVariant() && !this.hasAnyReferenceInput()) {
-                return true;
+            for (const label of this.missingRequiredInputs()) {
+                blockers.push(__('Add: :label', { ':label': label }));
             }
 
-            return (config.media_inputs || []).some(input => {
-                if (input.required && this.sourceVideoMatchesInput(input)) {
-                    return false;
-                }
+            const templateHint = this.templateInputsHint(this.inputsMissing(this.inputCount()));
+            if (templateHint) {
+                blockers.push(templateHint);
+            }
 
-                if (input.required && this.sourceAudioMatchesInput(input)) {
-                    return false;
-                }
+            return blockers;
+        },
 
-                return input.required && this.mediaInputFiles(input).length === 0;
-            });
+        /** Why the send button is not available yet: the first blocker (V5 tooltip). */
+        submitHint() {
+            return this.canSubmit() ? '' : (this.submitBlockers()[0] || '');
+        },
+
+        /** The composer placeholder: a locked template's, else the tag hint (V5). */
+        promptPlaceholder() {
+            if (this.isTemplateLocked()) {
+                return this.allowsExtraPrompt()
+                    ? __('Ready — add a note if you want to change something')
+                    : __('Ready — this template has everything it needs');
+            }
+
+            const frames = this.activeFramesConfig();
+
+            if (!frames?.reference_tag) {
+                return __('Type a prompt here...');
+            }
+
+            if (frames.elements_also) {
+                return __('Use @image1 or @element1 to reference the added images');
+            }
+
+            return frames.reference_tag === 'Element'
+                ? __('Use @element1 to reference the added images')
+                : __('Use @image1 to reference the added images');
         },
 
         hasAnyReferenceInput() {
-            if (this.frames.length > 0 || this.mediaTotalCount() > 0) {
+            if (this.frameCount() > 0 || this.mediaTotalCount() > 0) {
                 return true;
             }
 
@@ -491,7 +1159,8 @@ export function videoView() {
 
             let data = {
                 ...this.params,
-                prompt: this.prompt,
+                // Le style choisi complète l'invite à l'envoi, sans toucher au texte saisi.
+                prompt: this.cinemaPrompt(this.styledPrompt(this.prompt)),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
             };
@@ -506,9 +1175,26 @@ export function videoView() {
                 data.source_audio_target = this.sourceAudioTarget();
             }
 
+            if (this.selectedTemplate) {
+                data.preset = this.selectedTemplate.id;
+
+                if (this.selectedTemplate.is_locked) {
+                    // A locked template's prompt, model and pinned params live
+                    // on the server (PresetRequestComposer); ours would be
+                    // discarded, so they are not sent.
+                    delete data.model;
+                    // Le texte libre accepté par le modèle emporte aussi les
+                    // réglages cinéma ; sinon rien de l'utilisateur ne passe.
+                    data.prompt = this.allowsExtraPrompt() ? (this.cinemaPrompt(this.prompt) || '') : '';
+
+                    (this.selectedTemplate.pinned_params || [])
+                        .forEach(key => delete data[key]);
+                }
+            }
+
             const framesConfig = this.activeFramesConfig();
 
-            if (framesConfig?.mode && this.frames.length > 0) {
+            if (framesConfig?.mode && this.frameCount() > 0) {
                 data.frame_type = framesConfig.mode;
             }
 
@@ -521,7 +1207,20 @@ export function videoView() {
                 body.append(key, this.serializeParamValue(data[key]));
             }
 
-            for (let frame of this.frames) {
+            // Library frames travel as ids — VideoApi reads the stored file and
+            // hands the provider a real upload, so nothing is downloaded
+            // client-side. Their positions say where they sit in the final list,
+            // so the order shown in the references zone is the order generated.
+            this.frameItems.forEach((entry, index) => {
+                if (entry.source !== 'library') {
+                    return;
+                }
+
+                body.append('frame_library_item_ids[]', entry.resource.id);
+                body.append('frame_library_item_positions[]', index);
+            });
+
+            for (let frame of this.frameFiles()) {
                 body.append('frames[]', frame);
             }
 
@@ -531,20 +1230,34 @@ export function videoView() {
                 }
             }
 
+            if (!this.isTemplateLocked()) {
+                this.rememberModel();
+            }
+
+            trackProductEvent(
+                PRODUCT_EVENTS.GENERATION_STARTED,
+                this.adapter?.model?.key || '',
+                'video',
+            );
+
             api.post(`/ai/videos`, body)
                 .then(response => response.json())
                 .then(video => {
-                    this.history.unshift(video);
-                    this.select(video);
-
-                    setTimeout(() => {
-                        this.prompt = null;
-                        this.isProcessing = false;
-                    }, 1000);
+                    this.$store.recents?.add(video);
+                    this.showGenerated(video);
+                    this.prompt = null;
+                    this.isProcessing = false;
                 })
                 .catch(error => {
+                    trackProductEvent(PRODUCT_EVENTS.GENERATION_FAILED, 'unknown', 'video');
+
                     this.isProcessing = false;
                     this.preview = null;
+
+                    // Hosted in another page, the address stays that page's.
+                    if (templates.embedded) {
+                        return;
+                    }
 
                     let url = new URL(window.location.href);
                     url.pathname = '/app/video/';
@@ -553,14 +1266,50 @@ export function videoView() {
         },
 
         select(video) {
+            // An open tab covers the content column (V5).
+            this.closeTab();
+
             this.preview = video;
             this.form = false;
+            this.loadGenerationFeedback(video);
 
             let url = new URL(window.location.href);
             url.pathname = '/app/video/' + video.id;
             window.history.pushState({}, '', url);
 
             this.checkProgress();
+        },
+
+        /**
+         * Follow the open generation until it settles (V5), and count its
+         * outcome once, when it leaves the in-flight states.
+         */
+        checkProgress() {
+            if (!isInFlight(this.preview?.state)) {
+                return;
+            }
+
+            const id = this.preview.id;
+
+            // Quietly, and stop on failure: after private mode is turned off
+            // a private video answers 404.
+            api.get(`/library/videos/${id}`, {}, { errorHandler: false })
+                .then(response => response.json())
+                .then(video => {
+                    if (this.preview?.id !== id) {
+                        return;
+                    }
+
+                    this.preview = video;
+
+                    if (isInFlight(video.state)) {
+                        setTimeout(() => this.checkProgress(), 5000);
+                        return;
+                    }
+
+                    trackGenerationOutcome(video, 'video');
+                })
+                .catch(() => {});
         },
 
         remove(video) {
@@ -573,43 +1322,23 @@ export function videoView() {
 
                     window.modal.close();
 
-                    toast.show("Vidéo supprimée avec succès.", 'ti ti-trash');
+                    toast.show(__('Video deleted.'), 'ti ti-trash');
                     this.isDeleting = false;
 
                     let url = new URL(window.location.href);
                     url.pathname = '/app/video/';
                     window.history.pushState({}, '', url);
 
-                    this.history.splice(this.history.indexOf(video), 1);
+                    this.$store.recents?.remove(video.id);
                 })
                 .catch(error => this.isDeleting = false);
-        },
-
-        checkProgress() {
-            if (this.preview.state >= 3) {
-                return;
-            }
-
-            api.get(`/library/videos/${this.preview.id}`)
-                .then(response => response.json())
-                .then(video => {
-                    this.preview = video;
-                    setTimeout(() => this.checkProgress(), 5000);
-                });
         },
 
         save(video) {
             api.post(`/library/videos/${video.id}`, {
                 title: video.title,
             }).then((resp) => {
-                // Update the item in the history list
-                if (this.history) {
-                    let index = this.history.findIndex(item => item.id === resp.data.id);
-
-                    if (index >= 0) {
-                        this.history[index] = resp.data;
-                    }
-                }
+                this.$store.recents?.upsert(resp.data);
             });
         },
 
@@ -624,47 +1353,24 @@ export function videoView() {
 
             const limit = frameConfig.limit || 1;
 
-            this.frames = [
-                ...this.frames,
-                ...files.slice(0, limit - this.frames.length)
+            this.frameItems = [
+                ...this.frameItems,
+                ...files
+                    .slice(0, Math.max(0, limit - this.frameCount()))
+                    .map(file => ({ source: 'file', file })),
             ];
 
             $event.target.value = null;
-            window.modal.open('options');
-        },
-
-        removeFrame(frame) {
-            this.frames = this.frames.filter(f => f !== frame);
+            // No longer opens the options modal: the references zone shows the
+            // thumbnails on the prompt bar, so the forced detour is gone.
         },
 
         serializeParamValue(value) {
             return typeof value === 'object' ? JSON.stringify(value) : value;
         },
 
-        advancedParamKeys() {
-            return Object.keys(this.params).filter(key => {
-                if (key === 'voice_source_id') {
-                    return false;
-                }
 
-                if (key === 'voice_mode' && !this.isGenerateAudioEnabled()) {
-                    return false;
-                }
 
-                const value = this.params[key];
-                return value !== undefined && value !== null && value !== '';
-            });
-        },
-
-        optionSummaryCount() {
-            return this.advancedParamKeys().length + this.mediaTotalCount();
-        },
-
-        paramOptionLabel(key) {
-            const field = this.activeModelConfig()?.params?.find(p => p.key === key);
-            const option = field?.options?.find(o => o.value == this.params[key]);
-            return option?.label || field?.label || key;
-        },
 
         mediaInputFiles(input) {
             return this.media[input.key] || [];
@@ -811,7 +1517,7 @@ export function videoView() {
                 id: video.id,
                 url: video.output_file?.url || null,
                 poster: video.cover_image?.url || null,
-                title: video.title || video.params?.prompt || 'Vidéo source',
+                title: video.title || video.params?.prompt || __('Source video'),
                 origin: 'generated',
             };
         },
@@ -856,8 +1562,8 @@ export function videoView() {
         },
 
         sourceVideoFromPreview() {
-            if (!this.preview || this.preview.state !== 3 || !this.preview.output_file?.url) {
-                toast.show('Cette vidéo n’est pas encore prête à être réutilisée.', 'ti ti-alert-circle');
+            if (!this.preview || !isSuccess(this.preview.state) || !this.preview.output_file?.url) {
+                toast.show(__('This video isn’t ready to reuse yet.'), 'ti ti-alert-square-rounded');
                 return null;
             }
 
@@ -868,15 +1574,16 @@ export function videoView() {
             return file?.type?.startsWith('image/');
         },
 
+        /** Revenir à la grille des créations sans toucher au formulaire. */
         actionNew() {
             this.prompt = null;
             this.negativePrompt = null;
             this.params = {};
-            this.frames = [];
-            this.media = {};
+            this.clearAttachments();
             this.sourceVideo = null;
             this.sourceAudio = null;
 
+            this.promptExpanded = false;
             this.form = true;
 
             let url = new URL(window.location.href);
@@ -888,17 +1595,31 @@ export function videoView() {
             });
         },
 
-        actionRevise() {
-            this.prompt = this.preview.params?.prompt || null;
+        /**
+         * Restores the whole recipe -- prompt, model, params and the frames --
+         * so the user can adjust and run it again (V5 Remix).
+         */
+        actionRemix() {
+            trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'video');
+
+            // La phrase « Cinematic: … » redevient des réglages : envoyée telle
+            // quelle, elle partirait deux fois.
+            this.prompt = this.cinemaRestoreFromPrompt(this.preview.params?.prompt || '') || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.frames = [];
-            this.media = {};
+            this.clearAttachments();
             this.sourceVideo = null;
             this.sourceAudio = null;
 
-            let framePromises = (this.preview.params.frames || []).map((frame, index) => {
+            // V5: input_files carries the original frames with their names;
+            // older records only stored bare URLs under params.frames. Only
+            // images come back as frames -- a source video or voice is not one.
+            const sources = (this.preview.input_files || []).length
+                ? this.preview.input_files
+                : (this.preview.params.frames || []).map(url => ({ url }));
+
+            let framePromises = sources.map((frame, index) => {
                 return new Promise((resolve) => {
-                    this.fileFromUrl(frame, frame, (file) => {
+                    this.fileFromUrl(frame.url, frame.meta?.name || frame.url, (file) => {
                         resolve({ file, index });
                     });
                 });
@@ -906,9 +1627,10 @@ export function videoView() {
 
             Promise.all(framePromises).then(results => {
                 // Sort by original index and extract just the files
-                this.frames = results
+                this.frameItems = results
+                    .filter(result => this.isImageFile(result.file))
                     .sort((a, b) => a.index - b.index)
-                    .map(result => result.file);
+                    .map(result => ({ source: 'file', file: result.file }));
             });
 
             let params = { ...this.preview.params };
@@ -926,19 +1648,41 @@ export function videoView() {
                 .forEach(key => delete params[key]);
 
             this.selectModel(this.preview.model);
+
+            const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
+            if (notice) {
+                toast.show(notice, 'ti ti-info-square-rounded');
+            }
             this.form = true;
 
             this.$nextTick(() => {
                 this.params = params;
             });
 
-            let url = new URL(window.location.href);
-            url.pathname = '/app/video/';
-            window.history.pushState({}, '', url);
+            if (!templates.embedded) {
+                let url = new URL(window.location.href);
+                url.pathname = '/app/video/';
+                window.history.pushState({}, '', url);
+            }
 
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
+        },
+
+        // Whether the clamped prompt is actually hiding anything (V5).
+        measurePrompt() {
+            if (this.promptExpanded) {
+                return;
+            }
+
+            const el = this.$refs.promptText;
+            this.promptOverflows = !!el && el.scrollHeight > el.clientHeight + 1;
+        },
+
+        destroy() {
+            window.removeEventListener('resize', this.onResize);
+            clearTimeout(this.resizeTimer);
         },
 
         actionEdit() {
@@ -953,7 +1697,7 @@ export function videoView() {
             ]);
 
             if (!adapter) {
-                toast.show('Aucun modèle de modification vidéo n’est disponible dans votre forfait.', 'ti ti-lock');
+                toast.show(__('No video editing model is available in your plan.'), 'ti ti-lock');
                 return;
             }
 
@@ -963,15 +1707,16 @@ export function videoView() {
 
             this.prompt = null;
             this.negativePrompt = null;
-            this.frames = [];
-            this.media = {};
+            this.clearAttachments();
             this.sourceVideo = source;
             this.sourceAudio = null;
             this.form = true;
 
-            let url = new URL(window.location.href);
-            url.pathname = '/app/video/';
-            window.history.pushState({}, '', url);
+            if (!templates.embedded) {
+                let url = new URL(window.location.href);
+                url.pathname = '/app/video/';
+                window.history.pushState({}, '', url);
+            }
 
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
@@ -989,7 +1734,7 @@ export function videoView() {
             ]);
 
             if (!adapter) {
-                toast.show('Aucun modèle d’amélioration vidéo n’est disponible dans votre forfait.', 'ti ti-lock');
+                toast.show(__('No video enhancement model is available in your plan.'), 'ti ti-lock');
                 return;
             }
 
@@ -999,8 +1744,7 @@ export function videoView() {
 
             this.prompt = null;
             this.negativePrompt = null;
-            this.frames = [];
-            this.media = {};
+            this.clearAttachments();
             this.sourceVideo = source;
             this.sourceAudio = null;
             this.form = true;
@@ -1061,6 +1805,8 @@ export function videoView() {
         },
 
         chooseAdapter(adapter) {
+            trackProductEvent(PRODUCT_EVENTS.MODEL_SELECTED, adapter.model.key, 'video');
+
             this.selectModel(adapter.model.key, {
                 keepWorkflow: this.adapterMatchesWorkflow(adapter, this.workflow),
             })

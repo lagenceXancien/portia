@@ -13,11 +13,19 @@ export function normalizeReasoningForEditing(profile) {
     return profile;
 }
 
-export function setReasoningProfileEnabled(capabilities, enabled) {
+export function setReasoningProfileEnabled(capabilities, enabled, specs = null) {
     if (!enabled) {
         // Keep an explicit tombstone in the PATCH payload. Deleting the key
         // would make the API unable to distinguish "unchanged" from "disable".
         capabilities.reasoning = null;
+
+        // reasoning_level only describes an enabled reasoning capability.
+        // Remove the stale value immediately so the form and PATCH payload
+        // cannot retain it after the capability has been disabled.
+        if (specs && typeof specs === 'object') {
+            delete specs.reasoning_level;
+        }
+
         return;
     }
 

@@ -9,8 +9,6 @@ use InvalidArgumentException;
 use Psr\Http\Message\UploadedFileInterface;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
-use Shared\Infrastructure\FileSystem\Adapters\LocalCdnAdapter;
-use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Helpers\ImageUploadHelper;
 
 class PublicationCoverImageUploader
@@ -21,7 +19,6 @@ class PublicationCoverImageUploader
         #[Inject('config.dirs.uploads')]
         private string $uploadDir,
         private ImageUploadHelper $imageUploadHelper,
-        private ?CdnInterface $cdn = null,
     ) {
     }
 
@@ -54,23 +51,15 @@ class PublicationCoverImageUploader
             throw new RuntimeException('invalid-cover-type');
         }
 
-        return $this->store($file, (new Id())->getValue()->toString() . '.' . $type['ext']);
-    }
-
-    private function store(UploadedFileInterface $file, string $filename): string
-    {
-        // With an object storage, cover images follow the other files (US-071).
-        if ($this->cdn !== null && $this->cdn->getAdapterLookupKey() !== LocalCdnAdapter::LOOKUP_KEY) {
-            $this->cdn->write($filename, (string) $file->getStream());
-
-            return '/uploads/' . $filename;
-        }
-
         if (!is_dir($this->uploadDir)) {
             mkdir($this->uploadDir, 0755, true);
         }
 
-        $file->moveTo($this->uploadDir . DIRECTORY_SEPARATOR . $filename);
+        $extension = $type['ext'];
+        $filename = (new Id())->getValue()->toString() . '.' . $extension;
+        $path = $this->uploadDir . DIRECTORY_SEPARATOR . $filename;
+
+        $file->moveTo($path);
 
         return DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $filename;
     }

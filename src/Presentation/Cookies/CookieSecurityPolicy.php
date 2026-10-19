@@ -15,6 +15,12 @@ use Application;
  */
 final class CookieSecurityPolicy
 {
+    /**
+     * The option is read through the container, as the three cookies did
+     * before this policy gathered the rule.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess)
+     */
     public function isSecure(): bool
     {
         if ($this->isProduction()) {

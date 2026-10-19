@@ -137,12 +137,9 @@ Les trois flags `LEGACY_READ` doivent revenir à `false` immédiatement après m
 
 | Variable | Rôle |
 | --- | --- |
-| `PRIVACY_ERASURE_ENABLED` | Autorise l'étape irréversible. |
 | `PRIVACY_RETENTION_POLICY_VERSION` | Identifiant immuable de politique approuvée. |
-| `PRIVACY_EXTERNAL_ERASURE_ATTESTATION_FILE` | Preuve externe signée. |
-| `PRIVACY_EXTERNAL_ERASURE_ATTESTATION_SHA256` | Intégrité de la preuve. |
 
-Laisser l'effacement désactivé tant que sauvegardes, logs et sous-traitants ne sont pas couverts par la procédure.
+La suppression d'un compte est exécutée immédiatement. Une obligation légale active reste le seul blocage fonctionnel ; la version de politique est conservée dans le reçu d'audit lorsqu'elle est configurée.
 
 ## 3. Intégrations IA
 

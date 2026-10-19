@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Tools;
 
-use Ai\Domain\Entities\ConversationEntity;
-use Ai\Domain\Entities\MemoryEntity;
-use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
-use Ai\Domain\ValueObjects\ItemType;
-use Ai\Domain\ValueObjects\SortParameter;
+use Ai\Application\Services\Memory\MemoryRetrievalService;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
-use Billing\Domain\ValueObjects\CreditCount;
+use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Easy\Container\Attributes\Inject;
 use Override;
-use Shared\Domain\ValueObjects\MaxResults;
-use Shared\Domain\ValueObjects\SortDirection;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -22,8 +17,12 @@ class GetMemory extends AbstractTool implements ToolInterface
 {
     public const LOOKUP_KEY = 'get_memory';
 
+    /** Ce que le modele peut demander au maximum, pour ne pas saturer le prompt. */
+    private const MAX_TOP_N = 16;
+    private const DEFAULT_TOP_N = 8;
+
     public function __construct(
-        private LibraryItemRepositoryInterface $repo,
+        private MemoryRetrievalService $memories,
         #[Inject('option.features.tools.memory.is_enabled')]
         private ?bool $isEnabled = null,
     ) {
@@ -38,13 +37,22 @@ class GetMemory extends AbstractTool implements ToolInterface
     #[Override]
     public function getDescription(): string
     {
-        return 'Retrieves saved memories about the user and workspace. Returns personal information, preferences, and facts previously shared by the user.';
+        return 'Retrieves saved memories about the current user, ranked by '
+            . 'relevance to a query. Returns personal information, '
+            . 'preferences, and facts they previously shared.';
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
-        return 'Use the ' . self::LOOKUP_KEY . ' tool when you need to know personal information about the user to answer their question (e.g., their name, preferences, background, or facts they\'ve previously shared). Only call this when the answer requires knowing something specific about the user.';
+        return 'Use the ' . self::LOOKUP_KEY . ' tool when you need personal '
+            . 'information about the user to answer their question (e.g., '
+            . 'their name, preferences, background, or facts they previously '
+            . 'shared). Pass a "query" describing what you are looking for, '
+            . 'so the most relevant memories come back instead of merely the '
+            . 'most recent ones.';
     }
 
     #[Override]
@@ -53,9 +61,17 @@ class GetMemory extends AbstractTool implements ToolInterface
         return [
             "type" => "object",
             "properties" => [
-                "limit" => [
+                "query" => [
+                    "type" => "string",
+                    "description" => "What you are looking for about the "
+                        . "user, in their own words when possible. Used to "
+                        . "rank memories by relevance."
+                ],
+                "top_n" => [
                     "type" => "integer",
-                    "description" => "The number of memories to retrieve. Minimum 1, maximum 50. Defaults to 10 if not specified."
+                    "description" => "How many memories to return. Minimum 1, "
+                        . "maximum " . self::MAX_TOP_N . ". Defaults to "
+                        . self::DEFAULT_TOP_N . "."
                 ]
             ],
             "required" => []
@@ -70,58 +86,54 @@ class GetMemory extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
-        $limit = $this->boundedLimit($params['limit'] ?? 10);
+        $result = $this->memories->retrieve(
+            $user,
+            $workspace,
+            (string) ($params['query'] ?? ''),
+            $this->boundedTopN($params['top_n'] ?? self::DEFAULT_TOP_N),
+        );
 
-        $entities = $this->repo
-            ->filterByWorkspace($workspace)
-            ->filterByUser($user, $workspace)
-            ->filterByType(ItemType::MEMORY)
-            ->sort(SortDirection::DESC, SortParameter::CREATED_AT)
-            ->setMaxResults(new MaxResults($limit));
-
-        $memory = [];
-        /** @var MemoryEntity $entity */
-        foreach ($entities as $entity) {
-            $owner = $entity->getUser();
-            $memory[] = [
-                'id' => $entity->getId()->getValue()->toString(),
-                'content' => $entity->getContent(),
-                'visibility' => $entity->getVisibility()->name,
-                'created_at' => $entity->getCreatedAt()->getTimestamp(),
-                'owner' => [
-                    'id' => $owner->getId()->getValue()->toString(),
-                    'first_name' => $owner->getFirstName(),
-                    'last_name' => $owner->getLastName(),
-                ],
+        $memories = [];
+        foreach ($result->memories as $memory) {
+            $memories[] = [
+                // L'identifiant est ce qui permet au modele de demander un
+                // remplacement (save_memory.replaces) ou un oubli.
+                'id' => (string) $memory->getId()->getValue(),
+                'content' => $memory->getContent(),
+                'is_pinned' => $memory->isPinned(),
+                'created_at' => $memory->getCreatedAt()->getTimestamp(),
             ];
         }
 
         $data = [
             'user' => [
-                'id' => $user->getId()->getValue()->toString(),
+                'id' => (string) $user->getId()->getValue(),
                 'first_name' => $user->getFirstName(),
                 'last_name' => $user->getLastName(),
             ],
-            'memories' => $memory,
+            'memories' => $memories,
+            'retrieval' => [
+                'strategy' => $result->strategy,
+                'returned_count' => $result->returnedCount(),
+                'total_count' => $result->totalCount,
+            ],
         ];
 
-        $content = "Workspace memories are listed below. Pick the most relevant memory to answer the user's question. <memory>: " . json_encode($data, JSON_PRETTY_PRINT) . "</memory>";
+        $content = "What you already know about this user is listed below. <memory>: "
+            . json_encode($data, JSON_PRETTY_PRINT) . "</memory>";
 
-        return new CallResponse(
-            $content,
-            new CreditCount(0)
-        );
+        return new CallResponse($content, $result->cost);
     }
 
-    private function boundedLimit(mixed $value): int
+    private function boundedTopN(mixed $value): int
     {
         if (
             !is_int($value)
             && !(is_string($value) && preg_match('/^-?\d+$/', $value) === 1)
         ) {
-            return 10;
+            return self::DEFAULT_TOP_N;
         }
 
-        return max(1, min(50, (int) $value));
+        return max(1, min(self::MAX_TOP_N, (int) $value));
     }
 }

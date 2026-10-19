@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
@@ -23,7 +25,8 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
-        private WorkFolderService $service
+        private WorkFolderService $service,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -31,13 +34,21 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_DELETE);
 
-        try {
-            $this->service->assertCanDelete($folder);
-        } catch (InvalidArgumentException $th) {
-            throw new ValidationException($th->getMessage(), 'id', previous: $th);
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($request->getAttribute(\User\Domain\Entities\UserEntity::class), $folder);
+        } else {
+            try {
+                $this->service->assertCanDelete($folder);
+            } catch (InvalidArgumentException $th) {
+                throw new ValidationException(
+                    'This work folder cannot be deleted.',
+                    'id',
+                    previous: $th,
+                );
+            }
+            $this->folders->remove($folder)->flush();
         }
-
-        $this->folders->remove($folder)->flush();
 
         return new JsonResponse(['deleted' => true]);
     }

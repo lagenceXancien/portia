@@ -131,7 +131,7 @@ final class QueueItemSynchronizer
         return (bool) $item->getMeta('generation_stopped')
             || $item->getState() === State::FAILED
             || (
-                $item->getState() === State::COMPLETED
+                $item->getState()->isSuccess()
                 && $item->getOutputFile() !== null
             );
     }

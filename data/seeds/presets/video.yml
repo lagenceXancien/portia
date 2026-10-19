@@ -1,0 +1,362 @@
+# Video templates shipped with the app.
+#
+# Ids are fixed: the importer upserts on them, so re-running is safe. They are
+# uuid5 (URL namespace) over the upstream vendor's
+# `/seeds/presets/video/<slug>` URL, so a lost id can be
+# recomputed rather than guessed. Never change a title's slug once shipped --
+# that mints a new id and the old row is left orphaned.
+#
+# Deliberately unlocked and with no recommended model, for the same reason as
+# the image set: locking pins a template to one model, and a pinned model the
+# installation has no key for leaves every card showing as unavailable. The
+# operator locks and pins from the admin once they know which providers they
+# run.
+#
+# `settings.params` is likewise empty. Video providers disagree on the names
+# and the vocabularies -- aspect_ratio is `3:4` on one and `portrait` on the
+# next, duration is an integer here and an enum there -- so a value pinned in
+# the seed would be wrong for most installs. The prompt carries the framing
+# instead, which every model reads.
+#
+# `inputs` is the part that does travel: whether a template needs a photo to
+# work at all is a property of the template, not of the model. Animating a
+# customer's product shot is meaningless without the shot.
+#
+# Preview artwork lives in data/seeds/assets/<id>.webp, with the hover clip at
+# data/seeds/assets/<id>.mp4; both are uploaded to the CDN on import.
+-
+  id: e7c05eac-1f5b-5e34-aba6-dfca533e19a6
+  type: video-generation
+  status: 1
+  title: 'Mouvement subtil'
+  description: 'Donnez vie à une photo sans rien changer à ce qu’elle montre.'
+  template: "Animate the attached image with restrained, natural motion. Keep every subject, colour and composition exactly as photographed -- this is the same picture, breathing.\n\nMove only what would move on its own: hair and fabric drifting, leaves and grass stirring, steam or smoke rising, water rippling, distant traffic and pedestrians continuing. Add a barely perceptible handheld drift to the camera, no more than a few percent of the frame.\n\nDo not add, remove or restyle anything. No cuts, no speed ramps, no zoom. The result should be mistakable for a long exposure that happens to move."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 0e83ed85-9fac-5000-b80a-ffb8f2a38937
+  type: video-generation
+  status: 1
+  title: 'Orbite'
+  description: 'La caméra tourne autour du sujet, qui reste parfaitement immobile.'
+  template: "Orbit the camera smoothly around the main subject of the attached image, travelling roughly a quarter turn over the length of the clip. Keep the subject centred and in focus throughout.\n\nHold a constant distance and height -- this is a dolly on a curved track, not a handheld walk-around. Reveal the sides and the background that the original framing hid, consistent in lighting and material with what is visible.\n\nThe subject itself stays still. All the movement belongs to the camera."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: d2cccd3a-3fbb-5917-9754-d9dbfd658790
+  type: video-generation
+  status: 1
+  title: 'Travelling avant'
+  description: 'Un lent travelling de cinéma vers le sujet.'
+  template: "Push the camera slowly toward the main subject of the attached image, closing perhaps a third of the distance across the clip. Ease in at the start and settle at the end rather than stopping abruptly.\n\nKeep the subject on its original compositional line as the frame tightens. Let the depth of field shallow slightly as the camera closes, so the background softens while the subject stays sharp.\n\nA true dolly, not a zoom: perspective should change as the camera travels."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: fb4fafac-4c51-581d-be18-8215c60124a7
+  type: video-generation
+  status: 1
+  title: 'Travelling arrière'
+  description: 'On part du sujet pour découvrir la scène qui l’entoure.'
+  template: "Begin on the attached image as framed, then pull the camera steadily backward and slightly upward to reveal the wider setting around it.\n\nInvent the surrounding environment so that it follows plausibly from what is already visible -- the same architecture, landscape, weather, light direction and time of day. Keep the original subject recognisable and well placed in the wider frame rather than losing it in the scale.\n\nOne continuous move, no cuts, decelerating into the final wide."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 93acf30e-d5ae-55fe-ae2b-4e363dc04d2f
+  type: video-generation
+  status: 1
+  title: 'Parallaxe'
+  description: 'Une photo à plat séparée en plans de profondeur qui glissent les uns sur les autres.'
+  template: "Treat the attached image as a set of depth planes -- foreground, subject, mid-ground, background -- and move the camera laterally so the planes slide against one another at different rates. Near objects should travel noticeably faster than far ones.\n\nDrift left to right, or in a slow arc, across the whole clip. Keep the edges of each plane clean, filling what is uncovered with continuations of the same materials and lighting.\n\nEverything in the scene stays still. The only motion is the camera and the parallax it produces."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 357c8702-470a-51ef-b6c4-53ef8f1220d2
+  type: video-generation
+  status: 1
+  title: 'Cinémagraphe'
+  description: 'Un seul élément bouge. Tout le reste est figé.'
+  template: "Make a cinemagraph from the attached image: a single element moves in a seamless loop while the entire rest of the frame is held perfectly, unnaturally still.\n\nChoose the one element the eye expects to move -- falling water, rising steam, a flickering flame, drifting cloud, blowing hair, a turning wheel. Everything else, including the camera, is locked. No drift, no breathing, no grain movement in the static areas.\n\nStart and end the moving element at the same point in its cycle so the clip loops without a visible seam."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 6e516a3d-cdd2-55c0-b412-43005608a5d2
+  type: video-generation
+  status: 1
+  title: 'Rotation produit'
+  description: 'Une rotation sur plateau tournant, nette, pour un plan produit.'
+  template: "Rotate the product from the attached image on its vertical axis, as if on a turntable, at a slow and perfectly even speed.\n\nKeep the camera locked off at product height. Hold the product centred, at constant scale, on a clean seamless background. Studio lighting stays fixed, so highlights and reflections travel across the surfaces as the product turns -- that travel is what sells the material.\n\nRender every face accurately as it comes into view, including any text or logo, and keep the product's proportions constant. Commercial packshot finish: sharp, evenly lit, no motion blur."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: e68edce1-b1b0-5a1f-a1ae-c9c5f3c94761
+  type: video-generation
+  status: 1
+  title: 'Lévitation'
+  description: 'Le produit flotte et tourne en l’air sous une lumière qui se déplace.'
+  template: "Lift the product from the attached image into the air and hold it floating, turning gently, near the centre of the frame.\n\nGive it a slow bob and a lazy rotation -- weightless, not bouncing. Move a soft key light around it so highlights sweep across its surfaces. Add a soft contact shadow on the surface below to keep it anchored in the space.\n\nThe camera drifts almost imperceptibly closer over the clip. Clean gradient background, premium advertising finish, nothing else in frame."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 97b39779-b4d9-5b8c-ac98-85fa2bfe3cf1
+  type: video-generation
+  status: 1
+  title: 'Éclaboussure'
+  description: 'Du liquide jaillit autour du produit, au ralenti haute vitesse.'
+  template: "Surround the product from the attached image with a dynamic liquid splash, filmed as extreme slow motion at very high frame rate.\n\nThe liquid rises and wraps around the product in sheets and crowns, throwing individual droplets that hang in the air and catch the light. Keep the product itself sharp, dry-looking and fully legible at the centre of the action -- the splash frames it rather than obscuring it.\n\nHard specular studio lighting on a dark background so the droplets read as bright points. The camera holds steady. Commercial beverage-advertising look."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: b8a6b3f3-ba1f-5ed4-99d9-2f20518d504b
+  type: video-generation
+  status: 1
+  title: 'Déballage'
+  description: 'Des mains ouvrent l’emballage et en sortent le produit.'
+  template: "Film a first-person unboxing of the product in the attached image. A pair of hands enters the frame, lifts the lid or peels the seal, folds back the packaging and raises the product into view.\n\nShoot from just above and behind the hands, as a phone would see it, on a clean table under soft daylight. Move deliberately, with the small pauses of someone showing something off rather than hurrying.\n\nKeep the product and its branding exactly as in the reference. Natural hands, correct number of fingers, credible contact with the packaging."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 42676432-1512-5129-a070-0033400fe3b9
+  type: video-generation
+  status: 1
+  title: 'Portrait animé'
+  description: 'Un visage photographié qui vit et respire, sans jouer la comédie.'
+  template: "Bring the portrait in the attached image to life with the small involuntary motion of a person being filmed rather than photographed.\n\nEyes blink at an irregular, natural rhythm and track very slightly. The chest rises and falls with breath. Hair and clothing settle. The head shifts a few degrees and returns. Expression drifts only faintly -- no new smile, no speech, no performance.\n\nPreserve the identity, the skin texture, the make-up and the lighting exactly. Add the faintest handheld float to the camera. The person should be unmistakably the same person."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 19cba4b8-afd2-5179-a9ea-48229c9c5e71
+  type: video-generation
+  status: 1
+  title: 'Défilé'
+  description: 'La tenue d’une photo, portée sur un podium.'
+  template: "Put the person and outfit from the attached image on a fashion runway, walking directly toward camera with the measured, hip-led stride of a show model.\n\nThe garment moves as its fabric would -- heavy cloth swings, light cloth floats, pleats and hems open and close with each step. Hair moves with the walk. Keep the face, the styling and every detail of the garment faithful to the reference.\n\nLong lens, shallow focus, dark runway with strong overhead key light and an unfocused crowd beyond. Editorial fashion-film finish."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 5536eb7f-5ff8-5191-b8bc-19be2e3448e5
+  type: video-generation
+  status: 1
+  title: 'Anime'
+  description: 'Une photo redessinée et animée comme une scène d’anime moderne.'
+  template: "Redraw the attached image as a frame of modern Japanese animation, then animate it.\n\nClean confident linework, flat cel shading with hard-edged shadows, luminous painted backgrounds, expressive eyes. Keep the subject's pose, composition and identifying features recognisable through the restyle.\n\nAnimate the way a good production would: limited but purposeful motion, hair and clothing drifting, a slow camera push or pan, atmospheric particles catching the light. Feature-film quality, not a filter over a photograph."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 93fb9b7f-0f94-5026-97dc-9e5c0ace6889
+  type: video-generation
+  status: 1
+  title: 'Pâte à modeler'
+  description: 'Une photo refaite en pâte à modeler et animée image par image.'
+  template: "Rebuild the attached image as a handmade clay model and film it as stop-motion animation.\n\nEverything is modelling clay: visible fingerprints and tool marks, slightly uneven surfaces, matte and softly saturated. Simplify the subject into clay proportions while keeping it recognisable.\n\nAnimate at a deliberately low frame rate so the motion steps rather than glides, with the small frame-to-frame wobble of a real armature. Practical tabletop lighting with soft shadows. The charm is in the imperfection -- keep it."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 2b440560-9471-5c7f-95ae-5c180840d035
+  type: video-generation
+  status: 1
+  title: 'Personnage 3D'
+  description: 'Une personne transformée en personnage de film d’animation.'
+  template: "Turn the subject of the attached image into a stylised 3D animated character in the manner of a modern feature-animation studio, and animate it.\n\nSlightly enlarged head and eyes, simplified and appealing forms, soft subsurface skin, individually rendered hair, clean cloth simulation. Carry over the hairstyle, colouring, clothing and anything else that makes the person recognisable.\n\nGive the character a small piece of idle performance -- a look toward camera, a warm smile, a shift of weight. Soft three-point studio lighting, gentle depth of field, uncluttered background, polished production render."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: ecb16539-80cf-5fb5-9425-46fddcea48d6
+  type: video-generation
+  status: 1
+  title: 'Pixel art'
+  description: 'Une scène refaite en jeu animé 16 bits.'
+  template: "Rebuild the attached image as an animated 16-bit pixel-art scene, in the manner of a late-era SNES game.\n\nA strictly limited palette, chunky consistent pixels, hand-placed dithering for gradients, black or dark outlines on the sprites. Reduce the subject to a readable sprite that keeps its silhouette and colours.\n\nAnimate on a small number of looping frames: an idle cycle for the subject, parallax scrolling on the background layers, twinkling lights, flowing water. Everything snaps to the pixel grid -- no smoothing, no sub-pixel movement, no blur."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 1
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 312ef609-0500-5dfb-a6b8-cb327c74b615
+  type: video-generation
+  status: 1
+  title: 'Accéléré'
+  description: 'Des heures de lumière changeante condensées en quelques secondes.'
+  template: "A timelapse of a landscape through a long change of light -- clouds streaming across the sky, shadows sweeping over the ground, the sun low and moving, colour running from gold through to deep blue.\n\nThe camera is locked off on a tripod, so all the motion belongs to the sky and the light. Long-exposure blur smears the cloud into ribbons. The foreground stays sharp and still.\n\nRich natural colour, wide dynamic range, no flicker between frames."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: b69d0e7e-8f80-5c1c-80d6-9d7f64617eaf
+  type: video-generation
+  status: 1
+  title: 'Ville néon'
+  description: 'Une rue de nuit trempée de pluie, éclairée uniquement par les enseignes.'
+  template: "A narrow city street at night after rain, lit almost entirely by neon signage in saturated magenta, cyan and amber. Every surface is wet and reflective, doubling the signs in the puddles and the asphalt.\n\nThe camera tracks slowly forward down the middle of the street. Steam rises from the grates. Silhouetted figures pass through the light. Signs flicker and pulse at their own rhythms.\n\nAnamorphic look: shallow focus, long lens, streaked highlights, fine grain. Cinematic neo-noir."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 193eb36a-b560-55a7-8fcb-12e81537cea4
+  type: video-generation
+  status: 1
+  title: 'Sous l’eau'
+  description: 'La lumière du soleil traverse l’eau au-dessus d’un récif vivant.'
+  template: "An underwater shot on a coral reef in clear shallow water. Sunlight breaks through the surface into moving shafts and dapples the sand and coral below.\n\nThe camera glides slowly forward and slightly upward, the way a diver moves. Small fish turn together and scatter. Soft plants sway on the current. Bubbles rise past the lens and break at the surface.\n\nNatural blue-green colour with the depth falloff of real water. Wide lens, natural light only, documentary finish."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 23b93f23-a111-52bf-bcab-050bf5a7635b
+  type: video-generation
+  status: 1
+  title: 'Vue aérienne'
+  description: 'Un drone qui file au ras d’un paysage ouvert.'
+  template: "A drone shot flying low and steadily over dramatic open landscape -- a coastline, a mountain ridge, a forest canopy, a desert.\n\nThe camera holds a constant altitude and speed, pushing forward, with the ground streaming beneath and the horizon steady. Terrain scale reads honestly: long shadows, atmospheric haze into the distance.\n\nEarly morning or late afternoon light raking across the surface. Wide lens, deep focus, smooth gimbal stabilisation, rich natural colour. Nature-documentary aerial."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: f1fed67e-ceb8-5873-9517-e438fbb11274
+  type: video-generation
+  status: 1
+  title: 'Boucle apaisante'
+  description: 'Un court plan macro, tactile, qui boucle parfaitement.'
+  template: "An extreme close-up of a small, deeply tactile process, filmed to loop seamlessly: paint marbling into paint, kinetic sand being sliced, a soap block being pared, honey folding into itself, powder falling into a smooth mound.\n\nMacro lens, very shallow focus, soft even light with one gentle highlight. Slow motion. Fill the frame with texture -- no context, no hands unless they are the point.\n\nThe first and last frames must match closely enough that the clip repeats without a visible cut."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 316afef8-f1b4-5834-b1d8-8d1f94885642
+  type: video-generation
+  status: 1
+  title: 'Liquide abstrait'
+  description: 'Des couleurs qui se fondent les unes dans les autres, au ralenti.'
+  template: "Abstract macro footage of coloured liquids meeting and folding into one another in slow motion -- ink blooming into water, iridescent oil drifting on a surface, thick paint marbling.\n\nDeep saturated colour against a dark ground, with light coming through the liquid so the thin parts glow. Tendrils curl and spread continuously; nothing settles.\n\nMacro lens, shallow focus, high frame rate. No recognisable object, no text -- pure colour and motion, suited to a background or a title plate."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: 61e3326f-e0f8-5d1c-9a84-21767ec18a65
+  type: video-generation
+  status: 1
+  title: 'Film rétro'
+  description: 'Comme tourné en 16 mm et oublié quarante ans dans les archives.'
+  template: "Film the scene as though on 16mm stock in the 1970s and left in an archive since.\n\nWarm faded colour with the reds pushed and the blacks lifted, visible grain moving frame to frame, gentle gate weave, occasional dust and a fine scratch. Soft uncoated-lens rendering with a little halation around the highlights.\n\nThe camera is handheld with the unsteadiness of a real operator. Motion carries the slight judder of a lower frame rate. Nostalgic and imperfect -- the artefacts are the point, so keep them consistent rather than sprinkling them on."
+  settings:
+    params: {  }
+    inputs:
+      required: false
+      min: 0
+      max: 1
+    allow_extra_prompt: true
+-
+  id: c816b59b-2f50-574f-846d-b28fd767214e
+  type: video-generation
+  status: 1
+  title: 'Raccord'
+  description: 'Une image se transforme en une autre, en un seul plan continu.'
+  template: "Begin on the first attached image and end on the second, transforming continuously between them in one unbroken shot.\n\nFind the shape the two images share -- a silhouette, a circle, a line, a direction of movement -- and let it carry the change, so forms flow into their counterparts rather than dissolving. Keep the camera moving in one consistent direction throughout to bind the halves together.\n\nBoth end frames must match their reference closely. No cut, no fade, no flash: the join should be impossible to place."
+  settings:
+    params: {  }
+    inputs:
+      required: true
+      min: 2
+      max: 2
+    allow_extra_prompt: true

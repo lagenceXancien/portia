@@ -1,107 +1,97 @@
 `use strict`;
 
 import Alpine from 'alpinejs';
-import mask from '@alpinejs/mask'
-import sort from '@alpinejs/sort'
-import Tooltip from "@ryangjchandler/alpine-tooltip";
-import tippy, { delegate } from 'tippy.js';
-import 'tippy.js/dist/tippy.css';
-
-import { listView } from './list.js';
-import { presetView } from './preset.js';
-import { userView } from './user.js';
-import { categoryView } from './category.js';
-import { planView } from './plan.js';
-import { settingsView } from './settings.js';
-import { pluginsView } from './plugins.js';
-import { pluginView } from './plugin.js';
-import { workspaceView } from './workspace.js';
-import { subscriptionView } from './subscription.js';
-import { planSnapshowView } from './plan-snapshot.js';
-import { dashboardView } from './dashboard.js';
-import { analyticsView } from './analytics.js';
-import { updateView } from './update.js';
-import { assistantView } from './assistant.js';
-import { voiceView } from './voice.js';
-import { payoutView } from './payout.js';
-import { couponView } from './coupon.js';
-import { orderView } from './order.js';
+import mask from '@alpinejs/mask';
+import sort from '@alpinejs/sort';
+import Tooltip from '@ryangjchandler/alpine-tooltip';
 import { navSectionView } from '../base/nav-section.js';
-// Load views
+import { loadLocaleCatalog } from '../base/translate.js';
+import {
+    collectAlpineUsage,
+    componentNamesRequiredBeforeStart,
+    createComponentLoader,
+    selectAlpineIslandRoots,
+} from '../base/alpine-islands.js';
+
 navSectionView();
-listView();
 
-dashboardView();
-analyticsView();
-presetView();
-userView();
-workspaceView();
-categoryView();
-planView();
-pluginsView();
-pluginView();
-subscriptionView();
-planSnapshowView();
-settingsView();
-updateView();
-assistantView();
-voiceView();
-payoutView();
-couponView();
-orderView();
+const componentLoaders = [
+    { names: ['agentAdministration'], load: () => import('./agent-administration.js').then(({ agentAdministrationView }) => agentAdministrationView()) },
+    { names: ['agentDefinitions', 'agentDefinition'], load: () => import('./agents.js').then(({ agentsView }) => agentsView()) },
+    { names: ['routineTemplates'], load: () => import('./routine-templates.js').then(({ routineTemplatesView }) => routineTemplatesView()) },
+    { names: ['composioToolkits'], load: () => import('./composio-toolkits.js').then(({ composioToolkitsView }) => composioToolkitsView()) },
+    { names: ['agentResources', 'agentResource'], load: () => import('./agent-resources.js').then(({ agentResourcesView }) => agentResourcesView()) },
+    { names: ['source'], load: () => import('../app/source.js').then(({ source }) => source()) },
+    { names: ['missionAdministration'], load: () => import('./missions.js').then(({ missionAdministrationView }) => missionAdministrationView()) },
+    { names: ['lc', 'list'], load: () => import('./list.js').then(({ listView }) => listView()) },
+    { names: ['dashboard', 'stats'], load: () => import('./dashboard.js').then(({ dashboardView }) => dashboardView()) },
+    { names: ['analytics'], load: () => import('./analytics.js').then(({ analyticsView }) => analyticsView()) },
+    { names: ['preset'], load: () => import('./preset.js').then(({ presetView }) => presetView()) },
+    { names: ['user'], load: () => import('./user.js').then(({ userView }) => userView()) },
+    { names: ['workspace'], load: () => import('./workspace.js').then(({ workspaceView }) => workspaceView()) },
+    { names: ['category'], load: () => import('./category.js').then(({ categoryView }) => categoryView()) },
+    { names: ['plan'], load: () => import('./plan.js').then(({ planView }) => planView()) },
+    { names: ['plugins'], load: () => import('./plugins.js').then(({ pluginsView }) => pluginsView()) },
+    { names: ['plugin'], load: () => import('./plugin.js').then(({ pluginView }) => pluginView()) },
+    { names: ['subscription'], load: () => import('./subscription.js').then(({ subscriptionView }) => subscriptionView()) },
+    { names: ['plansnapshot'], load: () => import('./plan-snapshot.js').then(({ planSnapshowView }) => planSnapshowView()) },
+    { names: ['settings', 'models', 'llm', 'colorSchemes'], load: () => import('./settings.js').then(({ settingsView }) => settingsView()) },
+    { names: ['update'], load: () => import('./update.js').then(({ updateView }) => updateView()) },
+    { names: ['assistant'], load: () => import('./assistant.js').then(({ assistantView }) => assistantView()) },
+    { names: ['voice'], load: () => import('./voice.js').then(({ voiceView }) => voiceView()) },
+    { names: ['payout'], load: () => import('./payout.js').then(({ payoutView }) => payoutView()) },
+    { names: ['coupon'], load: () => import('./coupon.js').then(({ couponView }) => couponView()) },
+    { names: ['order'], load: () => import('./order.js').then(({ orderView }) => orderView()) },
+    { names: ['generationFeedback'], load: () => import('./generation-feedback.js').then(({ generationFeedbackView }) => generationFeedbackView()) },
+    { names: ['languages'], load: () => import('./languages.js').then(({ languagesView }) => languagesView()) },
+    { names: ['seeds', 'seed'], load: () => import('./seeds.js').then(({ seedsView }) => seedsView()) },
+    { names: ['connector'], load: () => import('./connectors.js').then(({ connectorsView }) => connectorsView()) },
+];
 
-// Call after views are loaded
-Alpine.plugin(mask);
-Alpine.plugin(sort);
-Alpine.plugin(Tooltip.defaultProps({ arrow: false }));
-Alpine.start();
+const loadComponents = createComponentLoader(componentLoaders);
 
-// Unify all title attributes with Avatawork tooltip style
-initializeAdminTitleTooltips();
+function prepareIslands(active) {
+    const registered = new Set(componentLoaders.flatMap(({ names }) => names));
+    const roots = selectAlpineIslandRoots(active.roots, registered);
 
-window.Alpine = Alpine;
-
-function initializeAdminTitleTooltips() {
-    // First pass: convert title to data-tooltip attribute to preserve content
-    document.querySelectorAll('[title]:not([x-tooltip])').forEach(el => {
-        if (!el.dataset.tooltip) {
-            el.dataset.tooltip = el.getAttribute('title');
-            el.removeAttribute('title');
-        }
+    roots.forEach((root) => {
+        root.setAttribute('x-ignore', '');
+        root.dataset.alpineIsland = 'pending';
+        root.setAttribute('aria-busy', 'true');
     });
 
-    // Apply Tippy.js delegation using data-tooltip
-    delegate('[data-tooltip]:not([x-tooltip])', {
-        content(reference) {
-            return reference.dataset.tooltip;
-        },
-        arrow: false,
-        placement: 'top',
-        delay: [200, 0],
-    });
+    return roots;
+}
 
-    // Also watch for dynamically added elements
-    const observer = new MutationObserver((mutations) => {
-        mutations.forEach((mutation) => {
-            mutation.addedNodes.forEach((node) => {
-                if (node.nodeType === 1 && node.hasAttribute('title') && !node.hasAttribute('x-tooltip')) {
-                    if (!node.dataset.tooltip) {
-                        node.dataset.tooltip = node.getAttribute('title');
-                        node.removeAttribute('title');
-                    }
-                    tippy(node, {
-                        content: node.dataset.tooltip,
-                        arrow: false,
-                        placement: 'top',
-                        delay: [200, 0],
-                    });
-                }
-            });
+async function bootstrap() {
+    await (window.avataworkBaseReady || Promise.resolve());
+    const active = collectAlpineUsage();
+    const islands = prepareIslands(active);
+    const blocking = componentNamesRequiredBeforeStart(active);
+
+    // Source strings are English: the catalogue must be there before any
+    // component module builds its labels, and before the first render.
+    await loadLocaleCatalog();
+    await loadComponents(blocking);
+    Alpine.plugin(mask);
+    Alpine.plugin(sort);
+    Alpine.plugin(Tooltip.defaultProps({ arrow: false }));
+    Alpine.start();
+    window.Alpine = Alpine;
+
+    await Promise.all([loadLocaleCatalog(), loadComponents(active.names)]);
+    islands.forEach((root) => {
+        Alpine.mutateDom(() => {
+            root.removeAttribute('x-ignore');
+            delete root._x_ignore;
+            delete root._x_ignoreSelf;
+            root.dataset.alpineIsland = 'ready';
+            root.removeAttribute('aria-busy');
+            Alpine.initTree(root);
         });
     });
-
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-    });
 }
+
+bootstrap().catch((error) => {
+    console.error('Unable to bootstrap admin scripts.', error);
+});

@@ -20,6 +20,7 @@ use Option\Application\Commands\SaveOptionCommand;
 use Option\Infrastructure\OptionResolver;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Throwable;
 
 final class CoachRuntimeAssistantResolver
@@ -60,6 +61,7 @@ INSTRUCTIONS;
         private Dispatcher $dispatcher,
         private CoachLlmModelResolver $modelResolver,
         private ?CapabilityRegistry $capabilities = null,
+        private ?LocaleTranslator $locales = null,
     ) {
     }
 
@@ -98,8 +100,8 @@ INSTRUCTIONS;
         $assistant = $this->resolve() ?? $this->provisionDefaultRuntime();
         $assistant
             ->setName(new Name(self::DEFAULT_NAME))
-            ->setExpertise(new Expertise('Moteur IA interne Coach Avatawork'))
-            ->setDescription(new Description('Assistant système privé utilisé uniquement par le module Coach.'))
+            ->setExpertise(new Expertise($this->text('Avatawork Coach internal AI engine')))
+            ->setDescription(new Description($this->text('Private system assistant used only by the Coach module.')))
             ->setInstructions(new Instructions(self::DEFAULT_INSTRUCTIONS))
             ->setModel(new Model($this->modelResolver->resolve(CoachLlmModelResolver::PURPOSE_COACHING)))
             ->setAllowedTools($this->defaultAllowedTools())
@@ -112,6 +114,9 @@ INSTRUCTIONS;
     }
 
     /**
+     * The message is English source text: the admin page prints it with
+     * `__(coach_runtime.message)`.
+     *
      * @return array<string,mixed>
      */
     public function diagnostics(): array
@@ -119,7 +124,7 @@ INSTRUCTIONS;
         if (!$this->isEnabled()) {
             return [
                 'status' => 'disabled',
-                'message' => 'Assistant Coach Runtime désactivé explicitement.',
+                'message' => 'Coach Runtime assistant explicitly disabled.',
                 'assistant' => null,
                 'candidates' => $this->candidateSummaries(null),
                 'default_instructions_version' => self::DEFAULT_INSTRUCTIONS_VERSION,
@@ -130,7 +135,7 @@ INSTRUCTIONS;
         if (!$assistant instanceof AssistantEntity) {
             return [
                 'status' => 'missing',
-                'message' => 'Assistant Coach Runtime introuvable.',
+                'message' => 'Coach Runtime assistant not found.',
                 'assistant' => null,
                 'candidates' => $this->candidateSummaries(null),
                 'default_instructions_version' => self::DEFAULT_INSTRUCTIONS_VERSION,
@@ -142,14 +147,24 @@ INSTRUCTIONS;
         return [
             'status' => $status,
             'message' => match ($status) {
-                'active' => 'Assistant Coach Runtime actif.',
-                'misconfigured' => 'Assistant Coach Runtime incomplet ou mal configuré.',
-                default => 'Assistant Coach Runtime à vérifier.',
+                'active' => 'Coach Runtime assistant active.',
+                'misconfigured' => 'Coach Runtime assistant incomplete or misconfigured.',
+                default => 'Coach Runtime assistant needs review.',
             },
             'assistant' => $this->assistantSummary($assistant),
             'candidates' => $this->candidateSummaries($assistant),
             'default_instructions_version' => self::DEFAULT_INSTRUCTIONS_VERSION,
         ];
+    }
+
+    /**
+     * Texts written on the assistant, in the platform language (or the
+     * admin's own during a request). Provisioning may also run in the cron,
+     * where `__()` only exists inside `LocaleTranslator::within()`.
+     */
+    private function text(string $text): string
+    {
+        return $this->locales?->within(null, static fn (): string => __($text)) ?? $text;
     }
 
     public function isEnabled(): bool
@@ -167,8 +182,8 @@ INSTRUCTIONS;
     {
         $assistant = new AssistantEntity(new Name(self::DEFAULT_NAME));
         $assistant
-            ->setExpertise(new Expertise('Moteur IA interne Coach Avatawork'))
-            ->setDescription(new Description('Assistant système privé utilisé uniquement par le module Coach.'))
+            ->setExpertise(new Expertise($this->text('Avatawork Coach internal AI engine')))
+            ->setDescription(new Description($this->text('Private system assistant used only by the Coach module.')))
             ->setInstructions(new Instructions(self::DEFAULT_INSTRUCTIONS))
             ->setModel(new Model($this->modelResolver->resolve(CoachLlmModelResolver::PURPOSE_COACHING)))
             ->setAllowedTools($this->defaultAllowedTools())

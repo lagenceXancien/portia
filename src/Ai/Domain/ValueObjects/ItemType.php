@@ -12,7 +12,6 @@ enum ItemType: string implements JsonSerializable
     case IMAGE = 'image';
     case VIDEO = 'video';
     case DOCUMENT = 'document';
-    case CODE_DOCUMENT = 'code_document';
     case TRANSCRIPTION = 'transcription';
     case SPEECH = 'speech';
     case CONVERSATION = 'conversation';
@@ -20,6 +19,7 @@ enum ItemType: string implements JsonSerializable
     case CLASSIFICATION = 'classification';
     case COMPOSITION = 'composition';
     case MEMORY = 'memory';
+    case ARTIFACT = 'artifact';
 
     #[Override]
     public function jsonSerialize(): string

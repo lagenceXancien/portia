@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const registryFiles = ['base.json', 'registry.json'];
+// Audit the reproducible catalogue; the local override may contain encrypted secrets.
+const registryFiles = ['base.json'];
 const args = new Set(process.argv.slice(2));
 const printReport = args.has('--report') || args.has('-r');
 
@@ -229,7 +230,7 @@ function importantFacets(model) {
   return facets;
 }
 
-function validateProductizedModel(file, model, registryPairModel, testSource) {
+function validateProductizedModel(file, model, testSource) {
   const product = model.config?.product;
   if (!product) {
     return;
@@ -242,10 +243,6 @@ function validateProductizedModel(file, model, registryPairModel, testSource) {
   const missingRequired = [];
   const missingOptional = [];
   const undeclaredFacets = [];
-
-  if (!registryPairModel) {
-    errors.push(`${key} exists in ${file} but is missing from the paired registry`);
-  }
 
   if (!product.family) {
     errors.push(`${key} needs config.product.family`);
@@ -334,7 +331,6 @@ function clip(value, width) {
 
 const registries = Object.fromEntries(registryFiles.map((file) => [file, readJson(file)]));
 const baseModels = falAiModelsByKey(registries['base.json']);
-const registryModels = falAiModelsByKey(registries['registry.json']);
 const testSource = fs.readFileSync(path.join(root, 'tests/Unit/Ai/FalAiPayloadBuilderTest.php'), 'utf8');
 
 for (const [key, model] of baseModels) {
@@ -342,13 +338,7 @@ for (const [key, model] of baseModels) {
     continue;
   }
 
-  validateProductizedModel('base.json', model, registryModels.get(key), testSource);
-}
-
-for (const [key, model] of registryModels) {
-  if (model.config?.product && !baseModels.has(key)) {
-    errors.push(`${key} exists in registry.json but is missing from base.json`);
-  }
+  validateProductizedModel('base.json', model, testSource);
 }
 
 if (!testSource.includes('testEveryProductizedFalAiModelCanBuildRepresentativePayload')) {
@@ -375,4 +365,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`fal.ai model audit passed for ${rows.length} productized model(s).`);
+console.log(`fal.ai base catalogue audit passed for ${rows.length} productized model(s).`);

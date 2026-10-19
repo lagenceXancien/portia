@@ -48,13 +48,14 @@ class RequestClientPresentationReviewRequestHandler extends ClientPresentationsA
             $this->presentations,
             (string) $request->getAttribute('id'),
             $workspace,
-            $user
+            $user,
+            \Access\Domain\ValueObjects\AccessCapability::PUBLISH,
         );
 
         $recipients = $this->sentRecipients($presentation);
         if ($recipients === []) {
             return new JsonResponse(
-                ['message' => 'Ajoutez un destinataire pour demander une validation.'],
+                ['message' => __('Add a recipient to request approval.')],
                 StatusCode::UNPROCESSABLE_ENTITY
             );
         }

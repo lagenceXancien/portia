@@ -222,6 +222,18 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 								</div>
 							</div>
 						</template>
+
+						<template x-if="snapshot.billing_cycle != 'one-time' && snapshot.config.tools.connectors">
+							<div class="min-w-min">
+								<div class="label">
+									{{ p__('label', 'Custom connectors cap') }}
+								</div>
+
+								<div>
+									<span x-text="snapshot.config.connectors.custom_cap === null ? `{{ __('Unlimited') }}` : (snapshot.config.connectors.custom_cap === 0 ? `{{ __('Disabled') }}` : snapshot.config.connectors.custom_cap)"></span>
+								</div>
+							</div>
+						</template>
 					</div>
 
 					<template x-if="snapshot.description">
@@ -267,35 +279,14 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center label">
-									{{ p__('heading', 'Coder') }}
-
-									{% if option.features.coder.is_enabled is not defined or option.features.coder.is_enabled == false %}
-										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
-									{% endif %}
-								</div>
-								<p class="font-normal text-content-dimmed">
-									{{ p__('coder-tool-description', 'Ready to write code at the speed of light?') }}
-								</p>
-							</div>
-
-							<div class="ms-auto">
-								<input type="checkbox" class="hidden peer" disabled x-model="snapshot.config.coder.is_enabled">
-
-								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
-							</div>
-						</label>
-
-						<label class="flex gap-4 items-center cursor-auto box">
-							<div>
-								<div class="flex gap-2 items-center label">
-									{{ p__('heading', 'Vidéo') }}
+									{{ p__('heading', 'Video') }}
 
 									{% if option.features.video.is_enabled is not defined or option.features.video.is_enabled == false %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('video-tool-description', 'Créez, modifiez et améliorez des vidéos avec les workflows IA.') }}
+									{{ p__('video-tool-description', 'Create, edit and enhance videos with AI workflows.') }}
 								</p>
 							</div>
 
@@ -316,7 +307,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('imagine-tool-description', 'Créez, modifiez, vectorisez et améliorez vos visuels.') }}
+									{{ p__('imagine-tool-description', 'Create, edit, vectorize and enhance your visuals.') }}
 								</p>
 							</div>
 
@@ -337,7 +328,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('visual-studio-tool-description', 'Assemblez des workflows image, vidéo et audio avec des blocs visuels.') }}
+									{{ p__('visual-studio-tool-description', 'Build image, video and audio workflows with visual blocks.') }}
 								</p>
 							</div>
 
@@ -351,14 +342,14 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center label">
-									{{ p__('heading', 'Réunions') }}
+									{{ p__('heading', 'Meetings') }}
 
 									{% if option.features.transcriber.is_enabled is not defined or option.features.transcriber.is_enabled == false %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('transcriber-tool-description', 'Transcrivez vos réunions et générez synthèses, actions et comptes rendus.')  }}
+									{{ p__('transcriber-tool-description', 'Transcribe your meetings and generate summaries, action items and minutes.')  }}
 								</p>
 							</div>
 
@@ -442,7 +433,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('voice-isolator-tool-description', 'Isolate voice from background noise.')  }}
+									{{ p__('voice-isolator-tool-description', 'Isolate voice from background noise.') }}
 								</p>
 							</div>
 
@@ -463,7 +454,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('classifier-tool-description', 'Classify content as potentially harmful across several categories.')  }}
+									{{ p__('classifier-tool-description', 'Classify content as potentially harmful across several categories.') }}
 								</p>
 							</div>
 
@@ -477,14 +468,14 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center label">
-									{{ p__('heading', 'Musique') }}
+									{{ p__('heading', 'Music') }}
 
 									{% if option.features.composer.is_enabled is not defined or option.features.composer.is_enabled == false %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 									{% endif %}
 								</div>
 								<p class="font-normal text-content-dimmed">
-									{{ p__('composer-tool-description', 'Créez de la musique, des ambiances et des effets sonores.')  }}
+									{{ p__('composer-tool-description', 'Create music, ambiences and sound effects.')  }}
 								</p>
 							</div>
 
@@ -701,20 +692,20 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Image generation') }}
+									{{ __('Media generation') }}
 
-									{% if option.features.tools.generate_image.is_enabled is not defined or option.features.tools.generate_image.is_enabled == false %}
+									{% if option.features.tools.generate_media.is_enabled is not defined or option.features.tools.generate_media.is_enabled == false %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
 									{% endif %}
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Generate images based on prompts') }}}
+									{{ __('Generate images, video, voice-overs and transcripts from chat') }}
 								</div>
 							</div>
 
 							<div class="ms-auto">
-								<input type="checkbox" class="hidden peer" value="generate_image" x-model="snapshot.config.tools['generate_image']" disabled>
+								<input type="checkbox" class="hidden peer" value="generate_media" x-model="snapshot.config.tools['generate_media']" disabled>
 
 								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
@@ -723,7 +714,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Génération de PDF') }}
+									{{ __('PDF generation') }}
 
 									{% if option.features.tools.generate_pdf.is_enabled|default(true) == false %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
@@ -731,7 +722,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Créer des fichiers PDF téléchargeables depuis le chat') }}
+									{{ __('Create downloadable PDF files from the chat') }}
 								</div>
 							</div>
 
@@ -763,6 +754,117 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</div>
 						</label>
+
+						<label class="flex gap-4 items-center box">
+							<div class="text-sm">{{ __('Chat history') }}</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" value="chat_history" x-model="snapshot.config.tools['chat_history']" disabled>
+
+								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center box">
+							<div><div class="text-sm">{{ __('AX Brain · Workspace knowledge') }}</div><div class="font-normal text-content-dimmed">{{ __('RAG search filtered by Avatawork ACLs') }}</div></div>
+							<div class="ms-auto"><input type="checkbox" class="hidden peer" value="search_workspace_knowledge" x-model="snapshot.config.tools['search_workspace_knowledge']" disabled><span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+						</label>
+
+						<label class="flex gap-4 items-center box">
+							<div><div class="text-sm">{{ __('Connected tools') }}</div><div class="font-normal text-content-dimmed">{{ __('Actions on the external accounts each person connects (Composio)') }}</div></div>
+							<div class="ms-auto"><input type="checkbox" class="hidden peer" value="composio" x-model="snapshot.config.tools['composio']" disabled><span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+						</label>
+
+						<label class="flex gap-4 items-center box">
+							<div><div class="text-sm">{{ __('Connected tools · write') }}</div><div class="font-normal text-content-dimmed">{{ __('Allows actions that change something: send, create, delete') }}</div></div>
+							<div class="ms-auto"><input type="checkbox" class="hidden peer" value="composio_write" x-model="snapshot.config.tools['composio_write']" disabled><span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+						</label>
+
+						<template x-if="snapshot.config.memory">
+							<div class="flex flex-col gap-4 ps-4 border-s border-line">
+								<div>
+									<label>{{ p__('label', 'Memories per user') }}</label>
+
+									<input type="number" class="mt-2 input" x-model.number="snapshot.config.memory.max_memories_per_user" disabled>
+								</div>
+
+								<label class="flex gap-4 items-center box">
+									<div class="text-sm">{{ __('Automatic saving') }}</div>
+
+									<div class="ms-auto">
+										<input type="checkbox" class="hidden peer" x-model="snapshot.config.memory.auto_save_enabled" disabled>
+
+										<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									</div>
+								</label>
+							</div>
+						</template>
+
+						<label class="flex gap-4 items-center cursor-auto box">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Canvas') }}
+
+									{% if option.features.tools.canvas.is_enabled|default(false) == false %}
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+									{% endif %}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Write documents to a side panel and edit them in place') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" value="canvas" x-model="snapshot.config.tools['canvas']" disabled>
+
+								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-auto box">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Clarifying questions') }}
+
+									{% if option.features.tools.ask_questions.is_enabled|default(false) == false %}
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+									{% endif %}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Let the model ask multiple-choice questions before answering an ambiguous request') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" value="ask_questions" x-model="snapshot.config.tools['ask_questions']" disabled>
+
+								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
+
+						<label class="flex gap-4 items-center cursor-auto box">
+							<div>
+								<div class="flex gap-2 items-center text-sm">
+									{{ __('Connectors') }}
+
+									{% if option.features.tools.connectors.is_enabled|default(false) == false %}
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+									{% endif %}
+								</div>
+
+								<div class="font-normal text-content-dimmed">
+									{{ __('Let members connect MCP servers and use their tools in chat') }}
+								</div>
+							</div>
+
+							<div class="ms-auto">
+								<input type="checkbox" class="hidden peer" value="connectors" x-model="snapshot.config.tools['connectors']" disabled>
+
+								<span class="block relative w-10 h-6 rounded-3xl opacity-50 pointer-events-none bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</div>
+						</label>
 					</div>
 				</section>
 			</template>
@@ -775,31 +877,31 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="flex gap-4 items-center cursor-auto box">
 							<div>
 								<div class="flex gap-2 items-center text-sm">
-									{{ __('Temporary chats') }}
+									{{ __('Private mode') }}
 
-									{% if option.features.chat.temporary_chat.is_enabled is not defined or not option.features.chat.temporary_chat.is_enabled %}
+									{% if not option.features.private_mode.is_enabled|default(false) %}
 										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
 									{% endif %}
 								</div>
 
 								<div class="font-normal text-content-dimmed">
-									{{ __('Allow users to start chats that are not saved to history') }}
+									{{ __('Allow users to switch on private mode, where nothing they create is saved') }}
 								</div>
 							</div>
 
 							<div class="ms-auto">
-								<input type="checkbox" class="hidden peer" :checked="snapshot.config.chat.temporary_chat" disabled>
+								<input type="checkbox" class="hidden peer" :checked="snapshot.config.private_mode" disabled>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4 opacity-50"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4 opacity-50"></span>
 							</div>
 						</label>
 
 						<ul class="info">
 							<li>
-								{{ __('Temporary chats are hidden from conversation history, have no access to memories or past context, and are automatically deleted after the global retention period.') }}
+								{{ __('Chats, images, videos and everything else created in private mode stay out of history and the library, and are deleted automatically after the global retention period.') }}
 							</li>
 							<li>
-								{{ __('The global temporary chat feature must also be enabled in the chat settings for this to take effect.') }}
+								{{ __('Private mode must also be enabled globally in the feature settings for this to take effect.') }}
 							</li>
 						</ul>
 					</div>
@@ -824,79 +926,13 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 				<section class="flex flex-col gap-6 box md:group-[:not([data-tab='models'])]:hidden" data-density="comfortable">
 					<h2>{{ p__('heading', 'Models') }}</h2>
 
-					<div class="grid gap-6 md:grid-cols-2">
-						<div>
-							<label class="flex gap-2 items-center">
-								{{ p__('label', 'Writer model') }}
-
-								<i class="text-base leading-5 ti ti-alert-square-rounded-filled text-failure" x-show="!snapshot.config.writer.is_enabled" x-cloak x-tooltip.raw="{{ __('Writer tool is disabled') }}"></i>
-							</label>
-
-							<select class="mt-2 input" x-model="snapshot.config.writer.model" disabled>
-								{% for service in config.model.registry.directory %}
-									{% for model in service.models %}
-										{% if model.type == 'llm' %}
-											<option value="{{ model.key }}">
-												{{ service.name }}
-												/
-												{{ model.name }}
-											</option>
-										{% endif %}
-									{% endfor %}
-								{% endfor %}
-							</select>
-						</div>
-
-						<div>
-							<label class="flex gap-2 items-center">
-								{{ p__('label', 'Coder model') }}
-
-								<i class="text-base leading-5 ti ti-alert-square-rounded-filled text-failure" x-show="!snapshot.config.coder.is_enabled" x-cloak x-tooltip.raw="{{ __('Coder tool is disabled') }}"></i>
-							</label>
-
-							<select class="mt-2 input" x-model="snapshot.config.coder.model" disabled>
-								{% for service in config.model.registry.directory %}
-									{% for model in service.models %}
-										{% if model.type == 'llm' %}
-											<option value="{{ model.key }}">
-												{{ service.name }}
-												/
-												{{ model.name }}
-											</option>
-										{% endif %}
-									{% endfor %}
-								{% endfor %}
-							</select>
-						</div>
-
-						<div>
-							<label>{{ p__('label', 'Title generator model') }}</label>
-
-							<select class="mt-2 input" x-model="snapshot.config.titler.model" disabled>
-								{% for service in config.model.registry.directory %}
-									{% for model in service.models %}
-										{% if model.type == 'llm' %}
-											<option value="{{ model.key }}">
-												{{ service.name }}
-												/
-												{{ model.name }}
-											</option>
-										{% endif %}
-									{% endfor %}
-								{% endfor %}
-							</select>
-						</div>
-					</div>
-
-					<hr class="my-2">
-
 					<div class="flex gap-2 items-center p-3 rounded-lg bg-intermediate">
 						{{ p__('label', 'All models') }}
 
 						<label class="inline-flex gap-2 items-center ms-auto cursor-auto">
 							<input type="checkbox" name="status" class="hidden peer" disabled :checked="snapshot.config.models === null">
 
-							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 						</label>
 					</div>
 
@@ -952,7 +988,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="inline-flex gap-2 items-center ms-auto cursor-auto">
 							<input type="checkbox" name="status" class="hidden peer" disabled :checked="snapshot.config.assistants === null">
 
-							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 						</label>
 					</div>
 
@@ -994,7 +1030,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<label class="inline-flex gap-2 items-center ms-auto cursor-auto">
 							<input type="checkbox" name="status" class="hidden peer" disabled :checked="snapshot.config.presets === null">
 
-							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 						</label>
 					</div>
 
@@ -1002,16 +1038,93 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 						<div class="grid gap-2 md:grid-cols-2">
 							<template x-for="preset in presets" :key="preset.id">
 								<label class="flex gap-3 items-center text-sm cursor-auto box">
-									<x-avatar :style="{backgroundColor: preset.color, color: '#fff'}" :title="preset.title" :icon="preset.image"></x-avatar>
+									<template x-if="preset.preview">
+										<x-avatar :src="preset.preview.url"></x-avatar>
+									</template>
 
-									<div>
-										<div class="font-bold" x-text="preset.title"></div>
-										<template x-if="preset.expertise">
-											<div class="text-content-dimmed" x-text="preset.category?.title"></div>
-										</template>
+									<template x-if="!preset.preview">
+										<x-avatar :style="{backgroundColor: preset.color, color: '#fff'}" :title="preset.title" :icon="preset.image"></x-avatar>
+									</template>
+
+									<div class="flex flex-col gap-1">
+										<div x-text="preset.title"></div>
+
+										<div class="text-content-dimmed font-normal text-xs">
+											<template x-if="preset.type == 'completion'">
+												<span>{{ __('Writer') }}</span>
+											</template>
+
+											<template x-if="preset.type == 'image-generation'">
+												<span>{{ __('Image') }}</span>
+											</template>
+
+											<template x-if="preset.type == 'video-generation'">
+												<span>{{ __('Video') }}</span>
+											</template>
+
+											<template x-if="preset.type == 'style'">
+												<span>{{ p__('input-value', 'Studio style (image and video)') }}</span>
+											</template>
+
+											<template x-if="preset.category">
+												<span>
+													&middot;
+													<span x-text="preset.category?.title"></span>
+												</span>
+											</template>
+										</div>
 									</div>
 
 									<input type="checkbox" class="hidden peer" :value="preset.id" disabled :checked="snapshot.config.presets != null && snapshot.config.presets.includes(preset.id)">
+
+									<i class="text-2xl hidden ms-auto opacity-50 ti ti-square-rounded-check-filled peer-checked:inline"></i>
+									<i class="text-2xl ms-auto opacity-50 ti ti-square-rounded peer-checked:hidden"></i>
+								</label>
+							</template>
+						</div>
+					</template>
+				</section>
+			</template>
+
+			<template x-if="snapshot.billing_cycle != 'one-time'">
+				<section class="flex flex-col gap-6 box md:group-[:not([data-tab='library'])]:hidden" data-density="comfortable" x-init="snapshot.config.connectors.catalogue !== null ? fetchConnectors() : null">
+					<h2 class="md:col-span-2">{{ p__('heading', 'Connectors') }}</h2>
+
+					<div class="flex gap-2 items-center p-3 rounded-lg bg-intermediate">
+						{{ p__('label', 'All connectors') }}
+
+						<template x-if="snapshot.config.connectors.catalogue !== null && connectors == null">
+							{% include "snippets/spinner.twig" %}
+						</template>
+
+						<label class="inline-flex gap-2 items-center ms-auto cursor-auto">
+							<input type="checkbox" name="status" class="hidden peer" disabled :checked="snapshot.config.connectors.catalogue === null">
+
+							<span class="block relative w-10 h-6 rounded-3xl opacity-50 transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+						</label>
+					</div>
+
+					<template x-if="snapshot.config.connectors.catalogue != null && connectors != null">
+						<div class="grid gap-2 md:grid-cols-2">
+							<template x-for="connector in connectors" :key="connector.id">
+								<label class="flex gap-3 items-center text-sm cursor-auto box">
+									<x-avatar :title="connector.name" :src="connector.icon_url"></x-avatar>
+
+									<div>
+										<div class="flex gap-2 items-center font-bold">
+											<span x-text="connector.name"></span>
+
+											<template x-if="connector.status == 0">
+												<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Connector is disabled globally') }}"></i>
+											</template>
+										</div>
+
+										<template x-if="connector.description">
+											<div class="text-content-dimmed line-clamp-1" x-text="connector.description"></div>
+										</template>
+									</div>
+
+									<input type="checkbox" class="hidden peer" :value="connector.slug" disabled :checked="snapshot.config.connectors.catalogue != null && snapshot.config.connectors.catalogue.includes(connector.slug)">
 
 									<i class="text-2xl hidden ms-auto opacity-50 ti ti-square-rounded-check-filled peer-checked:inline"></i>
 									<i class="text-2xl ms-auto opacity-50 ti ti-square-rounded peer-checked:hidden"></i>
@@ -1058,9 +1171,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div>

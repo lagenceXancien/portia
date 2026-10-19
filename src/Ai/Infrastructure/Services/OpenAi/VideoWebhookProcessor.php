@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\OpenAi;
 
 use Ai\Domain\Entities\VideoEntity;
-use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -25,7 +24,12 @@ class VideoWebhookProcessor
     {
         $event = $this->detailsReader->read($payload);
         $cost = $this->applyProviderResult($video, $event);
-        $video->setState($event->state);
+        if ($event->state->isSuccess()) {
+            // A fresh result is unread until someone opens it.
+            $video->markCompleted();
+        } else {
+            $video->setState($event->state);
+        }
         $this->settleBilling($video, $cost);
     }
 
@@ -33,7 +37,7 @@ class VideoWebhookProcessor
         VideoEntity $video,
         OpenAiVideoDetails $event,
     ): ?CreditCount {
-        if ($event->state === State::COMPLETED) {
+        if ($event->state->isSuccess()) {
             return $this->complete($video, $event);
         }
 
@@ -50,6 +54,7 @@ class VideoWebhookProcessor
             $this->duration($event->details),
             $video->getModel(),
             $this->quality($event->details),
+            (array) $video->getRequestParams(),
         );
         $video->addCost($cost);
 

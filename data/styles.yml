@@ -1,0 +1,100 @@
+# Les styles fournis par Avatawork, image et vidéo.
+#
+# Un style = un nom court (le mot-clé affiché en #nom), une description en
+# français pour la bibliothèque, et `template` : le complément de rendu ajouté
+# à l'invite au moment de générer, en anglais parce que c'est la langue que
+# les modèles suivent le mieux. `color` peint la tuile tant qu'aucune
+# vignette (`image`, une URL) n'a été fournie.
+#
+# Synchroniser : php bin/console app:sync:style-catalog
+#
+# Premier lot : nos réalités et nos habitudes d'abord, les tendances ensuite.
+# À faire relire et compléter par Flo et Sow.
+
+- title: wax
+  description: Motifs wax et pagnes, couleurs franches, tissus en pleine lumière.
+  color: '#E0532B'
+  template: >
+    Vibrant West African wax print fabrics and pagne patterns, bold saturated
+    colours, crisp geometric motifs, natural daylight, rich textile textures.
+
+- title: maquis
+  description: Soirée dans un maquis d'Abidjan, guirlandes, chaises en plastique, chaleur des lampes.
+  color: '#F2A93B'
+  template: >
+    Warm evening scene in an Abidjan maquis, string lights and coloured plastic
+    chairs, glowing tungsten lamps, lively atmosphere, cinematic shallow depth
+    of field, authentic street-restaurant ambience.
+
+- title: plateau
+  description: Photo corporate au Plateau, tours de verre, costumes, lumière propre.
+  color: '#2F5D8A'
+  template: >
+    Clean corporate photography in the Plateau business district of Abidjan,
+    glass towers and modern offices, confident professionals in tailored
+    suits, soft neutral daylight, sharp editorial look.
+
+- title: lagune
+  description: Lumière dorée de fin de journée sur la lagune Ébrié, pirogues et reflets.
+  color: '#D9973A'
+  template: >
+    Golden hour light over the Ebrie lagoon, pirogues and gentle reflections
+    on the water, warm haze, soft long shadows, serene wide composition.
+
+- title: bogolan
+  description: Terres, ocres et noirs du bogolan, motifs géométriques, matière brute.
+  color: '#7A4A1F'
+  template: >
+    Earthy bogolan mudcloth aesthetic, ochre, rust and deep black tones, hand
+    drawn geometric motifs, raw natural textures, matte finish.
+
+- title: sous-verre
+  description: Peinture sous-verre, aplats de couleurs, contours noirs, naïf et joyeux.
+  color: '#1F8A70'
+  template: >
+    Senegalese reverse glass painting style (souwere), flat bright colour
+    fields, bold black outlines, naive joyful composition, decorative folk art.
+
+- title: studio
+  description: Portrait de studio de quartier, fond uni ou tissu, flash doux, peau soignée.
+  color: '#3A3A3A'
+  template: >
+    Classic West African studio portrait, plain or patterned fabric backdrop,
+    soft frontal flash, flattering skin tones, direct gaze, timeless black
+    and white or muted colour photograph.
+
+- title: retro-70
+  description: Afro rétro années 70, grain argentique, couleurs délavées, coupes afro.
+  color: '#B8562F'
+  template: >
+    1970s Afro retro look, faded Kodachrome colours, visible film grain, afro
+    hairstyles and flared outfits, vintage print feel, warm nostalgic tone.
+
+- title: bd-afro
+  description: Bande dessinée et animation, trait net, couleurs plates, personnages expressifs.
+  color: '#5B4BC4'
+  template: >
+    Contemporary African comic and animation style, clean bold line art, flat
+    cel-shaded colours, expressive characters, dynamic poses, 2D illustration.
+
+- title: marche
+  description: Marché d'Adjamé, étals, foule, couleurs saturées, mouvement.
+  color: '#C62C4A'
+  template: >
+    Busy Adjame market scene, colourful stalls piled with produce and fabrics,
+    crowds in motion, saturated colours, documentary street photography,
+    natural light.
+
+- title: harmattan
+  description: Ciel voilé d'harmattan, poussière, contrastes doux, tons sable.
+  color: '#C9B48A'
+  template: >
+    Harmattan season atmosphere, hazy dusty sky, soft diffused light, muted
+    sand and beige tones, low contrast, quiet Sahelian mood.
+
+- title: neon-abidjan
+  description: Nuit urbaine, enseignes néon, reflets mouillés, ambiance Zone 4.
+  color: '#D02BB0'
+  template: >
+    Night-time Abidjan cityscape, neon signs and wet reflective streets,
+    magenta and cyan glow, moody cinematic urban look, motion and energy.

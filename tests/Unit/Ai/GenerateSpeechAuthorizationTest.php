@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Application\CommandHandlers\GenerateSpeechCommandHandler;
 use Ai\Application\Commands\GenerateSpeechCommand;
+use Ai\Application\Services\Titler;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
@@ -53,6 +54,7 @@ final class GenerateSpeechAuthorizationTest extends TestCase
         $cdn->expects(self::never())->method('write');
 
         $handler = new GenerateSpeechCommandHandler(
+            new Titler($factory),
             $factory,
             $this->createStub(WorkspaceRepositoryInterface::class),
             $this->createStub(UserRepositoryInterface::class),

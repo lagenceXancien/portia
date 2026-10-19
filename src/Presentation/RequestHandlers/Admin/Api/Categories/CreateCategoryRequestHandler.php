@@ -20,13 +20,12 @@ use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 
 #[Route(path: '/', method: RequestMethod::POST)]
-class CreateCategoryRequestHandler extends CategoryApi
-implements RequestHandlerInterface
+class CreateCategoryRequestHandler extends CategoryApi implements RequestHandlerInterface
 {
     /**
-     * @param Validator $validator 
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Validator $validator
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Validator $validator,
@@ -35,10 +34,10 @@ implements RequestHandlerInterface
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws ValidationException 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws ValidationException
+     * @throws NoHandlerFoundException
      */
     public function handle(
         ServerRequestInterface $request
@@ -46,8 +45,26 @@ implements RequestHandlerInterface
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
 
+        $isForPromptKit = property_exists($payload, 'is_for_promptkit')
+            ? (bool) $payload->is_for_promptkit
+            : true;
+        $isForAssistants = property_exists($payload, 'is_for_assistants')
+            ? (bool) $payload->is_for_assistants
+            : false;
+
+        if (!$isForPromptKit && !$isForAssistants) {
+            throw new ValidationException(
+                'Select at least one category target.',
+                'targets'
+            );
+        }
+
         $cmd = new CreateCategoryCommand(
             $payload->title,
+            array_keys(array_filter([
+                'promptkit' => $isForPromptKit,
+                'assistants' => $isForAssistants,
+            ])),
         );
 
         /** @var CategoryEntity $category */
@@ -60,14 +77,16 @@ implements RequestHandlerInterface
     }
 
     /**
-     * @param ServerRequestInterface $req 
-     * @return void 
-     * @throws ValidationException 
+     * @param ServerRequestInterface $req
+     * @return void
+     * @throws ValidationException
      */
     private function validateRequest(ServerRequestInterface $req): void
     {
         $this->validator->validateRequest($req, [
-            'title' => 'required|string|max:255'
+            'title' => 'required|string|max:255',
+            'is_for_promptkit' => 'sometimes|boolean',
+            'is_for_assistants' => 'sometimes|boolean',
         ]);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Ai\Application\Services\PrivateModeContext;
 use Easy\Container\Attributes\Inject;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
@@ -12,6 +13,9 @@ use Presentation\RequestHandlers\App\AppView;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Resources\Api\WorkspaceResource;
 use Presentation\Resources\CurrencyResource;
+use Presentation\Resources\Shell\UserShellResource;
+use Presentation\Resources\Shell\WorkspaceSelectorResource;
+use Presentation\Resources\Shell\WorkspaceShellResource;
 use Presentation\Response\ViewResponse;
 use Presentation\Security\ModelRegistrySecretPolicy;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,7 +24,9 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Config\Config;
+use Shared\Infrastructure\I18n\LocaleSettings;
 use Shared\Infrastructure\Navigation\Registry;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
 use Twig\Environment;
 use User\Domain\Entities\UserEntity;
 
@@ -39,10 +45,13 @@ class ViewMiddleware implements MiddlewareInterface
         private ModelRegistrySecretPolicy $modelRegistrySecretPolicy,
         private Registry $navigation,
         private Config $config,
+        private PerformanceRecorder $performance,
+        private LocaleSettings $localeSettings,
+        private PrivateModeContext $privateMode,
+
         #[Inject('version')]
         private string $version,
-        #[Inject('config.locale.locales')]
-        private array $locales = [],
+
         #[Inject('option.theme')]
         private string $theme = 'avatawork/default',
     ) {
@@ -90,35 +99,62 @@ class ViewMiddleware implements MiddlewareInterface
 
         $viewNamespace = $this->getViewNamespace($request);
         $data['view_namespace'] = $viewNamespace;
+
+        // Rendered server-side so the page paints in private mode from the
+        // first frame; the browser store takes over once Alpine starts.
+        $data['private_mode'] = [
+            'active' => $this->privateMode->isActive(),
+            'retention_days' => $this->privateMode->getRetentionDays(),
+        ];
         $data['currency'] = new CurrencyResource(
             $this->optionResolver->resolve('option.billing.currency') ?: 'USD'
         );
 
         if ($user) {
-            $userExtend = ['private', 'workspace', 'preferences'];
+            $userExtend = ['private', 'preferences'];
+            $workspaceExtend = ['private'];
             $path = $request->getUri()->getPath();
-            if (str_starts_with($path, '/app/account')) {
+            if (
+                str_starts_with($path, '/app/account')
+                || str_starts_with($path, '/app/settings')
+            ) {
                 $userExtend[] = 'profile';
                 $userExtend[] = 'api_key';
             }
             if (str_starts_with($path, '/app/affiliates')) {
                 $userExtend[] = 'affiliate';
             }
+            if (str_starts_with($path, '/app/workspace')) {
+                $userExtend[] = 'workspace';
+            }
+            if (
+                str_starts_with($path, '/app/workspace')
+                || str_starts_with($path, '/app/billing')
+                || str_starts_with($path, '/app/sources')
+            ) {
+                $workspaceExtend[] = 'user';
+                $workspaceExtend[] = 'invitations';
+            }
 
             $data['user'] = new UserResource($user, $userExtend);
             $data['workspace'] = new WorkspaceResource(
                 $user->getCurrentWorkspace(),
-                ['private', 'user', 'invitations']
+                $workspaceExtend,
             );
+            $data['workspace_selector'] = new WorkspaceSelectorResource($user);
+            $data['shell_state'] = [
+                'user' => new UserShellResource($user),
+                'workspace' => new WorkspaceShellResource($user->getCurrentWorkspace()),
+                'workspaces' => $data['workspace_selector'],
+            ];
+            $data['page_state'] = [
+                'user' => count($userExtend) > 2 ? $data['user'] : null,
+                'workspace' => count($workspaceExtend) > 1 ? $data['workspace'] : null,
+            ];
         }
 
-        $locales = [];
-        foreach ($this->locales as $locale) {
-            // Add name to locale for backward compatibility
-            $locales[] = [...$locale, 'name' => $locale['code']];
-        }
-
-        $data['locales'] = $locales;
+        // LocaleSettings already carries the `name` alias older themes read.
+        $data['locales'] = $this->localeSettings->all();
         $data['locale'] = $request->getAttribute('theme.locale');
         if (in_array($viewNamespace, ['app', 'admin'])) {
             $data['locale'] = $request->getAttribute('locale');
@@ -154,12 +190,17 @@ class ViewMiddleware implements MiddlewareInterface
         }
 
         $stream = $this->streamFactory->createStream();
-        $stream->write(
-            $this->twig->render(
+        $stream->write($this->performance->measure(
+            'twig.render',
+            fn (): string => $this->twig->render(
                 $resp->getTemplate(),
                 $data
-            )
-        );
+            ),
+            [
+                'route' => PerformanceRecorder::normalizeRoute($request->getUri()->getPath()),
+                'template' => basename($resp->getTemplate()),
+            ],
+        ));
 
         return $resp->withBody($stream);
     }

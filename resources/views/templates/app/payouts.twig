@@ -1,5 +1,8 @@
 {% extends "/layouts/main.twig" %}
 
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/payouts' %}
+
 {% set xdata %}
 list("/account/affiliate/payouts")
 {% endset %}
@@ -90,8 +93,10 @@ list("/account/affiliate/payouts")
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
-  message: __('Do you really want to delete :title from documents?'),
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete payout'),
+  message: __('Do you really want to delete this payout?'),
+  details: __('This payout record will be permanently removed. This action cannot be reverted once confirmed.'),
   title: 'currentResource.title'
 } %}
 {% endblock %}

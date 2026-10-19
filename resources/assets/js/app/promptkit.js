@@ -5,26 +5,12 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { getCategoryList } from './helpers';
-import { filterPromptKitTemplates } from '../base/promptkit-template-picker';
+import { promptVariables, variablesOf } from './promptkit-variables';
 
 const defaultSettings = () => ({
     language: '',
     tone: '',
-    output_format: 'markdown',
     document_title_template: '',
-});
-
-const defaultGuidedPromptBuilder = () => ({
-    objective: '',
-    objective_other: '',
-    result: '',
-    audience: '',
-    audience_other: '',
-    reusable_parts: [],
-    format: '',
-    format_other: '',
-    extra: '',
-    existing_draft: '',
 });
 
 const DEFAULT_TEMPLATE_COLOR = '#111827';
@@ -40,12 +26,6 @@ const PRESET_TEMPLATE_COLORS = [
     '#65A30D',
     '#0891B2',
 ];
-
-window.writerUrl = function writerUrl(path = '/app/writer') {
-    const target = new URL(path, window.location.origin);
-
-    return target.pathname + target.search;
-};
 
 function normalizeColor(color) {
     return /^#[0-9a-f]{6}$/i.test(color || '')
@@ -66,233 +46,6 @@ function normalizeIcon(icon) {
 
 function normalizeDataset(dataset) {
     return Array.isArray(dataset) ? dataset : [];
-}
-
-function normalizeLanguageOptions(languageOptions) {
-    if (Array.isArray(languageOptions)) {
-        return languageOptions.map((language) => (
-            typeof language === 'string'
-                ? { value: language, label: language }
-                : {
-                    value: language?.value ?? '',
-                    label: language?.label ?? language?.value ?? '',
-                }
-        )).filter((language) => language.value);
-    }
-
-    return Object.entries(languageOptions || {}).map(([value, label]) => ({
-        value,
-        label: label || value,
-    }));
-}
-
-function normalizePlaceholderName(name) {
-    return String(name || '')
-        .trim()
-        .replace(/^\{+|\}+$/g, '')
-        .trim();
-}
-
-function humanizePlaceholderName(name) {
-    const normalized = normalizePlaceholderName(name)
-        .replace(/[_-]+/g, ' ')
-        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-        .trim();
-
-    if (!normalized) {
-        return '';
-    }
-
-    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-}
-
-function parsePlaceholderFilters(raw) {
-    const segments = String(raw || '')
-        .split('|')
-        .map((segment) => segment.trim())
-        .filter(Boolean);
-
-    if (!segments.length) {
-        return null;
-    }
-
-    const name = normalizePlaceholderName(segments.shift());
-    if (!name) {
-        return null;
-    }
-
-    const filters = {};
-    segments.forEach((segment) => {
-        const [key, ...rest] = segment.split(':');
-        if (!key) {
-            return;
-        }
-
-        filters[key.trim()] = rest.length > 0
-            ? rest.join(':').trim()
-            : true;
-    });
-
-    return { name, filters };
-}
-
-function parseEnumOptions(options) {
-    return String(options || '')
-        .split(',')
-        .map((option) => option.trim())
-        .filter(Boolean)
-        .map((option) => ({
-            value: option,
-            label: option,
-        }));
-}
-
-function parseTableColumns(input) {
-    return String(input || '')
-        .split(';')
-        .map((segment) => segment.trim())
-        .filter(Boolean)
-        .map((segment) => {
-            const [name, label] = segment.split('=', 2).map((value) => value.trim());
-
-            if (!name) {
-                return null;
-            }
-
-            return {
-                name,
-                label: label || humanizePlaceholderName(name),
-            };
-        })
-        .filter(Boolean);
-}
-
-function normalizeTableColumns(columns = []) {
-    return (Array.isArray(columns) ? columns : [])
-        .map((column) => {
-            const name = normalizePlaceholderName(column?.name || '');
-            if (!name) {
-                return null;
-            }
-
-            return {
-                name,
-                label: String(column?.label || humanizePlaceholderName(name)).trim(),
-            };
-        })
-        .filter(Boolean);
-}
-
-function buildEmptyTableRow(columns = []) {
-    const row = {};
-
-    normalizeTableColumns(columns).forEach((column) => {
-        row[column.name] = '';
-    });
-
-    return row;
-}
-
-function isBlankTableRow(row = {}) {
-    return !Object.values(row || {}).some((value) => String(value || '').trim() !== '');
-}
-
-function normalizeTableRows(value, columns = []) {
-    let source = value;
-
-    if (typeof source === 'string') {
-        try {
-            const decoded = JSON.parse(source);
-            if (Array.isArray(decoded)) {
-                source = decoded;
-            }
-        } catch (error) {
-            source = [];
-        }
-    }
-
-    if (!Array.isArray(source)) {
-        return [];
-    }
-
-    const normalizedColumns = normalizeTableColumns(columns);
-
-    return source
-        .filter((row) => row && typeof row === 'object' && !Array.isArray(row))
-        .map((row) => {
-            if (normalizedColumns.length === 0) {
-                return Object.entries(row).reduce((carry, [key, cell]) => {
-                    if (!key) {
-                        return carry;
-                    }
-
-                    carry[key] = String(cell ?? '').trim();
-                    return carry;
-                }, {});
-            }
-
-            return normalizedColumns.reduce((carry, column) => {
-                carry[column.name] = String(row[column.name] ?? '').trim();
-                return carry;
-            }, {});
-        });
-}
-
-function buildTableStateValue(field, value) {
-    const rows = normalizeTableRows(
-        typeof value === 'undefined' || value === null
-            ? field.defaultValue
-            : value,
-        field.columns
-    );
-
-    return rows.length > 0
-        ? rows
-        : [buildEmptyTableRow(field.columns)];
-}
-
-function buildTablePayloadValue(field, value) {
-    return normalizeTableRows(value, field.columns)
-        .filter((row) => !isBlankTableRow(row));
-}
-
-function findFieldByName(fields, fieldName) {
-    return (Array.isArray(fields) ? fields : []).find((field) => field.name === fieldName) || null;
-}
-
-function tableRowsFor(values, fields, fieldName) {
-    const field = findFieldByName(fields, fieldName);
-    if (!field || field.input !== 'table') {
-        return [];
-    }
-
-    values[fieldName] = buildTableStateValue(field, values[fieldName]);
-
-    return values[fieldName];
-}
-
-function addTableRowToState(values, fields, fieldName) {
-    const field = findFieldByName(fields, fieldName);
-    if (!field || field.input !== 'table') {
-        return;
-    }
-
-    const rows = tableRowsFor(values, fields, fieldName);
-    rows.push(buildEmptyTableRow(field.columns));
-}
-
-function removeTableRowFromState(values, fields, fieldName, rowIndex) {
-    const field = findFieldByName(fields, fieldName);
-    if (!field || field.input !== 'table') {
-        return;
-    }
-
-    const rows = tableRowsFor(values, fields, fieldName);
-    rows.splice(rowIndex, 1);
-
-    if (rows.length === 0) {
-        rows.push(buildEmptyTableRow(field.columns));
-    }
 }
 
 function deriveOutputTemplateTitle(filename = '') {
@@ -320,166 +73,6 @@ function normalizeOutputTemplate(template = {}) {
 
 function normalizeOutputTemplates(items = []) {
     return (Array.isArray(items) ? items : []).map((item) => normalizeOutputTemplate(item));
-}
-
-function resolvePayloadValue(payload, field) {
-    if (!payload || typeof payload !== 'object') {
-        return field.defaultValue ?? '';
-    }
-
-    if (Object.prototype.hasOwnProperty.call(payload, field.name)) {
-        return payload[field.name];
-    }
-
-    const fallbackEntry = Object.entries(payload).find(([key]) => (
-        normalizePlaceholderName(key) === field.name
-    ));
-
-    return fallbackEntry ? fallbackEntry[1] : (field.defaultValue ?? '');
-}
-
-function parseTemplatePlaceholders(template, languageOptions, toneOptions) {
-    const fields = [];
-    const seen = new Set();
-    const pattern = /{{\s*([^{}]+)\s*}}|\{\s*([^{}]+)\s*\}/g;
-    const builtins = new Set(['language', 'tone', 'programming_language']);
-
-    for (const match of String(template || '').matchAll(pattern)) {
-        const parsed = parsePlaceholderFilters(match[1] || match[2] || '');
-        if (!parsed || seen.has(parsed.name)) {
-            continue;
-        }
-
-        seen.add(parsed.name);
-
-        const field = {
-            name: parsed.name,
-            label: parsed.filters.label || humanizePlaceholderName(parsed.name),
-            help: parsed.filters.info || '',
-            required: !Object.prototype.hasOwnProperty.call(parsed.filters, 'optional'),
-            placeholder: parsed.filters.placeholder || '',
-            defaultValue: parsed.filters.value || '',
-            input: 'text',
-            options: [],
-            columns: [],
-            multiline: Object.prototype.hasOwnProperty.call(parsed.filters, 'multiline'),
-        };
-
-        if (builtins.has(parsed.name)) {
-            if (parsed.name === 'language') {
-                field.input = 'select';
-                field.options = languageOptions.map((language) => ({
-                    value: language.label,
-                    label: language.label,
-                }));
-            } else if (parsed.name === 'tone') {
-                field.input = 'select';
-                field.options = toneOptions.map((tone) => ({
-                    value: tone,
-                    label: tone,
-                }));
-            } else {
-                field.placeholder = field.placeholder || 'PHP';
-            }
-        } else if (parsed.filters.type === 'enum') {
-            field.input = 'select';
-            field.options = parseEnumOptions(parsed.filters.options);
-        } else if (parsed.filters.type === 'table') {
-            field.input = 'table';
-            field.columns = parseTableColumns(parsed.filters.columns);
-            field.defaultValue = [];
-        } else if (field.multiline) {
-            field.input = 'textarea';
-        }
-
-        fields.push(field);
-    }
-
-    return fields;
-}
-
-function cleanPromptAssistantOutput(content) {
-    let value = String(content || '').trim();
-
-    if (!value) {
-        return '';
-    }
-
-    const fenced = value.match(/```(?:[\w-]+)?\s*([\s\S]*?)```/);
-    if (fenced) {
-        value = String(fenced[1] || '').trim();
-    }
-
-    const prefixes = [
-        'Voici votre prompt :',
-        'Voici le prompt :',
-        'Prompt :',
-        'Prompt template:',
-        'Here is your prompt:',
-        'Here is the prompt:',
-    ];
-
-    for (const prefix of prefixes) {
-        if (value.toLowerCase().startsWith(prefix.toLowerCase())) {
-            value = value.slice(prefix.length).trim();
-            break;
-        }
-    }
-
-    value = value
-        .replace(/^\s*#{1,6}\s*/gm, '')
-        .replace(/^\s*[-*+]\s+/gm, '')
-        .replace(/^\s*\d+\.\s+/gm, '')
-        .replace(/\*\*/g, '')
-        .replace(/__/g, '')
-        .replace(/`/g, '');
-
-    return value.trim();
-}
-
-function buildFieldPayloadState(fields, payload = {}) {
-    const extras = { ...(payload || {}) };
-    const values = {};
-
-    fields.forEach((field) => {
-        const value = resolvePayloadValue(payload, field);
-        values[field.name] = field.input === 'table'
-            ? buildTableStateValue(field, value)
-            : (value ?? '');
-        delete extras[field.name];
-
-        Object.keys(extras).forEach((key) => {
-            if (normalizePlaceholderName(key) === field.name) {
-                delete extras[key];
-            }
-        });
-    });
-
-    return { values, extras };
-}
-
-function buildFieldPayload(fields, values = {}, extras = {}) {
-    const payload = { ...(extras || {}) };
-
-    fields.forEach((field) => {
-        const value = values[field.name];
-        const normalizedValue = field.input === 'table'
-            ? buildTablePayloadValue(field, value)
-            : (typeof value === 'string' ? value.trim() : value);
-
-        if (
-            (field.input !== 'table' && normalizedValue === '')
-            || (field.input === 'table' && normalizedValue.length === 0)
-            || normalizedValue === null
-            || typeof normalizedValue === 'undefined'
-        ) {
-            return;
-        }
-
-        payload[field.name] = normalizedValue;
-    });
-
-    return payload;
 }
 
 function normalizeSettings(settings = {}) {
@@ -656,7 +249,7 @@ export function promptKitView() {
                 this.all = this.total;
                 this.state = this.total > 0 ? 'loaded' : 'empty';
 
-                toast.success(__('Le modèle PromptKit a été supprimé avec succès.'));
+                toast.success(__('PromptKit template has been deleted successfully.'));
                 this.currentResource = null;
                 window.modal.close();
             } finally {
@@ -672,44 +265,29 @@ export function promptKitView() {
             availableModels = [],
             workspaceTemplatesEnabled = false,
             unavailableRecommendedModel = null,
-            defaultLanguage = '',
-            languageOptions = [],
-            toneOptions = [],
-            uiMessages = {},
-            guidedAssistOptions = {},
+            outputTemplateSystemFields = [],
         ) => ({
+            ...promptVariables,
+
             currentTemplate: initialTemplate,
             availableModels,
             workspaceTemplatesEnabled,
             unavailableRecommendedModel,
-            defaultLanguage,
-            languageOptions: normalizeLanguageOptions(languageOptions),
-            toneOptions,
-            guidedAssistOptions,
+            outputTemplateSystemFields,
             presetColors: PRESET_TEMPLATE_COLORS,
             categories: [],
             categoriesFetched: false,
             isProcessing: false,
             isPromptAssistProcessing: false,
             hasPromptAssistDraft: false,
-            guidedAssistOpen: false,
             isDeleting: false,
             isOutputTemplateUploading: false,
             currentOutputTemplateActionId: null,
+            pendingOutputTemplate: null,
             messages: {
                 promptAssistEmptyIdea: __('Describe the idea first, then click the AI button.'),
-                promptAssistSuccess: 'Votre modèle PromptKit est prêt. Relisez-le et ajustez les variables si nécessaire.',
+                promptAssistSuccess: __('Your PromptKit template is ready. Review it and adjust the fields if needed.'),
                 promptAssistInvalid: __('The AI helper returned an empty prompt. Try describing the idea more clearly.'),
-                promptAssistIdleTitle: 'Besoin d’aide pour rédiger l’invite ?',
-                promptAssistIdleBody: __('Describe your idea in one or two concrete sentences. Mention the result you want, who it is for, and what should stay reusable.'),
-                promptAssistReadyTitle: 'Vous pouvez demander à l’assistant de structurer cela.',
-                promptAssistReadyBody: __('Click the AI button to turn this rough idea into a reusable PromptKit prompt with clean variables.'),
-                promptAssistProcessingTitle: 'L’assistant prépare l’invite.',
-                promptAssistProcessingBody: 'Il transforme votre idée en modèle PromptKit texte, facile à modifier.',
-                promptAssistDoneTitle: 'Le brouillon est prêt.',
-                promptAssistDoneBody: 'Relisez la formulation, gardez uniquement les variables utiles, puis enregistrez le modèle PromptKit.',
-                guidedAssistEmpty: __('Describe the result you want or add some useful context first.'),
-                ...(uiMessages || {}),
             },
             resources: [],
             resourceIndex: 0,
@@ -726,7 +304,6 @@ export function promptKitView() {
                 default_model: '',
                 settings: defaultSettings(),
             },
-            guidedAssist: defaultGuidedPromptBuilder(),
 
             init() {
                 if (this.currentTemplate) {
@@ -740,33 +317,7 @@ export function promptKitView() {
 
                 if (this.currentTemplate) {
                     this.syncForm();
-                } else if (this.defaultLanguage) {
-                    this.form.settings.language = this.defaultLanguage;
                 }
-
-            },
-
-            openGuidedAssist() {
-                this.guidedAssistOpen = true;
-
-                if (
-                    !String(this.guidedAssist.existing_draft || '').trim()
-                    && String(this.form.template || '').trim()
-                ) {
-                    this.guidedAssist.existing_draft = String(this.form.template || '').trim();
-                }
-            },
-
-            closeGuidedAssist() {
-                this.guidedAssistOpen = false;
-            },
-
-            resetGuidedAssist() {
-                const existingDraft = String(this.form.template || '').trim();
-                this.guidedAssist = {
-                    ...defaultGuidedPromptBuilder(),
-                    existing_draft: existingDraft,
-                };
             },
 
             syncForm() {
@@ -796,6 +347,69 @@ export function promptKitView() {
                 return normalizeOutputTemplates(this.currentTemplate?.output_templates);
             },
 
+            get templateVariables() {
+                return variablesOf(this.outputTemplates(), this.outputTemplateSystemFields);
+            },
+
+            // What a template file asks for, against what this PromptKit
+            // template can actually supply: its own fields plus the ones every
+            // export carries.
+            expectedOutputFields(template) {
+                const inventory = template?.inventory;
+                if (!inventory) {
+                    return [];
+                }
+
+                const inputFields = this.currentTemplate?.input_fields || [];
+                const known = new Set([
+                    ...inputFields.map((field) => field.name),
+                    ...(this.outputTemplateSystemFields || []),
+                ]);
+
+                const expected = (inventory.fields || []).map((name) => ({
+                    name,
+                    covered: known.has(name),
+                }));
+
+                Object.entries(inventory.collections || {}).forEach(([collection, columns]) => {
+                    const table = inputFields.find(
+                        (field) => field.name === collection && field.input === 'table'
+                    );
+                    const available = (table?.columns || []).map((column) => column.name);
+
+                    (columns || []).forEach((column) => {
+                        expected.push({
+                            name: `${collection}.${column}`,
+                            covered: Boolean(table) && available.includes(column),
+                        });
+                    });
+                });
+
+                return expected;
+            },
+
+            uncoveredOutputFields(template) {
+                return this.expectedOutputFields(template).filter((field) => !field.covered);
+            },
+
+            // A repeated section needs a table field of the same name to feed
+            // it; a conditional one only needs its field to exist.
+            expectedOutputSections(template) {
+                const inputFields = this.currentTemplate?.input_fields || [];
+                const system = this.outputTemplateSystemFields || [];
+
+                return (template?.inventory?.blocks || []).map((block) => {
+                    const field = inputFields.find((item) => item.name === block.name);
+
+                    return {
+                        label: `${block.directive}:${block.name}`,
+                        covered: block.directive === 'each'
+                            ? Boolean(field) && field.input === 'table'
+                            : Boolean(field) || system.includes(block.name),
+                    };
+                });
+            },
+
             async refreshOutputTemplates() {
                 if (!this.currentTemplate?.id) {
                     return;
@@ -810,131 +424,9 @@ export function promptKitView() {
                 );
             },
 
-            resolveGuidedValue(key) {
-                const value = String(this.guidedAssist?.[key] || '').trim();
-                if (value !== 'other') {
-                    return value;
-                }
-
-                return String(this.guidedAssist?.[`${key}_other`] || '').trim();
-            },
-
-            optionLabel(group, value) {
-                const options = Array.isArray(this.guidedAssistOptions?.[group])
-                    ? this.guidedAssistOptions[group]
-                    : [];
-
-                return options.find((option) => option.value === value)?.label || value;
-            },
-
-            toggleGuidedReusablePart(value) {
-                const current = Array.isArray(this.guidedAssist.reusable_parts)
-                    ? [...this.guidedAssist.reusable_parts]
-                    : [];
-
-                const exists = current.includes(value);
-                this.guidedAssist.reusable_parts = exists
-                    ? current.filter((item) => item !== value)
-                    : [...current, value];
-            },
-
-            guidedAssistHasInput() {
-                return Boolean(
-                    this.resolveGuidedValue('objective')
-                    || String(this.guidedAssist.result || '').trim()
-                    || this.resolveGuidedValue('audience')
-                    || this.guidedAssist.reusable_parts.length
-                    || this.resolveGuidedValue('format')
-                    || String(this.guidedAssist.extra || '').trim()
-                    || String(this.guidedAssist.existing_draft || '').trim()
-                );
-            },
-
-            buildGuidedAssistPayload() {
-                const objective = this.resolveGuidedValue('objective');
-                const result = String(this.guidedAssist.result || '').trim();
-                const audience = this.resolveGuidedValue('audience');
-                const format = this.resolveGuidedValue('format');
-                const extra = String(this.guidedAssist.extra || '').trim();
-                const existingDraft = String(this.guidedAssist.existing_draft || '').trim();
-                const reusableParts = (Array.isArray(this.guidedAssist.reusable_parts)
-                    ? this.guidedAssist.reusable_parts
-                    : []
-                )
-                    .map((value) => this.optionLabel('reusableParts', value))
-                    .filter(Boolean);
-
-                const guidedContext = {};
-
-                if (objective) {
-                    guidedContext.objective = this.optionLabel('objectives', objective);
-                }
-
-                if (result) {
-                    guidedContext.result = result;
-                }
-
-                if (audience) {
-                    guidedContext.audience = this.optionLabel('audiences', audience);
-                }
-
-                if (reusableParts.length) {
-                    guidedContext.reusable_parts = reusableParts;
-                }
-
-                if (format) {
-                    guidedContext.format = this.optionLabel('formats', format);
-                }
-
-                if (extra) {
-                    guidedContext.extra = extra;
-                }
-
-                if (existingDraft) {
-                    guidedContext.existing_draft = existingDraft;
-                }
-
-                const lines = [
-                    'Create a reusable PromptKit template draft.',
-                ];
-
-                if (guidedContext.objective) {
-                    lines.push(`PromptKit template type: ${guidedContext.objective}`);
-                }
-
-                if (guidedContext.result) {
-                    lines.push(`Desired result: ${guidedContext.result}`);
-                }
-
-                if (guidedContext.audience) {
-                    lines.push(`Audience: ${guidedContext.audience}`);
-                }
-
-                if (guidedContext.reusable_parts?.length) {
-                    lines.push(`Reusable parts: ${guidedContext.reusable_parts.join(', ')}`);
-                }
-
-                if (guidedContext.format) {
-                    lines.push(`Preferred format: ${guidedContext.format}`);
-                }
-
-                if (guidedContext.extra) {
-                    lines.push(`Additional context: ${guidedContext.extra}`);
-                }
-
-                if (guidedContext.existing_draft) {
-                    lines.push(`Existing draft to improve: ${guidedContext.existing_draft}`);
-                }
-
-                return {
-                    idea: lines.join('\n'),
-                    guided_context: guidedContext,
-                };
-            },
-
             async loadCategories() {
                 try {
-                    this.categories = await getCategoryList() || [];
+                    this.categories = await getCategoryList('promptkit') || [];
                 } catch (error) {
                     this.categories = [];
                 } finally {
@@ -976,6 +468,12 @@ export function promptKitView() {
                     idea: String(this.form.template || '').trim(),
                 };
 
+                // The AI writes the fields the output templates will be filled from.
+                requestPayload.guided_context = {
+                    ...(requestPayload.guided_context || {}),
+                    ...this.variablesContext(),
+                };
+
                 if (String(requestPayload.idea || '').trim().length < 5) {
                     toast.error(this.messages.promptAssistEmptyIdea);
                     return;
@@ -989,9 +487,7 @@ export function promptKitView() {
                         requestPayload
                     );
 
-                    const prompt = cleanPromptAssistantOutput(
-                        response?.data?.prompt || ''
-                    );
+                    const prompt = String(response?.data?.prompt || '').trim();
 
                     if (!prompt) {
                         toast.error(this.messages.promptAssistInvalid);
@@ -1011,9 +507,6 @@ export function promptKitView() {
                     }
 
                     this.hasPromptAssistDraft = true;
-                    if (options.closeGuide) {
-                        this.guidedAssistOpen = false;
-                    }
                     toast.success(this.messages.promptAssistSuccess);
 
                     this.$nextTick(() => {
@@ -1031,25 +524,6 @@ export function promptKitView() {
                 } finally {
                     this.isPromptAssistProcessing = false;
                 }
-            },
-
-            async assistPromptFromGuide() {
-                if (!this.guidedAssistHasInput()) {
-                    toast.error(this.messages.guidedAssistEmpty);
-                    return;
-                }
-
-                const format = this.resolveGuidedValue('format');
-                if (format === 'plain_text') {
-                    this.form.settings.output_format = 'text';
-                } else if (format === 'markdown') {
-                    this.form.settings.output_format = 'markdown';
-                }
-
-                return this.assistPrompt(
-                    this.buildGuidedAssistPayload(),
-                    { closeGuide: true }
-                );
             },
 
             async submit() {
@@ -1083,7 +557,7 @@ export function promptKitView() {
                             ),
                         };
                         this.syncForm();
-                        toast.success(__('Le modèle PromptKit a été mis à jour avec succès.'));
+                        toast.success(__('PromptKit template has been updated successfully.'));
                     } else {
                         const response = await api.post(
                             '/promptkit/templates',
@@ -1101,7 +575,7 @@ export function promptKitView() {
                         url.search = '';
                         window.history.pushState({}, '', url);
 
-                        toast.success(__('Le modèle PromptKit a été créé avec succès.'));
+                        toast.success(__('PromptKit template has been created successfully!'));
                     }
 
                     if (this.resources.length > 0) {
@@ -1272,7 +746,7 @@ export function promptKitView() {
                         `/promptkit/templates/${this.currentTemplate.id}/output-templates/${template.id}/default`
                     );
                     await this.refreshOutputTemplates();
-                    toast.success(__('Le modèle de sortie PromptKit par défaut a été mis à jour avec succès.'));
+                    toast.success(__('The default PromptKit output template has been updated successfully.'));
                 } finally {
                     this.currentOutputTemplateActionId = null;
                 }
@@ -1290,6 +764,8 @@ export function promptKitView() {
                         `/promptkit/templates/${this.currentTemplate.id}/output-templates/${template.id}`
                     );
                     await this.refreshOutputTemplates();
+                    this.pendingOutputTemplate = null;
+                    window.modal.close();
                     toast.success(__('PromptKit output template has been deleted successfully.'));
                 } finally {
                     this.currentOutputTemplateActionId = null;
@@ -1351,7 +827,7 @@ export function promptKitView() {
 
                 try {
                     await api.delete(`/promptkit/templates/${this.currentTemplate.id}`);
-                    toast.defer(__('Le modèle PromptKit a été supprimé avec succès.'));
+                    toast.defer(__('PromptKit template has been deleted successfully.'));
                     window.location.href = '/app/presets';
                 } catch (error) {
                     // The API helper already displays a toast on failure.

@@ -10,7 +10,6 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ViewMiddleware;
 use Presentation\Resources\Api\VisualStudioSharedProjectResource;
-use Presentation\Services\StoredFileUrlRewriter;
 use Presentation\Response\JsonResponse;
 use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -26,8 +25,7 @@ use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
 class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects,
-        private ?StoredFileUrlRewriter $urls = null,
+        private VisualStudioProjectRepositoryInterface $projects
     ) {
     }
 
@@ -36,11 +34,12 @@ class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler imp
         try {
             $project = $this->projects->ofId(new Id((string) $request->getAttribute('id')));
         } catch (VisualStudioProjectNotFoundException) {
-            return $this->notFound();
+            return $this->notFound($request);
         }
 
-        if ($project->getStatus() !== VisualStudioProjectEntity::STATUS_ACTIVE) {
-            return $this->notFound();
+        // Un canva à la corbeille ou archivé ne se partage plus, même avec un bon jeton.
+        if ($project->getStatus() !== VisualStudioProjectEntity::STATUS_ACTIVE || $project->isTrashed()) {
+            return $this->notFound($request);
         }
 
         $metadata = $project->getMetadata() ?? [];
@@ -51,17 +50,17 @@ class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler imp
         $expected = is_string($share['token'] ?? null) ? $share['token'] : '';
 
         if (($share['enabled'] ?? false) !== true || $expected === '' || !hash_equals($expected, $token)) {
-            return $this->notFound();
+            return $this->notFound($request);
         }
 
-        $resource = new VisualStudioSharedProjectResource($project, $this->urls);
+        $resource = new VisualStudioSharedProjectResource($project);
         $params = $request->getQueryParams();
 
         if (($params['format'] ?? '') === 'json') {
             return new JsonResponse(
                 $resource,
                 StatusCode::OK,
-                ['Cache-Control' => 'no-store']
+                self::PUBLIC_HEADERS
             );
         }
 
@@ -69,6 +68,7 @@ class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler imp
             '/templates/visual-studio-shared.twig',
             [
                 'project' => $resource,
+                'title' => $project->getTitle(),
                 'snapshot_url' => sprintf(
                     '/visual-studio/shared/%s/%s?format=json',
                     (string) $project->getId(),
@@ -76,16 +76,27 @@ class VisualStudioSharedProjectRequestHandler extends AbstractRequestHandler imp
                 ),
             ],
             StatusCode::OK,
-            ['Cache-Control' => 'no-store']
+            self::PUBLIC_HEADERS
         );
     }
 
-    private function notFound(): JsonResponse
+    /** Jamais en cache, jamais indexé, et le jeton de l'URL ne part pas en Referer. */
+    private const PUBLIC_HEADERS = [
+        'Cache-Control' => 'no-store',
+        'X-Robots-Tag' => 'noindex, nofollow',
+        'Referrer-Policy' => 'no-referrer',
+    ];
+
+    private function notFound(ServerRequestInterface $request): ResponseInterface
     {
-        return new JsonResponse(
-            ['error' => 'Canva partagé introuvable.'],
-            StatusCode::NOT_FOUND,
-            ['Cache-Control' => 'no-store']
-        );
+        if (($request->getQueryParams()['format'] ?? '') === 'json') {
+            return new JsonResponse(
+                ['error' => __('Shared canvas not found.')],
+                StatusCode::NOT_FOUND,
+                self::PUBLIC_HEADERS
+            );
+        }
+
+        return new ViewResponse('templates/404.twig', status: StatusCode::NOT_FOUND, headers: self::PUBLIC_HEADERS);
     }
 }

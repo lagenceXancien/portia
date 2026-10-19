@@ -14,7 +14,7 @@
             x-model="interaction.text"
             rows="6"
             class="input w-full resize-none text-base"
-            :placeholder="iPayload.placeholder || '{{ __('Écris ta réponse ici')|e('js') }}'"
+            :placeholder="iPayload.placeholder || '{{ __('Write your answer here')|e('js') }}'"
             :maxlength="freeTextMax || null"
         ></textarea>
         <p class="text-end text-xs text-content-dimmed" x-text="freeTextCounter"></p>
@@ -35,12 +35,12 @@
                     @click="toggleOption(option.id)"
                 >
                     <span class="text-content" x-text="option.label"></span>
-                    <i x-show="interaction.selected.includes(option.id)" class="ti ti-square-rounded-check-filled shrink-0 text-2xl text-success"></i>
+                    <i class="text-xl ti shrink-0" :class="interaction.selected.includes(option.id) ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'"></i>
                 </button>
             </template>
         </div>
         <div x-show="iPayload.allow_explanation" class="grid gap-2">
-            <label class="text-xs font-semibold uppercase text-content-dimmed">{{ __('Explique ton choix (optionnel)') }}</label>
+            <label class="text-xs text-content-dimmed">{{ __('Explain your choice (optional)') }}</label>
             <textarea x-model="interaction.explanation" rows="2" class="input w-full resize-none text-sm"></textarea>
         </div>
     </div>
@@ -55,18 +55,20 @@
                 <label class="box flex min-h-12 cursor-pointer items-center gap-3 py-3 text-sm" :class="interaction.selected.includes(option.id) ? 'box-selected' : ''">
                     <input
                         type="checkbox"
-                        class="size-4 shrink-0 rounded border-line text-success focus:ring-0"
+                        class="hidden peer"
                         :checked="interaction.selected.includes(option.id)"
                         @change="toggleOption(option.id)"
                     />
+                    <i class="text-xl ti ti-square-rounded shrink-0 text-content-dimmed peer-checked:hidden"></i>
+                    <i class="hidden text-xl ti ti-square-rounded-check-filled shrink-0 text-success peer-checked:block"></i>
                     <span class="text-content" x-text="option.label"></span>
                 </label>
             </template>
         </div>
         <p x-show="(iPayload.min_selected || 1) > 1" class="text-xs text-content-dimmed">
-            <span>{{ __('Sélectionne au moins') }}</span>
+            <span>{{ __('Select at least') }}</span>
             <span x-text="iPayload.min_selected"></span>
-            <span>{{ __('réponses.') }}</span>
+            <span>{{ __('answers.') }}</span>
         </p>
     </div>
 </template>
@@ -75,7 +77,7 @@
 <template x-if="interactionType === 'drag_sort'">
     <div class="grid gap-3">
         <p class="text-sm text-content-dimmed" x-text="iPayload.instruction"></p>
-        <ol class="grid gap-2" role="listbox" aria-label="{{ __('Éléments à classer') }}">
+        <ol class="grid gap-2" role="listbox" aria-label="{{ __('Items to sort') }}">
             <template x-for="(item, index) in sortedItems" :key="item.id">
                 <li
                     class="box flex items-center gap-3 py-3 transition-colors"
@@ -89,10 +91,10 @@
                     <span class="avatar avatar-sm avatar-outline shrink-0 text-xs font-semibold" x-text="index + 1"></span>
                     <span class="min-w-0 flex-1 text-sm text-content" x-text="item.label"></span>
                     <span class="flex shrink-0 items-center gap-1">
-                        <button type="button" class="button button-xs button-outline" :disabled="index === 0" @click="moveItem(item.id, -1)" :aria-label="'{{ __('Monter')|e('js') }} ' + item.label">
+                        <button type="button" class="button button-xs button-outline" :disabled="index === 0" @click="moveItem(item.id, -1)" :aria-label="'{{ __('Move up')|e('js') }} ' + item.label">
                             <i class="ti ti-chevron-up"></i>
                         </button>
-                        <button type="button" class="button button-xs button-outline" :disabled="index === sortedItems.length - 1" @click="moveItem(item.id, 1)" :aria-label="'{{ __('Descendre')|e('js') }} ' + item.label">
+                        <button type="button" class="button button-xs button-outline" :disabled="index === sortedItems.length - 1" @click="moveItem(item.id, 1)" :aria-label="'{{ __('Move down')|e('js') }} ' + item.label">
                             <i class="ti ti-chevron-down"></i>
                         </button>
                         <i class="ti ti-grip-vertical hidden cursor-grab text-content-dimmed md:inline"></i>
@@ -106,7 +108,7 @@
 {# --- matching_cards --- #}
 <template x-if="interactionType === 'matching_cards'">
     <div class="grid gap-3">
-        <p class="text-xs text-content-dimmed">{{ __('Associe chaque carte de gauche à sa correspondance de droite. Clique sur une paire pour la défaire.') }}</p>
+        <p class="text-xs text-content-dimmed">{{ __('Match each card on the left with its counterpart on the right. Click a pair to undo it.') }}</p>
         <div class="grid gap-3 sm:grid-cols-2">
             <div class="grid content-start gap-2">
                 <template x-for="(card, index) in iPayload.left || []" :key="`${card.id}-${index}`">
@@ -150,13 +152,13 @@
                 </div>
                 <template x-for="axis in iPayload.axes || []" :key="axis.id">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-semibold uppercase text-content-dimmed" x-text="axis.label"></span>
-                        <div class="flex gap-1" role="radiogroup" :aria-label="axis.label + ' — ' + item.label">
+                        <span class="text-xs text-content-dimmed" x-text="axis.label"></span>
+                        <div class="tabs tabs-sm" role="radiogroup" :aria-label="axis.label + ' — ' + item.label">
                             <template x-for="value in Array.from({ length: axis.scale || 5 }, (_, i) => i + 1)" :key="value">
                                 <button
                                     type="button"
-                                    class="button button-xs"
-                                    :class="matrixScore(item.id, axis.id) === value ? 'button-dimmed' : 'button-outline'"
+                                    class="min-w-7"
+                                    :class="matrixScore(item.id, axis.id) === value ? 'active' : null"
                                     role="radio"
                                     :aria-checked="matrixScore(item.id, axis.id) === value"
                                     @click="setMatrixScore(item.id, axis.id, value)"
@@ -179,24 +181,22 @@
         <div x-show="voiceAvailable && voiceState !== 'unavailable' && !useVoiceTextFallback" class="box grid gap-3">
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="button button-sm" :class="voiceState === 'recording' ? 'button-failure' : 'button-accent'" @click="voiceState === 'recording' ? stopVoice() : startVoice()">
-                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop' : 'ti ti-microphone'"></i>
-                    <span x-text="voiceState === 'recording' ? '{{ __('Arrêter')|e('js') }}' : '{{ __('Répondre à l’oral')|e('js') }}'"></span>
+                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop-filled' : 'ti ti-microphone'"></i>
+                    <span x-text="voiceState === 'recording' ? '{{ __('Stop')|e('js') }}' : '{{ __('Answer out loud')|e('js') }}'"></span>
                 </button>
                 <span x-show="voiceState === 'recording'" class="badge badge-outline">
-                    <span class="size-1.5 animate-pulse rounded-full bg-failure"></span>{{ __('Écoute en cours') }}
+                    <span class="size-1.5 animate-pulse rounded-full bg-failure"></span>{{ __('Listening') }}
                 </span>
-                <span x-show="voiceState === 'transcribing'" class="badge badge-outline">
-                    <i class="ti ti-loader-2 animate-spin"></i>{{ __('Transcription') }}
-                </span>
+                <span x-show="voiceState === 'transcribing'" class="text-sm shimmer">{{ __('Transcription') }}</span>
                 <button type="button" class="button button-sm button-outline ms-auto" @click="useVoiceTextFallback = true">
-                    <i class="ti ti-keyboard"></i>{{ __('Répondre en texte') }}
+                    <i class="ti ti-keyboard"></i>{{ __('Answer in writing') }}
                 </button>
             </div>
             <div x-show="interaction.transcript" class="border-t border-line-dimmed pt-3">
-                <p class="mb-1 text-xs font-semibold uppercase text-content-dimmed">{{ __('Transcription') }}</p>
+                <p class="mb-1 text-xs text-content-dimmed">{{ __('Transcription') }}</p>
                 <p class="text-sm leading-relaxed text-content" x-text="interaction.transcript"></p>
                 <button type="button" class="button button-xs button-outline mt-2" @click="interaction.transcript = ''">
-                    <i class="ti ti-eraser"></i>{{ __('Effacer') }}
+                    <i class="ti ti-eraser"></i>{{ __('Clear') }}
                 </button>
             </div>
         </div>
@@ -204,9 +204,9 @@
         <div x-show="!voiceAvailable || voiceState === 'unavailable' || useVoiceTextFallback" class="grid gap-2">
             <p x-show="!voiceAvailable || voiceState === 'unavailable'" class="text-xs text-content-dimmed">
                 <i class="ti ti-microphone-off"></i>
-                {{ __('La voix n’est pas disponible ici. Réponds en texte, ta réponse sera corrigée de la même façon.') }}
+                {{ __('Voice isn’t available here. Answer in writing; your answer will be corrected the same way.') }}
             </p>
-            <textarea x-model="interaction.text" rows="5" class="input w-full resize-none text-base" placeholder="{{ __('Écris ta réponse ici') }}"></textarea>
+            <textarea x-model="interaction.text" rows="5" class="input w-full resize-none text-base" placeholder="{{ __('Write your answer here') }}"></textarea>
         </div>
     </div>
 </template>
@@ -218,15 +218,13 @@
             <p class="font-serif text-base italic leading-relaxed text-content" x-text="iPayload.text_to_speak"></p>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="button button-sm button-outline" x-show="ttsAvailable" @click="speakText(iPayload.text_to_speak, iPayload.locale)">
-                    <i class="ti ti-volume"></i>{{ __('Écouter') }}
+                    <i class="ti ti-volume"></i>{{ __('Listen') }}
                 </button>
-                <span x-show="ttsState === 'preparing'" class="badge badge-outline">
-                    <i class="ti ti-loader-2 animate-spin"></i>{{ __('Préparation audio') }}
-                </span>
+                <span x-show="ttsState === 'preparing'" class="text-sm shimmer">{{ __('Preparing audio') }}</span>
                 <span x-show="ttsState === 'unavailable'" class="badge badge-outline">
-                    <i class="ti ti-volume-off"></i>{{ __('Audio indisponible') }}
+                    <i class="ti ti-volume-off"></i>{{ __('Audio unavailable') }}
                 </span>
-                <span x-show="!ttsAvailable" class="badge badge-outline">{{ __('Lecture audio indisponible — lis la phrase ci-dessus.') }}</span>
+                <span x-show="!ttsAvailable" class="badge badge-outline">{{ __('Audio playback unavailable — read the sentence above.') }}</span>
             </div>
         </div>
         <p class="text-sm text-content-dimmed" x-text="iPayload.repeat_prompt"></p>
@@ -234,24 +232,22 @@
         <div x-show="voiceAvailable && voiceState !== 'unavailable' && !useVoiceTextFallback" class="box grid gap-3">
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="button button-sm" :class="voiceState === 'recording' ? 'button-failure' : 'button-accent'" @click="voiceState === 'recording' ? stopVoice() : startVoice(iPayload.locale)">
-                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop' : 'ti ti-microphone'"></i>
-                    <span x-text="voiceState === 'recording' ? '{{ __('Arrêter')|e('js') }}' : '{{ __('Répéter à l’oral')|e('js') }}'"></span>
+                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop-filled' : 'ti ti-microphone'"></i>
+                    <span x-text="voiceState === 'recording' ? '{{ __('Stop')|e('js') }}' : '{{ __('Repeat out loud')|e('js') }}'"></span>
                 </button>
                 <span x-show="voiceState === 'recording'" class="badge badge-outline">
-                    <span class="size-1.5 animate-pulse rounded-full bg-failure"></span>{{ __('Écoute en cours') }}
+                    <span class="size-1.5 animate-pulse rounded-full bg-failure"></span>{{ __('Listening') }}
                 </span>
-                <span x-show="voiceState === 'transcribing'" class="badge badge-outline">
-                    <i class="ti ti-loader-2 animate-spin"></i>{{ __('Transcription') }}
-                </span>
+                <span x-show="voiceState === 'transcribing'" class="text-sm shimmer">{{ __('Transcription') }}</span>
                 <button type="button" class="button button-sm button-outline ms-auto" @click="useVoiceTextFallback = true">
-                    <i class="ti ti-keyboard"></i>{{ __('Répondre en texte') }}
+                    <i class="ti ti-keyboard"></i>{{ __('Answer in writing') }}
                 </button>
             </div>
             <div x-show="interaction.transcript" class="border-t border-line-dimmed pt-3">
-                <p class="mb-1 text-xs font-semibold uppercase text-content-dimmed">{{ __('Transcription') }}</p>
+                <p class="mb-1 text-xs text-content-dimmed">{{ __('Transcription') }}</p>
                 <p class="text-sm leading-relaxed text-content" x-text="interaction.transcript"></p>
                 <button type="button" class="button button-xs button-outline mt-2" @click="interaction.transcript = ''">
-                    <i class="ti ti-eraser"></i>{{ __('Effacer') }}
+                    <i class="ti ti-eraser"></i>{{ __('Clear') }}
                 </button>
             </div>
         </div>
@@ -259,9 +255,9 @@
         <div x-show="!voiceAvailable || voiceState === 'unavailable' || useVoiceTextFallback" class="grid gap-2">
             <p x-show="!voiceAvailable || voiceState === 'unavailable'" class="text-xs text-content-dimmed">
                 <i class="ti ti-microphone-off"></i>
-                {{ __('La voix n’est pas disponible ici. Écris la phrase pour t’entraîner.') }}
+                {{ __('Voice isn’t available here. Write the sentence to practice.') }}
             </p>
-            <textarea x-model="interaction.text" rows="3" class="input w-full resize-none text-base" placeholder="{{ __('Écris la phrase ici') }}"></textarea>
+            <textarea x-model="interaction.text" rows="3" class="input w-full resize-none text-base" placeholder="{{ __('Write the sentence here') }}"></textarea>
         </div>
     </div>
 </template>
@@ -270,10 +266,10 @@
 <template x-if="interactionType === 'conversation_roleplay'">
     <div class="grid gap-3">
         <div class="box grid gap-1">
-            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ __('Scénario') }}</p>
+            <p class="text-xs text-content-dimmed">{{ __('Scenario') }}</p>
             <p class="text-sm leading-relaxed text-content" x-text="iPayload.scenario"></p>
             <p class="text-xs text-content-dimmed">
-                <span>{{ __('Ton rôle :') }}</span>
+                <span>{{ __('Your role:') }}</span>
                 <span class="font-medium" x-text="iPayload.user_role"></span>
             </p>
         </div>
@@ -282,27 +278,25 @@
             <template x-for="(turn, index) in interaction.turns" :key="index">
                 <div class="flex" :class="turn.role === 'user' ? 'justify-end' : 'justify-start'">
                     <div class="box max-w-[85%] py-3" :class="turn.role === 'user' ? 'box-selected' : ''">
-                        <p class="mb-1 text-xs font-semibold uppercase text-content-dimmed" x-text="turn.role === 'user' ? iPayload.user_role : iPayload.assistant_role"></p>
+                        <p class="mb-1 text-xs text-content-dimmed" x-text="turn.role === 'user' ? iPayload.user_role : iPayload.assistant_role"></p>
                         <p class="text-sm leading-relaxed text-content" x-text="turn.text"></p>
                         <button type="button" class="button button-xs button-outline mt-2" x-show="turn.role === 'assistant' && ttsAvailable" @click="speakText(turn.text)">
-                            <i class="ti ti-volume"></i>{{ __('Écouter') }}
+                            <i class="ti ti-volume"></i>{{ __('Listen') }}
                         </button>
-                        <span x-show="turn.role === 'assistant' && ttsState === 'preparing'" class="badge badge-outline mt-2">
-                            <i class="ti ti-loader-2 animate-spin"></i>{{ __('Préparation audio') }}
-                        </span>
+                        <span x-show="turn.role === 'assistant' && ttsState === 'preparing'" class="text-sm shimmer mt-2">{{ __('Preparing audio') }}</span>
                     </div>
                 </div>
             </template>
             <div x-show="roleplayBusy" class="flex justify-start">
-                <div class="box flex items-center gap-2 py-3 text-sm text-content-dimmed">
-                    <i class="ti ti-loader-2 animate-spin"></i>{{ __('Réponse en cours') }}
+                <div class="box py-3 text-sm">
+                    <span class="shimmer">{{ __('Replying') }}</span>
                 </div>
             </div>
         </div>
 
         <p x-show="roleplayUnavailable" class="text-xs text-content-dimmed">
-            <i class="ti ti-info-circle"></i>
-            {{ __('Mon interlocuteur n’est pas disponible. Termine la conversation : elle sera corrigée telle quelle.') }}
+            <i class="ti ti-info-square-rounded"></i>
+            {{ __('The other person isn’t available. Finish the conversation: it will be corrected as is.') }}
         </p>
 
         <div x-show="!roleplayEnded && roleplayCanSend" class="grid gap-2">
@@ -311,7 +305,7 @@
                     x-model="roleplayDraft"
                     rows="2"
                     class="input min-w-0 flex-1 resize-none text-sm"
-                    placeholder="{{ __('Ta réplique...') }}"
+                    placeholder="{{ __('Your reply...') }}"
                     @keydown.enter.prevent="roleplaySend()"
                 ></textarea>
                 <button
@@ -319,32 +313,29 @@
                     class="button button-sm shrink-0"
                     :class="voiceState === 'recording' ? 'button-failure' : 'button-outline'"
                     x-show="iPayload.voice_enabled && voiceAvailable && voiceState !== 'unavailable'"
-                    :aria-label="voiceState === 'recording' ? '{{ __('Arrêter')|e('js') }}' : '{{ __('Parler')|e('js') }}'"
+                    :aria-label="voiceState === 'recording' ? '{{ __('Stop')|e('js') }}' : '{{ __('Speak')|e('js') }}'"
                     @click="voiceState === 'recording' ? stopVoice() : startVoice()"
                 >
-                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop' : 'ti ti-microphone'"></i>
+                    <i :class="voiceState === 'recording' ? 'ti ti-player-stop-filled' : 'ti ti-microphone'"></i>
                 </button>
                 <button type="button" class="button button-accent button-sm shrink-0" :disabled="roleplayBusy || !(roleplayDraft || interaction.transcript).trim()" @click="roleplaySend()">
                     <i class="ti ti-send"></i>
                 </button>
             </div>
             <p x-show="interaction.transcript" class="text-xs text-content-dimmed">
-                <span>{{ __('Transcription :') }}</span>
+                <span>{{ __('Transcript:') }}</span>
                 <span x-text="interaction.transcript"></span>
             </p>
-            <p x-show="voiceState === 'transcribing'" class="text-xs text-content-dimmed">
-                <i class="ti ti-loader-2 animate-spin"></i>
-                {{ __('Transcription') }}
-            </p>
+            <p x-show="voiceState === 'transcribing'" class="text-xs shimmer">{{ __('Transcription') }}</p>
             <p x-show="voiceState === 'unavailable'" class="text-xs text-content-dimmed">
                 <i class="ti ti-microphone-off"></i>
-                {{ __('Audio indisponible') }}
+                {{ __('Audio unavailable') }}
             </p>
             <p class="text-end text-xs text-content-dimmed">
-                <span x-text="roleplayUserTurns"></span> / <span x-text="roleplayMaxTurns"></span> {{ __('tours') }}
+                <span x-text="roleplayUserTurns"></span> / <span x-text="roleplayMaxTurns"></span> {{ __('turns') }}
             </p>
         </div>
 
-        <p x-show="roleplayEnded" class="text-sm text-content-dimmed">{{ __('Conversation terminée. Valide pour recevoir la correction.') }}</p>
+        <p x-show="roleplayEnded" class="text-sm text-content-dimmed">{{ __('Conversation over. Submit to get your correction.') }}</p>
     </div>
 </template>

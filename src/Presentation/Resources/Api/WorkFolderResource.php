@@ -14,6 +14,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 class WorkFolderResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private WorkFolderEntity $folder,
@@ -26,6 +27,9 @@ class WorkFolderResource implements JsonSerializable
     {
         $folder = $this->folder;
         $parent = $folder->getParent();
+        if ($parent !== null && !$this->canSerializeResource($parent)) {
+            $parent = null;
+        }
 
         $data = [
             'object' => 'work_folder',
@@ -48,6 +52,8 @@ class WorkFolderResource implements JsonSerializable
                 'industry' => $folder->getClientIndustry(),
                 'summary' => $folder->getSummary(),
                 'primary_need' => $folder->getClientPrimaryNeed(),
+                'brand_kit' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forScreen($folder->getBrandKit()),
+                'monthly_budget' => $folder->getMonthlyCreditBudget(),
             ] : null,
             'href' => '/app/work-folders/' . (string) $folder->getId(),
             'created_at' => new DateTimeResource($folder->getCreatedAt()),
@@ -69,22 +75,24 @@ class WorkFolderResource implements JsonSerializable
             ];
         }
 
+        $data += $this->resourceAccessEnvelope($folder);
+
         return $data;
     }
 
     private function typeLabel(WorkFolderType $type): string
     {
         return match ($type) {
-            WorkFolderType::CLIENT => p__('input-value', 'Dossier client'),
-            WorkFolderType::PROJECT => p__('input-value', 'Dossier projet'),
+            WorkFolderType::CLIENT => p__('input-value', 'Client folder'),
+            WorkFolderType::PROJECT => p__('input-value', 'Project folder'),
         };
     }
 
     private function statusLabel(WorkFolderStatus $status): string
     {
         return match ($status) {
-            WorkFolderStatus::ACTIVE => p__('input-value', 'Actif'),
-            WorkFolderStatus::ARCHIVED => p__('input-value', 'Archivé'),
+            WorkFolderStatus::ACTIVE => p__('input-value', 'Active'),
+            WorkFolderStatus::ARCHIVED => p__('input-value', 'In archive'),
         };
     }
 }

@@ -45,19 +45,28 @@ final class BackupOffsiteAndAlertContractTest extends TestCase
     {
         $backup = $this->read('backup.sh');
         self::assertMatchesRegularExpression(
-            '/mysqldump[^\n]*\n(?:[^\n]*\n){0,4}[^\n]*\| gzip -6 \| encrypt >/s',
+            '/mysqldump[^\n]*\n(?:[^\n]*\n){0,6}\s*\| gzip -6 \\\\\n(?:[^\n]*\n){0,1}\s*\| encrypt >/s',
             $backup,
         );
         self::assertDoesNotMatchRegularExpression('/mysqldump[^\n]*> *\/?tmp/', $backup);
         self::assertStringNotContainsString('DUMP=', $backup, 'no dump file is written anywhere');
-        self::assertStringContainsString('decrypt < "$WORK/database.sql.gz.gpg"', $backup);
+        // The scratch load reads the dump through a pipe before encryption, so it
+        // works with a public key too; a passphrase set is also read back.
+        self::assertStringContainsString('mkfifo "$INTEGRITY/verify.pipe"', $backup);
+        self::assertStringContainsString('wait "$VERIFY_JOB" || fail', $backup);
+        self::assertStringContainsString('decrypt < "$WORK/database.sql.gz.gpg" | gzip --test', $backup);
         self::assertStringContainsString('vault prune "$BACKUP_RETENTION_DAYS"', $backup);
         self::assertStringContainsString('rm -rf "${BACKUP_DIR:?}/$stamp"', $backup);
 
         $restore = $this->read('restore.sh');
-        self::assertStringContainsString('trap on_failure ERR', $restore);
-        $trap = '/on_failure\(\) \{\n(?:.*\n){0,3}.*alert "Avatawork restore: /';
+        // Every failure alerts, inside a function or by an explicit exit.
+        self::assertStringContainsString("set -E\n", $restore);
+        self::assertStringContainsString('trap finish EXIT', $restore);
+        $trap = '/finish\(\) \{\n(?:.*\n){0,5}.*alert "Avatawork restore: /';
         self::assertMatchesRegularExpression($trap, $restore);
+        // The data is decrypted on its way to the database, never into a file.
+        self::assertStringContainsString('decrypt < "$SET/database.sql.gz.gpg" | gzip --decompress --stdout |', $restore);
+        self::assertDoesNotMatchRegularExpression('/decrypt < [^\n]*> "\$PLAIN/', $restore);
     }
 
     /** C2-07: with the object storage, the user files are copied into the off-site bucket, versioned or not. */

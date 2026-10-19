@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\MessageEntity;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
 use File\Domain\Entities\FileEntity;
@@ -96,9 +97,11 @@ class GenerateDocument extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
-        return 'Call generate_document only when the user explicitly wants a downloadable HTML, Markdown, CSV, JSON, XML, DOCX, or XLSX file, or clearly wants an editable Word document or an Excel spreadsheet. Use DOCX for editable text deliverables such as proposals, letters, contracts, reports, or templates the user may modify later. Use XLSX for tables, lead lists, budgets, scorecards, datasets, reports with rows and columns, or multi-sheet spreadsheets. Use HTML for web pages or email templates. Use Markdown for documentation or README-style content. Use CSV for simple flat table exports. Use JSON or XML for machine-readable structured data. If the user explicitly asks for PDF, do not use this tool. Do not generate multiple file formats unless the user asks for them. Pass the final file contents only. For JSON and XML, return valid syntax without markdown fences or commentary. For XLSX, prefer using sheets with headers in the first row when the output is tabular or multi-sheet. After the file is generated, tell the user that it is attached to the message and ready to download.';
+        return 'Call generate_document only when the user explicitly wants a downloadable HTML, Markdown, CSV, JSON, XML, DOCX, or XLSX file, or clearly wants an editable Word document or an Excel spreadsheet. Use DOCX for editable text deliverables such as proposals, letters, contracts, reports, or templates the user may modify later. Use XLSX for tables, lead lists, budgets, scorecards, datasets, reports with rows and columns, or multi-sheet spreadsheets. Use HTML for web pages or email templates. Use Markdown for documentation or README-style content. Use CSV for simple flat table exports. Use JSON or XML for machine-readable structured data. If the user explicitly asks for PDF, do not use this tool. Do not generate multiple file formats unless the user asks for them. Pass the final file contents only. For JSON and XML, return valid syntax without markdown fences or commentary. For XLSX, prefer using sheets with headers in the first row when the output is tabular or multi-sheet. After the file is generated, tell the user that it is attached to the message and ready to download. When a work folder is selected, the file is also saved in that folder: use this tool rather than handing the task to an agent.';
     }
 
     #[Override]
@@ -157,10 +160,12 @@ class GenerateDocument extends AbstractTool implements ToolInterface
             new Size(strlen($document['content']))
         );
         $file->markAsVectorized();
+        // Le fil affiche ce nom ; sans lui la carte disait « File ».
+        $file->addMeta('name', ($filename !== '' ? pathinfo($filename, PATHINFO_FILENAME) : $title) . '.' . $document['extension']);
 
         return new CallResponse(
             sprintf(
-                '%s file "%s" generated successfully. Tell the user that the file is attached to this message.',
+                '%s file "%s" generated successfully. Tell the user that the file is attached to this message.' . $this->folderNote($conversation),
                 strtoupper($document['extension']),
                 $title
             ),
@@ -221,5 +226,12 @@ class GenerateDocument extends AbstractTool implements ToolInterface
         $value = trim($value, '-');
 
         return $value !== '' ? substr($value, 0, 48) : 'document';
+    }
+
+    private function folderNote(ConversationEntity $conversation): string
+    {
+        $folder = $conversation->getWorkFolder();
+
+        return $folder === null ? '' : sprintf(' It is also saved in the work folder "%s".', $folder->getName());
     }
 }

@@ -12,6 +12,7 @@ use Workspace\Application\CommandHandlers\UpdateWorkspaceCommandHandler;
 use Workspace\Domain\ValueObjects\Address;
 use Workspace\Domain\ValueObjects\ApiKeyChange;
 use Workspace\Domain\ValueObjects\Name;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 
 #[Handler(UpdateWorkspaceCommandHandler::class)]
 class UpdateWorkspaceCommand
@@ -23,6 +24,7 @@ class UpdateWorkspaceCommand
     public ?ApiKeyChange $openaiApiKeyChange = null;
     public ?ApiKeyChange $anthropicApiKeyChange = null;
     public ?CreditCount $creditCount = null;
+    public ?WorkspaceKind $kind = null;
 
     public function __construct(string $id)
     {
@@ -67,5 +69,10 @@ class UpdateWorkspaceCommand
     public function setCreditCount(null|int|float $count): void
     {
         $this->creditCount = new CreditCount($count);
+    }
+
+    public function setKind(string $kind): void
+    {
+        $this->kind = WorkspaceKind::from($kind);
     }
 }

@@ -64,11 +64,7 @@ final class OpenAiWebhookDelivery
 
     private function isTerminal(VideoEntity $video): bool
     {
-        return in_array(
-            $video->getState(),
-            [State::COMPLETED, State::FAILED],
-            true,
-        );
+        return $video->getState()->isTerminal();
     }
 
     private function assertProcessable(VideoEntity $video): void

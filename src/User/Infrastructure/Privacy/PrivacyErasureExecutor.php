@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace User\Infrastructure\Privacy;
 
+use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Infrastructure\Collections\ServiceCollectionInterface;
+use Throwable;
+use User\Application\Privacy\ExternalPrivacyErasureAdapterInterface;
 use User\Application\Privacy\PrivacyErasureStep;
 
 final class PrivacyErasureExecutor
@@ -16,6 +20,7 @@ final class PrivacyErasureExecutor
         private PrivacySubscriptionCanceller $subscriptions,
         private PrivacyStorageEraser $storage,
         private PrivacyDatabaseEraser $database,
+        private ?ServiceCollectionInterface $externalAdapters = null,
     ) {
     }
 
@@ -71,10 +76,51 @@ final class PrivacyErasureExecutor
         string $requestId,
         string $userId
     ): void {
+        // Subprocessors first: the local rows are what tells a retry which
+        // remote credentials still have to be revoked, so they are deleted
+        // only once every external system has confirmed.
+        $this->eraseExternalSystems($userId);
+
         $this->assets->incrementCounters(
             $requestId,
             $this->database->deletePrivateData($requestId, $userId)
         );
+    }
+
+    /**
+     * Asks every registered subprocessor to erase the subject.
+     *
+     * A system that is not configured has nothing to erase and is skipped; a
+     * system that fails aborts the step, which the orchestrator retries.
+     * Neither case may report an erasure that did not happen.
+     */
+    private function eraseExternalSystems(string $userId): void
+    {
+        if ($this->externalAdapters === null) {
+            return;
+        }
+
+        $reference = Uuid::fromBytes($userId)->toString();
+
+        /** @var ExternalPrivacyErasureAdapterInterface $adapter */
+        foreach (
+            $this->externalAdapters->ofType(
+                ExternalPrivacyErasureAdapterInterface::class
+            ) as $adapter
+        ) {
+            if (!$adapter->isReady()) {
+                continue;
+            }
+
+            try {
+                $adapter->erase($reference);
+            } catch (Throwable $error) {
+                throw new RuntimeException(
+                    'External erasure failed for ' . $adapter->systemKey() . '.',
+                    previous: $error,
+                );
+            }
+        }
     }
 
     private function anonymize(

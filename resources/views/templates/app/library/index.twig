@@ -16,7 +16,7 @@
 				<div>
 					<h3>{{ p__('heading', 'Conversations') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Échanges et réponses IA conservés depuis le Chat.') }}
+						{{ __('Conversations and AI replies saved from Chat.') }}
 					</p>
 				</div>
 			</a>
@@ -31,22 +31,22 @@
 				<div>
 					<h3>{{ p__('heading', 'Documents') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Documents générés ou édités avec PromptKit et l’éditeur.') }}
+						{{ __('Documents generated or edited with PromptKit and the editor.') }}
 					</p>
 				</div>
 			</a>
 		{% endif %}
 
-		{% if option.features.coder.is_enabled is defined and option.features.coder.is_enabled %}
-			<a href="app/library/code-documents" class="flex flex-col gap-4 box hover:border-line">
-				<span class="avatar text-white bg-linear-to-br from-[#F099C3] to-[#E03339]">
-					{% include "snippets/icons/coder.twig" %}
+		{% if option.features.tools.canvas.is_enabled|default(false) %}
+			<a href="app/library/artifacts" class="flex flex-col gap-4 box hover:border-line">
+				<span class="avatar text-white bg-linear-to-br from-[#F099C3] to-[#984CF8]">
+					<i class="text-xl ti ti-layout-sidebar-right-expand"></i>
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Code documents') }}</h3>
+					<h3>{{ p__('heading', 'Artifacts') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Code related documents created with the Coder tool') }}
+						{{ __('Documents the assistant wrote to the Canvas panel in chat') }}
 					</p>
 				</div>
 			</a>
@@ -61,7 +61,7 @@
 				<div>
 					<h3>{{ p__('heading', 'Images') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Visuels créés, modifiés ou améliorés avec Image.') }}
+						{{ __('Visuals created, edited or enhanced with Image.') }}
 					</p>
 				</div>
 			</a>
@@ -74,9 +74,9 @@
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Vidéos') }}</h3>
+					<h3>{{ p__('heading', 'Videos') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Vidéos créées, modifiées ou améliorées avec Vidéo.') }}
+						{{ __('Videos created, edited or enhanced with Video.') }}
 					</p>
 				</div>
 			</a>
@@ -89,9 +89,9 @@
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Réunions') }}</h3>
+					<h3>{{ p__('heading', 'Meetings') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Réunions, synthèses et comptes rendus créés dans Réunions.') }}
+						{{ __('Meetings, summaries and minutes created in Meetings.') }}
 					</p>
 				</div>
 			</a>
@@ -104,9 +104,9 @@
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Voix off') }}</h3>
+					<h3>{{ p__('heading', 'Voice-overs') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Voix générées à partir de vos textes.') }}
+						{{ __('Voices generated from your text.') }}
 					</p>
 				</div>
 			</a>
@@ -134,9 +134,9 @@
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Voix isolées') }}</h3>
+					<h3>{{ p__('heading', 'Isolated voices') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Voix nettoyées et séparées du bruit de fond.') }}
+						{{ __('Voices cleaned up and separated from background noise.') }}
 					</p>
 				</div>
 			</a>
@@ -164,9 +164,9 @@
 				</span>
 
 				<div>
-					<h3>{{ p__('heading', 'Musiques') }}</h3>
+					<h3>{{ p__('heading', 'Music tracks') }}</h3>
 					<p class="text-sm text-content-dimmed">
-						{{ __('Musiques, effets sonores et pistes créés avec Musique.') }}
+						{{ __('Music, sound effects and tracks created with Music.') }}
 					</p>
 				</div>
 			</a>

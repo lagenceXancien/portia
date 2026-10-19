@@ -18,6 +18,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use User\Domain\Entities\UserEntity;
+use Watch\Application\Services\WatchFeatureGate;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/work-folders/[uuid:id]', method: RequestMethod::GET)]
@@ -27,9 +29,11 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
-
+        private WatchFeatureGate $watch,
         #[Inject('option.features.visual_studio.is_enabled')]
-        private bool $isVisualStudioEnabled = true
+        private bool $isVisualStudioEnabled = true,
+        #[Inject('performance.work_folder_overview_enabled')]
+        private bool $isOverviewEnabled = true,
     ) {
     }
 
@@ -37,6 +41,8 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
     {
         /** @var WorkspaceEntity */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
+        /** @var UserEntity */
+        $user = $request->getAttribute(UserEntity::class);
 
         try {
             $folder = $this->folders->ofId(new Id($request->getAttribute('id')));
@@ -44,15 +50,20 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
             throw new NotFoundException(param: 'id', previous: $th);
         }
 
-        if (!$folder->getWorkspace()->getId()->equals($workspace->getId())) {
+        if (
+            !$user->isAdmin()
+            && !$folder->getWorkspace()->getId()->equals($workspace->getId())
+        ) {
             throw new NotFoundException(param: 'id');
         }
 
-        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_READ, $request, $workspace);
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_READ, $request, $folder);
 
         return new ViewResponse('/templates/app/work-folder.twig', [
             'folder' => new WorkFolderResource($folder),
             'visual_studio_enabled' => $this->isVisualStudioAllowed($workspace),
+            'work_folder_overview_enabled' => $this->isOverviewEnabled,
+            'watch_enabled' => $this->watch->isEnabledFor($workspace),
         ]);
     }
 

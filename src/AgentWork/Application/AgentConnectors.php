@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Application;
+
+use Composio\Application\ComposioActionKind;
+use Composio\Application\ComposioToolkits;
+use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
+use Composio\Infrastructure\Http\ComposioCatalog;
+use Composio\Infrastructure\Tools\ComposioToolProvider;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Les connecteurs d'une routine : Gmail, Agenda, Slack… par Composio.
+ *
+ * L'admin permet des connecteurs à un Agent, la personne en choisit parmi eux
+ * pour sa routine (décision du 23/09), et chaque exécution reçoit leurs actions
+ * avec la connexion de cette personne. Mêmes règles que le chat : forfait,
+ * outils ouverts par la plateforme, écriture permise ou non, 20 actions au plus.
+ */
+final class AgentConnectors
+{
+    public function __construct(
+        private ComposioCatalog $catalog,
+        private ComposioConnectionRepositoryInterface $connections,
+        private ComposioToolkits $toolkits,
+        private ComposioActionKind $kind,
+    ) {}
+
+    /**
+     * Ce que la plateforme et le forfait ouvrent, et si la personne l'a déjà connecté.
+     *
+     * @return list<array{toolkit:string,label:string,connected:bool}>
+     */
+    public function offered(WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $plan = self::plan($workspace);
+        if ($plan['composio'] !== true) { return []; }
+        $connected = [];
+        foreach ($this->connections->listForUser($workspace->getId(), $user->getId()) as $connection) {
+            if ($connection->isUsable() && $connection->getConnectedAccountId() !== null) { $connected[$connection->getToolkit()] = true; }
+        }
+
+        // No `writes`: a routine run is unattended, and forRun then gives it read actions only (r03).
+        return array_map(fn (string $toolkit) => ['toolkit' => $toolkit, 'label' => $this->toolkits->label($toolkit), 'logo' => $this->toolkits->logo($toolkit), 'connected' => isset($connected[$toolkit])],
+            $this->toolkits->available());
+    }
+
+    /**
+     * Les actions des connecteurs choisis, prêtes à rejoindre les outils d'une
+     * exécution, chacune liée à la connexion de la personne. Un connecteur que
+     * l'admin a retiré à l'Agent, que la plateforme a fermé ou que la personne
+     * a déconnecté disparaît sans faire échouer le travail.
+     *
+     * @param list<string> $allowed  ceux que l'admin permet à l'Agent
+     * @param list<string> $selected ceux que la routine a choisis
+     * @return array{tools: array<string,array<string,mixed>>, connections: array<string,array{connection_id:string}>}
+     */
+    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true): array
+    {
+        $result = ['tools' => [], 'connections' => []];
+        $plan = self::plan($workspace);
+        if ($plan['composio'] !== true) { return $result; }
+        $priority = array_flip(ComposioToolProvider::MAIL_ACTIONS);
+
+        foreach (array_values(array_intersect($selected, $allowed)) as $toolkit) {
+            if (!$this->toolkits->isAvailable($toolkit)) { continue; }
+            $connection = $this->connections->findForUserAndToolkit($workspace->getId(), $user->getId(), $toolkit);
+            if (!$connection || !$connection->isUsable() || $connection->getConnectedAccountId() === null) { continue; }
+            // Personne ne relit une routine : elle lit, elle n'envoie ni ne crée rien (Outlook envoyait, recette t07, 30/09).
+            $writes = $writable && $plan['composio_write'] === true && $this->toolkits->allowsWriting($toolkit);
+            try { $actions = $this->catalog->actions($toolkit); }
+            catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
+            usort($actions, static fn (array $a, array $b): int => ($priority[$a['slug']] ?? PHP_INT_MAX) <=> ($priority[$b['slug']] ?? PHP_INT_MAX));
+
+            $offered = 0;
+            foreach ($actions as $action) {
+                $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+                if (!$readOnly && !$writes) { continue; }
+                // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account.
+                if ($connection->permission($action['slug'], $readOnly) === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                if (++$offered > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) { break; }
+                $name = ComposioToolProvider::key($action['slug']);
+                $result['tools'][$name] = ['handler' => 'composio', 'slug' => $action['slug'], 'label' => $this->toolkits->label($toolkit) . ' · ' . $action['slug'],
+                    'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0];
+                $result['connections'][$name] = ['connection_id' => (string) $connection->getId()];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The connectors a routine asked for that would not reach this run (t07, 06/10): without them it only answers
+     * « not done », six mornings in a row for an unplugged Gmail. Same rule as forRun().
+     *
+     * @return list<string> their names, as the person reads them
+     */
+    public function missing(WorkspaceEntity $workspace, UserEntity $user, array $selected): array
+    {
+        $composio = self::plan($workspace)['composio'] === true;
+        $missing = array_filter($selected, function ($toolkit) use ($composio, $workspace, $user): bool {
+            if (!is_string($toolkit) || !$composio || !$this->toolkits->isAvailable($toolkit)) { return true; }
+            $connection = $this->connections->findForUserAndToolkit($workspace->getId(), $user->getId(), $toolkit);
+            return !$connection || !$connection->isUsable() || $connection->getConnectedAccountId() === null;
+        });
+
+        return array_values(array_map(fn ($toolkit) => is_string($toolkit) ? $this->toolkits->label($toolkit) : '?', $missing));
+    }
+
+    /** @return array{composio:bool,composio_write:bool} */
+    private static function plan(WorkspaceEntity $workspace): array
+    {
+        $tools = $workspace->getSubscription()?->getPlan()->getConfig()->tools ?? [];
+
+        return ['composio' => ($tools['composio'] ?? false) === true, 'composio_write' => ($tools['composio_write'] ?? false) === true];
+    }
+}

@@ -1,7 +1,7 @@
 # Base de données : connexion, compte, tests et migration de données
 
 Référence de la connexion à la base de données (US-056 à US-059). Les
-valeurs mesurées viennent de la recette Docker (MySQL 8.0.46, PHP 8.2.34) et
+valeurs mesurées viennent de la recette Docker (MySQL 8.0.46, PHP 8.2.34 (exécuté sur 8.0 ; à rejouer sur 8.4)) et
 d'une base MySQL vide montée pour la vérification, le 29/09/2026. Les
 versions des composants sont dans le [README d'infrastructure](README.md).
 
@@ -77,7 +77,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TR
 - `TRIGGER` est nécessaire : la migration `Version44200` crée deux
   déclencheurs qui rendent `security_audit_log` non modifiable.
 - Le serveur doit avoir `log_bin_trust_function_creators = 1` tant que la
-  journalisation binaire est active (défaut de MySQL 8.0). Sans ce réglage,
+  journalisation binaire est active (défaut de MySQL depuis 8.0, inchangé en 8.4). Sans ce réglage,
   la migration `Version44200` échoue avec l'erreur 1419. Compose le passe en
   argument du serveur ; sur un MySQL managé, le régler dans le groupe de
   paramètres.
@@ -113,7 +113,7 @@ Valeurs lues sur la connexion réelle de l'application.
 | `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` | activé | défaut |
 | `PDO::MYSQL_ATTR_INIT_COMMAND` | `SET NAMES utf8mb4` | `DoctrineBootstrapper` |
 | Isolation des transactions | `REPEATABLE-READ` | défaut InnoDB |
-| `sql_mode` | strict, avec `ONLY_FULL_GROUP_BY` | défaut MySQL 8.0 |
+| `sql_mode` | strict, avec `ONLY_FULL_GROUP_BY` | défaut MySQL depuis 8.0, inchangé en 8.4 |
 | Plateforme Doctrine | `MySQL80Platform` | détectée par DBAL 4 |
 
 Les valeurs sont toujours liées comme paramètres. Avec les requêtes
@@ -150,7 +150,8 @@ configurables est une évolution à décider avec l'architecture cible
 
 ## 9. Tests sur MySQL
 
-Le job CI `mysql-integration` démarre la même image MySQL que Compose
+Le job CI `mysql-integration` (`mysql-migrations` dans la CI fusionnée,
+MySQL 8.4.10) démarre la même image MySQL que Compose
 (vérifié par `npm run qa:supply-chain`), crée le compte avec les privilèges
 du paragraphe 3, exécute toutes les migrations depuis une base vide, vérifie
 qu'aucune migration n'est en attente, puis lance la suite

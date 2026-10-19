@@ -36,8 +36,9 @@ list("coupons",
 			</a>
 		</div>
 
-		<a href="admin/coupons/new" class="hidden md:flex button button-accent button-sm">
+		<a data-shortcut="create" href="admin/coupons/new" class="hidden md:flex button button-accent button-sm">
 			{{ p__('button', 'Create new coupon') }}
+			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
 	</div>
 
@@ -155,7 +156,7 @@ list("coupons",
 					</div>
 
 					<div class="hidden md:flex md:col-span-3">
-						<x-copy class="relative z-100 badge" :data-copy="coupon.code" x-text="coupon.code"></x-copy>
+						<x-copy class="badge" :data-copy="coupon.code" x-text="coupon.code"></x-copy>
 					</div>
 
 					<div class="hidden md:block md:col-span-2">
@@ -176,7 +177,7 @@ list("coupons",
 						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="status" class="hidden peer" :checked="coupon.status == 1" @click="toggleStatus(coupon)">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('status', 'Inactive') }}
@@ -219,8 +220,10 @@ list("coupons",
 		</ul>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
-    message: __('Do you really want to delete :title from coupons?'),
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete coupon'),
+    message: __('Do you really want to delete :title?'),
+    details: __('This coupon will be permanently deleted. This action cannot be reverted once confirmed.'),
     title: 'currentResource.title'
   } %}
 {% endblock %}

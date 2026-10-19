@@ -45,16 +45,15 @@ final class FrenchLocaleCoverageTest extends TestCase
                 );
             }
 
-            foreach ($translation->getPluralTranslations() as $index => $pluralTranslation) {
+            // getPluralTranslations() starts at msgstr[1] (msgstr[0] is
+            // getTranslation(), checked above), so every entry is a plural form.
+            foreach ($translation->getPluralTranslations() as $pluralTranslation) {
                 if ($pluralTranslation === '') {
                     continue;
                 }
 
-                $original = $index === 0
-                    ? $translation->getOriginal()
-                    : (string) $translation->getPlural();
                 self::assertSame(
-                    $this->placeholders($original),
+                    $this->placeholders((string) $translation->getPlural()),
                     $this->placeholders($pluralTranslation),
                     $translation->getOriginal()
                 );
@@ -112,10 +111,12 @@ final class FrenchLocaleCoverageTest extends TestCase
 
         $missing = [];
         foreach ($extracted as $translation) {
-            if ($this->catalog()->find(
-                $translation->getContext(),
-                $translation->getOriginal()
-            ) === null) {
+            if (
+                $this->catalog()->find(
+                    $translation->getContext(),
+                    $translation->getOriginal()
+                ) === null
+            ) {
                 $missing[] = $translation->getOriginal();
             }
         }
@@ -127,11 +128,15 @@ final class FrenchLocaleCoverageTest extends TestCase
     public function testTranslatedJavascriptMessagesAreExposedToTheClient(): void
     {
         $root = $this->root();
-        $layout = (string) file_get_contents($root . '/resources/views/layouts/base.twig');
-        preg_match_all("/^\\s*'((?:\\\\.|[^'\\\\])*)'\\s*:/m", $layout, $layoutMatches);
+        $catalogFile = $root . '/resources/assets/locales/generated/fr-FR.json';
+        self::assertFileExists($catalogFile, 'Run npm run assets:locales before the tests.');
         $clientKeys = array_fill_keys(
-            array_map('stripcslashes', $layoutMatches[1] ?? []),
-            true
+            array_keys(json_decode(
+                (string) file_get_contents($catalogFile),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            )),
+            true,
         );
 
         $missing = [];
@@ -150,10 +155,12 @@ final class FrenchLocaleCoverageTest extends TestCase
                     foreach ($matches[1] ?? [] as $encodedKey) {
                         $key = stripcslashes($encodedKey);
                         $translation = $this->catalog()->find(null, $key)?->getTranslation();
-                        if ($translation !== null
+                        if (
+                            $translation !== null
                             && $translation !== ''
                             && $translation !== $key
-                            && !isset($clientKeys[$key])) {
+                            && !isset($clientKeys[$key])
+                        ) {
                             $missing[$key][] = $this->relativePath($file);
                         }
                     }
@@ -162,7 +169,7 @@ final class FrenchLocaleCoverageTest extends TestCase
         );
 
         ksort($missing);
-        self::assertSame([], $missing, 'Translated JavaScript messages must be injected by base.twig.');
+        self::assertSame([], $missing, 'Translated JavaScript messages must exist in the generated catalog.');
     }
 
     public static function criticalTranslationProvider(): iterable

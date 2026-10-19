@@ -110,12 +110,17 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         $type = $event->type;
         $object = $event->data->offsetGet('object');
 
+        $reportedAt = (new \DateTimeImmutable())->setTimestamp((int) $event->created);
+
         if (isset(self::INVOICE_OUTCOMES[$type])) {
-            $reference = $object->offsetGet('subscription');
+            // Since API 2025-03-31 the invoice names its subscription under
+            // parent.subscription_details: read there first, the old field after.
+            $reference = $object['parent']['subscription_details']['subscription'] ?? $object['subscription'] ?? null;
             $this->subscriptions->record(
                 'stripe',
                 $reference instanceof StripeObject ? $reference->offsetGet('id') : $reference,
-                self::INVOICE_OUTCOMES[$type]
+                self::INVOICE_OUTCOMES[$type],
+                $reportedAt
             );
             return;
         }
@@ -124,7 +129,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
             $type === Event::CUSTOMER_SUBSCRIPTION_UPDATED
             || $type === Event::CUSTOMER_SUBSCRIPTION_DELETED
         ) {
-            $this->updateSubscription($object);
+            $this->updateSubscription($object, $reportedAt);
         }
     }
 
@@ -213,7 +218,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
      * @param Subscription $object
      * @return void
      */
-    private function updateSubscription(Subscription $object)
+    private function updateSubscription(Subscription $object, \DateTimeInterface $reportedAt)
     {
         $sub = $this->subscriptions->find('stripe', $object->id);
         if ($sub === null) {
@@ -231,7 +236,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
         }
 
         if (isset(self::STATUS_OUTCOMES[$object->status])) {
-            $this->subscriptions->recordFor($sub, self::STATUS_OUTCOMES[$object->status]);
+            $this->subscriptions->recordFor($sub, self::STATUS_OUTCOMES[$object->status], $reportedAt);
         }
     }
 }

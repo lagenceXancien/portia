@@ -20,16 +20,25 @@
 					</button>
 					{% endset %}
 
-					{{ __(':reset and and try again.')|replace({':reset': reset_button})|raw }}
+					{{ __(':reset and try again.')|replace({':reset': reset_button})|raw }}
 				</p>
 			</template>
 		{% endif %}
 
-		<template x-if="typeof isFiltered === 'undefined' || !isFiltered">
-			<p class="text-sm text-content-dimmed">
-				{{ message }}
-			</p>
+		{# Private mode hides everything made outside the session: say so, or the list reads as lost (r28). #}
+		<template x-if="$store.privateMode?.active && !$store.privateMode?.excluded">
+			<p class="text-sm text-content-dimmed">{{ __('Private mode is on: only what you create in this private session shows here.') }}</p>
 		</template>
+
+		{% if reset is defined %}
+			<template x-if="typeof isFiltered === 'undefined' || !isFiltered">
+				<p class="text-sm text-content-dimmed">
+					{{ message }}
+				</p>
+			</template>
+		{% else %}
+			<p class="text-sm text-content-dimmed">{{ message }}</p>
+		{% endif %}
 	</div>
 
 </div>

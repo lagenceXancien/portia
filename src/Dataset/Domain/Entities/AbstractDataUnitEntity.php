@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dataset\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
 use DateTimeImmutable;
@@ -27,6 +28,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 ])]
 abstract class AbstractDataUnitEntity
 {
+    use TrashableResource;
+
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -38,11 +41,20 @@ abstract class AbstractDataUnitEntity
     private CreditCount $cost;
 
     #[ORM\Column(type: Types::SMALLINT, enumType: Visibility::class, name: 'visibility', nullable: true)]
-    private ?Visibility $visibility = null;
+    private ?Visibility $visibility = Visibility::PRIVATE;
 
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
+
+    /**
+     * Quand l'indexation sémantique a abouti — vecteur écrit, ou rien à
+     * indexer. Vide veut dire que le fournisseur d'embeddings a refusé : la
+     * source est là, la recherche ne la retrouvera pas, et l'indexation est
+     * à refaire.
+     */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'indexed_at', nullable: true)]
+    private ?DateTimeInterface $indexedAt = null;
 
     /** The date and time when the entity was last modified. */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'updated_at', nullable: true)]
@@ -56,9 +68,9 @@ abstract class AbstractDataUnitEntity
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?UserEntity $user = null;
 
-    public function __construct()
+    public function __construct(?Id $id = null)
     {
-        $this->id = new Id();
+        $this->id = $id ?? new Id();
         $this->title = new Title();
         $this->cost = new CreditCount(0);
         $this->createdAt = new DateTimeImmutable();
@@ -102,6 +114,21 @@ abstract class AbstractDataUnitEntity
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
+    }
+
+    public function getIndexedAt(): ?DateTimeInterface
+    {
+        return $this->indexedAt;
+    }
+
+    public function isIndexed(): bool
+    {
+        return $this->indexedAt !== null;
+    }
+
+    public function markIndexed(): void
+    {
+        $this->indexedAt = new DateTime();
     }
 
     public function getUpdatedAt(): ?DateTimeInterface

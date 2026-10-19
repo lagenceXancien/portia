@@ -35,6 +35,8 @@ class KlingVoiceService
     public const SOURCE_UPLOAD = 'upload';
 
     private const CREATE_VOICE_ENDPOINT = '/fal-ai/kling-video/create-voice';
+    /** The tariff key of a clone (g01): fal bills 0.007 USD per voice. */
+    public const CLONE_MODEL = 'fal-ai/kling-video/create-voice';
     private const AVATAWORK_SAMPLE_PROMPT = 'Hello, this is my Avatawork voice sample '
         . 'for cinematic video narration. I will speak clearly for a few seconds '
         . 'so the video model can learn the tone, rhythm, and natural character '
@@ -46,6 +48,11 @@ class KlingVoiceService
         private EntityManagerInterface $em,
         private Dispatcher $dispatcher,
         private VoiceRepositoyInterface $voiceRepo,
+        private ?\Ai\Infrastructure\Services\CostCalculator $calculator = null,
+        private ?\Billing\Domain\Services\BillingService $billing = null,
+        private ?\Voice\Application\Services\LikenessConsent $consent = null,
+        #[\Easy\Container\Attributes\Inject('option.features.voiceover.is_voice_cloning_enabled')]
+        private bool $cloningEnabled = false,
     ) {
     }
 
@@ -66,7 +73,7 @@ class KlingVoiceService
 
         $sourceId = trim((string) ($params['voice_source_id'] ?? ''));
         if ($sourceId === '') {
-            throw new DomainException('Please choose or prepare a voice before generating audio.');
+            throw new DomainException('Choose or prepare a voice before generating audio.');
         }
 
         $prepared = $this->findPreparedVoiceById($sourceId, $workspace, $user);
@@ -78,7 +85,7 @@ class KlingVoiceService
             return $this->prepareFromAvataworkVoice($workspace, $user, $sourceId)->getFalVoiceId();
         }
 
-        throw new DomainException('Please prepare the voice sample before generating audio.');
+        throw new DomainException('Prepare the voice sample before generating audio.');
     }
 
     public function prepareFromAvataworkVoice(
@@ -142,8 +149,17 @@ class KlingVoiceService
         UserEntity $user,
         UploadedFileInterface $file,
         string $sourceType,
-        ?string $label = null
+        ?string $label = null,
+        bool $consented = false,
     ): FalKlingVoiceEntity {
+        // g01: a person's voice is cloned only with the admin's switch on, their stored consent,
+        // within the plan's voice cap, and paid.
+        if (!$this->cloningEnabled) {
+            throw new DomainException('Le clonage de voix est désactivé sur cette plateforme.');
+        }
+        if (!$consented) {
+            throw new DomainException('Confirmez que cette voix est la vôtre, ou que vous avez l’accord écrit de la personne, avant de la cloner.');
+        }
         $sourceType = $sourceType === self::SOURCE_RECORDING ? self::SOURCE_RECORDING : self::SOURCE_UPLOAD;
         $validated = ProviderAudioUpload::fromUploadedFile($file);
         $contents = $validated->contents;
@@ -153,6 +169,11 @@ class KlingVoiceService
         if ($cached) {
             return $cached;
         }
+        $this->assertWithinVoiceCap($workspace);
+        if (!$this->consent) {
+            throw new DomainException('Le consentement ne peut pas être conservé : le clonage est refusé.');
+        }
+        $this->consent->record($user, $workspace, 'voice', 'kling', $sourceHash);
 
         $audioUrl = $this->uploadVoiceSampleToFalCdn(
             $contents,
@@ -185,6 +206,25 @@ class KlingVoiceService
         ];
     }
 
+    /** Voices cloned from a person's audio count with the plan's cloned voices (0 = cloning off). */
+    private function assertWithinVoiceCap(WorkspaceEntity $workspace): void
+    {
+        $cap = $workspace->getSubscription()?->getPlan()->getConfig()->voiceover->cap;
+        if (!$workspace->getSubscription() || $cap === 0) {
+            throw new DomainException('Le clonage de voix n’est pas inclus dans votre forfait.');
+        }
+        if ($cap === null) {
+            return;
+        }
+        $cloned = (int) $this->em->createQueryBuilder()->select('COUNT(v.id)')->from(FalKlingVoiceEntity::class, 'v')
+            ->where('v.workspace = :workspace')->andWhere('v.sourceType IN (:types)')
+            ->setParameter('workspace', $workspace)->setParameter('types', [self::SOURCE_UPLOAD, self::SOURCE_RECORDING])
+            ->getQuery()->getSingleScalarResult();
+        if ($workspace->getVoiceCount() + $cloned >= $cap) {
+            throw new DomainException('Votre forfait a atteint son nombre de voix clonées.');
+        }
+    }
+
     private function createKlingVoice(
         WorkspaceEntity $workspace,
         UserEntity $user,
@@ -194,6 +234,12 @@ class KlingVoiceService
         string $audioUrl,
         string $label
     ): FalKlingVoiceEntity {
+        // g01: a clone is paid like any generation; without a tariff it would be free, so it is refused.
+        $model = new \Ai\Domain\ValueObjects\Model(self::CLONE_MODEL);
+        if ($this->calculator && !$this->calculator->isPriced($model)) {
+            throw new DomainException('Le clonage de voix n’a pas encore de tarif : il est fermé pour l’instant.');
+        }
+        $this->billing?->assertCanConsume($workspace, $model);
         try {
             $resp = $this->client->sendSynchronousRequest(
                 'POST',
@@ -210,7 +256,7 @@ class KlingVoiceService
         $content = json_decode(ProviderResponseReader::read($resp), true);
         $falVoiceId = is_array($content) ? trim((string) ($content['voice_id'] ?? '')) : '';
         if ($falVoiceId === '') {
-            throw new ApiException('Kling did not return a usable voice.');
+            throw new ApiException('Kling didn’t return a usable voice.');
         }
 
         $entity = new FalKlingVoiceEntity(
@@ -225,6 +271,9 @@ class KlingVoiceService
         );
 
         $this->em->persist($entity);
+        if ($this->calculator && $this->billing) {
+            $this->billing->consume($workspace, $this->calculator->calculate(1, $model), $model);
+        }
 
         return $entity;
     }

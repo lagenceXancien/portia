@@ -16,7 +16,8 @@ use File\Domain\ValueObjects\Url;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
-use Presentation\AccessControls\StoredFileAccessControl;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use Presentation\RequestHandlers\ClientPresentationPublicAssetRequestHandler;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\FileSystem\CdnInterface;
@@ -37,10 +38,7 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
     {
         $presentation = $this->presentation();
         $file = $this->file();
-        $access = $this->createMock(StoredFileAccessControl::class);
-        $access->method('isOwnedByWorkspace')
-            ->with(self::callback(fn (Id $id): bool => $id->equals($presentation->getWorkspace()->getId())), self::KEY)
-            ->willReturn(true);
+        $access = $this->ownership($presentation, $file, 1);
         $service = $this->createMock(FileService::class);
         $service->method('getFileContents')->with($file)->willReturn('image bytes');
 
@@ -56,8 +54,7 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
     {
         $presentation = $this->presentation();
         $file = $this->file();
-        $access = $this->createMock(StoredFileAccessControl::class);
-        $access->method('isOwnedByWorkspace')->willReturn(false);
+        $access = $this->ownership($presentation, $file, 0);
         $service = $this->createMock(FileService::class);
         $service->expects(self::never())->method('getFileContents');
 
@@ -75,8 +72,8 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
         $file = $this->file();
         $files = $this->createMock(FileRepositoryInterface::class);
         $files->expects(self::never())->method('ofId');
-        $access = $this->createMock(StoredFileAccessControl::class);
-        $access->expects(self::never())->method('isOwnedByWorkspace');
+        $access = $this->createMock(EntityManagerInterface::class);
+        $access->expects(self::never())->method('getConnection');
         $handler = new ClientPresentationPublicAssetRequestHandler(
             $this->presentations($presentation),
             new ClientPresentationPublicAccess(),
@@ -97,7 +94,7 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
         ClientPresentationEntity $presentation,
         FileEntity $file,
         FileService $service,
-        StoredFileAccessControl $access,
+        EntityManagerInterface $access,
     ): ClientPresentationPublicAssetRequestHandler {
         $files = $this->createMock(FileRepositoryInterface::class);
         $files->method('ofId')
@@ -112,6 +109,21 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
             $this->cdn(),
             $access,
         );
+    }
+
+    /** Answers the two ownership counts: the library, then the sources. */
+    private function ownership(ClientPresentationEntity $presentation, FileEntity $file, int $libraryItems): EntityManagerInterface
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('fetchOne')
+            ->with(self::anything(), self::callback(fn (array $parameters): bool =>
+                $parameters['workspace'] === $presentation->getWorkspace()->getId()->getValue()->getBytes()
+                && $parameters['file'] === $file->getId()->getValue()->getBytes()))
+            ->willReturnOnConsecutiveCalls($libraryItems, 0);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+
+        return $entityManager;
     }
 
     private function presentations(ClientPresentationEntity $presentation): ClientPresentationRepositoryInterface
@@ -132,14 +144,15 @@ final class ClientPresentationPublicAssetRequestHandlerTest extends TestCase
 
     private function request(ClientPresentationEntity $presentation, FileEntity $file, string $kind): ServerRequest
     {
+        $expires = time() + 3600;
         $signature = (new ClientPresentationPublicAccess())
-            ->signature($presentation, 'asset-block', $kind, (string) $file->getId());
+            ->signature($presentation, 'asset-block', $kind, (string) $file->getId(), $expires);
 
         return (new ServerRequest())
             ->withAttribute('token', $presentation->getPublicToken())
             ->withAttribute('block_id', 'asset-block')
             ->withAttribute('kind', $kind)
-            ->withQueryParams(['s' => $signature]);
+            ->withQueryParams(['s' => $signature, 'e' => (string) $expires]);
     }
 
     private function presentation(): ClientPresentationEntity

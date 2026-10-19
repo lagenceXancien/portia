@@ -88,6 +88,8 @@ class ConversationEntity extends AbstractLibraryItemEntity implements
     #[Override]
     public function getFiles(): Traversable
     {
+        yield from parent::getFiles();
+
         foreach ($this->messages as $message) {
             yield from $message->getFiles();
         }

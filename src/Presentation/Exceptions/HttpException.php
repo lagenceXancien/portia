@@ -15,6 +15,7 @@ class HttpException extends Exception
      * @param StatusCode $statusCode
      * @param null|string $param
      * @param null|Throwable $previous
+     * @param array<string,mixed> $details
      * @return void
      */
     public function __construct(
@@ -23,10 +24,12 @@ class HttpException extends Exception
         public readonly ?string $param = null,
         ?Throwable $previous = null,
         public readonly ?string $errorCode = null,
+        public readonly array $details = [],
     ) {
-        if (is_null($message)) {
-            $message = $previous ? $previous->getMessage() : '';
-        }
+        $message ??= match ($statusCode) {
+            StatusCode::NOT_FOUND => 'Resource not found.',
+            default => 'Request could not be processed.',
+        };
 
         parent::__construct($message, $statusCode->value, $previous);
     }

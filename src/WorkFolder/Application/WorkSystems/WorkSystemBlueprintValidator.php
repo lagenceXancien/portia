@@ -113,9 +113,18 @@ final class WorkSystemBlueprintValidator
     private function normalizeParentage(array $blocks): array
     {
         $phaseKeys = [];
+        $phaseTitles = [];
         foreach ($blocks as $block) {
             if ($block['type'] === BlockRegistry::PHASE) {
                 $phaseKeys[$block['key']] = true;
+                $phaseTitles[mb_strtolower($block['title'])] ??= $block['key'];
+            }
+        }
+        // Un parent désigné par le titre de la phase plutôt que par sa clé
+        // (l'agent l'a fait le 17/09) rejoint cette phase au lieu de « General ».
+        foreach ($blocks as $i => $block) {
+            if ($block['parent_key'] !== '' && !isset($phaseKeys[$block['parent_key']]) && isset($phaseTitles[mb_strtolower($block['parent_key'])])) {
+                $blocks[$i]['parent_key'] = $phaseTitles[mb_strtolower($block['parent_key'])];
             }
         }
 

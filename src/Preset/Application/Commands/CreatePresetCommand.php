@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Preset\Application\Commands;
 
 use Ai\Domain\ValueObjects\Model;
+use File\Domain\Entities\AbstractFileEntity;
+use File\Domain\Entities\ImageFileEntity;
 use Preset\Application\CommandHandlers\CreatePresetCommandHandler;
 use Preset\Domain\ValueObjects\Color;
 use Preset\Domain\ValueObjects\Description;
 use Preset\Domain\ValueObjects\Image;
 use Preset\Domain\ValueObjects\Scope;
+use Preset\Domain\ValueObjects\Settings;
 use Preset\Domain\ValueObjects\Status;
 use Preset\Domain\ValueObjects\Template;
 use Preset\Domain\ValueObjects\Title;
@@ -29,13 +32,21 @@ class CreatePresetCommand
     public ?Template $template = null;
     public ?Image $image = null;
     public ?Color $color = null;
+    public ?Model $model = null;
     public ?Id $categoryId = null;
     public ?bool $lock = null;
     public ?Scope $scope = null;
-    public ?array $settings = null;
-    public ?Model $defaultModel = null;
     public ?WorkspaceEntity $workspace = null;
     public ?UserEntity $user = null;
+    public ?Settings $settings = null;
+
+    /**
+     * Card artwork, already stored. It arrives with the rest of the form, so
+     * the preset and its illustration are written in one go rather than the
+     * preset first and the artwork on a second request.
+     */
+    public ?ImageFileEntity $previewFile = null;
+    public ?AbstractFileEntity $hoverFile = null;
 
     public function __construct(
         string $type,
@@ -75,6 +86,12 @@ class CreatePresetCommand
         return $this;
     }
 
+    public function setModel(null|string|Model $model): self
+    {
+        $this->model = $model instanceof Model ? $model : new Model($model);
+        return $this;
+    }
+
     public function setCategoryId(?string $categoryId): self
     {
         $this->categoryId = $categoryId ? new Id($categoryId) : null;
@@ -89,13 +106,25 @@ class CreatePresetCommand
 
     public function setSettings(?array $settings): self
     {
-        $this->settings = $settings;
+        $this->settings = new Settings($settings);
         return $this;
     }
 
-    public function setDefaultModel(?string $model): self
+    public function setLocked(bool $locked): self
     {
-        $this->defaultModel = new Model($model);
+        $this->lock = $locked;
+        return $this;
+    }
+
+    public function setPreviewFile(?ImageFileEntity $file): self
+    {
+        $this->previewFile = $file;
+        return $this;
+    }
+
+    public function setHoverFile(?AbstractFileEntity $file): self
+    {
+        $this->hoverFile = $file;
         return $this;
     }
 }

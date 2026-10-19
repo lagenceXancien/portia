@@ -7,21 +7,23 @@ const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 
 describe('document editor history controls', () => {
     let editorTemplate;
+    let editorHead;
     let editorScript;
 
     beforeAll(async () => {
-        [editorTemplate, editorScript] = await Promise.all([
+        [editorTemplate, editorHead, editorScript] = await Promise.all([
             readFile(path.join(repositoryRoot, 'resources/views/templates/app/editor.twig'), 'utf8'),
+            readFile(path.join(repositoryRoot, 'resources/views/snippets/head/editor.twig'), 'utf8'),
             readFile(path.join(repositoryRoot, 'resources/assets/js/app/editor.js'), 'utf8'),
         ]);
     });
 
-    it('renders undo and redo controls for desktop and mobile layouts', () => {
-        expect(editorTemplate.match(/class="avata-editor-history-actions(?: md:hidden)?"/g)).toHaveLength(2);
-        expect(editorTemplate.match(/@click="undo\(\)" :disabled="!canUndo"/g)).toHaveLength(2);
-        expect(editorTemplate.match(/@click="redo\(\)" :disabled="!canRedo"/g)).toHaveLength(2);
-        expect(editorTemplate).toContain('ti-arrow-back-up');
-        expect(editorTemplate).toContain('ti-arrow-forward-up');
+    it('renders undo and redo once, in the V5 head bar every layout shares', () => {
+        expect(editorTemplate).toContain("buttons: '/snippets/head/editor.twig'");
+        expect(editorHead.match(/@click="undo\(\)" :disabled="!canUndo"/g)).toHaveLength(1);
+        expect(editorHead.match(/@click="redo\(\)" :disabled="!canRedo"/g)).toHaveLength(1);
+        expect(editorHead).toContain('ti-arrow-back-up');
+        expect(editorHead).toContain('ti-arrow-forward-up');
     });
 
     it('routes toolbar actions through the same history step used by keyboard shortcuts', () => {

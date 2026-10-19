@@ -26,6 +26,7 @@ class ClassificationApi extends AiServicesApi implements
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
+        private ?\Presentation\Services\StudioFeatureGate $features = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -35,6 +36,8 @@ class ClassificationApi extends AiServicesApi implements
 
         /** @var WorkspaceEntity */
         $ws = $request->getAttribute(WorkspaceEntity::class);
+        // Closed by the plan, closed here too, not only on its page (r01).
+        $this->features?->assert($ws, 'classifier');
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();

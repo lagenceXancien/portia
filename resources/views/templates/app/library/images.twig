@@ -22,7 +22,7 @@ list("library/images",
 		</a>
 
 		<div class="flex flex-col gap-1">
-			<h1>{{ __('Image') }}</h1>
+			<h1>{{ __('Images') }}</h1>
 
 			<template x-if="total !== null">
 				<div class="text-sm text-content-dimmed">
@@ -50,7 +50,7 @@ list("library/images",
 					<template x-for="image in column.items" :key="image.id">
 						<li x-data>
 							<div class="relative group bg-line-dimmed">
-								<a :href="`app/imagine/${image.id}`" class="relative">
+								<a :href="`app/imagine/${image.id}`" class="relative" @click="if ($store.montagePick.ids.length && image.output_file) { $event.preventDefault(); $store.montagePick.toggle(image.id) }">
 									<template x-if="image.output_file?.blur_hash">
 										<canvas is="x-blurhash" class="absolute top-0 left-0 w-full h-full" width="56" height="56" :hash="image.output_file.blur_hash" type="color"></canvas>
 									</template>
@@ -59,17 +59,18 @@ list("library/images",
 										<img :src="image.output_file.url" :alt="image.params.prompt || ''" class="object-cover relative" :width="image.output_file.width" :height="image.output_file.height">
 									</template>
 
+                                    <span x-show="image.output_files?.length > 1" class="absolute bottom-2 start-2 z-10 px-2 py-1 text-xs rounded bg-main text-content" x-text="'{{ __(':count images')|e('js') }}'.replace(':count', image.output_files?.length)"></span>
 									<template x-if="!image.output_file">
 										<div class="aspect-square"></div>
 									</template>
 
-									<template x-if="image.state < 3">
-										<div class="absolute top-0 left-0 w-full h-full z-10 flex items-center justify-center">
-											{% include "snippets/spinner.twig" with {size: '2rem'} %}
+									<template x-if="$itemState.inFlight(image.state)">
+										<div class="absolute inset-0 z-10">
+											{% include "/snippets/media-progress.twig" with {size: 40} %}
 										</div>
 									</template>
 
-									<template x-if="image.state == 4">
+									<template x-if="$itemState.failed(image.state)">
 										<div class="absolute top-0 left-0 w-full h-full z-10 flex items-center justify-center">
 											<i class="text-2xl ti ti-photo-x"></i>
 										</div>
@@ -78,29 +79,17 @@ list("library/images",
 									<div class="absolute top-0 left-0 z-10 w-full h-full bg-linear-to-bl from-[rgba(63,66,70,1)] to-[rgba(63,66,70,0)] invisible group-hover:visible"></div>
 								</a>
 
-								<div class="hidden absolute top-2 end-2 z-10 group-hover:block" @click.outside="$refs.context.removeAttribute('data-open')">
-									<button @click="$refs.context.toggleAttribute('data-open')">
-										<i class="text-2xl text-white ti ti-dots-vertical"></i>
-									</button>
+								{% include "snippets/montage-pick.twig" with {id: "image.id", ready: "$itemState.success(image.state) && image.output_file"} %}
 
-									<div class="z-10 menu" x-ref="context">
-										<ul>
-
-											<li>
-												<button class="menu-item" @click.prevent="openWorkFolderLinkModal(image)">
-													<i class="ti ti-folder-symlink"></i>
-													{{ p__("button", "Lier à un dossier") }}
-												</button>
-											</li>
-
-											<li>
-												<button class="menu-item" @click.prevent="currentResource = image; modal.open('delete-modal')">
-													<i class="ti ti-trash"></i>
-													{{ __('Delete') }}
-												</button>
-											</li>
-										</ul>
-									</div>
+								<div class="absolute top-2 end-2 z-20">
+								    {% include 'snippets/context-menu-trigger.twig' with {
+								        on_click: "toggleMenu(image, $event, 'end')",
+								        aria_expanded: "menu?.id === image.id",
+								        label: __('Actions'),
+								        stop: true,
+								        class: 'rounded-lg bg-main/90 p-1',
+								        test_id: 'library-media-actions'
+								    } only %}
 								</div>
 							</div>
 						</li>
@@ -118,9 +107,12 @@ list("library/images",
 		</template>
 	</div>
 
+	{% include "snippets/library/media-menu.twig" %}
+	{% include "snippets/montage-pick-bar.twig" %}
 	{% include "snippets/library/work-folder-link-modal.twig" %}
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+  heading: p__('heading', 'Delete image'),
   message: __('Do you really want to delete the image?'),
   title: '',
   details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')

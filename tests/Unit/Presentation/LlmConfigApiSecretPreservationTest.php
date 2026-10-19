@@ -116,21 +116,30 @@ final class LlmConfigApiSecretPreservationTest extends TestCase
             new ModelRegistrySecretPolicy()
         );
 
-        $this->expectException(UnprocessableEntityException::class);
-        $this->expectExceptionMessage('Authorization');
-
-        $handler->handle(
-            (new ServerRequest())
-                ->withAttribute('id', $id)
-                ->withParsedBody([
-                    'name' => 'Private provider',
-                    'server' => 'https://provider.example/v1',
-                    'headers' => [[
-                        'key' => 'Authorization',
-                        'value' => OptionSecretPolicy::SENTINEL,
-                    ]],
-                ])
-        );
+        try {
+            $handler->handle(
+                (new ServerRequest())
+                    ->withAttribute('id', $id)
+                    ->withParsedBody([
+                        'name' => 'Private provider',
+                        'server' => 'https://provider.example/v1',
+                        'headers' => [[
+                            'key' => 'Authorization',
+                            'value' => OptionSecretPolicy::SENTINEL,
+                        ]],
+                    ])
+            );
+            self::fail('A stale secret sentinel was accepted.');
+        } catch (UnprocessableEntityException $exception) {
+            self::assertSame(
+                'Invalid model registry configuration.',
+                $exception->getMessage(),
+            );
+            self::assertStringNotContainsString(
+                'Authorization',
+                $exception->getMessage(),
+            );
+        }
     }
 
     /** @dataProvider unsafeServerUrlProvider */

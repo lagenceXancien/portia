@@ -23,6 +23,13 @@ interface WorkFolderContextBlockRepositoryInterface extends RepositoryInterface
     public function filterByWorkspace(WorkspaceEntity $workspace): static;
 
     /**
+     * Excludes context sources whose authorization cannot be proven by the
+     * work-folder access model. SharePoint content is retrieved exclusively
+     * through the managed RAG path where Microsoft access is revalidated.
+     */
+    public function excludeExternalManagedSources(): static;
+
+    /**
      * @return array<string,string> source_key => content_hash
      */
     public function hashMapForFolder(WorkFolderEntity $folder): array;

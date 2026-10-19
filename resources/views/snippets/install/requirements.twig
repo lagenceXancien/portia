@@ -1,12 +1,23 @@
 <x-form>
 	<form class="flex flex-col gap-6" @submit.prevent="view('db')">
-		<div class="flex items-center gap-2">
-			<button type="button" @click="view('welcome')" :disabled="isProcessing" class="inline-flex items-center gap-1 text-sm rounded-lg text-content-dimmed hover:text-content">
-				<i class="text-2xl ti ti-square-rounded-arrow-left-filled"></i>
-			</button>
+		<div class="flex flex-col gap-2">
+			<div>
+				<button type="button" @click="view('welcome')" :disabled="isProcessing" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					Back
+					<i class="ti ti-chevron-right"></i>
+				</button>
+			</div>
 
-			<h1>Requirements</h1>
+			<div class="flex flex-col gap-1">
+				<h1>Requirements</h1>
+				<p class="text-sm text-content-dimmed">
+					Your server needs to meet the requirements below before Avatawork can
+					be installed.
+				</p>
+			</div>
 		</div>
+
+		<hr class="border-line">
 
 		<div class="flex flex-col gap-4">
 			<div>
@@ -191,7 +202,7 @@
 		<template x-if="!requirements.is_satisfied">
 			<button type="button" class="w-full button button-dimmed group" :processing="isProcessing" @click="viewRequirement()">
 
-				<i class="ti ti-reload group-[[processing]]:hidden"></i>
+				<i class="ti ti-refresh group-[[processing]]:hidden"></i>
 
 				{% include "snippets/spinner.twig" %}
 

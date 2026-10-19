@@ -51,6 +51,25 @@ export function resolveAdapterAlias(adapters = [], key = '') {
     return (adapters || []).find(adapter => adapter?.model?.key === aliasOf) || direct;
 }
 
+/**
+ * Whether an image model can take a library item as its source.
+ *
+ * Library references selected in the studio are submitted as ids plus their
+ * target input. ImagesApi authorizes each item and turns its stored file into
+ * the same upload field as a local reference. The older singular
+ * `source_image_id` path remains available when reusing a generated result.
+ *
+ * `config.endpoint` is still only a temporary UI heuristic. It intentionally
+ * keeps the picker on cards whose reference route is known until the registry
+ * exposes an explicit, provider-agnostic capability (backlog P2).
+ *
+ * Video frames do not need this check: VideoApi reads the library file itself
+ * and hands the provider a real upload, whoever the provider is.
+ */
+export function supportsLibrarySource(adapter) {
+    return Boolean(adapter?.model?.config?.endpoint);
+}
+
 export function adapterWorkflows(adapter, kind = 'image') {
     const workflows = productConfig(adapter).workflows;
 
@@ -141,10 +160,36 @@ export function productDisplayName(adapter) {
     const variant = String(product.variant_label || '').trim();
 
     if (family && variant) {
-        return `${family} ${variant}`;
+        const rest = variantBeyondFamily(family, variant);
+        return rest ? `${family} ${rest}` : family;
     }
 
     return adapter?.model?.name || '';
+}
+
+/**
+ * Ce que la variante ajoute à sa famille, et rien de plus.
+ *
+ * Huit cartes se nommaient deux fois : « Recraft 4.1 Utility Utility Pro »,
+ * « Veo 3.1 (Fast) Fast », « FLUX.1 [dev] Dev ». La famille et la variante sont
+ * deux données justes prises séparément ; c'est leur mise bout à bout qui
+ * bégayait. Seule la tête de la variante tombe, jamais un mot pris au milieu :
+ * « Kling Image 3 » + « Depuis une image » garde son image finale.
+ */
+function variantBeyondFamily(family, variant) {
+    const normalise = mot => mot.toLowerCase().replace(/[^a-z0-9.]/gi, '');
+    const deja = new Set(
+        String(family).toLowerCase().split(/[^a-z0-9.]+/i).filter(Boolean)
+    );
+
+    const mots = variant.split(/\s+/);
+    let debut = 0;
+
+    while (debut < mots.length && deja.has(normalise(mots[debut]))) {
+        debut += 1;
+    }
+
+    return mots.slice(debut).join(' ').trim();
 }
 
 export function publicModelName(adapter) {
@@ -204,8 +249,21 @@ export function activeModelConfig(adapter, workflow = 'all', kind = 'image') {
 
     if (kind === 'image') {
         if (activeWorkflow === 'image.create') {
-            next.images = null;
-            next.media_inputs = next.media_inputs.filter(input => input.workflows?.includes('image.create'));
+            // Generating from references is creation, not modification. This
+            // used to null out `images` and drop every media input that did not
+            // name image.create explicitly, which hid a model's reference slots
+            // behind the Modifier tab and made a selected model look like it had
+            // lost half its capabilities. Keep them, optional: a reference is an
+            // extra the user may bring, never a precondition for creating.
+            if (next.images) {
+                next.images = { ...next.images, required: false };
+            }
+
+            // A mask is painted onto a source image, so it has no meaning until
+            // there is something to edit.
+            next.media_inputs = next.media_inputs
+                .filter(input => !isMaskInput(input))
+                .map(input => (input.required ? { ...input, required: false } : input));
         }
 
         if (activeWorkflow === 'image.edit' || activeWorkflow === 'image.pattern') {
@@ -216,13 +274,19 @@ export function activeModelConfig(adapter, workflow = 'all', kind = 'image') {
     }
 
     if (kind === 'video') {
-        if (next.frames?.workflow_limits?.[activeWorkflow]) {
-            next.frames = {
-                ...next.frames,
-                limit: next.frames.workflow_limits[activeWorkflow],
-            };
+        // Recette fournisseur : les frames initiale/finale de Kling O1 Standard
+        // acceptent 5 ou 10 s, contrairement aux durées du parcours Référence.
+        if (activeWorkflow === 'video.create'
+            && (next.frames?.endpoint || next.endpoint) === '/fal-ai/kling-video/o1/standard/image-to-video') {
+            next.params = next.params.map(param => param.key === 'duration'
+                ? { ...param, options: (param.options || []).filter(option => ['5', '10'].includes(String(option.value))) }
+                : param);
         }
-
+        // Rien ici ne réduit ce qu'un modèle sait faire selon l'onglet. Deux
+        // cartes Seedance plafonnaient leurs références à deux en « Créer »
+        // alors que la même clé et le même endpoint en acceptent neuf sous
+        // « Référence » : le modèle semblait perdre la moitié de ses
+        // capacités selon l'endroit d'où on le regardait.
         if (activeWorkflow === 'video.create' && next.frames) {
             const requiredInputs = productConfig(adapter).required_inputs || [];
             const requiresFrame = requiredInputs.some(input => [
@@ -242,6 +306,21 @@ export function activeModelConfig(adapter, workflow = 'all', kind = 'image') {
     }
 
     return next;
+}
+
+/**
+ * A media input that carries a painted mask rather than an uploaded asset.
+ *
+ * Mirrors `isMaskReferenceInput` in model-params.js; kept local so this module
+ * stays importable by the studios without pulling the presentation layer in.
+ */
+function isMaskInput(input) {
+    const haystack = [input?.key, input?.field, input?.label]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+    return haystack.includes('mask');
 }
 
 function filterWorkflowItems(items = [], workflow = null) {

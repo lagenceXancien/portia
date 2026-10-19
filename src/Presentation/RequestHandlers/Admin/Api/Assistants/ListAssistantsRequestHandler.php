@@ -19,12 +19,15 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
+use Presentation\Validation\ValidatesUuidInput;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 
 #[Route(path: '/', method: RequestMethod::GET)]
 class ListAssistantsRequestHandler extends AssistantsApi implements
     RequestHandlerInterface
 {
+    use ValidatesUuidInput;
+
     public function __construct(
         private Dispatcher $dispatcher
     ) {}
@@ -60,6 +63,14 @@ class ListAssistantsRequestHandler extends AssistantsApi implements
 
         if (property_exists($params, 'query') && $params->query) {
             $cmd->query = $params->query;
+        }
+
+        if (property_exists($params, 'category') && $params->category) {
+            if (!$this->isValidUuidInput($params->category)) {
+                throw new ValidationException('Invalid category', 'category');
+            }
+
+            $cmd->setCategory($params->category);
         }
 
         if (property_exists($params, 'sort') && $params->sort) {

@@ -15,6 +15,8 @@ use Workspace\Infrastructure\Repositories\DoctrineOrm\WorkspaceRepository;
 use Workspace\Infrastructure\Security\ByokSecretCipher;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 use Workspace\Infrastructure\Security\KeyEncryptionKeyProviderInterface;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Infrastructure\Repositories\DoctrineOrm\WorkspaceMembershipRepository;
 
 class WorkspaceModuleBootstrapper implements BootstrapperInterface
 {
@@ -35,6 +37,10 @@ class WorkspaceModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             WorkspaceRepositoryInterface::class,
             WorkspaceRepository::class
+        );
+        $this->app->set(
+            WorkspaceMembershipRepositoryInterface::class,
+            WorkspaceMembershipRepository::class,
         );
 
         if (

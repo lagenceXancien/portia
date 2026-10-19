@@ -6,6 +6,12 @@ namespace ClientPresentation\Application\Services;
 
 final class ClientPresentationRenderer
 {
+    public function __construct(
+        /** The product's name set in Settings › General, shown when the folder has no branding (r05). */
+        #[\Easy\Container\Attributes\Inject('option.site.name')]
+        private mixed $siteName = null,
+    ) {}
+
     /**
      * @return array<int,array<string,mixed>>
      */
@@ -13,7 +19,11 @@ final class ClientPresentationRenderer
     {
         $blocks = is_array($content['blocks'] ?? null) ? $content['blocks'] : [];
 
-        return array_values(array_filter($blocks, 'is_array'));
+        // An empty line or heading (a template's hint not written in) is not shown.
+        return array_values(array_filter($blocks, static fn (mixed $block): bool => is_array($block) && !(
+            in_array($block['type'] ?? null, ['paragraph', 'header'], true)
+            && trim(strip_tags((string) ($block['data']['text'] ?? ''))) === ''
+        )));
     }
 
     public function plainText(array $content): string
@@ -35,11 +45,32 @@ final class ClientPresentationRenderer
         return trim(implode("\n\n", array_filter($parts)));
     }
 
+    /**
+     * A presentation opens on its title heading: it is the export's title,
+     * not a second one under it.
+     *
+     * @return array{0:string,1:array<int,array<string,mixed>>}
+     */
+    private function titleAndBody(string $title, array $content): array
+    {
+        $blocks = $this->blocks($content);
+        $first = $blocks[0] ?? null;
+
+        if (($first['type'] ?? null) === 'header' && (int) ($first['data']['level'] ?? 0) === 1) {
+            $heading = html_entity_decode(strip_tags((string) $first['data']['text']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return [trim($heading), array_slice($blocks, 1)];
+        }
+
+        return [$title, $blocks];
+    }
+
     public function exportMarkdown(string $title, array $content): string
     {
+        [$title, $blocks] = $this->titleAndBody($title, $content);
         $parts = ['# ' . trim($title)];
 
-        foreach ($this->blocks($content) as $block) {
+        foreach ($blocks as $block) {
             $data = is_array($block['data'] ?? null) ? $block['data'] : [];
             $type = (string) ($block['type'] ?? '');
 
@@ -82,14 +113,15 @@ final class ClientPresentationRenderer
     {
         $brandingTitle = trim((string) ($options['branding_title'] ?? ''));
         $brandingNote = trim((string) ($options['branding_note'] ?? ''));
+        [$title, $blocks] = $this->titleAndBody($title, $content);
         $body = implode("\n", array_map(
             fn (array $block): string => $this->blockHtml($block),
-            $this->blocks($content)
+            $blocks
         ));
         $safeTitle = $this->escape($title);
         $brand = $brandingTitle !== ''
             ? '<div class="brand">' . $this->escape($brandingTitle) . '</div>'
-            : '<div class="brand">Avatawork</div>';
+            : '<div class="brand">' . $this->escape(is_string($this->siteName) && trim($this->siteName) !== '' ? trim($this->siteName) : 'Avatawork') . '</div>';
         $note = $brandingNote !== ''
             ? '<p class="muted">' . nl2br($this->escape($brandingNote)) . '</p>'
             : '';
@@ -169,7 +201,7 @@ final class ClientPresentationRenderer
             ));
             $media = '';
             if ($url !== '' && $mode === 'attachment') {
-                $media = '<p><a href="' . $this->escape($url) . '">Ouvrir la pièce jointe</a></p>';
+                $media = '<p><a href="' . $this->escape($url) . '">' . $this->escape(__('Open attachment')) . '</a></p>';
             } elseif ($url !== '' && ($data['asset_type'] ?? '') === 'image') {
                 $media = '<img src="' . $this->escape($url) . '" alt="">';
             } elseif ($url !== '' && ($data['asset_type'] ?? '') === 'video') {
@@ -177,7 +209,7 @@ final class ClientPresentationRenderer
             } elseif ($url !== '' && ($data['asset_type'] ?? '') === 'audio') {
                 $media = '<audio src="' . $this->escape($url) . '" controls></audio>';
             } elseif ($url !== '') {
-                $media = '<p><a href="' . $this->escape($url) . '">Ouvrir asset</a></p>';
+                $media = '<p><a href="' . $this->escape($url) . '">' . $this->escape(__('Open asset')) . '</a></p>';
             }
 
             return '<article class="asset ' . $mode . '">'

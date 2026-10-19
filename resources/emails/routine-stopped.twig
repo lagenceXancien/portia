@@ -1,0 +1,15 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ ((skipped ?? false) ? __('Avatawork — the routine “:name” skipped a run') : __('Avatawork — the routine “:name” has stopped'))|replace({':name': name}) }}{% endblock %}
+
+{% block content %}
+<div>
+{% if skipped|default(false) %}
+<p>{{ __('Your routine “:name” skipped a run: :reason.')|replace({':name': name, ':reason': reason}) }}</p>
+<p><a href="{{ routines_url }}">{{ __('Open your routines') }}</a> {{ __('to check it. Sign-in required.') }}</p>
+{% else %}
+<p>{{ __('Your routine “:name” no longer runs: :reason.')|replace({':name': name, ':reason': reason}) }}</p>
+<p><a href="{{ routines_url }}">{{ __('Open your routines') }}</a> {{ __('to resume or edit it. Sign-in required.') }}</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\AccessControls;
 
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Domain\ValueObjects\Visibility;
 use Assistant\Application\Commands\ReadAssistantCommand;
 use Assistant\Domain\Entities\AssistantEntity;
@@ -15,12 +18,14 @@ use Presentation\Exceptions\NotFoundException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
+use User\Domain\ValueObjects\Role;
 
 class AssistantAccessControl
 {
     public function __construct(
         private Dispatcher $dispatcher,
         private WorkspaceModelAccessService $modelAccess,
+        private ?AccessDecisionService $access = null,
     ) {
     }
 
@@ -33,12 +38,44 @@ class AssistantAccessControl
             $assistant = $this->getItem($assistant);
         }
 
+        $capability = match ($permission) {
+            Permission::ASSISTANT_USE => AccessCapability::USE,
+            Permission::ASSISTANT_EDIT => AccessCapability::EDIT,
+            Permission::ASSISTANT_DELETE => AccessCapability::TRASH,
+            default => null,
+        };
+
+        if ($user->getRole() === Role::ADMIN) {
+            if ($capability !== null && $this->access !== null) {
+                $this->access->isGranted($capability, $user, $assistant);
+            }
+            return true;
+        }
+
+        if ($this->access !== null && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            $publicUse = $permission === Permission::ASSISTANT_USE
+                && $assistant->getVisibility() === Visibility::PUBLIC;
+            if (
+                $capability === null
+                || (!$publicUse && !$this->access->isGranted($capability, $user, $assistant))
+            ) {
+                return false;
+            }
+
+            return $permission !== Permission::ASSISTANT_USE
+                || ($assistant->getStatus() === Status::ACTIVE && $this->isPlanGranted($user, $assistant));
+        }
+
         $isGranted = match ($permission) {
             Permission::ASSISTANT_DELETE => $this->canDelete($user, $assistant),
             Permission::ASSISTANT_EDIT => $this->canEdit($user, $assistant),
             Permission::ASSISTANT_USE => $this->canUse($user, $assistant),
             default =>  false
         };
+
+        if ($capability !== null) {
+            $this->access?->compareLegacyDecision($isGranted, $capability, $user, $assistant);
+        }
 
         return $isGranted;
     }
@@ -52,14 +89,24 @@ class AssistantAccessControl
             $assistant = $this->getItem($assistant);
         }
 
+        if ($user->getRole() === Role::ADMIN) {
+            $this->isGranted($permission, $user, $assistant);
+            return;
+        }
+
         if ($permission === Permission::ASSISTANT_USE) {
-            if (!$this->isVisibilityAccessible($user, $assistant)) {
+            $readable = $this->access !== null
+                && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+                    ? ($assistant->getVisibility() === Visibility::PUBLIC
+                        || $this->access->isGranted(AccessCapability::READ, $user, $assistant))
+                    : $this->isVisibilityAccessible($user, $assistant);
+            if (!$readable) {
                 throw new NotFoundException();
             }
 
             if ($assistant->getStatus() !== Status::ACTIVE) {
                 throw new HttpException(
-                    'Cet assistant est inactif.',
+                    'This assistant is inactive.',
                     StatusCode::FORBIDDEN,
                     errorCode: 'assistant_inactive'
                 );
@@ -67,7 +114,7 @@ class AssistantAccessControl
 
             if (!$this->isPlanGranted($user, $assistant)) {
                 throw new HttpException(
-                    'Cet assistant n’est pas inclus dans votre forfait.',
+                    'This assistant isn’t included in your plan.',
                     StatusCode::FORBIDDEN,
                     errorCode: 'assistant_not_granted'
                 );
@@ -77,9 +124,13 @@ class AssistantAccessControl
         }
 
         if (!$this->isGranted($permission, $user, $assistant)) {
+            $readable = $this->access !== null
+                && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+                    ? $this->access->isGranted(AccessCapability::READ, $user, $assistant)
+                    : $this->isVisibilityAccessible($user, $assistant);
             if (
                 !$this->isSameWorkspace($user, $assistant)
-                || !$this->isVisibilityAccessible($user, $assistant)
+                || !$readable
             ) {
                 throw new NotFoundException();
             }
@@ -197,13 +248,12 @@ class AssistantAccessControl
             }
         }
 
-        $model = $assistant->getModel()->value;
-
-        return !$model || $this->modelAccess->isAccessible(
-            $workspace,
-            $model,
-            'llm'
-        );
+        // The recommended model is a hint the chat never enforces (generation
+        // always runs on the model the request names), yet a disabled or
+        // retired one blocked the assistant with "not included in your plan"
+        // while the picker still showed it as granted. The hint is surfaced
+        // as `unavailable_recommended_model` in the editor instead.
+        return true;
     }
 
     private function isSameWorkspace(
@@ -223,7 +273,13 @@ class AssistantAccessControl
             /** @var AssistantEntity */
             $item = $this->dispatcher->dispatch($cmd);
         } catch (AssistantNotFoundException $th) {
-            throw new NotFoundException(previous: $th);
+            // Continuing a thread whose assistant was deleted returned a bare
+            // "Resource not found"; name the field so the client can reset it.
+            throw new NotFoundException(
+                'This assistant no longer exists.',
+                'assistant_id',
+                $th
+            );
         }
 
         return $item;

@@ -39,7 +39,8 @@ class ConversationLearningSourceCollector
         $items = $this->library
             ->filterByWorkspace($goal->getWorkspace())
             ->filterByUser($goal->getUser(), $goal->getWorkspace())
-            ->filterByType(ItemType::CONVERSATION);
+            ->filterByType(ItemType::CONVERSATION)
+            ->excludeTemporary();
 
         if ($start) {
             $items = $items->createdAfter($start);

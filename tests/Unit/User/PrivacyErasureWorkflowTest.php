@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\User;
 
-use League\Flysystem\FilesystemOperator;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Billing\Domain\Repositories\SubscriptionRepositoryInterface;
 use Billing\Infrastructure\Payments\PaymentGatewayFactoryInterface;
@@ -20,7 +19,6 @@ use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
-use Shared\Infrastructure\FileSystem\StorageResolver;
 use User\Application\Privacy\PrivacyErasureStatus;
 use User\Application\Privacy\PrivacyErasureStep;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
@@ -59,8 +57,6 @@ final class PrivacyErasureWorkflowTest extends TestCase
     private PrivacyAssetRevalidator $revalidator;
     private PrivacyErasureAssetStore $assets;
     private PrivacyErasureStore $store;
-    private string $attestationFile;
-
     protected function setUp(): void
     {
         $this->connection = DriverManager::getConnection([
@@ -73,25 +69,9 @@ final class PrivacyErasureWorkflowTest extends TestCase
         $this->em = $this->createMock(EntityManagerInterface::class);
         $this->em->method('getConnection')->willReturn($this->connection);
         $this->hasher = new PrivacySubjectHasher('privacy-test-key');
-        $attestationFile = tempnam(
-            sys_get_temp_dir(),
-            'avatawork-privacy-attestation-'
-        );
-        if ($attestationFile === false) {
-            self::fail('Unable to create privacy attestation fixture.');
-        }
-        $this->attestationFile = $attestationFile;
-        file_put_contents($this->attestationFile, 'signed D-04 test fixture');
-        $attestationDigest = hash_file('sha256', $this->attestationFile);
-        if ($attestationDigest === false) {
-            self::fail('Unable to hash privacy attestation fixture.');
-        }
         $this->governance = new PrivacyGovernance(
             $this->em,
-            true,
             'retention-v1',
-            $attestationDigest,
-            $this->attestationFile,
         );
         $this->inventory = new PrivacyInventoryService(
             $this->em,
@@ -111,9 +91,6 @@ final class PrivacyErasureWorkflowTest extends TestCase
     protected function tearDown(): void
     {
         $this->connection->close();
-        if (isset($this->attestationFile)) {
-            @unlink($this->attestationFile);
-        }
     }
 
     public function testDryRunInventoryDoesNotWriteAndHoldBlocksExecution(): void
@@ -146,22 +123,16 @@ final class PrivacyErasureWorkflowTest extends TestCase
         self::assertTrue($decision->legalHold);
         self::assertFalse($decision->allowed);
 
-        $unconfigured = new PrivacyGovernance(
-            $this->em,
-            false,
-            null,
-            null
-        );
+        $unconfigured = new PrivacyGovernance($this->em);
         self::assertFalse($unconfigured->decision($digest)->allowed);
+    }
 
-        $mismatchedEvidence = new PrivacyGovernance(
-            $this->em,
-            true,
-            'retention-v1',
-            str_repeat('f', 64),
-            $this->attestationFile,
-        );
-        self::assertFalse($mismatchedEvidence->decision($digest)->allowed);
+    public function testImmediateModeDoesNotRequireExternalAttestation(): void
+    {
+        $governance = new PrivacyGovernance($this->em);
+
+        self::assertTrue($governance->executionIsConfigured());
+        self::assertTrue($governance->decision('unheld-test-subject')->allowed);
     }
 
     public function testRequestIsIdempotentResumableAndReceiptHasNoPii(): void
@@ -247,9 +218,10 @@ final class PrivacyErasureWorkflowTest extends TestCase
     public function testRequestWritesOnlyPseudonymizedSecurityAuditData(): void
     {
         $audit = $this->securityAudit();
-        /** @var PrivacyErasureExecutor $executor */
-        $executor = (new ReflectionClass(PrivacyErasureExecutor::class))
-            ->newInstanceWithoutConstructor();
+        $this->connection->executeStatement('DELETE FROM subscription');
+        $executor = $this->executor(
+            $this->createMock(VectorStoreInterface::class)
+        );
         $orchestrator = new PrivacyErasureOrchestrator(
             $this->inventory,
             $this->hasher,
@@ -260,6 +232,7 @@ final class PrivacyErasureWorkflowTest extends TestCase
         );
 
         $receipt = $orchestrator->request($this->user);
+        self::assertSame(PrivacyErasureStatus::COMPLETED, $receipt->status);
         $row = $this->connection->fetchAssociative(
             'SELECT event_type, actor_ref, subject_ref, metadata'
             . ' FROM security_audit_log'
@@ -557,6 +530,29 @@ final class PrivacyErasureWorkflowTest extends TestCase
             $this->userId
         );
         self::assertGreaterThan(0, array_sum($deleted));
+        foreach ([
+            'microsoft_workspace_identity',
+            'microsoft_delegated_credential',
+            'microsoft_token_secret',
+            'microsoft_identity_migration_issue',
+            'workspace_membership',
+            'sharepoint_document_user_access',
+        ] as $deletedPersonalTable) {
+            self::assertSame(
+                0,
+                (int) $this->connection->fetchOne(
+                    'SELECT COUNT(*) FROM ' . $deletedPersonalTable,
+                ),
+                $deletedPersonalTable . ' must not retain a deleted user.',
+            );
+        }
+        self::assertSame(
+            1,
+            (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM microsoft_tenant_connection',
+            ),
+            'The workspace-level Microsoft configuration must be retained.',
+        );
         self::assertSame(
             0,
             (int) $this->connection->fetchOne(
@@ -629,57 +625,6 @@ final class PrivacyErasureWorkflowTest extends TestCase
                 'SELECT COUNT(*) FROM privacy_erasure_asset'
             )
         );
-    }
-
-    public function testFileWrittenBeforeAChangeOfStorageIsErasedWhereItIs(): void
-    {
-        $plan = new PrivacyAssetPlan(
-            [[
-                'id' => Uuid::fromBytes($this->exclusiveFileId)->toString(),
-                'storage' => 'local',
-                'object_key' => 'users/private-output.png',
-            ]],
-            [Uuid::fromBytes($this->exclusiveFileId)->toString()],
-            1
-        );
-        $receipt = $this->store->createOrLoad(
-            $this->user,
-            $this->hasher->forUser($this->user),
-            $this->inventory->preview($this->user),
-            $plan,
-            $this->governance->decision($this->hasher->forUser($this->user))
-        );
-
-        // New files now go to the object storage; this one is still on the disk.
-        $objectStorage = $this->createMock(CdnInterface::class);
-        $objectStorage->method('getAdapterLookupKey')->willReturn('s3');
-        $objectStorage->expects(self::never())->method('fileExists');
-        $objectStorage->expects(self::never())->method('delete');
-        $disk = $this->createMock(FilesystemOperator::class);
-        $disk->expects(self::once())
-            ->method('fileExists')
-            ->with('users/private-output.png')
-            ->willReturn(true);
-        $disk->expects(self::once())
-            ->method('delete')
-            ->with('users/private-output.png');
-        $storages = $this->createMock(StorageResolver::class);
-        $storages->expects(self::once())
-            ->method('forKey')
-            ->with('local')
-            ->willReturn($disk);
-
-        $deleted = (new PrivacyStorageEraser(
-            $this->store,
-            $this->assets,
-            $this->revalidator,
-            $this->createMock(VectorStoreInterface::class),
-            $objectStorage,
-            $this->createMock(PrivateStorageInterface::class),
-            $storages,
-        ))->deleteFiles($receipt->receiptId);
-
-        self::assertSame(1, $deleted);
     }
 
     public function testPartialFileFailureCanResumeWithoutDoubleDelete(): void
@@ -1127,6 +1072,68 @@ final class PrivacyErasureWorkflowTest extends TestCase
             'email_at_link' => 'person@example.test',
             'user_id' => $this->userId,
         ], ['user_id' => ParameterType::BINARY]);
+
+        $tenantConnectionId = Uuid::uuid4()->getBytes();
+        $identityId = Uuid::uuid4()->getBytes();
+        $credentialId = Uuid::uuid4()->getBytes();
+        $this->connection->insert('microsoft_tenant_connection', [
+            'id' => $tenantConnectionId,
+            'workspace_id' => $this->sharedWorkspaceId,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+        ]);
+        $this->connection->insert('microsoft_workspace_identity', [
+            'id' => $identityId,
+            'workspace_id' => $this->sharedWorkspaceId,
+            'tenant_connection_id' => $tenantConnectionId,
+            'user_id' => $this->userId,
+            'object_id' => '0ee7d545-bff0-4e0e-819a-f32c4b45003a',
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'tenant_connection_id' => ParameterType::BINARY,
+            'user_id' => ParameterType::BINARY,
+        ]);
+        $this->connection->insert('microsoft_delegated_credential', [
+            'id' => $credentialId,
+            'workspace_id' => $this->sharedWorkspaceId,
+            'identity_id' => $identityId,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'identity_id' => ParameterType::BINARY,
+        ]);
+        $this->connection->insert('microsoft_token_secret', [
+            'id' => Uuid::uuid4()->getBytes(),
+            'workspace_id' => $this->sharedWorkspaceId,
+            'credential_id' => $credentialId,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'credential_id' => ParameterType::BINARY,
+        ]);
+        $this->connection->insert('microsoft_identity_migration_issue', [
+            'identity_id' => $identityId,
+        ], ['identity_id' => ParameterType::BINARY]);
+        $this->connection->insert('workspace_membership', [
+            'id' => Uuid::uuid4()->getBytes(),
+            'workspace_id' => $this->sharedWorkspaceId,
+            'user_id' => $this->userId,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'user_id' => ParameterType::BINARY,
+        ]);
+        $this->connection->insert('sharepoint_document_user_access', [
+            'id' => Uuid::uuid4()->getBytes(),
+            'workspace_id' => $this->sharedWorkspaceId,
+            'user_id' => $this->userId,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'user_id' => ParameterType::BINARY,
+        ]);
     }
 
     private function insertUser(
@@ -1325,6 +1332,21 @@ final class PrivacyErasureWorkflowTest extends TestCase
             'CREATE TABLE federated_identity (provider VARCHAR(32) NOT NULL'
             . ', subject VARCHAR(255) NOT NULL, email_at_link VARCHAR(320)'
             . ', user_id BLOB NOT NULL, PRIMARY KEY(provider, subject))',
+            'CREATE TABLE microsoft_tenant_connection (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL)',
+            'CREATE TABLE microsoft_workspace_identity (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL, tenant_connection_id BLOB NOT NULL'
+            . ', user_id BLOB NOT NULL, object_id VARCHAR(36) NOT NULL)',
+            'CREATE TABLE microsoft_delegated_credential (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL, identity_id BLOB NOT NULL)',
+            'CREATE TABLE microsoft_token_secret (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL, credential_id BLOB NOT NULL)',
+            'CREATE TABLE microsoft_identity_migration_issue ('
+            . 'identity_id BLOB PRIMARY KEY)',
+            'CREATE TABLE workspace_membership (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL, user_id BLOB NOT NULL)',
+            'CREATE TABLE sharepoint_document_user_access (id BLOB PRIMARY KEY'
+            . ', workspace_id BLOB NOT NULL, user_id BLOB NOT NULL)',
             'CREATE TABLE affiliate (id BLOB PRIMARY KEY, user_id BLOB NOT NULL'
             . ', payout_method VARCHAR(255), paypal_email VARCHAR(255)'
             . ', bank_requisites VARCHAR(255), code VARCHAR(255) NOT NULL)',

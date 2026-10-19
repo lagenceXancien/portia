@@ -77,6 +77,14 @@ class WordDocumentReader implements DocumentReaderInterface
             foreach ($section->getElements() as $childSection) {
                 $text = $this->concatenate($text, $this->extractTextFromDocxNode($childSection));
             }
+        } elseif (method_exists($section, 'getRows')) {
+            foreach ($section->getRows() as $row) {
+                $text = $this->concatenate($text, $this->extractTextFromDocxNode($row));
+            }
+        } elseif (method_exists($section, 'getCells')) {
+            foreach ($section->getCells() as $cell) {
+                $text = $this->concatenate($text, $this->extractTextFromDocxNode($cell));
+            }
         } elseif (method_exists($section, 'getText')) {
             $text = $this->concatenate($text, $this->toString($section->getText()));
         }

@@ -9,6 +9,7 @@ use Assistant\Domain\Exceptions\AssistantNotFoundException;
 use Assistant\Domain\Scope;
 use Assistant\Domain\ValueObjects\SortParameter;
 use Assistant\Domain\ValueObjects\Status;
+use Category\Domain\Entities\CategoryEntity;
 use Shared\Domain\Repositories\RepositoryInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
@@ -18,7 +19,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * This interface defines the contract for an assistant repository.
- * It extends the RepositoryInterface and provides additional methods specific 
+ * It extends the RepositoryInterface and provides additional methods specific
  * to assistant entities.
  */
 interface AssistantRepositoryInterface extends RepositoryInterface
@@ -27,7 +28,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
      * Add an assistant entity to the repository.
      *
      * @param AssistantEntity $assistant The assistant entity to add.
-     * @return static Returns an instance of the repository with the added 
+     * @return static Returns an instance of the repository with the added
      * assistant entity.
      */
     public function add(AssistantEntity $assistant): static;
@@ -36,7 +37,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
      * Remove an assistant entity from the repository.
      *
      * @param AssistantEntity $assistant The assistant entity to remove.
-     * @return static Returns an instance of the repository without the removed 
+     * @return static Returns an instance of the repository without the removed
      * assistant entity.
      */
     public function remove(AssistantEntity $assistant): static;
@@ -52,7 +53,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
 
     /**
      * Filters entities owned by user.
-     * 
+     *
      * @param Id|UserEntity $user
      * @return static
      */
@@ -60,15 +61,18 @@ interface AssistantRepositoryInterface extends RepositoryInterface
 
     /**
      * Filters entities owned by workspace.
-     * 
+     *
      * @param Id|WorkspaceEntity $workspace
      * @return static
      */
     public function filterByWorkspace(Id|WorkspaceEntity $workspace): static;
+    public function filterByCategory(Id|CategoryEntity $category): static;
+
+    public function excludeOwnedBy(Id|UserEntity $user): static;
 
     /**
      * Filters entities accssible to user within workspace.
-     * 
+     *
      * @param Id|UserEntity $user
      * @param Id|WorkspaceEntity $workspace
      * @return static
@@ -81,7 +85,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
 
     /**
      * Filter the assistant entities in the repository by status.
-     * 
+     *
      * @param Status $status
      * @return static
      */
@@ -97,7 +101,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
      * Filter the assistant entities in the repository by search query.
      *
      * @param string $query The search query to filter by.
-     * @return static Returns an instance of the repository with the filtered 
+     * @return static Returns an instance of the repository with the filtered
      * assistant entities.
      */
     public function search(string $query): static;
@@ -107,7 +111,7 @@ interface AssistantRepositoryInterface extends RepositoryInterface
      *
      * @param SortDirection $dir The sort direction.
      * @param SortParameter|null $param The sort parameter (optional).
-     * @return static Returns an instance of the repository with the sorted 
+     * @return static Returns an instance of the repository with the sorted
      * assistant entities.
      */
     public function sort(

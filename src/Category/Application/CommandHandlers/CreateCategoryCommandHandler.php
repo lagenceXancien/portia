@@ -21,7 +21,8 @@ class CreateCategoryCommandHandler
     public function handle(CreateCategoryCommand $cmd): CategoryEntity
     {
         $category = new CategoryEntity(
-            title: $cmd->title
+            title: $cmd->title,
+            targets: $cmd->targets,
         );
 
         // Add entoty to repository

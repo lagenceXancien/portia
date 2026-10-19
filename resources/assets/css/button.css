@@ -8,7 +8,7 @@
 
         text-center
         text-base
-        font-medium
+        font-semibold
 
         transition-colors
 
@@ -18,7 +18,9 @@
         outline-offset-2
         outline-button
         whitespace-nowrap
-        cursor-pointer;
+        cursor-pointer
+
+        shrink-0;
 
   & i {
     @apply text-2xl;
@@ -27,6 +29,10 @@
   &:disabled {
     @apply bg-line-dimmed
             text-content;
+  }
+
+  & kbd {
+    @apply bg-current/15 border-none text-inherit;
   }
 }
 
@@ -76,6 +82,7 @@ button {
         focus:outline-hidden;
 }
 
+/* Avatawork : variante discrète (barres d'outils des Studios, Dossiers). */
 .button-ghost {
   @apply bg-transparent
         text-content-dimmed
@@ -106,6 +113,8 @@ button {
   @apply h-6 px-1.5 gap-1;
 }
 
+/* ---- Avatawork : boutons propres à ses écrans. ---- */
+
 .button.icon-only {
   width: 3rem;
   padding-inline: 0;
@@ -118,12 +127,4 @@ button {
 
 .button-xs.icon-only {
   width: 1.5rem;
-}
-
-.workflow-tabs {
-  scrollbar-width: thin;
-}
-
-.workflow-tab-button.button-xs {
-  @apply h-8 px-2 py-0 leading-none;
 }

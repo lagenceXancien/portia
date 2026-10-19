@@ -11,14 +11,13 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Exceptions\HttpException;
-use Presentation\Resources\CountResource;
-use Presentation\Response\JsonResponse;
+use Presentation\Services\CountResponseFactory;
 use Presentation\Validation\ValidationException;
+use Presentation\Validation\ValidatesUuidInput;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
-use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -26,66 +25,120 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class CountAssistantsRequestHandler extends AssistantApi implements
     RequestHandlerInterface
 {
+    use ValidatesUuidInput;
+
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private CountResponseFactory $responses,
     ) {
     }
 
-    /**
-     * @throws NoHandlerFoundException
-     */
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         /** @var WorkspaceEntity */
-        $ws = $request->getAttribute(WorkspaceEntity::class);
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
 
         $params = (object) $request->getQueryParams();
+        $command = $this->createCommand($user, $workspace);
+        $this->applyPlanScope($command, $params, $workspace);
+        $this->applyOwnerScope($command, $params, $workspace, $user);
+        $this->applyQuery($command, $params);
+        $this->applyCategory($command, $params);
 
-        $cmd = new CountAssistantsCommand();
-        $cmd->status = Status::ACTIVE;
-        $cmd->user = $user;
-        $cmd->workspace = $ws;
+        /** @var int */
+        $count = $this->dispatcher->dispatch($command);
+        return $this->responses->create($count);
+    }
 
-        $config = $ws->getSubscription()?->getPlan()->getConfig();
+    private function createCommand(
+        UserEntity $user,
+        WorkspaceEntity $workspace,
+    ): CountAssistantsCommand {
+        $command = new CountAssistantsCommand();
+        $command->status = Status::ACTIVE;
+        $command->user = $user;
+        $command->workspace = $workspace;
+
+        return $command;
+    }
+
+    private function applyPlanScope(
+        CountAssistantsCommand $command,
+        object $params,
+        WorkspaceEntity $workspace,
+    ): void {
+        $config = $workspace->getSubscription()?->getPlan()->getConfig();
         if (
             $config
             && $config->assistants !== null
             && !isset($params->all)
             && !property_exists($params, 'owner')
         ) {
-            $cmd->setIds(...$config->assistants);
+            $command->setIds(...$config->assistants);
+        }
+    }
+
+    private function applyOwnerScope(
+        CountAssistantsCommand $command,
+        object $params,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+    ): void {
+        if (!property_exists($params, 'owner')) {
+            return;
         }
 
-        if (property_exists($params, 'owner')) {
-            if ($params->owner === 'workspace') {
-                if (!$ws->getOwner()->getId()->equals($user->getId())) {
-                    throw new HttpException(statusCode: StatusCode::FORBIDDEN);
-                }
-
-                $cmd->scope = null;
-                $cmd->workspace = $ws;
-                $cmd->user = null;
-            } elseif ($params->owner === 'me') {
-                $cmd->scope = null;
-                $cmd->user = $user;
-                $cmd->workspace = $ws;
-            } elseif (!in_array($params->owner, ['me', 'workspace'], true)) {
-                throw new ValidationException('Invalid owner', 'owner');
+        if ($params->owner === 'workspace') {
+            if (!$workspace->getOwner()->getId()->equals($user->getId())) {
+                throw new HttpException(statusCode: StatusCode::FORBIDDEN);
             }
+
+            $command->scope = null;
+            $command->workspace = $workspace;
+            $command->user = null;
+            return;
         }
 
-        if (property_exists($params, 'query') && $params->query) {
-            if (!is_string($params->query)) {
-                throw new ValidationException('Invalid query', 'query');
-            }
-            $cmd->query = $params->query;
+        if ($params->owner === 'me') {
+            $command->scope = null;
+            $command->user = $user;
+            $command->workspace = $workspace;
+            return;
         }
 
-        /** @var int */
-        $count = $this->dispatcher->dispatch($cmd);
-        return new JsonResponse(new CountResource($count));
+        throw new ValidationException('Invalid owner', 'owner');
+    }
+
+    private function applyQuery(
+        CountAssistantsCommand $command,
+        object $params,
+    ): void {
+        if (!property_exists($params, 'query') || !$params->query) {
+            return;
+        }
+
+        if (!is_string($params->query)) {
+            throw new ValidationException('Invalid query', 'query');
+        }
+
+        $command->query = $params->query;
+    }
+
+    private function applyCategory(
+        CountAssistantsCommand $command,
+        object $params,
+    ): void {
+        if (!property_exists($params, 'category') || !$params->category) {
+            return;
+        }
+
+        if (!$this->isValidUuidInput($params->category)) {
+            throw new ValidationException('Invalid category', 'category');
+        }
+
+        $command->setCategory($params->category);
     }
 }

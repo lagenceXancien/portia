@@ -13,11 +13,13 @@ use Easy\HttpServerHandler\HttpServerHandler;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
 
 class ServerRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
-        private DispatcherInterface $dispatcher
+        private DispatcherInterface $dispatcher,
+        private PerformanceRecorder $performance,
     ) {
     }
 
@@ -30,7 +32,14 @@ class ServerRequestHandler implements RequestHandlerInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $route = $this->dispatcher->dispatch($request);
+        $route = $this->performance->measure(
+            'http.route',
+            fn() => $this->route($request),
+            [
+                'method' => $request->getMethod(),
+                'route' => PerformanceRecorder::normalizeRoute($request->getUri()->getPath()),
+            ],
+        );
 
         foreach ($route->getParams() as $param) {
             $request = $request->withAttribute(
@@ -51,6 +60,28 @@ class ServerRequestHandler implements RequestHandlerInterface
             ...$route->getMiddlewares()
         );
 
-        return $handler->handle($request);
+        return $this->performance->measure(
+            'http.pipeline',
+            fn() => $handler->handle($request),
+            [
+                'method' => $request->getMethod(),
+                'route' => PerformanceRecorder::normalizeRoute($request->getUri()->getPath()),
+                'handler' => $route->getRequestHandler()::class,
+            ],
+        );
+    }
+
+    /** HEAD is GET without a body (RFC 9110); mail link scanners send it. */
+    private function route(ServerRequestInterface $request): RouteInterface
+    {
+        try {
+            return $this->dispatcher->dispatch($request);
+        } catch (MethodNotAllowedExceptionInterface $th) {
+            if ($request->getMethod() !== 'HEAD') {
+                throw $th;
+            }
+
+            return $this->dispatcher->dispatch($request->withMethod('GET'));
+        }
     }
 }

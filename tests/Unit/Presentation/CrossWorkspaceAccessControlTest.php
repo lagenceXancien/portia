@@ -102,7 +102,11 @@ final class CrossWorkspaceAccessControlTest extends TestCase
         ));
     }
 
-    public function testRefusalIsAForbiddenAnswer(): void
+    /**
+     * The V5.1 answers an outsider, who may not even read the item, with
+     * "not found": the refusal does not reveal that the item exists.
+     */
+    public function testRefusalIsANotFoundAnswerForAnOutsider(): void
     {
         try {
             $this->presets()->denyUnlessGranted(
@@ -112,7 +116,7 @@ final class CrossWorkspaceAccessControlTest extends TestCase
             );
             self::fail('An outsider edited a workspace preset.');
         } catch (HttpException $exception) {
-            self::assertSame(StatusCode::FORBIDDEN, $exception->statusCode);
+            self::assertSame(StatusCode::NOT_FOUND, $exception->statusCode);
         }
 
         try {
@@ -123,7 +127,7 @@ final class CrossWorkspaceAccessControlTest extends TestCase
             );
             self::fail('An outsider deleted a workspace voice.');
         } catch (HttpException $exception) {
-            self::assertSame(StatusCode::FORBIDDEN, $exception->statusCode);
+            self::assertSame(StatusCode::NOT_FOUND, $exception->statusCode);
         }
     }
 

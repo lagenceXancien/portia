@@ -1,0 +1,19 @@
+{
+  "displayName": "Avatawork SharePoint Delegated",
+  "signInAudience": "AzureADMultipleOrgs",
+  "api": {"requestedAccessTokenVersion": 2},
+  "web": {
+    "redirectUris": ["https://__PRODUCTION_HOST__/microsoft/graph/callback"],
+    "implicitGrantSettings": {"enableAccessTokenIssuance": false, "enableIdTokenIssuance": false}
+  },
+  "requiredResourceAccess": [{
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "resourceAccess": [
+      {"id": "f89c84ef-20d0-4b54-87e9-02e856d66d53", "type": "Scope"},
+      {"id": "7427e0e9-2fba-42fe-b0c0-848c9e6a8182", "type": "Scope"},
+      {"id": "37f7f235-527c-4136-accd-4a02d197296e", "type": "Scope"},
+      {"id": "14dad69e-099b-42c9-810b-d002981feec1", "type": "Scope"}
+    ]
+  }],
+  "notes": "Sites.Selected delegated + offline_access/openid/profile only. Certificate or workload identity required; never reuse SSO or Service client ID."
+}

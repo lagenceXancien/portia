@@ -45,7 +45,7 @@ final class ClientPresentationShareOptionsTest extends TestCase
             ))->handle($request);
         } catch (ValidationException $exception) {
             self::assertSame('password', $exception->getParam());
-            self::assertSame('Le mot de passe est requis pour protéger la présentation.', $exception->getMessage());
+            self::assertSame('A password is required to protect the presentation.', $exception->getMessage());
             return;
         }
 
@@ -70,7 +70,7 @@ final class ClientPresentationShareOptionsTest extends TestCase
             ))->handle($request);
         } catch (ValidationException $exception) {
             self::assertSame('password', $exception->getParam());
-            self::assertSame('Le mot de passe est requis pour protéger la présentation.', $exception->getMessage());
+            self::assertSame('A password is required to protect the presentation.', $exception->getMessage());
             return;
         }
 

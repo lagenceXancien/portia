@@ -25,13 +25,12 @@
 							{{ p__('label', 'API Secret') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input class="pe-11 input" :type="isVisible ? 'text' : 'password'" id="openai.api_secret_key" name="openai[api_secret_key]" autocomplete="off" placeholder="{{ __('Include your Open AI API secret key')|e('html_attr') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.openai.api_secret_key ?? '' }}" required>
-
-							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'openai[api_secret_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.openai.api_secret_key ?? '',
+							placeholder: __('Include your Open AI API secret key')|e('html_attr'),
+							id: 'openai.api_secret_key',
+						} only %}
 					</div>
 
 					<div>
@@ -47,7 +46,7 @@
 							<label class="inline-flex gap-2 items-center ms-auto cursor-pointer">
 								<input type="checkbox" name="openai[custom_keys_enabled]" class="hidden peer" {{ option.openai.custom_keys_enabled is defined and option.openai.custom_keys_enabled ? 'checked' : '' }}>
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Disabled') }}
@@ -77,7 +76,7 @@
 						<label>{{ p__('label', 'Webhook URL') }}</label>
 
 						<div class="flex items-center mt-2 input">
-							<x-copy data-msg="URL copied to clipboard" data-tippy-placement="right" class="badge">
+							<x-copy data-msg="{{ __('URL copied to clipboard') }}" data-tippy-placement="right" class="badge">
 								{{ option.site.url ?? '{{your_domain}}' }}/webhooks/openai
 							</x-copy>
 						</div>
@@ -100,13 +99,11 @@
 							{{ p__('label', 'Webhook secret') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input :type="isVisible ? 'text' : 'password'" id="openai.webhook_secret" name="openai[webhook_secret]" class="input" autocomplete="new-password" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.openai.webhook_secret ?? '' }}" required/>
-
-							<button type="button" class="absolute end-3 top-1/2 text-2xl -translate-y-1/2 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'openai[webhook_secret]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.openai.webhook_secret ?? '',
+							id: 'openai.webhook_secret',
+						} only %}
 
 						<ul class="info mt-2">
 							<li>

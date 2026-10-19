@@ -28,8 +28,6 @@ use Voice\Domain\ValueObjects\Provider;
 class SpeechService implements SpeechServiceInterface
 {
     private array $models = [
-        'simba-multilingual',
-        'simba-english',
         'simba-turbo',
     ];
 

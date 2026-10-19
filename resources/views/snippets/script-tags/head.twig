@@ -44,11 +44,10 @@
       {% endif %}
     },
     companies: [
-      {% for ws in user.owned_workspaces|merge(user.workspaces) %}
+      {% for ws in workspace_selector.data|default([]) %}
       {
         id: `{{ ws.id }}`,
         name: `{{ ws.name }}`,
-        created_at: {{ ws.created_at }},
       },  
       {% endfor %}
     ],

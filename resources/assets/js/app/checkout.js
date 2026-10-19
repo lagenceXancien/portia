@@ -605,7 +605,7 @@ export function checkoutView() {
                     this.processing = null;
                 })
                 .catch(error => {
-                    let msg = 'An unexpected error occurred! Please try again later!';
+                    let msg = __('An unexpected error occurred! Please try again later!');
 
                     this.processing = null;
                     this.error = error.message || msg;

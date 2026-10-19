@@ -5,7 +5,16 @@ declare(strict_types=1);
 namespace Tests\Unit\Ai;
 
 use Ai\Application\Commands\ReadLibraryItemCommand;
+use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Application\Services\TranscriptionActionDocumentFactory;
+use Ai\Application\Services\TranscriptionActionDocumentIdentity;
+use Ai\Application\Services\TranscriptionActionDocumentLookup;
 use Ai\Application\Services\TranscriptionActionDocumentService;
+use Ai\Application\Services\TranscriptionActionDocumentWriter;
+use Ai\Application\Services\TranscriptionActionPromptBuilder;
+use Ai\Application\Services\TranscriptionAiGenerator;
+use Ai\Application\Services\TranscriptionContentContextBuilder;
+use Ai\Application\Services\WorkspaceCreditRecorder;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\ApiException;
@@ -68,7 +77,7 @@ final class TranscriptionActionDocumentApiTest extends TestCase
 
         self::assertSame(201, $response->getStatusCode());
         self::assertSame('editor_document', $payload['object']);
-        self::assertSame('Résumé - Discovery call', $payload['title']);
+        self::assertSame('Summary - Discovery call', $payload['title']);
         self::assertSame("# Summary\n\nImportant call summary.", $payload['content']);
         self::assertSame('summary', $payload['params']['transcription_action']);
 
@@ -78,6 +87,41 @@ final class TranscriptionActionDocumentApiTest extends TestCase
             $user->getId()
         ));
         self::assertSame($payload['id'], (string) $repo->ofExternalId($externalId)->getId());
+    }
+
+    public function testMeetingNotesGoIntoThePageThatRecordedTheMeetingWithoutADocumentOfTheirOwn(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $transcription = $this->transcription($workspace, $user);
+        $repo = new InMemoryLibraryItemRepository();
+
+        // Paid as the document would be (one flush, one credit event), and nothing saved.
+        $handler = $this->handler(
+            $transcription,
+            $repo,
+            completionText: "## Decisions\n\n- Send the proposal next week",
+            flushCalls: 1,
+            eventCalls: 1
+        );
+
+        $response = $handler->handle(
+            $this->request($workspace, $user, $transcription)->withParsedBody([
+                'action' => 'meeting_notes',
+                'into_page' => true,
+            ])
+        );
+        $payload = $this->payload($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('transcription_action', $payload['object']);
+        self::assertSame("## Decisions\n\n- Send the proposal next week", $payload['markdown']);
+        self::assertSame(['header', 'list'], array_column($payload['editor_value']['blocks'], 'type'));
+        $this->expectException(\Ai\Domain\Exceptions\LibraryItemNotFoundException::class);
+        $repo->ofExternalId(new ExternalId(sprintf(
+            'editor:transcription:%s:action:meeting_notes:user:%s',
+            $transcription->getId(),
+            $user->getId()
+        )));
     }
 
     public function testSecondCallReturnsSameDocumentWithoutOverwritingEdits(): void
@@ -195,8 +239,8 @@ final class TranscriptionActionDocumentApiTest extends TestCase
         ));
 
         self::assertNotSame($summary['id'], $actions['id']);
-        self::assertSame('Résumé - Discovery call', $summary['title']);
-        self::assertSame('Actions à faire - Discovery call', $actions['title']);
+        self::assertSame('Summary - Discovery call', $summary['title']);
+        self::assertSame('Action items - Discovery call', $actions['title']);
     }
 
     /** @dataProvider transcriptionActions */
@@ -230,10 +274,10 @@ final class TranscriptionActionDocumentApiTest extends TestCase
 
     public static function transcriptionActions(): iterable
     {
-        yield 'summary' => ['summary', 'Résumé'];
-        yield 'action items' => ['action_items', 'Actions à faire'];
-        yield 'meeting notes' => ['meeting_notes', 'Compte rendu'];
-        yield 'follow-up email' => ['follow_up_email', 'Email de suivi'];
+        yield 'summary' => ['summary', 'Summary'];
+        yield 'action items' => ['action_items', 'Action items'];
+        yield 'meeting notes' => ['meeting_notes', 'Meeting notes'];
+        yield 'follow-up email' => ['follow_up_email', 'Follow-up email'];
     }
 
     public function testEmptyCompletionIsNotPersistedOrCharged(): void
@@ -534,12 +578,24 @@ final class TranscriptionActionDocumentApiTest extends TestCase
         $events = $this->createMock(EventDispatcherInterface::class);
         $events->expects(self::exactly($eventCalls))->method('dispatch');
 
+        $formatter = new EditorDocumentFormatter();
+        $identity = new TranscriptionActionDocumentIdentity();
+        $prompts = new TranscriptionActionPromptBuilder(
+            new TranscriptionContentContextBuilder()
+        );
+        $credits = new WorkspaceCreditRecorder($events);
+
         return new TranscriptionActionDocumentService(
-            $repo,
-            $factory,
-            $em,
-            $events,
-            new LibraryItemReadPolicy()
+            new LibraryItemReadPolicy(),
+            new TranscriptionActionDocumentLookup($repo, $em, $formatter, $identity),
+            new TranscriptionAiGenerator($factory),
+            $prompts,
+            new TranscriptionActionDocumentFactory(
+                $formatter,
+                $identity,
+                $prompts,
+            ),
+            new TranscriptionActionDocumentWriter($repo, $em, $credits),
         );
     }
 

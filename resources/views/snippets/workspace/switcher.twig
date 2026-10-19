@@ -4,9 +4,7 @@
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Your workspaces') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div class="-mx-4 mt-4">
@@ -30,8 +28,8 @@
 					</span>
 				</div>
 
-				{% for ws in user.owned_workspaces|merge(user.workspaces) %}
-					{% if ws.id != user.workspace.id %}
+				{% for ws in workspace_selector.data|default([]) %}
+					{% if ws.id != workspace.id %}
 						<button class="flex gap-3 items-center p-4 w-full text-start rounded-xl border border-transparent group hover:border-line-dimmed disabled:pointer-events-none disabled:opacity-50" @click="switchWorkspace(`{{ ws.id }}`)" type="button" :disabled="isSwithcing != null">
 							<x-avatar title="{{ ws.name }}" length="1"></x-avatar>
 
@@ -66,7 +64,7 @@
 			</div>
 
 			<div class="mt-8">
-				{% if user.workspace_cap == null or user.workspace_cap > user.owned_workspaces|length %}
+				{% if user.workspace_cap == null or user.workspace_cap > workspace_selector.owned_count|default(0) %}
 					<button class="w-full button" type="button" @click="modal.open('new-workspace')">
 						<i class="ti ti-plus"></i>
 
@@ -90,9 +88,7 @@
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'New workspace') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>

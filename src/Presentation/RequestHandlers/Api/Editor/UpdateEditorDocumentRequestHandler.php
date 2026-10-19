@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Editor;
 
+use Ai\Application\Services\EditorBlockAuthors;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\EditorDocumentMergeService;
 use Ai\Application\Services\EditorDocumentRevisionService;
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Title;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,6 +20,7 @@ use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
 use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Resources\Api\EditorDocumentResource;
+use Presentation\Services\EditorAssetAccess;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
@@ -42,7 +45,10 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         private EntityManagerInterface $em,
         private EditorDocumentMergeService $mergeService,
         private EditorDocumentRevisionService $revisionService,
-        ?EditorDocumentFormatter $formatter = null
+        ?EditorDocumentFormatter $formatter = null,
+        private ?\AgentWork\Application\DeliverableEdits $deliverableEdits = null,
+        private EditorBlockAuthors $authors = new EditorBlockAuthors(),
+        private ?EditorAssetAccess $assets = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -65,11 +71,17 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
             Permission::LIBRARY_ITEM_EDIT
         );
         $payload = (object) $request->getParsedBody();
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        // The blocks before this write, to know which ones it changed.
+        $before = $document->getEditorValue()['blocks'] ?? [];
 
         $hasEditorValue = property_exists($payload, 'editor_value');
         $hasContent = property_exists($payload, 'content');
+        // A JSON body is decoded into objects (RequestBodyParserMiddleware):
+        // with `is_array` alone, no save from a page ever reached the merge.
         $hasBaseEditorValue = property_exists($payload, 'base_editor_value')
-            && is_array($payload->base_editor_value);
+            && (is_array($payload->base_editor_value) || is_object($payload->base_editor_value));
 
         if (
             property_exists($payload, 'editor_version')
@@ -77,8 +89,8 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         ) {
             if ($hasEditorValue && $hasBaseEditorValue) {
                 $merge = $this->mergeService->merge(
-                    $payload->base_editor_value,
-                    $payload->editor_value,
+                    $this->formatter->normalizeEditorValue($payload->base_editor_value),
+                    $this->formatter->normalizeEditorValue($payload->editor_value),
                     $this->formatter->ensureEditorValue(
                         $document->getEditorValue(),
                         $document->getContent()->value ?? ''
@@ -91,16 +103,19 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
                         $this->syncTaskTitle($document, $payload);
                     }
 
-                    $editorValue = $this->formatter->normalizeEditorValue($merge['merged']);
+                    $editorValue = $this->keepHidden(
+                        $this->formatter->normalizeEditorValue($merge['merged']),
+                        $document,
+                        $user
+                    )[0];
                     $document->setContent(new Content(
                         $this->formatter->editorValueToMarkdown($editorValue)
                     ));
                     $document->setEditorValue($editorValue);
-
-                    /** @var UserEntity $user */
-                    $user = $request->getAttribute(UserEntity::class);
+                    $this->authors->record($document, $before, $user);
                     $this->revisionService->record($document, $user, 'merge');
                     $this->em->flush();
+                    $this->deliverableEdits?->record($document);
 
                     return new JsonResponse(new EditorDocumentResource(
                         $document,
@@ -133,8 +148,13 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         }
 
         if ($hasEditorValue) {
-            $editorValue = $this->formatter->normalizeEditorValue($payload->editor_value);
-            $content = $hasContent
+            [$editorValue, $keptHidden] = $this->keepHidden(
+                $this->formatter->normalizeEditorValue($payload->editor_value),
+                $document,
+                $user
+            );
+            // The page sent its Markdown without the media it may not show.
+            $content = $hasContent && !$keptHidden
                 ? (string) ($payload->content ?? '')
                 : $this->formatter->editorValueToMarkdown($editorValue);
 
@@ -158,14 +178,29 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
             }
         }
 
-        /** @var UserEntity $user */
-        $user = $request->getAttribute(UserEntity::class);
+        if ($hasEditorValue || $hasContent) {
+            $this->authors->record($document, $before, $user);
+        }
         $this->revisionService->record($document, $user);
         $this->em->flush();
+        // An Agent's deliverable edited in the editor (measure, 26/09).
+        if ($hasContent || $hasEditorValue) { $this->deliverableEdits?->record($document); }
 
         return new JsonResponse(
             new EditorDocumentResource($document, $this->formatter)
         );
+    }
+
+    /**
+     * The Library media this person cannot read stay as stored, and none is put
+     * in (EditorAssetAccess): their page only showed them as held back.
+     *
+     * @return array{0: array, 1: bool}
+     */
+    private function keepHidden(array $editorValue, DocumentEntity $document, UserEntity $user): array
+    {
+        return $this->assets?->keepHidden($editorValue, $document->getEditorValue(), $user, $document)
+            ?? [$editorValue, false];
     }
 
     private function syncTaskTitle(object $document, object $payload): void

@@ -227,19 +227,19 @@
     </div>
 
     <input type="text" placeholder="{{ p__('label', 'Card number') }}"
-      class="flex items-center w-full p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none focus:ring-0  transition-all group-[.pending]:opacity-0"
+      class="flex items-center w-full p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none focus:ring-0  transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[.pending]:opacity-0"
       data-pattern="{{ '{{9999}} {{9999}} {{9999}} {{9999}}' }}"
       :class="{ 'text-failure': errors.number }" x-ref="number"
       x-model="model.number">
 
     <input type="text" placeholder="{{ p__('label', 'MM/YY') }}"
-      class="flex items-center p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none w-14 focus:ring-0 transition-all group-[.pending]:opacity-0 group-[.pending]:translate-x-2"
+      class="flex items-center p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none w-14 focus:ring-0 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[.pending]:opacity-0 group-[.pending]:translate-x-2"
       data-pattern="{{ '{{99}}/{{99}}' }}"
       :class="{ 'text-failure': errors.expiry }" x-ref="expiry"
       x-model="model.expiry">
 
     <input type="text" placeholder="CVC"
-      class="flex items-center p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none w-11 focus:ring-0 transition-all group-[.pending]:opacity-0 group-[.pending]:translate-x-4 delay-100"
+      class="flex items-center p-0 text-base font-normal bg-transparent border-none rounded-none outline-hidden appearance-none w-11 focus:ring-0 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[.pending]:opacity-0 group-[.pending]:translate-x-4 delay-100"
       data-pattern="{{ '{{999}}' }}" :class="{ 'text-failure': errors.cvc }"
       x-ref="cvc" x-model="model.cvc">
   </div>

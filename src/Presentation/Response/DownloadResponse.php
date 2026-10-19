@@ -17,7 +17,14 @@ class DownloadResponse extends Response
         array $headers = []
     ) {
         $headers['Content-Type'] = 'application/octet-stream';
-        $headers['Content-Disposition'] = 'attachment; filename="' . $filename . '"';
+        // A bare UTF-8 name is read as Latin-1 by the browser: "Présentation"
+        // arrives as "PrÃ©sentation". The RFC 5987 form carries it intact, and
+        // the plain one stays as an ASCII fallback for old clients.
+        $headers['Content-Disposition'] = sprintf(
+            'attachment; filename="%s"; filename*=UTF-8\'\'%s',
+            preg_replace('/[^\x20-\x7E]|["\\\\]/', '_', $filename),
+            rawurlencode($filename)
+        );
         $headers['Content-Length'] = $size > 0 ? (string) $size : (string) strlen($body);
         $headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
         $headers['Pragma'] = 'no-cache';

@@ -129,17 +129,7 @@
 			@submit.prevent="submit"
 			x-ref="form"
 			x-data="{
-				coach: {is_enabled: null},
-				coachScheduleTime: '{{ coach_default_schedule_time }}',
-				coachTimeOpen: false,
-				setCoachHour(hour) {
-					const minute = (this.coachScheduleTime || '09:00').split(':')[1] || '00';
-					this.coachScheduleTime = `${hour}:${minute}`;
-				},
-				setCoachMinute(minute) {
-					const hour = (this.coachScheduleTime || '09:00').split(':')[0] || '09';
-					this.coachScheduleTime = `${hour}:${minute}`;
-				}
+				coach: {is_enabled: null}
 			}"
 		>
 			<div class="flex flex-col gap-2">
@@ -231,7 +221,7 @@
 
 							{% set selected_transcription_model = option.progression.transcription_model|default('') %}
 							<div>
-								<label for="coach-model-transcription">{{ p__('label', 'Modèle de transcription') }}</label>
+								<label for="coach-model-transcription">{{ p__('label', 'Transcription model') }}</label>
 								<select id="coach-model-transcription" name="progression[transcription_model]" class="mt-2 input">
 									<option value="" {{ selected_transcription_model is empty ? 'selected' : '' }}>
 										{{ p__('input-value', 'Auto (Whisper)') }}
@@ -351,7 +341,7 @@
 							<p class="text-sm text-content-dimmed">{{ __('Send a minimal internal mission and inspect the raw JSON contract returned by the assistant.') }}</p>
 							<button type="button" class="button button-sm button-outline" :processing="loading" @click="loading = true; fetch('/admin/api/coach/runtime-assistant/test', {method: 'POST'}).then(response => response.json()).then(json => result = json).finally(() => loading = false)">
 								{% include "/snippets/spinner.twig" %}
-								<i class="ti ti-player-play"></i>
+								<i class="ti ti-player-play-filled"></i>
 								{{ p__('button', 'Run QA test') }}
 							</button>
 						</div>
@@ -400,59 +390,7 @@
 
 						<div>
 							<label for="coach-default-time">{{ p__('label', 'Default time') }}</label>
-							<input type="hidden" name="features[coach][default_schedule_time]" :value="coachScheduleTime">
-							<div class="relative mt-2" @click.outside="coachTimeOpen = false">
-								<button
-									id="coach-default-time"
-									type="button"
-									class="input flex w-full items-center justify-between gap-3 text-left"
-									@click="coachTimeOpen = !coachTimeOpen"
-									:aria-expanded="coachTimeOpen.toString()"
-								>
-									<span class="font-medium text-content" x-text="coachScheduleTime"></span>
-									<i class="ti ti-clock text-lg text-content-dimmed"></i>
-								</button>
-
-								<div
-									class="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-line bg-main shadow-lg"
-									:class="coachTimeOpen ? '' : 'hidden'"
-								>
-									<div class="grid grid-cols-2 border-b border-line px-4 py-3 text-xs font-semibold uppercase text-content-dimmed">
-										<span>{{ p__('label', 'Hour') }}</span>
-										<span>{{ p__('label', 'Minute') }}</span>
-									</div>
-									<div class="grid max-h-64 grid-cols-2 overflow-hidden">
-										<div class="max-h-64 overflow-y-auto p-2">
-											{% for hour in range(0, 23) %}
-												{% set hour_value = '%02d'|format(hour) %}
-												<button
-													type="button"
-													class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-content transition-colors hover:bg-intermediate"
-													:class="coachScheduleTime.split(':')[0] === '{{ hour_value }}' ? 'bg-intermediate' : ''"
-													@click="setCoachHour('{{ hour_value }}')"
-												>
-													<span>{{ hour_value }}</span>
-													<i class="ti ti-check text-success" :class="coachScheduleTime.split(':')[0] === '{{ hour_value }}' ? 'opacity-100' : 'opacity-0'"></i>
-												</button>
-											{% endfor %}
-										</div>
-										<div class="max-h-64 overflow-y-auto border-s border-line p-2">
-											{% for minute in [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] %}
-												{% set minute_value = '%02d'|format(minute) %}
-												<button
-													type="button"
-													class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-content transition-colors hover:bg-intermediate"
-													:class="coachScheduleTime.split(':')[1] === '{{ minute_value }}' ? 'bg-intermediate' : ''"
-													@click="setCoachMinute('{{ minute_value }}')"
-												>
-													<span>{{ minute_value }}</span>
-													<i class="ti ti-check text-success" :class="coachScheduleTime.split(':')[1] === '{{ minute_value }}' ? 'opacity-100' : 'opacity-0'"></i>
-												</button>
-											{% endfor %}
-										</div>
-									</div>
-								</div>
-							</div>
+							<x-timepicker class="block mt-2" id="coach-default-time" name="features[coach][default_schedule_time]" value="{{ coach_default_schedule_time }}"></x-timepicker>
 						</div>
 
 						<div>
@@ -470,14 +408,13 @@
 					<div>
 						<label>{{ p__('label', 'Default days') }}</label>
 						<input type="hidden" name="features[coach][default_schedule_days][]" value="__none">
-						<div class="mt-2 flex flex-wrap gap-2">
+						<div class="flex flex-wrap gap-x-4 gap-y-2 mt-2">
 							{% for value, label in coach_weekdays %}
-								<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-main px-3 py-2 transition-colors hover:bg-intermediate has-[:checked]:border-content has-[:checked]:bg-intermediate">
-									<input type="checkbox" name="features[coach][default_schedule_days][]" value="{{ value }}" class="peer sr-only" {{ value in coach_default_schedule_days ? 'checked' : '' }}>
-									<span class="flex h-5 w-5 items-center justify-center rounded-full border border-line bg-main text-transparent transition-colors peer-checked:border-success peer-checked:bg-success peer-checked:text-white">
-										<i class="ti ti-check text-sm"></i>
-									</span>
-									<span class="text-sm font-medium text-content">{{ p__('input-value', label) }}</span>
+								<label class="inline-flex gap-2 items-center font-normal cursor-pointer">
+									<input type="checkbox" name="features[coach][default_schedule_days][]" value="{{ value }}" class="hidden peer" {{ value in coach_default_schedule_days ? 'checked' : '' }}>
+									<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+									<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+									<span class="text-sm">{{ p__('input-value', label) }}</span>
 								</label>
 							{% endfor %}
 						</div>
@@ -486,15 +423,14 @@
 					<div>
 						<label>{{ p__('label', 'Default context sources') }}</label>
 						<input type="hidden" name="features[coach][default_allowed_source_types][]" value="__none">
-						<div class="mt-2 grid gap-3 md:grid-cols-2">
+						<div class="grid gap-1 mt-2 md:grid-cols-2">
 							{% for value, source in coach_sources %}
-								<label class="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-main p-3 transition-colors hover:bg-intermediate has-[:checked]:border-content has-[:checked]:bg-intermediate">
-									<input type="checkbox" name="features[coach][default_allowed_source_types][]" value="{{ value }}" class="peer sr-only" {{ value in coach_default_source_types ? 'checked' : '' }}>
-									<span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line bg-main text-transparent transition-colors peer-checked:border-success peer-checked:bg-success peer-checked:text-white">
-										<i class="ti ti-check text-sm"></i>
-									</span>
+								<label class="flex gap-3 items-start font-normal cursor-pointer box">
+									<input type="checkbox" name="features[coach][default_allowed_source_types][]" value="{{ value }}" class="hidden peer" {{ value in coach_default_source_types ? 'checked' : '' }}>
+									<i class="text-2xl ti ti-square-rounded text-content-dimmed shrink-0 peer-checked:hidden"></i>
+									<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success shrink-0 peer-checked:block"></i>
 									<span>
-										<span class="block text-sm font-medium text-content">{{ p__('input-value', source.label) }}</span>
+										<span class="block text-sm">{{ p__('input-value', source.label) }}</span>
 										<span class="block text-xs text-content-dimmed">{{ __(source.description) }}</span>
 									</span>
 								</label>

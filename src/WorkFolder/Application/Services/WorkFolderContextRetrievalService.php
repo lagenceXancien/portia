@@ -37,10 +37,15 @@ class WorkFolderContextRetrievalService
         int $budgetTokens = 5000
     ): WorkFolderContextRetrievalResult {
         $indexResult = $this->index->ensureIndexed($folder);
-        $folderBlocks = iterator_to_array($this->blocks->filterByFolder($folder));
+        $folderBlocks = iterator_to_array(
+            $this->blocks
+                ->filterByFolder($folder)
+                ->excludeExternalManagedSources()
+        );
         $folderBlocks = array_values(array_filter(
             $folderBlocks,
             static fn(mixed $block): bool => $block instanceof WorkFolderContextBlockEntity
+                && $block->getSourceType() !== 'sharepoint_import'
         ));
 
         $cost = $indexResult->cost;

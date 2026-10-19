@@ -119,6 +119,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
         $document->setContent(new Content($content));
         $document->setEditorValue($this->formatter->markdownToEditorValue($content));
         $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
 
         return $document;
     }

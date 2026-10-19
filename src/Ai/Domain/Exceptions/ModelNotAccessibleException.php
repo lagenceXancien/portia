@@ -13,10 +13,11 @@ class ModelNotAccessibleException extends Exception
     public function __construct(
         public readonly Model $model,
         int $code = 0,
-        ?Throwable $previous = null
+        ?Throwable $previous = null,
+        ?string $reason = null,
     ) {
         parent::__construct(
-            'Ce modèle n’est pas disponible dans votre forfait. Choisissez un autre modèle.',
+            $reason ?? 'This model isn’t included in your plan. Choose another model.',
             $code,
             $previous
         );

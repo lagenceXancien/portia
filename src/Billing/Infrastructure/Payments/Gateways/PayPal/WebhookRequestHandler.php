@@ -87,7 +87,7 @@ class WebhookRequestHandler implements WebhookHandlerInterface
                 break;
 
             default:
-                $this->recordPayment($type, $resource);
+                $this->recordPayment($type, $resource, $this->reportedAt($event));
                 break;
         }
     }
@@ -106,20 +106,28 @@ class WebhookRequestHandler implements WebhookHandlerInterface
     }
 
     /** The events that say whether a subscription charge was paid (C2-30). */
-    private function recordPayment(string $type, object $resource): void
+    private function reportedAt(object $event): ?\DateTimeImmutable
+    {
+        $at = is_string($event->create_time ?? null) ? date_create_immutable($event->create_time) : false;
+
+        return $at ?: null;
+    }
+
+    private function recordPayment(string $type, object $resource, ?\DateTimeInterface $reportedAt): void
     {
         if ($type === 'PAYMENT.SALE.COMPLETED') {
             // A recurring charge: the sale carries the subscription id.
             $this->subscriptions->record(
                 'paypal',
                 $resource->billing_agreement_id ?? null,
-                SubscriptionWebhookActions::PAID
+                SubscriptionWebhookActions::PAID,
+                $reportedAt
             );
             return;
         }
 
         if (isset(self::SUBSCRIPTION_OUTCOMES[$type])) {
-            $this->subscriptions->record('paypal', $resource->id ?? null, self::SUBSCRIPTION_OUTCOMES[$type]);
+            $this->subscriptions->record('paypal', $resource->id ?? null, self::SUBSCRIPTION_OUTCOMES[$type], $reportedAt);
         }
     }
 

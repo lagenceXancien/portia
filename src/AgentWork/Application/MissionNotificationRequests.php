@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+namespace AgentWork\Application;
+use AgentWork\Infrastructure\Persistence\MissionStore;
+
+/** Stable identity per human action, independent of the other pending approvals. */
+final class MissionNotificationRequests
+{
+    public static function current(array $mission, iterable $operations): array
+    {
+        $p = $mission['payload'];
+        if (($p['notify_email'] ?? false) !== true || ($p['context_revoked'] ?? false)) { return []; }
+        $status = $p['execution_status'] ?? $mission['status'];
+        if (!in_array($status, ['waiting_user', 'waiting_approval', 'waiting_budget', 'succeeded', 'failed', 'cancelled'], true)) { return []; }
+        $contexts = [[]];
+        if ($status === 'waiting_approval') {
+            $contexts = [];
+            foreach ($operations as $operation) {
+                if ($operation['status'] === 'waiting_approval') { $contexts[] = [$operation['id'], $operation['payload']['fingerprint'] ?? null]; }
+            }
+        } elseif ($status === 'waiting_user') {
+            // Une question posée est exactement le moment où prévenir, et une
+            // seule fois par question : son identifiant fait le contexte.
+            $questions = [];
+            foreach ($operations as $operation) {
+                if ($operation['status'] === 'waiting_answer') { $questions[] = [$operation['id']]; }
+            }
+            $contexts = $questions !== [] ? $questions : [[$p['awaiting_turn_after'] ?? null]];
+        }
+        elseif ($status === 'waiting_budget') { $contexts = [[$p['credit_cap']]]; }
+        $requests = [];
+        foreach ($contexts as $context) {
+            $key = MissionStore::fingerprint([$mission['id'], $p['attempt_id'] ?? 'first', $status, $context]);
+            $requests[$key] = ['status' => $status, 'request_key' => $key];
+        }
+        return $requests;
+    }
+}

@@ -30,6 +30,7 @@ class Client
         #[Inject('option.anthropic.api_key')]
         private ?string $apiKey = null,
         private ?ByokKeyContext $byokKeyContext = null,
+        private ?\Ai\Application\Services\ProviderAlerts $alerts = null,
     ) {
     }
 
@@ -105,6 +106,11 @@ class Client
                     ?? $body->error->type
                     ?? 'Unexpected Anthropic API error')
                 : $contents;
+            // « Your credit balance is too low to access the Anthropic API » comes back as a 400 (t23).
+            if (!$this->hasCustomKey() && stripos((string) $msg, 'credit balance is too low') !== false) {
+                $this->alerts?->exhausted('anthropic', (string) $msg);
+                throw new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException();
+            }
             throw new ApiException($msg);
         }
 

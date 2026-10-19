@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace WorkFolder\Application\Services;
 
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\Services\AccessResourceDescriptorFactory;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\PublicationState;
+use Access\Infrastructure\AccessResourceResolver;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\ClassificationEntity;
-use Ai\Domain\Entities\CodeDocumentEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
@@ -32,6 +37,10 @@ use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Preset\Domain\Entities\PresetEntity;
+use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
+use Voice\Domain\Entities\VoiceEntity;
+use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 
 class WorkFolderLinkResolver
 {
@@ -40,6 +49,9 @@ class WorkFolderLinkResolver
         private DataUnitRepositoryInterface $dataUnits,
         private AssistantRepositoryInterface $assistants,
         private ?LibraryItemReadPolicy $libraryReadPolicy = null,
+        private ?AccessDecisionService $access = null,
+        private ?AccessResourceResolver $accessResolver = null,
+        private ?AccessResourceDescriptorFactory $descriptors = null,
     ) {
     }
 
@@ -59,10 +71,14 @@ class WorkFolderLinkResolver
     ): array {
         return match ($link->getType()) {
             WorkFolderLinkType::CONVERSATION => $this->resolveConversation($link, $user),
-            WorkFolderLinkType::ASSISTANT => $this->resolveAssistant($link),
-            WorkFolderLinkType::SOURCE => $this->resolveDataUnit($link, LinkUnitEntity::class),
-            WorkFolderLinkType::FILE => $this->resolveDataUnit($link, FileUnitEntity::class),
+            WorkFolderLinkType::ASSISTANT => $this->resolveAssistant($link, $user),
+            WorkFolderLinkType::SOURCE => $this->resolveDataUnit($link, LinkUnitEntity::class, $user),
+            WorkFolderLinkType::FILE => $this->resolveDataUnit($link, FileUnitEntity::class, $user),
             WorkFolderLinkType::LIBRARY_ITEM => $this->resolveLibraryItem($link, $user),
+            WorkFolderLinkType::PRESET,
+            WorkFolderLinkType::CANVAS,
+            WorkFolderLinkType::VOICE,
+            WorkFolderLinkType::CLIENT_PRESENTATION => $this->resolveGeneric($link, $user),
         };
     }
 
@@ -97,7 +113,7 @@ class WorkFolderLinkResolver
     /**
      * @return array<string,mixed>
      */
-    private function resolveAssistant(WorkFolderLinkEntity $link): array
+    private function resolveAssistant(WorkFolderLinkEntity $link, ?UserEntity $user): array
     {
         try {
             $assistant = $this->assistants->ofId($link->getResourceId());
@@ -105,12 +121,28 @@ class WorkFolderLinkResolver
             return $this->unavailable('removed');
         }
 
-        if (!$this->sameWorkspace($link->getFolder()->getWorkspace(), $assistant->getWorkspace())) {
+        $sameWorkspace = $this->sameWorkspace(
+            $link->getFolder()->getWorkspace(),
+            $assistant->getWorkspace(),
+        );
+        $public = $assistant->getVisibility() === Visibility::PUBLIC;
+        if (!$sameWorkspace && !$public) {
             return $this->unavailable('unavailable');
         }
 
+        if ($user !== null && $this->access !== null) {
+            if (!$public && !$this->access->isGranted(AccessCapability::READ, $user, $assistant)) {
+                return $this->unavailable('limited_access');
+            }
+        } elseif ($user === null && !$public) {
+            return $this->unavailable('limited_access');
+        }
+
         return $this->available(
-            href: '/app/assistants/' . $assistant->getId(),
+            href: $public && (!$sameWorkspace || $user === null
+                || !($this->access?->isGranted(AccessCapability::EDIT, $user, $assistant) ?? false))
+                ? '/app/chat/' . $assistant->getId()
+                : '/app/assistants/' . $assistant->getId(),
             title: $assistant->getName()->value,
             object: 'assistant',
             description: $assistant->getDescription()->value ?: 'Assistant'
@@ -121,8 +153,11 @@ class WorkFolderLinkResolver
      * @param class-string<AbstractDataUnitEntity> $expectedClass
      * @return array<string,mixed>
      */
-    private function resolveDataUnit(WorkFolderLinkEntity $link, string $expectedClass): array
-    {
+    private function resolveDataUnit(
+        WorkFolderLinkEntity $link,
+        string $expectedClass,
+        ?UserEntity $user,
+    ): array {
         try {
             $unit = $this->dataUnits->ofId($link->getResourceId());
         } catch (DataUnitNotFoundException) {
@@ -134,6 +169,14 @@ class WorkFolderLinkResolver
             || !$this->sameWorkspace($link->getFolder()->getWorkspace(), $unit->getWorkspace())
         ) {
             return $this->unavailable('unavailable');
+        }
+
+        if ($user !== null && $this->access !== null) {
+            if (!$this->access->isGranted(AccessCapability::READ, $user, $unit)) {
+                return $this->unavailable('limited_access');
+            }
+        } elseif ($user === null && $unit->getVisibility() === Visibility::PRIVATE) {
+            return $this->unavailable('limited_access');
         }
 
         $type = $unit instanceof FileUnitEntity ? 'file' : 'link';
@@ -173,6 +216,107 @@ class WorkFolderLinkResolver
         );
     }
 
+    /** @return array<string,mixed> */
+    private function resolveGeneric(WorkFolderLinkEntity $link, ?UserEntity $user): array
+    {
+        if ($this->accessResolver === null || $this->descriptors === null) {
+            return $this->unavailable('unavailable');
+        }
+
+        try {
+            $target = $this->accessResolver->resolve(
+                $link->getType()->resourceType(),
+                $link->getResourceId(),
+            );
+            $descriptor = $this->descriptors->describe($target, $link->getType()->resourceType());
+        } catch (\Throwable) {
+            return $this->unavailable('removed');
+        }
+
+        $sameWorkspace = $descriptor->workspace === null
+            || $descriptor->workspace->getId()->equals($link->getFolder()->getWorkspace()->getId());
+        $published = $descriptor->publication !== PublicationState::UNPUBLISHED;
+        if (!$sameWorkspace && !$published) {
+            return $this->unavailable('unavailable');
+        }
+        $publicHref = $published ? $this->genericPublicHref($target) : null;
+        if ($user !== null && $this->access !== null) {
+            if (!$this->access->isGranted(AccessCapability::READ, $user, $target, $descriptor->type)) {
+                if ($publicHref === null) {
+                    return $this->unavailable('limited_access');
+                }
+            }
+        } elseif (!$published || $publicHref === null) {
+            return $this->unavailable('limited_access');
+        }
+
+        return $this->available(
+            $sameWorkspace && $user !== null
+                && ($this->access?->isGranted(AccessCapability::READ, $user, $target, $descriptor->type) ?? false)
+                    ? $this->genericHref($target)
+                    : $publicHref,
+            $this->genericTitle($target),
+            $descriptor->type->value,
+            $this->genericDescription($target),
+        );
+    }
+
+    private function genericPublicHref(object $target): ?string
+    {
+        if ($target instanceof VisualStudioProjectEntity) {
+            $metadata = $target->getMetadata() ?? [];
+            $share = $metadata['read_only_share'] ?? null;
+            if (
+                is_array($share) && ($share['enabled'] ?? false) === true
+                && is_string($share['token'] ?? null) && $share['token'] !== ''
+            ) {
+                return '/visual-studio/shared/' . $target->getId() . '/' . rawurlencode($share['token']);
+            }
+        }
+        if ($target instanceof ClientPresentationEntity && $target->isPubliclyReadable()) {
+            return '/p/' . rawurlencode((string) $target->getPublicToken());
+        }
+
+        return null;
+    }
+
+    private function genericHref(object $target): string
+    {
+        $id = (string) $target->getId();
+        return match (true) {
+            $target instanceof PresetEntity => '/app/promptkit/' . $id,
+            $target instanceof VisualStudioProjectEntity => '/app/visual-studio?project=' . rawurlencode($id),
+            $target instanceof VoiceEntity => '/app/voiceover?voice=' . rawurlencode($id),
+            $target instanceof ClientPresentationEntity => '/app/work-folders/'
+                . $target->getFolder()->getId() . '/presentations/' . $id,
+            default => '/app',
+        };
+    }
+
+    private function genericTitle(object $target): ?string
+    {
+        $title = match (true) {
+            $target instanceof PresetEntity => $target->getTitle()->value,
+            $target instanceof VisualStudioProjectEntity => $target->getTitle(),
+            $target instanceof VoiceEntity => $target->getName()->value,
+            $target instanceof ClientPresentationEntity => $target->getTitle(),
+            default => null,
+        };
+
+        return is_string($title) && trim($title) !== '' ? $title : null;
+    }
+
+    private function genericDescription(object $target): string
+    {
+        return match (true) {
+            $target instanceof PresetEntity => 'PromptKit',
+            $target instanceof VisualStudioProjectEntity => 'Canvas',
+            $target instanceof VoiceEntity => 'Voice',
+            $target instanceof ClientPresentationEntity => 'Client presentation',
+            default => 'Resource',
+        };
+    }
+
     private function sameWorkspace(WorkspaceEntity $folderWorkspace, ?WorkspaceEntity $resourceWorkspace): bool
     {
         return $resourceWorkspace === null
@@ -193,6 +337,9 @@ class WorkFolderLinkResolver
         }
 
         if ($user !== null) {
+            if ($this->access !== null) {
+                return $this->access->isGranted(AccessCapability::READ, $user, $item);
+            }
             return ($this->libraryReadPolicy ??= new LibraryItemReadPolicy())
                 ->isGranted($user, $item, $workspace);
         }
@@ -208,7 +355,6 @@ class WorkFolderLinkResolver
 
         return match (true) {
             $item instanceof DocumentEntity => '/app/editor/' . $id,
-            $item instanceof CodeDocumentEntity => '/app/coder/' . $id,
             $item instanceof ImageEntity => '/app/imagine/' . $id,
             $item instanceof VideoEntity => '/app/video/' . $id,
             $item instanceof TranscriptionEntity => '/app/transcriber/' . $id,
@@ -218,6 +364,9 @@ class WorkFolderLinkResolver
             $item instanceof ClassificationEntity => '/app/classifier/' . $id,
             $item instanceof CompositionEntity => '/app/composer/' . $id,
             $item instanceof MemoryEntity => '/app/library',
+            // Un canvas se rouvre là où il a été écrit, comme depuis la Bibliothèque.
+            $item instanceof ArtifactEntity && $item->getConversation() !== null
+                => '/app/chat/' . $item->getConversation()->getId() . '?artifact=' . $id,
             default => '/app/library',
         };
     }
@@ -226,7 +375,6 @@ class WorkFolderLinkResolver
     {
         return match (true) {
             $item instanceof DocumentEntity => 'document',
-            $item instanceof CodeDocumentEntity => 'code_document',
             $item instanceof ImageEntity => 'image',
             $item instanceof VideoEntity => 'video',
             $item instanceof TranscriptionEntity => 'transcription',
@@ -244,15 +392,14 @@ class WorkFolderLinkResolver
     {
         return match (true) {
             $item instanceof DocumentEntity => __('Writer document'),
-            $item instanceof CodeDocumentEntity => __('Coder document'),
             $item instanceof ImageEntity => __('Image'),
-            $item instanceof VideoEntity => __('Vidéo'),
-            $item instanceof TranscriptionEntity => __('Réunion'),
-            $item instanceof SpeechEntity => __('Voix off'),
+            $item instanceof VideoEntity => __('Video'),
+            $item instanceof TranscriptionEntity => __('Meeting'),
+            $item instanceof SpeechEntity => __('Voice-over'),
             $item instanceof ConversationEntity => p__('input-value', 'Conversation'),
-            $item instanceof IsolatedVoiceEntity => __('Voix isolée'),
+            $item instanceof IsolatedVoiceEntity => __('Isolated voice'),
             $item instanceof ClassificationEntity => __('Classifier item'),
-            $item instanceof CompositionEntity => __('Musique'),
+            $item instanceof CompositionEntity => __('Music'),
             $item instanceof MemoryEntity => __('Memory'),
             default => p__('input-value', 'Library item'),
         };

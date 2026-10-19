@@ -29,7 +29,10 @@ class DemoEnvironmentMiddleware implements MiddlewareInterface
                 array_map('trim', explode(',', env('DEMO_SUPERADMIN_EMAIL', '')))
             );
 
-            if (in_array($user->getEmail()->value, $allowedEmails)) {
+            if (
+                $user->getEmail() !== null
+                && in_array($user->getEmail()->value, $allowedEmails, true)
+            ) {
                 if (env('ENVIRONMENT') == 'demo') {
                     // Override environment to production
                     $_ENV['ENVIRONMENT'] = 'prod';

@@ -1,0 +1,11 @@
+{
+  "displayName": "Avatawork SharePoint Service",
+  "signInAudience": "AzureADMultipleOrgs",
+  "api": {"requestedAccessTokenVersion": 2},
+  "web": {"redirectUris": [], "implicitGrantSettings": {"enableAccessTokenIssuance": false, "enableIdTokenIssuance": false}},
+  "requiredResourceAccess": [{
+    "resourceAppId": "00000003-0000-0000-c000-000000000000",
+    "resourceAccess": [{"id": "883ea226-0bf2-4a8f-9f9d-92c9162a727d", "type": "Role"}]
+  }],
+  "notes": "Sites.Selected application only. Runtime grants are read-only. Certificate, workload identity or federated credential required."
+}

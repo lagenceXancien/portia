@@ -1,0 +1,1166 @@
+{
+  "id": "reglages",
+  "title": "Réglages et administration",
+  "intro": "Dans une agence, personne ne travaille seul dans Avatawork. Il faut savoir qui fait partie de l'équipe, qui peut inviter un nouveau collègue, combien de crédits l'équipe a consommés ce mois-ci et sur quoi, quelle langue et quelles consignes chacun préfère, et ce que l'on fait quand un freelance arrive ou qu'un stagiaire repart. Les réglages et la gestion de l'espace de travail répondent à ces questions. L'espace de travail est la pièce commune de l'agence dans Avatawork. Il réunit l'équipe, le forfait (l'abonnement qui décide des fonctions ouvertes) et le stock de crédits (l'unité qui mesure ce que l'IA consomme). Son propriétaire le gère, et les autres personnes en sont les membres. Ce cahier est à la fois un test et un tutoriel. Vous y parcourez le menu du compte, les Paramètres, la page de l'espace, les invitations, la facturation, la cloche des notifications et l'affiliation. Vous apprenez à expliquer à vos collègues à quoi sert chaque écran, qui y a droit et pourquoi on y clique. Les écrans sensibles (mot de passe, clés API, achats, forfait, suppression) se lisent sans jamais se modifier. Ce cahier prolonge les « Premiers pas » du cahier Chat, qui survolent l'espace de travail, le forfait et les connecteurs. Comptez environ 2 h 30 pour tout faire, ou une rubrique à la fois.",
+  "prereq": "Deux comptes dans le même espace de travail, à savoir le compte propriétaire de l'espace de recette et un compte membre, idéalement dans deux navigateurs ou dans une fenêtre privée. Les étapes marquées « propriétaire » ne se font qu'avec le premier. Pour les invitations, l'équipe de recette vous fournit des adresses de test, dont une dont l'adresse e-mail n'est pas vérifiée. N'invitez jamais une autre adresse. Pendant toute la recette, ne faites jamais les gestes suivants. Changer un mot de passe ou une adresse e-mail. Créer, régénérer, révoquer ou copier une clé API. Acheter des crédits, choisir ou changer un forfait. Demander l'effacement d'un compte, supprimer un espace, quitter un espace, retirer un membre ou transférer la propriété (on lit les fenêtres, puis on clique sur « Annuler »). Saisir une clé personnalisée, une adresse PayPal ou des coordonnées bancaires. Télécharger l'export de données. Il n'existe d'ailleurs pas de réglage de double authentification dans cette version (étape 3.2). Avant de commencer, relevez votre solde de crédits dans Facturation. En fin de séance, remettez la langue sur le français, supprimez vos souvenirs et vos invitations de test, et rendez les champs de personnalisation vides. Si une page décrite ici est absente chez vous (Affiliés, Clés API, Connecteurs, Journaux d'utilisation, Souvenir), notez-le, car elle dépend de la plateforme et du forfait. Aucune connaissance technique n'est nécessaire.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Se repérer dans le menu du compte et les Paramètres",
+      "lead": "Savoir où se trouve chaque réglage avant d'en modifier un.",
+      "why": "Le premier jour d'un nouveau collègue, les questions pleuvent, comme « où je change ma langue ? », « où je vois le forfait ? » ou « où je retrouve mon équipe ? ». Presque toutes les réponses partent du menu du compte et de la carte des Paramètres. Cette rubrique vous donne la carte du territoire pour guider n'importe qui en deux clics.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le menu du compte et lire chaque entrée",
+          "why": "Un collègue vous demande où se règle quelque chose, et vous ne savez pas par où commencer. Le menu du compte, en bas à gauche, est la porte d'entrée de tout ce qui n'est pas de la création. Il montre en haut l'espace de travail (la pièce commune de l'agence, qui réunit l'équipe, le forfait et le stock de crédits) avec son forfait, c'est-à-dire l'abonnement qui décide des fonctions ouvertes, puis vos entrées personnelles. Savoir le lire évite de chercher dix minutes un réglage qui se trouve à un clic.",
+          "how": [
+            {
+              "do": "En bas à gauche, cliquez sur votre nom (le bouton rappelle aussi le nom du forfait).",
+              "why": "Pour ouvrir le menu du compte. Si aucun forfait n'est attaché, le bouton affiche votre adresse e-mail à la place."
+            },
+            {
+              "do": "Lisez le bloc du haut, avec l'icône d'immeuble, le nom de l'espace de travail et son forfait. Repérez à droite les deux petites flèches.",
+              "why": "Le bloc ouvre la page de l'espace (étape 4.1). Les flèches, qui affichent « Changer d'espace de travail » au survol, ouvrent la liste de vos espaces (étape 4.2)."
+            },
+            {
+              "do": "Dans la liste du dessous, lisez « Compte », « Facturation », « Paramètres », « Raccourcis », « Affiliés » et « Déconnexion ».",
+              "why": "Chaque ligne mène à un chapitre de ce cahier. « Affiliés » n'apparaît que si le programme d'affiliation est ouvert sur votre plateforme."
+            },
+            {
+              "do": "Passez la souris sur « Paramètres » et lisez le raccourci clavier affiché à droite.",
+              "why": "Un raccourci ouvre les réglages sans la souris. Le catalogue de l'application le définit comme Ctrl + Maj + virgule (⌘ à la place de Ctrl sur Mac)."
+            },
+            {
+              "do": "Descendez en bas du menu et repérez, s'ils existent, « Conditions d'utilisation », « Politique de confidentialité » et « Politique de remboursement ».",
+              "why": "Ce sont les textes légaux de la plateforme. Ils n'apparaissent que si l'administration les a renseignés."
+            },
+            {
+              "do": "Fermez le menu en cliquant ailleurs. Ne cliquez pas sur « Déconnexion ».",
+              "why": "Pour garder votre session ouverte pendant toute la recette."
+            }
+          ],
+          "tip": "Sur téléphone, les mêmes entrées se trouvent dans le menu de navigation, et « Paramètres » y ouvre la carte d'accueil des réglages (étape 1.2).",
+          "say": "Quand vous cherchez un réglage ou le nom du forfait, ouvrez le menu de votre compte en bas à gauche.",
+          "what": "Que le menu s'ouvre, que chaque entrée porte un libellé français clair, et que le nom de l'espace et du forfait soient exacts.",
+          "more": [
+            "Votre menu contient-il « Passer à l'administration » ? Si oui, notez-le. Votre compte voit alors une zone que les membres simples ne voient pas (étape 7.4).",
+            "Réduisez la fenêtre à la largeur d'un téléphone. Retrouvez-vous les mêmes entrées, dans le même ordre ?",
+            "Ouvrez deux onglets de l'application. Le nom de l'espace est-il le même dans les deux ?"
+          ],
+          "expect": "Le menu s'ouvre au-dessus du bouton, avec l'espace de travail en haut, puis Compte, Facturation, Paramètres, Raccourcis et Déconnexion (plus Affiliés si le programme est ouvert). Rien ne se déclenche tant que vous ne cliquez pas sur une entrée.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Parcourir la carte des Paramètres et son menu latéral",
+          "why": "Les Paramètres rangent les réglages en familles. Ce qui vous concerne en tant que personne (le groupe Compte), ce qui concerne l'espace partagé par l'équipe (le groupe Espace de travail) et, si le programme est ouvert, l'affiliation. Cette carte d'accueil joue le rôle de table des matières. Elle évite de fouiller toutes les pages pour trouver celle qui contient la langue, le nom de l'espace ou les journaux de consommation.",
+          "how": [
+            {
+              "do": "Ouvrez le menu du compte, puis cliquez sur « Paramètres ».",
+              "why": "Sur ordinateur, ce lien ouvre directement la page « Général ». Sur téléphone, il ouvre la carte d'accueil des réglages."
+            },
+            {
+              "do": "Regardez le menu de gauche, qui a remplacé la navigation habituelle. Lisez les groupes « Compte » et « Espace de travail », puis « Affiliation » s'il existe.",
+              "why": "Les réglages ont leur propre menu. Le groupe « Compte » ne touche que vous. Le groupe « Espace de travail » touche toute l'équipe."
+            },
+            {
+              "do": "Dans le groupe « Compte », lisez « Général », « Compte », « Sécurité », « Fonctionnalités », « Connexions », « Raccourcis » et, selon la plateforme, « Connecteurs » et « Clés API ».",
+              "why": "« Connecteurs » et « Clés API » sont conditionnels. Leur absence est normale quand l'administration ne les a pas ouverts."
+            },
+            {
+              "do": "Cliquez sur le fil d'Ariane « Paramètres » au-dessus du titre de la page.",
+              "why": "Il ramène à la carte d'accueil, où chaque réglage a une carte avec une icône, un titre et une phrase d'explication."
+            },
+            {
+              "do": "Lisez la phrase sous chaque titre de carte.",
+              "why": "Elle annonce ce que la page contient. Vous la comparerez à la réalité aux étapes suivantes."
+            },
+            {
+              "do": "Cliquez sur « Paramètres » en haut du menu de gauche (le mot devient « Retour » au survol).",
+              "why": "Pour quitter les réglages et revenir à l'application."
+            }
+          ],
+          "tip": "Une page de réglages n'a pas toujours de bouton « Enregistrer ». Les interrupteurs enregistrent à l'instant même. Seul un champ de texte, comme l'instruction pour le chat, demande « Enregistrer les modifications ».",
+          "say": "Quand vous cherchez un réglage, partez de la carte des Paramètres, qui range tout en Compte, Espace de travail et Affiliation.",
+          "what": "Que chaque carte mène à la bonne page et que sa phrase annonce bien le contenu.",
+          "more": [
+            "Lisez la phrase de « Journaux d'utilisation » (« Ce qui a consommé vos crédits »). La page tient-elle cette promesse ? Reprenez la question à l'étape 6.3.",
+            "Ouvrez « Raccourcis », coupez un raccourci qui pourrait gêner votre navigateur, puis cliquez sur « Rétablir les valeurs par défaut ».",
+            "Cherchez les mots « Connexions » et « Connecteurs ». Un collègue saurait-il les distinguer sans aide ?"
+          ],
+          "expect": "La page d'accueil des Paramètres affiche des cartes classées par groupes, chacune avec une icône, un titre et une phrase. Le menu de gauche liste les mêmes pages. La simple lecture ne modifie aucun réglage.",
+          "shot": "1.2"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Vos préférences personnelles",
+      "lead": "Régler l'affichage, la langue, les consignes, la mémoire et les outils de l'IA pour vous seul.",
+      "why": "Un directeur de création préfère travailler en anglais et en mode sombre, une cheffe de projet veut des réponses en trois puces, un graphiste ne veut pas que l'IA cherche sur le web pour un lancement confidentiel. Tous ces souhaits se règlent ici, personne par personne, sans demander l'avis de l'administration. Cette rubrique montre où ils se trouvent, ce qu'ils changent vraiment et comment les défaire.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Parcourir la page Général, changer l'apparence et la langue",
+          "why": "La page Général est la première page des réglages. Elle rassemble l'affichage (clair, sombre ou automatique), la langue de l'interface, l'accès aux outils de l'IA, vos consignes, la mémoire et les e-mails d'actualité. L'apparence est un confort, la langue est une nécessité quand un collègue ou un client ne lit pas le français. La langue de l'interface (menus et boutons) ne règle pas celle des réponses de l'IA, que vous pilotez par vos consignes (étape 2.2).",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Général et lisez la carte du haut, avec votre nom, « Membre depuis » et le bouton « Paramètres du compte ».",
+              "why": "Cette carte confirme que vous êtes sur le bon compte. Le bouton mène à la page Compte (étape 3.1)."
+            },
+            {
+              "do": "Dans la section « Préférences », sur la ligne « Apparence », cliquez sur l'icône de lune.",
+              "why": "Trois pastilles proposent Système, Clair et Sombre. Le choix s'applique tout de suite, sans bouton."
+            },
+            {
+              "do": "Cliquez sur l'icône « Système » (l'écran).",
+              "why": "Pour revenir au réglage automatique, qui suit celui de votre ordinateur."
+            },
+            {
+              "do": "Sur la ligne « Langue », choisissez l'anglais dans la liste et attendez le message de confirmation.",
+              "why": "La langue s'enregistre dès la sélection, sans bouton. Constatez si les textes changent tout de suite ou seulement au prochain chargement de page."
+            },
+            {
+              "do": "Rechargez la page, puis parcourez la page et le menu de gauche en cherchant des textes restés en français.",
+              "why": "Pour repérer les traductions manquantes, qui donnent l'impression d'un outil inachevé."
+            },
+            {
+              "do": "Remettez la langue sur le français.",
+              "why": "Pour retrouver l'interface attendue par la suite de ce cahier et par vos collègues testeurs."
+            }
+          ],
+          "tip": "L'apparence est gardée dans votre navigateur et pas dans votre compte. Un autre navigateur ou un autre ordinateur reprend le réglage automatique. La langue, elle, est gardée dans votre compte.",
+          "say": "Quand une personne préfère une autre langue ou un affichage sombre, montrez-lui Paramètres › Général › Préférences.",
+          "what": "Que l'apparence change immédiatement, que la langue se change puis se rétablisse, et que le message de confirmation soit lisible dans la langue attendue.",
+          "more": [
+            "Changez la langue, puis ouvrez sans recharger un autre onglet déjà ouvert de l'application. Dans quelle langue s'affiche-t-il ?",
+            "Choisissez le mode sombre dans un navigateur, puis ouvrez l'application dans un second navigateur. L'apparence suit-elle ?",
+            "Au moment du changement de langue, le message de confirmation s'affiche-t-il dans l'ancienne ou dans la nouvelle langue ?"
+          ],
+          "expect": "L'apparence se change d'un clic. La langue se change sans bouton et se rétablit sans accroc. Une fois la page rechargée, aucun libellé ne reste dans la mauvaise langue.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Écrire son instruction pour le chat et son nom d'appel",
+          "why": "Chaque matin, vous tapez « réponds en français, ton direct, sans jargon » ? L'instruction pour le chat est un texte que vous écrivez une fois et que le Chat joint à vos conversations, tandis que le nom d'appel dit à l'IA comment vous nommer. Les deux sont personnels, un collègue ne partage ni l'un ni l'autre. D'après le code, une demande précise faite plus tard dans la conversation l'emporte sur l'instruction, pour qu'une vieille consigne ne bloque pas un besoin du moment.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Compte et repérez le champ « Comment l'IA doit-elle vous appeler ? ». Notez le texte grisé, puis saisissez « Chef de projet test ».",
+              "why": "Le texte grisé est votre prénom, utilisé quand le champ est vide."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer les modifications » en bas de la section « Profil ».",
+              "why": "Cette page enregistre uniquement avec ce bouton."
+            },
+            {
+              "do": "Ouvrez Paramètres › Général, section « Personnalisations », et écrivez dans « Instruction pour le chat » la phrase « Réponds en trois puces maximum. ».",
+              "why": "Le champ accepte 2 000 caractères. Il est pensé pour des règles stables, comme le ton ou le format."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer les modifications » sous le champ.",
+              "why": "Contrairement aux interrupteurs de la page, ce champ ne s'enregistre pas tout seul."
+            },
+            {
+              "do": "Ouvrez une nouvelle conversation dans le Chat et envoyez « Dis-moi bonjour, puis propose trois idées de slogan pour une boulangerie. ».",
+              "why": "Une seule réponse permet de voir l'effet des deux réglages, le nom d'appel et la mise en forme."
+            },
+            {
+              "do": "Revenez dans les réglages, effacez le nom d'appel et l'instruction, puis enregistrez les deux pages.",
+              "why": "Pour ne pas fausser les autres étapes et rendre le compte comme vous l'avez trouvé."
+            }
+          ],
+          "tip": "Testez dans une nouvelle conversation pour partir d'une base propre. Écrivez l'instruction à la deuxième personne ou à l'impératif, comme vous le feriez pour un stagiaire.",
+          "say": "Quand vous répétez toujours la même consigne, écrivez-la une fois dans Paramètres › Général › Personnalisations, et dites à l'IA comment vous nommer dans Paramètres › Compte.",
+          "what": "Que le nom d'appel et l'instruction s'enregistrent, soient repris dans les réponses du Chat, puis s'effacent proprement.",
+          "more": [
+            "Demandez ensuite un long texte en dix paragraphes. Votre demande ou votre instruction l'emporte-t-elle ?",
+            "Collez plus de 2 000 caractères dans l'instruction. Que fait le champ ?",
+            "Tapez une instruction, puis basculez un interrupteur plus bas dans la page sans cliquer sur « Enregistrer les modifications ». Le code envoie tout le formulaire à chaque interrupteur. L'instruction est-elle enregistrée aussi ?"
+          ],
+          "expect": "Le Chat vous appelle par votre nom d'appel et répond en trois puces. Après l'effacement des deux champs, le comportement revient à la normale.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Régler la mémoire et gérer la page Souvenirs",
+          "why": "Vous venez d'expliquer à l'IA que votre agence travaille pour des marques de cosmétiques à Abidjan, et vous ne voulez pas le répéter à chaque conversation. Un souvenir est une courte information que l'IA retient entre vos conversations, un fait par phrase. Le cahier Chat (6.2) montre comment en demander un dans la conversation, tandis qu'ici vous gardez la main pour lire, corriger, épingler ou supprimer. Les souvenirs sont comptés par personne, et une jauge dit combien de place il reste.",
+          "how": [
+            {
+              "do": "Dans Paramètres › Général, repérez la section « Souvenir » avec « Souvenirs enregistrés », « Historique du chat » et « Gérer les souvenirs ».",
+              "why": "La section n'apparaît que si la mémoire est ouverte sur la plateforme. Si les interrupteurs sont grisés avec un bouton « Indisponible », votre forfait ne l'inclut pas. Notez-le."
+            },
+            {
+              "do": "Lisez la phrase sous chacun des deux interrupteurs sans les modifier.",
+              "why": "Le premier autorise l'IA à enregistrer de nouveaux souvenirs. Le second l'autorise à s'appuyer sur vos conversations récentes. Ils s'enregistrent à l'instant."
+            },
+            {
+              "do": "Sur la ligne « Gérer les souvenirs », cliquez sur « Gérer ».",
+              "why": "Pour ouvrir la page « Souvenirs », qui liste tout ce que l'IA a retenu à votre sujet."
+            },
+            {
+              "do": "Lisez la jauge « Mémoire remplie à … % » et le compteur à droite (par exemple 3 / 200).",
+              "why": "La jauge dit combien de souvenirs vous avez sur le maximum autorisé. À 100 %, le bouton de création se grise et l'écran indique de supprimer un souvenir avant d'en ajouter un."
+            },
+            {
+              "do": "Cliquez sur « Nouvelle mémoire », écrivez « Mon client préféré est TEST recette. » puis cliquez sur « Enregistrer ».",
+              "why": "Un fait par souvenir, en une phrase. Le compteur sous le champ décompte les 2 000 caractères permis."
+            },
+            {
+              "do": "Dans le menu « Actions » du souvenir créé, choisissez « Garder dans le contexte », vérifiez le badge « Toujours dans le contexte », puis choisissez « Supprimer » et confirmez.",
+              "why": "L'épingle veut dire que le souvenir reste présent dans le contexte de l'IA. Supprimer vous rend votre jauge intacte."
+            }
+          ],
+          "tip": "Si l'IA ne retient rien, vérifiez trois choses dans l'ordre. L'interrupteur « Souvenirs enregistrés », la mention « Indisponible » du forfait, puis l'outil « Mémoire de conversation » dans Fonctionnalités. Le code exige les trois.",
+          "say": "Quand l'IA doit se souvenir, activez les souvenirs, puis relisez de temps en temps la page Souvenirs pour corriger ou effacer ce qui n'est plus vrai.",
+          "what": "Que les interrupteurs, la jauge, la création, l'épingle et la suppression fonctionnent, et que les mots employés à l'écran restent cohérents.",
+          "more": [
+            "Écrivez un souvenir de plus de 2 000 caractères. Que fait le champ ?",
+            "Coupez « Souvenirs enregistrés », puis demandez au Chat de retenir un fait. Que répond-il ? Vos souvenirs existants restent-ils lisibles dans la page ?",
+            "Relevez les mots employés pour la même chose. L'écran dit « Souvenir », « mémoire », « Nouvelle mémoire », « Mémoire remplie ». Un collègue s'y retrouve-t-il ?"
+          ],
+          "expect": "La page Souvenirs s'ouvre avec sa jauge. Un souvenir se crée, s'épingle et se supprime. La jauge revient à son niveau de départ.",
+          "shot": "2.3"
+        },
+        {
+          "id": "2.4",
+          "title": "Voir et choisir les outils de l'IA dans Fonctionnalités",
+          "why": "Certains travaux sont confidentiels, comme un lancement non annoncé, et d'autres demandent des informations fraîches. Un outil est une capacité que l'IA du Chat peut utiliser pour répondre, par exemple chercher sur le web, lire une page ou vos documents, créer un média, se souvenir, écrire dans la Toile (le panneau latéral d'écriture) ou utiliser vos connecteurs. La page Fonctionnalités vous laisse couper ceux dont vous ne voulez pas, pour votre seul compte. Le cahier Chat (6.3) teste l'effet de la recherche web, ici vous lisez la page entière et ses trois états.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Fonctionnalités (ou, dans Général › Préférences, le bouton « Gérer » de la ligne « Fonctionnalités »).",
+              "why": "Deux chemins mènent à la même page."
+            },
+            {
+              "do": "Lisez chaque ligne avec son nom, sa phrase d'explication et, à droite, l'interrupteur, la mention ou le bouton.",
+              "why": "La liste dépend de la plateforme. Seuls les outils que l'administration a ouverts y figurent."
+            },
+            {
+              "do": "Repérez la ligne « Intelligence Documentaire » marquée « Automatique » et passez la souris dessus.",
+              "why": "Elle n'a pas d'interrupteur. L'info-bulle dit qu'elle est toujours activée dès qu'une conversation contient des pièces jointes."
+            },
+            {
+              "do": "S'il y en a un, repérez le bouton « Mettre à niveau » à la place d'un interrupteur. Ne cliquez pas dessus.",
+              "why": "Il signale un outil que le forfait de l'espace n'inclut pas. Il renvoie vers la facturation, où seul le propriétaire peut agir."
+            },
+            {
+              "do": "Désactivez l'interrupteur d'un outil sans importance pour vous, par exemple « Questions de clarification ». Rechargez la page, constatez qu'il reste coupé, puis réactivez-le.",
+              "why": "L'interrupteur enregistre à l'instant. Le rechargement prouve que le choix est bien gardé."
+            },
+            {
+              "do": "Si la ligne « Connecteurs » existe, coupez-la, ouvrez Paramètres › Connecteurs et lisez le bandeau, puis revenez la réactiver.",
+              "why": "Le bandeau dit que les connecteurs sont désactivés pour vos discussions, avec un lien pour les rallumer. Il montre que les réglages se répondent d'une page à l'autre."
+            }
+          ],
+          "tip": "Si un outil est grisé ou marqué « Mettre à niveau », ne cherchez pas de panne. C'est une décision de forfait, à porter auprès du propriétaire de l'espace.",
+          "say": "Quand vous voulez contrôler ce que l'IA fait pour vous, coupez l'outil dans Paramètres › Fonctionnalités et rallumez-le de la même façon.",
+          "what": "Que chaque outil ait un nom compréhensible, que l'interrupteur enregistre et se retrouve au rechargement, et que les trois états (interrupteur, Automatique, Mettre à niveau) soient clairs.",
+          "more": [
+            "Coupez un outil dans un onglet puis rechargez un second onglet resté ouvert. Voit-il le même état ?",
+            "Notez les mots incohérents. La page s'appelle « Fonctionnalités », le bandeau des connecteurs parle des « Capacités » et l'outil Canvas s'appelle « Toile » ici.",
+            "Coupez tous les outils que vous pouvez. Le Chat répond-il encore à une question simple ? Constatez et notez."
+          ],
+          "expect": "La page liste les outils ouverts à votre espace. Les interrupteurs enregistrent d'eux-mêmes et se retrouvent au rechargement. « Automatique » et « Mettre à niveau » s'expliquent d'un coup d'œil.",
+          "shot": "2.4"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Compte, sécurité et connexions (en lecture)",
+      "lead": "Savoir où se trouvent les réglages d'identité sans y toucher.",
+      "why": "Quand quelqu'un change d'adresse, perd son accès ou demande si ses données sont protégées, il faut savoir où regarder. Ces écrans sont les plus sensibles de l'application, car une erreur peut enfermer une personne dehors ou lancer un processus sans retour, donc vous les lisez, vous repérez les boutons à risque et vous n'en utilisez aucun. L'objectif est de pouvoir former vos collègues à les trouver et à comprendre ce qu'ils font.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Lire la page Compte (profil, e-mail, identifiant)",
+          "why": "La page Compte est votre fiche d'identité dans Avatawork, avec votre nom, le nom que l'IA emploie pour vous appeler, votre adresse e-mail et un identifiant unique. Le nom complet est celui que vos collègues voient dans la liste de l'équipe. L'identifiant utilisateur sert au support quand il faut vous retrouver sans ambiguïté. Cette étape se fait en lecture, sauf le nom d'appel déjà vu à l'étape 2.2.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Compte.",
+              "why": "Vous arrivez sur votre fiche, qui s'ouvre aussi depuis l'entrée « Compte » du menu du compte."
+            },
+            {
+              "do": "Dans la section « Profil », lisez la ligne « Avatar » et la phrase « Les images de profil sont fournies par Gravatar ».",
+              "why": "Votre image vient de Gravatar, un service d'images de profil lié à votre adresse e-mail. Cette page ne propose pas de bouton pour téléverser une image."
+            },
+            {
+              "do": "Dans « Nom complet », tapez un chiffre ou un point à la fin de votre nom, puis rechargez la page sans cliquer sur « Enregistrer les modifications ».",
+              "why": "Le champ retire les caractères autres que les lettres, espaces, tirets et apostrophes. Constatez et notez si cela vous gênerait, par exemple pour un nom avec un point."
+            },
+            {
+              "do": "Dans la section « Détails », lisez la ligne « E-mail » avec son badge « Vérifié » ou « Vérifier l'e-mail ».",
+              "why": "Le badge dit si l'adresse a été confirmée. C'est ce qui permet d'accepter une invitation (étape 5.2)."
+            },
+            {
+              "do": "Lisez la ligne « ID utilisateur » et repérez le bouton « Changer l'email » sans cliquer.",
+              "why": "Ce bouton ouvre la page de sécurité où l'on saisit son mot de passe (étape 3.2). On ne change pas d'adresse pendant la recette, car les invitations suivent l'adresse."
+            }
+          ],
+          "tip": "Le champ « Numéro de téléphone » n'apparaît que si la plateforme en demande un. Son absence est normale.",
+          "say": "Quand vous cherchez votre identité dans Avatawork, ouvrez Paramètres › Compte, où figurent le nom, le nom d'appel pour l'IA, l'e-mail et l'identifiant.",
+          "what": "Que la page affiche des informations exactes, que le badge de l'e-mail soit juste, et que la saisie du nom se comporte de façon prévisible.",
+          "more": [
+            "Votre adresse est-elle « Vérifiée » ? Sinon, un bandeau rouge s'affiche-t-il en haut de chaque page ?",
+            "Tapez un nom de plus de 101 caractères. Que fait le champ ?",
+            "Sur téléphone, les deux champs du profil passent-ils sur une seule colonne ?"
+          ],
+          "expect": "La page affiche votre profil, votre adresse avec le bon badge et votre identifiant. Rien n'est modifié par la lecture.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Lire la page Sécurité sans rien modifier",
+          "why": "La page Sécurité réunit ce qui protège l'accès à votre compte (adresse e-mail et mot de passe), la copie de vos données et, selon la plateforme, la demande d'effacement du compte. Un mot de passe changé par erreur bloque un testeur, et une demande d'effacement lance, d'après le texte affiché, un processus qui ne peut plus être annulé après une étape irréversible. Dans cette version, nous n'avons trouvé dans le code ni double authentification ni liste des appareils connectés, et si vous en attendiez, notez-le.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Sécurité.",
+              "why": "La page regroupe les réglages sensibles. Elle se lit sans rien saisir."
+            },
+            {
+              "do": "Dans « Authentification », lisez la ligne « Adresse e-mail » et son bouton « Gérer ». Ne cliquez pas.",
+              "why": "Le bouton ouvre un formulaire de changement d'adresse protégé par le mot de passe actuel."
+            },
+            {
+              "do": "Lisez la ligne « Mot de passe » (« Définissez un mot de passe fort à utiliser pour les connexions au compte. ») et son bouton « Modifier ». Ne cliquez pas.",
+              "why": "Il ouvrirait « Changer le mot de passe ». Pendant la recette, personne ne change son mot de passe, pour ne pas perdre l'accès à un compte de test partagé."
+            },
+            {
+              "do": "Lisez la section « Portabilité des données » et son bouton « Télécharger l'export ». Ne cliquez pas.",
+              "why": "Il télécharge une copie JSON de vos données. Le fichier contient du contenu réel de l'agence, il ne se télécharge pas pendant la recette sans l'accord de l'équipe."
+            },
+            {
+              "do": "S'il existe, lisez la section « Zone de danger » et son bouton « Demander l'effacement ». Ne cliquez pas.",
+              "why": "Elle n'apparaît que si la plateforme autorise la suppression de compte, et jamais pour un administrateur. Le texte précise que l'effacement s'exécute en différé."
+            },
+            {
+              "do": "Cherchez une ligne « Authentification à deux facteurs » ou « Sessions actives » sur la page.",
+              "why": "Cette recherche confirme ou infirme ce que nous avons relevé. Si vous les trouvez, la plateforme a changé. Notez-le."
+            }
+          ],
+          "tip": "Un compte créé par connexion Microsoft peut ne pas avoir de mot de passe. La page « Changer le mot de passe » le dit alors clairement, en proposant de se déconnecter puis de suivre la réinitialisation.",
+          "say": "Quand vous voulez sécuriser votre accès, allez dans Paramètres › Sécurité, et ne la modifiez que pour une vraie raison, jamais pour essayer.",
+          "what": "Que chaque réglage soit compris, que les boutons à risque soient identifiés sans être utilisés, et que l'absence éventuelle de double authentification soit notée.",
+          "more": [
+            "Cliquez sur « Gérer » de la ligne e-mail, lisez le formulaire, puis revenez en arrière sans rien saisir. Le formulaire demande-t-il le mot de passe ?",
+            "Les boutons portent des mots différents pour la même idée (« Gérer », « Modifier », « Changer l'email » sur la page Compte). Un nouvel utilisateur s'y retrouve-t-il ?",
+            "Sur téléphone, les boutons à droite de chaque ligne restent-ils accessibles sans zoom ?"
+          ],
+          "expect": "Vous identifiez les quatre blocs de la page (e-mail, mot de passe, export, effacement si présent) et vous n'avez cliqué sur aucun bouton de modification.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Lire les manières d'entrer dans le compte (Connexions)",
+          "why": "Dans une agence qui utilise Microsoft 365, on se connecte souvent avec son compte Microsoft plutôt qu'avec un mot de passe. La page Connexions liste les manières d'entrer dans ce même compte Avatawork et permet, plus bas, d'autoriser un collègue à utiliser l'un de vos comptes connectés, par exemple une boîte Gmail, pour des actions précises. Ne la confondez pas avec « Connecteurs », la page qui branche les outils (Gmail, Slack) à l'IA et que le cahier Chat (0.3) teste.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Connexions.",
+              "why": "Vous arrivez sur la page des modes de connexion."
+            },
+            {
+              "do": "Lisez la phrase d'introduction « Vos modes de connexion, et les comptes qu'un membre peut utiliser à votre place. ».",
+              "why": "Elle annonce les deux sujets de la page, la connexion et le partage d'un compte."
+            },
+            {
+              "do": "Repérez en haut la carte « Connecteurs » et lisez sa phrase. Ne cliquez pas.",
+              "why": "Elle renvoie vers la page des applications branchées à l'IA, hors du sujet de cette étape."
+            },
+            {
+              "do": "Dans « Méthodes de connexion », lisez la ligne « Mot de passe » (« Disponible » ou « Non configuré ») et les autres méthodes, avec « Lié à ce compte » ou « Non lié ». N'utilisez pas « Ajouter », « Ajouter Microsoft » ni « Supprimer ».",
+              "why": "Ajouter ou retirer une méthode change la façon dont vous entrez dans le compte. Retirer la seule méthode que vous utilisez peut vous enfermer dehors."
+            },
+            {
+              "do": "Si elle est présente, lisez la ligne dépliante « Autoriser un membre à utiliser un de vos comptes » sans la déplier.",
+              "why": "Elle n'apparaît que si votre forfait ouvre les applications connectées et que vous en avez au moins une. D'après le texte, l'autorisation reste limitée aux actions choisies et à une date de fin, et votre mot de passe n'est jamais partagé."
+            },
+            {
+              "do": "Si une ligne Microsoft est présente, lisez le texte qui commence par « La liaison Microsoft permet de vous connecter à Avatawork… ».",
+              "why": "Lier Microsoft pour se connecter n'est pas la même chose que relier son compte pour lire les documents SharePoint. Ce second geste se fait depuis la page Sources."
+            }
+          ],
+          "tip": "Trois mots proches coexistent dans l'application, « Connexions » (comment vous entrez), « Connecteurs » (ce que l'IA peut utiliser) et le bouton « Gérer les connexions » de la page de l'espace, qui mène en réalité aux connecteurs. Apprenez-les par cœur avant de former quelqu'un.",
+          "say": "Quand vous parlez de Connexions, vous parlez de la manière d'entrer dans le compte, et pour brancher Gmail ou Slack à l'IA vous allez dans Connecteurs.",
+          "what": "Que la page se lise sans ambiguïté, que l'état de chaque méthode soit exact, et qu'aucun bouton de modification ne soit utilisé.",
+          "more": [
+            "Votre compte a-t-il un mot de passe ? La ligne dit-elle « Non configuré » ?",
+            "Revenez par le fil d'Ariane « Paramètres ». Retrouvez-vous la bonne page d'accueil ?",
+            "Ouvrez la page de l'espace de travail puis le bouton « Gérer les connexions ». Sur quelle page arrivez-vous ? Notez ce qui prête à confusion."
+          ],
+          "expect": "Vous savez dire quelles méthodes de connexion votre compte possède, et vous distinguez cette page de celle des connecteurs.",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Repérer la page Clés API sans rien créer",
+          "why": "Une clé API est un code secret qui permet à un programme, par exemple un outil interne d'une agence, d'utiliser Avatawork à la place d'une personne. C'est l'équivalent d'un mot de passe pour une machine, et celui qui la détient peut agir en votre nom. Elle ne sert pas à l'usage quotidien, et la page n'existe que si la plateforme ouvre l'API. Pendant la recette, vous la repérez et vous vous arrêtez là, car qui doit pouvoir créer une clé dans l'agence reste à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche des Paramètres, cherchez l'entrée « Clés API ».",
+              "why": "Elle n'apparaît que si l'API est ouverte aux membres de la plateforme. Son absence est normale. Elle est alors réservée à l'administration."
+            },
+            {
+              "do": "Si l'entrée existe, ouvrez-la et lisez la section « Identifiants API ».",
+              "why": "Elle contient la « Clé secrète » et les boutons qui la gèrent."
+            },
+            {
+              "do": "Si une clé s'affiche en clair, ne la copiez pas, ne la photographiez pas et prévenez l'équipe de recette.",
+              "why": "Une clé visible sur un écran ou une capture permet à quiconque de s'en servir."
+            },
+            {
+              "do": "Repérez les boutons « Générer » (ou « Régénérer ») et « Révoquer ». Ne cliquez sur aucun.",
+              "why": "« Régénérer » remplace la clé actuelle, et tout programme qui l'utilise s'arrête. « Révoquer » coupe la clé immédiatement et, selon la fenêtre de confirmation, ne s'annule pas."
+            },
+            {
+              "do": "Repérez la ligne « Documentation » et son lien « Voir la documentation ». Ne l'ouvrez pas.",
+              "why": "Il mène à la documentation technique destinée aux développeurs."
+            },
+            {
+              "do": "Si l'entrée est absente du menu, tapez /app/settings/api-keys dans la barre d'adresse et lisez le message.",
+              "why": "Quand l'API est fermée, la page affiche « L'API n'est pas activée sur ce site. », ce qui confirme que l'absence est voulue."
+            }
+          ],
+          "tip": "Si un collègue vous demande une clé, ne la créez pas pour lui. Dites-lui d'en parler à l'équipe qui administre la plateforme.",
+          "say": "Quand on parle de clé API, on parle d'un secret de machine que l'on ne crée pas sans raison et que l'on ne montre jamais.",
+          "what": "Que la page soit retrouvée ou son absence comprise, et que les boutons à risque soient identifiés sans être utilisés.",
+          "more": [
+            "La fenêtre de création d'une clé annonce qu'elle ne sera plus visible ensuite, alors que la page peut afficher une clé existante. Si vous voyez cette contradiction, notez-la sans rien créer.",
+            "Demandez à un collègue de vous expliquer, avec ses mots, ce que fait « Régénérer ». A-t-il compris le risque ?",
+            "Sur téléphone, les boutons « Générer » et « Révoquer » restent-ils bien séparés ?"
+          ],
+          "expect": "Vous savez dire si la page existe pour votre compte, à quoi sert une clé API, et quels boutons ne se touchent pas.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "L'espace de travail, l'équipe, les rôles et la consommation",
+      "lead": "Lire la page de l'espace comme un membre, puis comme le propriétaire.",
+      "why": "Un espace de travail est la pièce commune d'une agence, ou d'un client, dans Avatawork. C'est là que l'on sait qui fait partie de l'équipe, sous quel forfait on travaille et combien de crédits ont été dépensés, pour qu'un stagiaire vérifie qu'il est au bon endroit ou qu'une directrice répartisse un budget entre clients. Les deux ne voient pas la même chose, car leurs rôles diffèrent, et cette rubrique apprend à lire la page et à expliquer qui voit quoi.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Lire l'Aperçu de l'espace de travail comme un membre",
+          "why": "Quand vous rejoignez l'agence, la première question est « suis-je dans le bon espace, avec les bonnes personnes ? ». L'Aperçu y répond avec le nom de l'espace, l'abonnement (le forfait, l'offre qui fixe les fonctions ouvertes et les crédits mensuels) et l'équipe. Dans l'équipe, le propriétaire est la personne qui a créé l'espace ou à qui la propriété a été transférée, et les autres sont des membres. Un rôle est ce que chacun a le droit de faire, et cette étape complète le cahier Chat (0.1) en lisant la page ligne à ligne.",
+          "how": [
+            {
+              "do": "Ouvrez le menu du compte, puis cliquez sur le bloc au nom de l'espace de travail (ou ouvrez Paramètres › Espace de travail › Aperçu).",
+              "why": "Deux chemins mènent à la même page, celle que l'application appelle « Espace de travail »."
+            },
+            {
+              "do": "Lisez le titre « Espace de travail » et la ligne grise juste dessous.",
+              "why": "La ligne grise est l'identifiant de l'espace. Elle sert au support quand deux espaces portent presque le même nom."
+            },
+            {
+              "do": "Dans la section « Général », lisez « Nom de l'espace de travail » et cherchez un crayon à côté.",
+              "why": "Le crayon n'apparaît que pour le propriétaire. Un simple membre ne peut pas renommer l'espace."
+            },
+            {
+              "do": "Lisez la carte « Abonnement » et le bouton « Aperçu de la facturation ».",
+              "why": "La phrase nomme le forfait de l'espace. Le bouton mène à la page Facturation (étape 6.1)."
+            },
+            {
+              "do": "Dans la section « Équipe », lisez « Total N membres », puis chaque ligne avec ses badges « Vous », « Propriétaire » et « Membre ».",
+              "why": "Le total compte le propriétaire. Les personnes invitées mais pas encore arrivées n'y figurent pas."
+            },
+            {
+              "do": "Cliquez sur « Actions » à la fin de votre propre ligne et lisez ce que le menu propose. Fermez-le avec Échap.",
+              "why": "Un membre n'y trouve que « Quitter ». Il ne peut agir sur aucune autre personne."
+            }
+          ],
+          "tip": "Après une invitation, le nom de l'espace dans le menu du compte vous confirme que vous avez bien changé d'espace.",
+          "say": "Quand vous voulez savoir qui est dans l'équipe et sous quel forfait vous travaillez, ouvrez l'Aperçu de l'espace de travail.",
+          "what": "Que le nom, le forfait, l'équipe et les rôles soient exacts, et qu'un membre ne voie aucune commande réservée au propriétaire.",
+          "more": [
+            "Comptez les lignes de la liste et comparez avec « Total N membres ». Les nombres concordent-ils ?",
+            "Le 08/10, la liste de l'agence est passée de 5 à 3 personnes. La liste que vous voyez est-elle celle que l'équipe de recette attend ?",
+            "Sur téléphone, les badges « Vous » et « Propriétaire » passent sous le nom. Restent-ils lisibles ?"
+          ],
+          "expect": "La page affiche le bon nom, le bon forfait et la bonne équipe, avec les badges. Un membre ne voit ni crayon, ni bouton d'invitation, ni menu sur les lignes des autres.",
+          "shot": "4.1"
+        },
+        {
+          "id": "4.2",
+          "title": "Changer d'espace de travail",
+          "why": "Une même personne peut appartenir à plusieurs espaces, par exemple son espace personnel et celui d'une agence, ou celui de plusieurs clients. Chaque espace a son équipe, son forfait et ses crédits. Passer de l'un à l'autre change donc ce que vous voyez dans l'application. Savoir changer d'espace, et vérifier dans lequel on est avant de créer quoi que ce soit, évite de déposer le travail d'un client dans l'espace d'un autre.",
+          "how": [
+            {
+              "do": "Dans le menu du compte, cliquez sur les deux petites flèches à droite du nom de l'espace (« Changer d'espace de travail »).",
+              "why": "Pour ouvrir la liste de vos espaces. La même commande existe en haut à droite de la page de l'espace."
+            },
+            {
+              "do": "Lisez la fenêtre « Vos espaces de travail » et repérez le badge « Sélectionné ».",
+              "why": "Il marque l'espace dans lequel vous êtes en ce moment."
+            },
+            {
+              "do": "Si un autre espace est listé, survolez-le et cliquez sur « Changer ».",
+              "why": "La page se recharge sur l'autre espace et le message « Espace de travail changé ! » s'affiche."
+            },
+            {
+              "do": "Constatez ce qui change. Regardez le nom en bas à gauche, le forfait et les conversations récentes du menu.",
+              "why": "Chaque espace a ses propres contenus. Une conversation de l'agence n'apparaît pas dans votre espace personnel."
+            },
+            {
+              "do": "Revenez à l'espace de recette de l'agence par le même chemin.",
+              "why": "Pour que la suite du cahier se déroule dans le bon espace."
+            },
+            {
+              "do": "Repérez en bas de la fenêtre le bouton « Ajouter un nouvel espace de travail ». Ne cliquez pas.",
+              "why": "Il créerait un nouvel espace dont vous seriez propriétaire, séparé du forfait de l'agence. Il est grisé avec un cadenas quand le nombre maximum d'espaces est atteint."
+            }
+          ],
+          "tip": "Si vous ne voyez qu'un seul espace dans la liste, c'est normal. Vous n'appartenez alors qu'à celui-là.",
+          "say": "Quand vous travaillez pour plusieurs clients, changez d'espace avec les deux flèches du menu du compte et vérifiez le nom en bas à gauche avant de créer quoi que ce soit.",
+          "what": "Que la liste soit juste, que le changement soit net et rapide, et que le retour à l'espace de départ soit sans surprise.",
+          "more": [
+            "Dans la liste, le forfait écrit sous chaque autre espace est-il le bon pour chacun ? Le code affiche le même libellé de forfait sous tous les autres espaces de la liste, sans lire le forfait de chacun. Constatez et notez.",
+            "Changez d'espace dans un onglet, puis revenez sur un second onglet resté ouvert. Qu'affiche-t-il ?",
+            "Après le changement, la cloche (étape 7.1) montre-t-elle d'autres notifications ? Elles sont rangées par espace."
+          ],
+          "expect": "Le message de changement s'affiche, la page se recharge sur l'autre espace, et le retour fonctionne de la même façon.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Comparer la vue d'un membre et celle du propriétaire",
+          "why": "Un jour un stagiaire dira « je ne vois pas le bouton pour inviter quelqu'un », et un directeur demandera « pourquoi je vois la consommation de tous ? ». La réponse tient au rôle, c'est-à-dire à ce que chaque personne a le droit de faire dans l'espace. Cette étape se fait à deux, avec un compte membre et le compte propriétaire côte à côte dans deux navigateurs (ou une fenêtre privée). Elle fixe noir sur blanc qui voit quoi, sans aucun geste de modification.",
+          "how": [
+            {
+              "do": "Avec le compte membre, ouvrez l'Aperçu de l'espace de travail et notez les sections visibles.",
+              "why": "Vous obtenez la liste de référence d'un membre."
+            },
+            {
+              "do": "Avec le compte propriétaire, ouvrez la même page et comparez section par section.",
+              "why": "Les écarts sont les droits propres au propriétaire."
+            },
+            {
+              "do": "Cherchez le crayon près du nom, le bouton « Inviter un membre » et le menu « Actions » sur les lignes des autres.",
+              "why": "Chez le propriétaire, on peut renommer, inviter, et pour chaque membre « Supprimer l'utilisateur » (le retirer de l'espace), ainsi que « Transférer la propriété » quand il possède plus d'un espace."
+            },
+            {
+              "do": "Cherchez les sections « Consommation », « Assistants personnalisés », « Connaissances de … », « Clés personnalisées » et « Zone de danger ».",
+              "why": "Elles sont réservées au propriétaire. Certaines ne s'affichent que selon la plateforme, ou quand elles ont du contenu."
+            },
+            {
+              "do": "Ouvrez Facturation avec les deux comptes et comparez les boutons.",
+              "why": "Le propriétaire voit « Changer de forfait » (ou « Mettre à niveau le forfait ») et « Acheter des crédits d'utilisation ». Le membre n'en voit aucun."
+            }
+          ],
+          "tip": "Demandez à un collègue membre de deviner qui est le propriétaire en regardant seulement la page. Si le badge ne suffit pas, c'est un point de formation.",
+          "say": "Quand un bouton manque, regardez le rôle, car le propriétaire gère l'espace et les membres l'utilisent.",
+          "what": "Que chaque commande réservée au propriétaire soit invisible pour le membre, et que rien ne soit visible par erreur.",
+          "more": [
+            "Dans les données de la plateforme il existe aussi des niveaux plus fins (lecteur, éditeur, gestionnaire), mais aucun écran de ce cahier ne les montre. Leur usage est à préciser avec l'équipe produit.",
+            "Le compte membre peut-il ouvrir la page des forfaits en tapant /app/billing/plans ? Notez-le, sans cliquer sur aucun forfait.",
+            "Le rôle « Membre » dit-il assez ce que l'on peut faire ? Demandez à un collègue de le reformuler."
+          ],
+          "expect": "Vous obtenez un tableau clair des écarts. Le propriétaire gère le nom, les invitations, les retraits, la consommation, les achats. Le membre lit et peut quitter l'espace.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Lire la consommation par membre et par type (propriétaire)",
+          "why": "En fin de mois, la direction demande « qui a utilisé combien de crédits, et sur quoi ? » pour répartir un budget client ou repérer un usage inhabituel. Un crédit est l'unité qui mesure ce que l'IA consomme. La section Consommation répond avec le total de la période, la part de chaque type de travail (conversations, travaux d'Agent, routines, images, vidéos, musique, voix off, transcriptions), celle de chaque membre et les éléments les plus coûteux. Seuls le propriétaire et l'administration de la plateforme la voient, les membres ne voient pas ce que les autres dépensent.",
+          "how": [
+            {
+              "do": "Avec le compte propriétaire, ouvrez l'Aperçu de l'espace et descendez à la section « Consommation ».",
+              "why": "Elle est placée sous la liste de l'équipe."
+            },
+            {
+              "do": "Lisez la phrase « Les crédits dépensés dans cet espace, par membre et par type. » et le gros chiffre suivi de « crédits ».",
+              "why": "Le gros chiffre est le total de la période choisie."
+            },
+            {
+              "do": "Ouvrez le menu « Période » et choisissez tour à tour « Mois dernier », « 3 derniers mois » et « Depuis le début », puis revenez à « Ce mois-ci ».",
+              "why": "Le total et les barres se recalculent à chaque choix."
+            },
+            {
+              "do": "Lisez les listes « Par type » et « Par membre ».",
+              "why": "Chaque barre est proportionnelle à la plus grande ligne de sa liste. Elle compare les lignes entre elles et ne représente pas un pourcentage du budget."
+            },
+            {
+              "do": "Repérez sous le total les mentions éventuelles « crédits sans élément rattaché » et « dont N crédits d'éléments à la corbeille ».",
+              "why": "La première regroupe ce qui n'est lié à aucun élément durable, par exemple l'IA dans l'éditeur ou des créations supprimées pour de bon. La seconde indique la part qui vient d'éléments encore dans la corbeille."
+            },
+            {
+              "do": "Lisez la liste « Les plus coûteux » et cliquez sur l'une de ses lignes.",
+              "why": "Chaque ligne mène à l'élément quand il existe encore, pour comprendre pourquoi il a coûté cher."
+            }
+          ],
+          "tip": "Le bouton « Exporter en CSV » produit un fichier de toutes les lignes de la période, ouvrable dans un tableur. Il contient les noms de vos collègues. Ne le partagez pas hors de l'agence.",
+          "say": "Quand vous voulez savoir où sont partis les crédits, le propriétaire ouvre Consommation dans l'Aperçu de l'espace et lit par type et par membre.",
+          "what": "Que les totaux changent avec la période, que les types et les membres soient cohérents avec ce que l'équipe a fait, et que les mentions « sans élément rattaché » se comprennent.",
+          "more": [
+            "Un collègue membre ouvre l'Aperçu. La section Consommation est-elle absente chez lui ? Si elle est visible, c'est un défaut à signaler.",
+            "Comparez le total « Ce mois-ci » avec le pourcentage utilisé de la page Facturation (étape 6.1). Les ordres de grandeur sont-ils cohérents ?",
+            "Une personne retirée de l'espace apparaît-elle comme « Ancien membre » ?"
+          ],
+          "expect": "La section affiche un total, des barres par type et par membre, et change avec la période. Elle est invisible pour un simple membre.",
+          "shot": "4.4"
+        },
+        {
+          "id": "4.5",
+          "title": "Parcourir les autres cartes de l'Aperçu (propriétaire)",
+          "why": "Sous l'équipe, la page réunit des cartes qui concernent l'espace entier. Ce sont les assistants personnalisés partagés par l'équipe, le raccordement aux documents de l'agence (Microsoft 365 et SharePoint), les connexions MCP, les clés personnalisées et la zone de danger. Les clés personnalisées (BYOK, pour Bring Your Own Key) permettent à l'agence d'utiliser son propre compte chez un fournisseur d'IA, et d'après l'écran les appels vers lui ne retirent alors pas de crédits à l'espace. Il s'agit de savoir que ces cartes existent et à quoi elles servent, sans rien y toucher.",
+          "how": [
+            {
+              "do": "Avec le compte propriétaire, repérez la carte « Connaissances de … » (nom de l'espace) et lisez son état, par exemple « Disponible ».",
+              "why": "Elle dit si les documents SharePoint autorisés peuvent servir dans le Chat. Le bouton « Voir les connaissances » mène à la page Sources, couverte par un autre cahier."
+            },
+            {
+              "do": "Lisez la carte « Connexions MCP » et son bouton « Gérer les connexions ».",
+              "why": "Le bouton ouvre la page Connecteurs, où sont branchés les raccordements que les Agents de l'espace peuvent utiliser."
+            },
+            {
+              "do": "Si elle est présente, lisez la carte « Assistants personnalisés » et son badge « Voir tout (N) ».",
+              "why": "Elle montre jusqu'à trois assistants de l'espace, leur auteur et leur visibilité (cadenas, immeuble ou globe). Le propriétaire peut voir et supprimer ceux des autres membres."
+            },
+            {
+              "do": "Si elle est présente, lisez la carte « Clés personnalisées (BYOK) ». Ne saisissez aucune clé.",
+              "why": "Une clé saisie ici sert à tous les membres de l'espace et peut être remplacée ou supprimée. Pendant la recette, personne n'y saisit de clé réelle."
+            },
+            {
+              "do": "Repérez la « Zone de danger » en bas de page, si elle existe. Ne cliquez pas sur « Supprimer l'espace de travail ».",
+              "why": "Elle n'apparaît que pour un propriétaire qui possède plus d'un espace. La fenêtre de confirmation annonce que l'espace et son contenu sont supprimés définitivement pour tout le monde."
+            },
+            {
+              "do": "Si le bloc « Examiner les livrables restreints » s'affiche, lisez son titre et n'envoyez aucun avis.",
+              "why": "Il n'apparaît que lorsque des livrables à contrôler attendent le propriétaire. Son fonctionnement est à préciser avec l'équipe produit."
+            }
+          ],
+          "tip": "Si vous êtes membre et non propriétaire, vous ne verrez presque aucune de ces cartes. Demandez au propriétaire de partager son écran pour cette étape.",
+          "say": "Quand on cherche à brancher les documents de l'agence ou les clés d'un fournisseur, cela se passe sur la page de l'espace, côté propriétaire.",
+          "what": "Que chaque carte s'explique par sa phrase, que son état soit lisible, et qu'aucune ne soit modifiée.",
+          "more": [
+            "Combien de cartes votre compte voit-il, comparé au compte propriétaire ? Reprenez les écarts de l'étape 4.3.",
+            "Cliquez sur « Voir tout » de la carte des assistants. La liste est-elle bien filtrée sur l'espace ?",
+            "Une carte dit « Vérification… » plus longtemps que quelques secondes. Notez le temps d'attente."
+          ],
+          "expect": "Vous savez dire quelles cartes existent chez vous, ce que chacune règle, et lesquelles ne se touchent pas pendant la recette.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Inviter, accepter et retirer des membres",
+      "lead": "Faire entrer et sortir des personnes de l'espace, avec des adresses de test.",
+      "why": "Un nouveau directeur de création arrive lundi, un freelance intervient trois semaines, un stagiaire repart en juin. Une invitation ouvre l'espace à une personne précise, par son adresse e-mail, sans partager de mot de passe, et seul le propriétaire invite et retire. Pendant la recette, il le fait uniquement avec les adresses de test fournies par l'équipe de recette, et il nettoie derrière lui.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Inviter un membre de test (propriétaire)",
+          "why": "Une invitation est un e-mail qui contient un lien personnel d'acceptation. Tant que la personne ne l'a pas accepté, elle apparaît dans l'équipe avec le badge « Invité ». L'IA et les dossiers de l'espace sont partagés avec les membres, donc on n'invite que des personnes de confiance. Le bouton « Inviter un membre » est grisé quand l'espace n'a pas de forfait ou quand le nombre de membres du forfait est atteint, et une info-bulle l'explique.",
+          "how": [
+            {
+              "do": "Avec le compte propriétaire, ouvrez l'Aperçu de l'espace et descendez à la section « Équipe ».",
+              "why": "C'est là que vivent l'invitation et la liste des personnes."
+            },
+            {
+              "do": "Survolez le bouton « Inviter un membre ». S'il est grisé, lisez l'info-bulle (« Abonnez-vous à un forfait pour inviter des membres. » ou « Passez à un forfait supérieur pour inviter plus de membres. »), notez-la et arrêtez-vous là.",
+              "why": "Le plafond de membres vient du forfait. Seul le propriétaire peut le faire évoluer, et on ne change pas de forfait pendant la recette."
+            },
+            {
+              "do": "Sinon, cliquez sur « Inviter un membre ».",
+              "why": "Une fenêtre s'ouvre avec un seul champ, « Email du membre »."
+            },
+            {
+              "do": "Saisissez l'adresse de test fournie par l'équipe de recette, puis cliquez sur « Envoyer l'invitation ».",
+              "why": "Le message « Invitation envoyée ! » s'affiche et un e-mail part vers cette adresse avec le lien d'acceptation."
+            },
+            {
+              "do": "Retrouvez la nouvelle ligne avec le badge « Invité » dans la section « Équipe » et relisez « Total N membres ».",
+              "why": "La personne reste invitée tant qu'elle n'a pas accepté, et le total ne la compte pas encore."
+            },
+            {
+              "do": "Survolez la petite icône de lien à côté du badge « Invité ».",
+              "why": "Le code prévoit l'info-bulle « Cliquez pour copier le lien d'invitation ». Constatez qu'elle est bien là et notez-le si elle manque."
+            }
+          ],
+          "tip": "L'invitation ne marche que pour l'adresse exacte saisie. La personne doit se connecter avec cette adresse (étape 5.2). Relisez-la avant d'envoyer.",
+          "say": "Quand vous accueillez quelqu'un, invitez-le depuis Équipe avec son adresse de travail, et il apparaît « Invité » jusqu'à ce qu'il accepte.",
+          "what": "Que l'invitation se crée, s'affiche avec le bon badge, ne compte pas dans le total, et que l'impossibilité d'inviter soit expliquée.",
+          "more": [
+            "Invitez deux fois la même adresse. Une seconde ligne apparaît-elle ? Le code renvoie l'invitation existante.",
+            "Invitez l'adresse d'un membre déjà présent, ou la vôtre. Quel message obtenez-vous ?",
+            "Saisissez une adresse mal formée. Le formulaire vous arrête-t-il avant l'envoi ?"
+          ],
+          "expect": "Une ligne « Invité » apparaît, un e-mail part vers l'adresse de test, et le total des membres ne change pas encore.",
+          "shot": null
+        },
+        {
+          "id": "5.2",
+          "title": "Comprendre un refus (autre compte ou adresse non vérifiée)",
+          "why": "Deux situations empêchent d'accepter une invitation. Soit vous êtes connecté avec un autre compte que celui invité, par exemple votre compte personnel, soit vous êtes connecté avec la bonne adresse mais elle n'est pas vérifiée, c'est-à-dire confirmée par un lien reçu dans la boîte. Dans les deux cas rien n'est perdu, car l'invitation reste valable et la personne corrige puis rouvre le lien. Un message d'erreur s'affiche sur la page de votre espace pour expliquer le refus.",
+          "how": [
+            {
+              "do": "Avec le compte propriétaire, invitez une adresse de test (étape 5.1), puis copiez le lien d'invitation avec l'icône de lien.",
+              "why": "Il vous faut un lien d'invitation en attente pour simuler une erreur de compte."
+            },
+            {
+              "do": "Ouvrez ce lien en restant connecté avec le compte propriétaire, ou avec tout autre compte que celui invité.",
+              "why": "C'est la situation de quelqu'un qui clique sur le lien dans un navigateur déjà connecté avec le mauvais compte."
+            },
+            {
+              "do": "Lisez le message d'erreur qui s'affiche en haut de l'écran. Il commence par « Cette invitation a été envoyée à … ».",
+              "why": "Il nomme l'adresse attendue et demande de se connecter avec elle, ce qui évite de deviner."
+            },
+            {
+              "do": "Vérifiez que vous êtes resté dans votre propre espace et que la ligne « Invité » existe toujours côté propriétaire.",
+              "why": "Un refus ne doit ni vous faire entrer dans l'espace ni supprimer l'invitation."
+            },
+            {
+              "do": "Avec le compte de test dont l'adresse n'est pas vérifiée (fourni par l'équipe de recette), ouvrez le lien d'une invitation envoyée à cette adresse.",
+              "why": "Cette adresse est la bonne, mais elle n'est pas encore confirmée."
+            },
+            {
+              "do": "Lisez le message « Vérifiez d'abord votre adresse e-mail, puis rouvrez le lien d'invitation. ».",
+              "why": "Il demande de confirmer l'adresse avant d'entrer. Sur la recette, la vérification des adresses peut être indisponible. Notez ce que vous constatez."
+            }
+          ],
+          "tip": "Le bandeau rouge « Votre adresse e-mail n'est pas vérifiée… » en haut des pages, quand il apparaît, mène à la page « Vérification de l'e-mail » qui permet de renvoyer le courrier de confirmation. Il n'apparaît que si la plateforme demande de vérifier les adresses.",
+          "say": "Quand une invitation est refusée, lisez le message, qui dit à quelle adresse elle a été envoyée ou qu'il faut d'abord vérifier son adresse.",
+          "what": "Que chaque refus soit expliqué clairement, sans erreur technique, et que l'invitation reste valable.",
+          "more": [
+            "Combien de secondes le message reste-t-il à l'écran ? Aurait-on le temps de le lire en entier ?",
+            "Essayez avec la même adresse écrite avec d'autres majuscules. Le code ignore la casse. Le constatez-vous ?",
+            "Ouvrez le lien en étant déconnecté. La connexion vous ramène-t-elle ensuite à l'invitation ? Constatez et notez."
+          ],
+          "expect": "Pour un mauvais compte, le message nomme l'adresse invitée. Pour une adresse non vérifiée, il demande de la vérifier d'abord. L'invitation reste en place dans les deux cas.",
+          "shot": "5.2"
+        },
+        {
+          "id": "5.3",
+          "title": "Accepter une invitation (la personne invitée)",
+          "why": "Vous recevez l'e-mail d'invitation de l'agence, et ouvrir le lien suffit. Votre compte entre dans l'espace, qui devient celui dans lequel l'application vous place directement. Pour que cela marche, il faut être connecté avec la même adresse que celle invitée (peu importent les majuscules) et que cette adresse soit vérifiée. Cette double condition protège l'espace contre une personne qui se ferait passer pour une autre.",
+          "how": [
+            {
+              "do": "Avec le compte de test invité, ouvrez l'e-mail d'invitation de l'espace et repérez le lien d'acceptation.",
+              "why": "Il a la forme /app/workspace/…/invitations/…, propre à votre adresse."
+            },
+            {
+              "do": "Ouvrez le lien dans un navigateur où ce compte est connecté.",
+              "why": "Le lien ne fonctionne que si la personne connectée est bien celle invitée."
+            },
+            {
+              "do": "Lisez le message en haut de l'Aperçu « Vous avez été ajouté à l'espace de travail … ! ».",
+              "why": "Il confirme l'entrée et nomme l'espace."
+            },
+            {
+              "do": "Vérifiez en bas à gauche que le nom de l'espace est celui de l'agence.",
+              "why": "Après l'acceptation, l'espace devient votre espace courant."
+            },
+            {
+              "do": "Dans la liste « Équipe », repérez votre ligne avec les badges « Vous » et « Membre ».",
+              "why": "Vous constatez que vous êtes membre et non propriétaire. Vous ne voyez donc aucune commande réservée."
+            },
+            {
+              "do": "Côté propriétaire, rechargez l'Aperçu. Vérifiez que la ligne « Invité » a disparu et que « Total N membres » a augmenté de un.",
+              "why": "Pour confirmer que les deux côtés sont d'accord."
+            }
+          ],
+          "tip": "Si la boîte de test n'est pas accessible, le propriétaire peut copier le lien avec l'icône de la ligne « Invité » (étape 5.1) et vous le transmettre.",
+          "say": "Quand vous êtes invité, connectez-vous avec l'adresse invitée, ouvrez le lien du mail, et l'espace de l'agence s'ouvre tout seul.",
+          "what": "Que l'acceptation fonctionne, que le message de bienvenue soit clair, et que les deux comptes voient la même équipe.",
+          "more": [
+            "Ouvrez le même lien une seconde fois. Où arrivez-vous ? Le code renvoie vers la page de l'espace quand l'invitation n'existe plus.",
+            "Après l'acceptation, ouvrez le menu « Changer d'espace de travail ». L'espace de l'agence y figure-t-il avec « Sélectionné » ?",
+            "Sur téléphone, le lien du mail s'ouvre-t-il dans le navigateur où vous êtes connecté ?"
+          ],
+          "expect": "Le message de bienvenue s'affiche, l'espace de l'agence devient l'espace courant, et le propriétaire voit la personne comme membre.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Renvoyer, copier ou supprimer une invitation (propriétaire)",
+          "why": "Une faute de frappe dans l'adresse, un e-mail tombé dans les courriers indésirables, un freelance qui n'interviendra finalement pas. Le menu de la ligne « Invité » permet de renvoyer l'invitation ou de la supprimer. Supprimée, le lien devient inutilisable. En recette, supprimez toujours vos invitations de test avant de quitter, car une invitation en attente laisse une porte ouverte à l'adresse invitée.",
+          "how": [
+            {
+              "do": "Sur la ligne « Invité », cliquez sur le menu « Actions ».",
+              "why": "Il propose deux commandes, « Renvoyer l'invitation » et « Supprimer l'invitation »."
+            },
+            {
+              "do": "Choisissez « Renvoyer l'invitation » et attendez le message « Invitation envoyée ! ».",
+              "why": "Le même lien repart par e-mail. Utile quand le premier message est resté introuvable."
+            },
+            {
+              "do": "Cliquez sur l'icône de lien, puis collez le lien dans une note.",
+              "why": "Si l'e-mail n'arrive pas, vous pouvez transmettre le lien autrement. Il est lié à l'adresse invitée et ne marche qu'avec elle."
+            },
+            {
+              "do": "Rouvrez « Actions » et choisissez « Supprimer l'invitation ».",
+              "why": "Pour nettoyer votre test."
+            },
+            {
+              "do": "Lisez la fenêtre (« L'invitation sera révoquée et le destinataire ne pourra plus l'accepter. ») puis cliquez sur « Supprimer ».",
+              "why": "La fenêtre annonce la conséquence avant que vous confirmiez."
+            },
+            {
+              "do": "Vérifiez que la ligne a disparu et que « Invitation supprimée ! » s'est affiché.",
+              "why": "Pour confirmer que la liste est revenue à son état de départ."
+            }
+          ],
+          "tip": "Faites ce nettoyage à chaque fin de séance. Si vous voyez une invitation que vous n'avez pas créée, ne la supprimez pas et demandez à l'équipe de recette.",
+          "say": "Quand une invitation n'a pas abouti, renvoyez-la ou supprimez-la depuis le menu de la ligne « Invité », et nettoyez toujours vos tests.",
+          "what": "Que le renvoi et la suppression fonctionnent, que la confirmation soit claire, et que la liste soit propre à la fin.",
+          "more": [
+            "Supprimez l'invitation, puis essayez son lien avec le compte invité. Où arrivez-vous ?",
+            "Sur téléphone, l'icône de lien et le menu « Actions » sont-ils faciles à toucher ?",
+            "Ouvrez l'e-mail reçu après un renvoi. Le lien est-il le même que celui copié avec l'icône ?"
+          ],
+          "expect": "L'invitation se renvoie et se supprime. La liste est revenue à son état de départ et le lien supprimé ne permet plus d'entrer.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Retirer un membre ou quitter l'espace (lire sans confirmer)",
+          "why": "Un stagiaire part, un freelance a fini sa mission, et le propriétaire retire la personne de l'espace. D'après la fenêtre de confirmation, elle perd alors l'accès à l'espace et à son contenu, mais elle pourra être invitée de nouveau. À l'inverse, un membre peut quitter l'espace de lui-même, et un testeur qui le fait perd son accès de recette. Vous lisez donc les fenêtres de confirmation, puis vous cliquez sur « Annuler ».",
+          "how": [
+            {
+              "do": "Avec un compte membre, ouvrez le menu « Actions » de votre ligne et cliquez sur « Quitter ».",
+              "why": "La fenêtre « Quitter l'espace de travail » s'ouvre."
+            },
+            {
+              "do": "Lisez la fenêtre (« Vous perdrez l'accès à cet espace de travail et à son contenu. Vous pourrez être invité à nouveau plus tard. ») puis cliquez sur « Annuler ».",
+              "why": "Pour connaître la conséquence sans la subir."
+            },
+            {
+              "do": "Avec le compte propriétaire, ouvrez le menu « Actions » d'un membre de test et lisez les entrées « Transférer la propriété » (si présente) et « Supprimer l'utilisateur ».",
+              "why": "« Transférer la propriété » n'apparaît que si le propriétaire possède plus d'un espace."
+            },
+            {
+              "do": "Cliquez sur « Supprimer l'utilisateur », lisez la fenêtre « Supprimer le membre », puis cliquez sur « Annuler ».",
+              "why": "Le libellé du menu parle de supprimer l'utilisateur, alors que la fenêtre parle de retirer la personne de l'espace. Notez si ce libellé vous inquiète."
+            },
+            {
+              "do": "Si « Transférer la propriété » est présente, cliquez dessus, lisez la fenêtre, puis cliquez sur « Annuler ».",
+              "why": "La fenêtre annonce que la personne choisie devient propriétaire et que vous perdez vos privilèges de propriétaire. Cette action ne peut pas être annulée une fois confirmée."
+            },
+            {
+              "do": "Vérifiez que personne n'a été retiré et que l'équipe est inchangée.",
+              "why": "Pour confirmer que vous n'avez rien confirmé par erreur."
+            }
+          ],
+          "tip": "Gardez le doigt loin du bouton rouge. Si une fenêtre de confirmation s'ouvre par erreur, la touche Échap la ferme sans rien faire.",
+          "say": "Quand on retire quelqu'un ou qu'on quitte un espace, lisez la fenêtre de confirmation en entier, car ce geste coupe l'accès à l'espace et à son contenu.",
+          "what": "Que les fenêtres annoncent clairement les conséquences, que « Annuler » ne change rien, et que les libellés soient compréhensibles.",
+          "more": [
+            "Le propriétaire a-t-il un menu « Actions » sur sa propre ligne ? Constatez et notez.",
+            "Que devient le travail d'une personne retirée (conversations, créations) ? Cet usage est à préciser avec l'équipe produit.",
+            "Sur téléphone, la fenêtre de confirmation tient-elle à l'écran sans défilement latéral ?"
+          ],
+          "expect": "Vous avez lu chaque fenêtre et cliqué sur « Annuler ». L'équipe est identique avant et après.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Facturation, crédits et journaux d'utilisation",
+      "lead": "Lire où en est le stock de crédits de l'équipe, sans rien acheter.",
+      "why": "Le directeur demande combien de crédits il reste ce mois-ci, ou un collègue s'étonne que le Studio Vidéo refuse de démarrer, et la réponse se trouve dans la facturation. Toute l'équipe puise dans le même stock de crédits, qui vient du forfait de l'espace. Un membre lit tout, seul le propriétaire achète ou change de forfait, et pendant la recette vous lisez sans rien acheter.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Lire la page Facturation (forfait, crédits par mois, utilisation)",
+          "why": "Le forfait est l'offre de l'espace, avec un nom, un prix et un rythme mensuel ou annuel. Il fixe les fonctions ouvertes et une réserve de crédits renouvelée chaque mois, un crédit étant l'unité qui mesure ce que l'IA consomme. La page Facturation montre les crédits par mois (la réserve incluse), l'utilisation (le quota d'utilisation, c'est-à-dire la part de la réserve déjà consommée, avec sa date de renouvellement) et les crédits d'utilisation (des extras achetés en plus, étape 6.2). Tout le monde dans l'espace puise dans la même réserve.",
+          "how": [
+            {
+              "do": "Ouvrez le menu du compte, puis « Facturation » (ou Paramètres › Espace de travail › Facturation).",
+              "why": "Vous arrivez sur la page d'aperçu de la facturation de l'espace."
+            },
+            {
+              "do": "Dans la carte de gauche, lisez le nom du forfait, son badge « Récurrent », sa description, son prix et « Mensuelle » ou « Annuel ».",
+              "why": "Vous savez quel forfait est actif et à quel rythme il se renouvelle."
+            },
+            {
+              "do": "Lisez sous le forfait le nombre suivi de « Crédits par mois ».",
+              "why": "C'est la réserve que le forfait apporte chaque mois à toute l'équipe."
+            },
+            {
+              "do": "Descendez à la section « Utilisation » et lisez « N% utilisés », « N crédits restants » et « Le quota d'utilisation sera renouvelé le … ».",
+              "why": "La barre se remplit au fil du mois. À la date de renouvellement, la réserve est reconstituée."
+            },
+            {
+              "do": "Lisez la fin de la carte du forfait (« Prochaine facturation le … ») et cherchez les boutons « Changer de forfait » et « Annuler l'abonnement ». Si vous êtes propriétaire, ne cliquez sur aucun des deux.",
+              "why": "Seul le propriétaire les voit. Un membre qui voudrait plus de crédits en parle au propriétaire."
+            },
+            {
+              "do": "Si la section « Dernières commandes » existe, lisez-la sans ouvrir de commande.",
+              "why": "Elle liste les achats passés de l'espace."
+            }
+          ],
+          "tip": "Le nombre de « Crédits par mois », le pourcentage utilisé et « crédits restants » doivent raconter la même histoire. S'ils se contredisent, notez les trois chiffres.",
+          "say": "Quand vous voulez savoir où en sont les crédits de l'équipe, ouvrez Facturation et lisez Utilisation, car la réserve se renouvelle à la date indiquée.",
+          "what": "Que le forfait, les crédits par mois, le pourcentage utilisé, les crédits restants et la date de renouvellement soient cohérents entre eux et avec l'Aperçu de l'espace.",
+          "more": [
+            "Comparez « N crédits restants » avec « Crédits par mois » et le pourcentage. Les trois concordent-ils ?",
+            "Avec le compte membre et le compte propriétaire, quels boutons diffèrent sur cette page ?",
+            "Sur téléphone, les deux cartes de la page passent-elles l'une sous l'autre sans débordement ?"
+          ],
+          "expect": "La page affiche le forfait, la réserve mensuelle, l'utilisation avec sa barre et la date de renouvellement. Un membre ne voit aucun bouton de changement ou d'achat.",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Comprendre les crédits d'utilisation et le manque de crédits",
+          "why": "Il arrive qu'un mois chargé épuise la réserve avant la fin. Les crédits d'utilisation sont des crédits supplémentaires, achetés en plus, qui d'après l'écran n'expirent pas et ne servent qu'après épuisement du quota du forfait. Seul le propriétaire peut en acheter, et quand l'espace n'a plus de crédits un bandeau rouge s'affiche en haut des pages. Cette étape se lit sans rien acheter, car un achat engage de l'argent réel.",
+          "how": [
+            {
+              "do": "Dans Facturation, lisez la carte de droite « Crédits d'utilisation », son badge « Sans expiration » et sa phrase.",
+              "why": "Elle décrit ces extras permanents, qui complètent le forfait."
+            },
+            {
+              "do": "Lisez le chiffre sous « Solde de crédits ».",
+              "why": "C'est le total des extras. S'il est négatif, une info-bulle dit « Surconsommation déduite du prochain paiement. »."
+            },
+            {
+              "do": "Repérez le bouton « Acheter des crédits d'utilisation » (propriétaire) ou la phrase qui renvoie au propriétaire (membre). Ne cliquez sur aucun bouton d'achat.",
+              "why": "Un achat engage de l'argent réel. Même un essai dans la fenêtre de paiement n'a pas sa place en recette."
+            },
+            {
+              "do": "Si le bandeau rouge « Vous avez épuisé vos crédits. Achetez plus de crédits pour continuer à utiliser l'application. » s'affiche, cliquez dessus pour voir où il mène.",
+              "why": "Il mène à la page Facturation. Un membre n'y trouve aucun bouton d'achat, seulement la phrase qui renvoie au propriétaire. Notez si le bandeau, qui parle d'acheter, est clair pour lui."
+            }
+          ],
+          "tip": "Pour tester le manque de crédits, demandez à l'équipe de recette de préparer un compte de test. Ne videz jamais l'espace commun.",
+          "say": "Quand les crédits manquent, prévenez le propriétaire, car lui seul achète des crédits d'utilisation ou change de forfait.",
+          "what": "Que les notions de quota et de crédits d'utilisation se distinguent, et que le chemin du manque de crédits soit compréhensible pour un membre.",
+          "more": [
+            "Le bandeau rouge dit « Achetez plus de crédits » à un membre qui n'en a pas le droit. Est-ce clair pour lui ?",
+            "Changez de langue, puis relisez le bandeau et les cartes. Tous les textes sont-ils traduits ?",
+            "Le cahier Chat (6.4) montre le refus d'un message quand les crédits manquent. Les deux écrans se répondent-ils bien ?"
+          ],
+          "expect": "Vous savez expliquer la différence entre la réserve mensuelle et les crédits d'utilisation, et qui peut acheter. Aucun achat n'a été lancé.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Lire les journaux d'utilisation",
+          "why": "Pour répondre à « d'où vient cette consommation ? », on pense d'abord aux journaux d'utilisation. Cette page liste, pour l'espace entier, chaque mouvement de crédits avec sa date et son montant, mais elle ne dit ni qui a consommé ni pour quel type de travail. C'est le rôle de la section Consommation (étape 4.4), réservée au propriétaire. La page n'existe que pour le mode de comptage standard, et si l'entrée manque dans votre menu, notez-le.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Espace de travail › Journaux d'utilisation.",
+              "why": "Vous arrivez sur la liste des mouvements de crédits."
+            },
+            {
+              "do": "Lisez les colonnes « Date » et « Crédits ».",
+              "why": "Il n'y a que deux colonnes. Aucune ne nomme une personne ou un type de travail."
+            },
+            {
+              "do": "Passez la souris sur un montant.",
+              "why": "Une info-bulle donne la valeur exacte, quand le montant affiché est arrondi."
+            },
+            {
+              "do": "Faites défiler jusqu'en bas de la liste.",
+              "why": "Le code charge cent lignes à la fois. Constatez si d'autres lignes, plus anciennes, se chargent en bas de liste."
+            },
+            {
+              "do": "Envoyez un tout petit message au Chat, puis rechargez la page.",
+              "why": "Pour voir apparaître une ligne de plus, preuve que le journal suit l'activité."
+            }
+          ],
+          "tip": "Ce journal parle de l'espace, pas de vous. Une ligne ne dit pas qui a consommé.",
+          "say": "Quand vous voulez le détail des mouvements de crédits, ouvrez le journal d'utilisation, et pour savoir qui et quoi, demandez au propriétaire d'ouvrir Consommation.",
+          "what": "Que la liste s'affiche, que les montants soient lisibles, et que la phrase de la carte « Ce qui a consommé vos crédits » soit jugée juste ou trompeuse.",
+          "more": [
+            "Plusieurs lignes ont-elles la même date ? La page affiche-t-elle l'heure ? Constatez et notez.",
+            "Le compte membre voit-il le même journal que le propriétaire ?",
+            "Sur téléphone, les deux colonnes restent-elles lisibles ?"
+          ],
+          "expect": "Une liste de lignes avec une date et un montant s'affiche, ou un état vide « Il n'y a pas encore de journaux d'utilisation. ». Elle ne nomme ni personne ni type de travail.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Notifications, affiliation et limites de votre périmètre",
+      "lead": "Lire la cloche, comprendre l'affiliation et savoir ce qui échappe aux membres.",
+      "why": "Une Routine a fini son travail pendant que vous étiez en réunion, un collègue vous a mentionné dans un document, un client a commenté une présentation, et c'est la cloche qui vous le dit. À côté, l'affiliation est un programme de parrainage qui n'existe pas partout. Enfin, il faut savoir où s'arrête votre périmètre pour ne pas chercher en vain un réglage qui appartient à l'administration.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Lire la cloche des notifications",
+          "why": "La cloche, en haut à droite de la plupart des pages, rassemble ce qui demande votre attention dans l'espace où vous êtes. Ce peut être une personne qui vous mentionne avec @ dans un commentaire de document, le commentaire d'un client sur une présentation, une Routine terminée ou arrêtée, une alerte de veille ou un budget de dossier atteint. Chaque ligne garde son état lu ou non lu et mène à l'endroit concerné. Un point coloré sur la cloche signale du non lu, et il se met à jour environ chaque minute tant que la page est affichée.",
+          "how": [
+            {
+              "do": "Repérez la cloche en haut à droite de la page. Notez la présence d'un petit point coloré.",
+              "why": "Le point dit qu'au moins une notification n'a pas été lue."
+            },
+            {
+              "do": "Cliquez sur la cloche.",
+              "why": "La fenêtre « Notifications » s'ouvre. Les lignes non lues sont en gras avec un point. Sans notification, elle dit « Rien de nouveau. »."
+            },
+            {
+              "do": "Lisez une ligne avec son titre, son court texte et son heure relative.",
+              "why": "Le titre est écrit dans la langue que vous aviez au moment où la notification a été créée."
+            },
+            {
+              "do": "Cliquez sur une ligne.",
+              "why": "Elle est marquée comme lue et vous amène à l'endroit concerné (conversation d'une Routine, document, dossier)."
+            },
+            {
+              "do": "Rouvrez la cloche et cliquez sur « Tout marquer comme lu » (visible s'il reste du non lu).",
+              "why": "Toutes les lignes passent en lu et le point disparaît."
+            },
+            {
+              "do": "Changez d'espace de travail (étape 4.2) puis rouvrez la cloche, avant de revenir à l'espace de départ.",
+              "why": "Les notifications sont rangées par personne et par espace. Celles d'un autre espace ne se mélangent pas aux vôtres."
+            }
+          ],
+          "tip": "Pour provoquer une notification sans danger, un collègue peut vous mentionner avec @Prénom Nom dans un commentaire de document de l'espace. Votre ligne apparaît dans la cloche, et un e-mail part aussi.",
+          "say": "Quand vous voulez savoir si quelque chose vous attend, regardez la cloche, où un point coloré signale du non lu et où un clic sur la ligne vous y emmène.",
+          "what": "Que la cloche s'ouvre et se referme proprement, que le point suive l'état lu ou non lu, et que chaque ligne mène au bon endroit.",
+          "more": [
+            "Changez la langue de l'interface après avoir reçu une notification. La ligne déjà reçue change-t-elle de langue ? Elle est écrite à sa création.",
+            "Ouvrez deux onglets. Lisez une ligne dans l'un, puis regardez l'autre. Combien de temps met le point à disparaître ?",
+            "Fermez la cloche avec Échap, puis en cliquant ailleurs. Les deux gestes la ferment-ils ?"
+          ],
+          "expect": "La cloche s'ouvre, liste vos notifications avec leur état, mène à l'endroit concerné au clic, et se vide avec « Tout marquer comme lu ».",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Lire l'Aperçu de l'affiliation",
+          "why": "L'affiliation, ou parrainage, permet à une personne de recommander l'application avec un lien personnel et de toucher une commission sur les achats des personnes inscrites par ce lien. Cette rubrique n'existe que si la plateforme a ouvert le programme, ce qui se voit à l'entrée « Affiliés » du menu du compte. Pour une agence qui utilise Avatawork en interne, son intérêt est à préciser avec l'équipe produit. L'écran sert surtout ici à comprendre qu'il existe et à ne rien y saisir.",
+          "how": [
+            {
+              "do": "Dans le menu du compte, cliquez sur « Affiliés » (ou Paramètres › Affiliation › Aperçu). Si l'entrée n'existe pas, notez-le et passez à l'étape 7.4.",
+              "why": "Quand le programme est fermé, l'adresse /app/affiliates renvoie à l'accueil de l'application."
+            },
+            {
+              "do": "Lisez la phrase de tête « Invitez vos amis et gagnez une commission de N % sur tous leurs achats ».",
+              "why": "Elle donne le principe et le taux de commission réglé par la plateforme."
+            },
+            {
+              "do": "Lisez « Votre lien de parrainage ». Ne le diffusez pas.",
+              "why": "C'est votre lien personnel, relié à vos gains."
+            },
+            {
+              "do": "Lisez les cinq compteurs « Clics », « Inscriptions », « Solde », « En attente » et « Payé ».",
+              "why": "Ils suivent le parcours d'un parrainage, du clic sur le lien jusqu'à l'argent versé."
+            },
+            {
+              "do": "Lisez la section « Comment ça marche ? » avec ses trois étapes.",
+              "why": "Elle résume le parcours en une phrase par étape."
+            },
+            {
+              "do": "Repérez l'engrenage « Paramètres de versement » et le solde cliquable (info-bulle « Cliquez pour retirer »). Ne cliquez sur aucun des deux.",
+              "why": "Le premier demande une adresse PayPal ou des coordonnées bancaires, le second envoie une demande de retrait. Aucun des deux n'a sa place en recette."
+            }
+          ],
+          "tip": "Si votre administration n'a pas ouvert le programme, tout cet écran est absent. Notez-le simplement.",
+          "say": "Quand on parle d'affiliation, on parle d'un lien de parrainage personnel qui rapporte une commission, et cela n'existe que si la plateforme l'a ouvert.",
+          "what": "Que la page se lise, que les compteurs aient un sens et que les boutons d'argent ne soient pas utilisés.",
+          "more": [
+            "Dans un cadre interne, un collègue gagnerait-il une commission en parrainant un collègue ? Cet usage est à préciser avec l'équipe produit.",
+            "Tapez /app/affiliates quand le programme est fermé. Où arrivez-vous ?",
+            "Sur téléphone, les cinq compteurs se lisent-ils sans zoom ?"
+          ],
+          "expect": "Si le programme est ouvert, la page affiche le lien, les cinq compteurs, les trois étapes et la liste des versements. Sinon, l'entrée n'existe pas et l'adresse ramène à l'accueil.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Lire les Versements de l'affiliation",
+          "why": "Quand un parrain demande un retrait, la demande apparaît dans l'historique des versements avec son montant, son statut et sa date. La page Versements est cet historique. Elle reste vide tant que personne n'a demandé de retrait, ce qui est le cas le plus probable pendant la recette. Le sens exact de chaque statut est à préciser avec l'équipe produit.",
+          "how": [
+            {
+              "do": "Ouvrez Paramètres › Affiliation › Versements (ou le badge « Voir tout » de la section « Versements » de l'Aperçu).",
+              "why": "Vous arrivez sur la page « Versements d'affiliation »."
+            },
+            {
+              "do": "Lisez les colonnes « Montant », « Statut » et « Date ».",
+              "why": "Une ligne par demande de retrait."
+            },
+            {
+              "do": "Si la liste est vide, lisez « Il n'y a pas encore de versements. ».",
+              "why": "C'est l'état normal d'un compte qui n'a rien demandé."
+            },
+            {
+              "do": "Repérez les trois statuts possibles « En attente », « Approuvé » et « Rejeté ».",
+              "why": "Ils décrivent l'avancement d'une demande de retrait."
+            },
+            {
+              "do": "Revenez à l'Aperçu avec le fil d'Ariane « Affiliés ».",
+              "why": "Pour vérifier que les deux pages se relient bien."
+            }
+          ],
+          "tip": "Les montants s'affichent dans la devise du versement. Ils n'ont rien à voir avec les crédits de l'espace.",
+          "say": "Quand vous cherchez l'historique des retraits d'un parrain, ouvrez Affiliation › Versements.",
+          "what": "Que la page s'ouvre, que les colonnes soient claires et que l'état vide soit compréhensible.",
+          "more": [
+            "La page s'appelle « Versements » dans le menu et « Versements d'affiliation » dans le titre. Cela vous gêne-t-il ?",
+            "Les statuts utilisent-ils des mots que votre collègue comprendrait sans explication ?",
+            "Sur téléphone, la date passe-t-elle sous le montant ?"
+          ],
+          "expect": "La page affiche l'historique ou un état vide. Les colonnes et les statuts sont lisibles.",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "Ce que vous ne voyez pas (la zone d'administration)",
+          "why": "Derrière l'application que vous utilisez existe une zone d'administration, réservée aux personnes qui ont le rôle d'administrateur sur la plateforme. On y règle ce que ni un membre ni un propriétaire d'espace ne règlent, comme les modèles d'IA, les tarifs, les forfaits ou les comptes. Vous n'avez pas à la tester et vous ne la voyez pas. Savoir qu'elle existe vous permet de répondre à « qui règle ça ? » sans chercher en vain dans les Paramètres.",
+          "how": [
+            {
+              "do": "Ouvrez le menu du compte et cherchez une entrée « Passer à l'administration ».",
+              "why": "Elle n'apparaît que pour les administrateurs de la plateforme."
+            },
+            {
+              "do": "Tapez /admin dans la barre d'adresse.",
+              "why": "Un compte qui n'est pas administrateur est renvoyé vers l'application. Le site ne montre rien de la zone."
+            },
+            {
+              "do": "Constatez où vous arrivez et si vous êtes toujours connecté.",
+              "why": "Le retour doit être propre, sans message d'erreur ni déconnexion."
+            },
+            {
+              "do": "Notez ce que vous aimeriez régler vous-même (un forfait, un modèle, un tarif) sans le trouver dans les Paramètres.",
+              "why": "Ces demandes remontent à l'équipe produit. Ce sont des retours précieux sur ce que vos collègues attendent."
+            }
+          ],
+          "tip": "Quand un réglage manque, la bonne phrase pour votre collègue est « cela se règle côté administration ». Ne promettez pas de délai.",
+          "say": "Quand vous ne trouvez pas un réglage dans Paramètres, il appartient peut-être à l'administration de la plateforme, alors on le demande au lieu de le chercher.",
+          "what": "Que la zone d'administration ne soit pas accessible depuis un compte membre ou propriétaire, et que la redirection soit propre.",
+          "more": [
+            "Essayez /admin/users. Le résultat est-il le même ?",
+            "Après la redirection, le menu du compte propose-t-il toujours les mêmes entrées ?",
+            "Sur téléphone, le résultat est-il identique ?"
+          ],
+          "expect": "Vous revenez sur l'application sans message d'erreur, et vous savez dire qu'il existe une administration à laquelle vous n'avez pas accès.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Le premier jour d'un nouveau collègue",
+      "text": "À deux, le propriétaire et un testeur qui joue le nouveau venu. Le propriétaire invite une adresse de test, le nouveau ouvre le lien, puis règle sa langue, son apparence et son instruction pour le chat. Notez chaque endroit où il hésite. Ne laissez aucun compte de test dans l'équipe sans l'accord de l'équipe de recette. Sinon, supprimez l'invitation avant de quitter."
+    },
+    {
+      "id": "x2",
+      "title": "Où sont passés les crédits ?",
+      "text": "Le propriétaire compare trois écrans, la section Consommation de l'Aperçu, la page Facturation et les Journaux d'utilisation. Pour chacun, notez ce qu'il répond (qui, quoi, combien, quand) et ce qu'il ne dit pas. Dites si les ordres de grandeur concordent et lequel vous ouvririez en premier pour répondre à la direction."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant sur téléphone",
+      "text": "Demandez à quelqu'un qui n'a rien lu de retrouver sur son téléphone, sans aide, où changer la langue, comment passer en mode sombre, quel est le forfait de l'espace et combien de crédits il reste. Notez où il hésite, ce qu'il croit que « Espace de travail » ou « Forfait » veulent dire, et ce qu'il n'ose pas toucher."
+    },
+    {
+      "id": "x4",
+      "title": "La chasse aux mots",
+      "text": "Relevez pendant tout le cahier les mots différents utilisés pour la même chose, par exemple Souvenir et mémoire, Fonctionnalités et Capacités, Connexions et Connecteurs. Proposez, pour chaque paire, le mot que vous retiendriez pour former les collègues, et dites pourquoi."
+    },
+    {
+      "id": "x5",
+      "title": "Le guide d'une page pour les nouveaux",
+      "text": "Écrivez avec vos mots une page pour un nouvel arrivant. Elle dit les huit choses à régler ou à repérer le premier jour (langue, apparence, instruction, mémoire, outils, espace et équipe, forfait et crédits, cloche) et ce qu'il ne doit pas toucher. Faites-la relire par un collègue et corrigez ce qu'il n'a pas compris."
+    }
+  ]
+}

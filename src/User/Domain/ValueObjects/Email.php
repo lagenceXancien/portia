@@ -11,6 +11,6 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Embeddable]
 class Email extends BaseEmail
 {
-    #[ORM\Column(type: Types::STRING, name: "email", unique: true)]
+    #[ORM\Column(type: Types::STRING, name: "email", unique: true, nullable: true)]
     public readonly string $value; // @phpstan-ignore-line
 }

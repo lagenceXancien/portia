@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace User\Infrastructure\Privacy;
 
 use Ai\Domain\Embedding\VectorStoreInterface;
-use League\Flysystem\FilesystemOperator;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\FileSystem\FileSystemInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
-use Shared\Infrastructure\FileSystem\StorageResolver;
 
 final class PrivacyStorageEraser
 {
@@ -21,7 +20,6 @@ final class PrivacyStorageEraser
         private VectorStoreInterface $vectors,
         private CdnInterface $cdn,
         private PrivateStorageInterface $privateStorage,
-        private ?StorageResolver $storages = null,
     ) {
     }
 
@@ -99,19 +97,13 @@ final class PrivacyStorageEraser
         return $deleted;
     }
 
-    private function storageFor(string $storage): FilesystemOperator
+    private function storageFor(string $storage): FileSystemInterface
     {
         if ($storage === PrivateStorageInterface::LOOKUP_KEY) {
             return $this->privateStorage;
         }
         if ($storage === $this->cdn->getAdapterLookupKey()) {
             return $this->cdn;
-        }
-
-        // Files written before a change of storage are erased where they
-        // are: the key recorded with the file decides (US-073, US-074).
-        if ($this->storages !== null) {
-            return $this->storages->forKey($storage);
         }
 
         throw new RuntimeException('Unknown file storage adapter.');

@@ -5,11 +5,15 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { sourceRetryDelay } from '../app/chat-utils';
+import { listResources } from './helpers';
+
 
 export function assistantView() {
     Alpine.data('assistant', (assistant = null) => ({
         assistant: null,
         model: {},
+        categories: [],
+        categoriesFetched: false,
         isProcessing: false,
         resources: [],
         resourceIndex: 0,
@@ -28,6 +32,8 @@ export function assistantView() {
                 this.assistant.dataset = this.assistant.dataset || [];
             }
             this.model = { ...this.model, ...this.assistant };
+            this.normalizeCategory();
+            this.fetchCategories();
         },
 
         destroy() {
@@ -61,7 +67,7 @@ export function assistantView() {
                 await (this.assistant ? this.update(data) : this.create(data));
             } catch (error) {
                 console.error('Unable to save assistant.', error);
-                toast.error(__('Impossible d’enregistrer l’assistant.'));
+                toast.error(__('Couldn’t save the assistant.'));
                 this.isProcessing = false;
             }
         },
@@ -71,9 +77,10 @@ export function assistantView() {
                 const response = await api.patch(`/assistants/${this.assistant.id}`, data);
                 this.assistant = response.data;
                 this.model = { ...this.assistant };
+                this.normalizeCategory();
                 this.revokeAvatarPreview();
                 this.isEditing = false;
-                toast.success(__('Assistant mis à jour avec succès.'));
+                toast.success(__('Assistant updated.'));
             } finally {
                 this.isProcessing = false;
             }
@@ -83,6 +90,7 @@ export function assistantView() {
             const response = await api.post('/assistants', data);
             this.assistant = response.data;
             this.model = { ...this.assistant };
+            this.normalizeCategory();
             this.revokeAvatarPreview();
 
             const url = new URL(window.location.href);
@@ -93,10 +101,10 @@ export function assistantView() {
             this.isProcessing = false;
             this.isEditing = false;
             if (this.resources.some(resource => resource.status === 'pending')) {
-                toast.success(__('Assistant créé. Ses ressources sont en cours de préparation...'));
+                toast.success(__('Assistant created. Its resources are being prepared...'));
                 this.processNextPendingResource();
             } else {
-                toast.success(__('Assistant créé avec succès.'));
+                toast.success(__('Assistant created.'));
             }
         },
 
@@ -141,7 +149,26 @@ export function assistantView() {
         cancelEditing() {
             this.revokeAvatarPreview();
             this.model = { ...(this.assistant || {}) };
+            this.normalizeCategory();
             this.isEditing = false;
+        },
+
+        normalizeCategory() {
+            this.model.category_id = this.model.category?.id
+                || this.model.category_id
+                || '';
+        },
+
+        async fetchCategories() {
+            try {
+                this.categories = await listResources('/categories', {
+                    target: 'assistants',
+                }) || [];
+            } catch {
+                this.categories = [];
+            } finally {
+                this.categoriesFetched = true;
+            }
         },
 
         pushFiles(files) {
@@ -222,7 +249,7 @@ export function assistantView() {
                     return;
                 }
 
-                resource.error = error?.message || __('Impossible d’ajouter la ressource.');
+                resource.error = error?.message || __('Couldn’t add the resource.');
                 if (resource.attempts < this.maxResourceAttempts) {
                     resource.status = 'retrying';
                     await this.waitForResourceRetry(sourceRetryDelay(resource.attempts));
@@ -294,7 +321,7 @@ export function assistantView() {
                     window.modal.close();
 
                     this.currentResource = null;
-                    toast.show(__('Ressource supprimee avec succes.'), 'ti ti-trash');
+                    toast.show(__('Resource deleted.'), 'ti ti-trash');
                 })
                 .finally(() => {
                     this.isDeleting = false;

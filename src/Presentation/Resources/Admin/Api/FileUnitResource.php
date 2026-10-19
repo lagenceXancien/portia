@@ -23,6 +23,7 @@ class FileUnitResource implements JsonSerializable
             'id' => $u->getId(),
             'title' => $u->getTitle(),
             'created_at' => new DateTimeResource($u->getCreatedAt()),
+            'indexed' => $u->isIndexed(),
             'updated_at' => new DateTimeResource($u->getUpdatedAt()),
             'file' => new FileResource($u->getFile())
         ];

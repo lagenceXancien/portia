@@ -310,6 +310,8 @@ async function openChat(page) {
 
 async function chooseModel(page, { label = null, requiresTools }) {
     await page.locator('[data-testid="chat-model-picker-open"]').click();
+    await page.locator('[data-testid="chat-model-more"]').click();
+    await page.locator('[data-testid="chat-model-picker-all"]').click();
     await page.locator('[data-testid="chat-model-picker-modal"]').waitFor({
         state: 'visible',
         timeout: 30000,

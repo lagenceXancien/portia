@@ -49,6 +49,23 @@ function isVisible(element) {
     return rect.width > 0 && rect.height > 0;
 }
 
+/**
+ * An option hidden by the page — `hidden`, or `display: none` as Alpine's
+ * `x-show` applies it — is not offered by a native select, so the enhanced menu
+ * must not offer it either. Without this the menu lists choices the server
+ * rejects: a role the resource does not support, for instance.
+ *
+ * `isVisible` above cannot answer this: a closed select gives its options no
+ * layout box, so their measured size is always zero.
+ */
+function isSelectableOption(option) {
+    if (option.hidden) {
+        return false;
+    }
+
+    return window.getComputedStyle(option).display !== 'none';
+}
+
 function getVariant(select) {
     if (select.dataset.selectVariant) {
         return select.dataset.selectVariant;
@@ -241,6 +258,8 @@ class EnhancedSelect {
 
         this.menu = document.createElement('div');
         this.menu.className = 'select-enhanced-menu';
+        const panel = select.closest('modal-element[data-configuration-panel]');
+        if (panel) this.menu.dataset.configurationPanel = panel.getAttribute('name');
         this.menu.hidden = true;
         this.menu.addEventListener('keydown', this.handleMenuKeydown);
 
@@ -295,7 +314,7 @@ class EnhancedSelect {
     }
 
     readOptions() {
-        return Array.from(this.select.options).map((option, index) => ({
+        return Array.from(this.select.options).filter(isSelectableOption).map((option, index) => ({
             index,
             value: option.value,
             label: option.textContent?.trim() || '',
@@ -317,6 +336,10 @@ class EnhancedSelect {
                     option.textContent?.trim() || '',
                     option.disabled ? '1' : '0',
                     option.selected ? '1' : '0',
+                    // Visibility belongs in the signature: an option shown or
+                    // hidden after the fact must redraw the menu, and nothing
+                    // else about the option changes when that happens.
+                    isSelectableOption(option) ? '1' : '0',
                     option.dataset.icon || '',
                     option.dataset.color || '',
                 ].join('::')
@@ -369,7 +392,16 @@ class EnhancedSelect {
             return;
         }
 
-        this.sync();
+        // Rien n'a changé : le bouton n'est pas reconstruit. Il l'était quatre fois
+        // par seconde, et un clic tombé pendant la reconstruction se perdait (24/09).
+        if (this.trigger.disabled !== this.isDisabled()) {
+            this.renderTrigger();
+        }
+        this.updateTriggerPosition();
+
+        if (this.isOpen) {
+            this.updateMenuPosition();
+        }
     }
 
     sync() {
@@ -395,6 +427,13 @@ class EnhancedSelect {
         this.trigger.dataset.disabled = this.isDisabled() ? 'true' : 'false';
         this.trigger.dataset.invalid = this.invalid ? 'true' : 'false';
         this.trigger.dataset.open = this.isOpen ? 'true' : 'false';
+
+        // Whether anything is actually chosen. A caller that offers an empty
+        // option as "leave it to the provider" needs to style that state as a
+        // placeholder rather than as a value, and only the trigger knows.
+        this.trigger.dataset.empty = String(this.select.value || '').length > 0
+            ? 'false'
+            : 'true';
     }
 
     updateMenuPosition() {
@@ -459,7 +498,9 @@ class EnhancedSelect {
         const avatar = createAvatar(selected);
         if (avatar) {
             content.appendChild(avatar);
-        } else {
+        } else if (!hasValue) {
+            // « + » invite à choisir : devant une valeur déjà choisie (« Dossier
+            // client », « Demander mon accord »), il se lisait « ajouter ».
             const addIcon = document.createElement('i');
             addIcon.className = 'ti ti-plus select-enhanced-trigger-add';
             content.appendChild(addIcon);
@@ -595,6 +636,9 @@ class EnhancedSelect {
         openInstance = this;
         this.query = '';
         this.searchInput.value = '';
+        // Built before the catalogue loads (base bundle): its words are read again when it opens (o08, 06/10).
+        this.searchInput.placeholder = __('Search');
+        this.empty.textContent = __('No options');
         this.renderOptions();
         this.updateTriggerPosition();
         this.updateMenuPosition();

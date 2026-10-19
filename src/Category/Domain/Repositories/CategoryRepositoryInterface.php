@@ -52,6 +52,8 @@ interface CategoryRepositoryInterface extends RepositoryInterface
      */
     public function search(string $query): static;
 
+    public function filterByTarget(string $target): static;
+
     /**
      * Sorts the categories in the repository.
      *

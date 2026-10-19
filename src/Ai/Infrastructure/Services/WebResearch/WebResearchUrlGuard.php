@@ -4,38 +4,16 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\WebResearch;
 
+use Shared\Infrastructure\Http\AddressGuard;
+
+/**
+ * Checks a URL a user gave before web reading, Veille or a source fetches it.
+ * Which hosts and addresses are public is AddressGuard's decision, the one
+ * rule set for user-supplied addresses (k10); this adds the URL shape, the
+ * 80/443 port rule and an injectable resolver.
+ */
 final class WebResearchUrlGuard
 {
-    private const BLOCKED_IPV4_CIDRS = [
-        '0.0.0.0/8',
-        '10.0.0.0/8',
-        '100.64.0.0/10',
-        '127.0.0.0/8',
-        '169.254.0.0/16',
-        '172.16.0.0/12',
-        '192.0.0.0/24',
-        '192.0.2.0/24',
-        '192.31.196.0/24',
-        '192.52.193.0/24',
-        '192.88.99.0/24',
-        '192.168.0.0/16',
-        '192.175.48.0/24',
-        '198.18.0.0/15',
-        '198.51.100.0/24',
-        '203.0.113.0/24',
-        '224.0.0.0/4',
-        '240.0.0.0/4',
-    ];
-
-    private const BLOCKED_IPV6_GLOBAL_CIDRS = [
-        '2001::/32',       // Teredo.
-        '2001:2::/48',     // Benchmarking.
-        '2001:10::/28',    // ORCHIDv1.
-        '2001:20::/28',    // ORCHIDv2.
-        '2001:db8::/32',   // Documentation.
-        '2002::/16',       // 6to4 embeds an IPv4 destination.
-    ];
-
     private DnsResolverInterface $resolver;
 
     public function __construct(?DnsResolverInterface $resolver = null)
@@ -118,90 +96,12 @@ final class WebResearchUrlGuard
 
     private function isBlockedHostname(string $host): bool
     {
-        if (
-            $host === 'localhost'
-            || str_ends_with($host, '.localhost')
-            || str_ends_with($host, '.local')
-            || str_ends_with($host, '.internal')
-            || str_ends_with($host, '.home')
-            || str_ends_with($host, '.lan')
-        ) {
-            return true;
-        }
-
-        return in_array($host, [
-            'metadata.google.internal',
-            '169.254.169.254.nip.io',
-        ], true);
+        return AddressGuard::isReservedHost($host);
     }
 
     private function isBlockedIp(string $host): bool
     {
-        if (!filter_var($host, FILTER_VALIDATE_IP)) {
-            return false;
-        }
-
-        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            foreach (self::BLOCKED_IPV4_CIDRS as $cidr) {
-                if ($this->isInCidr($host, $cidr)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // Only ordinary IPv6 global unicast is eligible. This excludes
-        // mapped/compatible IPv4, NAT64, ULA, link-local, site-local and
-        // multicast forms before considering special transition ranges.
-        if (!$this->isInCidr($host, '2000::/3')) {
-            return true;
-        }
-
-        foreach (self::BLOCKED_IPV6_GLOBAL_CIDRS as $cidr) {
-            if ($this->isInCidr($host, $cidr)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function isInCidr(string $address, string $cidr): bool
-    {
-        [$network, $prefixText] = explode('/', $cidr, 2);
-        $packedIp = inet_pton($address);
-        $packedNetwork = inet_pton($network);
-        if (
-            !is_string($packedIp)
-            || !is_string($packedNetwork)
-            || strlen($packedIp) !== strlen($packedNetwork)
-        ) {
-            return false;
-        }
-
-        $prefix = (int) $prefixText;
-        $maximum = strlen($packedIp) * 8;
-        if ($prefix < 0 || $prefix > $maximum) {
-            return false;
-        }
-
-        $wholeBytes = intdiv($prefix, 8);
-        if (
-            $wholeBytes > 0
-            && substr($packedIp, 0, $wholeBytes)
-                !== substr($packedNetwork, 0, $wholeBytes)
-        ) {
-            return false;
-        }
-
-        $remainingBits = $prefix % 8;
-        if ($remainingBits === 0) {
-            return true;
-        }
-
-        $mask = (0xFF << (8 - $remainingBits)) & 0xFF;
-        return (ord($packedIp[$wholeBytes]) & $mask)
-            === (ord($packedNetwork[$wholeBytes]) & $mask);
+        return filter_var($host, FILTER_VALIDATE_IP) !== false
+            && !AddressGuard::isPublicAddress($host);
     }
 }

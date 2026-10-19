@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Tools;
 
+use Ai\Application\Services\Memory\MemoryQuotaService;
+use Ai\Application\Services\Memory\MemorySaveResult;
+use Ai\Application\Services\Memory\MemoryWriteService;
 use Ai\Domain\Entities\ConversationEntity;
-use Ai\Domain\Entities\MemoryEntity;
-use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
-use Ai\Domain\ValueObjects\Content;
-use Ai\Domain\ValueObjects\Visibility;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\MessageEntity;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
 use Override;
@@ -21,7 +21,8 @@ class SaveMemory extends AbstractTool implements ToolInterface
     public const LOOKUP_KEY = 'save_memory';
 
     public function __construct(
-        private LibraryItemRepositoryInterface $repo,
+        private MemoryWriteService $memories,
+        private MemoryQuotaService $quota,
 
         #[Inject('option.features.tools.memory.is_enabled')]
         private ?bool $isEnabled = null,
@@ -40,9 +41,21 @@ class SaveMemory extends AbstractTool implements ToolInterface
     }
 
     #[Override]
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
     {
-        return 'MEMORY SYSTEM: When the user shares personal information (their name, job, preferences, location, interests, projects, or any facts about themselves), you MUST AUTOMATICALLY call the ' . self::LOOKUP_KEY . ' tool to save it for future reference - even if they don\'t explicitly ask you to remember it. Make separate tool calls for each distinct piece of information.';
+        return 'MEMORY SYSTEM: When the user shares personal information '
+            . '(their name, job, preferences, location, interests, projects, '
+            . 'or any facts about themselves), you MUST AUTOMATICALLY call the '
+            . self::LOOKUP_KEY
+            . ' tool to save it for future reference - even if they don\'t '
+            . 'explicitly ask you to remember it. Make separate tool calls for '
+            . 'each distinct piece of information. If the new fact CHANGES '
+            . 'something you already know about them (they moved, changed job, '
+            . 'or replaced an old preference), pass the id of the outdated '
+            . 'memory in "replaces" instead of saving a second, contradictory '
+            . 'memory.';
     }
 
     #[Override]
@@ -54,6 +67,15 @@ class SaveMemory extends AbstractTool implements ToolInterface
                 "content" => [
                     "type" => "string",
                     "description" => "The information to save to memory."
+                ],
+                "replaces" => [
+                    "type" => "array",
+                    "items" => ["type" => "string"],
+                    "description" => "Ids of existing memories this new fact "
+                        . "supersedes. Use it when the user changes something "
+                        . "you already know - they moved city, changed job, or "
+                        . "replaced an old preference. Only pass ids you have "
+                        . "actually seen."
                 ]
             ],
             "required" => ["content"]
@@ -68,26 +90,75 @@ class SaveMemory extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
-        $content = $params['content'] ?? '';
+        // L'exploitant peut couper l'enregistrement automatique sans couper la
+        // memoire : l'utilisateur garde ses souvenirs et son ecran de gestion,
+        // mais l'assistant n'en cree plus de lui-meme.
+        if (!$this->quota->isAutoSaveEnabled($workspace)) {
+            return new CallResponse(
+                (string) json_encode([
+                    'status' => 'disabled',
+                    'message' => 'Automatic memory saving is turned off on '
+                        . 'this plan. Tell the user they can add memories '
+                        . 'themselves from their account.',
+                ], JSON_PRETTY_PRINT),
+                new CreditCount(0)
+            );
+        }
 
-        // Create and save memory entity
-        $memory = new MemoryEntity(
-            $workspace,
+        $result = $this->memories->save(
             $user,
-            new Content($content),
-            new CreditCount(0),
-            Visibility::PRIVATE
+            $workspace,
+            (string) ($params['content'] ?? ''),
+            $this->replaces($params['replaces'] ?? null),
         );
-
-        $this->repo->add($memory);
 
         return new CallResponse(
             json_encode([
-                'success' => true,
-                'memory_id' => (string) $memory->getId()->getValue(),
-                'message' => 'Information saved to memory successfully.'
+                'status' => $result->status,
+                'usage' => $result->usage,
+                'memory_id' => $result->memory
+                    ? (string) $result->memory->getId()->getValue()
+                    : null,
+                'replaced' => $result->replaced,
+                // Les voisins proches sans etre identiques : de quoi decider
+                // d'un `replaces` de suivi si l'un d'eux est desormais faux.
+                'similar' => $result->similar,
+                'message' => self::MESSAGES[$result->status] ?? 'Memory processed.',
             ], JSON_PRETTY_PRINT),
-            new CreditCount(0)
+            $result->cost
         );
+    }
+
+    private const MESSAGES = [
+        MemorySaveResult::CREATED => 'Information saved to memory.',
+        MemorySaveResult::UPDATED => 'An existing memory said the same thing and was updated in place.',
+        MemorySaveResult::DUPLICATE => 'This was already in memory; nothing was saved.',
+        MemorySaveResult::REJECTED => 'Nothing to save.',
+        MemorySaveResult::QUOTA_REACHED => 'The user\'s memory is full. Tell '
+            . 'them to delete a memory, or ask you to forget one, before '
+            . 'saving more.',
+    ];
+
+    /**
+     * @return list<string>
+     */
+    private function replaces(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = [$value];
+        }
+
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($value as $item) {
+            if (is_string($item) && trim($item) !== '') {
+                $ids[] = trim($item);
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 }

@@ -39,7 +39,8 @@ class CreateVoiceRequestHandler extends VoiceApi implements
         private bool $isVoiceCloningEnabled = false,
 
         #[Inject('option.features.voiceover.cloning_model')]
-        private string $model = 'speechify'
+        private string $model = 'speechify',
+        private ?\Voice\Application\Services\LikenessConsent $consent = null,
     ) {}
 
     /**
@@ -71,6 +72,12 @@ class CreateVoiceRequestHandler extends VoiceApi implements
 
         $payload = (object) $request->getParsedBody();
 
+        // g01: the consent is kept as proof before anything reaches the provider.
+        $sample = $file->getStream();
+        $sample->rewind();
+        $this->consent?->record($user, $ws, 'voice', $this->model, hash('sha256', $sample->getContents()));
+        $sample->rewind();
+
         $cmd = new CreateVoiceCommand(
             $ws,
             $user,
@@ -100,7 +107,8 @@ class CreateVoiceRequestHandler extends VoiceApi implements
             'locale' => 'required|string',
             'gender' => 'required|string',
             'file' => 'required|uploaded_file',
-            'consent' => 'integer|in:1',
+            // g01: required server-side, not only by the screen's checkbox.
+            'consent' => 'required|integer|in:1',
         ]);
     }
 }

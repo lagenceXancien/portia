@@ -25,13 +25,12 @@
 							{{ p__('label', 'API Key') }}
 						</label>
 
-						<div class="relative mt-2" x-data="{isVisible: false}">
-							<input class="pe-11 input" :type="isVisible ? 'text' : 'password'" id="elevenlabs[api_key]" name="elevenlabs[api_key]" autocomplete="off" placeholder="{{ __('Include your ElevenLabs API secret key')|e('html_attr') }}" value="{{ environment == 'demo' ? 'hidden-in-demo' : option.elevenlabs.api_key ?? '' }}" required>
-
-							<button type="button" class="absolute text-2xl -translate-y-1/2 top-1/2 end-3 text-content-dimmed" @click="isVisible = !isVisible">
-								<i class="block ti" :class="{'ti-eye-closed' : isVisible, 'ti-eye':!isVisible}"></i>
-							</button>
-						</div>
+						{% include "/snippets/secret-field.twig" with {
+							name: 'elevenlabs[api_key]',
+							current: environment == 'demo' ? 'hidden-in-demo' : option.elevenlabs.api_key ?? '',
+							placeholder: __('Include your ElevenLabs API secret key')|e('html_attr'),
+							id: 'elevenlabs[api_key]',
+						} only %}
 
 					</div>
 				</section>

@@ -40,19 +40,16 @@ class TaxEstimateRequestHandler extends BillingApi implements RequestHandlerInte
     public function __construct(
         private Dispatcher $dispatcher,
         private ServiceCollectionInterface $services,
-
         #[Inject('option.billing.currency')]
         private ?string $currency = 'USD',
-
         #[Inject('option.billing.tax_engine')]
         private string $taxEngine = NullTaxEngine::LOOKUP_KEY,
-
         #[Inject('option.billing.custom_credits.enabled')]
         private bool $customCreditsEnabled = false,
-
         #[Inject('option.billing.credits_per_currency')]
-        private int $creditsPerCurrency = 0,
-    ) {}
+        private float $creditsPerCurrency = 0,
+    ) {
+    }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -149,6 +146,12 @@ class TaxEstimateRequestHandler extends BillingApi implements RequestHandlerInte
         $amount = (int) ($request->getQueryParams()['amount'] ?? 0);
         if ($amount <= 0) {
             throw new UnprocessableEntityException('Invalid amount', 'amount');
+        }
+
+        if ($this->creditsPerCurrency <= 0) {
+            throw new UnprocessableEntityException(
+                'Credits per currency must be greater than zero.'
+            );
         }
 
         $fraction = Currencies::getFractionDigits($this->currency);

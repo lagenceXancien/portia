@@ -1,11 +1,20 @@
 <x-form>
 	<form class="flex flex-col gap-6" @submit.prevent="submitDbForm()">
-		<div class="flex items-center gap-2">
-			<button type="button" @click="view('requirements')" :disabled="isProcessing" class="inline-flex items-center gap-1 text-sm rounded-lg text-content-dimmed hover:text-content">
-				<i class="text-2xl ti ti-square-rounded-arrow-left-filled"></i>
-			</button>
+		<div class="flex flex-col gap-2">
+			<div>
+				<button type="button" @click="view('requirements')" :disabled="isProcessing" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
+					Back
+					<i class="ti ti-chevron-right"></i>
+				</button>
+			</div>
 
-			<h1>Database credential</h1>
+			<div class="flex flex-col gap-1">
+				<h1>Database credential</h1>
+				<p class="text-sm text-content-dimmed">
+					Connect Avatawork to the database it will store its data in. Create
+					the database first, then enter its connection details.
+				</p>
+			</div>
 		</div>
 
 		<div class="grid grid-cols-6 gap-6">

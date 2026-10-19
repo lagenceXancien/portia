@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace ClientPresentation\Application\Services;
 
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Dataset\Domain\Entities\FileUnitEntity;
 use Dataset\Domain\Entities\LinkUnitEntity;
 use Dataset\Domain\Exceptions\DataUnitNotFoundException;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
+use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
+use File\Infrastructure\FileService;
+use Throwable;
 use Presentation\Resources\Api\FileResource;
 use Shared\Domain\ValueObjects\SortDirection;
 use User\Domain\Entities\UserEntity;
@@ -41,6 +45,8 @@ final class ClientPresentationAssetProvider
         private ?DataUnitRepositoryInterface $dataUnits = null,
         private ?VisualStudioProjectRepositoryInterface $visualStudioProjects = null,
         private ?WorkFolderRepositoryInterface $folders = null,
+        private ?FileService $files = null,
+        private ?DocumentReader $reader = null,
     ) {
         $this->formatter = new ClientPresentationAssetFormatter();
     }
@@ -156,7 +162,7 @@ final class ClientPresentationAssetProvider
         return [
             'id' => 'folder:' . (string) $folder->getId() . ':context',
             'type' => 'folder_context',
-            'title' => 'Contexte du dossier',
+            'title' => __('Folder context'),
             'description' => $context,
             'thumbnail_url' => null,
             'preview_url' => '/app/work-folders/' . (string) $folder->getId(),
@@ -215,8 +221,19 @@ final class ClientPresentationAssetProvider
                 return null;
             }
 
-            $asset = $this->baseLinkAsset($link, $resolved);
-            return $this->formatter->libraryItemAsset($asset, $item);
+            $asset = $this->formatter->libraryItemAsset($this->baseLinkAsset($link, $resolved), $item);
+
+            // A deliverable or an imported file keeps its text in the file.
+            if (
+                $item instanceof DocumentEntity
+                && ($asset['metadata']['text'] ?? '') === ''
+                && ($text = $this->attachmentText($item)) !== ''
+            ) {
+                $asset['metadata']['text'] = $text;
+                $asset['metadata']['excerpt'] = mb_substr(strip_tags($text), 0, 320);
+            }
+
+            return $asset;
         }
 
         if (
@@ -252,6 +269,37 @@ final class ClientPresentationAssetProvider
         }
 
         return $this->baseLinkAsset($link, $resolved);
+    }
+
+    /**
+     * The text of a document's attached file, or '' when it has none that reads.
+     *
+     * ponytail: read at every listing; fetch per asset if folders grow large.
+     */
+    private function attachmentText(DocumentEntity $document): string
+    {
+        $file = $document->getAttachment();
+        if ($file === null || $this->files === null || $this->reader === null || $file->getSize()->value > 5 * 1024 * 1024) {
+            return '';
+        }
+
+        try {
+            $stream = $this->files->getFileStream($file);
+            try {
+                $bytes = (string) stream_get_contents($stream, 5 * 1024 * 1024);
+            } finally {
+                fclose($stream);
+            }
+
+            $extension = strtolower(pathinfo($file->getObjectKey()->value, PATHINFO_EXTENSION));
+            $text = in_array($extension, ['txt', 'md', 'markdown'], true)
+                ? $bytes
+                : (string) $this->reader->read($bytes, $extension);
+        } catch (Throwable) {
+            return '';
+        }
+
+        return mb_check_encoding($text, 'UTF-8') ? trim($text) : '';
     }
 
     private function baseLinkAsset(WorkFolderLinkEntity $link, array $resolved): array
@@ -303,7 +351,7 @@ final class ClientPresentationAssetProvider
             'id' => 'visual-studio:' . (string) $project->getId(),
             'type' => 'visual_studio',
             'title' => $project->getTitle(),
-            'description' => sprintf('%d nœuds · %d liens', $nodes, $edges),
+            'description' => sprintf(__('%d nodes · %d links'), $nodes, $edges),
             'thumbnail_url' => null,
             'preview_url' => '/app/visual-studio?project=' . rawurlencode((string) $project->getId()),
             'source' => 'visual_studio_project',

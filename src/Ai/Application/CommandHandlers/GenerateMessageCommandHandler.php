@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Ai\Application\CommandHandlers;
 
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Ai\Application\Services\AnnouncedHandover;
+use Ai\Application\Services\ChatCreationFiler;
+use Ai\Application\Services\PrivateModeContext;
+use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateMessageCommand;
+use Ai\Application\Services\AudioTranscriptionService;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\Embedding\EmbeddingServiceInterface;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\GenerationCancelledException;
@@ -18,11 +27,21 @@ use Ai\Domain\Exceptions\ModelNotAccessibleException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\Services\LibraryItemReadPolicy;
-use Ai\Domain\Title\TitleServiceInterface;
 use Ai\Domain\Transcription\TranscriptionServiceInterface;
+use Ai\Application\Services\QuestionAnswerResolver;
 use Ai\Application\Services\StreamPartAssembler;
+use Ai\Application\Services\WorkspaceKnowledgeCitationGuard;
+use Ai\Domain\Exceptions\KnowledgeModelNotApprovedException;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
+use Ai\Domain\ValueObjects\Parts\ReasoningPart;
+use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
+use Ai\Domain\ValueObjects\Title;
+use Rag\Application\Security\ApprovedKnowledgeModelPolicy;
+use Ai\Application\Services\GenerationFailureClassifier;
 use Ai\Application\Services\GenerationRunService;
 use Ai\Domain\ValueObjects\Chunk;
+use Ai\Domain\ValueObjects\GenerationFailure;
 use Ai\Domain\ValueObjects\Call;
 use Ai\Domain\ValueObjects\CallResult;
 use Ai\Domain\ValueObjects\Content;
@@ -33,6 +52,7 @@ use Ai\Domain\ValueObjects\MessageRole;
 use Ai\Domain\ValueObjects\ReasoningToken;
 use Ai\Domain\ValueObjects\Token;
 use Ai\Domain\ValueObjects\Parts\PartCollection;
+use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Stream\ErrorPart;
 use Ai\Domain\ValueObjects\Stream\FinishPart;
 use Ai\Domain\ValueObjects\Stream\LibraryItemPart;
@@ -45,7 +65,6 @@ use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use ArithmeticError;
 use Billing\Domain\Events\CreditUsageEvent;
-use Billing\Domain\Exceptions\UsageLimitException;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\Services\CreditReservationService;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -67,12 +86,12 @@ use File\Domain\ValueObjects\Url;
 use File\Domain\ValueObjects\Width;
 use GdImage;
 use Generator;
+use Gettext\TranslatorFunctions;
 use InvalidArgumentException;
 use kornrunner\Blurhash\Blurhash as BlurhashHelper;
 use League\Flysystem\UnableToWriteFile;
 use League\Flysystem\FilesystemException;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -98,13 +117,13 @@ class GenerateMessageCommandHandler
     private const MAX_CHAT_UPLOAD_BYTES = 25 * 1024 * 1024;
 
     public function __construct(
+        private Titler $titler,
         private EntityManagerInterface $em,
         private UserRepositoryInterface $userRepo,
         private WorkspaceRepositoryInterface $wsRepo,
         private LibraryItemRepositoryInterface $repo,
         private AssistantRepositoryInterface $aRepo,
         private WorkFolderRepositoryInterface $workFolders,
-        private StreamFactoryInterface $streamFactory,
         private AiServiceFactoryInterface $factory,
         private EventDispatcherInterface $dispatcher,
         private CdnInterface $cdn,
@@ -119,14 +138,117 @@ class GenerateMessageCommandHandler
         private ?\Ai\Infrastructure\Services\CostCalculator $costCalculator = null,
         private ?PrivateStorageInterface $privateStorage = null,
         private ?UploadPolicy $uploadPolicy = null,
+        private ?QuestionAnswerResolver $resolver = null,
+        private PrivateModeContext $privateMode = new PrivateModeContext(),
         #[Inject('option.embeddings.model')]
         private string $embeddingModel = 'text-embedding-3-small',
-        #[Inject('option.billing.charge_for_dictation')]
-        private bool $chargeForDictation = true,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
         private ?LibraryItemReadPolicy $libraryReadPolicy = null,
+        private ?AccessDecisionService $access = null,
+        private GenerationFailureClassifier $failures = new GenerationFailureClassifier(),
+        private ?WorkspaceKnowledgeCitationGuard $citationGuard = null,
+        private ?ApprovedKnowledgeModelPolicy $knowledgeModels = null,
+        private ?ToolCollection $tools = null,
+        private ?AudioTranscriptionService $dictation = null,
+        private ?ChatCreationFiler $filer = null,
+        private ?\Shared\Infrastructure\Performance\PerformanceRecorder $performance = null,
+        private ?\Ai\Application\Services\ContentGuard $content = null,
     ) {
+    }
+
+    /**
+     * The person chose an Agent for this message: the work is handed to it here,
+     * whatever the model would decide (27/09: Gemini Flash searched the workspace
+     * instead, for 613 credits, and its handover was replaced by the citation guard).
+     * The brief is the person's own request; the Agent also receives the recent
+     * conversation. The chat model is not called, so this turn costs nothing.
+     *
+     * @return Generator<int,StreamPartInterface,mixed,CreditCount>|null null when no Agent was chosen, or it is not available here
+     */
+    private function chosenAgentTurn(MessageEntity $message, Model $model): ?Generator
+    {
+        $agentId = $message->getMeta('agent_request')['agent_id'] ?? null;
+        if (!is_string($agentId) || $this->tools === null) { return null; }
+        $tool = null;
+        foreach ($this->tools->getToolsForMessage($message, $model) as $key => $candidate) {
+            if ($key === 'call_agent' && $candidate instanceof MessageContextToolInterface) { $tool = $candidate; }
+        }
+        if ($tool === null || !in_array($agentId, $tool->getDefinitions()['properties']['agent_id']['enum'] ?? [], true)) { return null; }
+
+        return self::handover($tool, $message, $model, $agentId, true);
+    }
+
+    private function callAgentTool(MessageEntity $message, Model $model): ?MessageContextToolInterface
+    {
+        foreach ($this->tools?->getToolsForMessage($message, $model) ?? [] as $key => $candidate) {
+            if ($key === 'call_agent' && $candidate instanceof MessageContextToolInterface) { return $candidate; }
+        }
+        return null;
+    }
+
+    /**
+     * Hands the person's request to an Agent, as call_agent would, and says how it went. Without $say, the
+     * chat's own sentence already said who takes it: only what differs from it is added.
+     *
+     * @return Generator<int,StreamPartInterface,mixed,CreditCount>
+     */
+    private static function handover(MessageContextToolInterface $tool, MessageEntity $message, Model $model, string $agentId, bool $say): Generator
+    {
+        // Registered by LocaleMiddleware for a chat request; the source text otherwise.
+        $t = new class {
+            public function gettext(string $text): string
+            {
+                try { return TranslatorFunctions::getTranslator()->gettext($text); } catch (\Error) { return $text; }
+            }
+        };
+        $task = trim((string) $message->getContent()->value);
+        $params = ['agent_id' => $agentId, 'task' => $task !== '' ? $task : $t->gettext('Work on the files attached to this message.')];
+        $id = uniqid('call_', true);
+        yield new ToolCallPart($id, 'call_agent', $params);
+        $response = $tool->callForMessage($message, $model, null, $params);
+        yield new ToolResultPart($id, 'call_agent', $params, $response->content);
+        $result = json_decode($response->content, true) ?: [];
+        $agent = (string) ($result['agent'] ?? '');
+        $line = match ($result['status'] ?? '') {
+            'started' => $say ? sprintf($t->gettext('I’m handing this to %s, who is starting on it now.'), $agent) : '',
+            'awaiting_confirmation' => sprintf($t->gettext('I’ve prepared this for %s: check the estimate below, then start it with « Lancer ».'), $agent),
+            default => $t->gettext('I couldn’t hand this to the Agent right now. Please try again, or ask me directly.'),
+        };
+        if ($line !== '') { yield new TextDeltaPart(($say ? '' : "\n\n") . $line); }
+        return $response->cost;
+    }
+
+    /**
+     * t26 (02/10): the chat said an Agent was taking the work but never called it, and the person waited for
+     * nothing. When an answer announces a named Agent without a call_agent in the same turn, the handover it
+     * announced is made here, with the person's request.
+     *
+     * @param Generator<int,mixed,mixed,mixed> $answer
+     * @return Generator<int,mixed,mixed,mixed>
+     */
+    private function keepAnnouncedHandover(Generator $answer, MessageEntity $message, Model $model): Generator
+    {
+        $text = '';
+        $called = false;
+        foreach ($answer as $part) {
+            $data = $part instanceof Chunk ? $part->data : $part;
+            if ($data instanceof TextDeltaPart) { $text .= $data->delta; }
+            elseif ($data instanceof Token && !$data instanceof ReasoningToken) { $text .= $data->value; }
+            if (($data instanceof ToolCallPart || $data instanceof Call) && $data->name === 'call_agent') { $called = true; }
+            yield $part;
+        }
+        $cost = $answer->getReturn();
+        $tool = $called ? null : $this->callAgentTool($message, $model);
+        $agentId = $tool !== null && method_exists($tool, 'agents') ? AnnouncedHandover::agentFor($text, $tool->agents()) : null;
+        if ($agentId !== null) {
+            $this->logger?->warning('The chat announced an Agent without calling it: handed over by the server.', ['agent_id' => $agentId, 'model' => $model->value]);
+            $handed = self::handover($tool, $message, $model, $agentId, false);
+            yield from $handed;
+            $extra = $handed->getReturn();
+            if ($cost instanceof CreditCount && (float) $extra->value > 0) { $cost = new CreditCount((float) $cost->value + (float) $extra->value); }
+        }
+        return $cost;
     }
 
     /**
@@ -191,18 +313,16 @@ class GenerateMessageCommandHandler
                     }
                 }
                 $terminal = true;
-                yield (new ErrorPart(
+                yield new ErrorPart(
                     $status === 'cancelled'
-                        ? 'La génération précédente a été annulée.'
-                        : 'La génération précédente a échoué.'
-                ))
-                    ->withAttribute(
-                        'code',
-                        $status === 'cancelled'
-                            ? 'generation_cancelled'
-                            : 'generation_failed'
-                    )
-                    ->withAttribute('retryable', true);
+                        ? 'The previous generation was cancelled.'
+                        : 'The previous generation failed.',
+                    $status === 'cancelled'
+                        ? 'generation_cancelled'
+                        : GenerationFailureClassifier::FALLBACK_CODE,
+                    true,
+                    $runId,
+                );
                 yield new FinishPart(
                     $status,
                     $runId,
@@ -234,7 +354,12 @@ class GenerateMessageCommandHandler
 
             $this->persistPartialFailure(
                 $cmd,
-                'La réponse a été interrompue avant sa fin.'
+                new GenerationFailure(
+                    'generation_cancelled',
+                    'The response was interrupted before it finished.',
+                    true,
+                    $runId,
+                )
             );
             $this->generationRuns->cancel($runId, $cmd->partialMessageId);
             $terminal = true;
@@ -260,10 +385,12 @@ class GenerateMessageCommandHandler
                 throw $th;
             }
 
-            $this->persistPartialFailure(
-                $cmd,
-                'La génération a échoué. Veuillez réessayer.'
-            );
+            // The run id is both what the log line is keyed by and what the
+            // chat now shows, so a reported failure maps to its trace without
+            // asking the reader to reproduce it.
+            $failure = $this->failures->classify($th, $runId);
+
+            $this->persistPartialFailure($cmd, $failure);
             $this->generationRuns->fail($runId, $cmd->partialMessageId);
             $terminal = true;
             $this->logger?->error('Chat generation failed.', [
@@ -275,21 +402,16 @@ class GenerateMessageCommandHandler
                 'provider' => explode('/', $cmd->model->value, 2)[0],
                 'model' => $cmd->model->value,
                 'route' => '/api/ai/conversations/' . $conversationId . '/messages',
+                'failure_code' => $failure->code,
                 'exception' => $th,
             ]);
 
-            $billingRejected = $th instanceof InsufficientCreditsException
-                || $th instanceof UsageLimitException;
-            yield (new ErrorPart(
-                $billingRejected
-                    ? 'Crédits insuffisants ou limite d’utilisation atteinte.'
-                    : 'La génération a échoué. Veuillez réessayer.'
-            ))
-                ->withAttribute(
-                    'code',
-                    $billingRejected ? 'billing_rejected' : 'generation_failed'
-                )
-                ->withAttribute('retryable', !$billingRejected);
+            yield new ErrorPart(
+                $failure->message,
+                $failure->code,
+                $failure->retryable,
+                $failure->reference,
+            );
             yield new FinishPart(
                 'failed',
                 $runId,
@@ -307,27 +429,114 @@ class GenerateMessageCommandHandler
     private function assertConversationIsReadable(
         GenerateMessageCommand $cmd,
     ): void {
-        $workspace = $cmd->workspace instanceof WorkspaceEntity
-            ? $cmd->workspace
-            : $this->wsRepo->ofId($cmd->workspace);
-        $user = $cmd->user instanceof UserEntity
-            ? $cmd->user
-            : $this->userRepo->ofId($cmd->user);
-        $conversation = $cmd->conversation instanceof ConversationEntity
-            ? $cmd->conversation
-            : $this->repo->ofId($cmd->conversation);
+        $workspace = $this->resolveWorkspace($cmd);
+        $user = $this->resolveUser($cmd);
+        $conversation = $this->resolveConversation($cmd);
+        $conversationId = $this->conversationIdentifier($cmd);
 
-        $id = $cmd->conversation instanceof ConversationEntity
-            ? $cmd->conversation->getId()
-            : $cmd->conversation;
-
-        if (
-            !$conversation instanceof ConversationEntity
-            || !($this->libraryReadPolicy ??= new LibraryItemReadPolicy())
-                ->isGranted($user, $conversation, $workspace)
-        ) {
-            throw new LibraryItemNotFoundException($id);
+        if (!$conversation instanceof ConversationEntity) {
+            throw new LibraryItemNotFoundException($conversationId);
         }
+
+        if (!$this->belongsToActiveWorkspace($conversation, $workspace, $user)) {
+            throw new LibraryItemNotFoundException($conversationId);
+        }
+
+        $accessMode = AccessPolicyMode::current();
+        $canEdit = $this->canEditConversation(
+            $conversation,
+            $workspace,
+            $user,
+            $accessMode,
+        );
+        if (!$canEdit) {
+            throw new LibraryItemNotFoundException($conversationId);
+        }
+    }
+
+    private function conversationUsesKnowledge(ConversationEntity $conversation): bool
+    {
+        if ($conversation->getMeta('ax_brain_knowledge_used') === true) {
+            return true;
+        }
+        foreach ($conversation->getMessages() as $message) {
+            foreach ($message->getParts()->all() as $part) {
+                if ($part instanceof ToolPart && $part->name === WorkspaceKnowledgeCitationGuard::TOOL) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private function setStreamSnapshot(MessageEntity $entity, PartCollection $parts, bool $knowledgePending): void
+    {
+        if ($knowledgePending) {
+            $entity->setContent(new Content(''));
+            $entity->setParts(($this->citationGuard ??= new WorkspaceKnowledgeCitationGuard())->pendingSnapshot($parts));
+            return;
+        }
+        $entity->setParts($parts);
+    }
+
+    private function resolveWorkspace(
+        GenerateMessageCommand $command,
+    ): WorkspaceEntity {
+        return $command->workspace instanceof WorkspaceEntity
+            ? $command->workspace
+            : $this->wsRepo->ofId($command->workspace);
+    }
+
+    private function resolveUser(GenerateMessageCommand $command): UserEntity
+    {
+        return $command->user instanceof UserEntity
+            ? $command->user
+            : $this->userRepo->ofId($command->user);
+    }
+
+    private function resolveConversation(
+        GenerateMessageCommand $command,
+    ): AbstractLibraryItemEntity {
+        return $command->conversation instanceof ConversationEntity
+            ? $command->conversation
+            : $this->repo->ofId($command->conversation);
+    }
+
+    private function conversationIdentifier(GenerateMessageCommand $command): Id
+    {
+        return $command->conversation instanceof ConversationEntity
+            ? $command->conversation->getId()
+            : $command->conversation;
+    }
+
+    private function belongsToActiveWorkspace(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+    ): bool {
+        return $workspace->hasUser($user)
+            && $conversation->getWorkspace()->getId()->equals(
+                $workspace->getId()
+            );
+    }
+
+    private function canEditConversation(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        AccessPolicyMode $accessMode,
+    ): bool {
+        if ($accessMode === AccessPolicyMode::ENFORCE) {
+            return $this->access !== null
+                && $this->access->isGranted(
+                    AccessCapability::EDIT,
+                    $user,
+                    $conversation,
+                );
+        }
+
+        return ($this->libraryReadPolicy ??= new LibraryItemReadPolicy())
+            ->isGranted($user, $conversation, $workspace);
     }
 
     /**
@@ -335,6 +544,11 @@ class GenerateMessageCommandHandler
      */
     private function generate(GenerateMessageCommand $cmd, string $runId): Generator
     {
+        // Where a chat turn spends its time (recette 26/09: 19-91 s before an
+        // Agent handoff): recorded once per turn as a chat.turn event.
+        $turnStart = microtime(true);
+        $turn = ['first_part_ms' => null, 'first_text_ms' => null, 'model_ms' => null, 'tools' => ''];
+        $turnMark = static fn () => (int) round((microtime(true) - $turnStart) * 1000);
         ini_set('max_execution_time', '0');
 
         $ws = $cmd->workspace instanceof WorkspaceEntity
@@ -357,13 +571,28 @@ class GenerateMessageCommandHandler
             );
         }
 
+        if ($this->conversationUsesKnowledge($conversation)
+            && !($this->knowledgeModels ??= new ApprovedKnowledgeModelPolicy())->allows($cmd->model)) {
+            throw new KnowledgeModelNotApprovedException();
+        }
+
+        // Continuing a saved chat while private mode is on: what its tools
+        // make (images, videos, speech) belongs to the chat and has to outlive
+        // the session, or the chat would end up with broken media in it.
+        if (!$conversation->isTemporary()) {
+            $this->privateMode->suspend();
+        }
+
         if ($cmd->workFolderId) {
-            $this->attachWorkFolderContext($conversation, $cmd->workFolderId, $ws);
+            $this->attachWorkFolderContext($conversation, $cmd->workFolderId, $ws, $user);
         }
 
         if (!$this->modelAccess->isAccessible($ws, $cmd->model, 'llm')) {
             throw new ModelNotAccessibleException($cmd->model);
         }
+
+        // g02: the platform's content rules, before any provider sees the message.
+        $this->content?->assertAllowed($cmd->prompt?->value, 'chat', (string) $ws->getId(), (string) $user->getId(), $cmd->model->value);
 
         if ($this->billing !== null) {
             $this->billing->assertCanConsume($ws, $cmd->model);
@@ -390,6 +619,15 @@ class GenerateMessageCommandHandler
         $cost = new CreditCount(0);
         $createdUserMessage = false;
 
+        if ($parent && $cmd->answers === null) {
+            // A new turn after one parked on a tool that no longer exists:
+            // release that call first, or the history sent to the model
+            // would hold a call with no result, which every provider
+            // refuses. Answering goes through the resolver, which does the
+            // same.
+            $this->resolver?->repairOrphans($parent);
+        }
+
         if ($cmd->assistant) {
             $assistant = $cmd->assistant instanceof AssistantEntity
                 ? $cmd->assistant
@@ -407,25 +645,61 @@ class GenerateMessageCommandHandler
                 new CreditCount(0),
                 $parent,
                 $assistant,
-                $cmd->quote
+                $cmd->quote,
+                $cmd->comments
             );
+            $this->tagAgentRequest($message, $cmd);
 
             yield $message;
             $createdUserMessage = true;
-        } elseif ($cmd->prompt) {
+        } elseif (
+            $cmd->prompt
+            || $cmd->files
+            || ($cmd->comments && !$cmd->comments->isEmpty())
+        ) {
+            // A message does not have to carry text. An attachment, or a round
+            // of Canvas comments, is the message. The composer always sends a
+            // parent_id, so this has to be decided before the regenerate branch
+            // below â€” otherwise a promptless message would silently regenerate
+            // the previous answer instead of sending.
             $message = MessageEntity::userMessage(
                 $conversation,
-                $cmd->prompt,
+                $cmd->prompt ?? new Content(),
                 $user,
                 $cmd->model,
                 new CreditCount(0),
                 $parent,
                 $assistant,
-                $cmd->quote
+                $cmd->quote,
+                $cmd->comments
             );
+            $this->tagAgentRequest($message, $cmd);
 
             yield $message;
             $createdUserMessage = true;
+        } elseif ($cmd->answers !== null && $cmd->parent) {
+            // Resuming a turn the model parked on a clarifying-questions call.
+            // Must be tested before the regenerate branch below, or answering
+            // would be mistaken for a plain regenerate. The answers are written
+            // into the pending tool part, so the history builders replay them
+            // as that call's result.
+            $resolver = $this->resolver
+                ?? throw new RuntimeException('Clarifying answers cannot be resolved here.');
+            $message = $resolver->resolve(
+                $conversation,
+                $cmd->parent,
+                $cmd->answers
+            );
+
+            $this->em->flush();
+
+            // Push the message that asked back to the client. It already has
+            // it, but with the call still pending â€” without this the answers
+            // only appear on the next page load, because everything else in
+            // this stream describes the *new* message being generated.
+            yield $message;
+
+            $assistant = $assistant ?: $message->getAssistant();
         } elseif ($cmd->parent) {
             $message = $conversation->findMessage($cmd->parent);
             if ($message->getRole() === MessageRole::ASSISTANT) {
@@ -436,7 +710,7 @@ class GenerateMessageCommandHandler
                     || $message->getUser() === null
                 ) {
                     throw new InvalidArgumentException(
-                        'La réponse à régénérer ne possède pas de message utilisateur valide.'
+                        'The response to regenerate has no valid user message.'
                     );
                 }
             }
@@ -525,11 +799,19 @@ class GenerateMessageCommandHandler
             $cmd->model
         );
 
+        // The answer is held back for the citation check only once the
+        // documents tool is actually called (switched on in the loop below):
+        // before that, nothing it says comes from a document. Holding every
+        // message of an equipped workspace cost it streaming, its reasoning
+        // and five tool rounds, for no protection.
+        $knowledgeAnswerBuffering = false;
         $mainReservation = $this->reserveCost(
             $ws,
             $cmd->model,
             'chat',
-            $runId
+            $runId,
+            $message,
+            0,
         );
 
         $params = [];
@@ -539,23 +821,42 @@ class GenerateMessageCommandHandler
 
         $parts = new PartCollection();
         $latestCost = new CreditCount(0);
+        // Characters of answer and reasoning already sent to the reader. Most
+        // providers report usage only at the very end, so a run that dies
+        // mid-stream would otherwise settle at zero while the tokens were
+        // spent; this keeps a floor to bill in that case.
+        $streamedChars = 0;
         $count = 0;
         $streamError = null;
         $legacyToolId = null;
         $legacyToolName = '';
         $legacyToolParams = [];
         $lastHeartbeatAt = microtime(true);
+        $bufferedKnowledgeText = '';
+        $suspended = false;
+
+        // Carry the generation state on the conversation itself, so an
+        // abandoned or failed stream is still visible after a reload. A stream
+        // the user walks away from is left PROCESSING and swept to FAILED by
+        // the EndFailedGenerations cron listener.
+        $conversation->setState(State::PROCESSING);
 
         try {
             yield $this->generationPhase('model', $entity->getId());
+            $turn['model_ms'] = $turnMark();
 
-            $resp = $service->generateMessage(
+            $resp = $this->chosenAgentTurn($message, $cmd->model) ?? $this->keepAnnouncedHandover($service->generateMessage(
                 $cmd->model,
                 $message,
                 $params
-            );
+            ), $message, $cmd->model);
 
             foreach ($resp as $part) {
+                $turn['first_part_ms'] ??= $turnMark();
+                $timed = $part instanceof Chunk ? $part->data : $part;
+                if (($timed instanceof Token || $timed instanceof TextDeltaPart) && $turn['first_text_ms'] === null) { $turn['first_text_ms'] = $turnMark(); }
+                if ($timed instanceof Call || $timed instanceof ToolCallPart) { $turn['tools'] .= ($turn['tools'] === '' ? '' : ';') . $timed->name . ':' . $turnMark(); }
+                if ($timed instanceof CallResult || $timed instanceof ToolResultPart) { $turn['tools'] .= '-' . $turnMark(); }
                 if (
                     $cmd->generationRunId !== null
                     && microtime(true) - $lastHeartbeatAt >= 30.0
@@ -569,6 +870,7 @@ class GenerateMessageCommandHandler
 
                     if ($data instanceof AbstractFileEntity) {
                         $entity->addFile($data);
+                        $this->fileInWorkFolder($conversation, $data, $ws, $user, $cmd->model);
                         $this->em->flush();
                         yield $entity;
                         continue;
@@ -576,10 +878,11 @@ class GenerateMessageCommandHandler
 
                     if ($data instanceof AbstractLibraryItemEntity) {
                         $entity->addLibraryItem($data);
+                        $this->itemInWorkFolder($conversation, $data, $user);
                         $streamPart = new LibraryItemPart($data);
                         $parts = ($this->assembler ??= new StreamPartAssembler())
                             ->fold($parts, $streamPart);
-                        $entity->setParts($parts);
+                        $this->setStreamSnapshot($entity, $parts, $knowledgeAnswerBuffering);
                         yield $streamPart->withAttribute('message_id', $entity->getId());
                         continue;
                     }
@@ -604,7 +907,37 @@ class GenerateMessageCommandHandler
                     if ($streamPart !== null) {
                         $parts = ($this->assembler ??= new StreamPartAssembler())
                             ->fold($parts, $streamPart);
-                        $entity->setParts($parts);
+
+
+                        if ($streamPart instanceof TextDeltaPart || $streamPart instanceof ReasoningDeltaPart) {
+                            $streamedChars += strlen($streamPart->delta);
+                        }
+
+                        if (
+                            ($streamPart instanceof ToolCallPart || $streamPart instanceof ToolResultPart)
+                            && $streamPart->name === WorkspaceKnowledgeCitationGuard::TOOL
+                        ) {
+                            $knowledgeAnswerBuffering = true;
+                            $conversation->addMeta('ax_brain_knowledge_used', true);
+                        }
+                        $this->setStreamSnapshot($entity, $parts, $knowledgeAnswerBuffering);
+
+                        if ($knowledgeAnswerBuffering && $streamPart instanceof TextDeltaPart) {
+                            $bufferedKnowledgeText .= $streamPart->delta;
+                            continue;
+                        }
+
+                        if ($knowledgeAnswerBuffering && in_array($streamPart->getType(), ['reasoning-delta', 'reasoning-section-start', 'source'], true)) {
+                            continue;
+                        }
+                        if (
+                            $streamPart instanceof ToolResultPart
+                            && $streamPart->name === WorkspaceKnowledgeCitationGuard::TOOL
+                        ) {
+                            // The raw tool JSON contains the passages used by
+                            // the model. It must never cross the browser stream.
+                            continue;
+                        }
                     }
 
                     yield $part->withAttribute('message_id', $entity->getId());
@@ -613,9 +946,10 @@ class GenerateMessageCommandHandler
 
                 if ($part instanceof LibraryItemPart) {
                     $entity->addLibraryItem($part->item);
+                    $this->itemInWorkFolder($conversation, $part->item, $user);
                     $parts = ($this->assembler ??= new StreamPartAssembler())
                         ->fold($parts, $part);
-                    $entity->setParts($parts);
+                    $this->setStreamSnapshot($entity, $parts, $knowledgeAnswerBuffering);
                     yield $part->withAttribute('message_id', $entity->getId());
                     continue;
                 }
@@ -625,8 +959,20 @@ class GenerateMessageCommandHandler
                     continue;
                 }
 
+                if ($part instanceof TextDeltaPart || $part instanceof ReasoningDeltaPart) {
+                    $streamedChars += strlen($part->delta);
+                }
+
                 $parts = ($this->assembler ??= new StreamPartAssembler())->fold($parts, $part);
-                $entity->setParts($parts);
+
+                if (
+                    ($part instanceof ToolCallPart || $part instanceof ToolResultPart)
+                    && $part->name === WorkspaceKnowledgeCitationGuard::TOOL
+                ) {
+                    $knowledgeAnswerBuffering = true;
+                    $conversation->addMeta('ax_brain_knowledge_used', true);
+                }
+                $this->setStreamSnapshot($entity, $parts, $knowledgeAnswerBuffering);
 
                 if ($part->getType() === 'tool-result') {
                     $this->em->flush();
@@ -639,25 +985,86 @@ class GenerateMessageCommandHandler
                     }
                 }
 
+                if ($knowledgeAnswerBuffering && $part instanceof TextDeltaPart) {
+                    $bufferedKnowledgeText .= $part->delta;
+                    continue;
+                }
+
+                if ($knowledgeAnswerBuffering && in_array($part->getType(), ['reasoning-delta', 'reasoning-section-start', 'source'], true)) {
+                    continue;
+                }
+                if (
+                    $part instanceof ToolResultPart
+                    && $part->name === WorkspaceKnowledgeCitationGuard::TOOL
+                ) {
+                    continue;
+                }
+
                 yield $part->withAttribute('message_id', $entity->getId());
             }
+
+            $this->performance?->record('chat.turn', (float) $turnMark(), ['model' => (string) $cmd->model->value] + $turn);
 
             $returnedCost = $resp->getReturn();
             if ($returnedCost instanceof CreditCount) {
                 $latestCost = $returnedCost;
             }
 
+            $guarded = ($this->citationGuard ??= new WorkspaceKnowledgeCitationGuard())
+                ->finalize($parts);
+            if ($knowledgeAnswerBuffering || $guarded->knowledgeUsed) {
+                $parts = new PartCollection(array_values(array_filter($guarded->parts->all(),
+                    static fn (mixed $part): bool => !$part instanceof ReasoningPart)));
+                $entity->setContent(new Content(''));
+                $entity->setParts($parts);
+
+                $clientText = $guarded->replacedWithSafeAbstention
+                    ? (string) $guarded->parts->toPlainText()
+                    : $bufferedKnowledgeText;
+                if ($clientText !== '') {
+                    yield (new TextDeltaPart($clientText))
+                        ->withAttribute('message_id', $entity->getId());
+                }
+
+                if ($guarded->replacedWithSafeAbstention) {
+                    $this->logger?->warning('AX Brain answer failed citation validation.', [
+                        'run_id' => $runId,
+                        'conversation_id' => (string) $conversation->getId(),
+                        'workspace_id' => (string) $ws->getId(),
+                        'reason' => $guarded->reason,
+                    ]);
+                }
+            }
+
+            // The provider ended the turn on a tool only the user can answer.
+            // The generation is not finished, it is parked — see
+            // InteractiveToolInterface.
+            $suspended = $this->resolver !== null
+                && $this->resolver->findPending($parts) !== [];
+
             yield $this->generationPhase('finalizing', $entity->getId());
         } catch (Throwable $th) {
             $streamError = $th;
+            if ($knowledgeAnswerBuffering) {
+                $parts = ($this->citationGuard ??= new WorkspaceKnowledgeCitationGuard())->interrupted($parts)->parts;
+                $parts = new PartCollection(array_values(array_filter($parts->all(),
+                    static fn (mixed $part): bool => !$part instanceof ReasoningPart)));
+            }
             $cancelled = $th instanceof GenerationCancelledException;
+            // Classified here, not later: persistPartialFailure() leaves an
+            // existing ErrorPart alone, so a generic text written now is what
+            // the conversation shows forever after a reload.
+            $failure = $cancelled ? null : $this->failures->classify($th, $runId);
             $parts = ($this->assembler ??= new StreamPartAssembler())->fold(
                 $parts,
-                new ErrorPart(
-                    $cancelled
-                        ? 'La réponse a été interrompue avant sa fin.'
-                        : 'La génération a échoué. Veuillez réessayer.'
-                )
+                $failure === null
+                    ? new ErrorPart('The response was interrupted before it finished.')
+                    : new ErrorPart(
+                        $failure->message,
+                        $failure->code,
+                        $failure->retryable,
+                        $failure->reference,
+                    )
             );
             $entity->setParts($parts);
             $this->em->flush();
@@ -670,6 +1077,17 @@ class GenerateMessageCommandHandler
                 'exception' => $th,
             ]);
         } finally {
+            if ($streamError !== null) {
+                $conversation->setState(State::FAILED);
+            } elseif ($suspended) {
+                // Neither running nor done: waiting on the user. The stale
+                // generation sweep only looks at DRAFT/QUEUED/PROCESSING, so
+                // this survives until it is answered.
+                $conversation->setState(State::AWAITING_INPUT);
+            } else {
+                $conversation->markCompleted();
+            }
+
             $assistantCost = $latestCost;
 
             if (
@@ -677,68 +1095,80 @@ class GenerateMessageCommandHandler
                 && $streamError === null
                 && !connection_aborted()
             ) {
-                $titleModel = $ws->getSubscription()
-                    ? $ws->getSubscription()->getPlan()->getConfig()->titler->model
-                    : new Model('gpt-3.5-turbo');
+                $titleModel = $this->titler->getModel();
 
-                $titleReservation = null;
-                try {
-                    $titleReservation = $this->reserveCost(
-                        $ws,
-                        $titleModel,
-                        'title',
-                        $runId
-                    );
-                    $titleService = $this->factory->create(
-                        TitleServiceInterface::class,
-                        $titleModel
-                    );
+                if ($this->conversationUsesKnowledge($conversation)
+                    && !($this->knowledgeModels ??= new ApprovedKnowledgeModelPolicy())->allows($titleModel)) {
+                    $conversation->setTitle(new Title(
+                        function_exists('__') ? __('Workspace knowledge') : 'Workspace knowledge'
+                    ));
+                } else {
+                    $titleReservation = null;
+                    try {
+                        $titleReservation = $this->reserveCost(
+                            $ws,
+                            $titleModel,
+                            'title',
+                            $runId
+                        );
+                        $titleLines = [];
+                        $i = 0;
+                        foreach ($conversation->getMessages() as $msg) {
+                            $text = $msg->getText();
+                            if ($text) {
+                                $titleLines[] = $text;
+                            }
+                            $i++;
+                            if ($i >= 2) {
+                                break;
+                            }
+                        }
 
-                    $titleLines = [];
-                    $i = 0;
-                    foreach ($conversation->getMessages() as $msg) {
-                        $text = $msg->getText();
-                        if ($text) {
-                            $titleLines[] = $text;
-                        }
-                        $i++;
-                        if ($i >= 2) {
-                            break;
-                        }
+                        $titleResp = $this->titler->generate(
+                            new Content(implode("\n", $titleLines)),
+                            $user->getLanguage()
+                        );
+
+                        $conversation->setTitle($titleResp->title);
+                        $conversation->addCost($titleResp->cost);
+                        $this->settleCost(
+                            $titleReservation,
+                            $ws,
+                            $titleResp->cost,
+                            $titleModel
+                        );
+                        $incurredCost = new CreditCount(
+                            (float) $incurredCost->value + (float) $titleResp->cost->value
+                        );
+                    } catch (Throwable $titleError) {
+                        $this->reservations?->release($titleReservation, $ws);
+                        $this->logger?->warning('Conversation title generation failed.', [
+                            'conversation_id' => (string) $conversation->getId(),
+                            'workspace_id' => (string) $ws->getId(),
+                            'model' => $titleModel->value,
+                            'exception' => $titleError,
+                        ]);
                     }
-
-                    $titleResp = $titleService->generateTitle(
-                        new Content(implode("\n", $titleLines)),
-                        $titleModel
-                    );
-
-                    $conversation->setTitle($titleResp->title);
-                    $conversation->addCost($titleResp->cost);
-                    $this->settleCost(
-                        $titleReservation,
-                        $ws,
-                        $titleResp->cost,
-                        $titleModel
-                    );
-                    $incurredCost = new CreditCount(
-                        (float) $incurredCost->value + (float) $titleResp->cost->value
-                    );
-                } catch (Throwable $titleError) {
-                    $this->reservations?->release($titleReservation, $ws);
-                    $this->logger?->warning('Conversation title generation failed.', [
-                        'conversation_id' => (string) $conversation->getId(),
-                        'workspace_id' => (string) $ws->getId(),
-                        'model' => $titleModel->value,
-                        'exception' => $titleError,
-                    ]);
                 }
             }
 
-            $entity->setCost($assistantCost);
             $mainIsBillable = $this->billing?->isBillable(
                 $ws,
                 $cmd->model
             ) ?? true;
+
+            // Failed mid-stream before the provider's usage arrived: bill at
+            // least the text the reader already received. BYOK keys never pay
+            // platform credit for tokens, so the floor only applies when the
+            // run is billable here.
+            if ($streamError !== null && $mainIsBillable && $this->costCalculator !== null) {
+                $floor = $this->costCalculator->estimateStreamedOutput($cmd->model, $streamedChars);
+                if ((float) $floor->value > (float) $assistantCost->value) {
+                    $assistantCost = $floor;
+                }
+            }
+
+            $entity->setCost($assistantCost);
 
             if ($this->reservations !== null) {
                 if ($mainIsBillable) {
@@ -790,7 +1220,7 @@ class GenerateMessageCommandHandler
 
     private function persistPartialFailure(
         GenerateMessageCommand $command,
-        string $message,
+        GenerationFailure $failure,
     ): void {
         if ($command->partialMessageId === null) {
             return;
@@ -815,7 +1245,12 @@ class GenerateMessageCommandHandler
             $partial->setParts(
                 ($this->assembler ??= new StreamPartAssembler())->fold(
                     $parts,
-                    new ErrorPart($message)
+                    new ErrorPart(
+                        $failure->message,
+                        $failure->code,
+                        $failure->retryable,
+                        $failure->reference,
+                    )
                 )
             );
             $this->em->flush();
@@ -837,6 +1272,9 @@ class GenerateMessageCommandHandler
     }
 
     /**
+     * La dictée vit dans son propre service depuis que le mode agent s'en
+     * sert aussi : une seule écriture, une seule réservation de crédits.
+     *
      * @return array{content: Content, cost: CreditCount, file: FileEntity}
      */
     private function processRecording(
@@ -846,97 +1284,46 @@ class GenerateMessageCommandHandler
         string $runId = '',
         ?ValidatedUpload $upload = null,
     ): array {
-        if ($upload === null) {
-            $this->assertChatUploadSize($recording);
-        }
-
-        $model = new Model('whisper-1');
-        $reservation = $this->reserveCost(
+        return $this->dictation->dictate(
+            $recording,
             $workspace,
-            $model,
-            'dictation',
-            $runId
+            $user,
+            $runId,
+            $upload
         );
+    }
 
-        $name = null;
-        $storedPrivately = false;
-        try {
-            $service = $this->factory->create(
-                TranscriptionServiceInterface::class,
-                $model
-            );
-
-            $ext = $upload?->extension
-                ?? strtolower(pathinfo((string) $recording->getClientFilename(), PATHINFO_EXTENSION));
-            if ($upload !== null) {
-                $contents = $upload->contents;
-            } else {
-                $stream = $recording->getStream();
-                $stream->rewind();
-                $contents = $stream->getContents();
-            }
-
-            if ($this->privateStorage !== null) {
-                $name = 'chat/audio/' . \Ramsey\Uuid\Uuid::uuid4()->toString() . '.' . $ext;
-                $this->privateStorage->write($name, $contents);
-                $storedPrivately = true;
-                $storage = new Storage(PrivateStorageInterface::LOOKUP_KEY);
-                $url = new Url();
-            } else {
-                $name = $this->cdn->generatePath($ext, $workspace, $user);
-                $this->cdn->write('/' . $name, $contents);
-                $storage = new Storage($this->cdn->getAdapterLookupKey());
-                $url = new Url($this->cdn->getUrl($name));
-            }
-
-            $resp = $service->generateTranscription(
-                $model,
-                $this->streamFactory->createStream($contents),
-                [
-                    'filename' => $upload?->filename
-                        ?? (string) $recording->getClientFilename(),
-                    'mime_type' => $upload?->mimeType
-                        ?? (string) $recording->getClientMediaType(),
-                ]
-            );
-
-            $cost = $resp->cost;
-            if (!$this->chargeForDictation) {
-                $cost = new CreditCount(0);
-            }
-
-            $content = $resp->transcription->text;
-
-            $file = new FileEntity(
-                $storage,
-                new ObjectKey($name),
-                $url,
-                new Size($upload?->size ?? $recording->getSize())
-            );
-
-            $this->settleCost($reservation, $workspace, $cost, $model);
-
-            return [
-                'content' => new Content($content),
-                'cost' => $cost,
-                'file' => $file,
-            ];
-        } catch (Throwable $th) {
-            $this->reservations?->release($reservation, $workspace);
-            if ($name !== null) {
-                $storage = $storedPrivately ? $this->privateStorage : $this->cdn;
-                if ($storage !== null && $storage->fileExists($name)) {
-                    $storage->delete($name);
-                }
-            }
-            throw $th;
+    /**
+     * Ce que la personne a choisi dans le composeur pour l'Agent : le mode
+     * d'exécution, et l'Agent qu'elle a activé elle-même. L'outil qui mobilise
+     * l'Agent le relit sur ce message ; le serveur le valide au lancement.
+     */
+    private function tagAgentRequest(MessageEntity $message, GenerateMessageCommand $cmd): void
+    {
+        // Les réglages du Studio vont avec le message : l'outil du chat ou l'Agent les relit.
+        if ($cmd->studio !== null) {
+            $message->addMeta('studio_brief', $cmd->studio);
         }
+
+        if ($cmd->librarySources !== []) {
+            $message->addMeta('library_sources', $cmd->librarySources);
+        }
+
+        if ($cmd->authorizationMode === null && $cmd->agentId === null) {
+            return;
+        }
+
+        $message->addMeta('agent_request', array_filter([
+            'authorization_mode' => $cmd->authorizationMode,
+            'agent_id' => $cmd->agentId,
+        ], static fn ($value) => $value !== null));
     }
 
     private function attachWorkFolderContext(
         ConversationEntity $conversation,
         \Shared\Domain\ValueObjects\Id $folderId,
-        WorkspaceEntity $workspace
+        WorkspaceEntity $workspace,
+        UserEntity $user,
     ): void {
         try {
             $folder = $this->workFolders->ofId($folderId);
@@ -948,7 +1335,53 @@ class GenerateMessageCommandHandler
             return;
         }
 
-        $conversation->addMeta('work_folder_id', (string) $folder->getId());
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            if (
+                $this->access === null
+                || !$this->access->isGranted(AccessCapability::READ, $user, $folder)
+            ) {
+                return;
+            }
+            if (!$conversation->getWorkFolder()?->getId()->equals($folder->getId())) {
+                throw new RuntimeException(
+                    'Preview and confirm the conversation move before changing its work folder.',
+                );
+            }
+        }
+
+        $conversation->setWorkFolder($folder);
+    }
+
+    /**
+     * Un fichier produit par le chat (Word, Excel, PDF…) devient un document
+     * de la Bibliothèque, comme un livrable de l'Agent (MissionArtifacts),
+     * pour être rangé dans le dossier de la conversation.
+     */
+    private function fileInWorkFolder(
+        ConversationEntity $conversation,
+        AbstractFileEntity $file,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        Model $model,
+    ): void {
+        if ($conversation->getWorkFolder() === null || !$file instanceof FileEntity) {
+            return;
+        }
+
+        $name = (string) ($file->getMeta('name') ?: basename($file->getObjectKey()->value));
+        $document = new DocumentEntity($workspace, $user, $model, new Title(mb_substr($name, 0, 100)));
+        $document->attachFile($file);
+        $this->em->persist($file);
+        $this->em->persist($document);
+        $this->itemInWorkFolder($conversation, $document, $user);
+    }
+
+    private function itemInWorkFolder(
+        ConversationEntity $conversation,
+        AbstractLibraryItemEntity $item,
+        UserEntity $user,
+    ): void {
+        ($this->filer ??= new ChatCreationFiler($this->em))->file($conversation, $item, $user);
     }
 
     /**
@@ -981,13 +1414,16 @@ class GenerateMessageCommandHandler
             $ext = $upload->extension;
             $size = $upload->size;
         }
+        // Le nom choisi par la personne : le stockage ne garde qu'une clé, et la
+        // pièce jointe s'affichait « Fichier » dans la conversation.
+        $clientName = mb_substr(basename(str_replace('\\', '/', $upload?->filename ?? (string) $file->getClientFilename())), 0, 200);
 
         $workspace = $conversation->getWorkspace();
 
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
             $gdimg = @imagecreatefromstring($contents);
             if (!$gdimg instanceof GdImage) {
-                throw new InvalidArgumentException('Le fichier image est invalide ou corrompu.');
+                throw new InvalidArgumentException('The image file is invalid or corrupted.');
             }
 
             $width = imagesx($gdimg);
@@ -999,7 +1435,7 @@ class GenerateMessageCommandHandler
             $webp = ob_get_clean();
             imagedestroy($gdimg);
             if (!$encoded || !is_string($webp) || $webp === '') {
-                throw new InvalidArgumentException('Impossible de sécuriser l’image envoyée.');
+                throw new InvalidArgumentException('Couldn’t secure the uploaded image.');
             }
 
             [$name, $storage, $url] = $this->storeUserInput(
@@ -1009,7 +1445,7 @@ class GenerateMessageCommandHandler
                 $user
             );
 
-            return new ImageFileEntity(
+            $image = new ImageFileEntity(
                 $storage,
                 new ObjectKey($name),
                 $url,
@@ -1018,6 +1454,9 @@ class GenerateMessageCommandHandler
                 new Height($height),
                 new BlurHash($blurHash),
             );
+            if ($clientName !== '') { $image->addMeta('name', $clientName); }
+
+            return $image;
         }
 
         [$name, $storage, $url] = $this->storeUserInput(
@@ -1037,6 +1476,7 @@ class GenerateMessageCommandHandler
                 $url,
                 new Size($size)
             );
+            if ($clientName !== '') { $file->addMeta('name', $clientName); }
 
             if ($embedable) {
                 $model = new Model($this->embeddingModel);
@@ -1089,7 +1529,7 @@ class GenerateMessageCommandHandler
         $size = $file->getSize();
 
         if ($size !== null && $size > self::MAX_CHAT_UPLOAD_BYTES) {
-            throw new InvalidArgumentException('Le fichier dépasse la limite de 25 Mo pour le Chat.');
+            throw new InvalidArgumentException('The file exceeds the 25 MB limit for the chat.');
         }
     }
 
@@ -1152,14 +1592,23 @@ class GenerateMessageCommandHandler
         Model $model,
         string $operation,
         string $correlationId,
+        ?MessageEntity $inputMessage = null,
+        int $toolRounds = 0,
     ): ?string {
         if ($this->reservations === null || $this->costCalculator === null) {
             return null;
         }
 
+        $inputCharacters = 0;
+        $cursor = $inputMessage;
+        for ($depth = 0; $cursor !== null && $depth < 100; ++$depth) {
+            $inputCharacters += mb_strlen($cursor->getContent()->value ?? '');
+            $cursor = $cursor->getParent();
+        }
         return $this->reservations->reserve(
             $workspace,
-            $this->costCalculator->estimate($model),
+            $inputMessage === null ? $this->costCalculator->estimate($model)
+                : $this->costCalculator->estimateChat($model, $inputCharacters, $toolRounds),
             $model,
             $operation,
             $correlationId

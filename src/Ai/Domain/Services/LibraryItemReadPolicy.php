@@ -8,6 +8,7 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\Visibility;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use User\Domain\ValueObjects\Role;
 
 /**
  * Business-level read policy for existing library resources.
@@ -17,13 +18,49 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class LibraryItemReadPolicy
 {
+    /**
+     * Set on a conversation once workspace knowledge returned passages into
+     * it (AX Brain). Those passages were checked against the author's own
+     * SharePoint rights only: sharing the conversation, by visibility, grant
+     * or publication, would show them to people without that right (audit
+     * 02/10, P1). Nobody but the author reads it, admins included.
+     */
+    public const AUTHOR_ONLY_META = 'workspace_knowledge';
+
+    public static function authorOnly(UserEntity $user, AbstractLibraryItemEntity $item): ?bool
+    {
+        return $item->hasMeta(self::AUTHOR_ONLY_META)
+            ? $item->getUser()->getId()->equals($user->getId())
+            : null;
+    }
+
+    /** Whether this resource may never be shared (see AUTHOR_ONLY_META). */
+    public static function keptByAuthor(object $resource): bool
+    {
+        return $resource instanceof AbstractLibraryItemEntity && $resource->hasMeta(self::AUTHOR_ONLY_META);
+    }
+
     public function isGranted(
         UserEntity $user,
         AbstractLibraryItemEntity $item,
         ?WorkspaceEntity $targetWorkspace = null,
     ): bool {
-        if ($item->hasMeta('coach_runtime')) {
+        if (($author = self::authorOnly($user, $item)) !== null) {
+            return $author && $item->getWorkspace()->getId()->equals(($targetWorkspace ?? $user->getCurrentWorkspace())->getId());
+        }
+
+        if ($user->getRole() === Role::ADMIN) {
+            return true;
+        }
+
+        if ($item->hasMeta('coach_runtime') || $item->hasMeta('agent_privacy_review')) {
             return false;
+        }
+
+        // Publié dans Explorer : lisible par tout compte connecté, c'est le
+        // choix explicite de l'auteur ; il le retire quand il veut.
+        if ($item->getVisibility() === Visibility::PUBLIC) {
+            return true;
         }
 
         $workspace = $targetWorkspace ?? $user->getCurrentWorkspace();

@@ -65,27 +65,52 @@ log "backup $STAMP: database"
 # One consistent snapshot, taken without locking the tables (InnoDB). The
 # dump streams from the database container straight into gzip and GnuPG:
 # no file in clear is written anywhere, not even in the container (C2-08).
-# The last line of the stream tells whether mysqldump finished.
+# Side branches read the same stream through pipes (never files): the last
+# line tells whether mysqldump finished, and the scratch database proves
+# that the dump loads. They run as jobs the script waits for, so neither is
+# read before it has finished.
+mkfifo "$INTEGRITY/last.pipe"
+tail -n 1 < "$INTEGRITY/last.pipe" > "$INTEGRITY/dump.last" &
+LAST_JOB=$!
+
+VERIFY="${BACKUP_VERIFY_DUMP:-true}"
+if [ "$VERIFY" = "true" ]; then
+    # Proof that this dump can be restored, and exact values to compare a
+    # restoration with: they describe the dump, not the live database. It is
+    # loaded before encryption, so it also works with a public key, whose
+    # private half is never on this server.
+    # A run killed before its cleanup leaves a full copy of the data behind:
+    # every scratch database left by an earlier run goes first.
+    database_admin "" "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE 'backup\\_verify\\_%'" \
+        | while read -r leftover; do
+            [[ "$leftover" =~ ^backup_verify_[0-9]{8}t[0-9]{6}z$ ]] || continue
+            log "backup $STAMP: removing the scratch database $leftover left by an interrupted run"
+            database_admin "" "DROP DATABASE \`$leftover\`"
+        done
+    database_admin "" "DROP DATABASE IF EXISTS \`$SCRATCH\`; CREATE DATABASE \`$SCRATCH\`"
+    mkfifo "$INTEGRITY/verify.pipe"
+    gzip --decompress --stdout < "$INTEGRITY/verify.pipe" \
+        | compose exec -T -e SCRATCH="$SCRATCH" db sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --default-character-set=utf8mb4 "$SCRATCH"' &
+    VERIFY_JOB=$!
+    log "backup $STAMP: the dump is loaded into a scratch database on its way to encryption"
+fi
+
 compose exec -T db sh -c \
     'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root \
         --single-transaction --quick --routines --triggers --events --hex-blob \
         --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 \
         "$MYSQL_DATABASE"' < /dev/null \
-    | tee >(tail -n 1 > "$INTEGRITY/dump.last") \
-    | gzip -6 | encrypt > "$WORK/database.sql.gz.gpg"
+    | tee "$INTEGRITY/last.pipe" \
+    | gzip -6 \
+    | if [ "$VERIFY" = "true" ]; then tee "$INTEGRITY/verify.pipe"; else cat; fi \
+    | encrypt > "$WORK/database.sql.gz.gpg"
+wait "$LAST_JOB"
 grep -q "^-- Dump completed" "$INTEGRITY/dump.last" \
     || fail "the dump of the database is incomplete"
 
-if [ "${BACKUP_VERIFY_DUMP:-true}" = "true" ]; then
-    log "backup $STAMP: the encrypted dump is loaded into a scratch database and measured"
-    # Proof that this artifact, as written, can be restored, and exact values
-    # to compare a restoration with: they describe the dump, not the live
-    # database. The data is decrypted in memory, on its way to the server.
-    database_admin "" "DROP DATABASE IF EXISTS \`$SCRATCH\`; CREATE DATABASE \`$SCRATCH\`"
-    decrypt < "$WORK/database.sql.gz.gpg" | gzip --decompress --stdout \
-        | compose exec -T -e SCRATCH="$SCRATCH" db sh -c \
-            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --default-character-set=utf8mb4 "$SCRATCH"' \
-        || fail "the dump cannot be loaded: this backup is not restorable"
+if [ "$VERIFY" = "true" ]; then
+    wait "$VERIFY_JOB" || fail "the dump cannot be loaded: this backup is not restorable"
     table_integrity "$SCRATCH" > "$INTEGRITY/tables.tsv"
     printf 'dump\n' > "$INTEGRITY/source"
     database_admin "" "DROP DATABASE \`$SCRATCH\`"
@@ -93,6 +118,12 @@ else
     log "backup $STAMP: integrity data read from the live database"
     table_integrity "$DATABASE" > "$INTEGRITY/tables.tsv"
     printf 'live\n' > "$INTEGRITY/source"
+fi
+
+# With a passphrase the artifact itself is read back: what was written
+# decrypts. A public key cannot be checked here, by design.
+if [ "$(encryption_mode)" = "passphrase" ]; then
+    decrypt < "$WORK/database.sql.gz.gpg" | gzip --test         || fail "the encrypted dump cannot be read back: this backup is not restorable"
 fi
 
 STORAGE_DRIVER_VALUE="$(container_value app STORAGE_DRIVER)"

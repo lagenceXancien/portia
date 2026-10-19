@@ -15,7 +15,7 @@ const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 const TOOL_DEFINITIONS = Object.freeze({
     phpstan: {
         packageName: 'phpstan/phpstan',
-        command: ['php', 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G', '--error-format=json'],
+        command: ['php', 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=2G', '--error-format=json'],
         configurationFiles: ['phpstan.neon.dist'],
         acceptedExitCodes: [0, 1],
         parse: parsePhpStanReport,

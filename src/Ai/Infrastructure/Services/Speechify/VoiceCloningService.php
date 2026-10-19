@@ -54,7 +54,7 @@ class VoiceCloningService implements VoiceCloningServiceInterface
             'name' => $name,
             'sample' => $file,
             'consent' => json_encode([
-                'email' => $user->getEmail()->value,
+                'email' => $user->requireContactEmail()->value,
                 'fullName' => $user->getFirstName()->value . ' ' . $user->getLastName()->value,
             ]),
         ];

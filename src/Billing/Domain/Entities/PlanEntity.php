@@ -6,7 +6,6 @@ namespace Billing\Domain\Entities;
 
 use Billing\Domain\Exceptions\CouponVoidType;
 use Billing\Domain\Exceptions\InvalidCouponException;
-use DateTime;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Billing\Domain\ValueObjects\BillingCycle;
@@ -167,8 +166,11 @@ class PlanEntity extends AbstractPlanSuperclass
 
     public function setConfig(PlanConfig $config): void
     {
+        // The comparison target stays the raw column, exactly as before: which
+        // saves produce a billing snapshot is not this fix's business.
         if (json_encode($config) != json_encode($this->config)) {
-            $this->config = $config;
+            $this->config = $config->jsonSerialize();
+            $this->configCache = $config;
             $this->pendingSnapshot = new PlanSnapshotEntity($this);
         }
     }
@@ -176,7 +178,10 @@ class PlanEntity extends AbstractPlanSuperclass
     #[ORM\PreFlush]
     public function preFlush(): void
     {
-        $this->updatedAt = new DateTime();
+        // PreFlush runs for every managed plan on every flush, changed or not.
+        // Stamping updatedAt here made each request rewrite the row and left the
+        // column meaningless. The inherited PreUpdate already stamps it, and
+        // only when there is something to update.
 
         if ($this->pendingSnapshot) {
             $this->snapshots->add($this->pendingSnapshot);

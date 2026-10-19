@@ -23,6 +23,23 @@ final class OAuthRedirectUriPolicy
             throw new InvalidArgumentException('Invalid OAuth provider identifier.');
         }
 
+        return $this->forPath('/auth/' . $provider);
+    }
+
+    /**
+     * The same validated origin, for a return path that is not an SSO one.
+     *
+     * Composio's consent page also has to send the person back here, and
+     * building that address from the incoming request would let a forged Host
+     * header choose where the return lands. The host comes from the settings,
+     * exactly as it does for a login provider.
+     */
+    public function forPath(string $path): string
+    {
+        if (!str_starts_with($path, '/') || preg_match('/[\\\\\x00-\x1F\x7F]/', $path)) {
+            throw new InvalidArgumentException('Invalid OAuth return path.');
+        }
+
         if (
             strtolower(trim((string) env('ENVIRONMENT', 'install'))) === 'prod'
             && !$this->isSecure
@@ -64,6 +81,6 @@ final class OAuthRedirectUriPolicy
             $authority .= ':' . $port;
         }
 
-        return sprintf('%s://%s/auth/%s', $scheme, $authority, $provider);
+        return sprintf('%s://%s%s', $scheme, $authority, $path);
     }
 }

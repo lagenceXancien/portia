@@ -7,5 +7,5 @@ namespace Presentation\RequestHandlers\Api\Library;
 use Easy\Router\Attributes\Path;
 use Presentation\RequestHandlers\Api\Api;
 
-#[Path('/library/[images|videos|documents|code-documents|transcriptions|speeches|conversations|isolated-voices|classifications|compositions|memories:type]?')]
+#[Path('/library/[images|videos|documents|transcriptions|speeches|conversations|isolated-voices|classifications|compositions|memories|artifacts:type]?')]
 abstract class LibraryApi extends Api {}

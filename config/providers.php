@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shared\Infrastructure\Providers\CacheServiceProvider;
+use Shared\Infrastructure\Providers\CryptoServiceProvider;
 use Shared\Infrastructure\Providers\EventServiceProvider;
 use Shared\Infrastructure\Providers\HttpClientServiceProvider;
 use Shared\Infrastructure\Providers\HttpFactoryServiceProvider;
@@ -17,6 +18,9 @@ return [
 
     /** Define implementations for cache interfaces (PSR-6, PSR-16)  */
     CacheServiceProvider::class,
+
+    /** Encryption at rest for stored credentials */
+    CryptoServiceProvider::class,
 
     /** Define implementations for the event dispatcher interfaces (PSR-14) */
     EventServiceProvider::class,

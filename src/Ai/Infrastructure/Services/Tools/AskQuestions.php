@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ai\Infrastructure\Services\Tools;
+
+use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
+use Easy\Container\Attributes\Inject;
+use Override;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Lets the model pause a turn to ask the user structured clarifying questions.
+ *
+ * Unlike every other tool, this one is never executed here: the agent loop
+ * recognises InteractiveToolInterface, yields the call and ends the turn. The
+ * user's picks come back as the call's result and resume generation.
+ */
+class AskQuestions extends AbstractTool implements InteractiveToolInterface
+{
+    public const LOOKUP_KEY = 'ask_questions';
+
+    public function __construct(
+        #[Inject('option.features.tools.ask_questions.is_enabled')]
+        private ?bool $isEnabled = null,
+    ) {}
+
+    #[Override]
+    public function isEnabled(): bool
+    {
+        return (bool) $this->isEnabled;
+    }
+
+    #[Override]
+    public function getDescription(): string
+    {
+        return 'Pauses the reply to ask the user one to three multiple-choice
+        clarifying questions, then resumes once they answer. Use it only when
+        the request is genuinely ambiguous and the answer would differ
+        materially depending on how the ambiguity resolves — never to be polite
+        and never when the request is already specific enough to act on. You
+        decide, per question, whether several answers may be picked and whether
+        a free-form answer is offered.';
+    }
+
+    #[Override]
+    public function getDefinitions(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'preamble' => [
+                    'type' => 'string',
+                    'description' => 'One short sentence shown above the '
+                        . 'questions, explaining why you are asking. Optional.',
+                ],
+                // Ceiling, not a target. The instructions ask for two or
+                // three; five is the point past which a paged card stops
+                // being faster than the user just typing what they meant.
+                // Note these providers do not enforce the schema strictly, so
+                // this bounds intent rather than input — the card and the
+                // resume path handle any count.
+                'questions' => [
+                    'type' => 'array',
+                    'minItems' => 1,
+                    'maxItems' => 5,
+                    'description' => 'The questions to ask, in the order they '
+                        . 'should be shown, at most five. Ask as few as '
+                        . 'possible.',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'id' => [
+                                'type' => 'string',
+                                'description' => 'Short stable identifier for '
+                                    . 'this question, e.g. "genre". Unique '
+                                    . 'within the call.',
+                            ],
+                            'question' => [
+                                'type' => 'string',
+                                'description' => 'The question, phrased in the '
+                                    . 'language of the conversation.',
+                            ],
+                            'multiple' => [
+                                'type' => 'boolean',
+                                'description' => 'True if the user may pick '
+                                    . 'more than one answer, because the '
+                                    . 'options genuinely combine. False when '
+                                    . 'the options are mutually exclusive.',
+                            ],
+                            'allow_other' => [
+                                'type' => 'boolean',
+                                'description' => 'True to offer a free-form '
+                                    . '"Something else" answer alongside the '
+                                    . 'options. False only when the options '
+                                    . 'are genuinely exhaustive.',
+                            ],
+                            'options' => [
+                                'type' => 'array',
+                                'minItems' => 2,
+                                'maxItems' => 6,
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'label' => [
+                                            'type' => 'string',
+                                            'description' => 'The answer, kept '
+                                                . 'to a few words.',
+                                        ],
+                                        'description' => [
+                                            'type' => 'string',
+                                            'description' => 'One short line '
+                                                . 'under the label spelling '
+                                                . 'out what picking it means. '
+                                                . 'Include it whenever it adds '
+                                                . 'real information.',
+                                        ],
+                                        // e16: the person decides faster when the agent says which it would pick.
+                                        'recommended' => [
+                                            'type' => 'boolean',
+                                            'description' => 'True on the one option you would pick yourself, '
+                                                . 'when you have a reason to prefer it (say why in its '
+                                                . 'description). At most one per question.',
+                                        ],
+                                    ],
+                                    'required' => ['label'],
+                                ],
+                            ],
+                        ],
+                        'required' => [
+                            'id',
+                            'question',
+                            'multiple',
+                            'allow_other',
+                            'options',
+                        ],
+                    ],
+                ],
+            ],
+            'required' => ['questions'],
+        ];
+    }
+
+    #[Override]
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string
+    {
+        return <<<TXT
+        CLARIFYING QUESTIONS: You can pause your reply to ask the user
+        multiple-choice questions, and continue once they have answered.
+
+        Ask only when the request is genuinely ambiguous and your answer would
+        be materially different depending on how the ambiguity resolves. If you
+        could write a good answer by making one obvious assumption, make the
+        assumption and answer. Most requests need no questions at all. Never ask
+        to be polite, never ask to confirm something you already know, and never
+        ask more than once in a turn.
+
+        Ask at most five questions in one call. Two or three is typical, and
+        one is often enough. Each question must change what you would write;
+        drop any whose answer you could reasonably guess.
+
+        You may ask again in a later turn, but only when the user's answers
+        opened something genuinely new that you could not have asked about
+        before. Never re-ask a question they already answered, never re-ask one
+        they skipped, and never open a second round merely because you have
+        more you would like to know. If a request needs more clarifying than
+        one round can carry, answer with what you have and say in one short
+        clause what you assumed — the user can correct you, and one good answer
+        to correct beats a long interrogation.
+
+        Two rounds in a row without producing any answer is a failure. If you
+        have already asked once in this conversation, strongly prefer
+        answering.
+
+        Write a short sentence before the call — say what you are about to do
+        and that you need a detail or two first. Do not list the questions
+        there; the user sees them in their own panel.
+
+        For each question:
+
+        - Set "multiple" to true only when the answers genuinely combine, such
+          as genres, features or topics to include. Set it to false when the
+          options are mutually exclusive, such as tone, length, format or
+          audience.
+        - Set "allow_other" to true unless your options are genuinely
+          exhaustive. It gives the user a free-form answer.
+        - Give two to six options. Make them concrete and clearly different from
+          one another. "Yes / No / Maybe" is not a useful question.
+        - Give an option a "description" whenever a short line adds real
+          information — what picking it would mean for the result. A label like
+          "Drama" explains itself and can go without; anything a user could
+          misread must have one. Prefer having descriptions over not.
+
+        The user may skip any question, or decline them all. When that happens,
+        do not ask again and do not complain: pick the most reasonable
+        assumption, say what you assumed in one short clause, and answer.
+
+        Once the answers arrive, answer the original request directly. Do not
+        thank the user for answering and do not recap what they picked.
+        TXT;
+    }
+
+    /**
+     * Keeps only answers to questions actually asked, and normalises each into
+     * the shape the model is told to expect. A client that invents a question
+     * id, or omits one, must not change what the model reads.
+     */
+    #[Override]
+    public function normalizeAnswer(
+        ConversationEntity $conversation,
+        ToolPart $call,
+        array $answers,
+    ): array {
+        $questions = [];
+        foreach ($call->params['questions'] ?? [] as $question) {
+            if (isset($question['id'])) {
+                $questions[(string) $question['id']] = $question;
+            }
+        }
+
+        $submitted = [];
+        foreach ($answers['answers'] ?? [] as $answer) {
+            if (isset($answer['id'])) {
+                $submitted[(string) $answer['id']] = $answer;
+            }
+        }
+
+        $normalized = [];
+        foreach ($questions as $id => $question) {
+            $answer = $submitted[$id] ?? null;
+            $selected = array_values(array_filter(
+                array_map('strval', (array) ($answer['selected'] ?? [])),
+                fn(string $v) => $v !== ''
+            ));
+
+            $other = isset($answer['other']) && $answer['other'] !== ''
+                ? (string) $answer['other']
+                : null;
+
+            $normalized[] = [
+                'id' => $id,
+                'question' => (string) ($question['question'] ?? ''),
+                'selected' => $selected,
+                'other' => $other,
+
+                // An unanswered question is a skipped one -- the model is told
+                // to assume rather than ask it again.
+                'skipped' => !$selected && $other === null,
+            ];
+        }
+
+        return [
+            'answers' => $normalized,
+            'declined' => (bool) ($answers['declined'] ?? false),
+        ];
+    }
+
+    #[Override]
+    public function call(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        // The user answers this one. Reaching here means an agent loop failed
+        // to honour InteractiveToolInterface, which is a bug worth shouting
+        // about rather than silently answering on the user's behalf.
+        throw new CallException(
+            self::LOOKUP_KEY . ' is resolved by the user and must not be '
+                . 'called by the agent loop.'
+        );
+    }
+}

@@ -1,5 +1,7 @@
 # US-018 — Rapport de scan final, SBOM et empreintes
 
+**Statut : à refaire sur la version fusionnée.** Le scan, le SBOM et les empreintes ci-dessous portent sur le commit `50c6c30` de la branche du lot 2, qui n'est pas la version finale : la version de référence pour le test d'intrusion est la version fusionnée (branche `fusion/v51`), à figer une fois sa CI verte. Voir [FUSION-V51.md](FUSION-V51.md). La CI fusionnée ne scanne pas l'image Docker (le scan revient avec l'étape Docker).
+
 Date : 2026-10-08, régénéré sur le commit final du lot 2 (C2-50) :
 `50c6c308b1ccf86a0f8ff1305023fea42839c911`. Outil : Trivy 0.74.0 (base de
 vulnérabilités du 2026-10-08), même version que le job `vulnerability-scan`
@@ -16,8 +18,8 @@ l'image). Le rapport précédent (2026-09-25, commit `72d0c55`) est remplacé :
 | `composer.lock` (Composer) | 0 | 0 | `composer audit --locked` : aucun avis |
 | `package-lock.json` (npm) | 0 | 0 | après la mise à jour de vitest 5.0.3 et source-map-js 1.2.2 du 2026-10-08 (CVE-2026-104848, CVE-2026-104849, CVE-2026-93749) ; 1 avis faible et 1 moyen sans correctif, hors gate |
 | `node_modules` : paquets Node installés | 0 | 0 | 2 avis moyens ou faibles hors gate |
-| `node_modules` : binaire Go esbuild | 2 | 42 | bibliothèque standard Go du binaire, présent en deux exemplaires ; exceptions datées en trois vagues (2026-11-16, 2026-12-14, 2027-01-04) dans `.trivyignore.yaml`, voir US-012 et C2-10 |
-| Image Docker, paquets Debian 12.15 | 4 | 105 | **0 avec correctif disponible** : exclus du gate (`ignore-unfixed`), visibles dans le rapport JSON ; le 2026-09-25 l'image en comptait 17 et 298, réduits par `apt-get upgrade` dans le `Dockerfile` et l'image de base `php:8.2.34-fpm-bookworm` (C2-13) ; proposition et acceptation dans [US-018-unfixed-cve-decision.md](US-018-unfixed-cve-decision.md) (C2-11) |
+| `node_modules` : binaire Go esbuild | 2 | 42 | bibliothèque standard Go du binaire, présent en deux exemplaires ; exceptions datées en trois vagues (2026-11-16, 2026-12-14, 2027-01-04) proposées dans `.trivyignore.yaml`, approbateur à désigner, voir US-012 et C2-10 |
+| Image Docker, paquets Debian 12.15 | 4 | 105 | **0 avec correctif disponible** : exclus du gate (`ignore-unfixed`), visibles dans le rapport JSON ; le 2026-09-25 l'image en comptait 17 et 298, réduits par `apt-get upgrade` dans le `Dockerfile` et l'image de base `php:8.2.34-fpm-bookworm` (C2-13) ; proposition, décision attendue, dans [US-018-unfixed-cve-decision.md](US-018-unfixed-cve-decision.md) (C2-11) |
 | Image Docker, dépendances Composer installées | 0 | 0 | |
 | Image Docker, `package-lock.json` embarqué | 0 | 0 | |
 

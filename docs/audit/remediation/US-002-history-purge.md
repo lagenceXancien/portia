@@ -1,6 +1,7 @@
 # US-002 — Purge de l'historique Git
 
-Date d'exécution : 2026-09-25. Validation du force-push : manager (acquéreur).
+Date d'exécution : 2026-09-25. Validation du force-push : aucune trace d'approbation dans le dépôt.
+Proposition — décision de régularisation attendue (approbateur à désigner).
 
 ## Périmètre
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api;
 
 use ClientPresentation\Application\Services\ClientPresentationPublicAccess;
-use ClientPresentation\Application\Services\ClientPresentationUnlockToken;
 use ClientPresentation\Application\Services\ClientPresentationReviewAudit;
 use ClientPresentation\Domain\Entities\ClientPresentationCommentEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
@@ -18,10 +17,13 @@ use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface
 use Doctrine\ORM\OptimisticLockException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
 use Presentation\Resources\Api\ClientPresentationCommentResource;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\ClientPresentationPasswordGuard;
 use Presentation\Security\CanonicalPublicUrl;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -31,6 +33,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\SortDirection;
 use Shared\Infrastructure\Email\EmailService;
 
+// The password attempts are counted per client address, read behind trusted proxies (C2-33).
+#[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/api/public/presentations/[*:token]/review', method: RequestMethod::POST)]
 class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
@@ -41,14 +45,13 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         private ClientPresentationRepositoryInterface $presentations,
         private ClientPresentationRecipientRepositoryInterface $recipients,
         private ClientPresentationCommentRepositoryInterface $comments,
+        private ClientPresentationPasswordGuard $passwordGuard,
         private ClientPresentationPublicAccess $publicAccess,
         private ClientPresentationReviewAudit $reviewAudit,
         private EmailService $email,
         ?CanonicalPublicUrl $publicUrls = null,
-        private ?ClientPresentationUnlockToken $unlockTokens = null,
     ) {
         $this->publicUrls = $publicUrls ?? new CanonicalPublicUrl();
-        $this->unlockTokens ??= new ClientPresentationUnlockToken();
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -63,16 +66,18 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         try {
             $presentation = $this->presentations->ofPublicToken((string) $request->getAttribute('token'));
         } catch (ClientPresentationNotFoundException) {
-            return new JsonResponse(['message' => 'Présentation introuvable.'], StatusCode::NOT_FOUND);
+            return new JsonResponse(['message' => __('Presentation not found.')], StatusCode::NOT_FOUND);
         }
 
         if (!$presentation->isPubliclyReadable()) {
-            return new JsonResponse(['message' => 'Présentation indisponible.'], StatusCode::FORBIDDEN);
+            return new JsonResponse(['message' => __('Presentation unavailable.')], StatusCode::FORBIDDEN);
         }
 
         $payload = (object) ($request->getParsedBody() ?: []);
-        if (!$this->passwordMatches($presentation->getMetadata(), (string) ($payload->password ?? ''))) {
-            return new JsonResponse(['message' => 'Mot de passe incorrect.'], StatusCode::FORBIDDEN);
+        // Essais ratés comptés par lien et par adresse (audit C2-33).
+        $refusal = $this->passwordGuard->refusal($presentation, (string) ($payload->password ?? ''), $request);
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         $status = (string) ($payload->status ?? '');
@@ -85,7 +90,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         $body = $request->getParsedBody();
         if (is_array($body) && (array_key_exists('name', $body) || array_key_exists('email', $body))) {
             throw new ValidationException(
-                'L\'identité de validation est définie par l\'invitation nominative.',
+                __('The reviewer’s identity comes from the personal invitation.'),
                 array_key_exists('email', $body) ? 'email' : 'name'
             );
         }
@@ -97,7 +102,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
             : '';
 
         if ($status === ClientPresentationEntity::REVIEW_CHANGES_REQUESTED && $message === '') {
-            throw new ValidationException('Décrivez les modifications demandées.', 'message');
+            throw new ValidationException(__('Describe the changes you’re requesting.'), 'message');
         }
 
         if (!$recipient->consumeReviewToken($reviewToken, $status)) {
@@ -141,10 +146,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
             $commentResources[] = (new ClientPresentationCommentResource($comment))->jsonSerialize();
         }
 
-        // The password was just verified: the answer keeps the files reachable (C2-33).
-        $unlockToken = $this->unlockTokens->issue($presentation);
-
-        return new JsonResponse($this->publicAccess->resource($presentation, $commentResources, $unlockToken));
+        return new JsonResponse($this->publicAccess->resource($presentation, $commentResources));
     }
 
     private function recipientForReviewToken(
@@ -172,16 +174,10 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
     private function invalidReviewToken(): JsonResponse
     {
         return new JsonResponse(
-            ['message' => 'Invitation de validation invalide ou expirée.'],
+            ['message' => __('Invalid or expired approval invitation.')],
             StatusCode::FORBIDDEN,
             ['Cache-Control' => 'no-store']
         );
-    }
-
-    private function passwordMatches(array $metadata, string $password): bool
-    {
-        $hash = (string) (($metadata['share']['password_hash'] ?? '') ?: '');
-        return $hash === '' || password_verify($password, $hash);
     }
 
     private function notifyOwner(
@@ -193,7 +189,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         string $message
     ): void {
         $this->email->sendTemplate(
-            $presentation->getUser()->getEmail()->value,
+            $presentation->getUser()->requireContactEmail()->value,
             '@emails/client-presentation-review-owner.twig',
             [
                 'presentation' => $presentation,
@@ -205,6 +201,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
                     $request,
                     '/app/presentations/' . (string) $presentation->getId()
                 ),
+                'locale' => $presentation->getUser()->getLanguage()->value,
             ]
         );
     }

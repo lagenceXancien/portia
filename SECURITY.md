@@ -12,7 +12,7 @@ Ne créez pas d'issue publique et ne joignez jamais de secret, donnée client ou
 dump de production à un ticket.
 
 Utilisez en priorité le formulaire privé
-[GitHub Security Advisory](https://github.com/yvesZIO10/Avatawork/security/advisories/new).
+[GitHub Security Advisory](https://github.com/l-agence-x/portia/security/advisories/new).
 Si ce canal est indisponible, écrivez à `support@avatawork.com` avec l'objet
 `[SECURITY]`, sans inclure de secret exploitable dans le corps du message.
 

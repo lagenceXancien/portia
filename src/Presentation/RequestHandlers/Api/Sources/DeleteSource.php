@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Sources;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessResourceResolver;
 use Dataset\Application\Commands\DeleteDataUnitCommand;
 use Dataset\Domain\Exceptions\DataUnitNotFoundException;
 use Easy\Http\Message\RequestMethod;
@@ -30,6 +34,8 @@ class DeleteSource extends SourcesApi implements RequestHandlerInterface
         private SourceAccessControl $ac,
         private Dispatcher $dispatcher,
         private DataUnitRepositoryInterface $sources,
+        private ?AccessResourceResolver $resolver = null,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -42,10 +48,20 @@ class DeleteSource extends SourcesApi implements RequestHandlerInterface
 
         if ($this->sources->isInUse(new Id($id))) {
             throw new HttpException(
-                'source_in_use',
+                // A sentence, not the code (r20).
+                __('This source is used by an assistant or a routine: remove it from there first.'),
                 StatusCode::CONFLICT,
-                'id'
+                'id',
+                errorCode: 'source_in_use',
             );
+        }
+
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            $resource = ($this->resolver ?? throw new \LogicException('Access resource resolver is unavailable.'))
+                ->resolve(ResourceType::DATA_UNIT, new Id((string) $id));
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($request->getAttribute(UserEntity::class), $resource);
+            return new EmptyResponse();
         }
 
         try {

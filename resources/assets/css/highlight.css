@@ -64,7 +64,7 @@
 }
 
 .hljs-strong {
-  font-weight: 500;
+  font-weight: bold;
   color: #c18401;
 }
 
@@ -119,7 +119,7 @@
 .hljs-meta .hljs-keyword,
 /* for v10 compatible themes */
 .hljs-meta-keyword {
-  font-weight: 500;
+  font-weight: bold;
 }
 
 :root[data-mode='dark'] {
@@ -189,7 +189,7 @@
   }
 
   .hljs-strong {
-    font-weight: 500;
+    font-weight: bold;
     color: #e5c07b;
   }
 
@@ -243,6 +243,6 @@
   .hljs-meta .hljs-keyword,
   /* for v10 compatible themes */
   .hljs-meta-keyword {
-    font-weight: 500;
+    font-weight: bold;
   }
 }

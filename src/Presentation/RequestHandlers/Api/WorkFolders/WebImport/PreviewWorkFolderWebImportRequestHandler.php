@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders\WebImport;
 
+use Ai\Application\Services\WebImportFeatureGate;
 use Ai\Application\Services\WebIngestionService;
 use Ai\Infrastructure\Services\WebResearch\WebResearchRequestException;
 use Easy\Http\Message\RequestMethod;
@@ -26,7 +27,9 @@ final class PreviewWorkFolderWebImportRequestHandler extends WorkFolderWebImport
         private Validator $validator,
         private WorkFolderRepositoryInterface $folders,
         private WebIngestionService $ingestion,
-    ) {}
+        private WebImportFeatureGate $feature,
+    ) {
+    }
 
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -37,13 +40,32 @@ final class PreviewWorkFolderWebImportRequestHandler extends WorkFolderWebImport
             'limit' => 'integer',
         ]);
 
-        $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_READ);
+        // Mapping a site calls the provider and now bills the workspace for it,
+        // so it takes the permission of the operation it belongs to rather than
+        // the one its name suggests: a read-only member must not be able to
+        // spend credits.
+        $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_EDIT);
+        $this->feature->assertEnabled($folder->getWorkspace());
         $payload = (array) $request->getParsedBody();
+        $idempotencyKey = $this->idempotencyKey($request);
+        $payload['idempotency_key'] = $idempotencyKey;
 
         try {
-            return new JsonResponse($this->ingestion->preview((string) $payload['url'], $payload));
+            return (new JsonResponse([
+                ...$this->ingestion->preview(
+                    (string) $payload['url'],
+                    $payload,
+                    $folder,
+                ),
+                'idempotency_key' => $idempotencyKey,
+            ]))->withHeader('Idempotency-Key', $idempotencyKey);
         } catch (WebResearchRequestException $exception) {
-            throw new HttpException($exception->getMessage(), StatusCode::UNPROCESSABLE_ENTITY, previous: $exception);
+            throw new HttpException(
+                'The Web preview could not be completed.',
+                StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $exception,
+                errorCode: 'web_provider_error',
+            );
         }
     }
 }

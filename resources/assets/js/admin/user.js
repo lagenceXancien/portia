@@ -5,6 +5,8 @@ import api from './api';
 import { toast } from '../base/toast';
 import { IpService } from '../ip';
 
+import { __ } from '../base/translate';
+
 export function userView() {
     Alpine.data('user', (user) => ({
         user: {},
@@ -58,7 +60,7 @@ export function userView() {
 
                     this.isProcessing = false;
 
-                    toast.success('User has been updated successfully!');
+                    toast.success(__('User has been updated successfully!'));
                 })
                 .catch(error => this.isProcessing = false);
         },
@@ -66,7 +68,7 @@ export function userView() {
         create(data) {
             api.post('/users', data)
                 .then(response => {
-                    toast.defer('User has been created successfully!');
+                    toast.defer(__('User has been created successfully!'));
                     window.location = `/admin/users/`;
                 })
                 .catch(error => this.isProcessing = false);

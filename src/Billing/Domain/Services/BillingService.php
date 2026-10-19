@@ -15,6 +15,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class BillingService
 {
+    private bool $allowNegative;
+
+    /** Vrai le temps d'un appel dont un autre payeur règle la dépense. */
+    private bool $paidElsewhere = false;
+
     public function __construct(
         private UsageWindowService $usageWindow,
         private ByokCreditEligibility $byok,
@@ -22,18 +27,45 @@ class BillingService
         #[Inject('option.billing.usage_mode')]
         private string $usageMode = 'unpaced',
         #[Inject('option.billing.negative_balance_enabled')]
-        private bool $allowNegative = false,
+        mixed $allowNegative = null,
         // Locks the workspace row around every change (C2-31). Absent only
         // in unit tests that work on entities never written to a database.
         private ?WorkspaceCreditLedger $ledger = null,
     ) {
+        $this->allowNegative = (bool) $allowNegative;
+    }
+
+    /**
+     * Exécute un appel dont la dépense est déjà réservée et sera réglée
+     * ailleurs : ni contrôle, ni réservation, ni débit sur l'espace pendant
+     * ce temps. Le travail d'un Agent paie ainsi ses générations une seule
+     * fois, dans son propre plafond.
+     *
+     * @template T
+     * @param callable(): T $call
+     * @return T
+     */
+    public function paidElsewhere(callable $call): mixed
+    {
+        $previous = $this->paidElsewhere;
+        $this->paidElsewhere = true;
+        try {
+            return $call();
+        } finally {
+            $this->paidElsewhere = $previous;
+        }
+    }
+
+    private function deducts(WorkspaceEntity $workspace, ?Model $model): bool
+    {
+        return !$this->paidElsewhere && $this->byok->willDeductCredits($workspace, $model);
     }
 
     public function assertCanConsume(
         WorkspaceEntity $workspace,
         ?Model $model = null,
     ): void {
-        if (!$this->byok->willDeductCredits($workspace, $model)) {
+        if (!$this->deducts($workspace, $model)) {
             return;
         }
 
@@ -57,7 +89,7 @@ class BillingService
         WorkspaceEntity $workspace,
         ?Model $model = null,
     ): bool {
-        return $this->byok->willDeductCredits($workspace, $model);
+        return $this->deducts($workspace, $model);
     }
 
     public function reserve(
@@ -65,21 +97,36 @@ class BillingService
         CreditCount $estimate,
         ?Model $model = null,
     ): void {
-        if (!$this->byok->willDeductCredits($workspace, $model)) {
+        if (!$this->deducts($workspace, $model)) {
             return;
         }
 
-        // The check and the allocation run on the same locked balance.
+        // The check and the allocation run on the same locked balance (C2-31).
         $this->guarded($workspace, function () use ($workspace, $estimate): void {
             if (
                 !$workspace->hasSufficientCredit($estimate)
                 || !$this->hasSufficientSessionCredit($workspace, $estimate)
             ) {
-                throw new InsufficientCreditsException();
+                $total = $workspace->getTotalCreditCount()->value;
+                $available = $total === null
+                    ? null
+                    : (float) $total - (float) $workspace->getAllocatedCreditCount()->value;
+
+                throw InsufficientCreditsException::forShortfall((float) $estimate->value, $available);
             }
 
             $workspace->allocate($estimate);
         });
+    }
+
+    /** The caller must atomically verify the original debit and journal the restitution. */
+    public function restoreVerifiedCredits(WorkspaceEntity $workspace, CreditCount $amount): void
+    {
+        if ($amount->value === null || !is_finite((float) $amount->value) || $amount->value <= 0) {
+            throw new \InvalidArgumentException('A credit restitution must be finite and positive.');
+        }
+        // Restitutions remain usable even when the original subscription has ended.
+        $workspace->addCredits($amount);
     }
 
     public function release(
@@ -87,7 +134,7 @@ class BillingService
         CreditCount $estimate,
         ?Model $model = null,
     ): void {
-        if (!$this->byok->willDeductCredits($workspace, $model)) {
+        if (!$this->deducts($workspace, $model)) {
             return;
         }
 
@@ -105,7 +152,7 @@ class BillingService
         CreditCount $cost,
         ?Model $model = null,
     ): void {
-        if (!$this->byok->willDeductCredits($workspace, $model)) {
+        if (!$this->deducts($workspace, $model)) {
             return;
         }
 
@@ -117,7 +164,7 @@ class BillingService
             $this->deduct($workspace, $cost);
         });
 
-        $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
+        $this->dispatchUsage($workspace, $cost);
     }
 
     /** Runs a change of the balance under the row lock when a ledger is set. */
@@ -141,13 +188,11 @@ class BillingService
         }
 
         $this->usageWindow->ensureSessionForConsumption($workspace);
-
         $includedValue = $this->includedCreditAvailable($workspace);
         $costValue = (float) $cost->value;
         $includedCost = $includedValue === null
             ? $costValue
             : min($costValue, $includedValue);
-
         if ($includedCost > 0) {
             $included = new CreditCount($includedCost);
             $workspace->deductCredit($included, $this->allowNegative);
@@ -158,7 +203,7 @@ class BillingService
         if ($addonCost > 0) {
             $workspace->deductAddonCredit(
                 new CreditCount($addonCost),
-                $this->allowNegative
+                $this->allowNegative,
             );
         }
     }
@@ -214,5 +259,14 @@ class BillingService
         }
 
         return min($remaining, max(0.0, (float) $subscriptionCredit));
+    }
+
+    private function dispatchUsage(
+        WorkspaceEntity $workspace,
+        CreditCount $cost,
+    ): void {
+        $this->dispatcher->dispatch(
+            new CreditUsageEvent($workspace, $cost),
+        );
     }
 }

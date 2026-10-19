@@ -21,12 +21,11 @@ use Presentation\Resources\ListResource;
 use Presentation\Validation\ValidationException;
 
 #[Route(path: '/', method: RequestMethod::GET)]
-class ListCategoriesRequestHandler extends CategoryApi
-implements RequestHandlerInterface
+class ListCategoriesRequestHandler extends CategoryApi implements RequestHandlerInterface
 {
     /**
-     * @param Dispatcher $dispatcher 
-     * @return void 
+     * @param Dispatcher $dispatcher
+     * @return void
      */
     public function __construct(
         private Dispatcher $dispatcher
@@ -34,9 +33,9 @@ implements RequestHandlerInterface
     }
 
     /**
-     * @param ServerRequestInterface $request 
-     * @return ResponseInterface 
-     * @throws NoHandlerFoundException 
+     * @param ServerRequestInterface $request
+     * @return ResponseInterface
+     * @throws NoHandlerFoundException
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -46,6 +45,18 @@ implements RequestHandlerInterface
 
         if (property_exists($params, 'query') && $params->query) {
             $cmd->query = $params->query;
+        }
+
+        if (property_exists($params, 'target') && $params->target) {
+            $target = is_string($params->target)
+                ? $params->target
+                : null;
+
+            if (!in_array($target, ['promptkit', 'assistants'], true)) {
+                throw new ValidationException('Invalid category target', 'target');
+            }
+
+            $cmd->setTarget($target);
         }
 
         if ($params->sort ?? null) {

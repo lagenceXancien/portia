@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Dataset\Application\CommandHandlers;
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Access\Domain\ValueObjects\ResourceType;
+use Access\Infrastructure\AccessQueryScope;
 use Dataset\Application\Commands\ListDataUnitsCommand;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
 use Shared\Domain\ValueObjects\CursorDirection;
 use Traversable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+use Dataset\Domain\ValueObjects\Scope;
 
 class ListDataUnitsCommandHandler
 {
     public function __construct(
-        private DataUnitRepositoryInterface $repo
-    ) {}
+        private DataUnitRepositoryInterface $repo,
+        private ?AccessQueryScope $accessScope = null,
+    ) {
+    }
 
     public function handle(ListDataUnitsCommand $cmd): Traversable
     {
@@ -27,7 +35,21 @@ class ListDataUnitsCommandHandler
             $units = $units->sort($cmd->sortDirection, $cmd->sortParameter);
         }
 
-        if ($cmd->scope) {
+        if (
+            $cmd->user instanceof UserEntity
+            && $cmd->workspace instanceof WorkspaceEntity
+            && AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            && $this->accessScope !== null
+        ) {
+            $units = $units->filterById(
+                $this->accessScope->ids(ResourceType::DATA_UNIT, $cmd->user, $cmd->workspace),
+            );
+            $units = match ($cmd->scope) {
+                Scope::PRIVATE => $units->filterByUser($cmd->user)->filterByWorkspace($cmd->workspace),
+                Scope::TEAM => $units->filterByWorkspace($cmd->workspace)->excludeOwnedBy($cmd->user),
+                default => $units,
+            };
+        } elseif ($cmd->scope) {
             $units = $units->filterByAccessScope(
                 $cmd->scope,
                 $cmd->user,

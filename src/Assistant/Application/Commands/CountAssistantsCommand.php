@@ -7,6 +7,7 @@ namespace Assistant\Application\Commands;
 use Assistant\Application\CommandHandlers\CountAssistantsCommandHandler;
 use Assistant\Domain\Scope;
 use Assistant\Domain\ValueObjects\Status;
+use Category\Domain\Entities\CategoryEntity;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Attributes\Handler;
 use User\Domain\Entities\UserEntity;
@@ -27,6 +28,7 @@ class CountAssistantsCommand
 
     /** Search terms/query */
     public ?string $query = null;
+    public null|Id|CategoryEntity $category = null;
 
     public function setWorkspace(string|Id|WorkspaceEntity $workspace): void
     {
@@ -47,5 +49,12 @@ class CountAssistantsCommand
             fn($id) => is_string($id) ? new Id($id) : $id,
             $ids
         );
+    }
+
+    public function setCategory(string|Id|CategoryEntity $category): void
+    {
+        $this->category = is_string($category)
+            ? new Id($category)
+            : $category;
     }
 }

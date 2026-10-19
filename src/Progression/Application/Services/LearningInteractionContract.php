@@ -154,8 +154,10 @@ final class LearningInteractionContract
                     }
                 }
 
+                // English source text, stored as is (this also runs in the cron):
+                // LearningActivityResource translates it when it is displayed.
                 return [
-                    'placeholder' => 'Rédige ta réponse...',
+                    'placeholder' => 'Write your answer...',
                     'min_length' => 20,
                     'max_length' => 1200,
                     'supporting_points' => $points,

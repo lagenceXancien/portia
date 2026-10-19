@@ -2,16 +2,20 @@
 
 import Alpine from 'alpinejs';
 import api from './api';
+import { isAgentConversation } from './conversation-kind';
 import { getCategoryList, getPlanList } from './helpers';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { getBillingCycleLabel } from '../helpers';
 import { pins } from '../base/pin';
 import { cleanModelKeyLabel } from './model-workflows';
+import { libraryMediaActions } from './library-media-actions';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 export function listView() {
-    Alpine.data('lc', (filters = [], sort = []) => ({
+    Alpine.data('lc', (filters = [], sort = [], tabs = null) => ({
         filters: filters,
         sort: sort,
+        tabs: tabs,
 
         orderby: null,
         dir: null,
@@ -25,6 +29,12 @@ export function listView() {
 
         init() {
             this.filters.forEach(filter => this.params[filter.model] = null);
+
+            if (this.tabs) {
+                // A tab with a URL of its own is the one at that path.
+                const here = this.tabs.options.find(o => o.url && this.tabPath(o) == window.location.pathname);
+                this.params[this.tabs.model] = here?.value ?? this.tabs.value ?? null;
+            }
             this.getCategories();
             this.getPlans();
 
@@ -50,11 +60,15 @@ export function listView() {
             this.parseUrl();
 
             window.addEventListener('lc.reset', () => this.resetFilters());
+
+            // Lets the page set a param itself, such as the tab it opens on.
+            window.addEventListener('lc.set', (e) => Object.assign(this.params, e.detail));
         },
 
         resetFilters() {
             for (const key in this.params) {
-                if (key != 'sort') {
+                // A tab is where the list is, not a filter on it.
+                if (key != 'sort' && key != this.tabs?.model) {
                     this.params[key] = null;
                 }
             }
@@ -63,13 +77,15 @@ export function listView() {
         getCategories() {
             let filter = this.filters.find(filter => filter.model == 'category');
 
-            if (!filter) {
+            // A page that already knows which categories hold its items
+            // passes them in: categories are shared, and not every one fits.
+            if (!filter || filter.options.length > 0) {
                 return;
             }
 
-            getCategoryList()
+            getCategoryList(filter.category_target || null)
                 .then(categories => {
-                    categories.forEach(category => {
+                    (categories || []).forEach(category => {
                         filter.options.push({
                             value: category.id,
                             label: category.title
@@ -117,6 +133,14 @@ export function listView() {
                     continue;
                 }
 
+                if (key == this.tabs?.model) {
+                    if (this.tabs.options.some(o => o.value == params.get(key))) {
+                        this.params[key] = params.get(key);
+                    }
+
+                    continue;
+                }
+
                 let filter = this.filters.find(f => f.model == key);
 
                 if (!filter) {
@@ -139,23 +163,40 @@ export function listView() {
             }
         },
 
+        tabPath(tab) {
+            return new URL(tab.url, window.location.origin).pathname;
+        },
+
         updateUrl() {
             let url = new URL(window.location.href);
             let params = new URLSearchParams(url.search.slice(1));
+            let path = url.pathname;
 
             for (const key in this.params) {
-                if (this.params[key]) {
+                let tab = key == this.tabs?.model
+                    ? this.tabs.options.find(o => o.value == this.params[key])
+                    : null;
+
+                if (tab?.url) {
+                    path = this.tabPath(tab);
+                    params.delete(key);
+                } else if (this.params[key]) {
                     params.set(key, this.params[key]);
                 } else {
                     params.delete(key);
                 }
             }
 
-            window.history.pushState({}, '', `${url.origin}${url.pathname}?${params}`);
+            const query = params.toString();
+            window.history.pushState({}, '', `${url.origin}${path}${query ? `?${query}` : ''}`);
         }
     }));
 
     Alpine.data('list', (basePath, strings = [], limit = 25, count = true, namespace = null) => ({
+        ...libraryWorkFolderLinkBindings(),
+        ...libraryMediaActions(basePath),
+        isAgentConversation,
+
         state: 'initial',
 
         params: {},
@@ -170,14 +211,6 @@ export function listView() {
         isDeleting: false,
         transcriptionActionResourceId: null,
         transcriptionAction: null,
-        workFoldersForLink: [],
-        workFoldersForLinkLoaded: false,
-        isLoadingWorkFoldersForLink: false,
-        isLinkingWorkFolder: false,
-        libraryWorkFolderLink: {
-            folder_id: '',
-            title: '',
-        },
 
         init() {
             this.loadMore();
@@ -194,7 +227,15 @@ export function listView() {
                 timer = setTimeout(() => {
                     this.params = e.detail;
                     this.retrieveResources(true);
+                    // The total follows the search and the filters (r11), on every list.
+                    if (count) this.getTotalCount();
                 }, 200);
+            });
+
+            // Private mode shows only that session's items: the list follows it (r28).
+            window.addEventListener('private-mode:change', () => {
+                this.retrieveResources(true);
+                if (count) this.getTotalCount();
             });
 
             window.addEventListener('source-added', (e) => {
@@ -253,20 +294,38 @@ export function listView() {
         },
 
         getTotalCount() {
+            const request = (this.countRequest || 0) + 1;
+            this.countRequest = request;
             let params = {};
             this.applyQueryParams(params);
+            // What the list is filtered on, so the total counts what it shows (r11).
+            for (const key in this.params || {}) {
+                if (this.params[key] && key !== 'sort') params[key] = this.params[key];
+            }
 
             api.get(`${basePath}/count`, params)
                 .then(response => response.json())
-                .then(response => this.total = response.count);
+                .then(response => { if (request === this.countRequest) this.total = response.count; });
 
             // Count all resources
             if (!params.hasOwnProperty('all')) {
                 params.all = true;
                 api.get(`${basePath}/count`, params)
                     .then(response => response.json())
-                    .then(response => this.all = response.count);
+                    .then(response => { if (request === this.countRequest) this.all = response.count; });
             }
+        },
+
+        /** What the viewer may do with an item (r14), read from its access envelope; older items without one stay open. */
+        can(item, capability) {
+            const capabilities = item?.access?.capabilities;
+            return capabilities ? capabilities[capability] === true : true;
+        },
+
+        /** An item gone from the list leaves the totals too (r11). */
+        uncount() {
+            if (Number.isFinite(this.total) && this.total > 0) this.total -= 1;
+            if (Number.isFinite(this.all) && this.all > 0) this.all -= 1;
         },
 
         retrieveResources(reset = false) {
@@ -292,6 +351,11 @@ export function listView() {
 
             this.isFiltered = isFiltered;
 
+            // The trash view (e22) stays the trash while filtering.
+            if (new URLSearchParams(window.location.search).get('trash')) {
+                params.trash = 1;
+            }
+
             if (!reset && this.cursor) {
                 params.starting_after = this.cursor;
             }
@@ -314,13 +378,34 @@ export function listView() {
 
                     if (nextCursor) {
                         this.cursor = nextCursor;
-                    } else {
+                    } else if (this.resources.length === 0) {
+                        // Only an empty list is « empty » (r12): with exactly 25 or 50 items,
+                        // the last, empty page turned the whole list into the empty state.
                         this.state = 'empty';
                     }
 
                     this.isLoading = false;
                     this.hasMore = data.length >= limit;
+                    this.fillScreen();
+                })
+                .catch(() => {
+                    // A lost connection left the grey placeholders up, silently (r28).
+                    this.state = 'loaded';
+                    this.isLoading = false;
+                    toast.error(__('Couldn’t load the list. Check your connection and try again.'));
                 });
+        },
+
+        /**
+         * The next page loads on scroll; when the first one fits the screen there is
+         * no scroll, and the rest never came (r12). Load until the list scrolls or ends.
+         */
+        fillScreen() {
+            const el = document.getElementById('content');
+            if (!el || !this.hasMore || this.isLoading) return;
+            requestAnimationFrame(() => {
+                if (this.hasMore && !this.isLoading && el.scrollHeight <= el.clientHeight + 500) this.retrieveResources();
+            });
         },
 
         loadMore() {
@@ -345,12 +430,60 @@ export function listView() {
             });
         },
 
+        /**
+         * Reprendre l'indexation sémantique d'une source entrée sans vecteur.
+         * Le geste coûte des crédits, donc il est explicite, et son échec se
+         * voit — au contraire de celui qui accompagne l'entrée d'un document.
+         */
+        reindex(resource) {
+            if (resource.reindexing) {
+                return;
+            }
+
+            resource.reindexing = true;
+
+            api.post(`${basePath}/${resource.id}/index`)
+                .then(response => {
+                    Object.assign(resource, response.data, { reindexing: false });
+                    toast.success(__('The source is indexed.'));
+                })
+                .catch(() => { resource.reindexing = false; });
+        },
+
+        // The trash (e22): an item back where it was, or gone for good.
+        restoreResource(resource) {
+            api.post(`/access/library_item/${resource.id}/restore`)
+                .then(() => {
+                    this.resources = this.resources.filter(item => item.id !== resource.id);
+                    this.uncount();
+                    toast.success(__('Restored.'));
+                })
+                .catch(() => {});
+        },
+
+        purgeResource(resource) {
+            this.isDeleting = true;
+            api.delete(`/access/library_item/${resource.id}/permanent`)
+                .then(() => {
+                    this.resources = this.resources.filter(item => item.id !== resource.id);
+                    this.uncount();
+                    this.currentResource = null;
+                    window.modal.close();
+                    toast.show(__('Permanently deleted.'), 'ti ti-trash');
+                })
+                .catch(() => {})
+                .finally(() => { this.isDeleting = false; });
+        },
+
         deleteResource(resource) {
             this.isDeleting = true;
 
             api.delete(`${basePath}/${resource.id}`)
                 .then(() => {
-                    this.resources.splice(this.resources.indexOf(resource), 1);
+                    const index = this.resources.findIndex(item => item.id === resource.id);
+                    if (index >= 0) this.resources.splice(index, 1);
+                    this.uncount();
+                    this.afterMediaDelete?.(resource);
                     window.modal.close();
 
                     this.currentResource = null;
@@ -361,104 +494,10 @@ export function listView() {
                 .catch(error => { this.isDeleting = false; });
         },
 
-        resourceTitle(resource) {
-            return resource?.title
-                || resource?.params?.prompt
-                || resource?.content?.title
-                || resource?.id
-                || 'Untitled resource';
-        },
-
         linkTypeForResource() {
             return this.isConversationList() ? 'conversation' : 'library_item';
         },
 
-        folderLabel(folder) {
-            if (!folder) {
-                return '';
-            }
-
-            return folder.parent
-                ? `${folder.parent.name} / ${folder.name}`
-                : folder.name;
-        },
-
-        filteredWorkFoldersForLink() {
-            const query = (this.libraryWorkFolderLink.query || '').trim().toLowerCase();
-
-            if (!query) {
-                return this.workFoldersForLink;
-            }
-
-            return this.workFoldersForLink.filter(folder => {
-                return this.folderLabel(folder).toLowerCase().includes(query)
-                    || (folder.type_label || '').toLowerCase().includes(query)
-                    || (folder.summary || '').toLowerCase().includes(query);
-            });
-        },
-
-        openWorkFolderLinkModal(resource) {
-            if (!resource?.id) {
-                return;
-            }
-
-            this.currentResource = resource;
-            this.libraryWorkFolderLink = {
-                folder_id: '',
-                title: this.resourceTitle(resource),
-                query: '',
-            };
-
-            this.fetchWorkFoldersForLink();
-            window.modal.open('library-work-folder-link-modal');
-        },
-
-        fetchWorkFoldersForLink() {
-            if (this.workFoldersForLinkLoaded || this.isLoadingWorkFoldersForLink) {
-                return;
-            }
-
-            this.isLoadingWorkFoldersForLink = true;
-
-            api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active' })
-                .then((response) => {
-                    this.workFoldersForLink = response.data.data || [];
-                    this.workFoldersForLinkLoaded = true;
-                })
-                .finally(() => {
-                    this.isLoadingWorkFoldersForLink = false;
-                });
-        },
-
-        linkCurrentResourceToWorkFolder() {
-            if (
-                this.isLinkingWorkFolder
-                || !this.currentResource?.id
-                || !this.libraryWorkFolderLink.folder_id
-                || !this.libraryWorkFolderLink.title
-            ) {
-                return;
-            }
-
-            this.isLinkingWorkFolder = true;
-
-            api.post(`/work-folders/${this.libraryWorkFolderLink.folder_id}/links`, {
-                type: this.linkTypeForResource(),
-                resource_id: this.currentResource.id,
-                title: this.libraryWorkFolderLink.title,
-            }, { errorHandler: false })
-                .then(() => {
-                    window.modal.close('library-work-folder-link-modal');
-                    toast.success(__('Objet lié au dossier.'));
-                    this.currentResource = null;
-                })
-                .catch((error) => {
-                    toast.error(error?.message || __('Impossible de lier cet objet au dossier.'));
-                })
-                .finally(() => {
-                    this.isLinkingWorkFolder = false;
-                });
-        },
 
         openTranscriptionInEditor(resource) {
             if (!resource?.id) {
@@ -515,7 +554,11 @@ export function listView() {
 
         sortResources() {
             if (this.isConversationList()) {
-                this.resources.sort((a, b) => this.compareConversationResources(a, b));
+                // Pinned first, then activity, only for the default order: a chosen
+                // sort (title, date) keeps the server's order (r28).
+                if (!this.params?.sort) {
+                    this.resources.sort((a, b) => this.compareConversationResources(a, b));
+                }
                 return;
             }
 
@@ -572,7 +615,7 @@ export function listView() {
                     object.pinned = previous.is_pinned;
                     object.pinned_at = previous.pinned_at;
                     this.sortResources();
-                    toast.error(__('Impossible de mettre à jour l’épinglage de la conversation.'));
+                    toast.error(__('Couldn’t update the conversation’s pin.'));
                     console.error(error);
                 }
                 return;
@@ -584,9 +627,23 @@ export function listView() {
         },
     }));
 
-    Alpine.data('masonry', () => ({
+    /**
+     * Distributes a list into balanced columns.
+     *
+     * `sourceKey` names the array to read off the surrounding scope. It
+     * defaults to the `list` component's `resources`, which is where every
+     * library page's grid gets its rows; the tool tabs pass their own
+     * (`library`, `community`) because they hold several lists at once.
+     *
+     * Worth preferring over CSS multi-column for anything paged: `columns`
+     * fills the first column to the bottom before starting the second, so a
+     * newest-first feed reads top-to-bottom-then-across rather than across,
+     * and every appended page reshuffles what is already on screen.
+     */
+    Alpine.data('masonry', (sourceKey = 'resources') => ({
         set: [],
         columnCount: 2,
+        sourceKey: sourceKey,
 
         init() {
             this.updateColumnCount();
@@ -598,7 +655,7 @@ export function listView() {
 
             resizeObserver.observe(this.$el);
 
-            this.$watch('resources', () => {
+            this.$watch(this.sourceKey, () => {
                 this.distributeItems();
             });
         },
@@ -638,12 +695,22 @@ export function listView() {
                 height: 0 // Track estimated height
             }));
 
-            if (this.resources?.length) {
-                this.resources.forEach((item) => {
-                    // Estimate item height (fallback to 1 if missing data)
+            const items = this[this.sourceKey];
+
+            if (items?.length) {
+                items.forEach((item) => {
+                    // Estimate item height (fallback to 1 if missing data).
+                    // A video's output_file is an mp4 and often carries no
+                    // dimensions, so fall back to the cover it is postered
+                    // with -- otherwise every clip counts as a square and the
+                    // columns come out visibly uneven.
+                    const file = item.output_file?.width && item.output_file?.height
+                        ? item.output_file
+                        : item.cover_image;
+
                     let aspect = 1;
-                    if (item.output_file && item.output_file?.height && item.output_file?.width) {
-                        aspect = item.output_file.height / item.output_file.width;
+                    if (file?.height && file?.width) {
+                        aspect = file.height / file.width;
                     }
 
                     // Find the column with the smallest height

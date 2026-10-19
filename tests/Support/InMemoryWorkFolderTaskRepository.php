@@ -59,10 +59,34 @@ final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepository
         );
     }
 
+    public function filterByFolders(array $folders): static
+    {
+        $folderIds = array_map(
+            static fn(WorkFolderEntity $folder): string => (string) $folder->getId()->getValue(),
+            $folders
+        );
+
+        return $this->withFilter(
+            static fn(WorkFolderTaskEntity $task): bool => in_array(
+                (string) $task->getFolder()->getId()->getValue(),
+                $folderIds,
+                true
+            )
+        );
+    }
+
+    public function withOverviewRelations(): static
+    {
+        return clone $this;
+    }
+
     public function filterByWorkspace(WorkspaceEntity $workspace): static
     {
         return $this->withFilter(
-            fn(WorkFolderTaskEntity $task): bool => $task->getFolder()->getWorkspace()->getId()->equals($workspace->getId())
+            fn(WorkFolderTaskEntity $task): bool => $task->getFolder()
+                ->getWorkspace()
+                ->getId()
+                ->equals($workspace->getId())
         );
     }
 

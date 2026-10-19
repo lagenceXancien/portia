@@ -3,6 +3,7 @@
 **/.idea/
 **/.cursor/
 **/.vscode/
+/.claude/settings.local.json
 
 # OS
 **/.DS_Store
@@ -17,9 +18,6 @@ Desktop.ini
 .env*
 !.env.example
 PROD_CONNECTIONS.md
-env.md
-docker-compose.md
-cookies.txt
 
 # Logs
 *.log
@@ -39,6 +37,8 @@ pnpm-debug.log*
 
 # Coverage
 /coverage/
+/test-results/
+/playwright-report/
 
 # Deployment mirrors and generated public files
 /public_html/
@@ -69,4 +69,13 @@ pnpm-debug.log*
 # Generated registry
 config/registry/registry.json
 
-audit-results
+# Binaire RoadRunner : à installer localement, pas dans le dépôt
+.rr/rr.exe
+
+# Local tooling: Claude Code (worktrees, launch config, settings) and the pnpm store
+/.claude/
+/.pnpm-store/
+
+# Documents dropped at the root or in docs/, not project sources
+/docs/developer.zip
+/rapport-fix-footer-chat-editeur.pdf

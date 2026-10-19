@@ -1,5 +1,8 @@
 {% extends "/layouts/main.twig" %}
 
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/billing' %}
+
 {% set xdata = 'billing' %}
 {% block title p__('title', 'Billing')|title %}
 
@@ -308,45 +311,18 @@
 	</div>
 
 	{% if workspace.subscription %}
-		<modal-element name="cancel-subscription">
-			<form class="modal" @submit.prevent="cancelSubscription($store.workspace.id);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="mt-4 text-lg text-center">
-					{% set plan %}
-					<strong>
-						{{ workspace.subscription.plan.title }}
-					</strong>
-					{% endset %}
-
-					{% set ws %}
-					<strong>
-						{{ workspace.name }}
-					</strong>
-					{% endset %}
-
-					{{ __('Do you really want to cancel subscription to :plan for :workspace workspace?')|replace({':plan': plan, ':workspace': ws})|raw }}
-				</div>
-
-				<div class="flex gap-4 justify-center items-center mt-10">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'No') }}
-					</button>
-
-					<button class="button button-failure" type="submit">
-						{{ p__('button', 'Yes, cancel sbuscription') }}
-					</button>
-				</div>
-			</form>
-		</modal-element>
+		{% set plan %}<strong>{{ workspace.subscription.plan.title }}</strong>{% endset %}
+		{% set ws %}<strong>{{ workspace.name }}</strong>{% endset %}
+		{% include "sections/delete-modal.twig" with {
+			heading: p__('heading', 'Cancel subscription'),
+			name: 'cancel-subscription',
+			resource: false,
+			action: 'cancelSubscription($store.workspace.id)',
+			processing: 'false',
+			message: __('Do you really want to cancel subscription to :plan for :workspace workspace?')|replace({':plan': plan, ':workspace': ws}),
+			details: __('Your subscription will not renew and access ends when the current billing period is over.'),
+			cancel_label: p__('button', 'Keep subscription'),
+			confirm_label: p__('button', 'Cancel subscription')
+		} %}
 	{% endif %}
 {% endblock %}

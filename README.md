@@ -94,8 +94,8 @@ echec qui arrete le conteneur, puis sauvegarde et restauration (artefact
   `HEALTHCHECK` de l'image), `GET /health/ready` (base, stockage et secrets
   disponibles : 200 ou 503, a utiliser par le load balancer),
   `GET /health` ou `/healthz` (resume JSON par composant pour la
-  supervision). `GET /health/version` n'est visible que par un
-  administrateur connecte.
+  supervision). `GET /health/version` est public dans la version
+  fusionnee : le script de deploiement le lit.
 - Le compte administrateur est cree uniquement s'il n'existe pas. Un
   redemarrage (`docker compose restart app`) ne modifie jamais son mot de
   passe.

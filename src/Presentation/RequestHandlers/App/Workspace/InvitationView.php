@@ -14,6 +14,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\AcceptInvitationCommand;
+use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
@@ -28,6 +29,11 @@ class InvitationView extends WorkspaceView implements
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // Mail link scanners probe with HEAD before the person clicks.
+        if ($request->getMethod() === 'HEAD') {
+            return new RedirectResponse("/app/workspace");
+        }
+
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
 
@@ -41,6 +47,14 @@ class InvitationView extends WorkspaceView implements
             $this->dispatcher->dispatch($cmd);
         } catch (WorkspaceNotFoundException | InvitationNotFoundException $th) {
             return new RedirectResponse("/app/workspace");
+        } catch (InvitationEmailMismatchException $th) {
+            return new ViewResponse(
+                '/templates/app/workspace/overview.twig',
+                ['invitation_refused' => [
+                    'email' => $th->invitedEmail,
+                    'unverified' => $th->unverified,
+                ]]
+            );
         }
 
         return new ViewResponse(

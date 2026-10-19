@@ -10,6 +10,7 @@ use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
@@ -21,12 +22,19 @@ use File\Infrastructure\FileService;
 use finfo;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\PresetAccessControl;
+use Presentation\Exceptions\AiProviderException;
+use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
+use Preset\Application\Services\PresetRequestComposer;
+use Preset\Domain\Exceptions\InputRequirementException;
+use Preset\Domain\ValueObjects\Type;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -56,6 +64,9 @@ class VideoApi extends AiServicesApi implements
         private FileService $files,
         private StreamFactoryInterface $streams,
         private UploadedFileFactoryInterface $uploadedFiles,
+        private PresetAccessControl $presets,
+        private PresetRequestComposer $composer,
+        private ?\Presentation\Services\StudioFeatureGate $features = null,
     ) {
     }
 
@@ -66,6 +77,8 @@ class VideoApi extends AiServicesApi implements
 
         /** @var WorkspaceEntity */
         $ws = $request->getAttribute(WorkspaceEntity::class);
+        // Closed by the plan, closed here too, not only on its page (r01).
+        $this->features?->assert($ws, 'video');
 
         $this->validateRequest($request);
 
@@ -81,10 +94,17 @@ class VideoApi extends AiServicesApi implements
         $cmd = new GenerateVideoCommand(
             $ws,
             $user,
-            $payload->model
+            (string) ($payload->model ?? ''),
         );
 
         foreach ($payload as $key => $value) {
+            // `images` and `frames` are uploads, and arrive through
+            // getUploadedFiles() below. A client echoing a stored value back
+            // would otherwise land a string where a list of files is expected.
+            if (in_array($key, ['images', 'frames', 'preset'], true)) {
+                continue;
+            }
+
             $cmd->param($key, $value);
         }
 
@@ -99,9 +119,10 @@ class VideoApi extends AiServicesApi implements
             );
         }
 
-        $this->resolveFrameLibraryItems($cmd, $payload, $ws, $user);
+        $libraryFrames = $this->resolveFrameLibraryItems($payload, $ws, $user);
+        $uploadedFrames = array_values($request->getUploadedFiles()['frames'] ?? []);
 
-        foreach ($request->getUploadedFiles()['frames'] ?? [] as $frame) {
+        foreach ($this->orderFrames($libraryFrames, $uploadedFrames, $payload) as $frame) {
             $cmd->frame($frame);
         }
 
@@ -113,19 +134,36 @@ class VideoApi extends AiServicesApi implements
             $cmd->param($key, is_array($files) ? array_values($files) : [$files]);
         }
 
+        if (!empty($payload->preset)) {
+            // Resolved and gated before composing: a preset the workspace may
+            // not use must not get as far as contributing a prompt.
+            $cmd->preset = $this->presets->denyUnlessPlanGrants(
+                (string) $payload->preset,
+                $ws,
+                Type::VIDEO_GENERATION
+            );
+
+            try {
+                ['model' => $model, 'params' => $cmd->params, 'recorded' => $cmd->recordedParams] =
+                    $this->composer->compose($cmd->preset, $cmd->params, (string) $cmd->model->value);
+            } catch (InputRequirementException $th) {
+                throw new UnprocessableEntityException(
+                    $th->describe(),
+                    param: 'frames',
+                    previous: $th
+                );
+            }
+
+            $cmd->model = new Model($model);
+        }
+
         try {
             /** @var VideoEntity */
             $video = $this->dispatcher->dispatch($cmd);
-        } catch (InsufficientCreditsException $th) {
-            throw new HttpException(
-                'Insufficient credits',
-                StatusCode::FORBIDDEN
-            );
         } catch (ApiException | DomainException $th) {
-            throw new UnprocessableEntityException(
-                $th->getMessage(),
-                previous: $th
-            );
+            throw new AiProviderException($th);
+        } catch (ClientExceptionInterface $th) {
+            throw new AiProviderUnreachableException($th);
         }
 
         return new JsonResponse(new VideoResource($video));
@@ -134,7 +172,10 @@ class VideoApi extends AiServicesApi implements
     private function validateRequest(ServerRequestInterface $req): void
     {
         $this->validator->validateRequest($req, [
-            'model' => 'required|string',
+            // A locked template supplies its own model, so the client need
+            // not -- and must not be trusted to -- name one.
+            'model' => 'required_without:preset|string',
+            'preset' => 'nullable|uuid',
             'source_video_id' => 'sometimes|uuid',
             'source_audio_id' => 'sometimes|uuid',
         ]);
@@ -185,7 +226,7 @@ class VideoApi extends AiServicesApi implements
 
         $url = $file->getUrl()->value;
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getTemporaryUrl($file->getObjectKey()->value, 3600);
+            $url = $this->cdn->getUrl($file->getObjectKey()->value);
             $cmd->param('source_video_object_key', $file->getObjectKey()->value);
             $cmd->param('source_video_filename', basename($file->getObjectKey()->value));
             $cmd->param('source_video_content_type', $this->videoContentType($file->getExtension()));
@@ -250,7 +291,7 @@ class VideoApi extends AiServicesApi implements
 
         $url = $file->getUrl()->value;
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getTemporaryUrl($file->getObjectKey()->value, 3600);
+            $url = $this->cdn->getUrl($file->getObjectKey()->value);
             $cmd->param('source_audio_object_key', $file->getObjectKey()->value);
             $cmd->param('source_audio_filename', basename($file->getObjectKey()->value));
             $cmd->param('source_audio_content_type', $this->audioContentType($file->getExtension()));
@@ -270,16 +311,21 @@ class VideoApi extends AiServicesApi implements
         );
     }
 
+    /**
+     * The frames picked from the library, in the order the ids were sent.
+     *
+     * @return list<UploadedFileInterface>
+     */
     private function resolveFrameLibraryItems(
-        GenerateVideoCommand $cmd,
         object $payload,
         WorkspaceEntity $workspace,
         UserEntity $user,
-    ): void {
+    ): array {
+        $frames = [];
         $value = $payload->frame_library_item_ids
             ?? ($payload->{'frame_library_item_ids[]'} ?? null);
         if ($value === null || $value === '') {
-            return;
+            return $frames;
         }
 
         $ids = is_array($value) ? array_values($value) : [$value];
@@ -334,8 +380,92 @@ class VideoApi extends AiServicesApi implements
                 );
             }
 
-            $cmd->frame($this->providerFrame($file));
+            $frames[] = $this->providerFrame($file);
         }
+
+        return $frames;
+    }
+
+    /**
+     * Interleave library frames and uploads into the order the studio showed.
+     *
+     * Frame order is not cosmetic: for the eleven two-frame models it decides
+     * which image is the start and which is the end, and the models that expose
+     * `@image1 … @imageN` are addressed by index from the prompt. Library frames
+     * used to be assembled before every upload, so a user could not put an
+     * uploaded start image ahead of a library end image.
+     *
+     * `frame_library_item_positions` carries the 0-based slot each library frame
+     * occupies in the final list. Omitted or malformed, the previous behaviour
+     * stands — library frames first — so older clients keep working.
+     *
+     * @param list<UploadedFileInterface> $libraryFrames
+     * @param list<UploadedFileInterface> $uploadedFrames
+     * @return list<UploadedFileInterface>
+     */
+    private function orderFrames(
+        array $libraryFrames,
+        array $uploadedFrames,
+        object $payload,
+    ): array {
+        if ($libraryFrames === [] || $uploadedFrames === []) {
+            return array_merge($libraryFrames, $uploadedFrames);
+        }
+
+        $raw = $payload->frame_library_item_positions
+            ?? ($payload->{'frame_library_item_positions[]'} ?? null);
+
+        if ($raw === null || $raw === '') {
+            return array_merge($libraryFrames, $uploadedFrames);
+        }
+
+        $positions = is_array($raw) ? array_values($raw) : [$raw];
+        $total = count($libraryFrames) + count($uploadedFrames);
+
+        if (count($positions) !== count($libraryFrames)) {
+            throw new UnprocessableEntityException(
+                'Frame positions must describe every library frame.',
+                'frame_library_item_positions',
+            );
+        }
+
+        $slots = [];
+        foreach ($positions as $position) {
+            if (!is_numeric($position)) {
+                throw new UnprocessableEntityException(
+                    'Frame positions must be whole numbers.',
+                    'frame_library_item_positions',
+                );
+            }
+
+            $slot = (int) $position;
+            if ($slot < 0 || $slot >= $total || isset($slots[$slot])) {
+                throw new UnprocessableEntityException(
+                    'Frame positions must be unique and within the frame count.',
+                    'frame_library_item_positions',
+                );
+            }
+
+            $slots[$slot] = true;
+        }
+
+        $ordered = [];
+        foreach ($positions as $index => $position) {
+            $ordered[(int) $position] = $libraryFrames[$index];
+        }
+
+        // Uploads fill the slots the library frames did not claim, in the order
+        // they arrived.
+        $uploads = $uploadedFrames;
+        for ($slot = 0; $slot < $total; $slot++) {
+            if (!isset($ordered[$slot])) {
+                $ordered[$slot] = array_shift($uploads);
+            }
+        }
+
+        ksort($ordered);
+
+        return array_values($ordered);
     }
 
     private function providerFrame(FileEntity $file): UploadedFileInterface

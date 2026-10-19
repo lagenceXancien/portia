@@ -53,6 +53,13 @@ export function planSnapshowView() {
             return this.assistants;
         },
 
+        connectors: null,
+        async fetchConnectors() {
+            if (this.connectors == null) {
+                this.connectors = await listResources('/connectors', { scope: 'catalogue' });
+            }
+        },
+
         presets: null,
         async fetchPresets() {
             if (this.presets == null) {

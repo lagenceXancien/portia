@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\WorkFolders\Contacts;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderContactResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
@@ -29,15 +30,14 @@ class ListWorkFolderContactsRequestHandler extends WorkFolderContactsApi impleme
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'folder_id', Permission::WORK_FOLDER_READ);
-        $params = (object) $request->getQueryParams();
-        $contacts = $this->contacts->filterByFolder($folder);
+        $pagination = CollectionCursorPagination::fromParams($request->getQueryParams());
+        $contacts = $this->contacts
+            ->filterByFolder($folder)
+            ->setMaxResults(new MaxResults($pagination->fetchLimit()));
+        $page = $pagination->page($contacts->recentFirst());
 
-        if (property_exists($params, 'limit')) {
-            $contacts = $contacts->setMaxResults(new MaxResults(max(1, (int) $params->limit)));
-        }
-
-        $res = new ListResource();
-        foreach ($contacts->recentFirst() as $contact) {
+        $res = new ListResource(meta: $page['meta']);
+        foreach ($page['items'] as $contact) {
             $res->pushData(new WorkFolderContactResource($contact));
         }
 

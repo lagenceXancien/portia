@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\PromptKit\Templates;
 
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Exceptions\CategoryNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -64,7 +66,7 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
 
         $this->ac->denyUnlessGranted(Permission::PRESET_EDIT, $user, $preset);
 
-        $payload = (object) $this->getJsonPayload($request);
+        $payload = (object) $this->payload($request);
         $scope = property_exists($payload, 'scope') && $payload->scope
             ? Scope::from($payload->scope)
             : null;
@@ -81,7 +83,40 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
         }
 
         $cmd = new UpdatePresetCommand((string) $preset->getId()->getValue());
+        $this->applyContentFields($cmd, $payload);
+        $this->applyClassificationFields($cmd, $payload);
+        $this->applyOutputFields($cmd, $payload);
 
+        try {
+            /** @var PresetEntity $updated */
+            $updated = $this->dispatcher->dispatch($cmd);
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $error
+        ) {
+            throw new ValidationException(
+                'The selected category is not available for PromptKit.',
+                'category',
+                previous: $error
+            );
+        } catch (TemplateExistsException $error) {
+            throw new HttpException(
+                message: 'A PromptKit template with this prompt already exists.',
+                statusCode: StatusCode::CONFLICT,
+                param: 'template',
+                previous: $error,
+            );
+        }
+
+        return new JsonResponse(new PromptKitTemplateResource(
+            $updated,
+            ['template', 'dataset', 'output_templates']
+        ));
+    }
+
+    private function applyContentFields(
+        UpdatePresetCommand $cmd,
+        object $payload,
+    ): void {
         if (property_exists($payload, 'title')) {
             $cmd->setTitle($payload->title);
         }
@@ -97,7 +132,12 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
         if (property_exists($payload, 'status')) {
             $cmd->setStatus((int) $payload->status);
         }
+    }
 
+    private function applyClassificationFields(
+        UpdatePresetCommand $cmd,
+        object $payload,
+    ): void {
         if (property_exists($payload, 'scope') && $payload->scope) {
             $cmd->setScope($payload->scope);
         }
@@ -109,7 +149,12 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
         if (property_exists($payload, 'color')) {
             $cmd->setColor($payload->color ?: null);
         }
+    }
 
+    private function applyOutputFields(
+        UpdatePresetCommand $cmd,
+        object $payload,
+    ): void {
         if (property_exists($payload, 'image')) {
             $cmd->setImage($payload->image ?: null);
         }
@@ -119,22 +164,8 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
         }
 
         if (property_exists($payload, 'default_model')) {
-            $cmd->setDefaultModel($payload->default_model ?: null);
+            $cmd->setModel($payload->default_model ?: null);
         }
-
-        try {
-            /** @var PresetEntity $updated */
-            $updated = $this->dispatcher->dispatch($cmd);
-        } catch (TemplateExistsException $error) {
-            throw new HttpException(
-                message: 'A PromptKit template with this prompt already exists.',
-                statusCode: StatusCode::CONFLICT,
-                param: 'template',
-                previous: $error,
-            );
-        }
-
-        return new JsonResponse(new PromptKitTemplateResource($updated, ['template', 'dataset', 'output_templates']));
     }
 
     private function validateRequest(ServerRequestInterface $request): void
@@ -145,7 +176,7 @@ class UpdateTemplateRequestHandler extends TemplateApi implements RequestHandler
             'template' => 'sometimes|nullable|string',
             'status' => 'nullable|integer|in:0,1',
             'scope' => 'nullable|string|in:user,workspace',
-            'category' => 'nullable|string',
+            'category' => 'nullable|uuid',
             'color' => 'nullable|string',
             'image' => 'nullable|string',
             'settings' => 'nullable|array',

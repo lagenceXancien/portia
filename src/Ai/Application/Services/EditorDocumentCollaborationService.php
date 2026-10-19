@@ -13,7 +13,7 @@ use User\Domain\Entities\UserEntity;
 final class EditorDocumentCollaborationService
 {
     public function __construct(
-        private EntityManagerInterface $em
+        private EntityManagerInterface $entityManager
     ) {
     }
 
@@ -24,10 +24,10 @@ final class EditorDocumentCollaborationService
     {
         $this->removeExpiredSessions($document, $ttlSeconds);
 
-        return $this->em->getRepository(EditorDocumentSessionEntity::class)
+        return $this->entityManager->getRepository(EditorDocumentSessionEntity::class)
             ->createQueryBuilder('s')
             ->where('s.document = :document')
-            ->setParameter('document', $document)
+            ->setParameter('document', $document->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::BINARY)
             ->orderBy('s.lastSeenAt', 'DESC')
             ->getQuery()
             ->getResult();
@@ -41,7 +41,7 @@ final class EditorDocumentCollaborationService
         ?string $focusedBlockId = null,
         ?string $selectionExcerpt = null
     ): EditorDocumentSessionEntity {
-        $session = $this->em->getRepository(EditorDocumentSessionEntity::class)
+        $session = $this->entityManager->getRepository(EditorDocumentSessionEntity::class)
             ->findOneBy([
                 'document' => $document,
                 'user' => $user,
@@ -55,7 +55,7 @@ final class EditorDocumentCollaborationService
                 $user,
                 trim($tabId)
             );
-            $this->em->persist($session);
+            $this->entityManager->persist($session);
         }
 
         return $session->touch($mode, $focusedBlockId, $selectionExcerpt);
@@ -66,7 +66,7 @@ final class EditorDocumentCollaborationService
         UserEntity $user,
         string $tabId
     ): void {
-        $session = $this->em->getRepository(EditorDocumentSessionEntity::class)
+        $session = $this->entityManager->getRepository(EditorDocumentSessionEntity::class)
             ->findOneBy([
                 'document' => $document,
                 'user' => $user,
@@ -74,7 +74,7 @@ final class EditorDocumentCollaborationService
             ]);
 
         if ($session instanceof EditorDocumentSessionEntity) {
-            $this->em->remove($session);
+            $this->entityManager->remove($session);
         }
     }
 
@@ -82,17 +82,17 @@ final class EditorDocumentCollaborationService
         DocumentEntity $document,
         int $ttlSeconds
     ): void {
-        $expired = $this->em->getRepository(EditorDocumentSessionEntity::class)
+        $expired = $this->entityManager->getRepository(EditorDocumentSessionEntity::class)
             ->createQueryBuilder('s')
             ->where('s.document = :document')
             ->andWhere('s.lastSeenAt < :expires')
-            ->setParameter('document', $document)
+            ->setParameter('document', $document->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::BINARY)
             ->setParameter('expires', new DateTimeImmutable('-' . $ttlSeconds . ' seconds'))
             ->getQuery()
             ->getResult();
 
         foreach ($expired as $session) {
-            $this->em->remove($session);
+            $this->entityManager->remove($session);
         }
     }
 }

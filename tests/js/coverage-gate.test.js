@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { compare, parseClover, renderSummary, summarize } from '../../scripts/coverage-gate.mjs';
 
 const file = (name, statements, covered) => `
@@ -71,5 +75,22 @@ describe('coverage gate', () => {
         expect(summary).toContain('| **Total** | 42.86 % | 90 / 210 | 42.86 % |');
         expect(summary).toContain('| Billing | 40 % | 40 / 100 | 40 % |');
         expect(summary).toContain('| Privacy | 50 % |');
+    });
+
+    it('reports without judging while the baseline is still to measure (merge with the V5.1)', () => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'coverage-gate-'));
+        const cloverPath = path.join(dir, 'clover.xml');
+        const baselinePath = path.join(dir, 'baseline.json');
+        const summaryPath = path.join(dir, 'summary.md');
+        writeFileSync(cloverPath, clover);
+        writeFileSync(baselinePath, JSON.stringify({ schemaVersion: 1, tolerance: 0.05, pending: true }));
+
+        const out = execFileSync(process.execPath, [
+            'scripts/coverage-gate.mjs', '--check',
+            '--clover', cloverPath, '--baseline', baselinePath, '--summary', summaryPath,
+        ], { encoding: 'utf8' });
+
+        expect(out).toContain('baseline still to record');
+        expect(readFileSync(summaryPath, 'utf8')).toContain('baseline still to record');
     });
 });

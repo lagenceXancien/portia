@@ -1,5 +1,7 @@
 # Stockage objet des fichiers
 
+**Statut dans la version fusionnée (branche `fusion/v51`) : reporté après l'ouverture du 28/10.** La version fusionnée garde les fichiers sur le disque du serveur (stockage local seulement) : le code S3 de la remédiation n'y est pas repris et la sonde du stockage objet a été retirée des contrôles de santé. Ce qui suit décrit la branche du lot 2. Voir [FUSION-V51.md](../audit/remediation/FUSION-V51.md).
+
 Comment les fichiers des utilisateurs sont stockés, protégés, migrés et
 supprimés (US-071 à US-076). Les comportements décrits ont été vérifiés le
 29/09/2026 sur un serveur S3 réel ; les preuves sont dans le
@@ -237,8 +239,9 @@ php vendor/bin/phpunit --configuration phpunit.s3.xml
 ```
 
 La suite `tests/Integration/S3` demande un serveur S3 décrit par les
-variables `S3_*`. La CI l'exécute dans le job
-`object-storage-integration`, sur la même image que la recette.
+variables `S3_*`. La CI de la branche du lot 2 l'exécutait dans le job
+`object-storage-integration`, sur la même image que la recette ; ce job est
+absent de la CI fusionnée.
 
 ## 10. Limites connues
 

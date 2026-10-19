@@ -16,8 +16,12 @@ use Traversable;
 
 class TranscriptionService implements TranscriptionServiceInterface
 {
+    /** Tells the speakers apart; Réunions uses it (t05, 28/09), same price as whisper-1. */
+    public const DIARIZE = 'gpt-4o-transcribe-diarize';
+
     private array $models = [
-        'whisper-1'
+        'whisper-1',
+        self::DIARIZE,
     ];
 
     public function __construct(
@@ -63,12 +67,22 @@ class TranscriptionService implements TranscriptionServiceInterface
                     'headers' => $fileHeaders,
                 ],
                 'model' => $model->value,
-                'response_format' => 'verbose_json',
-                // 'timestamp_granularities' => ['segment', 'word'],
-            ],
+            ] + ($model->value === self::DIARIZE
+                // Speaker labels (A, B…); beyond 30 s the API needs a chunking strategy.
+                ? ['response_format' => 'diarized_json', 'chunking_strategy' => 'auto']
+                    // Voices heard in an earlier part of the same meeting (up to 4), so its labels carry on.
+                    + (!empty($params['known_speakers']) ? ['known_speaker_names[]' => array_keys($params['known_speakers']),
+                        'known_speaker_references[]' => array_values($params['known_speakers'])] : [])
+                : ['response_format' => 'verbose_json']
+                    // Subtitles need each word's time (t16, 29/09); whisper-1 gives it on request.
+                    + (!empty($params['words']) ? ['timestamp_granularities[]' => ['word', 'segment']] : [])
+                    // The words likely heard (a voice-over's own text): names and brands come out spelled right.
+                    + (is_string($params['prompt'] ?? null) && trim($params['prompt']) !== '' ? ['prompt' => mb_substr(trim($params['prompt']), 0, 800)] : [])),
             headers: [
                 'Content-Type' => 'multipart/form-data'
-            ]
+            ],
+            // The transcript comes back in one block, after the whole part is heard.
+            timeout: Client::BLOCK_ANSWER_TIMEOUT
         );
 
         $data = json_decode($resp->getBody()->getContents());
@@ -78,23 +92,25 @@ class TranscriptionService implements TranscriptionServiceInterface
                 'text' => $segment->text,
                 'start' => $segment->start,
                 'end' => $segment->end,
-            ],
-            $data->segments
+            ] + (isset($segment->speaker) ? ['speaker' => (string) $segment->speaker] : []),
+            $data->segments ?? []
         );
+        // diarized_json reports its length in usage when duration is absent.
+        $duration = $data->duration ?? ($data->usage->seconds ?? null);
 
         $transcription = new Transcription(
             $data->text,
-            $data->language,
-            $data->duration,
+            $data->language ?? null,
+            $duration,
             $segments,
-            [], // API Client does not return words
+            array_map(fn ($word): array => ['word' => trim((string) $word->word), 'start' => (float) $word->start, 'end' => (float) $word->end], $data->words ?? []),
         );
 
         if ($this->client->hasCustomKey()) {
             // Cost is not calculated for custom keys,
             $cost = new CreditCount(0);
         } else {
-            $cost = $this->calc->calculate($data->duration ?? 0, $model);
+            $cost = $this->calc->calculate($duration ?? 0, $model);
         }
 
         return new GenerateTranscriptionResponse(

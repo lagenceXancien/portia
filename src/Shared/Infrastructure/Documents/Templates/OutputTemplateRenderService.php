@@ -26,6 +26,7 @@ class OutputTemplateRenderService
         PresetOutputTemplateEntity $template,
         array $data,
         string $documentTitle,
+        string $locale = OutputTemplateFilters::DEFAULT_LOCALE,
     ): TemplateRenderResult {
         $renderer = match ($template->getFormat()) {
             'docx' => $this->docx,
@@ -42,6 +43,7 @@ class OutputTemplateRenderService
             $downloadName,
             $data['scalars'] ?? [],
             $data['collections'] ?? [],
+            $locale,
         );
     }
 

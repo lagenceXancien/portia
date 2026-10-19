@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\MessageEntity;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -33,5 +34,7 @@ interface ToolInterface
     /**
      * @return string|null
      */
-    public function getSystemInstructions(): ?string;
+    public function getSystemInstructions(
+        ?MessageEntity $message = null
+    ): ?string;
 }

@@ -33,6 +33,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
+use Tests\Support\InMemoryWorkFolderRepository;
 use Tests\Support\InMemoryWorkFolderTaskRepository;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Application\Services\EditorReviewStateService;
@@ -78,6 +79,77 @@ final class EditorDocumentsApiTest extends TestCase
         self::assertSame('Hello **editor**', $payload['content']);
         self::assertSame(1, $payload['editor']['version']);
         self::assertSame('paragraph', $payload['editor']['value']['blocks'][0]['type']);
+    }
+
+    public function testADocumentCreatedFromItsFolderLivesInItAndNeverInAnotherWorkspacesFolder(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user);
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user))->setParent($client);
+        [$stranger, $otherWorkspace] = Fixtures::userAndWorkspace();
+        $foreign = new WorkFolderEntity($otherWorkspace, WorkFolderType::PROJECT, 'Ailleurs', $stranger);
+        $documents = new InMemoryLibraryItemRepository();
+        $handler = new CreateEditorDocumentRequestHandler(
+            $this->accessControl(),
+            $this->createMock(Dispatcher::class),
+            $this->createMock(Validator::class),
+            $documents,
+            $this->createMock(EntityManagerInterface::class),
+            null,
+            (new InMemoryWorkFolderRepository())->add($client)->add($folder)->add($foreign)
+        );
+
+        $payload = $this->payload($handler->handle(
+            $this->request($workspace, $user)->withParsedBody(['title' => 'Note', 'work_folder_id' => (string) $folder->getId()])
+        ));
+
+        // In the folder itself, so its sharing applies; named in the breadcrumb.
+        self::assertSame($folder, $documents->ofId(new \Shared\Domain\ValueObjects\Id($payload['id']))->getWorkFolder());
+        self::assertSame('Site web', $payload['work_folder']['name']);
+        self::assertSame('ADS', $payload['work_folder']['parent_name']);
+
+        $this->expectException(\Presentation\Exceptions\NotFoundException::class);
+        $handler->handle(
+            $this->request($workspace, $user)->withParsedBody(['title' => 'Fuite', 'work_folder_id' => (string) $foreign->getId()])
+        );
+    }
+
+    public function testADocumentWrittenFromAFoldersChatLivesInThatFolder(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user);
+        $conversation = Fixtures::conversation($workspace, $user);
+        $conversation->setWorkFolder($folder);
+        $message = Fixtures::assistantMessage($conversation, Fixtures::userMessage($conversation, $user, 'Résume'));
+        $message->setContent(new Content('# Résumé'));
+
+        $documents = new InMemoryLibraryItemRepository();
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('find')->willReturn($message);
+
+        $response = (new CreateEditorDocumentFromMessageRequestHandler(
+            $this->createMock(Validator::class),
+            $documents,
+            $em,
+            new LibraryItemAccessControl($this->createMock(Dispatcher::class)),
+            new LibraryItemReadPolicy(),
+            new EditorDocumentFormatter()
+        ))->handle($this->request($workspace, $user)->withParsedBody(['message_id' => (string) $message->getId()]));
+
+        self::assertSame($folder, $documents->ofId(new \Shared\Domain\ValueObjects\Id($this->payload($response)['id']))->getWorkFolder());
+    }
+
+    public function testAVersionCountsTheBlocksItAddedRemovedAndChanged(): void
+    {
+        $block = fn (string $id, string $text): array => ['id' => $id, 'type' => 'paragraph', 'data' => ['text' => $text]];
+
+        self::assertSame(
+            ['added' => 1, 'removed' => 1, 'changed' => 1],
+            \Presentation\RequestHandlers\Api\Editor\ListEditorRevisionsRequestHandler::changes(
+                [$block('a', 'Brief'), $block('b', 'Old'), $block('c', 'Gone')],
+                [$block('a', 'Brief'), $block('b', 'New'), $block('d', 'Added by the assistant')]
+            )
+        );
     }
 
     public function testUpdateEditorDocumentSyncsMarkdownAndPlateValue(): void
@@ -218,6 +290,65 @@ final class EditorDocumentsApiTest extends TestCase
         self::assertSame(3, $payload['document']['editor']['version']);
     }
 
+    public function testUpdateEditorDocumentMergesAStaleSaveSentAsJson(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $document = Fixtures::document($workspace, $user, 'Initial');
+        // Version 3: another save changed the first block.
+        $document->setEditorValue(['blocks' => [
+            ['id' => 'a', 'type' => 'paragraph', 'data' => ['text' => 'Changed elsewhere']],
+            ['id' => 'b', 'type' => 'quote', 'data' => ['text' => 'Une citation pour le filet.']],
+        ]], 2);
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher
+            ->expects(self::once())
+            ->method('dispatch')
+            ->with(self::isInstanceOf(ReadLibraryItemCommand::class))
+            ->willReturn($document);
+
+        $validator = $this->createMock(Validator::class);
+        $validator->expects(self::once())->method('validateRequest');
+        $em = $this->editorEntityManager();
+        $em->expects(self::once())->method('flush');
+
+        $handler = new UpdateEditorDocumentRequestHandler(
+            new LibraryItemAccessControl($dispatcher),
+            $dispatcher,
+            $validator,
+            $em,
+            new EditorDocumentMergeService(),
+            new EditorDocumentRevisionService($em)
+        );
+
+        // As a page sends it: JSON, decoded into objects, written on version 2
+        // and changing only the second block.
+        $response = $handler->handle(
+            $this->request($workspace, $user)
+                ->withAttribute('id', (string) $document->getId())
+                ->withParsedBody(json_decode(json_encode([
+                    'editor_version' => 2,
+                    'base_editor_value' => ['blocks' => [
+                        ['id' => 'a', 'type' => 'paragraph', 'data' => ['text' => 'Written here']],
+                        ['id' => 'b', 'type' => 'quote', 'data' => ['text' => 'Une citation pour le filet.']],
+                    ]],
+                    'editor_value' => ['blocks' => [
+                        ['id' => 'a', 'type' => 'paragraph', 'data' => ['text' => 'Written here']],
+                        ['id' => 'b', 'type' => 'quote', 'data' => ['text' => 'Une citation réécrite.']],
+                    ]],
+                ], JSON_THROW_ON_ERROR), false, flags: JSON_THROW_ON_ERROR))
+        );
+
+        $payload = $this->payload($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('merged', $payload['collaboration']['status']);
+        self::assertSame(
+            ['Changed elsewhere', 'Une citation réécrite.'],
+            array_column(array_column($payload['editor']['value']['blocks'], 'data'), 'text')
+        );
+    }
+
     public function testCreateEditorConversationCopiesWorkFolderTaskContext(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -305,6 +436,24 @@ final class EditorDocumentsApiTest extends TestCase
         self::assertSame('019e83d8-bd16-7058-9b6b-127134288b4f', $payload['work_folder']['parent_id']);
         self::assertSame('/app/work-folders/019e83d8-bd16-7058-9b6b-127134288b4f', $payload['work_folder']['parent_href']);
         self::assertSame('ADS', $payload['work_folder']['parent_name']);
+    }
+
+    public function testADeadLinkToADocumentSaysSoInsteadOfCreatingAnEmptyOne(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willThrowException(new \Ai\Domain\Exceptions\LibraryItemNotFoundException(new \Shared\Domain\ValueObjects\Id()));
+        $registry = $this->getMockBuilder(\Shared\Infrastructure\Services\ModelRegistry::class)
+            ->disableOriginalConstructor()->onlyMethods(['offsetGet'])->getMock();
+        $registry->method('offsetGet')->willReturn([]);
+        $accessControl = $this->getMockBuilder(LibraryItemAccessControl::class)->disableOriginalConstructor()->getMock();
+
+        $response = (new EditorView($dispatcher, $accessControl, $registry, new EditorDocumentFormatter(), new InMemoryWorkFolderTaskRepository()))
+            ->handle($this->request($workspace, $user)->withAttribute('id', '01a0f77f-2691-70ea-b7bc-ad4e61ef4b9a'));
+
+        // r08: no redirect to /app/editor, which made a new « Untitled » document at every dead link.
+        self::assertInstanceOf(\Presentation\Response\ViewResponse::class, $response);
+        self::assertSame('/templates/app/editor-missing.twig', $response->getTemplate());
     }
 
     public function testEditorViewFallsBackToLinkedTaskTitleForUntitledTaskDocument(): void

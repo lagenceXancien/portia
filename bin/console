@@ -12,8 +12,11 @@ use Symfony\Component\Console\Application;
 $container = include __DIR__ . '/../bootstrap/app.php';
 
 $console = $container->get(Application::class);
+
+// Symfony would exit for us, but that would happen before the flush below, so
+// the command's status is carried to the end of the script by hand instead.
 $console->setAutoExit(false);
-$exitCode = $console->run();
+$status = $console->run();
 
 try {
     // Persist data
@@ -24,4 +27,7 @@ try {
     // Do nothing
 }
 
-exit($exitCode);
+// Without this the shell sees success no matter what happened, and anything
+// chaining console commands — a deploy script, cron, CI — cannot tell that one
+// of them failed.
+exit($status);

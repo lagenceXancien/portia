@@ -5,7 +5,6 @@ namespace Ai\Domain\Entities;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
-use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Transcription;
 use Ai\Domain\ValueObjects\Visibility;
@@ -51,7 +50,7 @@ class TranscriptionEntity extends AbstractLibraryItemEntity
 
         $this->inputFile = $inputFile;
         $this->content = new Content(json_encode($content));
-        $this->state = State::COMPLETED;
+        $this->markCompleted();
     }
 
     public function getInputFile(): FileEntity
@@ -75,6 +74,7 @@ class TranscriptionEntity extends AbstractLibraryItemEntity
     #[Override]
     public function getFiles(): Traversable
     {
+        yield from parent::getFiles();
         yield $this->inputFile;
     }
 }

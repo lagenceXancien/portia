@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\WorkFolders\Tasks;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderTaskResource;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
@@ -37,7 +38,8 @@ class ListWorkFolderTasksRequestHandler extends WorkFolderTasksApi implements Re
             throw new ValidationException('Tasks are only available inside project folders.', 'folder_id');
         }
 
-        $params = (object) $request->getQueryParams();
+        $queryParams = $request->getQueryParams();
+        $params = (object) $queryParams;
         $tasks = $this->tasks->filterByFolder($folder);
 
         if (property_exists($params, 'status') && $params->status) {
@@ -46,14 +48,14 @@ class ListWorkFolderTasksRequestHandler extends WorkFolderTasksApi implements Re
             $tasks = $tasks->open();
         }
 
-        if (property_exists($params, 'limit')) {
-            $tasks = $tasks->setMaxResults(new MaxResults(max(1, (int) $params->limit)));
-        }
+        $pagination = CollectionCursorPagination::fromParams($queryParams);
+        $tasks = $tasks->setMaxResults(new MaxResults($pagination->fetchLimit()));
+        $page = $pagination->page($tasks->manualOrder());
 
-        $res = new ListResource();
+        $res = new ListResource(meta: $page['meta']);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        foreach ($tasks->manualOrder() as $task) {
+        foreach ($page['items'] as $task) {
             $res->pushData(new WorkFolderTaskResource($task, $user));
         }
 

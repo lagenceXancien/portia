@@ -13,11 +13,11 @@ use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\Video\VideoServiceInterface;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\InputMediaStore;
 use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
 use Psr\Http\Message\StreamFactoryInterface;
-use Psr\Http\Message\UploadedFileInterface;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
@@ -30,6 +30,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         private Client $client,
         private CostCalculator $calc,
         private CdnInterface $cdn,
+        private InputMediaStore $inputs,
         private ModelRegistry $registry,
         private BillingService $billing,
         private EntityManagerInterface $em,
@@ -53,10 +54,10 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         }
 
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
 
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
@@ -77,18 +78,13 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         }
 
         if (isset($params['frames'])) {
-            /** @var UploadedFileInterface $frame */
-            $frame = $params['frames'][0];
-
-            $stream = $frame->getStream();
-            $stream->rewind();
-            $contents = $stream->getContents();
-
-            $filename = $frame->getClientFilename();
-            $extension = pathinfo($filename, PATHINFO_EXTENSION);
-
-            $key = $this->cdn->generatePath($extension, $workspace, $user);
-            $this->cdn->write($key, $contents);
+            // Already on the CDN -- the command handler stored it before we
+            // were called, and the store hands back that same object rather
+            // than writing the bytes twice.
+            $key = $this->inputs
+                ->store($params['frames'][0], $workspace, $user)
+                ->getObjectKey()
+                ->value;
 
             $data['input_reference'] = $this->streamFactory
                 ->createStreamFromResource($this->cdn->readStream($key));

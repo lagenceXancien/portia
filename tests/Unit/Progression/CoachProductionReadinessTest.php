@@ -164,7 +164,7 @@ final class CoachProductionReadinessTest extends TestCase
 
         self::assertSame('no_session', $json['programs'][0]['session_state']);
         self::assertSame(
-            'Prépare une première séance fiable à partir de ton travail récent.',
+            'Prepare a first reliable session from your recent work.',
             $json['programs'][0]['message']
         );
     }
@@ -280,7 +280,7 @@ final class CoachProductionReadinessTest extends TestCase
         self::assertSame('coach_generation_state', $json['object']);
         self::assertSame('blocked', $json['status']);
         self::assertSame('quality_rejected', $json['reason']);
-        self::assertStringContainsString('pas encore assez fiable', $json['message']);
+        self::assertStringContainsString('isn’t reliable enough yet', $json['message']);
     }
 
     public function testSessionCannotCompleteWithoutValidatedAttempts(): void

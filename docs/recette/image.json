@@ -1,0 +1,1226 @@
+{
+  "id": "image",
+  "title": "Studio Image",
+  "hook": "Créer, retoucher et décliner un visuel sans quitter Portia. À vous de juger si un visuel client pourrait sortir d'ici.",
+  "cost": "Coût : ≈ 30 crédits",
+  "kit": [
+    "Une idée de visuel simple (un produit, une ambiance)",
+    "Une image à retoucher (facultatif)"
+  ],
+  "warn": "avant chaque envoi, mettez la qualité sur « Faible » : environ 5 crédits l'image au lieu de 160.",
+  "intro": "Le Studio Image sert à produire des visuels sans partir d'une page blanche. En agence, on s'en sert pour montrer vite une piste créative à un client, pour obtenir plusieurs propositions d'un même visuel, pour retoucher une photo (changer un fond, effacer un objet, modifier une zone précise) ou pour améliorer la définition d'une image. Vous décrivez ce que vous voulez en une phrase, ou vous partez d'une photo, et un modèle d'IA fabrique l'image. Ce cahier vous fait parcourir tout le Studio : la première image, les réglages, la retouche au pinceau, les variantes, le mode atelier, le passage à la vidéo, le mode privé, les crédits et les droits. À chaque étape, vous apprenez à quoi sert la fonction et quand l'utiliser, puis vous vérifiez qu'elle marche. Vous pourrez ensuite la montrer à vos collègues. Comptez 2 heures pour tout faire, ou une phase à la fois. L'adresse du module se termine par /app/imagine. Depuis le 08/10, l'application tourne sur la version 5.1 : le mode privé, les raccourcis clavier dans les menus et le partage avec la communauté sont nouveaux. Les modèles proposés et leurs prix sont réglés sur le serveur : si l'écran diffère de ce cahier, notez-le.",
+  "prereq": "Un compte membre de l'espace « L'Agence X » sur https://recette.avatawork.com (passez d'abord le Module 0 « Premiers pas » si ce n'est pas fait). Les crédits de l'espace sont partagés et limités (3 000 par mois, environ 800 restants le 09/10) : chaque image coûte de vrais crédits. Au départ, le Studio propose souvent GPT Image 2 en qualité « Élevé », soit environ 160 crédits l'image. Réglez sa pastille de qualité sur « Faible » (4 à 8 crédits l'image, étape 1.2) pour tous vos essais, et lisez toujours le nombre à côté de la pièce avant d'envoyer. Prévoyez deux photos jpg ou png légères (un portrait et un objet sur fond simple, moins de 2 Mo), un PDF, une photo HEIC d'iPhone si vous en avez, et un téléphone. Pour le partage, prévoyez un second testeur du même espace. Certaines étapes demandent un administrateur ou un autre forfait : elles le disent, passez-les si vous n'avez pas l'aide nécessaire.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Premier contact",
+      "lead": "On ouvre le Studio, on se repère, on lance une première image peu coûteuse.",
+      "why": "C'est par là que tout utilisateur commence, et par là que vous commencerez chaque formation. On y vient quand on découvre le Studio ou qu'on a besoin d'une image tout de suite. Réussir une première image avant de voir les réglages montre que le principe est simple : une phrase, un envoi, une image.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le Studio Image",
+          "why": "Un client vous demande un visuel pour un post et vous ouvrez le Studio pour la première fois. Cette étape sert à repérer trois zones : la barre du haut pour naviguer, le centre où l'image apparaîtra, et le champ du bas où l'on écrit l'invite, c'est-à-dire la phrase qui décrit l'image voulue. Sous ce champ se trouvent l'outil, le modèle (le moteur d'IA qui dessine) et le coût annoncé. Savoir où est chaque chose évite de chercher devant un client.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, cliquez sur « Image ». L'adresse se termine par /app/imagine.",
+              "why": "C'est la porte d'entrée du Studio. Enregistrez l'adresse en favori pour y revenir directement."
+            },
+            {
+              "do": "Regardez l'écran sans cliquer. Au centre, le titre « Image » et la phrase « Utilisez votre imagination pour créer des images incroyables. ». En haut au centre, les onglets « Créations » et « Bibliothèque », plus « Modèles » s'il existe des modèles prêts à l'emploi et « Communauté » si elle est ouverte.",
+              "why": "« Créations » liste les images que vous avez faites, « Bibliothèque » ouvre la page de gestion de toutes vos images (cahier « Bibliothèque »), « Modèles » propose des recettes toutes prêtes (étape 3.5)."
+            },
+            {
+              "do": "En bas, repérez le champ « Tapez une invite ici... », puis la rangée en dessous : l'outil (par exemple « Créer »), le nom du modèle, des pastilles de réglages, l'engrenage, le nombre à côté de la pièce et la flèche d'envoi.",
+              "why": "L'outil dit ce que vous voulez faire, le modèle qui le fait, le nombre combien cela coûte en crédits, l'unité dans laquelle la plateforme compte ce que chaque génération consomme."
+            },
+            {
+              "do": "En haut à gauche, cliquez sur le mot « Image » : un menu propose Image, Vidéo et Musique. Fermez-le avec Échap.",
+              "why": "Ce menu relie les trois studios sans repasser par le menu de gauche. Le texte déjà écrit dans le champ vous suit d'un studio à l'autre (étape 4.4)."
+            },
+            {
+              "do": "En haut à droite, survolez les icônes : « Éditeur de prompt », « Réglages », « Mode atelier ». Cliquez sur « Réglages » puis refermez le panneau avec la croix.",
+              "why": "Le panneau Réglages réunit en une liste l'outil, le modèle, les options, les images de référence et le style. Ce sont les choix de la rangée du bas, présentés autrement, utiles sur un écran étroit. Le Mode atelier est vu à l'étape 5.2."
+            },
+            {
+              "do": "Dans le menu de gauche, repérez la liste « Récents · Image » et, à côté du bouton « + », l'icône en forme de fantôme si elle existe.",
+              "why": "« Récents » donne vos dernières images en un clic. Le fantôme est le mode privé, nouveau avec la version 5.1 (phase 6). Il n'apparaît que si votre forfait l'ouvre."
+            }
+          ],
+          "tip": "Si le bouton « Configurer les modèles » remplace le champ de saisie, aucun modèle n'est ouvert à votre compte : notez-le. Si l'écran s'ouvre directement sur la liste « Créations » avec le panneau Réglages, le Mode atelier est actif : cliquez sur son icône (tableau de bord) pour revenir à l'écran de départ.",
+          "say": "Repérez trois zones en ouvrant le Studio Image : la barre du haut pour naviguer, le centre où l'image apparaît et le champ du bas où l'on décrit ce que l'on veut.",
+          "what": "Que l'écran d'accueil s'affiche vite, sans erreur, et que ses zones se comprennent sans mode d'emploi.",
+          "more": [
+            "Rechargez la page avec F5 : l'écran est-il identique ?",
+            "Rétrécissez la fenêtre entre 768 et 1 024 pixels de large : le bouton « + » et le mode privé restent-ils accessibles ? (corrigé le 10/10)",
+            "Sans lire ce cahier, devinez à quoi servent les icônes du haut à droite. Notez ce que vous avez compris."
+          ],
+          "expect": "Écran « Image » complet, aucun message d'erreur, champ « Tapez une invite ici... » prêt, outil, modèle, nombre de crédits et flèche d'envoi visibles sous le champ.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Générer une première image, à petit prix",
+          "why": "Un client veut voir à quoi pourrait ressembler une affiche avant que vous ne briefiez un photographe. Cette étape fait la boucle complète : écrire l'invite, régler le prix, envoyer, recevoir l'image. Elle installe aussi le réflexe le plus important du Studio : lire le nombre de crédits avant chaque envoi. Au départ, le Studio reprend le dernier modèle que vous avez utilisé dans ce navigateur, sinon le premier de la liste, souvent GPT Image 2 en qualité élevée, à environ 160 crédits l'image.",
+          "how": [
+            {
+              "do": "Cliquez dans le champ et écrivez « Une tasse de café fumante sur une table en bois, lumière du matin. »",
+              "why": "Une bonne invite nomme le sujet, le décor et la lumière. Plus elle est précise, plus l'image ressemble à ce que vous imaginez."
+            },
+            {
+              "do": "Lisez le nombre à côté de la pièce, à gauche de la flèche d'envoi. Si le modèle est GPT Image 2, cliquez sur la pastille de qualité (elle affiche « Élevé ») et choisissez « Faible ». Relisez le nombre.",
+              "why": "Le nombre passe d'environ 160 à moins de 10 crédits. Pour un essai, la qualité faible suffit et préserve le budget commun de l'espace."
+            },
+            {
+              "do": "Appuyez sur Entrée (ou cliquez sur la flèche d'envoi).",
+              "why": "Cela envoie la demande au modèle. Maj + Entrée passe à la ligne sans envoyer, pour une invite en plusieurs paragraphes."
+            },
+            {
+              "do": "Regardez l'écran « Génération de l'image... », puis le résultat. Notez le temps d'attente.",
+              "why": "Le temps dépend du modèle. Le noter vous permettra de répondre à un collègue qui demande combien de temps prévoir."
+            },
+            {
+              "do": "Une fois l'image affichée, lisez la ligne « Que souhaitez-vous faire ? » et ses boutons sous le texte de l'invite.",
+              "why": "Elle propose les suites possibles (Nouveau, Modifier, Remixer, Animer en vidéo, Monter en vidéo, les pouces), détaillées à la phase 4. Savoir qu'elles existent évite de refaire une image quand une variante suffit."
+            }
+          ],
+          "tip": "Gardez la qualité « Faible » pour tous vos essais. Elle reste choisie d'une image à l'autre, mais « Nouveau », « Modifier » et tout changement de modèle la remettent à « Élevé » : relisez le coût à chaque fois. Si un autre modèle s'affiche, ouvrez la liste (étape 2.1) et comparez les nombres. Si l'onglet « Créations » était ouvert, l'image arrive en tête de la liste au lieu de s'ouvrir en grand.",
+          "say": "Quand vous lancez une image, écrivez une phrase précise, lisez le coût à côté de la flèche, baissez la qualité pour un essai, puis envoyez.",
+          "what": "Que la génération marche de bout en bout et que le coût annoncé baisse vraiment quand on baisse la qualité.",
+          "more": [
+            "Notez le nombre affiché pour chaque qualité (« Faible », « Moyen », « Élevé ») sans envoyer : l'écart vous paraît-il clair pour un utilisateur ?",
+            "Double-cliquez très vite sur la flèche : une seule image part-elle ?",
+            "Écrivez votre demande dans une autre langue que le français."
+          ],
+          "expect": "L'écran d'attente apparaît, puis l'image s'affiche en grand avec votre texte et la ligne « Que souhaitez-vous faire ? ». Le coût annoncé en qualité « Faible » est inférieur à 10 crédits.",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Quitter pendant l'attente",
+          "why": "Une génération peut prendre un moment et personne ne reste devant l'écran. On lance une image, puis on répond à un mail. Cette étape vérifie que le travail continue sans vous et vous apprend à retrouver l'image, sans la relancer par peur de l'avoir perdue, donc sans payer deux fois.",
+          "how": [
+            {
+              "do": "Lancez une nouvelle image avec un texte court, toujours en qualité « Faible ».",
+              "why": "Il faut une génération en cours pour tester l'attente, un texte court suffit."
+            },
+            {
+              "do": "Pendant l'attente, lisez la phrase sous « Génération de l'image... ». Elle dit d'abord « Cela peut prendre un moment. Veuillez patienter. », puis « Cela peut prendre un moment. Vous pouvez quitter cette page. » une fois la demande enregistrée.",
+              "why": "La seconde phrase est la promesse du Studio : le travail est confié au serveur. Selon le modèle, un pourcentage et une barre de progression s'affichent aussi."
+            },
+            {
+              "do": "Allez sur une autre page, le Chat par exemple, puis revenez sur « Image ».",
+              "why": "C'est ce que vous ferez dans la vraie vie. Revenir par le menu montre que la génération ne dépend pas de l'écran resté ouvert."
+            },
+            {
+              "do": "Cliquez sur l'onglet « Créations » ou sur la ligne de l'image dans « Récents · Image ».",
+              "why": "L'image doit y être, terminée, ou marquée « Génération en cours... » tant qu'elle n'est pas prête."
+            }
+          ],
+          "tip": "Le Studio vérifie l'avancement toutes les 5 secondes. Patientez deux minutes avant de signaler une image trop lente.",
+          "say": "Quand une image se fait attendre, quittez la page sans crainte : le travail continue et vous le retrouvez dans « Créations ».",
+          "what": "Qu'une génération en cours ne soit pas perdue quand on quitte la page, et qu'on la retrouve ensuite.",
+          "more": [
+            "Fermez l'onglet pendant l'attente, puis rouvrez /app/imagine : l'image est-elle dans « Créations » ?",
+            "Rechargez la page avec F5 en pleine génération.",
+            "Ouvrez le Studio dans deux onglets et lancez une image dans chacun."
+          ],
+          "expect": "La génération continue sans vous. L'image est dans « Créations », terminée ou marquée « Génération en cours... ».",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Régler sa génération",
+      "lead": "Modèle, format, nombre d'images et qualité, style, aides à l'écriture.",
+      "why": "Un brief d'agence dit ce qu'on veut voir, mais aussi la forme (carré pour un post, paysage pour une bannière, vertical pour une story), le nombre de propositions et l'ambiance. On vient ici pour traduire ces consignes en réglages, et pour se faire aider quand l'écriture de la phrase bloque.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Choisir un modèle",
+          "why": "Un modèle est un moteur d'IA. Chacun a sa façon de dessiner, sa vitesse, ses réglages et son prix, et la liste dépend de votre forfait et de l'outil choisi. Quand un visuel compte, on essaie la même invite avec deux ou trois modèles et on garde le meilleur rendu. Pour un essai, on choisit en lisant le coût annoncé.",
+          "how": [
+            {
+              "do": "Sous le champ, cliquez sur le nom du modèle (logo, nom et petites flèches).",
+              "why": "Cela ouvre la fenêtre « Modes & Modèles », qui liste les modèles de l'outil en cours (« Créer » au départ). Sans l'ouvrir, vous subissez le modèle choisi tout seul."
+            },
+            {
+              "do": "Parcourez les cartes. Survolez les petites icônes « Expérimental » et « Optimisé pour la vitesse » quand elles existent.",
+              "why": "Chaque carte donne le nom, le fournisseur et une courte description. « Expérimental » invite à comparer avant un livrable, « Optimisé pour la vitesse » signale un modèle rapide."
+            },
+            {
+              "do": "Tapez un mot dans « Rechercher des modèles », puis effacez-le.",
+              "why": "Utile quand la liste est longue. La recherche porte sur le nom, le fournisseur et la description."
+            },
+            {
+              "do": "Survolez une carte et cliquez sur la punaise « Épingler ».",
+              "why": "Un modèle épinglé remonte en tête de liste. L'épingle est gardée dans ce navigateur, pas dans votre compte : elle ne vous suit pas sur un autre ordinateur."
+            },
+            {
+              "do": "Cliquez sur une carte : la fenêtre se ferme et le modèle est choisi. Rouvrez-la et cliquez sur « Confirmer » en bas.",
+              "why": "Un clic sur une carte suffit. « Confirmer » ne fait que fermer la fenêtre, ce qui peut surprendre."
+            },
+            {
+              "do": "Relisez le nom du modèle et le coût sous le champ, puis revenez à GPT Image 2 en qualité « Faible » (ou au modèle le moins cher que vous avez repéré).",
+              "why": "Le coût change avec le modèle. Les réglages et les images ajoutées sont remis à zéro à chaque changement de modèle : il faut donc refaire le réglage de qualité."
+            }
+          ],
+          "tip": "Repères relevés dans le registre des modèles et à l'écran le 09/10 : GPT Image 2 coûte environ 160 crédits en qualité « Élevé » et 4 à 8 en « Faible », Krea 2 Medium Turbo environ 16,50. L'écran fait foi. Ne confondez pas la fenêtre « Modes & Modèles » (les moteurs d'IA) avec l'onglet « Modèles » (les recettes prêtes, étape 3.5).",
+          "say": "Comparez la même invite sur deux ou trois modèles quand le rendu compte, et lisez le coût de chacun avant d'envoyer.",
+          "what": "Que le choix du modèle soit compréhensible et que le modèle choisi soit bien celui qui travaille.",
+          "more": [
+            "Cliquez sur la petite flèche en bas à droite d'une carte (« Voir les détails du modèle ») : où arrivez-vous ?",
+            "Épinglez deux modèles, rechargez la page : remontent-ils en tête ?",
+            "Changez de modèle après avoir réglé une pastille : l'écran vous prévient-il que le réglage est perdu ?"
+          ],
+          "expect": "Le modèle choisi s'affiche sous le champ, le coût se met à jour, les modèles épinglés remontent en tête.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Format, nombre d'images, qualité et variantes",
+          "why": "Le brief demande un carré pour Instagram et trois pistes au choix. Le format est le rapport entre largeur et hauteur (1:1 carré, 16:9 paysage, 9:16 vertical) : le fixer avant de générer évite de recadrer. Le nombre d'images donne plusieurs variantes d'un coup, présentées côte à côte. La qualité règle la finition. Chacun de ces choix change le prix, c'est pourquoi on relit le coût après chaque réglage.",
+          "how": [
+            {
+              "do": "Sous le champ, repérez les pastilles de réglages du modèle (trois au plus). Avec GPT Image 2 : le nombre d'images, la taille (« 4:3 » au départ) et la qualité.",
+              "why": "Les pastilles montrent les réglages les plus utiles du modèle choisi, sans ouvrir de fenêtre. Elles changent avec le modèle et n'existent que sur un écran large (plus de 1 024 pixels)."
+            },
+            {
+              "do": "Cliquez sur la pastille de taille et choisissez « 1:1 ». Une coche marque le choix. Relisez le coût.",
+              "why": "Le format se fixe avant la création. Sur GPT Image 2, la taille change aussi le prix (en qualité « Faible » : 4 crédits en 16:9, 5 en 4:3, 6 en 1:1)."
+            },
+            {
+              "do": "Réglez le nombre d'images sur 2 et relisez le coût : il double. Envoyez.",
+              "why": "Le coût annoncé est le prix d'une image multiplié par le nombre demandé. Deux variantes en qualité « Faible » restent bon marché."
+            },
+            {
+              "do": "Sur le résultat, repérez les deux vignettes sous la grande image et cliquez sur la seconde.",
+              "why": "Les vignettes permettent de passer d'une variante à l'autre. La grande image, le téléchargement et la copie portent sur la variante affichée."
+            },
+            {
+              "do": "Cliquez sur l'engrenage « Afficher les options liées au modèle ». La fenêtre « Options » liste tous les réglages, avec « Réinitialiser » en haut si l'un a bougé. Un point rouge sur l'engrenage signale un réglage modifié.",
+              "why": "La fenêtre montre aussi les réglages sans pastille (format de fichier, graine, réglages avancés). « Réinitialiser » remet les valeurs d'origine et retire les images ajoutées, « Confirmer » ferme seulement la fenêtre."
+            }
+          ],
+          "tip": "Avant de réinitialiser, notez que vous perdrez la qualité « Faible » : remettez-la ensuite. La graine, quand le modèle la propose, est le nombre de départ du tirage au hasard de l'IA : la réutiliser aide à reproduire un résultat.",
+          "say": "Choisissez le format et le nombre de variantes avant de générer, et relisez le coût après chaque réglage.",
+          "what": "Que les réglages soient accessibles, que le coût suive et que les variantes se consultent facilement.",
+          "more": [
+            "Ouvrez le panneau « Réglages » en même temps : la taille choisie sur la pastille y est-elle la même ?",
+            "Dans « Détails » (étape 4.2), les dimensions correspondent-elles au format demandé ?",
+            "Demandez 4 images : le coût est-il multiplié par 4 avant l'envoi ?"
+          ],
+          "expect": "Chaque réglage se voit sur sa pastille, le coût suit le nombre d'images et la taille, les deux variantes s'affichent en vignettes cliquables.",
+          "shot": "2.2"
+        },
+        {
+          "id": "2.3",
+          "title": "Appliquer un style",
+          "why": "Sur une campagne, tous les visuels doivent partager la même ambiance, par exemple une lumière dorée et un grain de pellicule. Un style est un court texte de rendu que le Studio ajoute à la fin de votre invite au moment de l'envoi, sans que vous ayez à le recopier. Il y en a de trois origines : Portia, les vôtres et ceux de l'équipe. Pour une consigne qui ne vaut que pour une image, écrivez-la dans l'invite.",
+          "how": [
+            {
+              "do": "Sous le champ, cliquez sur la pastille « Style » (icône palette).",
+              "why": "Elle ouvre le menu des styles. Elle n'existe que sur un écran large, sinon les styles sont dans le panneau « Réglages »."
+            },
+            {
+              "do": "Choisissez un style : chaque ligne a une vignette et un nom en #mot-clé. La pastille prend ce nom.",
+              "why": "Le menu montre six styles au plus, les vôtres d'abord, puis ceux de l'équipe, puis ceux de Portia."
+            },
+            {
+              "do": "Rouvrez la pastille et cliquez sur « Tous les styles ». Dans la fenêtre « Styles », essayez les filtres « Tous », « Avatawork », « Les miens », « Équipe » et le champ « Rechercher un style ».",
+              "why": "La fenêtre montre toute la bibliothèque de styles, le menu seulement un extrait."
+            },
+            {
+              "do": "Cliquez sur une tuile pour l'appliquer, écrivez une demande simple et générez en qualité « Faible ».",
+              "why": "Un clic applique le style et ferme la fenêtre. À l'envoi, le texte du style complète votre phrase."
+            },
+            {
+              "do": "Retirez le style avec « Aucun » en tête du menu de la pastille.",
+              "why": "Le style reste actif d'une image à l'autre, même après « Nouveau ». Le retirer évite de teinter les images suivantes par erreur."
+            }
+          ],
+          "tip": "Le texte que vous avez tapé ne change pas : le style s'y ajoute seulement à l'envoi. Ouvrez ensuite « Détails » pour voir l'invite complète réellement envoyée.",
+          "say": "Appliquez un style pour garder la même ambiance d'une image à l'autre, et retirez-le quand vous n'en voulez plus.",
+          "what": "Que les styles se choisissent en un clic et se voient dans le résultat.",
+          "more": [
+            "Appliquez un style puis changez de modèle : le style reste-t-il ?",
+            "Cherchez un style avec une faute ou sans accent.",
+            "Après la génération, ouvrez « Détails » : le texte du style apparaît-il à la fin de l'invite ?"
+          ],
+          "expect": "Le style choisi s'affiche sur la pastille, son effet se voit sur l'image, et « Aucun » redonne un rendu neutre.",
+          "shot": "2.3"
+        },
+        {
+          "id": "2.4",
+          "title": "Créer son propre style",
+          "why": "Chaque client a son univers visuel. Créer un style fixe cet univers une fois, sous un nom court, pour que toute l'équipe le retrouve en un clic. C'est le texte de rendu (lumière, couleurs, matière, cadrage) qui agit sur les images. L'image ajoutée ne sert que de vignette et n'est jamais envoyée au modèle. Créer un style ne coûte aucun crédit.",
+          "how": [
+            {
+              "do": "Ouvrez « Tous les styles », puis cliquez sur « Créer ». Si ce bouton est absent, notez-le.",
+              "why": "« Créer » n'apparaît que si le forfait de l'espace permet de créer des styles. Son absence est une information à transmettre."
+            },
+            {
+              "do": "Dans « Nouveau style », cliquez sur « Ajouter une image » et choisissez un jpg, png ou webp.",
+              "why": "Cette image devient la vignette du style. Choisissez-en une qui évoque le rendu pour le reconnaître d'un coup d'œil."
+            },
+            {
+              "do": "Dans « Nom court », tapez « test-recette ». Dans « Le rendu, en quelques mots », décrivez la lumière, les couleurs, la matière.",
+              "why": "Le nom court devient le #mot-clé. Le texte de rendu sera ajouté à chaque invite qui utilise ce style : c'est lui qui produit l'effet."
+            },
+            {
+              "do": "Laissez « Visibilité » sur « Moi seulement » et cliquez sur « Créer et appliquer ».",
+              "why": "Pour un essai, gardez le style privé. « Toute l'équipe » le montrerait à vos collègues ; ce choix est grisé si le forfait ne permet pas le partage. Le bouton reste grisé tant que l'image, le nom et le texte manquent."
+            },
+            {
+              "do": "Retrouvez le style dans « Les miens », survolez sa tuile et cliquez sur la corbeille.",
+              "why": "Supprimer un style d'essai garde la bibliothèque propre. Attention : la suppression est immédiate, sans demande de confirmation. Une notification « Style supprimé. » la confirme."
+            }
+          ],
+          "tip": "Le nom court accepte 40 caractères et le texte 2 000. Le nom est mis en minuscules, les espaces deviennent des tirets et les symboles sont retirés. Sur la tuile d'un de vos styles, une seconde icône le partage avec l'équipe ou le rend de nouveau privé.",
+          "say": "Créez un style avec un nom court et une description du rendu : c'est le texte qui agit, l'image ne sert que de vignette.",
+          "what": "Que la création d'un style soit guidée et que ses limites soient claires.",
+          "more": [
+            "Tapez des espaces et des symboles dans le nom : comment s'affiche le #mot-clé ?",
+            "Survolez la tuile : les icônes de partage et de suppression sont-elles compréhensibles sans infobulle ?",
+            "Une suppression sans confirmation vous paraît-elle acceptable ? Notez votre avis."
+          ],
+          "expect": "La notification « Style test-recette créé et appliqué. » (ou proche) apparaît, le style est dans « Les miens » et disparaît après suppression.",
+          "shot": null
+        },
+        {
+          "id": "2.5",
+          "title": "Les aides à l'écriture",
+          "why": "Devant une page blanche, ou quand la demande du client tient en trois mots, on perd du temps. « Surprenez-moi » écrit une invite à votre place, « Améliorer » réécrit la vôtre en plus riche, et l'éditeur de prompt ouvre une discussion avec un assistant pour la peaufiner. Ces aides écrivent seulement dans le champ : c'est vous qui décidez d'envoyer.",
+          "how": [
+            {
+              "do": "Champ vide, cliquez sur le bouton « Surprenez-moi » placé dans le champ : une invite s'écrit.",
+              "why": "Utile pour trouver une idée ou voir à quoi ressemble une invite bien construite. Le bouton disparaît dès que vous tapez."
+            },
+            {
+              "do": "Effacez, écrivez « un chat sur un toit » et attendez une seconde : un bouton « Améliorer » apparaît à la fin du texte. Cliquez dessus.",
+              "why": "Le Studio réécrit la phrase en version plus riche (sujet, décor, lumière, cadrage) sans changer l'idée. Ne le confondez pas avec l'outil « Améliorer » de l'étape 3.6, qui améliore une image."
+            },
+            {
+              "do": "En haut à droite, cliquez sur l'icône « Éditeur de prompt » : une discussion s'ouvre sur votre texte. Quand une réponse vous plaît, cliquez sur « Utiliser ce texte ».",
+              "why": "La discussion sert à affiner l'invite en échangeant. « Utiliser ce texte » recopie la réponse dans le champ."
+            },
+            {
+              "do": "Ouvrez « Options » (l'engrenage) et cherchez le champ « Invite négatif ». Il n'existe que pour certains modèles, pas pour GPT Image 2.",
+              "why": "L'invite négative liste ce que l'on ne veut pas voir. Seuls les modèles qui savent s'en servir la proposent."
+            }
+          ],
+          "tip": "Ces aides ne lancent aucune image, mais elles font appel à un modèle de texte : par défaut, la plateforme compte ce petit coût en crédits. Regardez votre solde avant et après. Si un bouton est absent, l'administrateur l'a coupé : notez-le.",
+          "say": "Quand l'inspiration manque, demandez « Surprenez-moi » pour une idée ou « Améliorer » pour enrichir votre phrase, puis relisez avant d'envoyer.",
+          "what": "Que « Surprenez-moi », « Améliorer » et l'éditeur de prompt aident vraiment à écrire.",
+          "more": [
+            "Cliquez plusieurs fois de suite sur « Améliorer » : le texte s'allonge-t-il sans fin ?",
+            "Essayez « Améliorer » sur un texte en anglais : la réponse reste-t-elle en anglais ?",
+            "Coupez la connexion et cliquez sur « Surprenez-moi » : le message d'erreur est-il en français ?"
+          ],
+          "expect": "Le texte proposé apparaît dans le champ et reste modifiable. Les boutons se grisent pendant l'écriture.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Partir d'une image ou d'une recette",
+      "lead": "Images de référence, retouche « Modifier », pinceau, modèles prêts à l'emploi et outils spécialisés.",
+      "why": "Dans le travail réel, on part rarement de rien : la photo d'un produit envoyée par le client, un visuel déjà validé à décliner, une recette maison qui donne toujours le même résultat. Cette rubrique montre comment donner un point de départ au Studio, et comment retoucher une image plutôt que la refaire.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Ajouter une image de référence depuis l'ordinateur",
+          "why": "Un client vous envoie la photo de son produit et veut le voir dans un décor d'hiver. Une image de référence est une photo donnée au modèle comme point de départ, au lieu de lui faire imaginer l'objet à partir de mots. C'est ce qui permet de garder un produit ou une ambiance réels. Tous les modèles ne l'acceptent pas, et chacun fixe un nombre maximum (GPT Image 2 en accepte jusqu'à 10).",
+          "how": [
+            {
+              "do": "Avec un modèle qui accepte des images, repérez le « + » (infobulle « Ajouter des images ») à gauche de la rangée. S'il est absent, ce modèle n'en accepte pas : notez lequel.",
+              "why": "Le « + » n'apparaît que lorsque le modèle choisi accepte des images."
+            },
+            {
+              "do": "Cliquez sur le « + ». Selon le modèle, le choix de fichier s'ouvre tout de suite, ou un petit menu propose une ligne « Ordinateur » et une ligne « Bibliothèque ».",
+              "why": "Le menu n'apparaît que lorsqu'il y a vraiment un choix à faire entre un fichier de l'ordinateur et une image déjà créée (étape 3.2)."
+            },
+            {
+              "do": "Choisissez une photo jpg ou png. Une petite pile de vignettes apparaît. Cliquez dessus pour la déplier, cliquez sur une vignette pour la voir en grand, survolez-la pour voir la croix « Supprimer ».",
+              "why": "La vignette confirme que la photo partira avec la demande. La voir en grand permet de vérifier que c'est la bonne avant de dépenser."
+            },
+            {
+              "do": "Écrivez « Reprends ce produit dans un décor d'hiver. » et générez en qualité « Faible ».",
+              "why": "La photo seule ne dit pas ce que vous attendez. La phrase dit ce que le modèle doit en faire."
+            },
+            {
+              "do": "Recommencez en faisant glisser une image depuis votre bureau sur le champ de saisie.",
+              "why": "Le glisser-déposer est un raccourci : le fichier va dans la première zone de référence qui a encore de la place."
+            }
+          ],
+          "tip": "Les formats ouverts sont jpg, png et webp. Prenez une photo légère pour que le test reste rapide. N'ajoutez que des images dont vous avez le droit de vous servir. Changer de modèle retire les images ajoutées.",
+          "say": "Quand vous avez une vraie photo à respecter, ajoutez-la comme image de référence et dites ce que le modèle doit en faire.",
+          "what": "Que l'ajout d'une photo se fasse facilement et que l'IA s'en inspire vraiment.",
+          "more": [
+            "Ajoutez plus d'images que le maximum du modèle : que se passe-t-il ?",
+            "Glissez un PDF ou une photo HEIC d'iPhone sur le champ : le refus est-il expliqué ?",
+            "Changez de modèle alors qu'une vignette est en place : l'écran vous prévient-il qu'elle est retirée ?"
+          ],
+          "expect": "La vignette est visible, l'image part avec la demande et le résultat s'en inspire.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Joindre une image déjà créée",
+          "why": "Hier vous avez créé un visuel que le client a aimé, aujourd'hui il en demande une version affiche. Plutôt que de télécharger l'image puis de la renvoyer, vous la prenez parmi vos images déjà créées. Ici l'image sert d'inspiration à une nouvelle création, alors que « Modifier » (étape 3.3) retouche l'image elle-même.",
+          "how": [
+            {
+              "do": "Cliquez sur le « + » et choisissez la ligne marquée « Bibliothèque ». Sinon, ouvrez « Réglages » et cliquez sur la case en pointillés « BIBLIOTHÈQUE ».",
+              "why": "Les deux mènent à la même fenêtre. La case n'existe que si le modèle sait relire une image du Studio."
+            },
+            {
+              "do": "Dans « Vos images générées », cliquez sur une image (elle se coche), puis sur « Utiliser cette image ».",
+              "why": "La fenêtre ne liste que vos images terminées. Le bouton reste grisé tant que rien n'est coché."
+            },
+            {
+              "do": "Si plusieurs images sont permises, essayez d'en cocher une de trop et lisez le message. Cliquez sur « Charger plus » en bas si vous avez plus de 24 images.",
+              "why": "Le message dit combien vous pouvez en choisir (« Vous pouvez choisir … images au maximum. »). La liste se charge par paquets de 24."
+            },
+            {
+              "do": "Écrivez « Reprends cette image en version affiche verticale. » et générez en qualité « Faible ».",
+              "why": "Comme pour une photo de l'ordinateur, la phrase dit ce que le modèle doit faire de la référence."
+            }
+          ],
+          "tip": "Une liste vide affiche « Aucune image générée pour le moment. Créez une image, elle apparaîtra ici. ». Générez d'abord une image (étape 1.2).",
+          "say": "Réutilisez une image déjà créée par la Bibliothèque du « + », sans la télécharger ni la renvoyer.",
+          "what": "Qu'on réutilise facilement ce qu'on a déjà généré.",
+          "more": [
+            "Une image encore en cours de génération est-elle proposée ?",
+            "Retirez l'image choisie avec la croix puis rouvrez la liste : la sélection est-elle remise à zéro ?",
+            "Les images d'un collègue apparaissent-elles ici ? Devraient-elles ?"
+          ],
+          "expect": "L'image choisie apparaît en vignette de référence et la génération part avec elle.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Retoucher avec « Modifier »",
+          "why": "Le client dit « c'est très bien, mais ajoutez un voile de brume ». Plutôt que de refaire l'image et de perdre ce qui plaisait, vous décrivez le changement sur l'image elle-même. Le résultat est une nouvelle image, l'original reste intact. Sans zone peinte, la consigne vaut pour toute l'image. Pour viser un endroit précis, passez au pinceau (étape 3.4).",
+          "how": [
+            {
+              "do": "Ouvrez une image terminée, puis cliquez sur « Modifier » sous l'image.",
+              "why": "Le Studio passe sur l'outil « Modifier » et choisit lui-même un modèle de retouche : celui de l'image s'il sait retoucher au pinceau, sinon GPT Image 2 en priorité s'il est dans votre forfait."
+            },
+            {
+              "do": "Vérifiez que l'outil indique « Modifier », que le champ affiche « Décris la modification à apporter à cette image » et que l'image est en vignette.",
+              "why": "Ces signes confirment que vous retouchez cette image-là."
+            },
+            {
+              "do": "Relisez le coût. Si la qualité est revenue à « Élevé », remettez-la sur « Faible ».",
+              "why": "Changer de modèle remet les réglages à zéro : sans ce réflexe, une simple retouche peut coûter environ 160 crédits."
+            },
+            {
+              "do": "Écrivez « Ajoute un léger voile de brume en arrière-plan. » et envoyez.",
+              "why": "C'est la modification que le modèle applique à l'image."
+            },
+            {
+              "do": "Ouvrez « Créations » et comparez avec l'original.",
+              "why": "Les deux images existent côte à côte. Les comparer montre ce qui a changé et si le reste a été respecté."
+            }
+          ],
+          "tip": "Si « Modifier » est absent sous l'image, aucun modèle de retouche n'est ouvert à votre forfait : notez-le. Le champ tutoie (« Décris la modification… ») alors que le reste du Studio vouvoie : à signaler.",
+          "say": "Quand une image est presque bonne, utilisez « Modifier » pour décrire le changement au lieu de tout recommencer, et vérifiez le coût avant d'envoyer.",
+          "what": "Qu'on puisse retoucher une image déjà créée en décrivant le changement voulu.",
+          "more": [
+            "Retouchez le résultat d'une retouche, deux fois de suite.",
+            "Envoyez sans rien écrire : survolez la flèche grisée, quel message lisez-vous ?",
+            "Retirez la vignette de l'image avec la croix avant d'envoyer : que devient la demande ?"
+          ],
+          "expect": "Une nouvelle image proche de l'originale avec le changement demandé. L'originale est toujours dans « Créations ».",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Le pinceau",
+          "why": "Le client aime tout, sauf la couleur de la tasse. Le pinceau sert à peindre sur l'image la zone à changer, appelée masque. Le Studio annonce alors que seule la zone peinte sera modifiée, ce que vous vérifiez sur le résultat. Tous les modèles ne savent pas travailler avec un masque : GPT Image 2 le sait, et coûte peu en qualité « Faible ».",
+          "how": [
+            {
+              "do": "Depuis un résultat, cliquez sur « Modifier » comme à l'étape 3.3.",
+              "why": "Le pinceau n'apparaît que lorsqu'une image est à retoucher, jamais sur l'outil « Créer »."
+            },
+            {
+              "do": "À côté du « + », cliquez sur le pinceau (infobulle « Sélectionner la zone à modifier »).",
+              "why": "Si le modèle choisi ne gère pas le masque, ce clic bascule sur un modèle qui le gère, garde l'image et l'annonce par une notification. S'il n'y en a aucun dans votre forfait, une notification le dit."
+            },
+            {
+              "do": "L'écran « Modifier l'image » s'ouvre avec « Aucune sélection. L'instruction s'appliquera à toute l'image. ». Peignez une zone à la souris : le texte devient « Seule la zone peinte sera modifiée. ».",
+              "why": "Ce texte sert de contrôle : tant qu'il parle de toute l'image, aucune zone n'est prise en compte."
+            },
+            {
+              "do": "Essayez « Gomme », « Réduire le pinceau », « Agrandir le pinceau », la flèche « Annuler », « Rétablir » et la corbeille « Effacer la sélection ».",
+              "why": "La gomme corrige un trait trop large. La taille va de 12 à 160 pixels. Annuler et Rétablir reviennent trait par trait. La corbeille repart de zéro."
+            },
+            {
+              "do": "Remettez la qualité sur « Faible » si besoin, décrivez le changement dans le champ et envoyez.",
+              "why": "Le pinceau dit où, la phrase dit quoi. Sur certains outils, une zone peinte suffit sans phrase."
+            }
+          ],
+          "tip": "Échap ou la croix ferme l'éditeur et la zone peinte est gardée. Si le modèle ne gère pas les masques, un message propose GPT Image 2 pour les modifications ciblées. La zone peinte est effacée une fois la retouche envoyée.",
+          "say": "Quand le changement concerne une zone précise, peignez cette zone avec le pinceau puis décrivez la modification.",
+          "what": "Qu'on puisse ne modifier qu'une zone de l'image en la peignant.",
+          "more": [
+            "Peignez, fermez l'éditeur, rouvrez-le : la zone est-elle conservée ?",
+            "Peignez, puis effacez tout à la gomme : « Effacer la sélection » se grise-t-il ?",
+            "Sur tablette ou téléphone, peignez avec le doigt : la page défile-t-elle ou le trait se dessine-t-il ?"
+          ],
+          "expect": "La zone peinte se voit sur l'image, seule cette zone change dans le résultat, Annuler et Rétablir marchent trait par trait.",
+          "shot": "3.4"
+        },
+        {
+          "id": "3.5",
+          "title": "Partir d'un modèle prêt à l'emploi",
+          "why": "Une agence veut que tout le monde obtienne le même type de visuel, par exemple un packshot sur fond uni, sans que chacun réinvente la bonne phrase. Un modèle prêt à l'emploi est une recette préparée par un administrateur (texte, réglages, parfois moteur d'IA), à ne pas confondre avec les moteurs de l'étape 2.1. Certains laissent modifier le texte. D'autres sont verrouillés : leur recette reste cachée et vous fournissez seulement ce qu'ils demandent, comme une photo.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Modèles » en haut. S'il est absent, aucun modèle n'existe pour le Studio Image : notez-le et passez l'étape. Sur grand écran, une rangée de modèles peut aussi apparaître au-dessus du champ, terminée par « Voir tous les modèles ».",
+              "why": "L'onglet n'existe que s'il y a au moins un modèle actif. La rangée ne s'affiche qu'à partir de cinq modèles, sur grand écran, quand rien d'autre n'est ouvert."
+            },
+            {
+              "do": "Faites défiler la grille jusqu'à la carte « Charger plus » si elle existe.",
+              "why": "Les modèles se chargent par paquets."
+            },
+            {
+              "do": "Cliquez sur un modèle. Une pastille à son nom apparaît sous le champ. Lisez le champ (par exemple « Prêt à partir… ») et survolez la flèche d'envoi pour lire ce qui manque (par exemple « Ajoutez une photo pour utiliser ce modèle »).",
+              "why": "Un modèle libre vous donne son texte à réécrire. Un modèle verrouillé dit dans le champ qu'il est prêt, et la flèche dit ce qu'il attend. Les pastilles de réglages disparaissent tant qu'un modèle est choisi."
+            },
+            {
+              "do": "Lisez le coût, fournissez ce qu'il demande et générez. Sur le résultat, repérez « Fait avec » et le bouton « Utiliser ce modèle ».",
+              "why": "« Fait avec » garde la trace de la recette. « Utiliser ce modèle » la rejoue sur une autre photo sans repasser par la grille."
+            },
+            {
+              "do": "Survolez la pastille du modèle sous le champ et cliquez sur la petite croix « Effacer le modèle ».",
+              "why": "C'est la façon de renoncer à la recette et de retrouver un champ libre."
+            }
+          ],
+          "tip": "Un modèle verrouillé cache aussi son moteur et ses réglages : vous ne pouvez pas baisser sa qualité, lisez donc le coût avant d'envoyer et renoncez s'il est élevé. Une carte avec un cadenas porte l'infobulle « Mettre à niveau le forfait » et mène à la Facturation.",
+          "say": "Quand vous voulez un résultat répétable, partez d'un modèle prêt à l'emploi et fournissez seulement ce qu'il demande.",
+          "what": "Que les modèles prêts à l'emploi se trouvent, se comprennent, et que ceux qui sont réservés le disent.",
+          "more": [
+            "Appliquez un modèle puis cliquez sur sa croix : le champ est-il vidé ?",
+            "Cliquez sur une carte avec un cadenas : où arrivez-vous ?",
+            "Pour un modèle qui demande deux photos, n'en ajoutez qu'une et survolez la flèche : le message est-il clair ?"
+          ],
+          "expect": "Le modèle appliqué guide la saisie, le résultat porte « Fait avec » et « Utiliser ce modèle » rejoue la recette.",
+          "shot": "3.5"
+        },
+        {
+          "id": "3.6",
+          "title": "Les outils spécialisés",
+          "why": "Retirer un fond, effacer un objet, embellir un visage ou améliorer la définition sont des tâches précises, qui demandent un modèle précis. La pastille d'outil dit ce que vous voulez faire, et le Studio réduit la liste des modèles à ceux qui savent le faire. Les outils possibles sont Créer, Modifier, Fond, Objet, Produit, Visage, Essayage, Motif, Vectoriser et Améliorer, plus « Tous ».",
+          "how": [
+            {
+              "do": "Sous le champ, cliquez sur la pastille d'outil (elle affiche par exemple « Créer »). Seuls les outils qui ont au moins un modèle sont listés.",
+              "why": "« Fond » retire ou remplace l'arrière-plan, « Objet » efface un élément, « Produit » crée des visuels produit, « Visage » améliore les portraits, « Essayage » essaie des vêtements sur une image, « Motif » crée des motifs répétables, « Vectoriser » produit un visuel vectoriel, « Améliorer » augmente la définition."
+            },
+            {
+              "do": "Choisissez « Fond ». La liste des modèles se réduit et le curseur revient dans le champ.",
+              "why": "Changer d'outil change les modèles proposés et les zones d'ajout de photo. Le curseur confirme que le clic a été pris en compte."
+            },
+            {
+              "do": "Avant d'ajouter une photo, survolez la flèche d'envoi grisée et lisez le message (« Ajoutez : … »). Puis ajoutez une photo au sujet net, lisez le coût et envoyez.",
+              "why": "Un outil de retouche a besoin d'une photo, et la flèche dit laquelle manque. Le coût de ces outils n'est pas forcément plus bas que celui d'une création."
+            },
+            {
+              "do": "Choisissez « Objet » avec une photo en place : le pinceau apparaît à côté du « + ».",
+              "why": "Pour effacer un objet, on peut peindre la zone. Si le modèle d'« Objet » ne gère pas le masque, le pinceau bascule sur un modèle de « Modifier » et le dit."
+            },
+            {
+              "do": "Comparez le résultat avec l'original.",
+              "why": "Le résultat d'une retouche doit rester fidèle à la photo de départ : c'est le vrai test."
+            }
+          ],
+          "tip": "Le prix des outils spécialisés est réglé par l'administrateur et n'apparaît qu'à l'écran : notez-le pour chacun. « Visage » et « Essayage » travaillent sur une vraie personne : dans « Options », activez l'interrupteur « Consentement de la personne montrée » (c'est vous, ou la personne a donné un accord écrit), sinon la demande est refusée. Ne testez ces deux outils qu'avec votre propre photo.",
+          "say": "Choisissez l'outil du métier (fond, objet, produit, visage, définition) avant le modèle : l'outil réduit la liste aux modèles qui savent faire ce travail.",
+          "what": "Que les outils se choisissent facilement, filtrent bien les modèles et disent ce qui manque.",
+          "more": [
+            "Passez d'un outil à l'autre avec une photo en place : est-elle gardée ?",
+            "Envoyez « Visage » sans le consentement : le message de refus est-il clair ?",
+            "Choisissez « Tous » et comparez la liste des modèles."
+          ],
+          "expect": "Changer d'outil change la liste des modèles et les zones d'ajout. Le résultat correspond à l'outil choisi.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Le résultat et ses passerelles",
+      "lead": "Variantes, livraison, avis, passage à la vidéo et allers-retours avec le Chat.",
+      "why": "Une image terminée est rarement la fin du travail. Le client demande une variante, il faut livrer le fichier, mettre l'image en mouvement ou la retrouver depuis une conversation. Cette rubrique rassemble ces suites, pour savoir quel bouton répond à quelle demande.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Nouveau, Remixer, Modifier",
+          "why": "Trois boutons répondent à trois demandes. « Nouveau » repart d'un écran vide pour un nouveau brief. « Remixer » reprend la recette complète de l'image (invite, modèle, réglages, images de référence) pour tirer une variante, quand le client dit « j'aime, mais avec une autre lumière ». « Modifier » retouche l'image elle-même (étape 3.3). Savoir lequel choisir évite de tout retaper ou de perdre une recette qui marchait.",
+          "how": [
+            {
+              "do": "Ouvrez une image terminée. Sous « Que souhaitez-vous faire ? », survolez chaque bouton pour lire son infobulle.",
+              "why": "« Nouveau » dit « Générer une nouvelle image à partir de zéro », « Remixer » dit « Réutiliser cette invite, ce modèle et ces paramètres », « Modifier » dit « Utilisez cette image comme référence et décrivez votre modification »."
+            },
+            {
+              "do": "Cliquez sur « Remixer » : l'invite, le modèle, les réglages et les images de référence reviennent. Vérifiez la qualité, changez un mot et relancez.",
+              "why": "Le Remix reprend aussi la qualité d'origine. Changer un seul mot montre l'effet précis de ce mot."
+            },
+            {
+              "do": "Cliquez sur « Nouveau » : l'écran revient à vide.",
+              "why": "Le texte, les images ajoutées et les réglages sont effacés : la qualité revient à sa valeur d'origine, à remettre sur « Faible ». L'image d'origine reste dans « Créations ». Le style, lui, reste actif."
+            },
+            {
+              "do": "Rouvrez une image et cliquez sur le texte de l'invite : la notification « Invite copiée dans le presse-papiers » apparaît. Cliquez sur « Afficher plus » si le texte est long.",
+              "why": "Copier l'invite en un clic sert à la coller dans un brief ou un message."
+            }
+          ],
+          "tip": "Si le modèle de l'image n'est plus proposé, « Remixer » le dit par une notification : notez son texte. Pour une image faite avec un style encore actif, ouvrez « Détails » après le Remix : le texte du style ne doit pas apparaître deux fois.",
+          "say": "Utilisez « Remixer » pour une variante, « Modifier » pour retoucher l'image elle-même et « Nouveau » pour repartir de zéro.",
+          "what": "Que les boutons sous une image fassent ce qu'ils annoncent et qu'on ne perde rien en les utilisant.",
+          "more": [
+            "Écrivez un long texte dans le champ puis cliquez sur « Nouveau » : le texte est-il perdu sans prévenir ?",
+            "Remixez une image faite avec un modèle prêt à l'emploi verrouillé : que se passe-t-il ?",
+            "Remixez une image faite avec un style, relancez, ouvrez « Détails » : le texte du style est-il en double ?"
+          ],
+          "expect": "« Remixer » remet tout le contexte dans le champ, « Nouveau » rend un écran propre, aucun ne supprime l'image d'origine.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Télécharger, copier, agrandir, Détails",
+          "why": "Le visuel est validé, il faut le livrer. « Télécharger » donne le fichier, « Copier l'image » le place dans le presse-papiers pour le coller dans un mail ou une présentation, l'ouverture en taille réelle sert à contrôler les détails. Le panneau « Détails » garde la fiche d'identité de l'image : invite, modèle, réglages, coût. Il permet de refaire une image semblable des semaines plus tard ou de justifier une dépense.",
+          "how": [
+            {
+              "do": "Survolez l'image et cliquez sur la flèche en haut à droite (« Ouvrir en taille réelle »).",
+              "why": "L'image s'ouvre dans un nouvel onglet à sa vraie taille, pour contrôler les détails avant de livrer."
+            },
+            {
+              "do": "En haut à droite du Studio, cliquez sur les trois points « Options », puis sur « Télécharger ». Ouvrez le fichier reçu.",
+              "why": "C'est le geste pour obtenir le fichier à envoyer. L'ouvrir vérifie qu'il est lisible."
+            },
+            {
+              "do": "Rouvrez « Options », cliquez sur « Copier l'image » puis collez dans un document ou un message.",
+              "why": "Copier évite de créer un fichier quand on veut seulement montrer l'image. Une notification confirme la copie, ou propose de télécharger si elle échoue."
+            },
+            {
+              "do": "Rouvrez « Options » puis « Détails ». Lisez le bloc « Analyses » (« Utilisation » en crédits, « Dimensions », « Taille du fichier »), puis l'invite et les réglages.",
+              "why": "L'invite et les réglages permettent de refaire l'image, les dimensions de vérifier le format, l'utilisation de connaître son coût."
+            },
+            {
+              "do": "Dans le menu « Options », regardez la petite indication de touche à droite de « Détails », « Renommer », « Supprimer » ou « Ouvrir dans un nouvel onglet ».",
+              "why": "Nouveau avec la version 5.1 : quand le menu est ouvert, une seule touche lance l'action (R pour renommer, D pour supprimer, O pour un nouvel onglet). Ctrl + / affiche tous les raccourcis, Réglages › Raccourcis permet d'en couper."
+            },
+            {
+              "do": "Dans « Options », repérez « Décrire cette image » et « Décrire en JSON » s'ils sont proposés.",
+              "why": "Ils ouvrent l'éditeur de prompt avec l'image jointe et une demande de description, envoyée seulement si vous la validez. Utile pour comprendre une image de référence et en tirer une invite."
+            }
+          ],
+          "tip": "Le fichier téléchargé s'appelle toujours « image.png » : notez si cela vous gêne pour classer vos livraisons.",
+          "say": "Téléchargez ou copiez l'image pour la livrer, et ouvrez « Détails » pour retrouver l'invite, le modèle et le coût qui l'ont produite.",
+          "what": "Qu'on sorte l'image du Studio facilement et qu'on lise ce qui a servi à la fabriquer.",
+          "more": [
+            "Téléchargez trois images : comment les distinguez-vous ensuite ?",
+            "Copiez l'image puis collez-la dans Word, Teams ou un mail : la collure marche-t-elle ?",
+            "Menu « Options » ouvert, appuyez sur R : le titre passe-t-il en saisie ?"
+          ],
+          "expect": "L'image téléchargée s'ouvre, l'image copiée se colle, « Détails » est cohérent avec la demande, les touches indiquées dans le menu fonctionnent.",
+          "shot": "4.2"
+        },
+        {
+          "id": "4.3",
+          "title": "Donner son avis sur un résultat",
+          "why": "Quand un résultat est très réussi ou très raté, le dire en deux clics aide l'équipe qui fait évoluer la plateforme à comprendre ce qui marche. Les deux pouces enregistrent votre avis sur cette image précise, avec une catégorie et un commentaire facultatif.",
+          "how": [
+            {
+              "do": "Sous une image terminée, cliquez sur le pouce « Utile » ou sur le pouce « Un problème ».",
+              "why": "Le pouce choisit le sens de l'avis et ouvre la fenêtre pour le détailler."
+            },
+            {
+              "do": "Dans « Votre avis sur ce résultat », choisissez une « Catégorie » (par exemple « Qualité du résultat », « Respect de l'invite », « Artefact visuel », « Temps de génération »).",
+              "why": "La catégorie classe l'avis pour qu'il soit traité. « Respect de l'invite » dit que l'image s'éloigne de ce que vous aviez écrit."
+            },
+            {
+              "do": "Écrivez un commentaire facultatif puis cliquez sur « Envoyer le retour ».",
+              "why": "Une phrase sur ce que vous avez remarqué rend l'avis exploitable. Le champ accepte 1 000 caractères."
+            },
+            {
+              "do": "Lisez la notification et regardez la couleur du pouce choisi.",
+              "why": "« Merci, votre retour a été transmis. » confirme l'envoi, et le pouce coloré rappelle qu'un avis existe pour cette image."
+            }
+          ],
+          "tip": "La liste des catégories contient aussi des choix prévus pour d'autres médias, comme « Qualité audio ».",
+          "say": "Donnez votre avis avec les pouces sur les résultats marquants : il accompagne l'image et remonte à l'équipe.",
+          "what": "Que le retour sur une image soit simple à donner et bien enregistré.",
+          "more": [
+            "Collez un commentaire de plus de 1 000 caractères.",
+            "Choisissez « Utile », puis changez pour « Un problème » avant d'envoyer.",
+            "Rechargez la page : le pouce reste-t-il coloré ?"
+          ],
+          "expect": "La notification « Merci, votre retour a été transmis. » apparaît et le pouce reste coloré.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Passer à la vidéo",
+          "why": "Un visuel validé doit parfois bouger, pour une story ou une bannière animée. « Animer en vidéo » ouvre le Studio Vidéo avec cette image comme première image. « Monter en vidéo » crée un brouillon de montage où l'image est le premier plan, pour l'enchaîner avec d'autres créations. Dans les deux cas, vous évitez de télécharger puis de recharger l'image.",
+          "how": [
+            {
+              "do": "Sur une image terminée, cliquez sur « Animer en vidéo ». Vérifiez que le Studio Vidéo s'ouvre avec cette image comme image de départ.",
+              "why": "L'image devient le point de départ d'une vidéo, ce qui garde le visuel validé. Rien n'est lancé tant que vous n'envoyez pas."
+            },
+            {
+              "do": "N'envoyez rien. Revenez au Studio Image et cliquez sur « Monter en vidéo ». La notification « Préparation du montage… » apparaît, puis l'éditeur de montage s'ouvre avec l'image.",
+              "why": "Le montage sert à enchaîner plusieurs créations. Il crée un brouillon, sans coût tant qu'aucun rendu n'est lancé."
+            },
+            {
+              "do": "Revenez au Studio Image, écrivez une demande dans le champ, cliquez sur « Image » en haut à gauche et choisissez « Vidéo ».",
+              "why": "Ce menu emporte l'invite écrite, et l'image ouverte si elle est terminée. Cela évite de tout retaper en changeant de studio."
+            },
+            {
+              "do": "Supprimez le brouillon de montage de l'essai depuis Bibliothèque › Vidéos › Montages.",
+              "why": "Depuis le 10/10, un brouillon peut être jeté de cette liste. Garder la Bibliothèque propre évite de confondre les essais avec les vrais montages."
+            }
+          ],
+          "tip": "Ne lancez aucune vidéo ni aucun rendu : une vidéo coûte des centaines, voire des milliers de crédits (le Studio Vidéo a son propre cahier). Ces boutons n'existent que si le Studio Vidéo est ouvert sur la plateforme.",
+          "say": "Quand une image doit bouger, ouvrez-la dans le Studio Vidéo avec « Animer en vidéo », ou assemblez-la dans un montage avec « Monter en vidéo ».",
+          "what": "Que le passage d'une image à la vidéo se fasse sans la retélécharger et sans dépense.",
+          "more": [
+            "Pendant qu'une image est encore en cours, les boutons « Animer en vidéo » et « Monter en vidéo » sont-ils absents ?",
+            "Dans « Créations », ouvrez le menu à trois points d'une image : les mêmes passerelles y figurent-elles ?",
+            "Revenez en arrière avec le navigateur depuis le Studio Vidéo : retrouvez-vous l'image ?"
+          ],
+          "expect": "Vous arrivez dans l'autre écran avec l'image déjà en place, votre solde n'a pas bougé, le brouillon se supprime de la Bibliothèque.",
+          "shot": null
+        },
+        {
+          "id": "4.5",
+          "title": "Depuis le Chat et vers le Chat",
+          "why": "On commence souvent une idée en discutant avec l'assistant, puis on a besoin des réglages fins du Studio. Le Mode Image du Chat fabrique l'image avec les choix de modèle, de format et de style du Studio. Les allers-retours entre les deux écrans doivent se faire sans retaper ni retélécharger. Un Agent, c'est-à-dire un assistant chargé d'un travail, peut aussi livrer des images à retoucher ici.",
+          "how": [
+            {
+              "do": "Dans le Chat, cliquez sur « + », « Mode Studio » puis « Mode Image » (« Modèle, format et style du Studio Image. »). Demandez une image simple, qualité « Faible ».",
+              "why": "Le Mode Image produit une image au fil de la conversation, sans quitter le Chat."
+            },
+            {
+              "do": "Ouvrez le Studio Image, onglet « Créations » : l'image faite dans le Chat y figure-t-elle ?",
+              "why": "Elle doit y être, puisque les retouches précises (pinceau, outils) se font au Studio."
+            },
+            {
+              "do": "Si un Agent a livré une image, ouvrez ses livrables, cliquez sur « Plus d'actions » puis sur « Studio Image ».",
+              "why": "Le Studio s'ouvre sur cette image, prête à retoucher, sans téléchargement."
+            },
+            {
+              "do": "En haut du Studio, cliquez sur « Retour au chat ».",
+              "why": "Ce lien n'apparaît que lorsque le Studio a été ouvert depuis une conversation. Il ramène à cette conversation."
+            }
+          ],
+          "tip": "Sans travail d'Agent disponible, passez les deux dernières actions et notez-le. Un Agent réglé sur « Demander mon accord » affiche une carte « Autoriser cette action ? » avant de générer une image : c'est détaillé dans le cahier Agents.",
+          "say": "Utilisez le Mode Image du Chat pour une idée rapide, ouvrez le Studio Image quand il faut retoucher, puis revenez par « Retour au chat ».",
+          "what": "Que le Chat et le Studio Image se renvoient les images sans friction.",
+          "more": [
+            "Retouchez au Studio une image venue du Chat, puis revenez au Chat : la retouche y est-elle ?",
+            "Ouvrez le lien du Studio dans un autre onglet : « Retour au chat » reste-t-il affiché ?",
+            "Supprimez l'image dans le Studio puis regardez la conversation : que voit-on à sa place ?"
+          ],
+          "expect": "L'image du Chat est dans le Studio, l'image de l'Agent s'ouvre dans le Studio, « Retour au chat » ramène à la bonne conversation.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Créations, mode atelier et rangement",
+      "lead": "Retrouver, enchaîner, renommer, supprimer, partager depuis le Studio.",
+      "why": "Après quelques jours de production, on a des dizaines d'images. Cette rubrique montre comment les retrouver depuis le Studio, travailler en série avec le mode atelier, les nommer, les supprimer et les partager pour validation. La page Bibliothèque elle-même a son propre cahier.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "L'onglet Créations",
+          "why": "Après une journée de production, vous cherchez « l'image de la tasse faite ce matin ». L'onglet « Créations » liste vos images avec leur invite, leur modèle, leur format et leur date, et permet de les chercher par mots. Le champ de saisie reste ouvert sous la liste : on enchaîne les images sans quitter l'onglet.",
+          "how": [
+            {
+              "do": "Cliquez sur « Créations ». Chaque ligne montre l'invite, la pastille du modèle, parfois celle du format, la date, puis l'image.",
+              "why": "Voir l'invite à côté de l'image aide à reconnaître celle qu'on cherche. La pastille de format n'apparaît que pour les modèles qui règlent un « format » (pas pour la taille de GPT Image 2)."
+            },
+            {
+              "do": "Dans « Rechercher... », tapez un mot d'une de vos invites. Puis un mot absent : lisez « Aucune création ne correspond à cette recherche. ».",
+              "why": "La recherche évite de faire défiler la liste. Le message d'absence confirme qu'elle a bien tourné."
+            },
+            {
+              "do": "Cliquez sur une image pour l'ouvrir, puis de nouveau sur « Créations » pour revenir à la liste.",
+              "why": "L'onglet sert d'aller-retour entre la liste et le détail. Un clic sur l'onglet déjà actif le referme et ramène à l'écran de départ."
+            },
+            {
+              "do": "Survolez une image et cliquez sur les trois points en haut à droite.",
+              "why": "Le menu réunit Télécharger, Copier l'image, Animer en vidéo, Monter en vidéo, Lier à un dossier, Partager, Ouvrir dans un nouvel onglet et Supprimer, sans ouvrir l'image."
+            },
+            {
+              "do": "Lancez une image depuis cet onglet, qualité « Faible » : elle apparaît en tête de liste.",
+              "why": "Le Studio ajoute la nouvelle image en haut, ce qui permet d'enchaîner les essais."
+            },
+            {
+              "do": "Survolez le coin haut gauche de deux images et cliquez sur la pastille « Choisir pour un montage ». Lisez la barre « 2 créations choisies », puis cliquez sur « Vider la sélection ».",
+              "why": "La pastille numérote les créations dans l'ordre des clics (30 au plus) pour les envoyer ensemble dans un montage. On s'arrête avant, pour ne rien créer."
+            }
+          ],
+          "tip": "La liste se rafraîchit seule tant qu'une image est en cours. Le menu de gauche propose aussi « Récents · Image » pour les toutes dernières.",
+          "say": "Retrouvez vos images dans « Créations » avec la recherche, et lancez-en de nouvelles sans quitter la liste.",
+          "what": "Qu'on retrouve ses images d'un coup d'œil et qu'on en lance de nouvelles sans quitter la liste.",
+          "more": [
+            "Faites défiler jusqu'en bas : la suite se charge-t-elle ?",
+            "Cherchez avec une faute ou sans accent.",
+            "Les images d'un collègue y figurent-elles ? Devraient-elles ?"
+          ],
+          "expect": "La liste ne montre que vos images, la recherche filtre, une nouvelle image apparaît en tête avec « Génération en cours... » avant d'être prête.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Le mode atelier",
+          "why": "Pour une série (dix déclinaisons d'un visuel pour un client), on veut voir en même temps ce qu'on a produit et tous les réglages. Le mode atelier ouvre ensemble la liste « Créations » et le panneau « Réglages », et s'en souvient d'une visite à l'autre dans ce navigateur. Pour une image isolée, l'écran de départ, plus dépouillé, suffit.",
+          "how": [
+            {
+              "do": "En haut à droite, survolez l'icône en forme de tableau de bord : lisez « Mode atelier : vos créations et tous les réglages ». Cliquez dessus.",
+              "why": "L'onglet « Créations » et le panneau « Réglages » s'ouvrent ensemble, et l'icône reste surlignée."
+            },
+            {
+              "do": "Dans le panneau « Réglages », changez l'outil, le modèle ou une option, puis lancez une image en qualité « Faible ».",
+              "why": "Le panneau donne tous les réglages en une liste, sans fenêtre à ouvrir. La nouvelle image arrive en tête de la liste."
+            },
+            {
+              "do": "Rechargez la page.",
+              "why": "Le mode atelier est gardé : le Studio rouvre directement la liste et les réglages."
+            },
+            {
+              "do": "Cliquez de nouveau sur l'icône pour quitter le mode atelier.",
+              "why": "La liste et le panneau se ferment, et le Studio revient à l'écran de départ, aux prochaines visites aussi."
+            }
+          ],
+          "tip": "Le choix est gardé dans le navigateur, pas dans le compte : sur un autre ordinateur, vous repartez de l'écran simple. Si un collègue croit que le Studio « s'ouvre bizarrement », c'est souvent ce mode.",
+          "say": "Activez le mode atelier pour produire en série avec vos créations et tous les réglages sous les yeux, et désactivez-le pour revenir à l'écran simple.",
+          "what": "Que le mode atelier s'active, se mémorise et se quitte sans surprise.",
+          "more": [
+            "En mode atelier, ouvrez une image : le panneau « Réglages » reste-t-il ouvert ?",
+            "Rétrécissez la fenêtre : le panneau gêne-t-il la lecture ?",
+            "Ouvrez le Studio Vidéo : le mode atelier y est-il aussi actif ?"
+          ],
+          "expect": "Un clic ouvre « Créations » et « Réglages », le choix survit au rechargement, un second clic ramène à l'écran de départ.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Renommer et supprimer",
+          "why": "Une image nommée par sa seule invite est difficile à retrouver trois semaines plus tard. Un nom parlant (client, campagne, version) la retrouve en une seconde. La suppression, elle, est définitive et peut toucher un visuel que quelqu'un d'autre utilise : le Studio demande donc une confirmation. Faites ce test sur une image jetable.",
+          "how": [
+            {
+              "do": "Ouvrez une image. Cliquez sur son titre en haut (infobulle « Renommer »), tapez « Essai recette 1 » puis Entrée.",
+              "why": "Le titre devient un champ au clic. Cliquer ailleurs valide aussi, Échap abandonne."
+            },
+            {
+              "do": "Retrouvez le nouveau nom dans « Récents · Image ».",
+              "why": "Le nom doit suivre partout : c'est la preuve qu'il est enregistré."
+            },
+            {
+              "do": "Sur une image jetable, ouvrez « Options » puis « Supprimer ». Lisez la fenêtre « Supprimer l'image » et cliquez d'abord sur « Annuler ».",
+              "why": "La fenêtre rappelle que tout le contenu et les fichiers associés seront définitivement supprimés. Annuler d'abord vérifie que rien n'est supprimé par erreur."
+            },
+            {
+              "do": "Recommencez et confirmez. Lisez la notification « Image supprimée avec succès. » et regardez l'écran qui suit.",
+              "why": "L'image disparaît et le Studio revient à un écran vide, prêt pour une nouvelle création."
+            },
+            {
+              "do": "Collez dans le navigateur l'ancienne adresse de l'image.",
+              "why": "Une image supprimée ne doit plus s'ouvrir : l'adresse ramène simplement à /app/imagine."
+            }
+          ],
+          "tip": "Depuis « Créations », la suppression passe par une autre fenêtre (« Supprimer l'élément ») et une autre notification (« L'élément a été supprimé avec succès. ») : notez si cette différence vous gêne.",
+          "say": "Renommez vos images avec un nom parlant dès qu'elles comptent, et supprimez avec prudence : la suppression est définitive.",
+          "what": "Que renommer soit immédiat et que la suppression demande confirmation.",
+          "more": [
+            "Donnez un titre de 200 caractères, puis un titre vide : que s'affiche-t-il ?",
+            "Supprimez une image qui a servi de référence à une autre : l'autre est-elle touchée ?",
+            "Menu « Options » ouvert, appuyez sur D : la fenêtre de suppression s'ouvre-t-elle ?"
+          ],
+          "expect": "Le renommage se voit tout de suite. Après confirmation, la notification s'affiche, l'écran revient au Studio vide et l'ancienne adresse ramène à /app/imagine.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Partager une image",
+          "why": "Vous voulez faire valider un visuel par un collègue sans le montrer à toute l'agence. L'icône « Partager » ouvre la fenêtre « Qui a accès », où l'on choisit qui voit l'image et avec quel niveau d'accès. Un partage mal réglé expose un visuel client : on le teste donc à deux.",
+          "how": [
+            {
+              "do": "Testeur A : ouvrez une image et cliquez sur l'icône « Partager » en haut à droite.",
+              "why": "C'est le point d'entrée pour régler qui voit l'image. Le choix en cours porte la mention « Sélectionné »."
+            },
+            {
+              "do": "Lisez les choix proposés, survolez celui qui ouvre l'image à tout l'espace de travail et cliquez sur « Sélectionner ». Ouvrez son menu de niveau d'accès.",
+              "why": "Le bouton « Sélectionner » n'apparaît qu'au survol et applique le choix tout de suite. Le niveau dit ce que les autres peuvent faire : donnez le plus bas qui suffit."
+            },
+            {
+              "do": "Testeur B, du même espace : ouvrez l'adresse de l'image envoyée par A. Notez ce que vous pouvez faire (renommer, modifier, supprimer) et lisez la phrase en bas de la fenêtre « Qui a accès ».",
+              "why": "Seul B peut confirmer ce que voit celui qui reçoit. La phrase du bas résume son propre accès."
+            },
+            {
+              "do": "Testeur A : revenez au choix privé. B perd-il l'accès ?",
+              "why": "Revenir en privé coupe l'accès des autres. Si des personnes avaient été invitées, la fenêtre prévient avant le clic."
+            }
+          ],
+          "tip": "Selon le forfait, la fenêtre propose aussi « Lien public », « Partager avec la communauté » (désormais réservé aux images et vidéos) et « Transférer la propriété ». Ne les touchez qu'avec une image sans aucune donnée client. Une image faite en mode privé n'a pas d'icône « Partager » : il faut d'abord l'enregistrer (étape 6.2).",
+          "say": "Choisissez qui voit une image dans la fenêtre « Qui a accès », puis vérifiez avec un collègue ce qu'il voit vraiment.",
+          "what": "Que les niveaux de partage soient clairs et que personne ne voie ce qu'il ne doit pas voir.",
+          "more": [
+            "B peut-il supprimer l'image de A ? Devrait-il ?",
+            "B clique sur « Modifier » : l'image obtenue appartient-elle à B ?",
+            "Si « Lien public » est proposé, activez-le, ouvrez le lien en navigation privée, puis désactivez-le."
+          ],
+          "expect": "Les droits suivent le choix de partage, sans délai ni accès résiduel après retour en privé.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Le mode privé",
+      "lead": "Créer sans laisser de trace, puis garder ce qui compte. Nouveau avec la version 5.1.",
+      "why": "Certaines images ne doivent pas rester : un essai sur une photo confidentielle, une piste qu'on ne veut pas voir réapparaître dans l'historique. Le mode privé tient ces créations hors de l'historique et de la Bibliothèque, puis les supprime après une durée de conservation. Le Studio Image est couvert par ce mode, contrairement aux Agents et au montage. Cette phase n'est possible que si votre forfait ouvre le mode privé : sans l'icône fantôme, notez-le et passez-la.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Créer une image en mode privé",
+          "why": "Un client vous confie une photo avant une annonce et vous voulez tester une idée sans qu'elle reste dans vos créations. Le mode privé s'active d'un clic, assombrit l'écran pour qu'on ne l'oublie pas, et prévient de ce que deviendront les créations. Les images faites ainsi sont tout de même facturées.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, à côté du « + », cliquez sur l'icône fantôme (infobulle « Mode privé »). Sur téléphone, elle est en haut de l'écran.",
+              "why": "L'icône se remplit et la page s'assombrit : c'est le signal que le mode est actif. Le raccourci Ctrl + Maj + X fait la même chose."
+            },
+            {
+              "do": "Sur l'écran de départ du Studio, lisez la phrase sous le titre : « Le mode privé est activé. Ce que vous créez ici ne figure pas dans votre historique ni votre bibliothèque, et est supprimé après la période de rétention. »",
+              "why": "C'est la règle du mode, écrite là où l'on va créer."
+            },
+            {
+              "do": "Générez une image en qualité « Faible » et ouvrez-la. En haut à droite, un bouton « Enregistrer » remplace l'icône « Partager ».",
+              "why": "Une image privée expire et ne peut pas être partagée. « Enregistrer » est le seul moyen de la garder."
+            },
+            {
+              "do": "Ouvrez « Créations » et « Récents · Image », puis notez si l'image privée y figure.",
+              "why": "Le mode privé tient les créations hors de l'historique : à vérifier à l'écran, et à comparer avec ce que voit un collègue."
+            }
+          ],
+          "tip": "Menu de gauche replié, un badge « Privé » s'affiche dans la barre du haut du Studio pour rappeler que le mode est actif ; un clic dessus propose d'en sortir. Une image déjà enregistrée, ouverte en mode privé, porte la mention « Enregistré ».",
+          "say": "Activez le mode privé pour un essai qui ne doit pas rester, et souvenez-vous que l'image est facturée et supprimée si vous ne l'enregistrez pas.",
+          "what": "Que le mode privé se voie clairement, qu'il dise ce qu'il fait et qu'une image privée ne puisse pas être partagée.",
+          "more": [
+            "Rechargez la page : le mode privé est-il toujours actif ?",
+            "Le coût affiché et le débit réel sont-ils les mêmes qu'hors mode privé ?",
+            "Ouvrez le Studio Vidéo puis l'éditeur de montage : le mode privé y est-il actif, ou un message dit-il qu'il ne s'applique pas ?"
+          ],
+          "expect": "La page est assombrie, la phrase du mode privé s'affiche, l'image privée propose « Enregistrer » et pas « Partager ».",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Enregistrer ou laisser expirer",
+          "why": "L'essai a plu et le client veut cette image : il faut la sortir du mode privé avant de le quitter. À l'inverse, tout ce qui n'est pas enregistré devient inaccessible à la sortie du mode et sera supprimé. La fenêtre de sortie prévient quand des créations vont être perdues.",
+          "how": [
+            {
+              "do": "Sur l'image privée, cliquez sur « Enregistrer » (infobulle « Enregistrer · conserver après le mode privé »).",
+              "why": "La notification « Enregistré. Il sera conservé après le mode privé. » confirme. L'icône « Partager » revient."
+            },
+            {
+              "do": "Générez une seconde image privée en qualité « Faible », sans l'enregistrer. Notez son adresse.",
+              "why": "Elle servira à vérifier ce qui arrive à une image non enregistrée."
+            },
+            {
+              "do": "Cliquez sur l'icône fantôme pour quitter le mode. Lisez la fenêtre « Désactiver le mode privé ? » puis cliquez sur « Désactiver ».",
+              "why": "La fenêtre dit combien de créations deviendront inaccessibles et rappelle de les enregistrer d'abord. Si une génération est encore en cours, elle prévient qu'elle sera quand même comptée."
+            },
+            {
+              "do": "Vérifiez que la première image est dans « Créations », puis collez l'adresse de la seconde.",
+              "why": "L'image enregistrée est gardée. L'autre n'est plus accessible : l'adresse ramène au Studio vide."
+            }
+          ],
+          "tip": "La durée de conservation est fixée par l'administrateur. Si vous quittez le mode sans rien avoir créé, aucune fenêtre ne s'ouvre : c'est voulu.",
+          "say": "Avant de quitter le mode privé, enregistrez les images à garder : les autres deviennent inaccessibles et seront supprimées.",
+          "what": "Qu'une image enregistrée survive au mode privé et qu'une image non enregistrée disparaisse, avec un avertissement clair.",
+          "more": [
+            "Quittez le mode privé pendant qu'une image est encore en cours : que dit la fenêtre ?",
+            "Une image enregistrée en mode privé apparaît-elle ensuite dans la Bibliothèque ?",
+            "Cliquez sur « Annuler » dans la fenêtre de sortie : restez-vous bien en mode privé ?"
+          ],
+          "expect": "La fenêtre de sortie prévient des pertes, l'image enregistrée reste dans « Créations », l'adresse de l'autre ramène au Studio vide.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Crédits, erreurs et droits",
+      "lead": "Ce que ça coûte, ce qui bloque, ce qui est réservé.",
+      "why": "Chaque génération a un coût et chaque personne a ses droits. On vient ici pour garder la main sur un budget, comprendre un message d'erreur sans appeler le support, ou savoir pourquoi un collègue voit des options que l'on n'a pas.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "L'estimation avant l'envoi",
+          "why": "Une agence a un budget : il faut savoir ce qu'une demande va coûter avant de l'envoyer. Le nombre affiché est le prix d'une image pour le modèle et les réglages choisis, multiplié par le nombre d'images. Il sert à comparer deux modèles, deux qualités ou deux outils avant de dépenser.",
+          "how": [
+            {
+              "do": "Survolez le nombre à côté de la pièce : lisez « Crédits minimum requis pour utiliser ce modèle ».",
+              "why": "L'infobulle parle d'un minimum : c'est une estimation, pas une facture. Si aucun nombre ne s'affiche pour un modèle, notez lequel."
+            },
+            {
+              "do": "Sans envoyer, relevez le coût de trois modèles différents, puis de GPT Image 2 en « Faible », « Moyen » et « Élevé ».",
+              "why": "Ces relevés donnent l'écart entre les choix. Pour GPT Image 2, la qualité pèse plus que tout le reste."
+            },
+            {
+              "do": "Passez à l'outil « Fond » ou « Améliorer » et comparez.",
+              "why": "Chaque outil a ses modèles, donc ses prix. Comparer évite de supposer qu'une retouche coûte moins qu'une création."
+            }
+          ],
+          "tip": "Notez vos relevés dans votre retour. Le bouton « Acheter des crédits d'utilisation » du Tableau de bord montre le prix en argent des lots de crédits, réservé à qui a le droit d'acheter.",
+          "say": "Lisez l'estimation avant chaque envoi : elle monte avec le nombre d'images, la qualité et parfois la taille.",
+          "what": "Que le coût soit visible avant l'envoi, qu'il varie avec les choix et qu'il se comprenne.",
+          "more": [
+            "Les chiffres vous parlent-ils sans explication ? Sauriez-vous les traduire en argent ?",
+            "Sur téléphone, le nombre est-il lisible sans zoom ?",
+            "Avec un modèle prêt à l'emploi verrouillé, le coût est-il affiché ?"
+          ],
+          "expect": "Un nombre visible pour chaque modèle, qui monte avec le nombre d'images et les réglages coûteux.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Le débit réel",
+          "why": "Une estimation ne vaut que si le débit réel la confirme. Cette étape compare trois chiffres : l'estimation avant l'envoi, la ligne « Utilisation » de l'image et la baisse du solde. S'ils concordent, vous pouvez annoncer un budget à un client. Sinon, l'écart doit être expliqué à l'écran ou signalé.",
+          "how": [
+            {
+              "do": "Relevez « Total des crédits restants » sur le Tableau de bord.",
+              "why": "Il faut un point de départ chiffré. Le solde est partagé par tout l'espace : prévenez vos collègues, ou faites le test quand ils ne génèrent pas."
+            },
+            {
+              "do": "Générez une seule image en qualité « Faible » et notez l'estimation affichée.",
+              "why": "Une seule image permet de savoir exactement à quoi attribuer la différence."
+            },
+            {
+              "do": "Revenez sur le Tableau de bord, relevez le total et calculez la différence. Ouvrez l'image, « Options » puis « Détails », et lisez « Utilisation ».",
+              "why": "La baisse du solde est le débit réel. « Utilisation » est le coût enregistré pour l'image."
+            },
+            {
+              "do": "Ouvrez « Journaux d'utilisation » dans les réglages de l'espace de travail et repérez la ligne de votre génération.",
+              "why": "Ce journal date chaque consommation, ce qui sert à retracer une dépense."
+            }
+          ],
+          "tip": "Les aides à l'écriture (étape 2.5) consomment aussi un peu : n'en utilisez pas pendant ce test.",
+          "say": "Comparez l'estimation, la ligne « Utilisation » et la baisse du solde pour vérifier ce qui a vraiment été débité.",
+          "what": "Que les crédits débités correspondent à ce qui était annoncé.",
+          "more": [
+            "Générez 2 images en une fois : le débit est-il doublé ?",
+            "Une image échouée est-elle débitée ? Comparez avant et après.",
+            "Le journal dit-il quel modèle ou quel membre a consommé ?"
+          ],
+          "expect": "L'estimation, « Utilisation » et la baisse du solde concordent, ou l'écart est expliqué.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Quand l'envoi est impossible",
+          "why": "Une flèche d'envoi grisée frustre si l'on ne sait pas pourquoi. Le Studio doit toujours dire ce qui manque : une invite, une photo, un modèle ouvert à votre forfait. Il doit aussi empêcher un double clic de lancer deux images, donc de payer deux fois.",
+          "how": [
+            {
+              "do": "Champ vide, survolez la flèche : lisez « Écrivez une invite ».",
+              "why": "La flèche grisée attend quelque chose et son infobulle dit quoi, même quand le bouton est inactif."
+            },
+            {
+              "do": "Choisissez l'outil « Fond » sans photo et survolez la flèche : le message commence par « Ajoutez : ».",
+              "why": "Le message nomme la photo attendue, pour ne pas avoir à deviner."
+            },
+            {
+              "do": "Écrivez un texte, puis double-cliquez très vite sur la flèche. Recommencez en appuyant deux fois sur Entrée.",
+              "why": "Un envoi ne doit partir qu'une fois. Vérifiez dans « Créations » qu'une seule image a été lancée."
+            },
+            {
+              "do": "Collez un texte très long (plus de 10 000 caractères).",
+              "why": "Certains modèles fixent une longueur maximale d'invite, le champ s'arrête alors à cette limite. Observez la réaction."
+            }
+          ],
+          "tip": "Sur téléphone, l'infobulle ne s'affiche pas toujours au toucher : notez-le.",
+          "say": "Quand la flèche d'envoi est grisée, survolez-la : elle dit ce qui manque.",
+          "what": "Que la flèche grisée dise toujours pourquoi, et qu'un envoi ne parte qu'une fois.",
+          "more": [
+            "Tapez uniquement des espaces : la flèche s'active-t-elle ?",
+            "Collez des émojis et des caractères spéciaux.",
+            "Lancez deux générations en même temps dans deux onglets."
+          ],
+          "expect": "Une explication claire quand la flèche est grisée, une seule génération par envoi.",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "Quand une génération échoue ou que les crédits manquent",
+          "why": "Une coupure de réseau, un modèle qui échoue ou un solde épuisé arrivent en situation réelle, souvent devant un client. L'utilisateur doit comprendre ce qui se passe, savoir quoi faire et ne pas perdre son texte.",
+          "how": [
+            {
+              "do": "Coupez la connexion (mode avion, ou F12 › Réseau › « Hors connexion ») juste avant d'envoyer. Notez le message et vérifiez que votre texte est encore dans le champ.",
+              "why": "Perdre une invite longue serait pénible : on vérifie qu'elle reste."
+            },
+            {
+              "do": "Rétablissez la connexion et renvoyez.",
+              "why": "Un nouvel essai doit être immédiat, sans repartir de zéro."
+            },
+            {
+              "do": "Si une image affiche « Échec de la génération de l'image » (ou « Cette génération n'a pas été terminée » dans « Créations »), notez le texte rouge et essayez « Remixer ».",
+              "why": "Le texte rouge donne la raison. « Remixer » relance la même recette en un clic."
+            },
+            {
+              "do": "Avec l'aide d'un administrateur seulement : sur un compte de test aux crédits vidés, lancez une image et lisez « Cette génération demande … crédits ; il vous en reste … Rechargez depuis Facturation pour continuer. »",
+              "why": "Le message dit combien il faut, combien il reste et où recharger. Ne videz jamais le solde de « L'Agence X », il est partagé."
+            }
+          ],
+          "tip": "Ne cherchez pas à provoquer un refus avec des contenus choquants. Notez seulement les échecs qui se présentent, avec l'heure et le modèle.",
+          "say": "Quand une génération échoue ou que les crédits manquent, lisez le message en entier : il dit quoi faire. Réessayez avec « Remixer » ou un modèle moins cher.",
+          "what": "Que les erreurs soient comprises, qu'on puisse réessayer et qu'on ne perde pas son texte.",
+          "more": [
+            "Après un refus pour manque de crédits, pouvez-vous passer à un modèle moins cher et réessayer ?",
+            "Le message mène-t-il à la Facturation ? Un membre sans droit d'achat sait-il qui prévenir ?",
+            "Les messages d'erreur sont-ils tous en français ?"
+          ],
+          "expect": "Des messages en français qui disent quoi faire, aucun texte perdu, un chemin vers la Facturation en cas de manque de crédits.",
+          "shot": null
+        },
+        {
+          "id": "7.5",
+          "title": "Droits et forfaits",
+          "why": "Le forfait de l'espace ouvre ou ferme des modèles, des outils, la création et le partage de styles, le mode privé. Ce qui est fermé doit se voir avant le clic et dire comment l'ouvrir, pour ne pas laisser l'utilisateur buter sur une erreur. Comme membre, vous voyez une partie de ces règles ; le reste demande un autre compte.",
+          "how": [
+            {
+              "do": "Ouvrez « Modes & Modèles » sous chaque outil et cherchez des cartes estompées avec « Mettre à niveau le forfait ». Cliquez sur l'une d'elles.",
+              "why": "Une carte estompée est un modèle que le forfait n'ouvre pas. Le clic mène à la Facturation."
+            },
+            {
+              "do": "Dans l'onglet « Modèles », cherchez une carte avec un cadenas et cliquez dessus.",
+              "why": "Le cadenas signale une recette réservée à un autre forfait."
+            },
+            {
+              "do": "Ouvrez « Tous les styles » : le bouton « Créer » existe-t-il ? Dans « Nouveau style », « Toute l'équipe » est-elle grisée ?",
+              "why": "Créer un style et le partager sont des droits du forfait. Un choix grisé reste visible pour dire qu'il existe."
+            },
+            {
+              "do": "Avec un compte dont le forfait ferme le Studio Image (demandez-le à l'administrateur), regardez « Image » dans le menu, puis ouvrez /app/imagine.",
+              "why": "L'entrée de menu est grisée et, sur la page, un cadenas remplace la flèche d'envoi avec l'infobulle « Améliorez votre forfait ». Si le Studio est coupé pour toute la plateforme, l'adresse ramène à l'accueil."
+            }
+          ],
+          "tip": "Si un modèle non ouvert reste choisi, un cadenas remplace la flèche d'envoi : son infobulle invite à changer de forfait ou de modèle. Comparez ce que voient un administrateur et un membre et notez toutes les différences.",
+          "say": "Quand une carte, un outil ou un bouton est grisé ou porte un cadenas, c'est un droit du forfait : le clic doit mener à la Facturation.",
+          "what": "Que ce qui est réservé soit visible avant le clic, avec un chemin pour le débloquer.",
+          "more": [
+            "Un membre peut-il partager un style avec toute l'équipe ?",
+            "Après un changement de forfait, les cadenas disparaissent-ils sans recharger ?",
+            "Le mode privé est-il proposé à tous les membres de l'espace ?"
+          ],
+          "expect": "Chaque restriction se voit avant le clic et mène à la Facturation. Aucune action interdite ne passe.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p8",
+      "title": "Téléphone et langue",
+      "lead": "Les conditions d'usage réelles.",
+      "why": "On valide un visuel dans le taxi, on travaille avec des collègues qui parlent une autre langue. Cette rubrique vérifie que le Studio reste utilisable sur téléphone et qu'il parle bien la langue choisie.",
+      "steps": [
+        {
+          "id": "8.1",
+          "title": "Sur téléphone",
+          "why": "On regarde souvent un visuel sur son téléphone, entre deux rendez-vous. Le Studio doit se manipuler au pouce, sans zoom ni débordement. Sur un petit écran, les pastilles de réglages et de style n'ont plus la place et passent dans l'engrenage. La rangée de modèles prêts à l'emploi disparaît aussi, l'onglet « Modèles » la remplace.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com/app/imagine sur votre téléphone et connectez-vous.",
+              "why": "C'est le vrai test, sur l'appareil que vos collègues utiliseront."
+            },
+            {
+              "do": "Écrivez une demande. Sous le champ, l'outil et le modèle restent, les pastilles disparaissent. Touchez l'engrenage : la fenêtre « Options » contient la qualité et la taille.",
+              "why": "Il faut savoir où sont passés ces réglages, notamment pour remettre la qualité sur « Faible »."
+            },
+            {
+              "do": "Ajoutez une photo prise à l'instant, générez, puis ouvrez l'image : la barre du haut montre le titre plutôt que les onglets.",
+              "why": "Sur un petit écran, la barre n'a la place que pour l'un ou l'autre et choisit le titre quand une image est ouverte."
+            },
+            {
+              "do": "Ouvrez « Options » puis « Télécharger ».",
+              "why": "Cela vérifie que l'image peut sortir du Studio depuis un téléphone."
+            }
+          ],
+          "tip": "Tournez le téléphone en paysage et vérifiez que rien ne se chevauche. Les pastilles sont aussi absentes sur une tablette ou une fenêtre de moins de 1 024 pixels.",
+          "say": "Sur téléphone, les réglages et les styles passent dans l'engrenage et l'onglet « Modèles » remplace la rangée du haut.",
+          "what": "Que le Studio soit utilisable au pouce, sans zoom ni débordement.",
+          "more": [
+            "Quand le clavier s'ouvre, le champ et la flèche restent-ils visibles ?",
+            "Peignez au doigt avec le pinceau (étape 3.4).",
+            "Le mode privé est-il accessible en haut de l'écran du téléphone ?"
+          ],
+          "expect": "Tout est touchable, rien ne déborde, le champ reste visible avec le clavier, les réglages sont dans l'engrenage.",
+          "shot": null
+        },
+        {
+          "id": "8.2",
+          "title": "Changer de langue",
+          "why": "Une agence travaille avec des équipes ou des clients d'autres langues. L'interface doit suivre la langue choisie dans le compte, sans mélange et avec les accents. Ce test repère surtout les textes restés dans l'autre langue.",
+          "how": [
+            {
+              "do": "Dans les réglages du compte, passez la langue en anglais.",
+              "why": "Le réglage s'applique à tout le produit, Studio compris."
+            },
+            {
+              "do": "Revenez dans le Studio Image. Vérifiez le titre, les onglets, les pastilles, « Modes & Modèles », « Styles », « Options », « Détails » et le menu des trois points avec ses touches.",
+              "why": "Ce sont les écrans les plus utilisés. Un mot resté en français dans une interface anglaise saute aux yeux d'un client."
+            },
+            {
+              "do": "Repassez en français et cherchez l'inverse, en regardant aussi les accents et le vouvoiement.",
+              "why": "La vérification se fait dans les deux sens. Un accent manquant ou un tutoiement isolé compte comme un défaut."
+            }
+          ],
+          "tip": "Prenez des captures des textes mélangés et collez-les dans votre retour. Les noms de modèles et de styles peuvent rester dans leur langue d'origine. Textes déjà repérés : « Décris la modification… » (tutoiement), « Invite négatif ».",
+          "say": "Changez la langue dans les réglages du compte et vérifiez qu'aucun texte ne reste dans l'autre langue.",
+          "what": "Que toute l'interface du Studio suive la langue choisie, sans mélange.",
+          "more": [
+            "Écrivez votre demande en français avec l'interface en anglais : l'image est-elle correcte ?",
+            "Les messages d'erreur du serveur suivent-ils la langue ?",
+            "Les dates dans « Créations » suivent-elles la langue ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects, aucun texte coupé.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Cassez-le en 5 minutes",
+      "text": "Essayez de faire planter le Studio Image : textes énormes, clics répétés, retours arrière, plusieurs onglets, fichiers inattendus, changements de modèle en pleine saisie, mode privé activé et coupé en pleine génération. Restez en qualité « Faible ». Notez tout ce qui bloque ou affiche une erreur, pour découvrir les limites avant vos collègues."
+    },
+    {
+      "id": "x2",
+      "title": "Un jour de travail réel",
+      "text": "Produisez les visuels d'une vraie campagne (affiche, visuel produit, post pour les réseaux) avec un style commun et le mode atelier. Notez ce qui vous a fait gagner du temps, ce qui vous a ralenti et ce que vous n'avez pas pu faire. Ces exemples serviront en formation."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du débutant",
+      "text": "Faites utiliser le Studio Image à quelqu'un qui n'a rien lu, sans l'aider. Notez où il hésite, ce qu'il clique en premier, s'il remarque le coût avant d'envoyer, et les mots qu'il ne comprend pas. Ces hésitations disent ce qu'il faudra expliquer en formation."
+    },
+    {
+      "id": "x4",
+      "title": "Le budget d'une campagne",
+      "text": "Avec un budget fixé à 100 crédits, produisez trois visuels validables pour un même brief. Notez les choix qui ont pesé sur le coût (modèle, qualité, nombre d'images, retouches) et le total réel relevé sur le Tableau de bord. Cette mission vous donnera des chiffres concrets à annoncer à vos collègues."
+    },
+    {
+      "id": "x5",
+      "title": "À deux en même temps",
+      "text": "Deux testeurs du même espace génèrent en même temps, partagent des images, créent et partagent un style, et l'un travaille en mode privé. Notez les conflits, les surprises et la lecture du solde commun. Cette mission prépare les questions de collègues qui travaillent à plusieurs sur un même client."
+    }
+  ]
+}

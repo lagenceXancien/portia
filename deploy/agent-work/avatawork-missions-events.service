@@ -1,0 +1,17 @@
+[Unit]
+Description=Avatawork Agents API event collector
+After=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/var/www/avatawork
+EnvironmentFile=/var/www/avatawork/.env
+ExecStart=/usr/bin/php bin/console app:missions:events
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

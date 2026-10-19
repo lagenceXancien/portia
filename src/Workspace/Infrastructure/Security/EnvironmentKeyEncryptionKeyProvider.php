@@ -26,6 +26,10 @@ final class EnvironmentKeyEncryptionKeyProvider implements
         private string $encodedKeyring = '{}',
         #[Inject('config.security.byok_kek_current_version')]
         private int $configuredCurrentVersion = 0,
+        #[Inject('config.security.byok_kek_keyring_file')]
+        private string $keyringFile = '',
+        #[Inject('config.security.byok_kek_local_auto_initialize')]
+        private bool $localAutoInitialize = false,
     ) {
     }
 
@@ -135,9 +139,25 @@ final class EnvironmentKeyEncryptionKeyProvider implements
             return $this->keys;
         }
 
+        $encodedKeyring = trim($this->encodedKeyring);
+        $loadedFromLocalFile = false;
+        if ($encodedKeyring === '' || $encodedKeyring === '{}') {
+            $encodedKeyring = $this->readLocalKeyring();
+            $loadedFromLocalFile = $encodedKeyring !== '';
+        }
+
+        if ($encodedKeyring === '' && $this->localAutoInitialize) {
+            $encodedKeyring = $this->initializeLocalKeyring();
+            $loadedFromLocalFile = true;
+        }
+
+        if ($encodedKeyring === '') {
+            $encodedKeyring = '{}';
+        }
+
         try {
             $configured = json_decode(
-                $this->encodedKeyring,
+                $encodedKeyring,
                 true,
                 16,
                 JSON_THROW_ON_ERROR,
@@ -171,8 +191,96 @@ final class EnvironmentKeyEncryptionKeyProvider implements
             $keys[(int) $version] = $key;
         }
 
+        if (
+            $loadedFromLocalFile
+            && $this->localAutoInitialize
+            && $this->configuredCurrentVersion < 1
+            && $keys !== []
+        ) {
+            $this->configuredCurrentVersion = max(array_keys($keys));
+        }
+
         $this->keys = $keys;
 
         return $keys;
+    }
+
+    private function readLocalKeyring(): string
+    {
+        $path = trim($this->keyringFile);
+        if ($path === '' || !is_file($path)) {
+            return '';
+        }
+
+        $encoded = @file_get_contents($path);
+        if (!is_string($encoded) || trim($encoded) === '') {
+            throw new RuntimeException('The local BYOK keyring cannot be read.');
+        }
+
+        return trim($encoded);
+    }
+
+    private function initializeLocalKeyring(): string
+    {
+        $path = trim($this->keyringFile);
+        if ($path === '') {
+            throw new RuntimeException('The local BYOK keyring path is unavailable.');
+        }
+
+        $directory = dirname($path);
+        if (
+            !is_dir($directory)
+            && !@mkdir($directory, 0700, true)
+            && !is_dir($directory)
+        ) {
+            throw new RuntimeException('The local BYOK keyring directory cannot be created.');
+        }
+
+        $existing = $this->readLocalKeyring();
+        if ($existing !== '') {
+            return $existing;
+        }
+
+        try {
+            $encoded = json_encode(
+                [1 => base64_encode(random_bytes(32))],
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+            );
+        } catch (JsonException $exception) {
+            throw new RuntimeException(
+                'The local BYOK keyring cannot be initialized.',
+                previous: $exception,
+            );
+        }
+
+        $temporary = @tempnam($directory, 'byok-');
+        if (!is_string($temporary)) {
+            throw new RuntimeException('The local BYOK keyring cannot be initialized.');
+        }
+
+        try {
+            if (@file_put_contents($temporary, $encoded, LOCK_EX) === false) {
+                throw new RuntimeException('The local BYOK keyring cannot be initialized.');
+            }
+            @chmod($temporary, 0600);
+
+            if (!@rename($temporary, $path)) {
+                $existing = $this->readLocalKeyring();
+                if ($existing === '') {
+                    throw new RuntimeException('The local BYOK keyring cannot be initialized.');
+                }
+
+                return $existing;
+            }
+            @chmod($path, 0600);
+        } finally {
+            if (is_file($temporary)) {
+                // Created by tempnam() beside the keyring for an atomic rename, never from input.
+                // nosemgrep: php.lang.security.unlink-use.unlink-use
+                @unlink($temporary);
+            }
+        }
+
+        return $encoded;
     }
 }

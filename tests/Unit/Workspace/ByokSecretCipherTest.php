@@ -220,6 +220,28 @@ final class ByokSecretCipherTest extends TestCase
         );
     }
 
+    public function testLocalDevelopmentKeyringCanBeInitializedWithoutLeakingTheKey(): void
+    {
+        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'avatawork-byok-' . bin2hex(random_bytes(8));
+        $path = $directory . DIRECTORY_SEPARATOR . 'keyring.json';
+        $provider = new EnvironmentKeyEncryptionKeyProvider('{}', 0, $path, true);
+
+        try {
+            $provider->assertReady();
+
+            self::assertSame(1, $provider->currentVersion());
+            self::assertFileExists($path);
+            self::assertNotSame('{}', trim((string) file_get_contents($path)));
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+            if (is_dir($directory)) {
+                rmdir($directory);
+            }
+        }
+    }
+
     public function testLegacyPlaintextReadRequiresExplicitMigrationFlag(): void
     {
         $legacy = ApiKey::legacyForMigration('legacy-test-value');

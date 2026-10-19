@@ -17,21 +17,14 @@ if (!function_exists('env')) {
      */
     function env(string $name, $fallback = null)
     {
-        // $_ENV holds the values loaded from .env plus runtime overrides.
-        // Dotenv is immutable: a variable already present in the process
-        // environment (Docker, CI, shell) is never replaced by the file value.
         if (array_key_exists($name, $_ENV)) {
             return $_ENV[$name];
         }
 
-        // The process environment is missing from $_ENV when variables_order
-        // excludes "E" (php.ini-production default); getenv() still sees it.
-        $val = getenv($name);
-        if ($val !== false) {
-            return $val;
-        }
-
-        return $fallback;
+        // Variables set by the process (systemd EnvironmentFile, SetEnv,
+        // RoadRunner) never reach $_ENV: Dotenv only fills it from .env.
+        $value = getenv($name);
+        return $value === false ? $fallback : $value;
     }
 }
 

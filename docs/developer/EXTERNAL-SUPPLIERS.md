@@ -22,7 +22,7 @@ relève de l'[inventaire des licences](../legal/OPEN_SOURCE_INVENTORY.md).
 | Clés apportées par un espace de travail | OpenAI et Anthropic seulement |
 | Repli automatique d'un fournisseur vers un autre | **aucun**, nulle part |
 | Relances automatiques | OpenAI sur limite de débit, trois fois au plus ; une relance de flux sur les serveurs compatibles OpenAI |
-| Délai d'attente des appels sortants | 600 secondes, commun à tous |
+| Délai d'attente des appels sortants | 120 secondes sans réponse, 600 secondes au total, communs à tous ; réglables par `OUTBOUND_HTTP_IDLE_TIMEOUT` et `OUTBOUND_HTTP_MAX_DURATION` |
 | Appels vers l'éditeur d'origine du logiciel | aucun : ni contrôle de licence, ni mise à jour, ni télémétrie |
 | Indispensable au produit | une base, et au moins un modèle de langage configuré ; tout le reste est optionnel |
 
@@ -108,8 +108,10 @@ exigent `SECURITY_OFFLINE_PAYMENTS_ENABLED`.
 | Google reCAPTCHA | anti-robot sur connexion, inscription, récupération, commentaires publics | `src/User/Infrastructure/Services/Captcha/` | `option.recaptcha.is_enabled`, `site_key`, `secret_key` | **Critique s'il est activé** | **connexion et inscription bloquées** | désactiver le captcha dans l'administration, ce qui demande une session administrateur déjà ouverte | développer un second fournisseur de captcha | developers.google.com/recaptcha |
 | freeipapi.com | pays et ville à l'inscription | `src/Shared/Infrastructure/IpService.php` | aucune : appel systématique, sans réglage | Secondaire | erreur ignorée, l'inscription continue | sans objet | retirer l'appel | freeipapi.com |
 | currencyapi.com | taux de change | `src/Billing/Infrastructure/Currency/` | `option.currency.provider`, `option.currencyapi.api_key` | Secondaire | **le montant n'est pas converti** | fournisseur nul par défaut | autre source de taux, développement | currencyapi.com/docs |
-| Stockage objet S3, au choix | fichiers des utilisateurs | `src/Shared/Infrastructure/FileSystem/ObjectStorage/` | variables `STORAGE_DRIVER` et `S3_*` | **Critique** s'il est utilisé | fichiers inaccessibles ; `/health/ready` en échec | non | migration vers un autre bucket, procédure de STORAGE.md | celle du prestataire retenu |
+| Stockage objet S3, au choix ; reporté après l'ouverture du 28/10 dans la version fusionnée | fichiers des utilisateurs | `src/Shared/Infrastructure/FileSystem/ObjectStorage/` | variables `STORAGE_DRIVER` et `S3_*` | **Critique** s'il est utilisé | fichiers inaccessibles ; `/health/ready` en échec | non | migration vers un autre bucket, procédure de STORAGE.md | celle du prestataire retenu |
 | Bucket de sauvegarde S3, au choix | copie hors site des sauvegardes | `scripts/backup/`, `src/Shared/Infrastructure/Backup/` | variables `BACKUP_S3_*` | Importante | la sauvegarde alerte ; le jeu local est gardé | non | autre bucket | idem |
+| Composio | connexion des Agents aux applications tierces (Gmail, etc.) | `src/Composio/` | clé dans l'administration | Secondaire | les outils des applications connectées sont indisponibles ; le chat continue | non | sans objet | docs.composio.dev |
+| Microsoft Entra ID et Graph | connexion SSO, import SharePoint et OneDrive, base de connaissances | `src/Microsoft/` | connexion d'annuaire dans l'administration ; variables `MICROSOFT_*` | **Critique** si le SSO Microsoft est le seul mode de connexion | connexion SSO et imports en échec | mot de passe, s'il reste ouvert | sans objet | learn.microsoft.com/graph |
 | Packagist | installation d'extensions depuis l'administration | `src/Plugin/` | aucune | Secondaire | installation impossible | sans objet | sans objet | packagist.org |
 
 Facebook figure dans le code comme fournisseur de connexion mais n'est
@@ -203,7 +205,8 @@ entrer sans être documenté.
 | Anthropic | `api.anthropic.com` |
 | xAI | `api.x.ai` |
 | Cohere | `api.cohere.com` |
-| FalAI | `queue.fal.run`, `fal.run`, `rest.fal.ai` |
+| FalAI | `queue.fal.run`, `fal.run`, `rest.fal.ai`, `api.fal.ai` (solde et grille de prix) |
+| OpenRouter | `openrouter.ai` (solde de crédits) |
 | Luma | `api.lumalabs.ai` |
 | Stability AI | `api.stability.ai` |
 | ClipDrop | `clipdrop-api.co` |
@@ -223,6 +226,8 @@ entrer sans être documenté.
 | currencyapi | `api.currencyapi.com` |
 | Gravatar | `www.gravatar.com` |
 | flagcdn | `flagcdn.com` |
+| Composio | `backend.composio.dev` ; `logos.composio.dev` (logos des boîtes à outils, seule origine acceptée) |
+| Microsoft Entra ID et Graph | `login.microsoftonline.com`, `graph.microsoft.com` |
 
 Stripe, Google Cloud TTS et le stockage S3 sont appelés par leur
 bibliothèque officielle : leurs hôtes ne sont pas écrits dans le code.

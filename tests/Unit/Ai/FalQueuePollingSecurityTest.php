@@ -18,6 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\Response;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionProperty;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -257,6 +258,7 @@ final class FalQueuePollingSecurityTest extends TestCase
     {
         $service = (new ReflectionClass(ImageGeneratorService::class))
             ->newInstanceWithoutConstructor();
+        (new ReflectionProperty($service, 'checkSafety'))->setValue($service, true);
         $method = (new ReflectionClass(ImageGeneratorService::class))
             ->getMethod('buildRequestPayload');
 

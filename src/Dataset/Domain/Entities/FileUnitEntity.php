@@ -6,6 +6,7 @@ namespace Dataset\Domain\Entities;
 
 use Doctrine\ORM\Mapping as ORM;
 use File\Domain\Entities\FileEntity;
+use Shared\Domain\ValueObjects\Id;
 
 #[ORM\Entity]
 class FileUnitEntity extends AbstractDataUnitEntity
@@ -14,9 +15,10 @@ class FileUnitEntity extends AbstractDataUnitEntity
     private FileEntity $file;
 
     public function __construct(
-        FileEntity $file
+        FileEntity $file,
+        ?Id $id = null,
     ) {
-        parent::__construct();
+        parent::__construct($id);
         $this->file = $file;
     }
 

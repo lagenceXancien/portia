@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\WorkFolder;
 
+use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\Services\AccessResourceDescriptorFactory;
+use Ai\Application\Services\AiContextAccessService;
+use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Infrastructure\Services\Tools\WorkFolderContext;
 use Ai\Infrastructure\Services\Tools\EditorDocumentContext;
+use Ai\Infrastructure\Services\Tools\EditorDocumentTaskContext;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Visibility;
@@ -35,6 +41,10 @@ use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderItemType;
 use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Email;
+use User\Domain\ValueObjects\FirstName;
+use User\Domain\ValueObjects\LastName;
 
 final class WorkFolderContextToolTest extends TestCase
 {
@@ -95,7 +105,12 @@ final class WorkFolderContextToolTest extends TestCase
                 new CreditCount(0)
             ));
 
-        $response = (new WorkFolderContext($folders, $packBuilder, $retrieval))->call(
+        $response = (new WorkFolderContext(
+            $folders,
+            $packBuilder,
+            $retrieval,
+            new AiContextAccessService(new LibraryItemReadPolicy()),
+        ))->call(
             $conversation,
             $workspace,
             $user
@@ -110,6 +125,48 @@ final class WorkFolderContextToolTest extends TestCase
         self::assertSame('Website rebuild', $payload['relevant_context'][0]['title']);
         self::assertSame('work_folder_hybrid_index', $payload['retrieval']['strategy']);
         self::assertSame('fresh', $payload['retrieval']['index_status']);
+    }
+
+    public function testToolDoesNotRevealFolderWhenEnforcementEngineIsUnavailable(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $folder = new WorkFolderEntity(
+            $workspace,
+            WorkFolderType::PROJECT,
+            'PRIVATE FOLDER NAME',
+            $user,
+        );
+        $conversation->addMeta('work_folder_id', (string) $folder->getId());
+
+        $folders = $this->createMock(WorkFolderRepositoryInterface::class);
+        $folders->expects(self::once())->method('ofId')->willReturn($folder);
+        $packBuilder = $this->createMock(WorkFolderContextPackBuilder::class);
+        $packBuilder->expects(self::never())->method('compactContext');
+        $retrieval = $this->createMock(WorkFolderContextRetrievalService::class);
+        $retrieval->expects(self::never())->method('retrieve');
+        $previousMode = $_ENV['ACCESS_POLICY_MODE'] ?? null;
+        $_ENV['ACCESS_POLICY_MODE'] = 'enforce';
+
+        try {
+            $response = (new WorkFolderContext(
+                $folders,
+                $packBuilder,
+                $retrieval,
+                new AiContextAccessService(new LibraryItemReadPolicy()),
+            ))->call($conversation, $workspace, $user);
+        } finally {
+            if ($previousMode === null) {
+                unset($_ENV['ACCESS_POLICY_MODE']);
+            } else {
+                $_ENV['ACCESS_POLICY_MODE'] = $previousMode;
+            }
+        }
+
+        $payload = json_decode($response->content, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('The linked work folder could not be found.', $payload['error']);
+        self::assertStringNotContainsString('PRIVATE FOLDER NAME', $response->content);
+        self::assertStringNotContainsString((string) $folder->getId(), $response->content);
     }
 
     public function testContextBuilderIncludesFolderMemory(): void
@@ -624,7 +681,7 @@ final class WorkFolderContextToolTest extends TestCase
         $builder
             ->expects(self::once())
             ->method('taskLinksPayload')
-            ->with($task)
+            ->with($task, $user)
             ->willReturn([
                 'count' => 1,
                 'items' => [
@@ -639,7 +696,7 @@ final class WorkFolderContextToolTest extends TestCase
         $builder
             ->expects(self::once())
             ->method('build')
-            ->with($folder)
+            ->with($folder, $user)
             ->willReturn([
                 'folder' => [
                     'id' => (string) $folder->getId(),
@@ -648,7 +705,17 @@ final class WorkFolderContextToolTest extends TestCase
                 ],
             ]);
 
-        $response = (new EditorDocumentContext($libraryItems, $tasks, $builder))->call(
+        $response = (new EditorDocumentContext(
+            $libraryItems,
+            new EditorDocumentTaskContext(
+                $tasks,
+                $builder,
+                new AiContextAccessService(
+                    new LibraryItemReadPolicy(),
+                    enforceAccess: false,
+                ),
+            ),
+        ))->call(
             $conversation,
             $workspace,
             $user
@@ -662,12 +729,90 @@ final class WorkFolderContextToolTest extends TestCase
         self::assertSame('Website rebuild', $payload['work_folder_context']['folder']['name']);
     }
 
+    public function testEditorDocumentContextDoesNotRevealAnUnreadableTaskFolder(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $viewer = new UserEntity(
+            new Email('editor-context-viewer@example.test'),
+            new FirstName('Editor'),
+            new LastName('Viewer'),
+        );
+        $workspace->addUser($viewer);
+        $viewer->setCurrentWorkspace($workspace);
+
+        $folder = new WorkFolderEntity(
+            $workspace,
+            WorkFolderType::PROJECT,
+            'PRIVATE-FOLDER-MUST-NOT-LEAK',
+            $owner,
+        );
+        $document = Fixtures::document($workspace, $owner, 'Shared document');
+        $document->setVisibility(Visibility::WORKSPACE);
+        $task = new WorkFolderTaskEntity(
+            $folder,
+            'PRIVATE-TASK-MUST-NOT-LEAK',
+            $document,
+            $owner,
+        );
+        $document->addMeta('work_folder_task_id', (string) $task->getId());
+        $conversation = Fixtures::conversation($workspace, $viewer)
+            ->addMeta('editor_document_id', (string) $document->getId());
+
+        $libraryItems = $this->createMock(LibraryItemRepositoryInterface::class);
+        $libraryItems->expects(self::once())->method('ofId')->willReturn($document);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->expects(self::once())->method('ofId')->willReturn($task);
+        $builder = $this->createMock(WorkFolderContextBuilder::class);
+        $builder->expects(self::never())->method('taskLinksPayload');
+        $builder->expects(self::never())->method('build');
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
+        $grants->method('ofResource')->willReturn([]);
+
+        $response = (new EditorDocumentContext(
+            $libraryItems,
+            new EditorDocumentTaskContext(
+                $tasks,
+                $builder,
+                new AiContextAccessService(
+                    new LibraryItemReadPolicy(),
+                    new AccessDecisionService(
+                        $grants,
+                        new AccessResourceDescriptorFactory(),
+                    ),
+                ),
+            ),
+        ))->call($conversation, $workspace, $viewer);
+
+        self::assertStringNotContainsString(
+            'PRIVATE-FOLDER-MUST-NOT-LEAK',
+            $response->content,
+        );
+        self::assertStringNotContainsString(
+            'PRIVATE-TASK-MUST-NOT-LEAK',
+            $response->content,
+        );
+        self::assertStringNotContainsString(
+            (string) $folder->getId(),
+            $response->content,
+        );
+        self::assertStringNotContainsString(
+            (string) $task->getId(),
+            $response->content,
+        );
+    }
+
     public function testEditorDocumentContextInstructionsMentionTaskDocumentInsertion(): void
     {
         $tool = new EditorDocumentContext(
             $this->createMock(LibraryItemRepositoryInterface::class),
-            $this->createMock(WorkFolderTaskRepositoryInterface::class),
-            $this->createMock(WorkFolderContextBuilder::class)
+            new EditorDocumentTaskContext(
+                $this->createMock(WorkFolderTaskRepositoryInterface::class),
+                $this->createMock(WorkFolderContextBuilder::class),
+                new AiContextAccessService(
+                    new LibraryItemReadPolicy(),
+                    enforceAccess: false,
+                ),
+            ),
         );
 
         $instructions = $tool->getSystemInstructions();

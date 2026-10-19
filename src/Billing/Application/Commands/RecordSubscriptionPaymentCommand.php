@@ -23,6 +23,8 @@ class RecordSubscriptionPaymentCommand
     public function __construct(
         string|Id|SubscriptionEntity $subscription,
         public readonly SubscriptionPaymentOutcome $outcome,
+        /** When the provider issued the report, to ignore late older ones. */
+        public readonly ?\DateTimeInterface $reportedAt = null,
     ) {
         $this->subscription = is_string($subscription)
             ? new Id($subscription) : $subscription;

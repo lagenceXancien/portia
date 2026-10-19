@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api\Assistants;
 
+use Category\Domain\Exceptions\CategoryNotAvailableForTargetException;
+use Category\Domain\Exceptions\CategoryNotFoundException;
 use Assistant\Application\Commands\ReadAssistantCommand;
 use Assistant\Application\Commands\UpdateAssistantCommand;
 use Assistant\Domain\Entities\AssistantEntity;
@@ -84,6 +86,10 @@ class UpdateAssistantRequestHandler extends AssistantsApi implements
             $cmd->setModel($payload->model ?: null);
         }
 
+        if (property_exists($payload, 'category_id')) {
+            $cmd->setCategory($payload->category_id ?: null);
+        }
+
         if (property_exists($payload, 'before')) {
             $cmd->setBefore($payload->before ?: null);
         }
@@ -95,6 +101,15 @@ class UpdateAssistantRequestHandler extends AssistantsApi implements
         try {
             /** @var AssistantEntity */
             $assistant = $this->dispatcher->dispatch($cmd);
+        } catch (
+            CategoryNotFoundException | CategoryNotAvailableForTargetException $th
+        ) {
+            $this->avatars->deleteOwnedUrl($newAvatar);
+            throw new ValidationException(
+                'The selected category is not available for assistants.',
+                'category_id',
+                previous: $th
+            );
         } catch (AssistantNotFoundException $th) {
             $this->avatars->deleteOwnedUrl($newAvatar);
             throw new NotFoundException(
@@ -125,6 +140,7 @@ class UpdateAssistantRequestHandler extends AssistantsApi implements
             'instructions' => 'sometimes|nullable|string|max:32000',
             'avatar' => 'sometimes|nullable|string',
             'model' => 'string',
+            'category_id' => 'sometimes|nullable|uuid',
             'status' => 'integer|in:' . implode(",", array_map(
                 fn(Status $type) => $type->value,
                 Status::cases()

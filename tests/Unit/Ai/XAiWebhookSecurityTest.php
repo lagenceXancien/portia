@@ -219,7 +219,7 @@ final class XAiWebhookSecurityTest extends TestCase
         $processor($entity, self::mp4Bytes());
         $processor($entity, self::mp4Bytes());
 
-        self::assertSame(State::COMPLETED, $entity->getState());
+        self::assertSame(State::UNREAD, $entity->getState());
         self::assertTrue((bool) $entity->getMeta('xai_upload_processed'));
     }
 

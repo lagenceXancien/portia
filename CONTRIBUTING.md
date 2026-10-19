@@ -55,8 +55,9 @@ Si une verification ne peut pas etre lancee, il faut le dire clairement dans la 
 La CI execute un scan Trivy bloquant (job `vulnerability-scan`) sur les
 dependances Composer et npm, les binaires installes et l'image Docker. Toute
 vulnerabilite CRITIQUE ou HAUTE avec correctif disponible fait echouer la CI.
-Le meme scan tourne chaque lundi, meme sans commit ; GitHub envoie un e-mail a
-l'auteur du workflow en cas d'echec.
+Le meme scan tourne chaque lundi, meme sans commit ; en cas d'echec,
+`scheduled-scan-alert.yml` ouvre un ticket assigne aux responsables
+(`SCAN_ALERT_ASSIGNEES`).
 
 Une vulnerabilite qui ne peut pas etre corrigee tout de suite doit etre
 acceptee explicitement, jamais ignoree :

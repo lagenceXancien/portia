@@ -2,17 +2,17 @@
 
 {% block subject %}
 {% if status == 'approved' %}
-Présentation approuvée : {{ presentation.title }}
+{{ __('Presentation approved: :title')|replace({':title': presentation.title}) }}
 {% else %}
-Modifications demandées : {{ presentation.title }}
+{{ __('Changes requested: :title')|replace({':title': presentation.title}) }}
 {% endif %}
 {% endblock %}
 
 {% block content %}
   {% if status == 'approved' %}
-    <p><strong>{{ actor_name }}</strong> a approuvé la présentation <strong>{{ presentation.title }}</strong>.</p>
+    <p>{{ __('<strong>:name</strong> approved the presentation <strong>:title</strong>.')|replace({':name': actor_name|e, ':title': presentation.title|e})|raw }}</p>
   {% else %}
-    <p><strong>{{ actor_name }}</strong> demande des modifications sur la présentation <strong>{{ presentation.title }}</strong>.</p>
+    <p>{{ __('<strong>:name</strong> requested changes to the presentation <strong>:title</strong>.')|replace({':name': actor_name|e, ':title': presentation.title|e})|raw }}</p>
   {% endif %}
 
   <p>{{ actor_email }}</p>
@@ -22,6 +22,6 @@ Modifications demandées : {{ presentation.title }}
   {% endif %}
 
   <p>
-    <a href="{{ presentation_url }}" class="button">Ouvrir la présentation</a>
+    <a href="{{ presentation_url }}" class="button">{{ __('Open presentation') }}</a>
   </p>
 {% endblock %}

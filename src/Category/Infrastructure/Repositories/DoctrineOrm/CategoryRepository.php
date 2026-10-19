@@ -76,6 +76,25 @@ class CategoryRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function filterByTarget(string $target): static
+    {
+        $field = match ($target) {
+            'promptkit' => 'isForPromptKit',
+            'assistants' => 'isForAssistants',
+            default => throw new InvalidArgumentException(
+                'Invalid category target.'
+            ),
+        };
+
+        return $this->filter(
+            static function (QueryBuilder $qb) use ($field) {
+                $qb->andWhere(self::ALIAS . '.' . $field . ' = :categoryTarget')
+                    ->setParameter('categoryTarget', true);
+            }
+        );
+    }
+
+    #[Override]
     public function sort(
         SortDirection $dir,
         ?SortParameter $param = null

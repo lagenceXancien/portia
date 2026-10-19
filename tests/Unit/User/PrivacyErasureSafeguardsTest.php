@@ -23,9 +23,11 @@ use User\Domain\ValueObjects\LastName;
 use User\Infrastructure\Privacy\PrivacyGovernance;
 
 /**
- * US-108: an irreversible erasure only runs when it was explicitly enabled,
- * under an approved policy and with the attestation of the external
- * controls; a dry run never writes.
+ * US-108: an irreversible erasure never runs without its schema or against
+ * a legal hold; a dry run never writes. The V5.1 erases immediately on
+ * request: the PRIVACY_ERASURE_ENABLED switch and the external attestation
+ * of the audited version were removed on purpose
+ * (PrivacyErasureWorkflowTest::testImmediateModeDoesNotRequireExternalAttestation).
  */
 final class PrivacyErasureSafeguardsTest extends TestCase
 {
@@ -34,8 +36,6 @@ final class PrivacyErasureSafeguardsTest extends TestCase
     private const RECEIPT_ID = '0196f6a2-8e4d-7a2f-8c66-4a7e1d7a3b22';
 
     private Connection $connection;
-    private string $attestation;
-
     /** @var list<array{string, mixed}> Calls received by the orchestrator. */
     private array $calls = [];
 
@@ -50,24 +50,16 @@ final class PrivacyErasureSafeguardsTest extends TestCase
             . 'id INTEGER PRIMARY KEY, subject_digest VARCHAR(64) NOT NULL, '
             . 'is_active INTEGER NOT NULL, expires_at DATETIME DEFAULT NULL)'
         );
-
-        $file = tempnam(sys_get_temp_dir(), 'avatawork-attestation-');
-        self::assertIsString($file);
-        file_put_contents($file, 'attestation of the external erasure controls, test fixture');
-        $this->attestation = $file;
     }
 
     protected function tearDown(): void
     {
         $this->connection->close();
-        if (is_file($this->attestation)) {
-            unlink($this->attestation);
-        }
     }
 
-    public function testErasureRunsOnlyWithEveryGuardSatisfied(): void
+    public function testErasureRunsWithThePrivacySchemaInPlace(): void
     {
-        $governance = $this->governance(true, 'retention-v1', $this->digest(), $this->attestation);
+        $governance = $this->governance('retention-v1');
 
         self::assertTrue($governance->executionIsConfigured());
         $decision = $governance->decision(self::SUBJECT);
@@ -76,60 +68,9 @@ final class PrivacyErasureSafeguardsTest extends TestCase
         self::assertSame('retention-v1', $decision->policyVersion);
     }
 
-    /** @dataProvider missingGuards */
-    public function testOneMissingGuardBlocksTheErasure(
-        bool $enabled,
-        string $policy,
-        ?string $digest,
-        bool $withFile,
-    ): void {
-        $governance = $this->governance(
-            $enabled,
-            $policy,
-            $digest ?? $this->digest(),
-            $withFile ? $this->attestation : $this->attestation . '.absent',
-        );
-
-        self::assertFalse($governance->executionIsConfigured());
-        self::assertFalse($governance->decision(self::SUBJECT)->allowed);
-    }
-
-    /** @return iterable<string, array{bool, string, ?string, bool}> */
-    public static function missingGuards(): iterable
-    {
-        yield 'not enabled' => [false, 'retention-v1', null, true];
-        yield 'no policy version' => [true, '', null, true];
-        yield 'policy version with forbidden characters' => [true, 'retention v1; DROP', null, true];
-        yield 'policy version too long' => [true, str_repeat('v', 65), null, true];
-        yield 'attestation digest missing' => [true, 'retention-v1', '', true];
-        yield 'attestation digest of another document' => [true, 'retention-v1', str_repeat('a', 64), true];
-        yield 'attestation digest malformed' => [true, 'retention-v1', 'not-a-sha256', true];
-        yield 'attestation file missing' => [true, 'retention-v1', null, false];
-    }
-
-    public function testErasureIsDisabledUnlessTheEnvironmentEnablesIt(): void
-    {
-        // No override: the guards are read from the environment, where the
-        // test suite sets none of the PRIVACY_* variables.
-        $governance = new PrivacyGovernance($this->entityManager());
-
-        self::assertFalse($governance->executionIsConfigured());
-        self::assertFalse($governance->decision(self::SUBJECT)->allowed);
-    }
-
-    public function testAttestationChangedAfterApprovalBlocksTheErasure(): void
-    {
-        $governance = $this->governance(true, 'retention-v1', $this->digest(), $this->attestation);
-        self::assertTrue($governance->executionIsConfigured());
-
-        file_put_contents($this->attestation, 'edited after approval');
-
-        self::assertFalse($governance->executionIsConfigured());
-    }
-
     public function testLegalHoldBlocksTheErasureOfItsSubjectOnly(): void
     {
-        $governance = $this->governance(true, 'retention-v1', $this->digest(), $this->attestation);
+        $governance = $this->governance('retention-v1');
         $this->hold(self::SUBJECT, true, null);
 
         $held = $governance->decision(self::SUBJECT);
@@ -140,7 +81,7 @@ final class PrivacyErasureSafeguardsTest extends TestCase
 
     public function testReleasedOrExpiredHoldNoLongerBlocks(): void
     {
-        $governance = $this->governance(true, 'retention-v1', $this->digest(), $this->attestation);
+        $governance = $this->governance('retention-v1');
         $this->hold(self::SUBJECT, false, null);
         $this->hold(self::SUBJECT, true, '2020-01-01 00:00:00');
 
@@ -153,7 +94,7 @@ final class PrivacyErasureSafeguardsTest extends TestCase
     public function testMissingPrivacySchemaBlocksTheErasure(): void
     {
         $this->connection->executeStatement('DROP TABLE privacy_erasure_outbox');
-        $governance = $this->governance(true, 'retention-v1', $this->digest(), $this->attestation);
+        $governance = $this->governance('retention-v1');
 
         self::assertFalse($governance->executionIsConfigured());
         self::assertFalse($governance->decision(self::SUBJECT)->allowed);
@@ -311,9 +252,9 @@ final class PrivacyErasureSafeguardsTest extends TestCase
         return new PrivacyErasureReceipt(self::RECEIPT_ID, 'subject-reference', $status, ['files' => 2], null, null);
     }
 
-    private function governance(bool $enabled, string $policy, string $digest, string $file): PrivacyGovernance
+    private function governance(string $policy): PrivacyGovernance
     {
-        return new PrivacyGovernance($this->entityManager(), $enabled, $policy, $digest, $file);
+        return new PrivacyGovernance($this->entityManager(), $policy);
     }
 
     private function entityManager(): EntityManagerInterface
@@ -322,11 +263,6 @@ final class PrivacyErasureSafeguardsTest extends TestCase
         $entityManager->method('getConnection')->willReturn($this->connection);
 
         return $entityManager;
-    }
-
-    private function digest(): string
-    {
-        return (string) hash_file('sha256', $this->attestation);
     }
 
     private function hold(string $subject, bool $active, ?string $expiresAt): void

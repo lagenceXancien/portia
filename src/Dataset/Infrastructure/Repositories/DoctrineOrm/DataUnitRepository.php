@@ -138,6 +138,34 @@ class DataUnitRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->filter(static function (QueryBuilder $qb) use ($ids): void {
+            if ($ids === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+            $qb->andWhere(self::ALIAS . '.id.value IN (:accessIds)')
+                ->setParameter(
+                    'accessIds',
+                    array_map(static fn (Id $id): string => $id->getValue()->getBytes(), $ids),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
+    public function excludeOwnedBy(Id|UserEntity $user): static
+    {
+        $id = $user instanceof UserEntity ? $user->getId() : $user;
+        return $this->filter(static function (QueryBuilder $qb) use ($id): void {
+            $qb->andWhere(self::ALIAS . '.user IS NULL OR ' . self::ALIAS . '.user != :excludedUser')
+                ->setParameter('excludedUser', $id->getValue()->getBytes(), Types::STRING);
+        });
+    }
+
+    #[Override]
     public function filterByAccessScope(
         Scope $scope,
         null|Id|UserEntity $user = null,

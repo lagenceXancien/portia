@@ -21,15 +21,22 @@ use Workspace\Domain\ValueObjects\ApiKey;
  */
 class ByokCreditEligibility
 {
+    private bool $openAiKeys;
+    private bool $anthropicKeys;
+    private bool $legacyRead;
+
     public function __construct(
         private ModelRegistry $registry,
         #[Inject('option.openai.custom_keys_enabled')]
-        private bool $openAiCustomKeysEnabled = false,
+        mixed $openAiKeys = null,
         #[Inject('option.anthropic.custom_keys_enabled')]
-        private bool $anthropicCustomKeysEnabled = false,
+        mixed $anthropicKeys = null,
         #[Inject('config.security.byok_legacy_read_enabled')]
-        private bool $legacyReadEnabled = false,
+        mixed $legacyRead = null,
     ) {
+        $this->openAiKeys = (bool) $openAiKeys;
+        $this->anthropicKeys = (bool) $anthropicKeys;
+        $this->legacyRead = (bool) $legacyRead;
     }
 
     /**
@@ -42,6 +49,11 @@ class ByokCreditEligibility
      */
     public function willDeductCredits(WorkspaceEntity $workspace, ?Model $model): bool
     {
+        // Managed missions always use the application's credential. A workspace
+        // chat BYOK key must never bypass their explicitly accepted credit cap.
+        if ($model?->value === 'avatawork-agent-mission') {
+            return true;
+        }
         if (!$model?->value) {
             return true;
         }
@@ -50,7 +62,7 @@ class ByokCreditEligibility
 
         if (
             $provider === 'openai'
-            && $this->openAiCustomKeysEnabled
+            && $this->openAiKeys
             && $this->isUsable($workspace->getOpenaiApiKey())
         ) {
             return false;
@@ -58,7 +70,7 @@ class ByokCreditEligibility
 
         if (
             $provider === 'anthropic'
-            && $this->anthropicCustomKeysEnabled
+            && $this->anthropicKeys
             && $this->isUsable($workspace->getAnthropicApiKey())
         ) {
             return false;
@@ -86,6 +98,6 @@ class ByokCreditEligibility
     private function isUsable(ApiKey $key): bool
     {
         return $key->isEncrypted()
-            || ($this->legacyReadEnabled && $key->hasLegacyPlaintext());
+            || ($this->legacyRead && $key->hasLegacyPlaintext());
     }
 }

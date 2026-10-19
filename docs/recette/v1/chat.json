@@ -1,0 +1,687 @@
+{
+  "id": "chat",
+  "title": "Chat",
+  "intro": "Le Chat est l'écran où l'on parle à l'IA : poser une question, joindre un fichier, lancer un Agent ou un Studio. Ce cahier vous fait parcourir toutes ses fonctions, du premier message aux réglages. Comptez 90 minutes pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte invité dans l'espace de travail sur recette.avatawork.com. Si vous partez de zéro, commencez par la phase « Premiers pas ». Prévoyez sous la main : une image (jpg ou png), un PDF, un fichier Word et un gros fichier de plus de 25 Mo si vous en avez un.",
+  "phases": [
+    {
+      "id": "p0",
+      "title": "Premiers pas",
+      "lead": "Vous arrivez sur un compte neuf : on vérifie où vous êtes et ce que vous pouvez faire.",
+      "steps": [
+        {
+          "id": "0.1",
+          "title": "Reconnaître son espace de travail",
+          "what": "Que l'on comprenne dans quel espace on travaille, avec quel forfait et avec qui.",
+          "how": [
+            "Connectez-vous sur recette.avatawork.com avec le compte qu'on vous a donné.",
+            "En bas à gauche, cliquez sur votre nom : repérez le nom de l'espace de travail.",
+            "Ouvrez Paramètres › Espace de travail › Aperçu.",
+            "Lisez le nom de l'espace, l'abonnement et la liste de l'équipe."
+          ],
+          "tip": "Votre compte doit apparaître dans l'équipe avec le rôle « Membre ». S'il se trouve dans un espace « Personal » au forfait Free, c'est que l'invitation n'a pas été acceptée : notez-le.",
+          "more": [
+            "Sans rien lire, devinez à quoi sert cet écran. Notez ce qui vous a manqué à votre arrivée.",
+            "Cliquez sur « Changer d'espace de travail » : combien d'espaces voyez-vous ?"
+          ],
+          "expect": "L'espace « l'Agence X » est affiché, au forfait Avatawork Plus, avec votre compte dans l'équipe.",
+          "shot": "0.1"
+        },
+        {
+          "id": "0.2",
+          "title": "Voir ce que le forfait ouvre",
+          "what": "Que les fonctions fermées soient reconnaissables et expliquées.",
+          "how": [
+            "Dans le menu de gauche, parcourez la section « Applications ».",
+            "Repérez les entrées grisées ou marquées d'un cadenas.",
+            "Cliquez sur l'une d'elles et lisez ce que l'écran vous dit."
+          ],
+          "tip": "Une entrée grisée peut venir du forfait ou d'un réglage de l'administrateur. Notez si l'écran explique laquelle.",
+          "more": [
+            "Passez la souris sur une entrée grisée : une infobulle apparaît-elle ?",
+            "Comparez avec le menu d'un collègue : voyez-vous les mêmes entrées ?"
+          ],
+          "expect": "Chaque entrée fermée le montre clairement et indique comment l'ouvrir ou à qui s'adresser.",
+          "shot": null
+        },
+        {
+          "id": "0.3",
+          "title": "Connecter un outil",
+          "what": "Que la page des connecteurs se comprenne et que la connexion d'un compte soit guidée.",
+          "how": [
+            "Ouvrez Paramètres › Connexions.",
+            "Lisez la phrase d'introduction, puis parcourez la liste : Gmail, Google Drive, Notion, Outlook.",
+            "Cliquez sur le « + » de l'un d'eux et suivez les écrans, avec une boîte de test."
+          ],
+          "tip": "Vos comptes restent les vôtres. Les connecteurs de l'espace, eux, sont partagés avec les Agents : l'écran le précise.",
+          "more": [
+            "Annulez l'autorisation en cours de route : l'écran vous ramène-t-il proprement ?",
+            "Comprenez-vous la différence entre « Vos connecteurs » et « Parcourir » ?"
+          ],
+          "expect": "Le compte connecté apparaît dans « Vos connecteurs ». Un refus ou une annulation ne laisse aucun état à moitié fait.",
+          "shot": "0.3"
+        },
+        {
+          "id": "0.4",
+          "title": "Relier son compte Microsoft",
+          "what": "Que l'on comprenne à quoi sert le lien avec Microsoft et que l'on puisse le faire seul.",
+          "how": [
+            "Dans le Chat, lisez le bandeau « Reliez votre compte Microsoft professionnel… » au-dessus du champ.",
+            "Cliquez sur « Relier mon compte Microsoft » et identifiez-vous.",
+            "Revenez dans le Chat : le bandeau a-t-il changé ?",
+            "Posez une question sur un document de l'entreprise."
+          ],
+          "tip": "Ce lien permet à l'IA de n'utiliser que les documents auxquels vous avez déjà accès. Si la connexion échoue, notez le message exact.",
+          "more": [
+            "Refusez l'autorisation Microsoft : le bandeau explique-t-il quoi faire ?",
+            "Déconnectez puis reconnectez le compte : tout se remet-il en place ?"
+          ],
+          "expect": "Le bandeau disparaît ou change d'état, et l'IA répond avec les documents de l'espace.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "title": "Premier contact",
+      "lead": "On ouvre le Chat, on écrit, on choisit un modèle.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le Chat",
+          "what": "Que l'écran d'accueil du Chat s'affiche vite, sans erreur, et qu'il soit clair pour quelqu'un qui n'a jamais vu l'outil.",
+          "how": [
+            "Dans le menu de gauche, section « Applications », cliquez sur « Chat ».",
+            "Regardez l'écran sans cliquer : titre « Discuter avec l'IA », champ de saisie, pastilles d'Agents, invitation à connecter vos comptes.",
+            "Cliquez sur « Nouvelle conversation » (le + en haut du menu) : l'écran doit revenir à zéro."
+          ],
+          "tip": "Si le Chat ne s'ouvre pas, essayez directement l'adresse /app/chat. Une redirection silencieuse vers l'accueil est un défaut à signaler.",
+          "more": [
+            "Rechargez la page avec F5 : l'écran est-il identique ?",
+            "Rétrécissez la fenêtre : que devient le menu ?",
+            "Sans rien lire de ce cahier, devinez à quoi servent les pastilles rondes. Notez ce que vous avez compris."
+          ],
+          "expect": "Écran « Discuter avec l'IA » complet, aucun message d'erreur, champ de saisie « Demandez n'importe quoi » prêt à écrire.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Envoyer un premier message",
+          "what": "Que l'envoi marche, que la réponse arrive en continu et que la conversation reçoive un titre.",
+          "how": [
+            "Cliquez dans le champ et écrivez : « Explique en 3 phrases simples ce qu'est un brief créatif, puis donne un exemple pour une marque de café. »",
+            "Appuyez sur Entrée.",
+            "Regardez la réponse se construire. Notez le temps avant le premier mot.",
+            "Une fois terminée, regardez le titre en haut et la liste « Récents » du menu : la conversation y est-elle, avec un titre cohérent ?"
+          ],
+          "tip": "Maj + Entrée passe à la ligne sans envoyer.",
+          "more": [
+            "Envoyez un message vide, puis un message de 5 000 caractères collé d'un coup.",
+            "Écrivez en anglais, puis dans une autre langue : la réponse suit-elle ?",
+            "Envoyez deux messages à la suite très vite, sans attendre."
+          ],
+          "expect": "La réponse apparaît mot à mot, le titre n'est plus « Nouvelle conversation », la conversation est dans « Récents ».",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Choisir un modèle",
+          "what": "Que le choix du modèle soit compréhensible et que le modèle choisi soit bien celui qui répond.",
+          "how": [
+            "Cliquez sur le nom du modèle à droite du champ de saisie.",
+            "Parcourez la liste. Repérez l'icône « Vision IA activée » à côté de certains modèles.",
+            "Cliquez sur « Tous les modèles » : la fenêtre « Choisir un modèle » s'ouvre. Épinglez-en un.",
+            "Choisissez un autre modèle, posez la même question qu'à l'étape 1.2, comparez les réponses."
+          ],
+          "tip": "Le nom du modèle qui a répondu apparaît quand vous survolez la réponse.",
+          "more": [
+            "Les modèles inaccessibles à votre forfait renvoient vers « Améliorer votre forfait » : le message est-il clair ?",
+            "Épinglez 3 modèles, rechargez la page : sont-ils toujours là ?",
+            "Sans connaître les noms, pourriez-vous choisir un modèle pour « écrire vite » ou « réfléchir longtemps » ? Sinon, que manque-t-il à l'écran ?"
+          ],
+          "expect": "Le modèle choisi s'affiche dans le champ et répond. Les modèles épinglés remontent dans le menu.",
+          "shot": "1.3"
+        },
+        {
+          "id": "1.4",
+          "title": "Réflexion approfondie",
+          "what": "Que l'option de réflexion se comprenne et change vraiment la façon dont l'IA répond.",
+          "how": [
+            "Dans le menu du modèle, repérez le bloc « Réflexion ».",
+            "Cochez « Réflexion approfondie » et choisissez un niveau (Minimal, Bas, Moyen, Élevé…).",
+            "Posez une question de logique : « Trois amis se partagent une addition de 87 € avec 15 % de pourboire, l'un d'eux paie le double des autres. Combien chacun ? »",
+            "Dépliez la ligne « Réflexion… » au-dessus de la réponse pour voir le raisonnement."
+          ],
+          "tip": "Certains modèles raisonnent toujours : la case est alors remplacée par un message. C'est normal.",
+          "more": [
+            "Comparez le même calcul avec la réflexion coupée.",
+            "Essayez le niveau « Max » sur une question simple : est-ce plus lent ? plus coûteux ?"
+          ],
+          "expect": "Avec réflexion : un raisonnement dépliable, une réponse plus fiable. Sans : réponse directe.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Converser",
+      "lead": "Arrêter, régénérer, corriger, rebondir.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Arrêter et régénérer",
+          "what": "Que l'arrêt soit immédiat et que la régénération donne une vraie nouvelle version.",
+          "how": [
+            "Demandez un long texte : « Écris un article de 800 mots sur l'avenir du travail créatif. »",
+            "Pendant qu'il s'écrit, cliquez sur le carré « Arrêter ». Une notification « Génération arrêtée » apparaît.",
+            "Sous la réponse, cliquez sur « Régénérer » et comparez les deux versions."
+          ],
+          "tip": "Le bouton Arrêter prend la place du bouton Envoyer pendant la génération.",
+          "more": [
+            "Arrêtez dès le premier mot, puis renvoyez un message : tout repart bien ?",
+            "Régénérez 3 fois de suite : que se passe-t-il avec les anciennes versions ?"
+          ],
+          "expect": "Le texte s'arrête net, aucun message d'erreur. La régénération remplace ou ajoute une version, sans doublon.",
+          "shot": null
+        },
+        {
+          "id": "2.2",
+          "title": "Modifier un message envoyé",
+          "what": "Que la modification crée une branche lisible sans perdre la version d'origine.",
+          "how": [
+            "Passez la souris sur votre premier message, cliquez sur le crayon « Modifier ».",
+            "Changez un mot (« café » en « thé ») et validez.",
+            "Une nouvelle réponse se génère. Repérez la mention « 1/2 » avec des flèches.",
+            "Utilisez les flèches pour passer d'une version à l'autre."
+          ],
+          "tip": "Le crayon n'existe pas sur un message qui contient un fichier joint.",
+          "more": [
+            "Modifiez un message au milieu d'une longue conversation : les messages suivants disparaissent-ils ? Est-ce expliqué ?",
+            "Modifiez deux fois : navigation 1/3, 2/3, 3/3 correcte ?"
+          ],
+          "expect": "Deux versions accessibles par les flèches, aucune perte de texte.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Copier, changer de modèle, ouvrir dans l'éditeur",
+          "what": "Que les actions sous une réponse fassent ce qu'elles annoncent.",
+          "how": [
+            "Sous une réponse, cliquez sur « Copier » puis collez dans un autre document.",
+            "Cliquez sur « Changer de modèle », choisissez-en un autre : la réponse est-elle refaite avec ce modèle ?",
+            "Cliquez sur « Ouvrir dans l'éditeur » : le texte s'ouvre-t-il dans l'éditeur de documents ?"
+          ],
+          "tip": "Survolez chaque icône pour lire son infobulle avant de cliquer.",
+          "more": [
+            "Copiez une réponse avec un tableau ou une liste : la mise en forme est-elle conservée à la collure ?",
+            "Les libellés sont-ils tous en français ? Notez ceux qui restent en anglais."
+          ],
+          "expect": "Texte copié sans symboles parasites, nouvelle réponse avec le modèle choisi, éditeur ouvert avec le même contenu.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Rebondir sur un passage",
+          "what": "Que la sélection de texte permette de répondre à un passage précis ou d'ouvrir une discussion annexe.",
+          "how": [
+            "Dans une réponse, sélectionnez une phrase à la souris.",
+            "Une barre apparaît avec « Répondre » et « Discussion annexe ». Cliquez sur « Répondre » et demandez : « Reformule ce passage plus simplement. »",
+            "Refaites une sélection et ouvrez « Discussion annexe » : posez une question sans casser la conversation principale."
+          ],
+          "tip": "Si la barre n'apparaît pas, c'est peut-être une fonction absente de votre forfait. Notez-le.",
+          "more": [
+            "Sélectionnez un mot seul, puis un paragraphe entier.",
+            "Revenez dans la conversation principale : la discussion annexe l'a-t-elle polluée ?"
+          ],
+          "expect": "La réponse cite le passage choisi. La discussion annexe reste séparée.",
+          "shot": null
+        },
+        {
+          "id": "2.5",
+          "title": "Quand ça se passe mal",
+          "what": "Que les erreurs soient compréhensibles et qu'on puisse réessayer sans perdre son texte.",
+          "how": [
+            "Envoyez un message, puis coupez votre connexion (mode avion ou câble) en pleine génération.",
+            "Observez le message d'erreur et le bouton « Réessayer ».",
+            "Rétablissez la connexion et cliquez sur « Réessayer »."
+          ],
+          "tip": "Sur ordinateur, ouvrez les outils du navigateur (F12), onglet Réseau, et choisissez « Hors connexion » pour couper proprement.",
+          "more": [
+            "Ouvrez l'adresse d'une conversation qui n'existe pas (changez un caractère dans l'adresse) : que voit-on ?",
+            "Fermez l'onglet pendant une génération puis rouvrez la conversation : que reste-t-il ?"
+          ],
+          "expect": "Un message en français qui dit quoi faire, un bouton « Réessayer », aucun texte perdu.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Pièces jointes",
+      "lead": "Images, documents, limites et refus.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Joindre une image",
+          "what": "Que l'IA lise réellement l'image jointe, avec un modèle qui voit.",
+          "how": [
+            "Choisissez un modèle marqué « Vision IA activée ».",
+            "Cliquez sur « + » puis « Ajouter des fichiers » et choisissez une photo.",
+            "Demandez : « Décris cette image et propose un titre pour un post LinkedIn. »"
+          ],
+          "tip": "Vous pouvez aussi glisser l'image depuis votre bureau ou la coller avec Ctrl + V.",
+          "more": [
+            "Joignez une photo de votre iPhone (format HEIC) : est-elle acceptée ?",
+            "Joignez un capture d'écran avec du texte et demandez de le recopier.",
+            "Essayez avec un modèle sans vision : que dit l'écran ?"
+          ],
+          "expect": "Vignette de l'image dans le champ, réponse qui décrit bien son contenu.",
+          "shot": "3.1"
+        },
+        {
+          "id": "3.2",
+          "title": "Joindre un document",
+          "what": "Que les documents PDF et Word soient lus et résumés correctement.",
+          "how": [
+            "Choisissez un modèle capable d'outils (mention « Suralimenté »).",
+            "Joignez un PDF de plusieurs pages.",
+            "Demandez : « Résume ce document en 5 points et cite la page de chaque point. »",
+            "Refaites avec un fichier Word."
+          ],
+          "tip": "Formats acceptés : PDF, Word, Excel (csv), texte, JSON, XML. Si la zone de dépôt n'apparaît pas, le modèle ou le forfait ne le permet pas : notez lequel.",
+          "more": [
+            "Posez une question dont la réponse est tout à la fin du document.",
+            "Joignez un document dans une autre langue.",
+            "Joignez un PDF scanné (image de texte) : que se passe-t-il ?"
+          ],
+          "expect": "Le résumé correspond au document. Les pages citées sont justes.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Les limites et les refus",
+          "what": "Que les fichiers refusés le soient avec un message clair, jamais en silence.",
+          "how": [
+            "Joignez 11 fichiers d'un coup : limite de 10.",
+            "Joignez un fichier de plus de 25 Mo.",
+            "Joignez un fichier .exe, puis une image .svg.",
+            "À chaque fois, lisez le message affiché."
+          ],
+          "tip": "Pour fabriquer un gros fichier : copiez une vidéo ou une archive zip.",
+          "more": [
+            "Joignez 10 fichiers de 8 Mo : la limite de 50 Mo au total se déclenche-t-elle ?",
+            "Joignez le même fichier deux fois.",
+            "Retirez une pièce jointe avant d'envoyer : tout se met-il bien à jour ?"
+          ],
+          "expect": "Chaque refus affiche une phrase qui nomme le fichier et la raison (taille, type, nombre).",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Joindre depuis la Bibliothèque",
+          "what": "Que l'on retrouve et joigne facilement ce qu'on a déjà créé.",
+          "how": [
+            "Cliquez sur « + » puis « Joindre depuis la Bibliothèque ».",
+            "Parcourez les onglets Images, Vidéos, Musiques, Voix.",
+            "Sélectionnez une image et demandez à l'IA de la décrire."
+          ],
+          "tip": "Une Bibliothèque vide affiche « Rien de ce type dans votre Bibliothèque pour l'instant ». Générez d'abord une image dans le Studio Image si besoin.",
+          "more": [
+            "Les créations d'un collègue apparaissent-elles ? Devraient-elles ?",
+            "Combien de clics pour joindre une image récente ?"
+          ],
+          "expect": "La sélection apparaît comme pièce jointe et l'IA la lit.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Organiser ses conversations",
+      "lead": "Retrouver, renommer, épingler, partager, effacer.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Renommer, épingler, marquer non lu",
+          "what": "Que les actions d'une conversation soient trouvables et qu'elles s'appliquent tout de suite.",
+          "how": [
+            "Dans « Récents », survolez une conversation et ouvrez son menu.",
+            "Renommez-la : Entrée valide, Échap annule.",
+            "Épinglez-la : elle monte dans « Épinglés ». Désépinglez.",
+            "Faites « Marquer comme non lu » puis « Ouvrir dans un nouvel onglet »."
+          ],
+          "tip": "Le même menu existe en haut de la conversation ouverte.",
+          "more": [
+            "Donnez un titre de 200 caractères, puis un titre vide.",
+            "Épinglez 10 conversations : le menu reste-t-il lisible ?"
+          ],
+          "expect": "Chaque action se voit immédiatement dans le menu, sans recharger.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Retrouver une conversation",
+          "what": "Que la recherche retrouve une conversation par un mot qu'on se rappelle.",
+          "how": [
+            "Dans « Récents », cliquez sur « Voir tout » pour ouvrir la liste des conversations.",
+            "Cherchez un mot présent dans vos échanges (« café »).",
+            "Cherchez un mot absent : lisez le message de résultat vide."
+          ],
+          "tip": "Il n'y a pas de champ de recherche dans le Chat lui-même. Est-ce un manque pour vous ? Dites-le.",
+          "more": [
+            "Cherchez avec des fautes ou sans accent.",
+            "Retrouvez une conversation vieille de plusieurs jours : combien de temps ça vous prend ?"
+          ],
+          "expect": "Les conversations qui contiennent le mot ressortent. Un message clair quand rien ne correspond.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Supprimer une conversation",
+          "what": "Que la suppression demande confirmation et fasse bien ce qu'elle annonce.",
+          "how": [
+            "Ouvrez le menu d'une conversation de test et choisissez « Supprimer ».",
+            "Lisez la fenêtre de confirmation, puis annulez une première fois.",
+            "Recommencez et confirmez : un message de succès apparaît.",
+            "Tapez son ancienne adresse dans le navigateur."
+          ],
+          "tip": "Créez une conversation jetable pour ce test, ne supprimez pas un vrai travail.",
+          "more": [
+            "Supprimez la conversation ouverte : où l'écran vous renvoie-t-il ?",
+            "La conversation supprimée reste-t-elle visible quelque part (Bibliothèque, Détails) ?"
+          ],
+          "expect": "Confirmation demandée, suppression effective, retour à un écran cohérent.",
+          "shot": null
+        },
+        {
+          "id": "4.4",
+          "title": "Détails d'une conversation",
+          "what": "Que les chiffres d'usage (messages, fichiers, crédits) soient lisibles et justes.",
+          "how": [
+            "Dans le menu de la conversation, ouvrez « Détails ».",
+            "Repérez le nombre de messages, de fichiers et l'usage par modèle.",
+            "Envoyez un nouveau message avec un autre modèle, rouvrez Détails : les chiffres ont-ils bougé ?"
+          ],
+          "tip": "Comparez le nombre de messages affiché avec ce que vous voyez à l'écran.",
+          "more": [
+            "Le coût en crédits vous paraît-il compréhensible sans explication ?"
+          ],
+          "expect": "Chiffres cohérents avec la conversation et mis à jour après un message.",
+          "shot": null
+        },
+        {
+          "id": "4.5",
+          "title": "Partager une conversation",
+          "what": "Que les niveaux de partage soient clairs et que personne ne voie ce qu'il ne doit pas voir.",
+          "how": [
+            "En haut de la conversation, cliquez sur « Partager ».",
+            "Lisez les choix : Moi uniquement, Espace de travail, Communauté.",
+            "Partagez avec l'espace de travail, puis demandez à un collègue de rouvrir le lien.",
+            "Repassez sur « Moi uniquement » : le collègue perd-il l'accès ?"
+          ],
+          "tip": "À faire à deux. Le deuxième testeur note ce qu'il voit et ce qu'il peut faire.",
+          "more": [
+            "Un collègue peut-il écrire dans votre conversation ? Devrait-il ?",
+            "Essayez le lien public : que voit une personne sans compte ?"
+          ],
+          "expect": "Les droits suivent le choix de partage, sans délai ni accès résiduel.",
+          "shot": null
+        },
+        {
+          "id": "4.6",
+          "title": "Mode incognito",
+          "what": "Que la conversation incognito ne laisse aucune trace dans le compte.",
+          "how": [
+            "Sur l'écran vide, cliquez sur l'icône fantôme en haut à droite.",
+            "Lisez le texte : « Isolé de votre compte et sera supprimé après fermeture ».",
+            "Écrivez un message, puis quittez la page.",
+            "Revenez : la conversation est-elle absente de « Récents » ?"
+          ],
+          "tip": "Le bouton « Enregistrer » permet de garder l'échange, mais seulement avant le premier message.",
+          "more": [
+            "Passez en incognito après avoir déjà écrit : que fait l'écran ?",
+            "Les Agents et la mémoire sont-ils utilisés en incognito ?"
+          ],
+          "expect": "Aucune trace dans l'historique après avoir quitté. L'enregistrement fonctionne si choisi avant le premier message.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "L'IA qui agit",
+      "lead": "Studios, Agents, Canvas, sources et connexions.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Créer une image ou une vidéo depuis le Chat",
+          "what": "Que le Mode Studio produise un résultat sans quitter la conversation.",
+          "how": [
+            "Cliquez sur « + » puis « Mode Studio » et choisissez « Mode Image ».",
+            "Une pastille Image apparaît avec une croix. Écrivez : « Une tasse de café fumante sur une table en bois, lumière du matin. »",
+            "Observez le coût avant l'envoi puis le résultat.",
+            "Refaites avec « Mode Vidéo » (durée courte)."
+          ],
+          "tip": "Sans le Mode Studio dans le menu, il manque un droit sur votre forfait. Notez-le.",
+          "more": [
+            "Retirez la pastille avec la croix : le Chat répond-il de nouveau en texte ?",
+            "Retrouvez l'image créée dans la Bibliothèque."
+          ],
+          "expect": "L'image ou la vidéo apparaît dans la conversation et dans la Bibliothèque, le coût annoncé correspond au coût débité.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Confier un travail à un Agent",
+          "what": "Que l'Agent demande l'accord avant d'agir et que l'on garde la main à tout moment.",
+          "how": [
+            "Cliquez sur « + » puis « Agent » et laissez « Automatique ».",
+            "Demandez : « Prépare un plan de contenu de 5 posts pour le lancement d'une marque de café. »",
+            "Si une carte « Autoriser cette action ? » apparaît, lisez-la avant de répondre.",
+            "Ouvrez le panneau « Travail » pour voir les livrables."
+          ],
+          "tip": "Vous pouvez aussi taper @ dans le champ pour choisir un Agent précis.",
+          "more": [
+            "Refusez une action : l'Agent s'adapte-t-il ?",
+            "Arrêtez le travail en cours avec « Arrêter ce travail ? » puis « Continuer le travail ».",
+            "Que se passe-t-il quand le budget est atteint ?"
+          ],
+          "expect": "L'Agent annonce son plan, demande l'accord pour chaque action sensible, les livrables sont téléchargeables.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Le Canvas",
+          "what": "Que l'on puisse ouvrir, modifier et retrouver une version d'un document produit par l'IA.",
+          "how": [
+            "Demandez : « Écris un brief créatif d'une page pour une marque de café. »",
+            "Cliquez sur « Ouvrir dans le Canvas » sur la réponse.",
+            "Modifiez un paragraphe, enregistrez, puis revenez à la version précédente.",
+            "Sélectionnez un passage et ajoutez un commentaire."
+          ],
+          "tip": "Les boutons Aperçu / Source changent l'affichage sans toucher au contenu.",
+          "more": [
+            "Téléchargez le document : s'ouvre-t-il correctement dans Word ?",
+            "Fermez et rouvrez le Canvas : vos modifications sont-elles là ?"
+          ],
+          "expect": "Modifications conservées, versions consultables et restaurables.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Sources de l'entreprise et citations",
+          "what": "Que l'IA s'appuie sur les documents de l'espace et le dise honnêtement.",
+          "how": [
+            "Repérez le bandeau « Connaissances de l'espace disponibles » au-dessus du champ.",
+            "Posez une question dont la réponse est dans vos documents internes.",
+            "Dépliez le bloc de sources sous la réponse et ouvrez une citation."
+          ],
+          "tip": "Le bandeau « Voir pourquoi » explique un éventuel problème de connexion aux sources.",
+          "more": [
+            "Posez une question dont la réponse n'existe nulle part : l'IA invente-t-elle ou dit-elle qu'elle ne sait pas ?",
+            "Les modèles proposés changent-ils quand des documents internes sont lus ?"
+          ],
+          "expect": "Une réponse avec citations qui pointent vers le bon document. Honnêteté quand l'information manque.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Connecter un compte (Gmail)",
+          "what": "Que la connexion d'un outil externe soit guidée et réversible.",
+          "how": [
+            "Sur l'écran vide, cliquez sur « Connecter Gmail » ou ouvrez Connecteurs depuis les réglages.",
+            "Suivez les écrans d'autorisation.",
+            "De retour dans le Chat, demandez : « Résume mes 5 derniers e-mails. »",
+            "Déconnectez le compte depuis la page des connecteurs."
+          ],
+          "tip": "Utilisez une boîte de test. L'autorisation donne accès à de vrais e-mails.",
+          "more": [
+            "Refusez l'autorisation : le message est-il clair ?",
+            "Après déconnexion, l'IA peut-elle encore lire vos e-mails ?"
+          ],
+          "expect": "Connexion réussie, résumé exact, déconnexion effective.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Réglages et crédits",
+      "lead": "Instructions, mémoire, outils, coûts.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Instruction pour le chat",
+          "what": "Que l'instruction personnelle soit respectée dans les réponses.",
+          "how": [
+            "Ouvrez Réglages › Général, champ « Instruction pour le chat ».",
+            "Écrivez : « Réponds toujours en trois puces maximum, ton direct. »",
+            "Retournez dans le Chat et posez n'importe quelle question."
+          ],
+          "tip": "Ouvrez une nouvelle conversation après le changement.",
+          "more": [
+            "Demandez explicitement un long texte : qui l'emporte, votre instruction ou votre demande ?",
+            "Videz l'instruction : le comportement revient-il à la normale ?"
+          ],
+          "expect": "Les réponses suivent l'instruction. Elle est modifiable et supprimable.",
+          "shot": null
+        },
+        {
+          "id": "6.2",
+          "title": "Souvenirs",
+          "what": "Que l'IA se souvienne de ce qu'on lui demande de retenir, et l'oublie sur demande.",
+          "how": [
+            "Dites au Chat : « Souviens-toi que je travaille pour une agence de communication à Abidjan. »",
+            "Ouvrez Réglages › Souvenirs : la mémoire y figure-t-elle ?",
+            "Dans une nouvelle conversation, demandez : « Où est-ce que je travaille ? »",
+            "Supprimez le souvenir et reposez la question."
+          ],
+          "tip": "L'option « Toujours en contexte » garde un souvenir dans chaque conversation.",
+          "more": [
+            "Ajoutez un souvenir à la main avec « Nouveau souvenir ».",
+            "Que dit la jauge « Mémoire remplie à % » ?"
+          ],
+          "expect": "Souvenir créé, utilisé, puis oublié après suppression.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Fonctionnalités activables",
+          "what": "Que l'on comprenne quels outils l'IA peut utiliser et que les couper ait un effet réel.",
+          "how": [
+            "Ouvrez Réglages › Fonctionnalités.",
+            "Lisez la liste des outils et leur description.",
+            "Désactivez la recherche web, posez une question d'actualité, puis réactivez-la et reposez la question."
+          ],
+          "tip": "Un outil grisé avec « Passez à un forfait supérieur » n'est pas inclus dans votre forfait.",
+          "more": [
+            "Les noms des outils sont-ils compréhensibles sans formation ?"
+          ],
+          "expect": "Sans l'outil, l'IA répond sans chercher sur le web. Avec, elle cite des sources.",
+          "shot": null
+        },
+        {
+          "id": "6.4",
+          "title": "Crédits et coûts",
+          "what": "Que le coût soit annoncé avant et débité juste, et que le manque de crédits soit bien géré.",
+          "how": [
+            "Regardez l'estimation de crédits à droite du champ avant d'envoyer un message.",
+            "Envoyez, puis comparez avec la ligne « Utilisation par modèle » dans Détails.",
+            "Si un compte de test n'a presque plus de crédits, essayez un message : lisez la phrase de refus."
+          ],
+          "tip": "Pour tester le manque de crédits, demandez à l'équipe de recette de vider le compte de test.",
+          "more": [
+            "Comparez le coût d'un petit et d'un gros modèle sur la même question.",
+            "Après le refus, le bouton « Ajouter des crédits » mène-t-il au bon endroit ?"
+          ],
+          "expect": "Estimation proche du coût réel. Refus clair, non réessayable, avec un chemin vers l'ajout de crédits.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Téléphone, langue, voix",
+      "lead": "Les conditions d'usage réelles.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Sur téléphone",
+          "what": "Que le Chat soit utilisable au pouce, sans zoom ni débordement.",
+          "how": [
+            "Ouvrez recette.avatawork.com sur votre téléphone et connectez-vous.",
+            "Écrivez un message, joignez une photo prise à l'instant, changez de modèle.",
+            "Ouvrez le menu et une ancienne conversation."
+          ],
+          "tip": "Tournez le téléphone en paysage et vérifiez que rien ne se chevauche.",
+          "more": [
+            "Utilisez le clavier du téléphone : le champ reste-t-il visible quand il s'ouvre ?",
+            "Joignez une photo : est-elle réduite ou refusée ?"
+          ],
+          "expect": "Tout est cliquable, rien ne déborde, le champ de saisie reste visible avec le clavier.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Changer de langue",
+          "what": "Que toute l'interface suive la langue choisie, sans mélange.",
+          "how": [
+            "Réglages › Général › Langue : passez en anglais.",
+            "Parcourez le Chat, le menu et les réglages en cherchant des textes restés en français.",
+            "Revenez en français et cherchez l'inverse."
+          ],
+          "tip": "Prenez des captures des textes mélangés et collez-les dans votre retour.",
+          "more": [
+            "La langue de réponse de l'IA change-t-elle avec la langue de l'interface ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Dicter un message",
+          "what": "Que la dictée vocale s'enregistre, se joigne et soit comprise par l'IA.",
+          "how": [
+            "Cliquez sur le micro dans le champ de saisie et autorisez le navigateur.",
+            "Dites une phrase de 10 secondes, puis arrêtez.",
+            "Écoutez l'enregistrement joint avant d'envoyer, puis envoyez."
+          ],
+          "tip": "Si le micro n'apparaît pas, la dictée est coupée par l'administrateur : notez-le.",
+          "more": [
+            "Refusez l'autorisation du micro : le message d'erreur aide-t-il ?",
+            "Parlez dans une autre langue ou avec un accent marqué."
+          ],
+          "expect": "L'enregistrement se joint comme message vocal et l'IA répond au contenu.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    { "id": "x1", "title": "Cassez-le en 5 minutes", "text": "Essayez de faire planter le Chat : textes énormes, clics répétés, retours arrière, plusieurs onglets ouverts. Notez tout ce qui bloque ou affiche une erreur." },
+    { "id": "x2", "title": "Un jour de travail réel", "text": "Faites une vraie tâche de votre métier avec le Chat (brief, mail client, compte rendu). Notez ce qui vous a fait gagner du temps et ce qui vous a ralenti." },
+    { "id": "x3", "title": "Le test du débutant", "text": "Faites utiliser le Chat à quelqu'un qui n'a rien lu, sans l'aider. Notez où il hésite." },
+    { "id": "x4", "title": "Comparez à ce que vous connaissez", "text": "Posez la même question à ChatGPT, Claude ou Gemini et à Avatawork. Qu'est-ce qui manque ? Qu'est-ce qui est mieux ?" },
+    { "id": "x5", "title": "À deux en même temps", "text": "Deux testeurs dans le même espace : partagez, commentez, modifiez en même temps. Notez les conflits et les surprises." }
+  ]
+}

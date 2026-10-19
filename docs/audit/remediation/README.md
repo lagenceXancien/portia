@@ -5,13 +5,15 @@ remédiation (une entrée par story, référencée par son identifiant `US-xxx`)
 Il ne contient jamais de secret, de donnée client ni de dump de production :
 les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 
+**Version fusionnée** : ce dossier a été écrit sur la branche du lot 2 ; la version fusionnée (branche `fusion/v51`) le remplace, voir [FUSION-V51.md](FUSION-V51.md).
+
 **Entrée par point de la checklist finale** : [CHECKLIST.md](CHECKLIST.md). **Procès-verbal de recette** : [US-182-acceptance-report.md](US-182-acceptance-report.md).
 
 | Story | Preuve | Contenu |
 | --- | --- | --- |
 | US-002 | [US-002-history-purge.md](US-002-history-purge.md) | Purge de l'historique Git : périmètre, empreintes des copies hors dépôt, résultat Gitleaks à zéro fuite, correspondance des commits. |
 | US-012 | [US-012-go-binary.md](US-012-go-binary.md) | Identification du binaire Go visé par GO-2026-4337 (esbuild), tentatives de mise à jour, décision et exception datée. |
-| US-014 | [US-014-tests.md](US-014-tests.md), [US-014-phpunit-junit.xml](US-014-phpunit-junit.xml), [US-014-vitest-junit.xml](US-014-vitest-junit.xml) | Rejeu complet des tests après mise à jour des dépendances : rapports JUnit PHPUnit (PHP 8.2) et Vitest. |
+| US-014 | [US-014-tests.md](US-014-tests.md) | Rejeu complet des tests après mise à jour des dépendances : rapports JUnit PHPUnit (PHP 8.2) et Vitest. |
 | US-018 | [US-018-scan-report.md](US-018-scan-report.md) | Rapport de scan Trivy final (dépendances, binaires, image Docker) et empreintes SHA-256 des locks et du SBOM. |
 | US-021 | [US-021-hidden-auth-review.md](US-021-hidden-auth-review.md) | Revue des portes d'authentification cachées : hashes en dur, secrets littéraux, conditions d'environnement, chemins d'authentification, attribution du rôle admin. |
 | US-023 à US-026 | [US-023-unlink-inventory.md](US-023-unlink-inventory.md) | Inventaire des 24 `unlink`, réconciliation des comptages, fonction de suppression unique, journalisation, tests et rapport Semgrep avant/après. |
@@ -23,7 +25,7 @@ les journaux archivés ici sont relus avant dépôt et expurgés si nécessaire.
 | US-056 à US-058 | [US-056-mysql-production.md](US-056-mysql-production.md) | Refus de démarrage en production hors MySQL et exception tracée, connexion documentée à partir de valeurs mesurées, job CI MySQL et suite d'intégration, contrôles négatifs. |
 | US-059 | [US-059-schema-review.md](US-059-schema-review.md) | Note de vérification du schéma MySQL (index, contraintes, collations, écart avec le mapping Doctrine, transactions, performances), essai de migration SQLite vers MySQL, recommandations. |
 | US-070 | [US-070-object-storage-provider-decision.md](US-070-object-storage-provider-decision.md) | Note de décision préparée pour l'acquéreur : comparatif de quatre fournisseurs (coût, localisation, juridiction, fonctions S3, réversibilité), recommandation. |
-| US-071, US-072, US-074 à US-076 | [US-071-object-storage.md](US-071-object-storage.md), [US-071-object-storage-log.txt](US-071-object-storage-log.txt) | Stockage objet S3 : bucket privé et chiffré, contrôle d'accès avant téléchargement, URL signées, migration avec preuve et retour arrière, tests, journal de la recette. |
+| US-071, US-072, US-074 à US-076 | [US-071-object-storage.md](US-071-object-storage.md), [US-071-object-storage-log.txt](US-071-object-storage-log.txt) | **Reporté après l'ouverture du 28/10 dans la version fusionnée.** Stockage objet S3 : bucket privé et chiffré, contrôle d'accès avant téléchargement, URL signées, migration avec preuve et retour arrière, tests, journal de la recette. |
 | US-072 | [US-072-upload-execution-finding.md](US-072-upload-execution-finding.md) | Constat critique corrigé : exécution de PHP et contenu actif dans `public/uploads` sous Nginx ; preuve avant et après ; autres constats d'autorisation relevés. |
 | US-073 | [US-073-storage-retention-decision.md](US-073-storage-retention-decision.md) | Note de décision préparée pour le DPO : ce qui existe, ce qui doit être décidé (durées, versionnement, suppression), sans proposer de durée. |
 | US-080 à US-085 | [US-084-restoration-test.md](US-084-restoration-test.md), [US-084-restoration-test-log.txt](US-084-restoration-test-log.txt), [US-082-schedule-log.txt](US-082-schedule-log.txt), [US-081-object-storage-backup-log.txt](US-081-object-storage-backup-log.txt) | Sauvegarde chiffrée de la base et des fichiers, copie hors site, planification et alertes, restauration complète sur environnement vierge avec contrôle d'intégrité et durées mesurées, cas d'échec. |

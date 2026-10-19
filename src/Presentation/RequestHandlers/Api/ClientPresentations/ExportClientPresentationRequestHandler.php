@@ -38,11 +38,12 @@ class ExportClientPresentationRequestHandler extends ClientPresentationsApi impl
             $this->presentations,
             (string) $request->getAttribute('id'),
             $request->getAttribute(WorkspaceEntity::class),
-            $request->getAttribute(UserEntity::class)
+            $request->getAttribute(UserEntity::class),
+            \Access\Domain\ValueObjects\AccessCapability::DOWNLOAD,
         );
         $format = strtolower((string) $request->getAttribute('format'));
         if (!in_array($format, ['html', 'pdf'], true)) {
-            throw new ValidationException('Format d’export invalide.', 'format');
+            throw new ValidationException(__('Invalid export format.'), 'format');
         }
 
         $metadata = $presentation->getMetadata();

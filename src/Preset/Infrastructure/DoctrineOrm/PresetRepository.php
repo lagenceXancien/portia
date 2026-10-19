@@ -23,6 +23,7 @@ use Preset\Domain\ValueObjects\SortParameter;
 use Preset\Domain\ValueObjects\Status;
 use Preset\Domain\ValueObjects\Template;
 use Preset\Domain\ValueObjects\Type;
+use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
@@ -159,6 +160,16 @@ class PresetRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function excludeOwnedBy(Id|UserEntity $user): static
+    {
+        $id = $user instanceof UserEntity ? $user->getId() : $user;
+        return $this->filter(static function (QueryBuilder $qb) use ($id): void {
+            $qb->andWhere(self::ALIAS . '.user IS NULL OR ' . self::ALIAS . '.user != :excludedUser')
+                ->setParameter('excludedUser', $id->getValue()->getBytes(), Types::STRING);
+        });
+    }
+
+    #[Override]
     public function filterByUser(Id|UserEntity $user): static
     {
         $id = $user instanceof UserEntity ? $user->getId() : $user;
@@ -180,6 +191,27 @@ class PresetRepository extends AbstractRepository implements
                 ->setParameter(':scope', Scope::WORKSPACE->value, Types::STRING)
                 ->setParameter(':workspaceId', $id->getValue()->getBytes(), Types::STRING);
         });
+    }
+
+    #[Override]
+    public function categoryIds(): array
+    {
+        $rows = $this->query()
+            ->resetDQLPart('orderBy')
+            ->select('DISTINCT IDENTITY(' . self::ALIAS . '.category) AS category')
+            ->andWhere(self::ALIAS . '.category IS NOT NULL')
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_map(
+            // A raw column value: the binary UUID, as the database stores it.
+            static fn(array $row): Id => new Id(
+                strlen($row['category']) === 16
+                    ? Uuid::fromBytes($row['category'])->toString()
+                    : $row['category']
+            ),
+            $rows
+        );
     }
 
     #[Override]
@@ -252,9 +284,9 @@ class PresetRepository extends AbstractRepository implements
     /**
      * Returns the sort key based on the given SortParameter.
      *
-     * @param SortParameter|null $param The SortParameter to determine the sort 
+     * @param SortParameter|null $param The SortParameter to determine the sort
      * key.
-     * @return string|null The sort key corresponding to the SortParameter, or 
+     * @return string|null The sort key corresponding to the SortParameter, or
      * null if no match is found.
      */
     private function getSortKey(

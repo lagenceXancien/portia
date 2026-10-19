@@ -27,6 +27,9 @@ class WorkspaceResource implements JsonSerializable
         $data = [
             'id' => $ws->getId(),
             'name' => $ws->getName(),
+            'kind' => $ws->getKind()->value,
+            'is_personal' => $ws->isPersonal(),
+            'kind_review_required' => $ws->requiresKindReview(),
             'address' => $ws->getAddress(),
             'is_eligible_for_trial' => $ws->isEligibleForTrial(),
             'created_at' => new DateTimeResource($ws->getCreatedAt()),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Installation;
 
+use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\DBAL\DriverManager;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -12,7 +13,6 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 
 #[Route(path: '/database', method: RequestMethod::POST)]
 class DatabaseApi extends InstallationApi implements
@@ -22,8 +22,11 @@ class DatabaseApi extends InstallationApi implements
     {
         try {
             return $this->checkCredentials($request);
-        } catch (Throwable $th) {
-            throw new UnprocessableEntityException($th->getMessage());
+        } catch (DbalException $exception) {
+            throw new UnprocessableEntityException(
+                'The database connection could not be validated.',
+                previous: $exception,
+            );
         }
     }
 

@@ -45,7 +45,7 @@ class CreateVisualStudioProjectRequestHandler extends VisualStudioProjectsApi im
         $payload = (object) ($request->getParsedBody() ?: []);
         $title = property_exists($payload, 'title') && $payload->title
             ? (string) $payload->title
-            : 'Untitled flow';
+            : __('Untitled canvas');
 
         $project = new VisualStudioProjectEntity(
             $workspace,
@@ -55,12 +55,14 @@ class CreateVisualStudioProjectRequestHandler extends VisualStudioProjectsApi im
         );
 
         if (property_exists($payload, 'metadata')) {
-            $project->setMetadata($this->normalizeProjectMetadata(
+            $metadata = $this->normalizeProjectMetadata(
                 $payload->metadata,
                 $this->folders,
                 $workspace,
                 $user
-            ));
+            );
+            $project->setMetadata($metadata);
+            $project->setWorkFolder($this->folderFromMetadata($metadata, $this->folders));
         }
 
         if (property_exists($payload, 'schema_version')) {

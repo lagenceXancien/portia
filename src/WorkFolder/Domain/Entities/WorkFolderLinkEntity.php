@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Domain\Entities;
 
+use Access\Domain\ValueObjects\LinkShareMode;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -37,6 +38,9 @@ class WorkFolderLinkEntity
 
     #[ORM\Column(type: Types::JSON, name: 'metadata', nullable: true)]
     private ?array $metadata = null;
+
+    #[ORM\Column(type: Types::STRING, length: 24, enumType: LinkShareMode::class, name: 'share_mode')]
+    private LinkShareMode $shareMode = LinkShareMode::LOCKED;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
@@ -137,6 +141,17 @@ class WorkFolderLinkEntity
     public function setMetadata(?array $metadata): self
     {
         $this->metadata = $metadata;
+        return $this;
+    }
+
+    public function getShareMode(): LinkShareMode
+    {
+        return $this->shareMode;
+    }
+
+    public function setShareMode(LinkShareMode $shareMode): self
+    {
+        $this->shareMode = $shareMode;
         return $this;
     }
 

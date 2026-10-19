@@ -13,6 +13,7 @@ use Option\Infrastructure\OptionResolver;
 use Option\Infrastructure\Security\OptionSecretCipher;
 use Option\Infrastructure\Security\OptionPlaintextValueEditor;
 use Option\Infrastructure\Security\OptionStorageCodec;
+use Option\Infrastructure\Security\OptionStorageException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -85,5 +86,75 @@ final class OptionResolverTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $resolver->verifyStorage();
+    }
+
+    public function testVerifyStorageKeepsWhatItAlreadyDecrypted(): void
+    {
+        // Production boot calls verifyStorage(), which used to read and decrypt
+        // every option and then discard the result — so the next resolver call
+        // repeated the whole query and decryption on every request.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher
+            ->expects(self::once())
+            ->method('dispatch')
+            ->willReturn(new ArrayIterator([
+                new OptionEntity(
+                    new Key('site'),
+                    new Value((string) json_encode(
+                        ['name' => 'Avatawork'],
+                        JSON_THROW_ON_ERROR,
+                    ))
+                ),
+            ]));
+
+        $resolver = $this->resolver($dispatcher);
+        $resolver->verifyStorage();
+
+        self::assertSame('Avatawork', $resolver->resolve('option.site.name'));
+        self::assertTrue($resolver->canResolve('option.site.name'));
+        self::assertSame(
+            ['option' => ['site' => ['name' => 'Avatawork']]],
+            $resolver->getOptionMap(),
+        );
+    }
+
+    public function testAFailedVerificationPublishesNothing(): void
+    {
+        // Fail-closed: a partial pass must not become the resolver's view of
+        // the configuration, or a boot failure would look like a fresh install.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturn(new ArrayIterator([
+            new OptionEntity(new Key('good'), new Value('"kept"')),
+            'not an option entity',
+        ]));
+
+        $resolver = $this->resolver($dispatcher);
+
+        try {
+            $resolver->verifyStorage();
+            self::fail('The invalid record should have stopped the pass.');
+        } catch (OptionStorageException) {
+            // Expected.
+        }
+
+        // Nothing was published, so the next read re-runs the pass and fails
+        // again rather than serving a half-built configuration.
+        $this->expectException(OptionStorageException::class);
+        $resolver->canResolve('option.good');
+    }
+
+    private function resolver(Dispatcher $dispatcher): OptionResolver
+    {
+        return new OptionResolver(
+            $dispatcher,
+            new OptionStorageCodec(
+                new OptionSecretPolicy(),
+                new OptionSecretCipher(
+                    InMemoryKeyEncryptionKeyProvider::oneVersion(),
+                ),
+                new OptionPlaintextValueEditor(),
+                false,
+            ),
+        );
     }
 }

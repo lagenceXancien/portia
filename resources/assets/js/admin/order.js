@@ -4,6 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 
+import { __ } from '../base/translate';
+
 export function orderView() {
     Alpine.data('order', (order = {}) => ({
         order: order,
@@ -35,7 +37,7 @@ export function orderView() {
             api.delete(`/orders/${this.order.id}/${this.action}`, options)
                 .then(response => {
                     this.order = response.data;
-                    toast.success('Order has been updated successfully!');
+                    toast.success(__('Order has been updated successfully!'));
                     this.paymentReference = '';
                 })
                 .finally(() => {

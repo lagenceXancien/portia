@@ -29,7 +29,7 @@ class CoachLlmModelResolver
     public const PURPOSE_MEMORY = 'memory';
     public const PURPOSE_ROLEPLAY = 'roleplay';
 
-    private const FALLBACK_MODEL = 'gpt-4o-mini';
+    private const FALLBACK_MODEL = 'openrouter/openai/gpt-6-luna';
 
     /** @var array<string,string> */
     private array $resolved = [];

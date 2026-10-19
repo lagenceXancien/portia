@@ -13,6 +13,8 @@ use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
 use Presentation\Resources\Api\PromptKitTemplateResource;
 use Preset\Application\Commands\ReadPresetCommand;
+use Preset\Application\Services\OutputTemplateDataBuilder;
+use Preset\Application\Services\OutputTemplateInventoryBackfill;
 use Preset\Application\Services\PromptKitPlanService;
 use Preset\Domain\Entities\PresetEntity;
 use Preset\Domain\Exceptions\PresetNotFoundException;
@@ -32,6 +34,7 @@ class PromptKitTemplateRequestHandler extends AppView implements RequestHandlerI
         private Dispatcher $dispatcher,
         private PresetAccessControl $ac,
         private WorkspaceModelAccessService $modelAccess,
+        private OutputTemplateInventoryBackfill $backfill,
         #[Inject('option.features.writer.is_enabled')]
         private bool $isEnabled = false,
     ) {
@@ -59,6 +62,7 @@ class PromptKitTemplateRequestHandler extends AppView implements RequestHandlerI
                 'llm'
             ),
             'workspace_templates_enabled' => $this->plans->allowsWorkspaceTemplates($workspace),
+            'output_template_system_fields' => OutputTemplateDataBuilder::SYSTEM_FIELDS,
         ];
 
         $id = $request->getAttribute('id');
@@ -74,9 +78,13 @@ class PromptKitTemplateRequestHandler extends AppView implements RequestHandlerI
             return new RedirectResponse('/app/presets');
         }
 
+        // Templates uploaded before the inventory existed are read once here,
+        // so the screen can say what each of them asks for.
+        $this->backfill->backfill($preset->getOutputTemplates());
+
         $data['promptkit_template'] = new PromptKitTemplateResource($preset, ['template', 'dataset', 'output_templates']);
 
-        $model = $preset->getDefaultModel()?->value;
+        $model = $preset->getModel()->value;
         if ($model && !$this->modelAccess->isAccessible($workspace, $model, 'llm')) {
             $data['unavailable_recommended_model'] = $model;
         }

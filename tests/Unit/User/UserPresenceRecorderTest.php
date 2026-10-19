@@ -70,4 +70,14 @@ final class UserPresenceRecorderTest extends TestCase
             ),
         );
     }
+
+    public function testAUserSeenWithinTheMinuteSendsNoStatement(): void
+    {
+        $connection = $this->createMock(\Doctrine\DBAL\Connection::class);
+        $connection->expects(self::never())->method('executeStatement');
+        $user = $this->createStub(UserEntity::class);
+        $user->method('getLastSeenAt')->willReturn(new DateTimeImmutable('2026-07-15 12:00:00'));
+
+        (new UserPresenceRecorder($connection, new NullLogger()))->record($user, new DateTimeImmutable('2026-07-15 12:00:45'));
+    }
 }

@@ -6,8 +6,6 @@ namespace Presentation\RequestHandlers\Installation;
 
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
-use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
-use Doctrine\Migrations\Configuration\Migration\PhpFile;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
 use Doctrine\ORM\EntityManagerInterface;
@@ -16,12 +14,12 @@ use Doctrine\Migrations\Version\ExecutionResult;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Response\EmptyResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Migrations\MigrationDependencyFactory;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
@@ -47,7 +45,7 @@ class SchemeApi extends InstallationApi implements
         } catch (Throwable $th) {
             $this->files->removeFile($this->rootDir . '/.env', FileRemovalPurpose::INSTALLER);
 
-            throw new UnprocessableEntityException($th->getMessage());
+            throw $th;
         }
 
         return new EmptyResponse();
@@ -57,11 +55,7 @@ class SchemeApi extends InstallationApi implements
     {
         $payload = $request->getParsedBody();
 
-        $config = new PhpFile($this->rootDir . '/config/migrations.php');
-        $df = DependencyFactory::fromEntityManager(
-            $config,
-            new ExistingEntityManager($this->em)
-        );
+        $df = MigrationDependencyFactory::create($this->rootDir, $this->em);
 
         $sm = $this->em->getConnection()->createSchemaManager();
 
@@ -83,7 +77,6 @@ class SchemeApi extends InstallationApi implements
 
         $cmd = new MigrateCommand($df);
         $cmd->run($input, $output);
-        $this->em->getConnection()->close();
     }
 
     /**
@@ -100,11 +93,20 @@ class SchemeApi extends InstallationApi implements
         $storage->ensureInitialized();
         $executeOnFresh = [
             'Migrations\\Sqlite\\Version43400',
+            'Migrations\\Sqlite\\Version43600',
             'Migrations\\Sqlite\\Version44000',
             'Migrations\\Sqlite\\Version44100',
             'Migrations\\Sqlite\\Version44200',
             'Migrations\\Sqlite\\Version44300',
             'Migrations\\Sqlite\\Version44400',
+            'Migrations\\Sqlite\\Version44500',
+            'Migrations\\Sqlite\\Version44810',
+            'Migrations\\Sqlite\\Version46600',
+            'Migrations\\Sqlite\\Version46610',
+            'Migrations\\Sqlite\\Version46620',
+            'Migrations\\Sqlite\\Version46680',
+            // The bell's table has no entity, so the schema tool never makes it.
+            'Migrations\\Sqlite\\Version46697',
         ];
 
         foreach ($df->getMigrationRepository()->getMigrations()->getItems() as $migration) {

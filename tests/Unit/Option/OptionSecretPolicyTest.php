@@ -38,6 +38,9 @@ final class OptionSecretPolicyTest extends TestCase
                     'aws_secret_access_key' => 'aws-secret-material',
                     'access_key_id' => 'AKIA-PUBLIC-ID',
                 ],
+                'pinecone' => [
+                    'reference_key' => 'internal-reference-key-material',
+                ],
             ],
         ]);
 
@@ -71,6 +74,10 @@ final class OptionSecretPolicyTest extends TestCase
             $masked['option']['storage']['aws_secret_access_key']
         );
         self::assertSame(
+            OptionSecretPolicy::SENTINEL,
+            $masked['option']['pinecone']['reference_key']
+        );
+        self::assertSame(
             'AKIA-PUBLIC-ID',
             $masked['option']['storage']['access_key_id']
         );
@@ -81,6 +88,7 @@ final class OptionSecretPolicyTest extends TestCase
         self::assertStringNotContainsString('whsec_real', $serialized);
         self::assertStringNotContainsString('private-key-material', $serialized);
         self::assertStringNotContainsString('aws-secret-material', $serialized);
+        self::assertStringNotContainsString('internal-reference-key-material', $serialized);
     }
 
     public function testItPreservesCurrentSecretsAndAcceptsExplicitReplacement(): void
@@ -143,6 +151,26 @@ final class OptionSecretPolicyTest extends TestCase
             ],
             []
         );
+    }
+
+    /**
+     * A stored marker is not a secret, and preserveSubmittedSecrets refuses
+     * to keep one. Masking it as « configured » made the screen claim a value
+     * that could never be preserved: the field stayed empty, the form sent
+     * the marker back, and every save was refused with nothing on the page to
+     * explain it. The two sides have to agree on what counts as configured.
+     */
+    public function testAStoredSentinelIsNotReportedAsAConfiguredSecret(): void
+    {
+        $policy = new OptionSecretPolicy();
+
+        $masked = $policy->mask([
+            'composio' => ['api_key' => OptionSecretPolicy::SENTINEL],
+            'openai' => ['api_key' => 'sk-real-value'],
+        ]);
+
+        self::assertSame('', $masked['composio']['api_key']);
+        self::assertSame(OptionSecretPolicy::SENTINEL, $masked['openai']['api_key']);
     }
 
     public function testItRejectsSentinelOutsideSecretPath(): void

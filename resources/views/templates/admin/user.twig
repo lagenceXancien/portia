@@ -147,6 +147,7 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 						</label>
 
 						<input type="number" id="workspace-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.workspace_cap"/>
+						<small class="mt-2 block text-content-dimmed">{{ __('The Personal workspace counts toward this limit. Use 2 or more to allow creating a shared workspace.') }}</small>
 
 						<ul class="info mt-2">
 							<li>
@@ -195,7 +196,7 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 							<label class="inline-flex gap-2 items-center cursor-pointer">
 								<input type="checkbox" name="status" class="hidden peer" :checked="model.status == 1" x-model="model.status">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 								<span class="text-content-dimmed peer-checked:hidden">
 									{{ p__('input-value', 'Inactive') }}
@@ -205,6 +206,25 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 									{{ p__('input-value', 'Active') }}
 								</span>
 							</label>
+						</div>
+
+						{# Consent the user gave for themselves. Read-only here:
+						   an admin must not be able to opt someone in. #}
+						<div class="flex justify-between items-center p-3 rounded-lg bg-intermediate">
+							{{ p__('label', 'News and offers') }}
+
+							<template x-if="user.preferences && user.preferences.marketing">
+								<span class="text-sm text-success">
+									<i class="ti ti-check"></i>
+									{{ p__('input-value', 'Opted in') }}
+								</span>
+							</template>
+
+							<template x-if="!user.preferences || !user.preferences.marketing">
+								<span class="text-sm text-content-dimmed">
+									{{ p__('input-value', 'Not opted in') }}
+								</span>
+							</template>
 						</div>
 					</section>
 				</template>

@@ -41,6 +41,12 @@ final class UserPresenceRecorder
         $refreshBefore = $now->modify(
             sprintf('-%d seconds', self::WRITE_INTERVAL_SECONDS),
         );
+        // The user was just read: seen within the interval, no statement at all (the
+        // WHERE clause alone still sent an UPDATE on every request, 27/09).
+        $seen = $user->getLastSeenAt();
+        if ($seen !== null && $seen >= $refreshBefore) {
+            return;
+        }
 
         try {
             $platform = $this->connection->getDatabasePlatform();

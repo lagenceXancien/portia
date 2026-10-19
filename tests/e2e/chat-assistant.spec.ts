@@ -32,12 +32,16 @@ test.describe('chat and assistants smoke', () => {
   test('main chat shell loads without skills UI', async ({ page }) => {
     await gotoOrSkip(page, '/app/chat');
 
-    await expect(page.getByPlaceholder('Posez votre question')).toBeVisible();
-    await expect(page.getByTestId('chat-new-conversation-sticky')).toBeVisible();
+    await expect(page.getByTestId('chat-compose-input')).toBeVisible();
+    // A new chat starts from the shell's « + » menu (e23), where the page's own entry leads.
+    const newButton = page.locator('[data-new-button="sidebar"]');
+    await expect(newButton).toBeVisible();
+    await newButton.click();
+    await expect(page.locator('[data-new-offer="here"] a')).toHaveAttribute('href', 'app/chat');
     await expectNoSkillsRuntimeText(page);
   });
 
-  test('main chat exposes Aikeedo reasoning controls for every configured mode', async ({ page }) => {
+  test('main chat exposes the V5 reasoning controls for every configured mode', async ({ page }) => {
     await gotoOrSkip(page, '/app/chat');
     await waitForChatState(page);
 
@@ -59,13 +63,12 @@ test.describe('chat and assistants smoke', () => {
       state.reasoning = false;
     });
 
-    await expect(page.getByTestId('chat-reasoning-selector')).toBeVisible();
-    await page.getByTestId('chat-reasoning-selector').click();
-    const reasoningMenu = page.getByTestId('chat-reasoning-menu');
-    const reasoningRange = page.getByTestId('chat-reasoning-range');
-    await expect(reasoningRange).toBeVisible();
+    // The effort has its own button and slider, as Claude's (13/10): no thinking, then each effort.
+    await page.getByTestId('chat-effort-toggle').click();
+    const effortMenu = page.getByTestId('chat-effort-menu');
+    await expect(effortMenu).toBeVisible();
 
-    const menuBounds = await reasoningMenu.boundingBox();
+    const menuBounds = await effortMenu.boundingBox();
     const viewport = page.viewportSize();
     expect(menuBounds).not.toBeNull();
     expect(viewport).not.toBeNull();
@@ -73,17 +76,14 @@ test.describe('chat and assistants smoke', () => {
     expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(viewport!.width);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-    const rangeBounds = await reasoningRange.boundingBox();
-    expect(rangeBounds).not.toBeNull();
-    await page.mouse.move(rangeBounds!.x + 2, rangeBounds!.y + rangeBounds!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(rangeBounds!.x + rangeBounds!.width - 2, rangeBounds!.y + rangeBounds!.height / 2, { steps: 8 });
-    await page.mouse.up();
-
-    await expect(reasoningRange).toHaveValue('2');
+    await page.getByTestId('chat-effort-slider').focus();
+    await page.keyboard.press('End');
+    await expect(page.getByTestId('chat-effort-toggle')).toContainText(/high|élevé/i);
     await expect.poll(() => page.evaluate(() => (
       (window as any).Alpine.$data(document.body).reasoning
     ))).toBe('high');
+    await page.keyboard.press('Escape');
+    await expect(effortMenu).toBeHidden();
 
     await page.route('**/api/ai/conversations', route => route.fulfill({
       status: 200,
@@ -106,41 +106,41 @@ test.describe('chat and assistants smoke', () => {
     expect(preserved.model).toBe(preserved.expectedModel);
     expect(preserved.reasoning).toBe('high');
 
-    await page.evaluate(() => {
-      const state = (window as any).Alpine.$data(document.body);
-      state.selectModel(state.adapter.model.key);
-    });
+    // Picking a model starts it on its recommended effort (medium, else the middle one).
+    const modelName = await page.evaluate(() => (
+      (window as any).Alpine.$data(document.body).adapter.model.name
+    ));
+    await openModelMenu(page);
+    await page.getByTestId('chat-model-more').click();
+    await page.getByTestId('chat-model-picker-all').click();
+    const modelsModal = page.locator('modal-element[name="models"]');
+    await expect(modelsModal).toHaveClass(/open/);
+    await modelsModal.locator('h3', { hasText: modelName }).first().click();
+    await expect(modelsModal).not.toHaveClass(/open/);
+    await expect(page.getByTestId('chat-model-picker-open')).toContainText(modelName);
     await expect.poll(() => page.evaluate(() => (
       (window as any).Alpine.$data(document.body).reasoning
-    ))).toBe(false);
+    ))).toBe('minimal');
 
     await page.evaluate(() => {
       const state = (window as any).Alpine.$data(document.body);
       state.adapter.model.capabilities.reasoning = { mode: 'optional' };
       state.reasoning = false;
     });
-    await expect(page.getByTestId('chat-reasoning-toggle')).toBeVisible();
-    await page.getByTestId('chat-reasoning-toggle').click();
+    await page.getByTestId('chat-effort-toggle').click();
+    await page.getByTestId('chat-effort-slider').focus();
+    await page.keyboard.press('ArrowRight');
     await expect.poll(() => page.evaluate(() => (
       (window as any).Alpine.$data(document.body).reasoning
     ))).toBe(true);
+    await page.keyboard.press('Escape');
 
     await page.evaluate(() => {
       const state = (window as any).Alpine.$data(document.body);
       state.adapter.model.capabilities.reasoning = { mode: 'intrinsic' };
-      state.selectModel(state.adapter.model.key);
+      state.applyModel(state.adapter.model.key);
     });
-    await expect(page.getByTestId('chat-reasoning-intrinsic')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (
-      (window as any).Alpine.$data(document.body).reasoning
-    ))).toBe(true);
-
-    await page.evaluate(() => {
-      const state = (window as any).Alpine.$data(document.body);
-      state.adapter.model.capabilities.reasoning = true;
-      state.selectModel(state.adapter.model.key);
-    });
-    await expect(page.getByTestId('chat-reasoning-intrinsic')).toBeVisible();
+    await expect(page.getByTestId('chat-effort-toggle')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => (
       (window as any).Alpine.$data(document.body).reasoning
     ))).toBe(true);
@@ -177,6 +177,50 @@ test.describe('chat and assistants smoke', () => {
 
     expect(errors).toEqual([]);
     await expect(page.getByTestId('chat-compose-submit')).toHaveCount(0);
+  });
+
+  test('main chat stages attachments in the V5 pile and sends them with the prompt', async ({ page }) => {
+    await gotoOrSkip(page, '/app/chat');
+    await waitForChatState(page);
+    if (!await currentChatModel(page)) {
+      test.skip(true, 'A granted chat model is required.');
+      return;
+    }
+
+    // The file types come from the model and the plan; pin one down.
+    await page.evaluate(() => {
+      const state = (window as any).Alpine.$data(document.body);
+      state.adapter.file_types = ['text/plain'];
+      state.adapter.file_accept = 'text/plain';
+    });
+
+    const conversation = conversationPayload();
+    let upload = '';
+    await page.route('**/api/ai/conversations', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(conversation),
+    }));
+    await page.route('**/api/ai/conversations/*/messages', route => {
+      upload = route.request().postDataBuffer()?.toString('latin1') || '';
+      return route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+        body: finishSse(conversation.id, null),
+      });
+    });
+
+    await page.locator('form:has([data-testid="chat-composer"]) input[name="files[]"]').setInputFiles({
+      name: 'brief-du-banc.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Brief du banc'),
+    });
+    await expect(page.getByTestId('chat-attachment-stack')).toBeVisible();
+
+    await sendChatPrompt(page, 'Résume la pièce jointe');
+    await expect.poll(() => upload).toContain('filename="brief-du-banc.txt"');
+    expect(upload).toContain('Brief du banc');
+    await expect(page.getByTestId('chat-attachment-stack')).toHaveCount(0);
   });
 
   test('main chat shows an optimistic waiting state before the stream opens', async ({ page }) => {
@@ -430,7 +474,7 @@ test.describe('chat and assistants smoke', () => {
     );
     await expect(regeneratedFrom).toHaveCount(1);
     await regeneratedFrom.hover();
-    const regenerateButton = regeneratedFrom.getByRole('button', { name: 'Régénérer' });
+    const regenerateButton = regeneratedFrom.getByRole('button', { name: /^(Régénérer|Regenerate)$/ });
     await expect(regenerateButton).toBeVisible();
     await expect(regenerateButton).toBeEnabled();
     await regenerateButton.click();
@@ -625,11 +669,20 @@ test.describe('chat and assistants smoke', () => {
     await expect(page.getByText('Structured test error')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Example source' })).toBeVisible();
     const assistantMessage = page.locator('[data-testid="chat-message"][data-role="assistant"]');
-    await expect(assistantMessage.locator('x-avatar img')).toHaveCount(1);
-    await expect(page.getByTestId('chat-composer-avatar').locator('img')).toHaveCount(1);
-    expect(await page.getByTestId('chat-composer-avatar').locator('img').evaluate(
-      image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0
-    )).toBe(true);
+    // The assistant sits in the + menu (t06).
+    await page.getByTestId('chat-plus').click();
+    const composerAvatar = page.getByTestId('chat-composer-avatar').locator('x-avatar');
+    if (await composerAvatar.getAttribute('src')) {
+      await expect(assistantMessage.locator('x-avatar img')).toHaveCount(1);
+      await expect(composerAvatar.locator('img')).toHaveCount(1);
+      expect(await composerAvatar.locator('img').evaluate(
+        image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0
+      )).toBe(true);
+    } else {
+      // No chat avatar configured: both fall back to their icon.
+      await expect(assistantMessage.locator('x-avatar i.ti')).toHaveCount(1);
+      await expect(composerAvatar.locator('i.ti')).toHaveCount(1);
+    }
 
     await page.evaluate(() => {
       const probe = document.createElement('x-avatar');
@@ -666,12 +719,17 @@ test.describe('chat and assistants smoke', () => {
       body: finishSse(conversation.id, null),
     }));
 
+    // A reply-less stream makes the chat re-read the conversation: until it is
+    // saved, the server still has it as temporary.
     await page.route('**/api/library/conversations/*', async route => {
-      savePayload = route.request().postDataJSON() as Record<string, unknown>;
+      const saving = route.request().method() === 'POST';
+      if (saving) {
+        savePayload = route.request().postDataJSON() as Record<string, unknown>;
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ ...conversation, is_temporary: false }),
+        body: JSON.stringify({ ...conversation, is_temporary: !saving }),
       });
     });
 
@@ -689,12 +747,75 @@ test.describe('chat and assistants smoke', () => {
     })).toEqual({ enabled: true, conversation: null, marker: 'true' });
     await sendChatPrompt(page, 'Temporary prompt');
 
-    await expect(page.getByText('Incognito mode')).toBeVisible();
-    expect(createPayload).toEqual({ temporary: true });
+    await expect(page.getByTestId('chat-incognito-bar')).toBeVisible();
+    await expect.poll(() => createPayload).toEqual({ temporary: true });
+    expect(new URL(page.url()).pathname).toBe('/app/chat');
 
     await page.getByTestId('chat-save-temporary').click();
-    await expect(page.getByText('Incognito mode')).toHaveCount(0);
+    await expect(page.getByTestId('chat-incognito-bar')).toHaveCount(0);
     expect(savePayload).toEqual({ temporary: false });
+  });
+
+  // V5: closing only leaves incognito; the server copy goes on its retention
+  // schedule, so no DELETE is sent from the browser.
+  test('closing an incognito chat leaves the mode without deleting it', async ({ page }) => {
+    await gotoOrSkip(page, '/app/chat');
+    await waitForChatState(page);
+
+    const conversation = { ...conversationPayload(), is_temporary: true };
+    let deleteRequested = false;
+
+    await page.route('**/api/ai/conversations', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(conversation),
+    }));
+
+    await page.route('**/api/ai/conversations/*/messages', route => route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+      body: finishSse(conversation.id, null),
+    }));
+
+    await page.route('**/api/library/conversations/*', route => {
+      if (route.request().method() === 'DELETE') {
+        deleteRequested = true;
+        return route.fulfill({ status: 204, body: '' });
+      }
+
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(conversation),
+      });
+    });
+
+    await page.evaluate(() => {
+      const state = (window as any).Alpine?.$data?.(document.body);
+      state?.turnOnIncognito();
+    });
+    await sendChatPrompt(page, 'Discard this temporary prompt');
+
+    await expect(page.getByTestId('chat-incognito-bar')).toBeVisible();
+    // Closing waits for the run to end, as the button does.
+    await page.waitForFunction(() => {
+      const state = (window as any).Alpine?.$data?.(document.body);
+      return Boolean(state?.conversation) && state.hasActiveGeneration === false;
+    });
+    expect(new URL(page.url()).pathname).toBe('/app/chat');
+    await page.getByTestId('chat-close-temporary').click();
+
+    await expect(page.getByTestId('chat-incognito-bar')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => {
+      const state = (window as any).Alpine?.$data?.(document.body);
+      return {
+        enabled: state?.isTemporary,
+        conversation: state?.conversation ?? null,
+        marker: document.documentElement.dataset.temporary ?? null,
+      };
+    })).toEqual({ enabled: false, conversation: null, marker: null });
+    expect(new URL(page.url()).pathname).toBe('/app/chat');
+    expect(deleteRequested).toBe(false);
   });
 
   test('conversation library persists pin and unpin changes', async ({ page }) => {
@@ -704,6 +825,10 @@ test.describe('chat and assistants smoke', () => {
       title: 'Pinned conversation test',
       is_pinned: false,
       pinned_at: null,
+      assistant: {
+        id: '019f0000-0000-7000-9000-000000000299',
+        name: 'Assistant Finance',
+      },
     };
     const pinnedConversation = {
       ...conversationPayload(),
@@ -751,11 +876,13 @@ test.describe('chat and assistants smoke', () => {
     await expect(pinnedRow.getByTestId('conversation-pinned-indicator')).toBeVisible();
 
     const row = page.locator(`[data-conversation-id="${conversation.id}"]`);
+    await expect(row.getByTestId('conversation-assistant-badge')).toContainText('Assistant Finance');
+    await expect(pinnedRow.getByTestId('conversation-assistant-badge')).toBeHidden();
     await row.getByTestId('conversation-actions').click();
     await row.getByTestId('conversation-pin-toggle').click();
     await expect.poll(() => payloads.length).toBe(1);
     expect(payloads).toEqual([{ is_pinned: true }]);
-    await expect(row.getByTestId('conversation-pin-toggle')).toContainText('Désépingler');
+    await expect(row.getByTestId('conversation-pin-toggle')).toHaveText(/^\s*(Désépingler|Unpin)\s*$/);
     await expect(row.getByTestId('conversation-pinned-indicator')).toBeVisible();
 
     await row.getByTestId('conversation-pin-toggle').click();
@@ -764,7 +891,7 @@ test.describe('chat and assistants smoke', () => {
       { is_pinned: true },
       { is_pinned: false },
     ]);
-    await expect(row.getByTestId('conversation-pin-toggle')).toContainText('Épingler');
+    await expect(row.getByTestId('conversation-pin-toggle')).toHaveText(/^\s*(Épingler|Pin)\s*$/);
     await expect(row.getByTestId('conversation-pinned-indicator')).toBeHidden();
   });
 
@@ -931,6 +1058,7 @@ test.describe('Alpine configuration smoke', () => {
     const alpineErrors = captureAlpineErrors(page);
 
     await gotoOrSkip(page, '/app/imagine');
+    test.skip(new URL(page.url()).pathname !== '/app/imagine', 'The studios are disabled here.');
     await expect.poll(() => page.evaluate(() => Boolean(
       (window as any).Alpine?.$data?.(document.body)
     ))).toBe(true);
@@ -939,9 +1067,11 @@ test.describe('Alpine configuration smoke', () => {
       state.adapter = null;
       state.adapters = [];
     });
-    await expect(page.getByRole('heading', { name: 'Aucun modèle image disponible' })).toBeVisible();
+    // V5's empty state points to the models page.
+    await expect(page.getByRole('link', { name: 'Configurer les modèles' })).toBeVisible();
 
     await gotoOrSkip(page, '/app/video');
+    test.skip(new URL(page.url()).pathname !== '/app/video', 'The studios are disabled here.');
     await expect.poll(() => page.evaluate(() => Boolean(
       (window as any).Alpine?.$data?.(document.body)
     ))).toBe(true);
@@ -950,7 +1080,7 @@ test.describe('Alpine configuration smoke', () => {
       state.adapter = null;
       state.adapters = [];
     });
-    await expect(page.getByRole('heading', { name: 'Aucun modèle vidéo disponible' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Configurer les modèles' })).toBeVisible();
     expect(alpineErrors).toEqual([]);
   });
 
@@ -1093,11 +1223,21 @@ async function expectNoSkillsRuntimeText(page: Page): Promise<void> {
   expect(body).not.toMatch(/\bskills\b|Compétences d'assistant|Compétences de l'assistant/i);
 }
 
+/**
+ * Types into V5's `x-composer-input`: a Lexical editor mounted on demand
+ * inside the element. `data-idle` only appears once it is mounted; text typed
+ * before that would be replaced by the editor's initial value.
+ */
+async function fillComposer(page: Page, prompt: string): Promise<void> {
+  const input = page.getByTestId('chat-compose-input');
+  await expect(input).toHaveAttribute('data-idle', '', { timeout: 15_000 });
+  await input.getByRole('textbox').fill(prompt);
+  await expect(input).toHaveJSProperty('value', prompt);
+}
+
 async function sendChatPrompt(page: Page, prompt: string): Promise<void> {
-  const input = page.getByPlaceholder('Posez votre question');
-  await expect(input).toBeVisible();
-  await input.fill(prompt);
-  await input.press('Enter');
+  await fillComposer(page, prompt);
+  await page.getByTestId('chat-compose-input').getByRole('textbox').press('Enter');
 }
 
 async function currentChatModel(page: Page): Promise<string | null> {
@@ -1201,4 +1341,13 @@ function finishSse(conversationId: string, messageId: string | null): string {
 
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/** The model menu: four models, « More models » and Supercharged (13/10); opened once. */
+async function openModelMenu(page: Page) {
+  const menu = page.getByTestId('chat-model-menu');
+  if (!(await menu.isVisible())) {
+    await page.getByTestId('chat-model-picker-open').click();
+  }
+  await expect(menu).toBeVisible();
 }

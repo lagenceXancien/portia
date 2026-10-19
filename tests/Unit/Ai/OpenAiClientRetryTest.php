@@ -24,7 +24,7 @@ final class OpenAiClientRetryTest extends TestCase
         $client = $this->client($http);
 
         $this->expectException(ApiException::class);
-        $this->expectExceptionMessage('rate limit exceeded');
+        $this->expectExceptionMessage('rate-limiting requests');
 
         $client->sendRequest('POST', '/v1/responses', ['model' => 'test']);
     }
@@ -100,6 +100,26 @@ final class OpenAiClientRetryTest extends TestCase
         );
         self::assertStringContainsString('Content-Type: audio/webm', $multipartBody);
         self::assertStringContainsString('audio-bytes', $multipartBody);
+    }
+
+    /** C2-23: two minutes of silence end a call, except one that answers in one block. */
+    public function testOnlyABlockAnswerWaitsLongerThanTheIdleLimit(): void
+    {
+        $seen = [];
+        $mock = new \Symfony\Component\HttpClient\MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$seen) {
+                $seen[] = [(int) $options['timeout'], (int) $options['max_duration']];
+
+                return new \Symfony\Component\HttpClient\Response\MockResponse('{}', ['http_code' => 200]);
+            }
+        );
+        $http = (new \Symfony\Component\HttpClient\Psr18Client($mock))
+            ->withOptions((new \Shared\Infrastructure\Providers\HttpClientServiceProvider())->clientOptions());
+
+        $this->client($http)->sendRequest('POST', '/v1/responses', ['model' => 'test']);
+        $this->client($http)->sendRequest('POST', '/v1/images/generations', ['model' => 'test'], timeout: Client::BLOCK_ANSWER_TIMEOUT);
+
+        self::assertSame([[120, 600], [300, 600]], $seen);
     }
 
     private function client(ClientInterface $http): Client

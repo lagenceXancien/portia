@@ -4,7 +4,8 @@
 #   scripts/first-start.sh                  recette: docker-compose.yml and its override
 #   scripts/first-start.sh --production     docker-compose.yml only
 #
-# 1. Creates .env from .env.example when there is none.
+# 1. Creates .env from .env.example when there is none, with ENVIRONMENT=prod;
+#    refuses to start while ENVIRONMENT is empty or "install" (open installer).
 # 2. Generates the secrets once (JWT, audit and BYOK keyrings, MySQL
 #    passwords) when .env holds none of them; an existing secret is never
 #    replaced, so a second run changes nothing.
@@ -47,15 +48,23 @@ generate_secrets() {
     if command -v php >/dev/null 2>&1; then
         php scripts/generate-env-secrets.php
     else
-        docker run --rm -v "$PWD:/app:ro" php:8.2-cli php /app/scripts/generate-env-secrets.php
+        docker run --rm -v "$PWD:/app:ro" php:8.2.34-cli-bookworm@sha256:0d6ec82fde85307fd9c672527017fccf9bac55f254756f035e542f8c566b63c9 php /app/scripts/generate-env-secrets.php
     fi
 }
 
 if [ ! -f .env ]; then
-    cp .env.example .env
+    # .env.example says ENVIRONMENT=install for the web installer: left as is,
+    # /install would be open to the first visitor of the new stack.
+    sed 's/^ENVIRONMENT=.*/ENVIRONMENT=prod/; s/^CACHE=.*/CACHE=true/' .env.example > .env
     chmod 600 .env
-    log ".env created from .env.example"
+    log ".env created from .env.example (ENVIRONMENT=prod)"
 fi
+
+case "$(value ENVIRONMENT)" in
+    ''|install)
+        log "ERROR: ENVIRONMENT is '$(value ENVIRONMENT)' in .env: the installer would be open to anyone; set ENVIRONMENT=prod"
+        exit 2 ;;
+esac
 
 MISSING=0
 for name in "${SECRETS[@]}"; do

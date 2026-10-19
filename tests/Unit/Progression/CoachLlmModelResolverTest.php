@@ -52,7 +52,7 @@ final class CoachLlmModelResolverTest extends TestCase
             ['type' => 'image', 'enabled' => true, 'key' => 'image-model'],
         ]));
 
-        self::assertSame('gpt-4o-mini', $resolver->resolve(CoachLlmModelResolver::PURPOSE_PLANNER));
+        self::assertSame('openrouter/openai/gpt-6-luna', $resolver->resolve(CoachLlmModelResolver::PURPOSE_PLANNER));
     }
 
     /**

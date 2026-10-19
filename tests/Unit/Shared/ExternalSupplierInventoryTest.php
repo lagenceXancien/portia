@@ -28,6 +28,9 @@ final class ExternalSupplierInventoryTest extends TestCase
         'www.youtube.com', 'youtu.be',
         // Links to documentation shown to administrators.
         'platform.claude.com', 'fal.ai', 'docs.lumalabs.ai', 'stackoverflow.com',
+        'docs.composio.dev', 'learn.microsoft.com',
+        // Local address printed by a development command.
+        'avatawork.lvh.me',
         // Facebook sign-in: code present, never registered (fail-closed).
         'www.facebook.com',
     ];

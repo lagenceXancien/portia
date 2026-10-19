@@ -1,5 +1,7 @@
 # US-173 — Note de traçabilité de l'empreinte de référence et diff d'arborescence
 
+**Statut : à refaire sur la version fusionnée.** Les empreintes et le diff d'arborescence portent sur le commit `50c6c30` de la branche du lot 2, qui n'est pas la version finale : la version de référence pour le test d'intrusion est la version fusionnée (branche `fusion/v51`), à figer une fois sa CI verte. Voir [FUSION-V51.md](FUSION-V51.md).
+
 À faire contresigner par le vendeur. Préparée le 2026-10-01 par le
 développement, valeurs recalculées le 2026-10-08 sur le commit final du lot 2 (C2-51). **Non signée.** Tant qu'elle ne l'est pas, le point reste
 une anomalie significative au sens de l'audit.
@@ -32,7 +34,7 @@ Fichier complet : [US-172-SHA256SUMS-50c6c30.txt](US-172-SHA256SUMS-50c6c30.txt)
 | Élément | Audit, 26/08/2026 | Aujourd'hui | Lecture |
 | --- | --- | --- | --- |
 | Commit | `3a25f206` sur `yvesZIO10/Avatawork`, SHA complet jamais confirmé | absent de ce dépôt | la chaîne entre l'arbre audité et l'arbre importé passe par le vendeur : c'est l'objet de sa signature |
-| `migrations/` | `6e82f614…` | `efb07c42…` | les 153 migrations de l'audit sont inchangées ; 4 migrations ajoutées par la remédiation (Version44200 à Version44600) |
+| `migrations/` | `6e82f614…` | `efb07c42…` | les 153 fichiers de migration de l'audit sont inchangés ; 2 versions ajoutées par la remédiation, Version44500 et Version44600, chacune en MySQL et en SQLite (4 fichiers : `git diff --name-only 2e35248 664b20b -- migrations/`). Dans la version fusionnée, elles sont renommées Version20261015100000 et Version20261015100100 : les numéros 44500 et 44600 étaient déjà pris par d'autres migrations de la V5.1 |
 | `VERSION`, `LICENSE`, `CHANGELOG.md` | identiques | identiques | |
 | `src/`, `config/`, `tests/` | autres valeurs | autres valeurs | modifiés par la remédiation, commit par commit |
 | Arborescence complète | non reproductible : archive de l'audit avec `.env` et fichiers `._*` | reproductible depuis git | |
@@ -56,7 +58,8 @@ retirés par l'import du 13/09/2026 (`ad56e83`) ; une note de déploiement ;
 un gestionnaire de requête vide, `DocView.php`, retiré le 25/09/2026
 (`fb12cae`) ; et les 33 fichiers du module Publication (gestionnaires de
 requête `Blog/` et `Admin/Blog/`, vues `blog/` et `admin/blog/`), retirés
-par C2-38 sur décision du propriétaire du 04/10/2026. Le seul renommage est
+par C2-38 (retrait fait sur proposition ; décision du propriétaire non
+tracée : décision attendue, approbateur à désigner). Le seul renommage est
 la table des voix Azure, déplacée de `src/` vers `data/` (US-110).
 
 ## 5. Ce que le vendeur atteste en signant

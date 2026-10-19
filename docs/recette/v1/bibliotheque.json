@@ -1,0 +1,541 @@
+{
+  "id": "bibliotheque",
+  "title": "Bibliothèque",
+  "intro": "La Bibliothèque est l'endroit où se retrouve tout ce que vous avez fait avec l'IA : conversations, images, vidéos, musiques, voix, documents. Ce cahier vous fait parcourir les listes, retrouver un élément, agir dessus, le réutiliser dans le Chat et les Studios, puis le partager avec un collègue. Comptez 75 minutes pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com. La Bibliothèque ne contient que ce que vous avez créé, alors préparez d'abord quelques éléments à bas coût. Faites 4 ou 5 conversations courtes dans le Chat (une question d'une ligne suffit). Créez 4 ou 5 images dans le Studio Image avec le modèle le moins cher proposé : l'estimation de crédits s'affiche avant l'envoi. Créez un document en cliquant sur « Ouvrir dans l'éditeur » sous une réponse du Chat. Une vidéo ou une musique est un plus, pas une obligation, car elles coûtent davantage de crédits. Pour la phase 5, il faut un deuxième testeur dans le même espace de travail.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Découvrir et parcourir",
+      "lead": "On ouvre la Bibliothèque, on regarde chaque liste, on regarde aussi ce qui est vide.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir la Bibliothèque",
+          "what": "Que la page d'accueil de la Bibliothèque soit claire et que chaque carte mène au bon endroit.",
+          "how": [
+            "Dans le menu de gauche, cliquez sur « Bibliothèque ».",
+            "Lisez les cartes sans cliquer : Conversations, Documents, Artefacts, Images, Vidéos, Réunions, Voix off, Voix isolées, Classifications, Musiques. Certaines peuvent manquer. Notez lesquelles.",
+            "Cliquez sur la carte « Images », puis sur le lien « Bibliothèque » en haut à gauche de la page pour revenir.",
+            "Ouvrez deux autres cartes de votre choix et revenez chaque fois par le même lien."
+          ],
+          "tip": "Chaque carte porte une phrase qui dit ce qu'elle contient. Si vous hésitez entre deux cartes, notez laquelle vous avez ouverte en premier et pourquoi.",
+          "more": [
+            "Rechargez la page avec F5 sur une liste ouverte : revenez-vous au même endroit ?",
+            "Sans lire les phrases des cartes, devinez où se trouve un compte rendu de réunion et où se trouve un texte écrit dans le Canvas du Chat. Notez vos hésitations.",
+            "« Documents » et « Artefacts » : la différence vous paraît-elle évidente ?"
+          ],
+          "expect": "Une page « Bibliothèque » avec une carte par type de création, aucun message d'erreur, et un retour fiable depuis chaque liste.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Parcourir les Images",
+          "what": "Que la grille d'images se charge sans accroc et que le total affiché soit juste.",
+          "how": [
+            "Ouvrez la carte « Images ».",
+            "Pendant le chargement, repérez les cases grises. Puis lisez la ligne « Total de N images » sous le titre et comptez les images affichées.",
+            "Passez la souris sur une image : un voile sombre apparaît, avec un petit rond en haut à gauche et trois points en haut à droite.",
+            "Descendez jusqu'en bas de la page. Si vous avez plus de 25 images, d'autres arrivent d'elles-mêmes, et un bouton « Charger plus » peut apparaître."
+          ],
+          "tip": "Les images se rangent en colonnes de hauteurs différentes, sur 3 colonnes en grand écran et 2 sur petit écran.",
+          "more": [
+            "Une image encore en cours de création montre un indicateur de progression. Une image en échec montre une icône d'image barrée. Notez ce que vous en comprenez.",
+            "Comparez le total affiché au nombre d'images réellement visibles après avoir tout fait défiler.",
+            "Une création de plusieurs images porte une pastille « N images ». Cliquez dessus."
+          ],
+          "expect": "Les images apparaissent, le total correspond à la liste, rien ne saute ni ne se double pendant le chargement.",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Les listes de conversations, documents, musiques et voix",
+          "what": "Que les listes de texte et d'audio se lisent d'un coup d'œil et que l'on sache ce que contient chaque ligne.",
+          "how": [
+            "Ouvrez « Conversations » : chaque ligne porte un titre et une date. Une conversation avec un Agent porte en plus la pastille « Agent ».",
+            "Ouvrez « Documents » : chaque ligne porte un titre et une date.",
+            "Ouvrez « Musiques » : repérez la vignette, la date, le nom du modèle, le nombre de crédits et le lecteur avec sa forme d'onde. Cliquez sur le bouton lecture.",
+            "Ouvrez « Voix off » : repérez le titre et la date de chaque ligne."
+          ],
+          "tip": "Une ligne sans titre s'appelle « Ressource sans titre », et « Musique sans titre » pour une musique. Notez combien vous en voyez.",
+          "more": [
+            "Lancez deux musiques à la suite : la première s'arrête-t-elle quand la seconde démarre ?",
+            "Si un fichier audio est introuvable, la ligne dit « Fichier audio indisponible ». L'avez-vous croisé ?",
+            "Sur « Voix off », lisez les textes : parlent-ils de voix, de discours ou de transcriptions ? Notez les mots qui vous surprennent."
+          ],
+          "expect": "Chaque liste affiche ses éléments avec titre et date, la musique se lance et se met en pause.",
+          "shot": null
+        },
+        {
+          "id": "1.4",
+          "title": "Quand il n'y a encore rien",
+          "what": "Que l'écran vide se comprenne et ne ressemble pas à une panne.",
+          "how": [
+            "Ouvrez une carte dont vous n'avez encore rien créé, par exemple « Voix isolées » ou « Classifications ».",
+            "Lisez le titre « Ensemble de résultats vide » et la phrase dessous, du type « Il n'y a pas encore de voix. ».",
+            "Cherchez sur l'écran comment créer le premier élément."
+          ],
+          "tip": "Ce titre est le même dans toutes les listes. Dites s'il vous paraît clair ou trop technique.",
+          "more": [
+            "L'écran vide propose-t-il un bouton pour créer quelque chose ? Sinon, que faites-vous ensuite ?",
+            "Faites la même chose avec un compte neuf, si un collègue en a un : le message est-il identique ?",
+            "Après avoir supprimé le dernier élément d'une liste (étape 3.5), l'écran vide revient-il ?"
+          ],
+          "expect": "Un message vide lisible, sans erreur ni écran blanc, et une liste qui ne reste pas grise indéfiniment.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Retrouver un élément",
+      "lead": "Rechercher, trier, aller au bout d'une longue liste, isoler les montages.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Rechercher",
+          "what": "Que la recherche retrouve un élément par un mot dont on se souvient, et que l'absence de résultat soit bien expliquée.",
+          "how": [
+            "Sur un ordinateur, ouvrez « Conversations ».",
+            "Cliquez sur la loupe en haut à gauche de la barre : le champ « Rechercher... » s'ouvre.",
+            "Tapez un mot présent dans le titre d'une de vos conversations. La liste se réduit après un court instant.",
+            "Tapez un mot qui n'existe nulle part. Lisez « Aucune conversation ne correspond à votre recherche. » puis cliquez sur « Réinitialiser les filtres »."
+          ],
+          "tip": "Le mot cherché s'inscrit dans l'adresse de la page. Rechargez : la recherche doit revenir.",
+          "more": [
+            "Cherchez avec une majuscule, sans accent, avec une faute.",
+            "Cherchez un mot qui se trouve dans un échange mais pas dans le titre : la conversation ressort-elle ?",
+            "Dans « Documents », cherchez une phrase qui est dans le texte d'un document et pas dans son titre.",
+            "Il n'y a pas de champ de recherche sur « Images », « Vidéos » ni « Musiques ». Est-ce un manque pour vous ?"
+          ],
+          "expect": "La liste se réduit aux éléments qui contiennent le mot. Quand rien ne correspond, le message propose de réinitialiser les filtres, et la liste complète revient.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Trier",
+          "what": "Que le tri par date et par titre ordonne vraiment la liste, dans les deux sens.",
+          "how": [
+            "Dans « Conversations », cliquez sur « Trier par : » à droite de la barre.",
+            "Choisissez « Date », puis rouvrez le menu et choisissez « Date » une seconde fois : l'ordre s'inverse et une flèche change de sens.",
+            "Choisissez « Titre » : les titres se rangent-ils de A à Z, puis de Z à A au second clic ? Notez ce que vous voyez.",
+            "Cherchez comment revenir à l'ordre « Par défaut »."
+          ],
+          "tip": "Épinglez une conversation avant ce test (étape 3.6) et regardez où elle se place quand vous triez.",
+          "more": [
+            "Refaites le test dans « Documents », avec « Date » puis « Titre ».",
+            "Triez, puis cherchez un mot : le tri est-il conservé ?",
+            "Rechargez la page : l'ordre choisi est-il gardé ?"
+          ],
+          "expect": "L'ordre de la liste suit le critère et le sens choisis. Si ce n'est pas le cas, notez la liste concernée et faites une capture.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Beaucoup d'éléments",
+          "what": "Que la liste reste complète et fluide quand il y en a plus de 25.",
+          "how": [
+            "Choisissez la liste où vous avez le plus d'éléments. Si besoin, créez une dizaine de conversations d'un mot dans le Chat.",
+            "Faites défiler la page jusqu'en bas : la liste se prolonge par paquets de 25.",
+            "Quand il apparaît, cliquez sur « Charger plus ».",
+            "Comparez le total affiché au nombre de lignes que vous avez pu atteindre."
+          ],
+          "tip": "Notez le temps d'attente ressenti à chaque nouveau paquet.",
+          "more": [
+            "Si une liste compte exactement 25 ou 50 éléments, descendez jusqu'en bas : elle doit rester affichée.",
+            "Supprimez trois éléments au milieu de la liste : le total et l'ordre restent-ils justes ?",
+            "Donnez à un élément un titre de 200 caractères sans espace : la ligne déborde-t-elle ?"
+          ],
+          "expect": "Tous les éléments finissent par apparaître, sans doublon ni saut, et le total correspond.",
+          "shot": null
+        },
+        {
+          "id": "2.4",
+          "title": "Vidéos : Toutes et Montages",
+          "what": "Que l'on sépare facilement les vidéos générées des films issus d'un montage.",
+          "how": [
+            "Ouvrez « Vidéos ».",
+            "Sous le titre, repérez les deux onglets « Toutes » et « Montages ».",
+            "Cliquez sur « Montages » : seuls les films rendus depuis un montage restent, et le total sous le titre disparaît.",
+            "Si vous avez des montages inachevés, une zone « Brouillons » s'affiche au-dessus des films.",
+            "Revenez sur « Toutes »."
+          ],
+          "tip": "Sans montage rendu, l'onglet « Montages » est vide. Lisez le message et notez-le. Vous créerez un montage à l'étape 4.3.",
+          "more": [
+            "Rechargez la page quand l'onglet « Montages » est ouvert : y reste-t-on ?",
+            "Cliquez deux fois de suite sur le même onglet.",
+            "Le menu d'un film de montage propose-t-il « Reprendre le montage » ?"
+          ],
+          "expect": "L'onglet « Montages » ne montre que les films de montage, « Toutes » les montre tous, sans erreur.",
+          "shot": "2.4"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Agir sur un élément",
+      "lead": "Ouvrir, télécharger, renommer, supprimer, épingler.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Ouvrir un élément",
+          "what": "Que chaque clic mène à l'élément attendu, dans le bon outil.",
+          "how": [
+            "Dans « Images », cliquez sur une image : elle s'ouvre dans le Studio Image.",
+            "Revenez en arrière avec la flèche du navigateur.",
+            "Dans « Vidéos », passez la souris sur une vidéo sans cliquer : elle se lit sans le son. Cliquez pour l'ouvrir dans le Studio Vidéo.",
+            "Dans « Conversations », cliquez sur une ligne : la conversation s'ouvre dans le Chat. Dans « Documents », la ligne ouvre l'éditeur."
+          ],
+          "tip": "Il n'y a pas de grande fenêtre d'aperçu dans la Bibliothèque : l'aperçu se fait dans l'outil de l'élément. Dites si cela vous convient.",
+          "more": [
+            "Cliquez sur un élément encore en cours de création : que se passe-t-il ?",
+            "Faites un clic droit, ou Ctrl + clic, sur une ligne : la page s'ouvre-t-elle dans un nouvel onglet ?",
+            "Combien de temps passe entre votre clic et l'élément affiché ?"
+          ],
+          "expect": "Chaque élément s'ouvre dans l'outil qui l'a créé, avec son contenu, et le retour arrière ramène à la liste.",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Le menu Actions d'une image",
+          "what": "Que le menu propose les bons gestes, lisibles, et qu'il se manie à la souris comme au clavier.",
+          "how": [
+            "Dans « Images », cliquez sur les trois points en haut à droite d'une image.",
+            "Lisez toutes les entrées, qui varient selon l'image : « Ouvrir dans le studio », « Renommer », « Télécharger », « Copier l'image », « Animer en vidéo », « Monter en vidéo », « Lier à un dossier », « Partager », « Marquer comme non lu », « Ouvrir dans un nouvel onglet », « Supprimer ».",
+            "Parcourez le menu avec les flèches haut et bas du clavier, puis fermez-le avec Échap.",
+            "Ouvrez le menu d'une vidéo, puis d'une musique, et comparez les entrées."
+          ],
+          "tip": "Le menu change selon l'élément et selon vos droits. Une entrée manquante peut venir de là. Notez-la quand même.",
+          "more": [
+            "Faites défiler la page avec le menu ouvert : se ferme-t-il ?",
+            "Ouvrez le menu sur une image tout en bas ou tout à droite de la page : est-il coupé ?",
+            "Choisissez « Lier à un dossier » : la fenêtre propose-t-elle vos dossiers, avec une recherche « Rechercher un dossier » ? Liez l'image, puis retrouvez-la dans le dossier."
+          ],
+          "expect": "Un menu complet qui s'ouvre près de l'image, se ferme avec Échap ou un clic à côté, et dont les entrées dépendent du type d'élément.",
+          "shot": "3.2"
+        },
+        {
+          "id": "3.3",
+          "title": "Télécharger et copier",
+          "what": "Que le fichier téléchargé soit le bon et que la copie dans le presse-papiers marche.",
+          "how": [
+            "Menu d'une image terminée › « Télécharger » : le fichier s'enregistre ou s'ouvre dans un nouvel onglet.",
+            "Ouvrez le fichier : est-ce bien l'image attendue ? Regardez son nom.",
+            "Menu › « Copier l'image », puis collez dans un document ou un mail. La notification « Image copiée dans le presse-papiers ! » doit apparaître.",
+            "Sur une création de plusieurs images, ouvrez « Télécharger une image du lot » et choisissez la deuxième.",
+            "Téléchargez aussi une musique ou une vidéo et ouvrez le fichier."
+          ],
+          "tip": "Si votre navigateur refuse la copie, la phrase « Impossible de copier cette image. Vous pouvez la télécharger. » s'affiche.",
+          "more": [
+            "Donnez à une image un titre avec des caractères comme / ou ? puis téléchargez-la : le nom du fichier est-il correct ?",
+            "Téléchargez deux fois la même image.",
+            "Sur une image encore en création, « Télécharger » est-il proposé ? Devrait-il l'être ?"
+          ],
+          "expect": "Le fichier téléchargé est la bonne image, nommé d'après son titre. La copie colle bien l'image.",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Renommer",
+          "what": "Que le renommage soit immédiat, limité à un titre raisonnable et sans perte en cas d'erreur.",
+          "how": [
+            "Dans « Musiques » ou « Voix off », ouvrez le menu d'un élément › « Renommer ».",
+            "Dans la fenêtre « Renommer », champ « Titre », écrivez « Essai recette » et cliquez sur « Enregistrer ».",
+            "Vérifiez que le nouveau titre apparaît tout de suite dans la liste.",
+            "Faites la même chose sur une image, téléchargez-la : le nom du fichier reprend-il le nouveau titre ?",
+            "Rouvrez « Renommer » et videz le champ : « Enregistrer » est-il grisé ?"
+          ],
+          "tip": "Les images n'affichent pas leur titre dans la grille. Pour voir l'effet d'un renommage, partez d'une musique ou d'une voix off.",
+          "more": [
+            "Collez un titre de plus de 255 caractères : que fait le champ ?",
+            "Renommez puis rechargez la page : le titre est-il gardé ?",
+            "Renommez un élément partagé par un collègue (phase 5) : est-ce permis ?"
+          ],
+          "expect": "Le titre change dans la liste dès l'enregistrement et reste après rechargement.",
+          "shot": null
+        },
+        {
+          "id": "3.5",
+          "title": "Supprimer",
+          "what": "Que la suppression demande confirmation, annonce ses conséquences et fasse ce qu'elle dit.",
+          "how": [
+            "Choisissez une image jetable. Menu › « Supprimer ».",
+            "Lisez la fenêtre « Supprimer l'image » : « Voulez-vous vraiment supprimer l'image ? » et l'avertissement sur la suppression définitive. Cliquez sur « Annuler » : rien ne doit changer.",
+            "Recommencez et cliquez sur « Supprimer ». La notification « L'image a été supprimée avec succès. » apparaît, l'image disparaît et le total baisse de 1.",
+            "Rechargez la page : l'image est-elle toujours absente ?"
+          ],
+          "tip": "Utilisez une image de test. Ne supprimez pas un vrai travail.",
+          "more": [
+            "Supprimez toutes les images d'une liste : l'écran vide revient-il ?",
+            "Cliquez deux fois très vite sur « Supprimer » dans la fenêtre.",
+            "L'image supprimée reste-t-elle visible dans le Studio Image (onglet « Créations »), dans « Récents » ou dans une conversation où vous l'aviez jointe ?"
+          ],
+          "expect": "Confirmation demandée, suppression effective et définitive, total mis à jour, aucune trace de l'image ailleurs.",
+          "shot": "3.5"
+        },
+        {
+          "id": "3.6",
+          "title": "Conversations et documents : épingler, supprimer, corbeille",
+          "what": "Que les menus des listes de texte soient complets et que l'épingle et la corbeille fonctionnent.",
+          "how": [
+            "Dans « Conversations », ouvrez les trois points d'une ligne : « Modifier », « Épingler », « Lier à un dossier », « Supprimer ».",
+            "Cliquez sur « Épingler » : la ligne reçoit une épingle et un fond coloré, et monte en haut de la liste. Cliquez ensuite sur « Désépingler ».",
+            "Supprimez une conversation de test : lisez « Supprimer la conversation » et la question, confirmez. La notification « La conversation a été supprimée avec succès. » apparaît.",
+            "Dans « Documents », ouvrez le menu d'une ligne : « Ouvrir dans l'éditeur », « Lier à un dossier », « Supprimer ». Si un onglet « Corbeille » est visible à côté de « Documents », supprimez un document puis restaurez-le avec « Restaurer »."
+          ],
+          "tip": "L'onglet « Corbeille » n'existe pas partout. Sans lui, la suppression est définitive et la fenêtre le dit. Notez ce que vous voyez.",
+          "more": [
+            "Dans la Corbeille, « Supprimer définitivement » demande-t-il une confirmation ?",
+            "Épinglez deux conversations puis triez par « Titre » : l'ordre est-il logique ?",
+            "Ouvrez une conversation dans un onglet et supprimez-la dans un autre. Que voit le premier ?"
+          ],
+          "expect": "L'épingle se voit tout de suite, la suppression demande confirmation, et la Corbeille restitue un document supprimé quand elle existe.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Réutiliser dans le Chat et les Studios",
+      "lead": "Ce que l'on a créé sert de point de départ : on le joint, on l'anime, on le monte.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Joindre depuis la Bibliothèque au Chat",
+          "what": "Que l'on retrouve et joigne une création à un message sans quitter le Chat.",
+          "how": [
+            "Ouvrez le Chat et choisissez un modèle marqué « Vision IA activée ».",
+            "Cliquez sur « + » puis « Joindre depuis la Bibliothèque ».",
+            "Dans la fenêtre « Votre Bibliothèque », lisez la phrase du haut, puis passez d'un onglet à l'autre : Images, Vidéos, Musiques, Voix.",
+            "Revenez sur « Images », cochez deux images puis cliquez sur « Joindre ».",
+            "Écrivez « Décris ces images en une phrase chacune. » et envoyez."
+          ],
+          "tip": "Les images vont au Chat et à l'Agent. Les vidéos et les sons ne vont qu'à l'Agent. Une liste vide affiche « Rien de ce type dans votre Bibliothèque pour le moment. ».",
+          "more": [
+            "Le nombre maximum de pièces est indiqué en haut de la fenêtre. Essayez d'en cocher davantage.",
+            "Joignez une image que vous venez de supprimer dans un autre onglet.",
+            "Avec 25 images ou plus, cherchez le bouton « Charger plus » dans la fenêtre.",
+            "Combien de clics pour joindre votre dernière image créée ?"
+          ],
+          "expect": "Les images cochées apparaissent comme pièces jointes, l'IA les décrit correctement, et une image supprimée ne peut plus être jointe.",
+          "shot": "4.1"
+        },
+        {
+          "id": "4.2",
+          "title": "Animer une image, ouvrir dans un Studio",
+          "what": "Que chaque création rouvre le bon Studio avec son contenu.",
+          "how": [
+            "Dans « Images », menu d'une image › « Animer en vidéo » : le Studio Vidéo s'ouvre avec cette image.",
+            "Revenez en arrière, puis menu › « Ouvrir dans le studio » : l'image s'ouvre dans le Studio Image.",
+            "Dans « Musiques », menu › « Ouvrir dans le studio » : le Studio Musique s'ouvre sur cette musique.",
+            "Dans le Studio Image, cliquez sur « + » près du champ de saisie. Si un menu s'ouvre, choisissez l'entrée marquée « Bibliothèque » à droite, cochez une image puis cliquez sur « Utiliser cette image »."
+          ],
+          "tip": "« Animer en vidéo » n'existe que si le Studio Vidéo est ouvert à votre compte. Notez s'il manque.",
+          "more": [
+            "Animez une image puis supprimez-la de la Bibliothèque : la vidéo en cours est-elle touchée ?",
+            "Ouvrez la fenêtre « Vos images générées » sans aucune image créée : lisez le message.",
+            "Dans un Studio, retrouvez une création faite il y a plusieurs jours : combien de temps cela prend-il ?"
+          ],
+          "expect": "Chaque entrée du menu ouvre le bon Studio avec la bonne création, et la création choisie via « Bibliothèque » devient la référence.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "Monter en vidéo avec une sélection",
+          "what": "Que l'on puisse choisir plusieurs créations dans l'ordre de ses clics et en faire un montage.",
+          "how": [
+            "Dans « Images », passez la souris sur une image et cliquez sur le petit rond en haut à gauche (info-bulle « Choisir pour un montage »). Il se numérote 1.",
+            "Choisissez deux autres images : elles reçoivent 2 et 3, dans l'ordre de vos clics.",
+            "En bas de la page, lisez la barre « 3 créations choisies » avec le bouton « Monter en vidéo » et la croix « Vider la sélection ».",
+            "Cliquez sur « Monter en vidéo ». La notification « Préparation du montage… » apparaît, puis l'éditeur de montage s'ouvre avec vos 3 images dans l'ordre."
+          ],
+          "tip": "La sélection se garde tant que l'onglet reste ouvert. Vous pouvez choisir des images sur la page Images, puis des vidéos sur la page Vidéos.",
+          "more": [
+            "Quand la sélection est active, cliquez sur une image : elle se coche au lieu de s'ouvrir. Est-ce clair ?",
+            "Videz la sélection avec la croix, puis rechargez la page.",
+            "Le rond est-il proposé sur une image encore en création ou en échec ?",
+            "Pour un seul élément, utilisez « Monter en vidéo » dans son menu."
+          ],
+          "expect": "Les numéros suivent l'ordre des clics, la barre annonce le bon nombre, et l'éditeur de montage s'ouvre avec les créations choisies.",
+          "shot": "4.3"
+        },
+        {
+          "id": "4.4",
+          "title": "Retrouver un montage inachevé",
+          "what": "Que les montages non terminés restent retrouvables et que l'on puisse les abandonner sans risque.",
+          "how": [
+            "Après l'étape 4.3, quittez l'éditeur de montage sans rendre le film.",
+            "Ouvrez Bibliothèque › Vidéos › « Montages ».",
+            "Dans la zone « Brouillons », lisez la ligne de votre montage : son nom, « Jamais rendu », le nombre de plans (par exemple « 3 plans ») et « Enregistré le » suivi d'une date.",
+            "Cliquez sur la ligne : le montage se rouvre. Revenez, puis cliquez sur la corbeille de la ligne.",
+            "Lisez la fenêtre « Supprimer ce montage », cliquez sur « Annuler », puis recommencez et confirmez. La notification « Montage supprimé. » apparaît."
+          ],
+          "tip": "Un montage déjà rendu, puis modifié sans nouveau rendu, affiche « Modifications non rendues » et propose « Abandonner les modifications ». Le film rendu reste tel quel.",
+          "more": [
+            "Laissez deux montages inachevés : le plus récent est-il en premier ?",
+            "Certains brouillons préparés par un Agent n'ont pas de corbeille. En avez-vous croisé un ?",
+            "Une fois le brouillon supprimé, la zone « Brouillons » disparaît-elle quand elle est vide ?"
+          ],
+          "expect": "Le brouillon apparaît avec son état et sa date, se rouvre au clic, et disparaît après confirmation.",
+          "shot": null
+        },
+        {
+          "id": "4.5",
+          "title": "Du Studio à la Bibliothèque et retour",
+          "what": "Que l'on passe d'un Studio à sa liste de créations sans se perdre.",
+          "how": [
+            "Ouvrez le Studio Image. En haut, au centre, repérez la bande avec « Créations » et « Bibliothèque ».",
+            "Cliquez sur « Bibliothèque » : vous arrivez sur la liste des images.",
+            "Faites la même chose depuis le Studio Vidéo et le Studio Musique : vous arrivez sur les vidéos et les musiques.",
+            "Créez une image dans le Studio Image, puis ouvrez « Bibliothèque » : retrouvez-la et notez sa place dans la grille."
+          ],
+          "tip": "Dans un Studio, « Créations » montre vos créations en fil. « Bibliothèque » les montre dans la liste de gestion. Dites si la différence vous parle.",
+          "more": [
+            "Selon le Studio, des onglets « Modèles » et « Communauté » apparaissent aussi. Notez ce que vous voyez.",
+            "Dans le Chat, le lien « Bibliothèque » de la bande mène-t-il aux conversations ?",
+            "Une création encore en cours apparaît-elle dans la Bibliothèque ?"
+          ],
+          "expect": "Chaque Studio renvoie vers sa propre liste, et la nouvelle création y est présente.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Droits et partage entre collègues",
+      "lead": "À faire à deux, dans le même espace de travail. Le testeur A crée et partage, le testeur B regarde.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Partager avec l'espace de travail",
+          "what": "Que les niveaux de partage soient compréhensibles et qu'un partage soit visible chez le collègue.",
+          "how": [
+            "Testeur A : dans « Images », menu d'une image › « Partager ».",
+            "Dans la fenêtre « Qui a accès », lisez les trois choix : « Vous seul », « Les personnes que vous invitez », « Tout l'espace de travail ».",
+            "Passez la souris sur « Tout l'espace de travail » et cliquez sur « Sélectionner ». Le bouton devient « Sélectionné ».",
+            "Choisissez le niveau d'accès proposé sous ce choix, puis fermez la fenêtre.",
+            "Testeur B : ouvrez Bibliothèque › Images. L'image de A est-elle là ?"
+          ],
+          "tip": "En bas de la fenêtre, la phrase « Votre accès : » dit ce que la personne qui regarde peut faire. B la lit aussi quand il ouvre la fenêtre.",
+          "more": [
+            "Choisissez « Les personnes que vous invitez » : sélectionnez B dans « Sélectionner un membre », cliquez sur « Ajouter ». Un troisième collègue voit-il l'image ?",
+            "Quels niveaux d'accès sont proposés ? Voyez-vous « Lire », « Commenter », « Modifier » ?",
+            "Partagez une conversation (en haut de la conversation, « Partager ») : apparaît-elle dans « Conversations » chez B ?"
+          ],
+          "expect": "L'image apparaît chez B peu après, avec le niveau d'accès choisi par A.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Ce que le collègue peut faire",
+          "what": "Que les droits du collègue correspondent au niveau choisi, sans geste trompeur.",
+          "how": [
+            "Testeur B : ouvrez le menu de l'image de A et notez les entrées proposées.",
+            "Essayez « Télécharger », « Copier l'image » et « Animer en vidéo ».",
+            "Essayez « Renommer » et « Supprimer » s'ils sont proposés. Sinon, notez leur absence.",
+            "Testeur A : vérifiez que l'image est toujours là, avec son titre."
+          ],
+          "tip": "Refaites le test pour chaque niveau d'accès que A peut choisir, et notez ce que B peut faire à chaque fois.",
+          "more": [
+            "B ouvre l'image dans le Studio Image : peut-il relancer une création à partir d'elle ?",
+            "A supprime l'image pendant que B regarde la liste. Que voit B s'il clique dessus ?",
+            "B joint l'image de A à un message du Chat avec « Joindre depuis la Bibliothèque »."
+          ],
+          "expect": "B ne peut faire que ce que son niveau autorise, et un geste refusé affiche un message clair.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Reprendre le partage",
+          "what": "Que repasser en privé retire immédiatement l'accès, sans reste visible.",
+          "how": [
+            "Testeur B : copiez l'adresse de l'image de A, ouverte dans le Studio Image.",
+            "Testeur A : rouvrez « Partager » et sélectionnez « Vous seul ». Si des personnes avaient été invitées, lisez l'avertissement « 1 personne invitée perdra son accès. »",
+            "Testeur B : rechargez Bibliothèque › Images. L'image a-t-elle disparu ?",
+            "Testeur B : collez l'adresse copiée. Que voyez-vous ?"
+          ],
+          "tip": "B garde l'adresse avant que A reprenne le partage. Sans elle, le dernier point ne peut pas se tester.",
+          "more": [
+            "Si l'interrupteur « Lien public » est présent, activez-le puis ouvrez le lien dans une fenêtre de navigation privée. Désactivez-le ensuite.",
+            "Si « Partager avec la communauté » est présent, ne l'activez que sur une image sans donnée personnelle, puis retirez-la.",
+            "Ne testez « Transférer la propriété » que sur une image de test."
+          ],
+          "expect": "Après le retour en « Vous seul », B ne voit plus l'image et son ancienne adresse est refusée avec un message compréhensible.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Cas limites, mobile et langue",
+      "lead": "Les conditions réelles : un onglet de trop, une coupure, un téléphone, une autre langue.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Quand ça se passe mal",
+          "what": "Que la Bibliothèque reste compréhensible quand on la bouscule.",
+          "how": [
+            "Ouvrez Bibliothèque › Images dans deux onglets. Supprimez une image dans le premier, puis cliquez sur cette même image dans le second.",
+            "Dans un onglet, renommez une musique. Dans l'autre, rechargez la liste et vérifiez le titre.",
+            "Dans l'adresse d'une image ouverte dans le Studio, changez un caractère et validez.",
+            "Coupez la connexion (F12, onglet Réseau, « Hors connexion »), ouvrez « Conversations » et regardez ce que la page affiche. Rétablissez la connexion et rechargez."
+          ],
+          "tip": "Prenez une capture à chaque fois que l'écran reste figé, vide ou gris sans explication.",
+          "more": [
+            "Tapez /app/library/inconnu dans la barre d'adresse : que voit-on ?",
+            "Cliquez très vite plusieurs fois sur « Charger plus ».",
+            "Déconnectez-vous dans un onglet, puis agissez dans l'autre (renommer, supprimer)."
+          ],
+          "expect": "Un message clair ou une page d'erreur compréhensible. Jamais une liste figée sans rien dire ni un élément qui réapparaît après suppression.",
+          "shot": null
+        },
+        {
+          "id": "6.2",
+          "title": "Sur téléphone",
+          "what": "Que la Bibliothèque soit utilisable au pouce, sans zoom ni débordement.",
+          "how": [
+            "Ouvrez recette.avatawork.com sur votre téléphone, connectez-vous, puis ouvrez le menu et « Bibliothèque ».",
+            "Parcourez « Images » en 2 colonnes et ouvrez le menu d'une image avec les trois points.",
+            "Ouvrez « Conversations » et cherchez la barre « Rechercher... » et le tri « Trier par ».",
+            "Essayez de choisir une image pour un montage (petit rond en haut à gauche) et d'ouvrir « Qui a accès » depuis « Partager ».",
+            "Lisez une musique depuis « Musiques »."
+          ],
+          "tip": "Sur un grand écran, la barre de recherche et de tri apparaît à partir d'une largeur de tablette. Dites si vous en avez eu besoin sur téléphone.",
+          "more": [
+            "Tournez le téléphone en paysage : rien ne se chevauche-t-il ?",
+            "Dans « Qui a accès », le bouton « Sélectionner » s'affiche au survol sur ordinateur. Est-il atteignable au doigt ?",
+            "Faites défiler une longue liste : la page reste-t-elle fluide ?"
+          ],
+          "expect": "Tout se touche du doigt, rien ne déborde, les menus restent entièrement visibles.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Changer de langue",
+          "what": "Que la Bibliothèque entière suive la langue choisie, sans mélange.",
+          "how": [
+            "Ouvrez Réglages › Général, champ « Langue », et passez en anglais.",
+            "Parcourez la Bibliothèque : page d'accueil, chaque liste, le menu des trois points, les fenêtres de suppression, de renommage et de partage. Cherchez les textes restés en français.",
+            "Revenez en français et cherchez cette fois les textes restés en anglais.",
+            "En français, regardez aussi « Télécharger une image du lot » et la pastille « N images »."
+          ],
+          "tip": "Prenez une capture de chaque texte mélangé et collez-la dans votre retour.",
+          "more": [
+            "Sur « Voix off », certains textes parlent de « discours » et de « transcriptions ». Les voyez-vous ? Le mot est-il juste ?",
+            "Dans la fenêtre « Lier à un dossier », la phrase « Crée un dossier avant de lier cet objet. » vous semble-t-elle cohérente avec le reste de l'écran ?",
+            "Les dates s'affichent-elles dans la langue choisie ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects, vocabulaire homogène d'une liste à l'autre.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    { "id": "x1", "title": "Cassez-la en 5 minutes", "text": "Essayez de mettre la Bibliothèque en difficulté : titres énormes, clics répétés, retours arrière, deux onglets ouverts, suppressions enchaînées. Notez tout ce qui bloque, se fige ou affiche une erreur." },
+    { "id": "x2", "title": "Le lundi matin", "text": "Sans ce cahier, retrouvez une image créée il y a plusieurs jours, une conversation dont vous ne vous rappelez que le sujet, et un document. Chronométrez-vous et notez ce qui vous a ralenti." },
+    { "id": "x3", "title": "Le test du débutant", "text": "Montrez la Bibliothèque à quelqu'un qui ne l'a jamais vue, sans l'aider. Demandez-lui de retrouver une création et de la télécharger. Notez où il hésite." },
+    { "id": "x4", "title": "Comparez à ce que vous connaissez", "text": "Comparez avec Google Drive, Dropbox ou la galerie de votre téléphone. Qu'est-ce qui manque ici ? Qu'est-ce qui est mieux ?" },
+    { "id": "x5", "title": "Le grand rangement à deux", "text": "À deux, dans le même espace de travail, partagez, renommez, supprimez et réutilisez des éléments en même temps. Notez les conflits, les éléments qui disparaissent ou réapparaissent, et les surprises." }
+  ]
+}

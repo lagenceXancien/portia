@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Workspace\Domain\Entities;
 
+use Ai\Domain\Services\RetiredModelPolicy;
+
 use Ai\Domain\ValueObjects\Model;
 use Assistant\Domain\Entities\AssistantEntity;
 use Billing\Domain\Entities\OrderEntity;
@@ -23,6 +25,7 @@ use Stat\Domain\Entities\UsageStatEntity;
 use Traversable;
 use User\Domain\Entities\UserEntity;
 use Voice\Domain\Entities\VoiceEntity;
+use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\MemberAlreadyJoinedException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
@@ -31,6 +34,7 @@ use Workspace\Domain\ValueObjects\Address;
 use Workspace\Domain\ValueObjects\ApiKey;
 use Workspace\Domain\ValueObjects\Email;
 use Workspace\Domain\ValueObjects\Name;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'workspace')]
@@ -52,6 +56,15 @@ class WorkspaceEntity
 
     #[ORM\Column(type: Types::BOOLEAN, name: 'is_trialed', options: ['default' => false])]
     private bool $isTrialed = false;
+
+    #[ORM\Column(name: 'authz_version', type: Types::INTEGER, options: ['default' => 1])]
+    private int $authzVersion = 1;
+
+    #[ORM\Column(name: 'kind', type: Types::STRING, length: 16, enumType: WorkspaceKind::class, options: ['default' => 'shared'])]
+    private WorkspaceKind $kind;
+
+    #[ORM\Column(name: 'kind_review_required', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $kindReviewRequired = false;
 
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
@@ -118,10 +131,15 @@ class WorkspaceEntity
     #[ORM\Embedded(class: CreditCount::class, columnPrefix: 'usage_session_credit_')]
     private CreditCount $usageSessionCredits;
 
-    public function __construct(UserEntity $user, Name $name)
+    public function __construct(
+        UserEntity $user,
+        Name $name,
+        WorkspaceKind $kind = WorkspaceKind::SHARED,
+    )
     {
         $this->id = new Id();
         $this->name = $name;
+        $this->kind = $kind;
         $this->creditCount = new CreditCount(0);
         $this->openaiApiKey = new ApiKey();
         $this->anthropicApiKey = new ApiKey();
@@ -143,6 +161,16 @@ class WorkspaceEntity
         return $this->id;
     }
 
+    public function getAuthzVersion(): int
+    {
+        return $this->authzVersion;
+    }
+
+    public function revokeAuthorizations(): void
+    {
+        $this->authzVersion++;
+    }
+
     public function getName(): Name
     {
         return $this->name;
@@ -151,6 +179,41 @@ class WorkspaceEntity
     public function setName(Name $name): self
     {
         $this->name = $name;
+        return $this;
+    }
+
+    public function getKind(): WorkspaceKind
+    {
+        return $this->kind;
+    }
+
+    public function isPersonal(): bool
+    {
+        return $this->kind === WorkspaceKind::PERSONAL;
+    }
+
+    public function isShared(): bool
+    {
+        return $this->kind === WorkspaceKind::SHARED;
+    }
+
+    public function requiresKindReview(): bool
+    {
+        return $this->kindReviewRequired;
+    }
+
+    public function classifyAs(WorkspaceKind $kind, bool $reviewRequired = false): self
+    {
+        if ($kind === WorkspaceKind::PERSONAL) {
+            if (iterator_count($this->getUsers()) > 0 || iterator_count($this->getInvitations()) > 0) {
+                throw new DomainException('A personal workspace cannot contain members or invitations.');
+            }
+        }
+
+        $this->kind = $kind;
+        $this->kindReviewRequired = $reviewRequired;
+        $this->revokeAuthorizations();
+
         return $this;
     }
 
@@ -273,8 +336,10 @@ class WorkspaceEntity
     {
         return
             is_null($this->getTotalCreditCount()->value)
-            || (float) $this->getTotalCreditCount()->value
-                - (float) $this->allocated->value >= (float) $count->value;
+            // Compare at the persisted DECIMAL scale. Binary subtraction can
+            // otherwise reject a reservation equal to the remaining balance.
+            || round((float) $this->getTotalCreditCount()->value
+                - (float) $this->allocated->value, 11) >= round((float) $count->value, 11);
     }
 
     public function getAllocatedCreditCount(): CreditCount
@@ -490,13 +555,13 @@ class WorkspaceEntity
      */
     public function invite(Email $email): WorkspaceInvitationEntity
     {
-        if ($this->owner->getEmail()->value == $email->value) {
+        if ($this->owner->getEmail()?->value === $email->value) {
             throw new MemberAlreadyJoinedException($email);
         }
 
         // Check if member is already in workspace
         foreach ($this->users as $user) {
-            if ($user->getEmail()->value == $email->value) {
+            if ($user->getEmail()?->value === $email->value) {
                 throw new MemberAlreadyJoinedException($email);
             }
         }
@@ -538,6 +603,7 @@ class WorkspaceEntity
 
     /**
      * @throws InvitationNotFoundException
+     * @throws InvitationEmailMismatchException
      */
     public function acceptInvitation(
         WorkspaceInvitationEntity|Id $invitation,
@@ -547,8 +613,16 @@ class WorkspaceEntity
             $invitation = $this->getInvitationById($invitation);
         }
 
-        if ($invitation->getEmail()->value != $user->getEmail()->value) {
-            throw new InvitationNotFoundException($invitation->getId());
+        $email = $user->getEmail()?->value;
+        if (
+            $email === null
+            || mb_strtolower($invitation->getEmail()->value) !== mb_strtolower($email)
+        ) {
+            throw new InvitationEmailMismatchException($invitation->getEmail()->value, false);
+        }
+
+        if (!$user->hasVerifiedContactEmail()) {
+            throw new InvitationEmailMismatchException($invitation->getEmail()->value, true);
         }
 
         $this->invitations->removeElement($invitation);
@@ -740,6 +814,9 @@ class WorkspaceEntity
     public function isModelGranted(string|Model $model): bool
     {
         $key = $model instanceof Model ? $model->value : $model;
+        if (RetiredModelPolicy::isRetired($key)) {
+            return false;
+        }
         $sub = $this->getSubscription();
 
         if (!$sub) {

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
-use DateTimeImmutable;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Infrastructure\Publishing\VisualStudioProjectPublisher;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Resources\Api\VisualStudioProjectResource;
@@ -20,7 +21,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class CreateVisualStudioProjectShareRequestHandler extends VisualStudioProjectsApi implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects
+        private VisualStudioProjectRepositoryInterface $projects,
+        private VisualStudioProjectPublisher $publisher,
     ) {
     }
 
@@ -30,22 +32,15 @@ class CreateVisualStudioProjectShareRequestHandler extends VisualStudioProjectsA
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $project = $this->findProject($this->projects, (string) $request->getAttribute('id'), $workspace, $user);
-        $metadata = $project->getMetadata() ?? [];
-        $share = is_array($metadata['read_only_share'] ?? null)
-            ? $metadata['read_only_share']
-            : [];
+        $project = $this->findProject(
+            $this->projects,
+            (string) $request->getAttribute('id'),
+            $workspace,
+            $user,
+            AccessCapability::PUBLISH,
+        );
 
-        if (!isset($share['token']) || !is_string($share['token']) || $share['token'] === '') {
-            $share['token'] = bin2hex(random_bytes(24));
-        }
-
-        $share['enabled'] = true;
-        $share['created_at'] ??= (new DateTimeImmutable())->format(DATE_ATOM);
-        $share['updated_at'] = (new DateTimeImmutable())->format(DATE_ATOM);
-        $metadata['read_only_share'] = $share;
-
-        $project->setMetadata($metadata);
+        $this->publisher->publish($project);
         $this->projects->flush();
 
         return new JsonResponse(new VisualStudioProjectResource($project));

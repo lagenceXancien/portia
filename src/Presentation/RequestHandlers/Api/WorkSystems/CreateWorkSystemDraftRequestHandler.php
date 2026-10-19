@@ -57,7 +57,11 @@ class CreateWorkSystemDraftRequestHandler extends WorkSystemsApi implements Requ
             $root = $this->rootFromPayload($payload, $workspace);
             $blueprint = $this->generator->generate($workspace, $user, $payload, $root);
         } catch (InvalidArgumentException $th) {
-            throw new ValidationException($th->getMessage(), 'blueprint', previous: $th);
+            throw new ValidationException(
+                'Unable to generate a valid work system blueprint.',
+                'blueprint',
+                previous: $th,
+            );
         }
 
         return new JsonResponse([

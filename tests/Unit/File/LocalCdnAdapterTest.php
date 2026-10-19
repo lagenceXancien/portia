@@ -13,6 +13,20 @@ use Shared\Infrastructure\FileSystem\Adapters\LocalCdnAdapter;
 
 final class LocalCdnAdapterTest extends TestCase
 {
+    public function testUsesRootRelativeUrlWhenSiteDomainIsNotConfigured(): void
+    {
+        $adapter = new LocalCdnAdapter(
+            sys_get_temp_dir(),
+            false,
+            '',
+        );
+
+        self::assertSame(
+            '/uploads/workspace/image.png',
+            $adapter->getUrl('/workspace//image.png'),
+        );
+    }
+
     public function testPublicFilesCreateWebReadableDirectories(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {

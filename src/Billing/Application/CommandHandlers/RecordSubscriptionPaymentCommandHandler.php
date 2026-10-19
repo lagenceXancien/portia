@@ -28,8 +28,8 @@ class RecordSubscriptionPaymentCommandHandler
             : $cmd->subscription;
 
         match ($cmd->outcome) {
-            SubscriptionPaymentOutcome::PAID => $sub->recordPayment(),
-            SubscriptionPaymentOutcome::FAILED => $sub->recordPaymentFailure(),
+            SubscriptionPaymentOutcome::PAID => $sub->recordPayment($cmd->reportedAt),
+            SubscriptionPaymentOutcome::FAILED => $sub->recordPaymentFailure($cmd->reportedAt),
         };
 
         return $sub;

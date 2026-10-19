@@ -32,8 +32,6 @@ class InstallPluginRequestHandler extends PluginsApi implements
         #[Inject('config.dirs.artifacts')]
         private string $artifactsDir,
         private SafeFileRemover $files,
-        #[Inject('config.enable_debugging')]
-        private bool $debug = false,
     ) {
     }
 
@@ -65,7 +63,7 @@ class InstallPluginRequestHandler extends PluginsApi implements
             $file->moveTo($baseDir . '/' . $filename);
         } catch (Throwable $th) {
             throw new UnprocessableEntityException(
-                $this->debug && $th->getMessage() ? $th->getMessage() : 'Failed to install plugin',
+                'Failed to upload plugin archive.',
                 previous: $th
             );
         }
@@ -74,30 +72,25 @@ class InstallPluginRequestHandler extends PluginsApi implements
             $context = $this->service->validateZipFile(
                 $baseDir . '/' . $filename
             );
+        } catch (Throwable $th) {
+            $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
 
+            throw new UnprocessableEntityException(
+                'Invalid plugin archive.',
+                previous: $th
+            );
+        }
+
+        try {
             $cmd = new InstallPluginCommand(
                 $context->name,
                 $context->version->value
             );
             $this->dispatcher->dispatch($cmd);
-        } catch (Throwable $th) {
-            $this->files->removeFile(
-                $baseDir . '/' . $filename,
-                FileRemovalPurpose::UPLOAD_ARTIFACT,
-                $this->actorId($request)
-            );
-
-            throw new UnprocessableEntityException(
-                $th->getMessage() ?: 'Invalid plugin',
-                previous: $th
-            );
+        } finally {
+            $this->files->removeFile($baseDir . '/' . $filename, FileRemovalPurpose::UPLOAD_ARTIFACT, $this->actorId($request));
         }
 
-        $this->files->removeFile(
-            $baseDir . '/' . $filename,
-            FileRemovalPurpose::UPLOAD_ARTIFACT,
-            $this->actorId($request)
-        );
         return new JsonResponse(new PluginResource($context));
     }
 

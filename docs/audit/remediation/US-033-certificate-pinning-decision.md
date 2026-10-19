@@ -26,7 +26,8 @@ précis, au lieu de faire confiance aux autorités de certification du système.
   (déjà le cas : `WebResearchUrlGuard` et la politique d'URL du registre de
   modèles refusent les schémas non HTTPS en production) ;
 - magasin d'autorités du système maintenu à jour par la reconstruction
-  régulière de l'image (Dependabot `docker`, scan Trivy hebdomadaire) ;
+  régulière de l'image (Dependabot `docker`, scan Trivy hebdomadaire,
+  actif seulement quand le workflow est sur la branche par défaut (`main`), pour la version fusionnée après sa fusion dans `main` ; preuve d'une première exécution planifiée encore à joindre) ;
 - surveillance des erreurs TLS dans les journaux applicatifs.
 
 L'option 2 (US-034) ne se justifierait que pour un fournisseur à la fois

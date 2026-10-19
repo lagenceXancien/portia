@@ -16,6 +16,9 @@ use Easy\Container\Attributes\Inject;
 use Override;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Billing\Domain\Services\BillingService;
 
 final class SiteMap extends AbstractTool implements ToolInterface
 {
@@ -26,10 +29,11 @@ final class SiteMap extends AbstractTool implements ToolInterface
         private WebResearchResultNormalizer $normalizer,
         private WebResearchUrlGuard $urlGuard,
         private CostCalculator $calc,
-
         #[Inject('option.features.tools.site_map.is_enabled')]
         private ?bool $isEnabled = null,
-    ) {}
+        private ?BillingService $billing = null,
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -69,6 +73,18 @@ final class SiteMap extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        // Provider first, cost afterwards was the rule here: a workspace at
+        // zero credit could drive twenty rounds of paid calls. Check first,
+        // and hand the model a result instead of failing the whole answer.
+        try {
+            $this->billing?->assertCanConsume($workspace, new Model('web_research'));
+        } catch (InsufficientCreditsException | UsageLimitException $error) {
+            throw new CallException(
+                'Not enough credit for site mapping. Answer without it and tell the user.',
+                previous: $error
+            );
+        }
+
         try {
             $url = $this->urlGuard->assertPublicHttpUrl((string) ($params['url'] ?? ''));
         } catch (WebResearchRequestException $exception) {

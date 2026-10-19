@@ -1,0 +1,62 @@
+{
+  "chat": {
+    "hook": "Le Chat, c'est l'assistant de tous les jours : un brief, un mail client, dix idées de posts en quelques secondes. Testez-le comme vous vous en serviriez demain.",
+    "cost": "Coût : très faible",
+    "kit": ["Une image et un PDF à joindre", "Un second testeur pour l'étape de partage", "Une boîte e-mail de test pour les connecteurs (jamais la vôtre)"],
+    "warn": "les crédits sont partagés par toute l'équipe : prenez un modèle léger et ne lancez aucune vidéo sans accord."
+  },
+  "image": {
+    "hook": "Créer, retoucher et décliner un visuel sans quitter Portia. À vous de juger si un visuel client pourrait sortir d'ici.",
+    "cost": "Coût : ≈ 30 crédits",
+    "kit": ["Une idée de visuel simple (un produit, une ambiance)", "Une image à retoucher (facultatif)"],
+    "warn": "avant chaque envoi, mettez la qualité sur « Faible » : environ 5 crédits l'image au lieu de 160."
+  },
+  "video": {
+    "hook": "De l'idée au film monté : générer des plans, les assembler, rendre le film. Le montage est gratuit, profitez-en.",
+    "cost": "Coût : nul sans génération",
+    "kit": ["2 ou 3 images déjà dans votre Bibliothèque", "Un fichier son court (facultatif)"],
+    "warn": "une génération vidéo coûte plusieurs centaines de crédits : ne l'envoyez qu'avec l'accord de l'équipe de recette."
+  },
+  "audio": {
+    "hook": "Une musique d'ambiance pour un film, une voix nettoyée pour un podcast : vérifiez que c'est simple et que ça sonne bien.",
+    "cost": "Coût : ≈ 10 crédits",
+    "kit": ["Un casque ou des écouteurs", "Un court enregistrement avec du bruit de fond (facultatif)"],
+    "warn": "restez sur les durées courtes : 15 secondes de musique coûtent environ 5 crédits."
+  },
+  "promptkit": {
+    "hook": "Des modèles prêts à l'emploi pour écrire vite et bien, puis l'éditeur pour peaufiner à plusieurs. Le duo de la production de contenus.",
+    "cost": "Coût : 2 ou 3 générations",
+    "kit": ["Un sujet de post ou de mail à rédiger", "Un collègue pour tester les commentaires (facultatif)"],
+    "warn": "générez avec Gemini Flash : deux ou trois générations suffisent pour tout le cahier."
+  },
+  "bibliotheque": {
+    "hook": "Tout ce que vous créez arrive ici. Retrouver un visuel en dix secondes, le partager, le remonter en vidéo : c'est ce qu'on vérifie.",
+    "cost": "Coût : gratuit",
+    "kit": ["Quelques images et conversations déjà créées", "Un second testeur pour le partage"],
+    "warn": "ne supprimez que vos propres créations de test : une suppression est définitive."
+  },
+  "sources-assistants": {
+    "hook": "Donnez à l'IA vos documents de référence et créez des assistants qui travaillent à votre façon. C'est ce qui rend les réponses vraiment utiles.",
+    "cost": "Coût : < 1 crédit",
+    "kit": ["Les 3 fichiers d'essai fournis (charte, brief, tableau)", "Un lien web public"],
+    "warn": "n'utilisez que des documents fictifs, jamais un document client."
+  },
+  "agents": {
+    "hook": "Confiez un vrai travail à un Agent : il planifie, vous demande votre accord, livre. Votre rôle : vérifier qu'on peut lui faire confiance.",
+    "cost": "Coût : 40 à 100 crédits par travail",
+    "kit": ["Une demande concrète et courte (un texte, une image)", "Le cahier Chat déjà parcouru (conseillé)"],
+    "warn": "répartissez les rubriques entre testeurs pour ne pas épuiser les crédits de l'espace."
+  },
+  "routines": {
+    "hook": "Faites refaire un travail chaque lundi sans y penser. Vérifiez que c'est clair à programmer, et facile à arrêter.",
+    "cost": "Coût : ≈ 20 crédits",
+    "kit": ["Une consigne simple à répéter (trois idées de posts)", "Le cahier Agents parcouru (conseillé)"],
+    "warn": "programmez vos routines d'essai au moins 4 jours plus tard et supprimez-les après le test."
+  },
+  "reglages": {
+    "hook": "Votre compte, votre équipe, vos crédits, vos connecteurs : les réglages dont dépend tout le reste. Testez-les avant d'en avoir besoin.",
+    "cost": "Coût : gratuit",
+    "kit": ["Un collègue à inviter (adresse de test)", "Une boîte e-mail de test pour les connecteurs"],
+    "warn": "ne saisissez jamais de vrai mot de passe, de clé ni de moyen de paiement."
+  }
+}

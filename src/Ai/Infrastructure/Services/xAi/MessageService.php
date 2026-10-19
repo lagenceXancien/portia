@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\xAi;
 
+use Ai\Infrastructure\Services\Tools\HandoverTools;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Effort;
@@ -18,14 +19,24 @@ use Ai\Infrastructure\Services\OpenAi\InstructionsBuilder;
 use Ai\Infrastructure\Services\OpenAi\MessageHistoryBuilder;
 use Ai\Infrastructure\Services\OpenAi\ReasoningSummaryTitleExtractor;
 use Ai\Infrastructure\Services\OpenAi\StreamResponse;
+use Ai\Infrastructure\Services\Tools\ExternalSchemaToolInterface;
 use Ai\Infrastructure\Services\Tools\CallException;
+use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolResponseStream;
 use Billing\Domain\ValueObjects\CreditCount;
 use Generator;
 use Easy\Container\Attributes\Inject;
 use Override;
 use Shared\Infrastructure\Services\ModelRegistry;
+use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Exceptions\GenerationCancelledException;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\ValueObjects\Stream\ErrorPart;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 class MessageService extends AbstractBaseService implements
     MessageServiceInterface
@@ -41,6 +52,7 @@ class MessageService extends AbstractBaseService implements
         ModelRegistry $registry,
         #[Inject('option.features.chat.max_tool_rounds')]
         private int $maxToolRounds = 8,
+        private ?LoggerInterface $logger = null,
     ) {
         parent::__construct($registry, 'xai', 'llm');
         $this->reasoningTitles = new ReasoningSummaryTitleExtractor();
@@ -52,14 +64,19 @@ class MessageService extends AbstractBaseService implements
         MessageEntity $message,
         ?array $params = null,
     ): Generator {
-        $user = $message->getUser();
+        $knowledgeCitations = new \Ai\Application\Services\WorkspaceKnowledgeCitationScope();
+        $user = $message->getOwner();
 
         $inputTokensCount = 0;
         $outputTokensCount = 0;
         $toolCost = new CreditCount(0);
         $this->reasoningTitles->reset();
 
-        $input = $this->history->buildInput($message);
+        $config = $this->getModelConfig($model);
+        $input = $this->history->buildInput(
+            $message,
+            withImages: in_array('image', $config['modalities']['input'] ?? ['image'], true)
+        );
 
         $body = [
             'safety_identifier' => (string) $user->getId()->getValue(),
@@ -69,12 +86,25 @@ class MessageService extends AbstractBaseService implements
             'stream' => $this->supportsStreaming($model),
         ];
 
-        $config = $this->getModelConfig($model);
         if (isset($config['capabilities']['reasoning'])) {
-            $mode = $config['capabilities']['reasoning']['mode'];
+            // Legacy boolean profiles represented always-on reasoning before
+            // structured reasoning modes were introduced.
+            $profile = $config['capabilities']['reasoning'];
+            $mode = is_array($profile)
+                ? ($profile['mode'] ?? 'intrinsic')
+                : 'intrinsic';
 
             if ($mode === 'intrinsic') {
-                // Reasoning is always on; no API parameters needed.
+                // Reasoning is always on and can't be disabled; only the
+                // effort is up to the user.
+                $body['reasoning'] = [
+                    'summary' => 'auto',
+                ];
+
+                $effort = Effort::tryFrom((string) ($params['reasoning'] ?? ''));
+                if ($effort && $effort !== Effort::NONE) {
+                    $body['reasoning']['effort'] = $effort->value;
+                }
             } elseif (
                 !isset($params['reasoning'])
                 || $params['reasoning'] === false
@@ -95,19 +125,21 @@ class MessageService extends AbstractBaseService implements
             }
         }
 
-        $tools = $this->getTools($message);
+        $tools = $this->getTools($message, $model);
         if ($tools) {
             $body['tools'] = $tools;
             $body['tool_choice'] = 'auto';
         }
 
-        $instructions = $this->instructions->build($message);
+        $instructions = $this->instructions->build($message, $model);
         if ($instructions) {
             $body['instructions'] = $instructions;
         }
 
         $continue = true;
         $toolRounds = 0;
+        $finalRound = false;
+        $handedOver = false;
         while ($continue) {
             $resp = $this->client->sendRequest('POST', '/v1/responses', $body);
             $stream = new StreamResponse($resp);
@@ -118,7 +150,18 @@ class MessageService extends AbstractBaseService implements
             foreach ($stream as $data) {
                 $type = $data->type ?? null;
 
-                if ($type === 'response.completed') {
+                // A stream that ends with `response.failed` used to look like
+                // a clean end: nothing was billed and the truncated text was
+                // saved as a complete answer.
+                if ($type === 'response.failed' || $type === 'error') {
+                    throw new ApiException(
+                        $data->response->error->message
+                            ?? $data->error->message
+                            ?? 'The provider reported a failed response.'
+                    );
+                }
+
+                if ($type === 'response.completed' || $type === 'response.incomplete') {
                     $inputTokensCount += $data->response->usage->input_tokens ?? 0;
                     $outputTokensCount += $data->response->usage->output_tokens ?? 0;
 
@@ -139,6 +182,19 @@ class MessageService extends AbstractBaseService implements
                                 + (float) $toolCost->value
                         )
                     );
+
+                    if ($type === 'response.incomplete') {
+                        // Usage is real and billed; the reader must know the
+                        // answer stopped short (max tokens, content filter).
+                        yield new ErrorPart(
+                            sprintf(
+                                'The answer was cut short by the provider (%s).',
+                                $data->response->incomplete_details->reason ?? 'unknown reason'
+                            ),
+                            'generation_incomplete',
+                            true
+                        );
+                    }
 
                     continue;
                 }
@@ -177,22 +233,60 @@ class MessageService extends AbstractBaseService implements
                 }
             }
 
-            if ($calls) {
-                if (++$toolRounds > max(1, min(20, $this->maxToolRounds))) {
-                    throw new \RuntimeException('Maximum tool execution rounds exceeded.');
+            if ($calls && $finalRound) {
+                // Past the cap only a hand-over may still run, once: any other tool, it stops with what it has.
+                if ($handedOver || !HandoverTools::only($calls)) {
+                    break;
                 }
+                $handedOver = true;
+                unset($body['tools'], $body['tool_choice']);
+            } elseif ($calls && ++$toolRounds > max(1, min(20, $this->maxToolRounds, (int) ($params['max_tool_rounds'] ?? $this->maxToolRounds)))) {
+                // Cap reached: one more request with only the hand-over tools, so the model answers from what it
+                // gathered, hands the work to an Agent or asks (agent-08, 02/10: eight connectors read, then silence).
+                $handover = HandoverTools::keep($body['tools'] ?? []);
+                if ($handover !== []) {
+                    $body['tools'] = $handover;
+                } else {
+                    unset($body['tools'], $body['tool_choice']);
+                }
+                $finalRound = true;
+                continue;
+            }
+
+            if ($calls) {
                 $body['input'] = array_merge($body['input'], $reasoning, $calls);
             }
 
             $continue = false;
+            $executedCalls = 0;
+            $interactive = [];
+
+            // Two passes. Order within a batch is the model's, not ours, so an
+            // interactive call sitting first must not cost the model the tools
+            // it asked for alongside it: resolve everything resolvable here,
+            // suspend afterwards.
             foreach ($calls as $call) {
+                $tool = $this->tools->find($call->name);
+
+                if ($tool instanceof InteractiveToolInterface) {
+                    $interactive[] = [
+                        'id' => (string) ($call->call_id ?? uniqid('call_', true)),
+                        'name' => (string) $call->name,
+                        'params' => json_decode($call->arguments, true) ?? [],
+                    ];
+                    continue;
+                }
+
                 $arguments = json_decode($call->arguments, true) ?? [];
                 $callId = $call->call_id ?? uniqid('call_', true);
                 yield new ToolCallPart($callId, $call->name, $arguments);
 
-                $tool = $this->tools->find($call->name);
-                if (!$tool) {
-                    $content = 'The requested tool is not available.';
+                if (!$tool || ++$executedCalls > ToolCollection::MAX_CALLS_PER_TURN) {
+                    $content = $tool
+                        ? 'Skipped: at most ' . ToolCollection::MAX_CALLS_PER_TURN
+                            . ' tool calls per turn. Ask again for the rest if still needed.'
+                        : 'The requested tool is not available.';
+                    $content = $knowledgeCitations->normalize($call->name, $content);
                     yield new ToolResultPart($callId, $call->name, $arguments, $content);
                     $body['input'][] = [
                         'type' => 'function_call_output',
@@ -206,7 +300,9 @@ class MessageService extends AbstractBaseService implements
 
                 $handledInUi = false;
                 try {
-                    $cr = $tool->call(
+                    $cr = $tool instanceof MessageContextToolInterface
+                        ? $tool->callForMessage($message, $model, $message->getAssistant(), $arguments)
+                        : $tool->call(
                         $message->getConversation(),
                         $message->getConversation()->getWorkspace(),
                         $message->getUser() ?? $message->getConversation()->getUser(),
@@ -236,12 +332,28 @@ class MessageService extends AbstractBaseService implements
 
                     yield from (new ToolResponseStream())->attachments($cr);
 
-                    $content = $cr->content;
+                    $content = ToolCollection::clip($cr->content);
                 } catch (CallException $th) {
                     $handledInUi = $th->isHandledInUi();
                     $content = $th->getMessage();
+                } catch (GenerationCancelledException | InsufficientCreditsException | UsageLimitException $th) {
+                    // The client hung up, or billing said no: not a tool failure.
+                    throw $th;
+                } catch (Throwable $th) {
+                    // A broken tool must not cost the user the whole answer: hand
+                    // the model a failure result and let it finish with what it has.
+                    $this->logger?->error('Chat tool call failed.', [
+                        'tool' => $call->name,
+                        'exception' => $th,
+                    ]);
+                    $content = sprintf(
+                        'The "%s" tool failed and returned no result. '
+                            . 'Answer with what you already have and tell the user it was unavailable.',
+                        $call->name
+                    );
                 }
 
+                $content = $knowledgeCitations->normalize($call->name, $content);
                 yield new ToolResultPart($callId, $call->name, $arguments, $content);
 
                 $body['input'][] = [
@@ -257,6 +369,22 @@ class MessageService extends AbstractBaseService implements
                 }
 
                 $continue = true;
+            }
+
+            if ($interactive) {
+                // The user resolves this one. Persist it pending and end the
+                // turn; the answer arrives as a separate request that resumes
+                // from this message. Only the first suspends — a message
+                // carries at most one pending interactive part.
+                $call = $interactive[0];
+
+                yield new ToolCallPart(
+                    $call['id'],
+                    $call['name'],
+                    $call['params']
+                );
+
+                return;
             }
         }
 
@@ -279,17 +407,17 @@ class MessageService extends AbstractBaseService implements
         );
     }
 
-    private function getTools(MessageEntity $message): array
+    private function getTools(MessageEntity $message, ?Model $model = null): array
     {
         $tools = [];
 
-        foreach ($this->tools->getToolsForMessage($message) as $key => $tool) {
+        foreach ($this->tools->getToolsForMessage($message, $model) as $key => $tool) {
             $tools[] = [
                 'type' => 'function',
                 'name' => $key,
                 'parameters' => $tool->getDefinitions(),
                 'description' => $tool->getDescription(),
-            ];
+            ] + ($tool instanceof ExternalSchemaToolInterface ? ['strict' => false] : []);
         }
 
         return $tools;

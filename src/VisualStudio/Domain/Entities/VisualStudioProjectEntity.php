@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace VisualStudio\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -11,6 +12,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
@@ -20,6 +22,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class VisualStudioProjectEntity
 {
+    use TrashableResource;
+
     public const STATUS_ACTIVE = 'active';
     public const STATUS_ARCHIVED = 'archived';
 
@@ -55,6 +59,10 @@ class VisualStudioProjectEntity
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
 
+    #[ORM\ManyToOne(targetEntity: WorkFolderEntity::class)]
+    #[ORM\JoinColumn(name: 'work_folder_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?WorkFolderEntity $workFolder = null;
+
     public function __construct(
         WorkspaceEntity $workspace,
         UserEntity $user,
@@ -64,7 +72,7 @@ class VisualStudioProjectEntity
         $this->id = new Id();
         $this->workspace = $workspace;
         $this->user = $user;
-        $this->title = trim($title) ?: 'Untitled flow';
+        $this->title = trim($title) ?: self::untitled();
         $this->flow = $flow;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTime();
@@ -85,14 +93,53 @@ class VisualStudioProjectEntity
         return $this->user;
     }
 
+    public function transferTo(UserEntity $user): self
+    {
+        if (!$this->workspace->hasUser($user)) {
+            throw new \DomainException('The new owner must belong to the resource workspace.');
+        }
+
+        $this->user = $user;
+        return $this;
+    }
+
+    public function getWorkFolder(): ?WorkFolderEntity
+    {
+        return $this->workFolder;
+    }
+
+    public function setWorkFolder(?WorkFolderEntity $folder): self
+    {
+        if ($folder !== null && !$folder->getWorkspace()->getId()->equals($this->workspace->getId())) {
+            throw new \DomainException('Canvas and work folder must belong to the same workspace.');
+        }
+
+        $this->workFolder = $folder;
+        $metadata = $this->metadata ?? [];
+        if ($folder !== null) {
+            $metadata['work_folder_id'] = (string) $folder->getId();
+        } else {
+            unset($metadata['work_folder_id']);
+        }
+        $this->metadata = $metadata ?: null;
+
+        return $this;
+    }
+
     public function getTitle(): string
     {
         return $this->title;
     }
 
+    /** The default title, in the request's language when there is one. */
+    private static function untitled(): string
+    {
+        return function_exists('__') ? __('Untitled canvas') : 'Untitled canvas';
+    }
+
     public function setTitle(string $title): self
     {
-        $this->title = trim($title) ?: 'Untitled flow';
+        $this->title = trim($title) ?: self::untitled();
         return $this;
     }
 

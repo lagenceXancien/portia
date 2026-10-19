@@ -19,6 +19,16 @@ final class FileRemovalPathResolver
     private array $roots = [];
 
     /**
+     * Roots declared before their directory existed (the plugin artifacts
+     * directory is created by the first upload): registered as soon as they
+     * appear. Skipped for good, they made every later removal there a silent
+     * refusal until the next restart (review of 15/10).
+     *
+     * @var list<array{label: string, path: string, names: ?list<string>}>
+     */
+    private array $pending = [];
+
+    /**
      * @param list<string>|null $names allowed file names directly under the
      *        root; null means any file at any depth
      */
@@ -30,6 +40,8 @@ final class FileRemovalPathResolver
 
         $real = realpath($path);
         if ($real === false) {
+            $this->pending[] = ['label' => $label, 'path' => $path, 'names' => $names];
+
             return;
         }
 
@@ -50,6 +62,8 @@ final class FileRemovalPathResolver
 
     public function resolve(string $path): FileRemovalTarget|FileRemovalOutcome
     {
+        $this->registerPendingRoots();
+
         if ($this->isMalformed($path)) {
             return FileRemovalOutcome::REFUSED_TRAVERSAL;
         }
@@ -78,6 +92,8 @@ final class FileRemovalPathResolver
      */
     public function openRootOf(string $directory): ?array
     {
+        $this->registerPendingRoots();
+
         if (is_link($directory)) {
             return null;
         }
@@ -117,6 +133,15 @@ final class FileRemovalPathResolver
         }
 
         return is_dir($path) ? null : FileRemovalOutcome::REFUSED_NOT_A_FILE;
+    }
+
+    private function registerPendingRoots(): void
+    {
+        $pending = $this->pending;
+        $this->pending = [];
+        foreach ($pending as $root) {
+            $this->addRoot($root['label'], $root['path'], $root['names']);
+        }
     }
 
     private function isMalformed(string $path): bool

@@ -54,9 +54,10 @@ class CreateTemplateFileRequestHandler extends TemplateApi implements RequestHan
             $unit = $this->dispatcher->dispatch($cmd);
         } catch (UnreadableDocumentException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: 'The document could not be read.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
-                previous: $th
+                previous: $th,
+                errorCode: 'unreadable_document',
             );
         }
 

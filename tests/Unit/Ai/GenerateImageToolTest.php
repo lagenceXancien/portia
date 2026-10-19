@@ -12,6 +12,7 @@ use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\Tools\GenerateImage;
 use Ai\Infrastructure\Services\Tools\ImageToolModelCatalog;
+use Ai\Infrastructure\Services\Tools\Media\ConversationMediaCatalogue;
 use ArrayIterator;
 use File\Domain\Entities\ImageFileEntity;
 use File\Domain\ValueObjects\BlurHash;
@@ -21,8 +22,11 @@ use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
 use File\Domain\ValueObjects\Width;
+use File\Infrastructure\FileService;
+use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Services\ModelRegistry;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -32,6 +36,7 @@ final class GenerateImageToolTest extends TestCase
     public function testGeneratedImageOutputFileIsAttachedToToolResponse(): void
     {
         $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->method('isModelGranted')->willReturn(true);
         $user = $this->createMock(UserEntity::class);
         $conversation = $this->createMock(ConversationEntity::class);
         $file = $this->createImageFile();
@@ -79,6 +84,10 @@ final class GenerateImageToolTest extends TestCase
         $tool = new GenerateImage(
             $dispatcher,
             new ImageToolModelCatalog($factory),
+            new ConversationMediaCatalogue(),
+            $this->createStub(FileService::class),
+            new StreamFactory(),
+            $this->createStub(ModelRegistry::class),
             true,
         );
 
@@ -94,12 +103,13 @@ final class GenerateImageToolTest extends TestCase
 
         self::assertSame($image, $response->item);
         self::assertSame($file, $response->file);
-        self::assertStringContainsString('attached to this message', $response->content);
+        self::assertStringContainsString('shown in the conversation', $response->content);
     }
 
     public function testItFallsBackToAnAccessibleImageModel(): void
     {
         $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->method('isModelGranted')->willReturn(true);
         $user = $this->createMock(UserEntity::class);
         $conversation = $this->createMock(ConversationEntity::class);
         $image = new ImageEntity($workspace, $user, new Model('provider/allowed'));
@@ -126,9 +136,13 @@ final class GenerateImageToolTest extends TestCase
         $tool = new GenerateImage(
             $dispatcher,
             new ImageToolModelCatalog($factory, $access),
+            new ConversationMediaCatalogue(),
+            $this->createStub(FileService::class),
+            new StreamFactory(),
+            $this->createStub(ModelRegistry::class),
             true,
         );
-        $tool->call(
+        $response = $tool->call(
             $conversation,
             $workspace,
             $user,
@@ -137,6 +151,12 @@ final class GenerateImageToolTest extends TestCase
                 'model' => 'provider/blocked',
             ],
         );
+
+        // The swap is not silent: the model is told, so the user can be told
+        // what they were billed for.
+        $result = json_decode($response->content, true);
+        self::assertTrue($result['model_substituted'] ?? false);
+        self::assertStringContainsString('provider/allowed', $result['message']);
     }
 
     private function imageFactory(array $models): AiServiceFactoryInterface

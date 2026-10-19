@@ -15,15 +15,15 @@ import { CreditElement } from './credit-element.js';
 import { FormElement } from './form-element.js';
 import { BlurHash } from './blurhash.js';
 import { FilesizeElement } from './filesize-element.js';
-import { DropzoneElement } from './dropzone-element.js';
 import { AvatarElement } from './avatar-element.js';
-import { DatePickerElement } from './datepicker-element.js';
 import sc from './sidebar.js';
 import { pins } from './pin.js';
 import { HumanHash, humanhash } from './humanhash.js';
 import { IpService } from '../ip.js';
-import { PreviewElement, PreviewController } from './preview-element.js';
 import { getCsrfToken } from '../helpers.js';
+import { initIntentPrefetch } from './navigation.js';
+import shortcuts from './shortcuts.js';
+import { bindShortcuts } from './shortcut-bindings.js';
 
 // Remove credentials left by releases that exposed JWTs to JavaScript.
 localStorage.removeItem('jwt');
@@ -62,6 +62,35 @@ document.addEventListener('click', (event) => {
 
 const lazyDefinitions = [
     {
+        selector: 'x-connector-view',
+        define: () => import('../app/connector-view.js').then(({ ConnectorViewElement }) => {
+            defineCustomElement('x-connector-view', ConnectorViewElement);
+        }),
+    },
+    {
+        selector: 'x-preview',
+        define: () => import('./preview-element.js').then(({ PreviewElement }) => {
+            defineCustomElement('x-preview', PreviewElement);
+        }),
+    },
+    {
+        selector: 'x-dropzone',
+        define: () => import('./dropzone-element.js').then(({ DropzoneElement }) => {
+            defineCustomElement('x-dropzone', DropzoneElement);
+        }),
+    },
+    {
+        selector: 'x-datepicker',
+        define: () => import('./datepicker-element.js').then(({ DatePickerElement }) => {
+            defineCustomElement('x-datepicker', DatePickerElement);
+        }),
+    },
+    {
+        // Defines itself, and comes with the calendar for its time.
+        selector: 'x-timepicker',
+        define: () => import('./timepicker-element.js'),
+    },
+    {
         selector: 'x-wave',
         define: () => import('./wave.js').then(({ WaveElement }) => {
             defineCustomElement('x-wave', WaveElement);
@@ -83,6 +112,24 @@ const lazyDefinitions = [
         selector: 'x-code, x-markdown',
         define: () => import('./code-element.js').then(({ CodeElement }) => {
             defineCustomElement('x-code', CodeElement);
+        }),
+    },
+    {
+        selector: 'canvas[is="x-orb"]',
+        define: () => import('./orb-element.js').then(({ OrbElement }) => {
+            defineCustomElement('x-orb', OrbElement, { extends: 'canvas' });
+        }),
+    },
+    {
+        selector: 'x-sandbox',
+        define: () => import('./sandbox-element.js').then(({ SandboxElement }) => {
+            defineCustomElement('x-sandbox', SandboxElement);
+        }),
+    },
+    {
+        selector: 'x-composer-input',
+        define: () => import('./composer-input-element.js').then(({ ComposerInputElement }) => {
+            defineCustomElement('x-composer-input', ComposerInputElement);
         }),
     },
     {
@@ -114,17 +161,28 @@ function rootHasSelector(root, selector) {
     );
 }
 
+/**
+ * Each template's content is searched once, and the search stops at the first
+ * match (27/09): the walk used to revisit nested templates once per ancestor and
+ * never stop, which cost the chat page seconds of main thread on every render.
+ */
 function rootHasSelectorDeep(root, selector) {
     if (rootHasSelector(root, selector)) {
         return true;
     }
 
-    let found = false;
-    walkTemplateContents(root, (content) => {
-        found = found || rootHasSelectorDeep(content, selector);
-    });
+    for (const template of root.querySelectorAll?.('template') ?? []) {
+        if (rootHasSelectorDeep(template.content, selector)) {
+            return true;
+        }
+    }
 
-    return found;
+    return false;
+}
+
+/** Only what is still to load is looked for: a loaded component needs no search. */
+function pendingLazyDefinitions() {
+    return lazyDefinitions.filter((definition) => !lazyDefinitionPromises.has(definition));
 }
 
 function documentHasSelector(selector) {
@@ -141,7 +199,7 @@ function ensureLazyDefinition(definition) {
 
 function ensureLazyDefinitionsForRoot(root) {
     return Promise.all(
-        lazyDefinitions
+        pendingLazyDefinitions()
             .filter((definition) => rootHasSelectorDeep(root, definition.selector))
             .map(ensureLazyDefinition)
     );
@@ -149,23 +207,34 @@ function ensureLazyDefinitionsForRoot(root) {
 
 function ensureInitialLazyDefinitions() {
     return Promise.all(
-        lazyDefinitions
+        pendingLazyDefinitions()
             .filter((definition) => documentHasSelector(definition.selector))
             .map(ensureLazyDefinition)
     );
 }
 
-function walkTemplateContents(root, callback) {
-    root.querySelectorAll?.('template').forEach((template) => {
-        callback(template.content);
-        walkTemplateContents(template.content, callback);
-    });
-}
-
 function observeLazyDefinitions() {
-    if (!document.body) {
+    const target = document.querySelector('#content') || document.body;
+    if (!target) {
         return;
     }
+
+    const pending = new Set();
+    let scheduled = false;
+    const flush = () => {
+        scheduled = false;
+        const roots = [...pending];
+        pending.clear();
+        // Every component loaded: nothing left to watch for.
+        if (pendingLazyDefinitions().length === 0) {
+            observer.disconnect();
+            return;
+        }
+
+        Promise.all(roots.map(ensureLazyDefinitionsForRoot)).catch((error) => {
+            console.error('Unable to load lazy base component.', error);
+        });
+    };
 
     const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
@@ -174,14 +243,17 @@ function observeLazyDefinitions() {
                     return;
                 }
 
-                ensureLazyDefinitionsForRoot(node).catch((error) => {
-                    console.error('Unable to load lazy base component.', error);
-                });
+                pending.add(node);
             });
         });
+
+        if (pending.size > 0 && !scheduled) {
+            scheduled = true;
+            queueMicrotask(flush);
+        }
     });
 
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(target, { childList: true, subtree: true });
 }
 
 // Define lightweight custom elements synchronously.
@@ -196,32 +268,46 @@ defineCustomElement('x-credit', CreditElement);
 defineCustomElement('x-form', FormElement);
 defineCustomElement('x-blurhash', BlurHash, { extends: 'canvas' });
 defineCustomElement('x-filesize', FilesizeElement);
-defineCustomElement('x-dropzone', DropzoneElement);
 defineCustomElement('x-avatar', AvatarElement);
-defineCustomElement('x-datepicker', DatePickerElement);
 defineCustomElement('x-humanhash', HumanHash);
-defineCustomElement('x-preview', PreviewElement);
 
 window.avataworkBaseReady = ensureInitialLazyDefinitions().catch((error) => {
     console.error('Unable to load lazy base components.', error);
 });
 observeLazyDefinitions();
 
-// Define singletons for custom elements
+// Define shell singletons.
 window.modal = new ModalController();
+let previewControllerPromise = null;
+const getPreviewController = () => {
+    if (!previewControllerPromise) {
+        previewControllerPromise = import('./preview-element.js').then(({ PreviewElement, PreviewController }) => {
+            defineCustomElement('x-preview', PreviewElement);
+            const element = document.createElement('x-preview');
+            document.body.appendChild(element);
+            return new PreviewController(element);
+        });
+    }
 
-let previewElement = document.querySelector('x-preview');
-if (!previewElement) {
-    previewElement = document.createElement('x-preview');
-    document.body.appendChild(previewElement);
-}
-
-window.preview = new PreviewController(previewElement);
+    return previewControllerPromise;
+};
+window.preview = {
+    open: (input) => getPreviewController().then((controller) => controller.open(input)),
+    close: () => getPreviewController().then((controller) => controller.close()),
+    download: () => getPreviewController().then((controller) => controller.download()),
+    copy: () => getPreviewController().then((controller) => controller.copy()),
+    share: () => getPreviewController().then((controller) => controller.share()),
+};
 window.sidebar = sc;
-sc.bindShellToggles();
+initIntentPrefetch();
 window.pins = pins
 window.humanhash = humanhash;
 window.ips = IpService;
+window.shortcuts = shortcuts;
+
+// After the singletons above: the chrome shortcuts reach for window.sidebar
+// and window.modal.
+bindShortcuts();
 
 // Set scrollbar width
 document.body.style.setProperty(`--scrollbar-width`, `0px`);

@@ -35,6 +35,7 @@ final class OptionSecretPolicy
         'passphrase' => true,
         'private_key' => true,
         'refresh_token' => true,
+        'reference_key' => true,
         'secret' => true,
         'secret_access_key' => true,
         'secret_key' => true,
@@ -115,6 +116,17 @@ final class OptionSecretPolicy
             $valuePath = [...$path, (string) $key];
 
             if ($this->isSecretPath($valuePath)) {
+                // A stored marker is not a secret, and restoreValue already
+                // refuses to preserve one. Reporting it as configured left the
+                // screen saying « a value is saved » over a value that cannot
+                // be kept: the form sent the marker back, the save was refused,
+                // and nothing on the page explained why. Shown as empty, the
+                // field asks for the secret again, which is the only way out.
+                if ($this->isSentinel($value)) {
+                    $masked[$key] = '';
+                    continue;
+                }
+
                 $masked[$key] = $this->hasConfiguredValue($value)
                     ? self::SENTINEL
                     : $value;

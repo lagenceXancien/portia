@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
-use DateTimeImmutable;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Infrastructure\Publishing\VisualStudioProjectPublisher;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Resources\Api\VisualStudioProjectResource;
@@ -20,7 +21,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class DeleteVisualStudioProjectShareRequestHandler extends VisualStudioProjectsApi implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects
+        private VisualStudioProjectRepositoryInterface $projects,
+        private VisualStudioProjectPublisher $publisher,
     ) {
     }
 
@@ -30,17 +32,17 @@ class DeleteVisualStudioProjectShareRequestHandler extends VisualStudioProjectsA
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $project = $this->findProject($this->projects, (string) $request->getAttribute('id'), $workspace, $user);
-        $metadata = $project->getMetadata() ?? [];
-        $share = is_array($metadata['read_only_share'] ?? null)
-            ? $metadata['read_only_share']
-            : [];
+        $project = $this->findProject(
+            $this->projects,
+            (string) $request->getAttribute('id'),
+            $workspace,
+            $user,
+            AccessCapability::PUBLISH,
+        );
 
-        if ($share) {
-            $share['enabled'] = false;
-            $share['revoked_at'] = (new DateTimeImmutable())->format(DATE_ATOM);
-            $metadata['read_only_share'] = $share;
-            $project->setMetadata($metadata);
+        // Un lien révoqué ne revient jamais : le publisher retire le jeton et pose revoked_at.
+        if (!empty(($project->getMetadata() ?? [])['read_only_share'])) {
+            $this->publisher->unpublish($project);
             $this->projects->flush();
         }
 

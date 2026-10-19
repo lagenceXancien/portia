@@ -202,7 +202,7 @@ final class PrivacyLegalHoldService
         string $reasonCode,
         string $policyVersion,
     ): void {
-        $this->audit->record(
+        $this->audit->recordBestEffort(
             'privacy.legal_hold',
             $outcome,
             'admin',

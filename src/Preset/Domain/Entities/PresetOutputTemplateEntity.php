@@ -40,6 +40,18 @@ class PresetOutputTemplateEntity
     #[ORM\Column(type: Types::BOOLEAN, name: 'is_default', options: ['default' => false])]
     private bool $isDefault = false;
 
+    /**
+     * The fields this template asks for, read from the file itself.
+     *
+     * Null means never analysed — templates uploaded before the inventory
+     * existed. An analysed template that asks for nothing stores an empty
+     * inventory, which is a different thing and must stay distinguishable.
+     *
+     * @var null|array{fields: array<int,string>, collections: array<string,array<int,string>>}
+     */
+    #[ORM\Column(type: Types::JSON, name: 'inventory', nullable: true)]
+    private ?array $inventory = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
 
@@ -121,6 +133,24 @@ class PresetOutputTemplateEntity
     public function setDefault(bool $isDefault): self
     {
         $this->isDefault = $isDefault;
+
+        return $this;
+    }
+
+    /**
+     * @return null|array{fields: array<int,string>, collections: array<string,array<int,string>>}
+     */
+    public function getInventory(): ?array
+    {
+        return $this->inventory;
+    }
+
+    /**
+     * @param null|array{fields: array<int,string>, collections: array<string,array<int,string>>} $inventory
+     */
+    public function setInventory(?array $inventory): self
+    {
+        $this->inventory = $inventory;
 
         return $this;
     }

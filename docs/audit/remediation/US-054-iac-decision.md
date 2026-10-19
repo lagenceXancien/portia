@@ -15,13 +15,13 @@ la base, le bucket, le réseau, les secrets, le reverse proxy. Aujourd'hui
 seule l'application est décrite, par `docker-compose.yml` et l'image
 Docker (DEPLOYMENT.md) : la machine qui les porte est installée à la main.
 
-## Ce qui est déjà décidé
+## Hypothèses de travail (propositions, aucune n'est décidée)
 
 | Décision | Effet sur le choix |
 | --- | --- |
-| Hébergeur Scaleway, Paris, multi-AZ (US-070, 04/10/2026) | un seul fournisseur à décrire ; Scaleway publie un fournisseur Terraform/OpenTofu maintenu |
-| Stockage objet dans un bucket, sauvegarde vers un second bucket avec des identifiants séparés (US-073) | deux buckets, deux jeux de clés, des politiques d'accès : c'est le premier objet à décrire par du code |
-| RTO et RPO de 24 h (US-086) | la reconstruction peut rester manuelle, mais elle doit être rejouable sans connaissance orale |
+| Hébergeur Scaleway, Paris, multi-AZ (US-070) : proposition — décision attendue (approbateur à désigner) ; la « décision du 04/10/2026 » n'a pas de trace | un seul fournisseur à décrire ; Scaleway publie un fournisseur Terraform/OpenTofu maintenu |
+| Stockage objet dans un bucket, sauvegarde vers un second bucket avec des identifiants séparés (US-073) : proposition — décision attendue (approbateur à désigner) ; stockage objet reporté après l'ouverture du 28/10 dans la version fusionnée | deux buckets, deux jeux de clés, des politiques d'accès : c'est le premier objet à décrire par du code |
+| RTO et RPO de 24 h (US-086) : proposition — décision attendue (approbateur à désigner) ; la note US-086 ne fixe aucune valeur | la reconstruction peut rester manuelle, mais elle doit être rejouable sans connaissance orale |
 | Haute disponibilité : palier à choisir (US-092) | le palier 2 ajoute base managée et répartiteur, qui se décrivent mal à la main |
 
 ## Les options

@@ -101,7 +101,7 @@ final class XAiImageEgressTest extends TestCase
             ['prompt' => 'A safe prompt'],
         );
 
-        self::assertSame(State::COMPLETED, $image->getState());
+        self::assertSame(State::UNREAD, $image->getState());
         self::assertSame(
             '93.184.216.34',
             $seenOptions['resolve']['imgen.x.ai'] ?? null,

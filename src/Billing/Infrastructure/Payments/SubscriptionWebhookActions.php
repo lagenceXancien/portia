@@ -31,21 +31,21 @@ final class SubscriptionWebhookActions
      * @param mixed $externalId The subscription id as the provider sent it
      * @param self::PAID|self::FAILED $outcome
      */
-    public function record(string $gateway, mixed $externalId, string $outcome): void
+    public function record(string $gateway, mixed $externalId, string $outcome, ?\DateTimeInterface $reportedAt = null): void
     {
         $sub = $this->find($gateway, $externalId);
         if ($sub !== null) {
-            $this->recordFor($sub, $outcome);
+            $this->recordFor($sub, $outcome, $reportedAt);
         }
     }
 
     /** @param self::PAID|self::FAILED $outcome */
-    public function recordFor(SubscriptionEntity $sub, string $outcome): void
+    public function recordFor(SubscriptionEntity $sub, string $outcome, ?\DateTimeInterface $reportedAt = null): void
     {
         $this->dispatcher->dispatch(new RecordSubscriptionPaymentCommand($sub, match ($outcome) {
             self::PAID => SubscriptionPaymentOutcome::PAID,
             self::FAILED => SubscriptionPaymentOutcome::FAILED,
-        }));
+        }, $reportedAt));
     }
 
     /** @param mixed $externalId The subscription id as the provider sent it */

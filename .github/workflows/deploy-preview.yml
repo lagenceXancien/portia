@@ -1,0 +1,201 @@
+name: Deployer la preversion
+
+on:
+  # Tant que cette configuration n'est pas fusionnee dans main, les branches
+  # preview/* servent de vehicule de test. Elles partent de
+  # codex/hostinger-preview et recoivent le code d'une PR sans fusionner cette
+  # derniere dans main.
+  push:
+    branches:
+      - codex/hostinger-preview
+      - "preview/**"
+  workflow_dispatch:
+    inputs:
+      branche:
+        description: "Branche a tester sur preview.avatawork.com"
+        required: true
+        default: main
+        type: string
+      rafraichir_donnees:
+        description: "Repartir d'une copie complete des donnees de production"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-preversion
+  cancel-in-progress: false
+
+# Un autre serveur se vise par les variables du dépôt (Settings > Secrets and
+# variables > Actions > Variables), sans toucher à ce fichier. Vides, elles
+# gardent l'hébergement Hostinger actuel.
+env:
+  SERVEUR_HOTE: ${{ vars.DEPLOY_HOST || '89.117.168.184' }}
+  SERVEUR_PORT: ${{ vars.DEPLOY_PORT || '65002' }}
+  SERVEUR_USER: ${{ vars.DEPLOY_USER || 'u667597667' }}
+  SERVEUR_EMPREINTE: ${{ vars.DEPLOY_KNOWN_HOSTS || '[89.117.168.184]:65002 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAmE5ECS4HrEMu6AXyreED0PC6tYBz8gCgVhcBjvPgb' }}
+  RELEASES: ${{ vars.PREVIEW_RELEASES || '/home/u667597667/avatawork-preview-releases' }}
+  SITE: ${{ vars.PREVIEW_SITE || 'https://preview.avatawork.com' }}
+  RACINE_PROD: ${{ vars.DEPLOY_ROOT }}
+  RACINE: ${{ vars.PREVIEW_ROOT }}
+  SAUVEGARDES: ${{ vars.PREVIEW_BACKUPS }}
+  BRANCHE_CIBLE: ${{ github.event_name == 'workflow_dispatch' && inputs.branche || github.ref_name }}
+  # Un push de correctif conserve les donnees produites pendant les tests.
+  # La copie de production reste explicite via workflow_dispatch et demeure
+  # obligatoire au tout premier deploiement cote serveur.
+  RAFRAICHIR_DONNEES: ${{ github.event_name == 'workflow_dispatch' && inputs.rafraichir_donnees || false }}
+
+jobs:
+  deploiement:
+    name: "Preversion de ${{ github.event_name == 'workflow_dispatch' && inputs.branche || github.ref_name }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment:
+      name: preversion
+      url: ${{ vars.PREVIEW_SITE || 'https://preview.avatawork.com' }}
+
+    steps:
+      - name: Valider la branche demandee
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$BRANCHE_CIBLE" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::Le nom de branche contient des caracteres interdits."
+            exit 1
+          fi
+
+      - name: Recuperer la branche demandee
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ env.BRANCHE_CIBLE }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Identifier le commit reellement deploye
+        shell: bash
+        run: echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Installer PHP 8.3
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
+          coverage: none
+          tools: composer:2.10.2
+
+      - name: Installer Node 24
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Construire l'application
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+          composer check-platform-reqs --no-dev
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f public/.vite/manifest.json
+
+      - name: Preparer l'acces et les secrets de preversion
+        shell: bash
+        env:
+          CLE_DEPLOIEMENT: ${{ secrets.HOSTINGER_SSH_KEY }}
+          PREVIEW_DB_NAME: ${{ secrets.HOSTINGER_PREVIEW_DB_NAME }}
+          PREVIEW_DB_USER: ${{ secrets.HOSTINGER_PREVIEW_DB_USER }}
+          PREVIEW_DB_PASSWORD: ${{ secrets.HOSTINGER_PREVIEW_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for variable in CLE_DEPLOIEMENT PREVIEW_DB_NAME PREVIEW_DB_USER PREVIEW_DB_PASSWORD; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "::error::Le secret correspondant a $variable est absent."
+              exit 1
+            fi
+          done
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$CLE_DEPLOIEMENT" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          printf '%s\n' "$SERVEUR_EMPREINTE" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+          SECRET_LOCAL="$RUNNER_TEMP/avatawork-preview-secrets.env"
+          SECRET_REMOTE="/home/$SERVEUR_USER/.avatawork-preview-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.env"
+          {
+            printf 'PREVIEW_DB_NAME_B64=%s\n' "$(printf '%s' "$PREVIEW_DB_NAME" | base64 -w0)"
+            printf 'PREVIEW_DB_USER_B64=%s\n' "$(printf '%s' "$PREVIEW_DB_USER" | base64 -w0)"
+            printf 'PREVIEW_DB_PASSWORD_B64=%s\n' "$(printf '%s' "$PREVIEW_DB_PASSWORD" | base64 -w0)"
+          } > "$SECRET_LOCAL"
+          chmod 600 "$SECRET_LOCAL"
+          echo "SECRET_LOCAL=$SECRET_LOCAL" >> "$GITHUB_ENV"
+          echo "SECRET_REMOTE=$SECRET_REMOTE" >> "$GITHUB_ENV"
+
+      - name: Transferer la version construite
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -p $SERVEUR_PORT -i ~/.ssh/deploiement -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          $SSH "$SERVEUR_USER@$SERVEUR_HOTE" "mkdir -p '$RELEASES/$COMMIT/package'"
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            --exclude='tests/' \
+            --exclude='docs/' \
+            --exclude='var/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            -e "$SSH" \
+            ./ "$SERVEUR_USER@$SERVEUR_HOTE:$RELEASES/$COMMIT/package/"
+          scp -q -P "$SERVEUR_PORT" -i ~/.ssh/deploiement \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$SECRET_LOCAL" "$SERVEUR_USER@$SERVEUR_HOTE:$SECRET_REMOTE"
+          $SSH "$SERVEUR_USER@$SERVEUR_HOTE" "chmod 600 '$SECRET_REMOTE'"
+
+      - name: Mettre la preversion en ligne
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf -v COMMANDE_DISTANTE 'AVATAWORK_PROD_ROOT=%q AVATAWORK_PREVIEW_ROOT=%q AVATAWORK_PREVIEW_RELEASES=%q AVATAWORK_PREVIEW_BACKUPS=%q AVATAWORK_PREVIEW_SITE=%q bash %q %q %q %q %q' \
+            "$RACINE_PROD" "$RACINE" "$RELEASES" "$SAUVEGARDES" "$SITE" \
+            "$RELEASES/$COMMIT/package/scripts/deploy-preview-remote.sh" \
+            "$COMMIT" "$BRANCHE_CIBLE" "$RAFRAICHIR_DONNEES" "$SECRET_REMOTE"
+          ssh -p "$SERVEUR_PORT" -i ~/.ssh/deploiement \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$SERVEUR_USER@$SERVEUR_HOTE" "$COMMANDE_DISTANTE"
+
+      - name: Resume
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          {
+            if [[ "${{ job.status }}" == 'success' ]]; then
+              echo "## Preversion disponible"
+              echo ""
+              echo "$SITE sert **$BRANCHE_CIBLE** au commit \`${COMMIT:0:8}\`."
+              echo ""
+              echo "Copie des donnees de production demandee : **$RAFRAICHIR_DONNEES**."
+            else
+              echo "## Deploiement de preversion interrompu"
+              echo ""
+              echo "La production n'a pas ete modifiee. Consultez l'etape en echec et le chemin de sauvegarde affiche."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Effacer les secrets temporaires
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if [[ -n "${SECRET_REMOTE:-}" && -f ~/.ssh/deploiement ]]; then
+            ssh -p "$SERVEUR_PORT" -i ~/.ssh/deploiement \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "$SERVEUR_USER@$SERVEUR_HOTE" "rm -f '$SECRET_REMOTE'" 2>/dev/null || true
+          fi
+          rm -f "${SECRET_LOCAL:-}" ~/.ssh/deploiement

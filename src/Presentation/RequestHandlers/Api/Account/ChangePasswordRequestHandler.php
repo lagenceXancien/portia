@@ -11,6 +11,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\HttpException;
 use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Response\Api\Auth\AuthResponse;
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;

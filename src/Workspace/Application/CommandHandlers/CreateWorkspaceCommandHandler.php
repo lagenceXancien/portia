@@ -11,6 +11,7 @@ use User\Domain\Exceptions\OwnedWorkspaceCapException;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Events\WorkspaceCreatedEvent;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceKind;
 
 class CreateWorkspaceCommandHandler
 {
@@ -43,7 +44,7 @@ class CreateWorkspaceCommandHandler
             throw new OwnedWorkspaceCapException();
         }
 
-        $workspace = $user->createWorkspace($cmd->name);
+        $workspace = $user->createWorkspace($cmd->name, WorkspaceKind::SHARED);
 
         if ($cmd->address) {
             $workspace->setAddress($cmd->address);

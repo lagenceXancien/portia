@@ -17,6 +17,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use RuntimeException;
 use Shared\Infrastructure\Services\ModelRegistry;
+use Symfony\Component\HttpClient\Psr18Client;
 
 use function \safe_json_encode;
 
@@ -31,6 +32,7 @@ class Client
         private StreamFactoryInterface $streamFactory,
         private ModelRegistry $registry,
         private Helper $helper,
+        private ?\Ai\Application\Services\ProviderAlerts $alerts = null,
     ) {
         $this->llms = array_filter($this->registry['directory'], function ($llm) {
             return $llm['custom'] ?? false;
@@ -53,7 +55,8 @@ class Client
         string $path,
         array $body = [],
         array $params = [],
-        array $headers = []
+        array $headers = [],
+        ?float $timeout = null,
     ): ResponseInterface {
         $baseUri = $this->getBaseUri($model);
 
@@ -104,7 +107,14 @@ class Client
                 ));
         }
 
-        $resp = $this->client->sendRequest($req);
+        // A short utility call gives up sooner than the 10 minutes a long
+        // generation is allowed (t04, 28/09: an export waited that long, then
+        // came out empty).
+        $client = $timeout !== null && $this->client instanceof Psr18Client
+            ? $this->client->withOptions(['timeout' => $timeout, 'max_duration' => $timeout])
+            : $this->client;
+
+        $resp = $client->sendRequest($req);
 
         $code = $resp->getStatusCode();
         if ($code === 401) {
@@ -120,10 +130,20 @@ class Client
                 ?? $body->error
                 ?? 'Unexpected error occurred while communicating with API. Code: ' . $code
             ) : $contents;
+            // OpenRouter answers 402 when the platform's credits are gone (not the in-flight budget, which says Retry-After).
+            if ($code === 402 && !$resp->hasHeader('Retry-After') && str_contains($this->getBaseUri($model), 'openrouter.ai')) {
+                $this->alerts?->exhausted('openrouter', is_string($msg) ? $msg : (string) json_encode($msg));
+                throw new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException();
+            }
             throw new ApiException($msg);
         }
 
         return $resp;
+    }
+
+    public function usesOpenRouter(Model $model): bool
+    {
+        return str_contains($this->getBaseUri($model), 'openrouter.ai');
     }
 
     /**

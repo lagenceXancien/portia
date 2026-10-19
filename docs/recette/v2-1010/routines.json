@@ -1,0 +1,1070 @@
+{
+  "id": "routines",
+  "title": "Routines",
+  "intro": "Dans une agence, beaucoup de travail revient au même rythme. Le point de veille du lundi matin, le compte rendu du vendredi, la revue de presse d'un client, le tri des demandes de la semaine. Les Routines servent à confier ces rendez-vous à un Agent, qui les refait à votre place sans que vous ayez à y penser. Une Routine est donc un Agent qui travaille sans vous, à un rythme que vous choisissez. Chaque passage de l'Agent s'appelle une exécution et ouvre sa propre conversation, où vous retrouvez ce qu'il a fait et son livrable, c'est-à-dire le texte, le fichier ou le document qu'il rend. En contrepartie, une Routine consomme de vrais crédits (l'unité de consommation de votre espace) et personne ne la surveille pendant qu'elle tourne. C'est pourquoi on lui fixe un budget par exécution, un rythme raisonnable et un cadre précis. Ce cahier est à la fois un test et un tutoriel. Vous y apprendrez à demander une Routine depuis le Chat, à la créer depuis la page Routines, à la lancer une fois pour la tester, à lire ses exécutions, à la mettre en pause, à la modifier et à la supprimer, puis à comprendre ses limites. À la fin, vous saurez expliquer à vos collègues à quoi sert chaque écran et pourquoi on clique à chaque endroit. Ce cahier prolonge celui des Agents, qu'il vaut mieux avoir parcouru d'abord. Comptez environ 2 h 30 pour tout faire, ou une rubrique à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com, avec la ligne « Routines » dans la section « Création » du menu de gauche et au moins un Agent autorisé à travailler seul (« automatisable »). Si l'entrée « Routines » est absente ou si le formulaire dit qu'aucun Agent n'est automatisable, notez-le et prévenez l'administration avant d'aller plus loin. Aucune connaissance technique n'est nécessaire. Attention, les Routines consomment de vrais crédits et tournent sans surveillance. Respectez ces règles du début à la fin. Un, relevez votre solde avant de commencer (menu de votre compte › « Facturation »). Deux, donnez à toutes vos routines d'essai un nom qui commence par « TEST recette » suivi de votre prénom, pour les retrouver et les supprimer. Trois, gardez des budgets par exécution minimaux et des consignes courtes. Quatre, ne choisissez jamais un rythme fréquent, surtout pas « Chaque heure », et préférez « Une seule fois » ou « Chaque semaine ». Cinq, ne choisissez aucun connecteur qui écrit ou envoie (messagerie, réseau social). Six, mettez en pause (c'est-à-dire suspendez les passages sans supprimer la routine) ou supprimez chaque routine d'essai avant de quitter le cahier, et vérifiez en fin de séance qu'il n'en reste aucune active dans « Les vôtres ». Facultatifs et utiles, un second compte dans le même espace pour l'étape 6.4, une boîte e-mail accessible pour l'étape 4.4 et un téléphone pour l'étape 7.2. Les fonctions générales du Chat et des Agents sont dans les cahiers « Chat » et « Agents ».",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Repérer la page et poser ses garde-fous",
+      "lead": "Trouver la page Routines, comprendre ses deux sortes de routines et fixer ses limites avant d'essayer.",
+      "why": "C'est la première chose à faire avec les Routines, parce qu'elles travaillent sans vous. Dans une agence, on y va pour savoir ce qui tourne en ce moment, ou avant d'en confier une de plus. Vous apprenez ici à reconnaître la page, ses onglets et ses deux types de routines, puis à poser vos garde-fous de dépense avant de créer quoi que ce soit.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Trouver la page Routines et lire ses repères",
+          "why": "Quand un collègue vous dit « regarde dans Routines », vous devez savoir où aller et reconnaître l'écran. Une Routine est une tâche confiée à un Agent qui la refait seul, à un rythme régulier, sans que vous soyez devant l'écran. Chaque passage de l'Agent s'appelle une exécution. Cette page rassemble tout ce qui tourne sans vous. Elle évite de découvrir un soir qu'une tâche d'essai travaille encore depuis des semaines.",
+          "what": "Que la page s'ouvre sans erreur, avec ses deux onglets, ses outils de recherche et la liste ou l'état vide.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, ouvrez la section « Création », puis cliquez sur « Routines ».",
+              "why": "C'est le seul endroit qui liste toutes vos routines. Si la ligne est absente, notez-le, car cela peut venir du forfait de votre espace."
+            },
+            {
+              "do": "Lisez le titre « Routines » et les deux onglets « Les vôtres » et « Modèles ».",
+              "why": "« Les vôtres » liste ce que vous avez déjà créé. « Modèles » propose des routines prêtes à relire (étape 1.2)."
+            },
+            {
+              "do": "Repérez à droite la loupe, l'entonnoir « État », l'icône « Trier par » et le bouton « Nouvelle routine ».",
+              "why": "Les trois icônes servent à retrouver une routine quand la liste s'allonge (étape 5.1). Le bouton ouvre le choix du type de routine à créer."
+            },
+            {
+              "do": "Si la liste contient déjà des lignes, lisez les colonnes « Routine », « État » et « Prochaine exécution ».",
+              "why": "Ce sont les trois informations utiles d'un coup d'œil. Qui travaille et à quel rythme, si c'est actif ou en pause, et quand aura lieu le prochain passage."
+            },
+            {
+              "do": "Si la liste est vide, lisez la phrase « Aucune routine pour l'instant. » sous le dessin du chronomètre.",
+              "why": "C'est l'état normal d'un compte neuf. Les modèles s'affichent juste en dessous pour donner des idées."
+            }
+          ],
+          "tip": "Gardez cette page ouverte dans un onglet pendant toute la recette. Vos routines d'essai y apparaissent dès leur création.",
+          "say": "Quand vous voulez savoir ce qui tourne sans vous, ouvrez Création › Routines.",
+          "more": [
+            "Tapez /app/veille dans la barre d'adresse, à la place de /app/routines. Arrivez-vous quand même sur la page Routines ?",
+            "Dans l'onglet « Modèles », l'entonnoir et l'icône de tri sont-ils encore là ?",
+            "Réduisez la fenêtre jusqu'à la largeur d'un téléphone. Les colonnes « État » et « Prochaine exécution » restent-elles visibles ?"
+          ],
+          "expect": "La page Routines s'ouvre avec son titre, ses deux onglets, ses outils et un bouton « Nouvelle routine ». La liste montre vos routines, ou un état vide sous lequel s'affichent les modèles.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Distinguer les deux sortes de routines et parcourir les modèles",
+          "why": "Le bouton « Nouvelle routine » propose jusqu'à deux choix. Une Veille surveille un sujet ou des sites et prévient quand un signal compte. Une routine d'Agent refait une tâche à l'heure dite, comme un compte rendu. Les deux vivent dans la même page parce qu'elles tournent sans vous. Elles se règlent pourtant très différemment. Ce cahier teste la routine d'Agent. La Veille a son propre fonctionnement, et sa recette est à préciser avec l'équipe produit. Un modèle est une routine préparée par votre administration, que vous relisez avant de l'adopter.",
+          "what": "Que le menu « Nouvelle routine » affiche les types attendus pour votre espace et que l'onglet « Modèles » montre des cartes lisibles.",
+          "how": [
+            {
+              "do": "Cliquez sur « Nouvelle routine ».",
+              "why": "Le menu s'ouvre sur les types de routine que votre espace a le droit de créer."
+            },
+            {
+              "do": "Lisez la ligne « Veille » (« Surveiller un sujet ou des sites, avec des signaux vérifiés ») et la ligne « Routine d'Agent » (« Des instructions qu'un Agent exécute à l'heure dite »).",
+              "why": "Chacune porte sa définition. Si une seule ligne apparaît, l'autre n'est pas ouverte à votre espace."
+            },
+            {
+              "do": "Fermez le menu avec la touche Échap, puis cliquez sur l'onglet « Modèles ».",
+              "why": "Les modèles ne sont pas des routines actives. Ce sont des points de départ."
+            },
+            {
+              "do": "Lisez une carte de modèle avec son nom, sa description en deux lignes et son rythme (par exemple « En semaine à 09:00 »).",
+              "why": "Le rythme affiché est celui qui sera préchargé dans le formulaire si vous cliquez sur la carte."
+            },
+            {
+              "do": "Repérez la carte « Surveiller un sujet » (« Tous les jours à 08:00 »), si elle est présente, sans cliquer dessus.",
+              "why": "C'est la porte d'entrée de la Veille. Ne la créez pas pendant cette recette."
+            }
+          ],
+          "tip": "Un modèle ne lance rien à lui seul. Il préremplit le formulaire de l'étape 3.1, que vous relisez avant d'enregistrer.",
+          "say": "Une Veille surveille un sujet. Une routine d'Agent refait un travail à l'heure dite. Choisissez selon ce que vous voulez recevoir.",
+          "more": [
+            "Si l'onglet « Modèles » ne montre que « Surveiller un sujet », notez-le. Votre administration n'a peut-être préparé aucun modèle.",
+            "Cliquez sur un modèle puis sur « Annuler ». La liste « Les vôtres » reste-t-elle vide ?",
+            "Dites avec vos mots à quoi servirait la Veille dans votre agence. Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Le menu propose « Veille » et « Routine d'Agent » selon les droits de l'espace. L'onglet « Modèles » affiche des cartes avec nom, description et rythme.",
+          "shot": "1.2"
+        },
+        {
+          "id": "1.3",
+          "title": "Poser ses garde-fous avant d'essayer",
+          "why": "Une routine dépense de vrais crédits à chaque exécution et personne ne la regarde travailler. Avant d'en créer une, on décide de ses limites, comme on fixe un budget avant de lancer une campagne. Le budget par exécution est le montant maximum qu'un seul passage de l'Agent a le droit de dépenser. L'exécution s'arrête à ce montant même si le travail n'est pas fini, et seul ce qu'elle a réellement utilisé est débité. Sans cette étape, une erreur de rythme peut vider un solde pendant la nuit.",
+          "what": "Que vous savez où lire votre solde, et que vos règles de dépense sont posées avant d'ouvrir un formulaire.",
+          "how": [
+            {
+              "do": "Ouvrez le menu de votre compte, puis « Facturation », et notez votre solde de crédits.",
+              "why": "Vous le comparerez à la fin de la recette pour mesurer ce que vos essais ont réellement coûté."
+            },
+            {
+              "do": "Écrivez sur un papier le nom de vos routines d'essai, « TEST recette » suivi de votre prénom.",
+              "why": "Un nom reconnaissable permet de tout retrouver et de tout supprimer à la fin."
+            },
+            {
+              "do": "Décidez à l'avance de n'utiliser que les rythmes « Une seule fois » et « Chaque semaine ».",
+              "why": "Un rythme fréquent multiplie la dépense. « Chaque heure » représente vingt-quatre exécutions par jour, et la liste ne le propose que si l'administration l'a permis pour l'Agent."
+            },
+            {
+              "do": "Décidez de ne choisir aucun connecteur qui écrit ou envoie quelque chose (messagerie, réseau social).",
+              "why": "En routine, l'Agent n'est pas là pour vous demander votre accord avant d'envoyer."
+            },
+            {
+              "do": "Repérez l'étape 5.4 de ce cahier, la suppression des routines d'essai.",
+              "why": "Elle se fait avant de quitter la recette, même si tout s'est bien passé."
+            }
+          ],
+          "tip": "Si le solde de votre espace est bas, prévenez l'équipe avant de commencer. Une routine qui manque de crédits s'arrête et vous le signale.",
+          "say": "Avant de créer une routine, fixez le rythme le plus lent possible, le budget le plus bas possible et le nom qui permettra de la supprimer.",
+          "more": [
+            "Comparez votre solde dans Facturation avec ce que votre responsable attend. Savez-vous à quoi correspond un crédit ?",
+            "Demandez à un collègue de quel montant il serait inquiet pour une seule exécution. Cela change-t-il votre budget d'essai ?",
+            "Relisez la liste de vos règles. Laquelle oublierait-on le plus facilement un vendredi soir ?"
+          ],
+          "expect": "Vous avez relevé votre solde, choisi un nom d'essai et fixé vos règles de rythme, de budget et de connecteurs.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Demander une routine depuis le Chat",
+      "lead": "Dire « refais-le chaque lundi » au Chat, relire la carte et donner son accord.",
+      "why": "C'est la voie la plus naturelle. Vous travaillez avec un Agent dans le Chat, le résultat vous convient, et vous voulez qu'il se reproduise chaque semaine. Le Chat prépare alors une proposition de routine sans rien lancer. Vous vérifiez la carte, vous réglez le budget, et seulement ensuite vous donnez votre accord. Cette rubrique montre pourquoi ce clic est le geste le plus important de tout le module.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Demander une répétition et lire la carte « à activer »",
+          "why": "Vous avez une tâche qui revient et vous voulez la déléguer sans ouvrir de formulaire. Vous la décrivez en une phrase au Chat. S'il comprend qu'il s'agit d'une répétition, il prépare une carte qui résume ce qu'il a compris. Le rythme est la fréquence et l'heure de passage, par exemple chaque semaine à 9 h. La carte montre aussi une période, de la première exécution jusqu'à une date de fin. Lire cette carte avec attention évite d'activer une routine au mauvais jour, à la mauvaise heure ou sans fin prévue. Si la tâche ne se répète pas, un simple message à un Agent suffit.",
+          "what": "Que le Chat propose une routine sans la lancer, et que la carte montre l'Agent, la tâche, le rythme, la période et un budget modifiable.",
+          "how": [
+            {
+              "do": "Ouvrez « Chat », cliquez sur « Nouvelle conversation », écrivez « Chaque lundi à 9 h, rédige trois idées de posts pour une agence de communication. » puis envoyez.",
+              "why": "Les mots « chaque lundi à 9 h » signalent une répétition. Le Chat peut alors proposer une routine au lieu de répondre seulement."
+            },
+            {
+              "do": "Attendez la carte qui porte le nom de la routine et la mention « à activer ».",
+              "why": "Cette carte est une proposition. Rien ne tourne tant que vous n'avez pas cliqué sur « Activer »."
+            },
+            {
+              "do": "Lisez la ligne grise qui donne le nom de l'Agent, le rythme (« Chaque semaine »), « à partir du » une date et « jusqu'au » une date.",
+              "why": "Elle dit qui travaillera, à quel rythme, quand part la première exécution et quand la routine cesse. Vérifiez le jour, l'heure et la date de fin."
+            },
+            {
+              "do": "Lisez la phrase « Il travaillera sans vous. Chaque exécution ouvre sa propre conversation, que vous retrouverez dans Routines avec ses réglages. »",
+              "why": "C'est le principe à retenir. Personne ne surveillera les passages."
+            },
+            {
+              "do": "Regardez le champ « Budget par exécution » et la phrase « Chaque exécution s'arrête à ce montant. Seul ce qu'elle utilise est débité. »",
+              "why": "Le montant proposé est l'estimation d'une exécution. C'est vous qui fixez la limite que vous acceptez."
+            }
+          ],
+          "tip": "La proposition reste valable 7 jours seulement. Passé ce délai, l'écran répond « Cette proposition a expiré. Redemandez l'automatisme dans la conversation. »",
+          "say": "Quand une tâche revient, dites-le en une phrase au Chat, puis relisez la carte avant tout autre geste.",
+          "more": [
+            "Demandez une exécution toutes les 5 minutes, sans l'activer. Que répond le Chat ?",
+            "Demandez la routine sans préciser l'heure. Le Chat pose-t-il une question, ou choisit-il une heure à votre place ?",
+            "Si la carte affiche « Indisponible » suivi d'une phrase, recopiez-la. Est-elle compréhensible pour un non-technicien ?"
+          ],
+          "expect": "Une carte à l'état « à activer » donne l'Agent, la tâche, un rythme lisible, une période et un budget par exécution modifiable. Aucune exécution n'a démarré.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Annuler, ou personnaliser dans Routines",
+          "why": "La carte du Chat est volontairement simple. Si vous voulez régler plus de choses, comme le dossier de travail, les outils connectés ou les notifications, vous passez par la page Routines. « Annuler » écarte la proposition sans rien créer. « Personnaliser dans Routines » ouvre le formulaire complet, prérempli avec la proposition, et c'est l'enregistrement de ce formulaire qui vaut accord. Deux chemins, deux niveaux de contrôle, et aucun des deux ne lance quoi que ce soit tout de suite.",
+          "what": "Que les deux sorties fonctionnent et qu'aucune routine n'apparaît dans « Les vôtres ».",
+          "how": [
+            {
+              "do": "Sur la carte, cliquez sur « Personnaliser dans Routines ».",
+              "why": "Cela ouvre la page Routines directement sur le formulaire de la proposition."
+            },
+            {
+              "do": "Vérifiez que le nom, les instructions, l'Agent, le rythme et le budget reprennent bien la carte.",
+              "why": "Le formulaire est préchargé. Une valeur qui diffère de la carte est un défaut à noter."
+            },
+            {
+              "do": "Cliquez sur « Annuler » en bas du formulaire.",
+              "why": "Vous revenez à la liste sans rien créer. La proposition du Chat reste en attente."
+            },
+            {
+              "do": "Revenez dans la conversation du Chat et cliquez sur « Annuler » sur la carte.",
+              "why": "Cela écarte la proposition pour de bon."
+            },
+            {
+              "do": "Lisez l'état affiché à côté du nom de la routine, qui devient « annulé ».",
+              "why": "Une proposition annulée ne peut plus être activée, et ses boutons disparaissent."
+            }
+          ],
+          "tip": "Ouvrir le formulaire ne crée rien. C'est le clic sur « Créer » ou sur « Activer » qui compte comme accord.",
+          "say": "Pour régler finement une routine, passez par « Personnaliser dans Routines ». Pour abandonner, cliquez sur « Annuler ».",
+          "more": [
+            "Revenez dans Routines après « Annuler ». La liste est-elle toujours vide ?",
+            "Le formulaire prérempli ne montre aucune date de fin, alors que la carte en affichait une. Notez ce que vous en pensez.",
+            "Rouvrez le lien « Personnaliser dans Routines » après avoir annulé la carte. Que voyez-vous ?"
+          ],
+          "expect": "« Personnaliser » ouvre un formulaire prérempli. « Annuler » sur la carte affiche l'état « annulé ». Aucune routine n'a été créée.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Activer une routine proposée",
+          "why": "Activer est le geste qui compte. En cliquant, vous autorisez l'Agent à travailler seul aux dates prévues, dans la limite du budget par exécution que vous avez accepté. Cette autorisation est datée. Une routine demandée depuis le Chat s'arrête d'elle-même à sa date de fin, 90 jours par défaut d'après le code, et vous prévient. C'est un garde-fou volontaire pour qu'une tâche oubliée ne tourne pas indéfiniment. Pour un test, on active, on vérifie, puis on met en pause tout de suite.",
+          "what": "Que l'activation crée la routine, qu'elle apparaît dans le panneau Travail et dans la page Routines, et que la pause et la reprise répondent.",
+          "how": [
+            {
+              "do": "Redemandez la routine de l'étape 2.1 dans une conversation neuve, relisez la carte, puis cliquez sur « Activer ».",
+              "why": "L'activation crée la routine et l'autorisation datée sous laquelle elle tournera."
+            },
+            {
+              "do": "Lisez le nouvel état à côté du nom (« activé ») et la ligne « Budget par exécution » suivie du lien « Gérer dans Routines ».",
+              "why": "La carte garde le montant accepté et vous renvoie vers la page où tout se règle."
+            },
+            {
+              "do": "Ouvrez le panneau « Travail » de la conversation, puis l'onglet « Routines ».",
+              "why": "Cet onglet liste les routines nées de cette conversation, avec leur état."
+            },
+            {
+              "do": "Cliquez sur « Pause » à côté de la routine, puis sur « Reprendre ».",
+              "why": "La pause suspend les passages sans rien supprimer. Reprendre les relance au rythme prévu, et le lundi reste le lundi."
+            },
+            {
+              "do": "Cliquez de nouveau sur « Pause ».",
+              "why": "Pour que votre routine d'essai ne démarre pas lundi sans vous. Vous la supprimerez à l'étape 5.4."
+            }
+          ],
+          "tip": "Dans le panneau, le bouton affiche « Pause » quand la routine est active et « Reprendre » quand elle est en pause.",
+          "say": "Activer, c'est donner une autorisation datée. Pour un essai, activez puis mettez aussitôt en pause.",
+          "more": [
+            "Rechargez la conversation. La carte montre-t-elle encore « activé » sans bouton « Activer » ?",
+            "Demandez une date de fin dans deux ans. Que répondent le Chat ou la carte ?",
+            "Dans Routines, la ligne de cette routine affiche-t-elle bien l'Agent et le rythme sous son nom ?"
+          ],
+          "expect": "La carte passe à « activé » avec le budget accepté. La routine apparaît dans le panneau Travail et dans Routines, se met en pause et reprend.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Créer une routine depuis la page Routines",
+      "lead": "Remplir le formulaire pas à pas, du nom jusqu'aux notifications.",
+      "why": "Quand vous savez exactement ce que vous voulez, ou que vous voulez régler le dossier de travail, les outils connectés et les notifications, vous passez par le formulaire. Il demande plus d'efforts et il montre tous les réglages. C'est aussi le seul endroit pour choisir un rythme précis, comme « En semaine à 09:00 » ou « Une seule fois ».",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Ouvrir le formulaire et décrire le travail",
+          "why": "Une routine, c'est d'abord une consigne. Vous donnez un nom pour la reconnaître dans la liste, des instructions qui disent à l'Agent quoi faire à chaque passage, et vous choisissez l'Agent. Les instructions doivent se suffire à elles-mêmes, puisque l'Agent ne pourra pas vous poser de question pendant qu'il travaille. Le dossier est facultatif. Il donne à l'Agent le contexte d'un client ou d'un projet. Plus la consigne est précise, moins l'exécution coûte cher.",
+          "what": "Que le formulaire s'ouvre, qu'un Agent est présélectionné et que « Créer » ne s'active que lorsque tout est rempli.",
+          "how": [
+            {
+              "do": "Dans Routines, cliquez sur « Nouvelle routine », puis sur « Routine d'Agent ».",
+              "why": "Le formulaire remplace la liste. Le fil d'Ariane « Routines / Nouvelle routine » en haut permet de revenir en arrière."
+            },
+            {
+              "do": "Dans « Nom », saisissez « TEST recette » suivi de votre prénom.",
+              "why": "Ce nom s'affiche dans la liste, dans les notifications et dans le titre de chaque conversation d'exécution. Il peut compter 120 caractères au plus."
+            },
+            {
+              "do": "Dans « Instructions », écrivez « Rédige trois idées de posts pour une agence de communication, en cinq lignes au total. »",
+              "why": "Une consigne courte garde la dépense basse. Le champ accepte jusqu'à 20 000 caractères."
+            },
+            {
+              "do": "Dans la liste « Dossier », laissez le choix vide pour cet essai.",
+              "why": "Un dossier donne du contexte à l'Agent. Il sert pour une routine liée à un client, et il est nécessaire pour les déclencheurs liés à un dossier (étape 3.7)."
+            },
+            {
+              "do": "Dans la liste « Agent », vérifiez l'Agent présélectionné ou choisissez-en un autre.",
+              "why": "Seuls les Agents que l'administration a autorisés à travailler seuls y figurent. Si la liste est vide, une phrase l'explique sous le formulaire."
+            }
+          ],
+          "tip": "Le bouton « Créer » reste grisé tant que le nom, les instructions, l'Agent et un déclencheur ne sont pas renseignés.",
+          "say": "Écrivez la consigne comme pour un collègue absent, complète et sans question en suspens.",
+          "more": [
+            "Laissez le nom vide. Que fait le bouton « Créer » ?",
+            "Collez une consigne de plus de 20 000 caractères. Que se passe-t-il ?",
+            "Changez d'Agent après avoir choisi des connecteurs (étape 3.4). Les choix du premier Agent disparaissent-ils ?"
+          ],
+          "expect": "Un formulaire avec Nom, Instructions, Dossier, Agent, Planification, trois onglets et deux boutons. « Créer » est grisé tant qu'il manque une information.",
+          "shot": "3.1"
+        },
+        {
+          "id": "3.2",
+          "title": "Choisir le rythme",
+          "why": "Le rythme dit quand l'Agent passe. Il se règle avec une fréquence, un jour si c'est hebdomadaire, une date si c'est unique, et une heure. C'est la décision qui pèse le plus sur la dépense, puisque chaque passage coûte des crédits. Pour un point hebdomadaire, « Chaque semaine » suffit. « Une seule fois » convient à une tâche différée, comme préparer un dossier avant une réunion de jeudi. Les rythmes fréquents sont à éviter pendant la recette.",
+          "what": "Que chaque rythme modifie les champs visibles et la phrase de résumé, et que « Chaque heure » n'apparaît que si l'Agent l'autorise.",
+          "how": [
+            {
+              "do": "Dans le bloc « Déclencheur », lisez la phrase sous « Planification ».",
+              "why": "Elle résume en clair ce que vous avez choisi, par exemple « En semaine à 09:00 ». C'est la meilleure vérification avant d'enregistrer."
+            },
+            {
+              "do": "Ouvrez la liste « Rythme » et lisez les choix.",
+              "why": "Elle propose « Chaque jour », « En semaine », « Chaque semaine », « Une seule fois » et « Aucune planification ». « Chaque heure » apparaît seulement si l'administration l'a permis pour cet Agent."
+            },
+            {
+              "do": "Choisissez « Chaque semaine », puis un jour dans la liste « Jour ».",
+              "why": "Le choix du jour n'apparaît que pour un rythme hebdomadaire."
+            },
+            {
+              "do": "Réglez « Heure » sur l'heure voulue.",
+              "why": "L'heure suit le fuseau de votre navigateur. Vérifiez que la phrase de résumé reprend l'heure attendue."
+            },
+            {
+              "do": "Essayez « Une seule fois » et choisissez une « Date » à venir dans le calendrier.",
+              "why": "La routine part une seule fois, puis passe à l'état « Terminée ». Le calendrier n'apparaît que pour ce rythme."
+            }
+          ],
+          "tip": "Pour tester le vrai déclenchement sans attendre, choisissez « Une seule fois » dans quelques minutes. Une seule exécution aura lieu.",
+          "say": "Choisissez le rythme le plus lent qui vous rend service, et relisez la phrase de résumé avant d'enregistrer.",
+          "more": [
+            "Choisissez « Aucune planification » sans ajouter d'autre déclencheur. Le bouton « Créer » s'active-t-il ?",
+            "Choisissez « Une seule fois » avec une heure déjà passée aujourd'hui puis cliquez sur « Créer ». Quel message s'affiche, et est-il clair ?",
+            "Après création, comparez l'heure choisie avec la colonne « Prochaine exécution »."
+          ],
+          "expect": "La phrase de résumé suit chaque changement, les champs « Jour » et « Date » apparaissent à leur tour, et « Chaque heure » est absent sauf autorisation.",
+          "shot": null
+        },
+        {
+          "id": "3.3",
+          "title": "Fixer le budget maximum par exécution",
+          "why": "Le budget maximum par exécution est le plafond de dépense d'un seul passage de l'Agent. S'il l'atteint, il s'arrête en gardant ce qu'il a déjà produit. C'est le garde-fou principal d'une routine. Laisser le champ vide n'est pas sans risque, car l'application prend alors trois fois l'estimation d'une exécution, ce qui peut dépasser ce que vous imaginiez. Un plafond trop bas coupe le travail avant la fin. Un plafond trop haut ouvre la porte à une dépense inutile. La recette sert justement à sentir cet équilibre.",
+          "what": "Que le champ accepte un nombre, affiche le maximum de l'Agent s'il existe, et que la phrase d'aide est compréhensible.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Comportement ».",
+              "why": "Le budget s'y règle. L'onglet ouvert au départ est « Connecteurs »."
+            },
+            {
+              "do": "Lisez l'étiquette « Budget maximum par exécution » et le mot « Automatique » dans le champ.",
+              "why": "« Automatique » signifie que le champ est vide et que l'application choisit à votre place."
+            },
+            {
+              "do": "Lisez la phrase d'aide sous le champ.",
+              "why": "Elle précise que, laissé vide, le budget vaut trois fois l'estimation d'une exécution, que chaque exécution s'arrête à ce montant et que seul ce qu'elle utilise est débité."
+            },
+            {
+              "do": "Saisissez le montant que proposait la carte du Chat à l'étape 2.1, ou un montant modeste comme 20 crédits.",
+              "why": "Le chiffre est une illustration à ajuster selon l'estimation que vous avez vue. Un nombre entier suffit."
+            },
+            {
+              "do": "Si la ligne « Maximum fixé par votre administrateur pour cet Agent » est affichée, notez le montant.",
+              "why": "L'administration borne chaque Agent. Une valeur plus haute est refusée à l'enregistrement."
+            }
+          ],
+          "tip": "Le budget ne monte jamais tout seul. L'application peut seulement le baisser. Si les exécutions s'en approchent, la page propose de le relever (étape 6.1).",
+          "say": "Fixez toujours le budget par exécution vous-même, et gardez-le bas tant que vous n'avez pas vu une exécution réelle.",
+          "more": [
+            "Saisissez 0 puis cliquez sur « Créer ». Quel message s'affiche ?",
+            "Saisissez un montant supérieur au maximum de l'Agent. Le message « Ce budget dépasse le maximum que votre administrateur a fixé pour cet Agent. » apparaît-il ?",
+            "Saisissez un montant très supérieur à votre solde. La création est-elle acceptée ? Constatez et notez ce qui se passe ensuite."
+          ],
+          "expect": "Le champ accepte un nombre entier de crédits. Le maximum de l'Agent, s'il existe, est affiché. La phrase d'aide explique le comportement du champ vide.",
+          "shot": null
+        },
+        {
+          "id": "3.4",
+          "title": "Choisir les connecteurs",
+          "why": "Un connecteur est le lien entre l'Agent et un outil que vous utilisez, comme une messagerie, un agenda ou une application d'équipe. Pendant une exécution, l'Agent ne peut se servir que des outils choisis ici, avec vos propres connexions. C'est utile pour un briefing qui lit vos e-mails ou votre agenda. C'est aussi le point le plus sensible, parce que l'Agent travaille sans vous demander d'accord, y compris quand un outil écrit ou envoie quelque chose. Pour une première routine, mieux vaut n'en choisir aucun.",
+          "what": "Que les connecteurs proposés correspondent à l'Agent choisi et que l'avertissement s'adapte à vos choix.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Connecteurs ».",
+              "why": "C'est l'onglet affiché à l'ouverture du formulaire."
+            },
+            {
+              "do": "Lisez le titre « Connecteurs » et la phrase qui explique que ce sont les outils que l'Agent peut utiliser pendant chaque exécution, avec vos connexions.",
+              "why": "Elle pose la règle. Rien d'autre que ce que vous choisissez ici n'est accessible à l'Agent."
+            },
+            {
+              "do": "Si un sélecteur apparaît, cliquez dans « Ajouter un connecteur » et parcourez la liste sans rien choisir.",
+              "why": "La liste ne contient que les outils que l'administration autorise pour cet Agent et que vous avez déjà connectés. Si l'Agent n'en a aucun, une phrase le dit."
+            },
+            {
+              "do": "Lisez la ligne « Pas encore connectés » et le lien « Connecter un outil », sans cliquer.",
+              "why": "Elle liste les outils autorisés et pas encore reliés à votre compte. Le lien ouvre vos connexions dans un nouvel onglet."
+            },
+            {
+              "do": "Descendez et lisez le cadre d'avertissement orangé au-dessus des boutons.",
+              "why": "Son texte change selon vos choix. Il indique si l'Agent peut seulement lire avec les outils choisis, ou aussi y écrire sans demander."
+            }
+          ],
+          "tip": "Un connecteur venu d'un modèle et pas encore relié à votre compte porte la mention « à connecter ». D'après le code, la routine saute alors ses rendez-vous et vous prévient.",
+          "say": "Ne choisissez que les outils indispensables, et jamais un outil qui écrit ou envoie pendant une recette.",
+          "more": [
+            "Changez d'Agent dans le formulaire. La liste de connecteurs change-t-elle ?",
+            "Si vous avez un connecteur en lecture seule, choisissez-le et relisez l'avertissement. Dit-il bien que l'Agent ne peut rien y envoyer, modifier ni supprimer ?",
+            "Dites avec vos mots la différence entre un outil qui lit et un outil qui écrit. L'avertissement vous aide-t-il ?"
+          ],
+          "expect": "L'onglet liste les outils permis pour l'Agent choisi, signale ceux qui ne sont pas connectés et affiche un avertissement sur le travail sans accord.",
+          "shot": null
+        },
+        {
+          "id": "3.5",
+          "title": "Régler les notifications",
+          "why": "Une routine travaille sans vous, donc personne ne regarde l'écran quand elle finit. Une notification est un petit message qui vous prévient d'un événement, ici la fin d'une exécution. Elle apparaît dans la cloche de l'application et part aussi par e-mail, avec une phrase de résumé et un lien vers la conversation de l'exécution. Sans notification, vous ne sauriez pas qu'un livrable vous attend. Avec trop de notifications, vous finiriez par les ignorer. C'est pourquoi on peut choisir de n'être prévenu que s'il y a quelque chose à signaler.",
+          "what": "Que l'interrupteur et la case se comportent comme décrit et que les textes sont clairs.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Notifications ».",
+              "why": "C'est le troisième onglet du formulaire."
+            },
+            {
+              "do": "Lisez l'interrupteur « Me notifier lorsque cette routine se termine » et sa phrase d'explication.",
+              "why": "L'interrupteur est activé par défaut. La phrase annonce un résumé d'une ligne à chaque fin d'exécution et précise qu'un échec est toujours signalé."
+            },
+            {
+              "do": "Cochez la case « Seulement s'il y a quelque chose à signaler ».",
+              "why": "Pour une routine qui surveille quelque chose, l'Agent peut conclure qu'il n'y a rien de nouveau, et dans ce cas aucun message ne part. La case n'apparaît que si l'interrupteur est activé."
+            },
+            {
+              "do": "Désactivez puis réactivez l'interrupteur.",
+              "why": "Constatez que la case disparaît et revient. Remettez-le sur activé pour la recette."
+            }
+          ],
+          "tip": "Gardez les notifications activées pendant la recette, afin de vérifier la cloche et le mail à l'étape 4.4.",
+          "say": "Activez la notification de fin pour savoir qu'un livrable vous attend, et réservez « seulement s'il y a quelque chose à signaler » aux routines de surveillance.",
+          "more": [
+            "Désactivez les notifications sur une routine d'essai et lancez-la. La cloche reste-t-elle muette ?",
+            "Si une exécution échoue pendant la recette, vérifiez si vous êtes prévenu même avec l'interrupteur désactivé. La phrase de l'écran promet que oui, constatez et notez ce qui se passe réellement.",
+            "Lisez la phrase de l'interrupteur à un collègue. Comprend-il quand le message arrive ?"
+          ],
+          "expect": "L'interrupteur est activé par défaut, la case secondaire n'apparaît que lorsqu'il est actif, et les phrases expliquent le comportement.",
+          "shot": null
+        },
+        {
+          "id": "3.6",
+          "title": "Créer la routine et la retrouver dans la liste",
+          "why": "Le clic sur « Créer » vaut votre accord. À cet instant l'application enregistre la routine avec une autorisation datée d'un an, puis calcule la première échéance. C'est aussi le moment où le forfait de votre espace vérifie que vous n'avez pas déjà trop de routines actives. La routine apparaît ensuite dans « Les vôtres » avec son état et sa prochaine exécution. Vérifier que la date et l'heure affichées sont bien celles voulues est la meilleure assurance contre une exécution à un mauvais moment.",
+          "what": "Que la routine apparaît dans « Les vôtres » avec le bon état, le bon rythme et la bonne prochaine exécution.",
+          "how": [
+            {
+              "do": "Vérifiez le rythme choisi, par exemple « Chaque semaine » avec un jour qui n'est pas demain.",
+              "why": "Pour cet essai, vous ne voulez pas d'exécution imprévue dans les prochaines heures."
+            },
+            {
+              "do": "Cliquez sur « Créer ».",
+              "why": "Le bouton est grisé tant que le formulaire est incomplet et affiche un indicateur pendant l'enregistrement."
+            },
+            {
+              "do": "Attendez le message « Routine créée. » et lisez la liste « Les vôtres ».",
+              "why": "Le formulaire se referme et la nouvelle routine s'affiche."
+            },
+            {
+              "do": "Sur la ligne, lisez le nom, la mention « nom de l'Agent · rythme », l'état « Actif » et la « Prochaine exécution ».",
+              "why": "Ce sont les quatre informations qui vous disent que tout est en place."
+            },
+            {
+              "do": "Vérifiez que l'heure de « Prochaine exécution » est bien celle que vous aviez choisie.",
+              "why": "Un décalage de fuseau est le premier défaut à repérer."
+            }
+          ],
+          "tip": "Les trois points verticaux à droite de la ligne regroupent toutes les actions. Les étapes suivantes les utilisent une à une.",
+          "say": "Après « Créer », vérifiez toujours la colonne « Prochaine exécution ».",
+          "more": [
+            "Rechargez la page. La routine est-elle toujours là, avec la même heure ?",
+            "Cliquez sur sa ligne. Retrouvez-vous exactement les réglages saisis ?",
+            "Si le message « Votre forfait ne permet pas plus de routines actives. Mettez-en une en pause ou changez de forfait. » s'affiche, notez combien de routines étaient actives (étape 6.2)."
+          ],
+          "expect": "Le message « Routine créée. » s'affiche et la liste montre la routine avec son Agent, son rythme, l'état « Actif » et sa prochaine exécution.",
+          "shot": "3.6"
+        },
+        {
+          "id": "3.7",
+          "title": "Autres déclencheurs (usage avancé)",
+          "why": "Une routine peut aussi partir sur un événement plutôt qu'à heure fixe. Un déclencheur est ce qui lance une exécution. Le formulaire en propose deux autres que l'horloge. L'arrivée d'un document dans le dossier de la routine, et l'appel par un autre programme (« Appeler via l'API »), qui génère un jeton secret à copier. Ces usages concernent plutôt des équipes techniques. Leur intérêt pour les métiers d'une agence est à préciser avec l'équipe produit. Cette étape sert à reconnaître ces options et à ne pas les activer par erreur.",
+          "what": "Que les déclencheurs liés à un dossier restent grisés sans dossier, et que le déclencheur par appel est clairement présenté.",
+          "how": [
+            {
+              "do": "Dans le formulaire, cliquez sur « Ajouter un autre déclencheur ».",
+              "why": "Le menu liste les déclencheurs possibles en plus de la planification."
+            },
+            {
+              "do": "Constatez que « Document ajouté au dossier » et « Nouvelle version SharePoint » sont grisés avec la mention « Choisissez d'abord un dossier. »",
+              "why": "Ces événements se produisent dans un dossier. Sans dossier choisi, ils n'ont pas de sens."
+            },
+            {
+              "do": "Cliquez sur « Appeler via l'API » et lisez « Le jeton sera généré lors de l'enregistrement. »",
+              "why": "Un jeton est un mot de passe propre à cette routine. Il permet à un autre programme de la lancer. Rien n'est créé tant que vous n'enregistrez pas."
+            },
+            {
+              "do": "Retirez ce déclencheur avec la croix à droite, puis cliquez sur « Annuler » en bas du formulaire.",
+              "why": "Pour ne laisser aucun jeton derrière vous."
+            }
+          ],
+          "tip": "Si vous créez un jeton par curiosité, il n'est montré qu'une seule fois dans la fenêtre « Jeton de la routine ». Supprimez ensuite la routine.",
+          "say": "Ignorez ces options tant que votre équipe technique ne vous les a pas expliquées.",
+          "more": [
+            "Choisissez un dossier puis rouvrez « Ajouter un autre déclencheur ». Les deux choix liés au dossier se dégrisent-ils ?",
+            "Ajoutez « Document ajouté au dossier », puis retirez le dossier avant d'enregistrer. Que devient le déclencheur ? Constatez et notez.",
+            "Dites avec vos mots à quoi servirait « Nouvelle version SharePoint » dans votre agence. Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Les choix liés à un dossier sont grisés sans dossier, l'appel par API affiche la mention du jeton, et rien n'est créé après « Annuler ».",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Lancer, suivre et lire une exécution",
+      "lead": "Tester sans attendre, relire un passage de l'Agent et vérifier qu'on en est prévenu.",
+      "why": "Une routine qu'on n'a jamais vue travailler ne mérite pas votre confiance. Avant de laisser tourner un rendez-vous hebdomadaire, on le lance une fois à la main pour lire ce que l'Agent produit, ce que cela coûte et si la notification arrive. Cette rubrique montre comment tester sans attendre, relire un passage et retrouver son livrable.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Lancer une fois maintenant",
+          "why": "« Lancer une fois maintenant » déclenche une exécution tout de suite, sans toucher au rythme prévu. C'est le moyen de vérifier qu'une routine fait ce que vous voulez avant qu'elle tourne seule, au lieu de découvrir un lundi qu'elle produit un texte inutilisable. Cette exécution consomme de vrais crédits, dans la limite du budget, et compte dans le nombre d'exécutions que le forfait autorise par jour. À ne pas confondre avec « Réactiver », qui remet une routine en pause sur ses rendez-vous.",
+          "what": "Qu'une exécution démarre, que le message de confirmation s'affiche et que l'exécution apparaît ensuite dans l'historique.",
+          "how": [
+            {
+              "do": "Sur la ligne de votre routine d'essai, cliquez sur les trois points verticaux (« Options »).",
+              "why": "Le menu rassemble toutes les actions de la routine."
+            },
+            {
+              "do": "Choisissez « Lancer une fois maintenant » (icône éclair).",
+              "why": "Les autres lignes sont « Modifier », « Pause » ou « Réactiver », et « Supprimer »."
+            },
+            {
+              "do": "Lisez le message « Exécution lancée. Le résultat vous sera envoyé. »",
+              "why": "Il confirme que le passage a démarré. Le résultat arrive plus tard, il ne s'affiche pas sur la page."
+            },
+            {
+              "do": "Patientez un moment, rechargez la page, puis ouvrez la routine en cliquant sur sa ligne.",
+              "why": "L'historique de la routine ne se met pas à jour tout seul. Il se charge à l'ouverture de la routine."
+            }
+          ],
+          "tip": "Une seule exécution suffit pour la recette. Pendant son traitement, le bouton est inactif pour éviter un double clic.",
+          "say": "Avant de laisser une routine tourner seule, lancez-la une fois maintenant et lisez le résultat.",
+          "more": [
+            "Mettez la routine en pause puis rouvrez le menu. « Lancer une fois maintenant » est-il encore proposé ? Cela vous paraît-il logique ?",
+            "Cliquez deux fois très vite sur « Lancer une fois maintenant ». Une ou deux exécutions démarrent-elles ?",
+            "Si un message dit qu'un outil est débranché, recopiez-le. Est-il clair ?"
+          ],
+          "expect": "Le message de confirmation s'affiche. Une exécution est lancée sous l'autorisation déjà donnée, sans changer le rythme de la routine.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Lire l'historique des exécutions",
+          "why": "Quand on ouvre une routine, la section « Exécutions » liste ses passages, du plus récent au plus ancien. Chaque ligne dit quand l'exécution a eu lieu, ce qu'elle a trouvé en une phrase, combien de crédits elle a coûté et comment elle s'est terminée. Ce dernier point compte beaucoup. Une simple pastille « terminé » ne dirait pas si le travail est fait. Ici, l'application distingue « Livré », « Terminé, sans fichier », « Non fait », « Livré · plafond atteint », « Arrêté au plafond » et « Échoué ».",
+          "what": "Que l'exécution lancée apparaît avec une pastille de résultat, des crédits débités et un résumé cohérent avec ce que l'Agent a produit.",
+          "how": [
+            {
+              "do": "Dans « Les vôtres », cliquez sur la ligne de la routine.",
+              "why": "Le formulaire s'ouvre avec ses réglages."
+            },
+            {
+              "do": "Descendez jusqu'à la section « Exécutions ».",
+              "why": "Elle n'existe que pour une routine déjà créée. Sans passage, elle dit « Aucune exécution pour l'instant » et renvoie à « Lancer maintenant », alors que le menu s'appelle « Lancer une fois maintenant »."
+            },
+            {
+              "do": "Lisez, sur la ligne de l'exécution, la date, la phrase de résumé, le nombre de crédits et la pastille de résultat.",
+              "why": "Le résumé est écrit par l'Agent lui-même. Les crédits sont ceux réellement débités."
+            },
+            {
+              "do": "Repérez le cadre « Les dernières exécutions ont coûté jusqu'à ... crédits pour un budget de ... » s'il apparaît.",
+              "why": "Il apparaît quand le coût approche 80 % du budget. Il propose « Porter à ... crédits » (étape 6.1)."
+            },
+            {
+              "do": "Cliquez sur la ligne de l'exécution.",
+              "why": "Elle ouvre sa conversation (étape 4.3). La flèche à droite de la ligne l'indique."
+            }
+          ],
+          "tip": "L'historique montre les 20 exécutions les plus récentes seulement.",
+          "say": "Pour savoir si une routine a vraiment fait son travail, lisez la pastille de résultat et la phrase de résumé, pas seulement la date.",
+          "more": [
+            "Ouvrez la routine pendant que l'exécution est encore « En cours ». Que voyez-vous, et que voyez-vous après avoir rechargé ?",
+            "Comparez le nombre de crédits de la ligne avec la baisse de votre solde dans Facturation. Les deux concordent-ils ?",
+            "Lisez la phrase de résumé. Dit-elle clairement ce qui a été fait, ou ce qui n'a pas pu l'être ?"
+          ],
+          "expect": "La section « Exécutions » liste le passage avec sa date, son résumé, ses crédits et une pastille de résultat compréhensible.",
+          "shot": "4.2"
+        },
+        {
+          "id": "4.3",
+          "title": "Ouvrir la conversation d'une exécution et lire son livrable",
+          "why": "Chaque exécution ouvre sa propre conversation, un peu comme une séance de travail archivée. Vous y voyez la consigne, ce que l'Agent a fait étape par étape et le livrable qu'il a rendu. Vous pouvez aussi y poursuivre l'échange, par exemple pour demander une correction. C'est l'endroit où l'on juge le travail, bien plus que la liste. Si la routine est bonne, on la laisse tourner. Sinon, on revient corriger ses instructions dans la page Routines.",
+          "what": "Que la conversation s'ouvre, que son titre se rattache à la routine et que le livrable est lisible.",
+          "how": [
+            {
+              "do": "Depuis la ligne d'exécution, cliquez pour ouvrir la conversation.",
+              "why": "Son titre reprend le nom de la routine suivi de la date et de l'heure, par exemple « TEST recette Marie · 12/10 09:00 »."
+            },
+            {
+              "do": "Lisez le premier message, qui commence par « Routine » suivi du nom.",
+              "why": "Il marque le départ d'une exécution automatique."
+            },
+            {
+              "do": "Lisez la carte de l'Agent, ses étapes et son livrable.",
+              "why": "C'est la même présentation qu'un travail lancé à la main. L'étape 5 du cahier Agents détaille le panneau Travail et la Bibliothèque."
+            },
+            {
+              "do": "Repérez sous le travail le lien « Voir la routine ».",
+              "why": "Il vous ramène à la page Routines. Il n'apparaît qu'une fois le travail terminé."
+            },
+            {
+              "do": "Repérez le champ de saisie en bas de la conversation, sans écrire.",
+              "why": "Vous pouvez y poursuivre l'échange avec l'Agent. Chaque message consomme des crédits comme dans le Chat."
+            }
+          ],
+          "tip": "Vous pouvez aussi retrouver cette conversation dans l'historique du Chat, par son titre.",
+          "say": "Pour juger une routine, ouvrez la conversation de son dernier passage et lisez le livrable.",
+          "more": [
+            "Le livrable est-il aussi dans votre Bibliothèque ? Cherchez-le par son nom.",
+            "Lancez une seconde exécution et comparez avec la première. L'Agent repart-il de la version précédente de son livrable ? Constatez et notez.",
+            "Cherchez la conversation dans l'historique du Chat. Est-elle facile à reconnaître parmi vos autres conversations ?"
+          ],
+          "expect": "La conversation de l'exécution s'ouvre avec un titre daté, un premier message « Routine », la carte de l'Agent et son livrable, et un lien « Voir la routine ».",
+          "shot": "4.3"
+        },
+        {
+          "id": "4.4",
+          "title": "Recevoir la notification (cloche et e-mail)",
+          "why": "Quand l'exécution est finie, vous en êtes prévenu une fois. Le message arrive dans la cloche de l'application (icône en haut à droite), avec le nom de la routine et le résultat, par exemple « Votre routine « TEST recette » : livré. ». Il part aussi par e-mail, avec le résumé d'une ligne et un lien. Ce signal remplace le fait de regarder l'écran. Sans lui, une routine pourrait produire pendant des semaines sans que personne ne lise rien. Le message peut arriver avec un léger retard après la fin de l'exécution. Notez le délai que vous constatez.",
+          "what": "Que la cloche affiche un message cohérent avec l'exécution, que son clic mène à la bonne conversation, et que le mail arrive s'il est configuré.",
+          "how": [
+            {
+              "do": "Cliquez sur la cloche « Notifications » en haut à droite.",
+              "why": "Un point coloré sur la cloche signale un message non lu."
+            },
+            {
+              "do": "Repérez la ligne qui commence par « Votre routine » et son résumé en dessous.",
+              "why": "Le résultat dépend de ce qui s'est passé. Livré, terminé sans fichier, arrêté à son budget ou échoué."
+            },
+            {
+              "do": "Cliquez sur cette ligne.",
+              "why": "Elle ouvre la conversation de l'exécution."
+            },
+            {
+              "do": "Cliquez sur « Tout marquer comme lu », s'il est affiché.",
+              "why": "Les points de non lu disparaissent."
+            },
+            {
+              "do": "Ouvrez votre messagerie et cherchez le message dont l'objet commence par le nom de la routine entre guillemets.",
+              "why": "Il contient le résumé, le résultat et le lien « Ouvrir l'exécution ». La connexion est demandée à l'ouverture."
+            }
+          ],
+          "tip": "Les messages sont écrits dans la langue de votre compte, pas dans celle du serveur.",
+          "say": "Après chaque exécution de test, regardez la cloche, puis la messagerie, et notez le délai.",
+          "more": [
+            "Si la boîte e-mail est inaccessible ou si aucun mail n'arrive, écrivez-le. Le mail est-il dans les indésirables ?",
+            "Désactivez les notifications de la routine et relancez-la. La cloche reste-t-elle muette ?",
+            "Ouvrez le mail depuis un téléphone. Le lien fonctionne-t-il après connexion ?"
+          ],
+          "expect": "Un message « Votre routine ... » apparaît dans la cloche, mène à l'exécution et un e-mail de résumé arrive s'il est configuré.",
+          "shot": "4.4"
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Retrouver, mettre en pause, modifier et supprimer",
+      "lead": "Gérer le quotidien d'une routine, jusqu'à son retrait propre.",
+      "why": "Une routine vit longtemps, et ce qui compte au quotidien, c'est de la retrouver, de la suspendre quand le contexte change, de la corriger quand l'Agent se trompe et de la retirer proprement. Dans une agence, une campagne s'arrête, un client change de ton, une équipe part en congés. Cette rubrique montre les gestes qui évitent qu'une routine continue de dépenser sans raison.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Retrouver une routine par recherche, filtre et tri",
+          "why": "Avec deux routines, on se repère à l'œil. Avec dix, il faut chercher. La recherche trouve par nom, par texte de consigne ou par nom d'Agent. Le filtre par état aide à isoler celles qui demandent votre attention, par exemple celles qui sont en pause ou à vérifier. Le tri classe par date ou par nom. Sans ces outils, une routine en difficulté peut passer inaperçue dans une longue liste.",
+          "what": "Que la recherche, le filtre d'état et le tri modifient bien la liste, et que le bouton de réinitialisation remet tout à zéro.",
+          "how": [
+            {
+              "do": "Cliquez sur la loupe, puis tapez le début du nom de votre routine d'essai.",
+              "why": "La liste se réduit après une courte pause. La recherche porte aussi sur la consigne et sur le nom de l'Agent."
+            },
+            {
+              "do": "Appuyez sur Échap.",
+              "why": "Cela efface la recherche et referme le champ."
+            },
+            {
+              "do": "Cliquez sur l'entonnoir « État » et choisissez « En pause ».",
+              "why": "Le menu propose « Tous », « Actives », « À surveiller », « En retard », « En pause », « Dégradées », « En erreur » et « Archivées ». Un point rouge sur l'entonnoir signale qu'un filtre est actif."
+            },
+            {
+              "do": "Cliquez sur l'icône « Trier par » et choisissez « Nom », puis « Le plus récent ».",
+              "why": "Le tri par nom range les routines dans l'ordre alphabétique. Le tri par date garde l'ordre du serveur."
+            },
+            {
+              "do": "Si la liste devient vide, cliquez sur « Réinitialiser les filtres ».",
+              "why": "La phrase « Aucune routine ne correspond à cette recherche. » s'affiche alors, avec ce bouton pour tout remettre à zéro."
+            }
+          ],
+          "tip": "Pour une routine d'Agent, les filtres « En retard », « Dégradées » et « Archivées » donnent toujours une liste vide. Ils concernent les Veilles.",
+          "say": "Dès que la liste dépasse l'écran, cherchez par nom plutôt que de faire défiler.",
+          "more": [
+            "Cherchez un mot de la consigne plutôt que du nom. La routine est-elle trouvée ?",
+            "Cherchez le nom de l'Agent. La routine est-elle trouvée ?",
+            "Cherchez un mot qui n'existe pas. Le message vous guide-t-il vers la suite ?"
+          ],
+          "expect": "La recherche, le filtre et le tri réduisent ou réordonnent la liste, et « Réinitialiser les filtres » rétablit l'affichage complet.",
+          "shot": null
+        },
+        {
+          "id": "5.2",
+          "title": "Mettre en pause et réactiver",
+          "why": "La pause suspend les passages sans supprimer la routine ni ses réglages. On l'utilise quand une campagne s'arrête un temps, pendant les congés d'une équipe, ou à la fin d'un test quand on veut garder la routine pour plus tard. Une routine en pause ne dépense plus rien et ne compte plus dans la limite de routines actives de votre forfait. Réactiver la remet sur son rythme habituel. Le lundi reste le lundi, et les rendez-vous manqués ne sont pas rattrapés.",
+          "what": "Que la pause et la reprise changent l'état et la prochaine exécution, sans supprimer la routine.",
+          "how": [
+            {
+              "do": "Ouvrez le menu « Options » de la ligne, puis cliquez sur « Pause ».",
+              "why": "La routine cesse de partir. Elle reste dans la liste avec ses réglages."
+            },
+            {
+              "do": "Lisez l'état « En pause » et la colonne « Prochaine exécution ».",
+              "why": "Une routine en pause n'a plus de prochaine exécution, la colonne affiche un simple tiret."
+            },
+            {
+              "do": "Rouvrez le menu et cliquez sur « Réactiver » (icône interrupteur).",
+              "why": "Cela remet la routine sur son prochain rendez-vous à venir. Si votre forfait est au maximum de routines actives, un message l'explique."
+            },
+            {
+              "do": "Relisez l'état « Actif » et la nouvelle « Prochaine exécution ».",
+              "why": "Vérifiez que la date est bien le prochain créneau normal."
+            },
+            {
+              "do": "Cliquez de nouveau sur « Pause ».",
+              "why": "Pour ne laisser aucune routine d'essai active."
+            }
+          ],
+          "tip": "Le menu s'adapte à l'état. Il propose « Pause » quand la routine est active et « Réactiver » sinon. Une routine « Terminée » ne propose ni l'un ni l'autre.",
+          "say": "Quand un travail s'arrête un temps, mettez la routine en pause. Quand il s'arrête pour de bon, supprimez-la.",
+          "more": [
+            "Mettez en pause depuis le panneau Travail du Chat, puis regardez la page Routines. Les deux concordent-ils ?",
+            "Ouvrez le menu d'une routine « Une seule fois » déjà terminée. Que propose-t-il ?",
+            "Mettez la routine en pause pendant qu'une exécution est en cours. Que devient l'exécution ? Constatez et notez."
+          ],
+          "expect": "L'état passe à « En pause », la prochaine exécution disparaît, puis revient à la réactivation avec le prochain créneau normal.",
+          "shot": null
+        },
+        {
+          "id": "5.3",
+          "title": "Modifier une routine",
+          "why": "Une routine se corrige comme un brief. L'Agent oublie un point, le client change de ton, l'heure ne convient plus. En modifiant, vous changez ce qui part. L'application considère alors que vous donnez un nouvel accord, retire l'ancien et en crée un nouveau valable un an à partir d'aujourd'hui. Une routine arrêtée par une erreur ou terminée repart après l'enregistrement, tandis qu'une routine en pause reste en pause.",
+          "what": "Que la modification est enregistrée, que la prochaine exécution suit le nouveau rythme et que l'état de pause est respecté.",
+          "how": [
+            {
+              "do": "Ouvrez le menu « Options » de la ligne, puis cliquez sur « Modifier ». Vous pouvez aussi cliquer sur la ligne.",
+              "why": "Le formulaire s'ouvre avec les réglages actuels et l'historique des exécutions."
+            },
+            {
+              "do": "Changez l'heure ou ajoutez une phrase aux instructions.",
+              "why": "Le but est de constater que le changement est pris en compte."
+            },
+            {
+              "do": "Cliquez sur « Enregistrer ».",
+              "why": "Le bouton remplace « Créer » pour une routine existante."
+            },
+            {
+              "do": "Lisez le message « Routine enregistrée. » puis la liste.",
+              "why": "La prochaine exécution est recalculée selon le nouveau rythme."
+            },
+            {
+              "do": "Rouvrez la routine pour vérifier ce qui a été conservé.",
+              "why": "Un nouveau réglage doit s'y retrouver tel quel."
+            }
+          ],
+          "tip": "La conversation d'origine et les conversations d'exécution déjà créées ne changent pas.",
+          "say": "Pour corriger une routine, modifiez ses instructions puis relancez-la une fois pour vérifier avant de la laisser tourner.",
+          "more": [
+            "Modifiez une routine qui était en pause. Reste-t-elle en pause après l'enregistrement ?",
+            "Modifiez une routine née du Chat. L'Agent, le rythme et le budget sont-ils bien repris ?",
+            "Baissez le budget en dessous du coût de la dernière exécution. Le formulaire vous avertit-il ?"
+          ],
+          "expect": "Le message « Routine enregistrée. » s'affiche et la liste reflète le nouveau rythme. Une routine en pause reste en pause.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Supprimer la routine d'essai",
+          "why": "Supprimer retire la routine et l'autorisation qui lui avait été donnée. Plus rien ne partira en son nom. Les résultats déjà rendus restent dans leurs conversations. À la fin de toute recette, on supprime ses routines d'essai plutôt que de les laisser en pause. Un compte qui accumule des routines oubliées finit par atteindre la limite du forfait pour toute l'équipe. Si vous voulez seulement arrêter un temps, préférez la pause.",
+          "what": "Que la fenêtre de confirmation est claire, que la routine disparaît de la liste et que ses conversations d'exécution restent consultables.",
+          "how": [
+            {
+              "do": "Ouvrez le menu « Options » de la ligne et cliquez sur « Supprimer » (en rouge).",
+              "why": "La suppression demande toujours une confirmation."
+            },
+            {
+              "do": "Dans la fenêtre « Supprimer la routine », lisez la question et la phrase qui explique que la routine ne se lancera plus et que les résultats déjà rendus restent.",
+              "why": "Elle dit clairement ce qui disparaît et ce qui reste."
+            },
+            {
+              "do": "Cliquez sur « Supprimer ».",
+              "why": "« Annuler » dans la fenêtre referme sans rien changer."
+            },
+            {
+              "do": "Lisez le message « Routine supprimée. » et vérifiez que la ligne a disparu de la liste.",
+              "why": "Vérifiez aussi qu'elle a disparu du panneau Travail de la conversation d'origine."
+            },
+            {
+              "do": "Cherchez dans l'historique du Chat la conversation d'une exécution passée.",
+              "why": "Elle doit toujours être là. Supprimer la routine n'efface pas ses résultats."
+            }
+          ],
+          "tip": "Vérifiez en fin de séance que « Les vôtres » ne contient plus aucune routine « TEST recette ».",
+          "say": "À la fin d'un essai, supprimez la routine. En cas de doute, mettez-la en pause.",
+          "more": [
+            "Cliquez sur « Annuler » dans la fenêtre de suppression. La routine est-elle toujours là ?",
+            "Après suppression, regardez votre solde pendant une heure. Baisse-t-il encore ?",
+            "Cherchez la routine supprimée dans la recherche. Réapparaît-elle quelque part ?"
+          ],
+          "expect": "La routine disparaît de la liste après confirmation. Ses conversations d'exécution restent accessibles et plus aucun passage ne se produit.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Budget atteint, limites du forfait et arrêts",
+      "lead": "Reconnaître les limites avant de les rencontrer par surprise.",
+      "why": "Les routines tournent sans vous, donc leurs limites doivent être claires avant que vous les rencontriez. Il y en a trois familles. Le budget d'une exécution, le nombre de routines que le forfait autorise, et les arrêts décidés par l'application, par exemple une autorisation expirée, un Agent retiré ou un outil débranché. Cette rubrique vous les fait reconnaître pour que vous puissiez les expliquer à vos collègues.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Quand le budget est atteint, l'exécution s'arrête au plafond",
+          "why": "Quand une exécution atteint son budget maximum, personne n'est là pour le relever. Elle s'arrête donc toute seule, en gardant ce qu'elle a déjà produit. Vous le voyez dans l'historique avec « Arrêté au plafond », ou « Livré · plafond atteint » si un livrable avait déjà été déposé. Ce comportement protège votre solde. Il peut aussi couper un travail utile. L'application propose alors de relever le budget, et ne le relève jamais seule. On teste ici volontairement avec un budget très bas.",
+          "what": "Qu'une exécution trop serrée s'arrête au plafond avec un message clair et qu'aucun montant ne dépasse le budget fixé.",
+          "how": [
+            {
+              "do": "Modifiez votre routine d'essai (menu « Options » › « Modifier ») et réglez le budget de l'onglet « Comportement » sur 1 crédit, puis enregistrez.",
+              "why": "Un budget minimal garantit que l'exécution s'arrêtera vite, sans dépense significative."
+            },
+            {
+              "do": "Lancez la routine avec « Lancer une fois maintenant ».",
+              "why": "Vous provoquez volontairement l'arrêt au plafond."
+            },
+            {
+              "do": "Ouvrez la routine et lisez la pastille de l'exécution dans « Exécutions ».",
+              "why": "Elle doit dire « Arrêté au plafond » ou « Livré · plafond atteint ». Si l'exécution est refusée dès le départ, notez le message exact."
+            },
+            {
+              "do": "Ouvrez la conversation de l'exécution et lisez la phrase qui explique l'arrêt.",
+              "why": "Elle indique que l'exécution s'est arrêtée au plafond de la routine et renvoie à l'onglet « Comportement »."
+            },
+            {
+              "do": "Remettez un budget normal dans « Comportement » et enregistrez.",
+              "why": "Pour ne pas laisser une routine à un budget qui la fait échouer."
+            }
+          ],
+          "tip": "Après plusieurs exécutions proches du plafond, la page affiche un cadre « Porter à ... crédits ». Cliquer dessus remplit le champ, c'est l'enregistrement qui vaut accord.",
+          "say": "Un budget trop bas coupe le travail. Un budget trop haut ouvre la dépense. Regardez les trois ou quatre premières exécutions avant de le fixer.",
+          "more": [
+            "Comparez la conversation d'une exécution arrêtée avec celle d'une exécution complète. Le livrable partiel est-il utilisable ?",
+            "Lisez le message d'arrêt à un collègue. Sait-il quoi faire ensuite ?",
+            "Si le cadre « Les dernières exécutions ont coûté jusqu'à ... » apparaît, cliquez sur « Porter à ... crédits » puis quittez sans enregistrer. Le budget est-il resté inchangé ?"
+          ],
+          "expect": "L'exécution s'arrête au plafond avec la pastille correspondante et une phrase d'explication. Le budget d'origine n'est relevé que par vous.",
+          "shot": null
+        },
+        {
+          "id": "6.2",
+          "title": "Limite de routines du forfait et messages de refus",
+          "why": "Votre forfait fixe combien de routines peuvent être actives en même temps dans l'espace, et combien d'exécutions de routines l'espace peut lancer par jour. C'est le garde-fou de coût le plus simple. Les routines de vos collègues comptent dans la même limite que les vôtres, puisque la limite concerne l'espace entier. Quand elle est atteinte, l'application refuse la création, l'activation ou la reprise, et explique pourquoi. Cette étape fait voir ces refus sans consommer de crédits.",
+          "what": "Que les refus sont expliqués en français clair, que la pause libère une place et que les messages de formulaire sont compréhensibles.",
+          "how": [
+            {
+              "do": "Demandez à l'administration quelles sont les limites de routines actives et d'exécutions par jour du forfait de recette.",
+              "why": "Si la limite de routines actives est haute, ne cherchez pas à l'atteindre. Demandez qu'elle soit abaissée à deux ou trois pour ce test."
+            },
+            {
+              "do": "Créez des routines d'essai en « Une seule fois » dans plusieurs jours, jusqu'à la limite.",
+              "why": "Une routine active compte, une routine en pause ou supprimée ne compte pas."
+            },
+            {
+              "do": "Tentez d'en créer une de plus et lisez le message.",
+              "why": "Il doit dire « Votre forfait ne permet pas plus de routines actives. Mettez-en une en pause ou changez de forfait. »"
+            },
+            {
+              "do": "Mettez une routine en pause, puis recréez celle qui avait été refusée.",
+              "why": "Cela prouve que la pause libère une place."
+            },
+            {
+              "do": "Provoquez deux refus sans coût. Laissez le nom vide, puis choisissez « Une seule fois » à la date du jour avec une heure déjà passée.",
+              "why": "Le premier laisse « Créer » grisé. Le second affiche « Choisissez une heure, et pour « une seule fois » une date à venir. »"
+            }
+          ],
+          "tip": "Quand la limite d'exécutions par jour est atteinte, un rendez-vous est sauté sans supprimer la routine, et la personne reçoit un message d'arrêt dans la cloche et par e-mail.",
+          "say": "Si une création est refusée, ouvrez « Les vôtres » et mettez en pause ou supprimez ce dont vous n'avez plus besoin.",
+          "more": [
+            "Réactivez une routine en pause alors que la limite est atteinte. Le même message s'affiche-t-il ?",
+            "Demandez à un collègue de remplir la limite avec ses routines. Voyez-vous le refus alors que votre propre liste est courte ? Le message vous dit-il où chercher ?",
+            "Lancez plusieurs fois « Lancer une fois maintenant » si la limite d'exécutions par jour est basse. Quel message s'affiche à la fin, et est-il clair ?"
+          ],
+          "expect": "Les refus de création, de reprise et de formulaire s'affichent avec une phrase claire, et la mise en pause libère une place dans la limite.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Reconnaître une routine arrêtée",
+          "why": "Une routine peut s'arrêter sans que vous ayez rien fait. Son autorisation peut arriver à échéance, un an après sa création depuis le formulaire, ou à la date de fin de la carte quand elle vient du Chat. L'Agent peut aussi ne plus être disponible ni autorisé à travailler seul, le solde peut ne plus couvrir une exécution, ou un outil connecté peut avoir été débranché. L'état passe alors à « À vérifier », une phrase rouge explique la cause, et l'application envoie un message dans la cloche et par e-mail, au plus une fois par jour et par cause. Vous ne pourrez pas toujours provoquer ces cas. Cette étape apprend à les reconnaître le jour où l'un d'eux apparaît.",
+          "what": "Que les états d'arrêt sont reconnaissables, que la cause est écrite en clair et que l'action proposée est cohérente avec elle.",
+          "how": [
+            {
+              "do": "Dans « Les vôtres », cherchez une ligne dont l'état est « À vérifier » ou « Reprise à confirmer ». Si aucune n'existe, passez au geste suivant.",
+              "why": "« À vérifier » signale un arrêt à comprendre. « Reprise à confirmer » signale un calendrier interrompu."
+            },
+            {
+              "do": "Lisez la phrase rouge sous le nom de la routine, si elle existe.",
+              "why": "Par exemple « L'autorisation de budget doit être renouvelée. » Elle explique la cause en langage courant."
+            },
+            {
+              "do": "Ouvrez le menu « Options » de cette ligne et repérez « Prolonger d'un an », s'il est proposé.",
+              "why": "Cette ligne n'apparaît que lorsque l'autorisation a expiré. Elle accorde un nouvel accord d'un an."
+            },
+            {
+              "do": "Pour « Reprise à confirmer », cliquez sur « Réactiver ».",
+              "why": "D'après le code, cela prépare une seule exécution immédiate, sans rattraper les rendez-vous manqués."
+            },
+            {
+              "do": "Ouvrez la cloche et cherchez un message « Votre routine ... ne s'exécute plus ».",
+              "why": "Il donne la cause et mène à la page Routines."
+            }
+          ],
+          "tip": "Pour provoquer un arrêt à froid, demandez à l'administration de retirer à l'Agent le droit de travailler seul, puis attendez le prochain rendez-vous. Constatez et notez ce que vous voyez.",
+          "say": "Une routine « À vérifier » demande un geste de votre part. Lisez la phrase rouge, puis réactivez, modifiez ou prolongez selon la cause.",
+          "more": [
+            "Lisez la phrase rouge à un collègue. Sait-il ce qu'il doit faire ?",
+            "Si un outil est débranché, la routine reprend-elle d'elle-même une fois reconnecté ? Constatez et notez.",
+            "Comptez les messages reçus pour une même cause sur une journée. En avez-vous plus d'un ?"
+          ],
+          "expect": "Les états d'arrêt s'affichent avec une cause claire. Les actions proposées (réactiver, modifier, prolonger) correspondent à la cause.",
+          "shot": null
+        },
+        {
+          "id": "6.4",
+          "title": "Ce que voit un collègue",
+          "why": "Une routine est personnelle. Elle tourne sous votre autorisation et avec vos connexions, donc ce qu'elle lit dans vos outils vous appartient. Il faut savoir ce que vos collègues voient et ne voient pas. D'après le code, la liste Routines ne montre à chacun que ses propres routines, alors que la limite du forfait est partagée par l'espace. Ce que voit un collègue dans les conversations d'exécution dépend des règles de partage du Chat. À vérifier avec un second compte.",
+          "what": "Que le collègue ne voit pas vos routines dans la liste et que vous comprenez ce qui est partagé ou non.",
+          "how": [
+            {
+              "do": "Avec un second compte du même espace, ouvrez Création › Routines › « Les vôtres ».",
+              "why": "Le collègue doit voir une liste sans votre routine d'essai."
+            },
+            {
+              "do": "Avec ce second compte, ouvrez l'historique du Chat et cherchez la conversation d'une exécution.",
+              "why": "Elle ne doit pas apparaître tant qu'elle n'a pas été partagée. Constatez et notez."
+            },
+            {
+              "do": "Avec votre compte, partagez la conversation d'exécution comme dans le cahier « Chat » puis rouvrez-la avec le second compte.",
+              "why": "Cela montre jusqu'où va la visibilité."
+            },
+            {
+              "do": "Avec votre compte, rouvrez Routines et vérifiez que la liste du collègue ne s'est pas mélangée à la vôtre.",
+              "why": "Chacun doit retrouver uniquement ses propres routines."
+            }
+          ],
+          "tip": "Ne partagez jamais une conversation d'exécution qui contient des informations clients sans l'accord de votre responsable.",
+          "say": "Une routine est personnelle, et la limite de routines est celle de l'espace.",
+          "more": [
+            "Le collègue peut-il lancer ou mettre en pause votre routine ? Constatez et notez.",
+            "Demandez à votre responsable qui doit pouvoir voir les livrables d'une routine hebdomadaire. Cela correspond-il à ce que l'écran permet ?",
+            "Quand vous quittez l'agence, que doit-il arriver à vos routines ? Cet usage est à préciser avec l'équipe produit."
+          ],
+          "expect": "Le collègue ne voit pas vos routines dans sa liste. La visibilité des conversations suit les règles de partage du Chat.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Langue et téléphone",
+      "lead": "Vérifier que tout est lisible dans les deux langues et utilisable sur mobile.",
+      "why": "Les routines concernent des personnes qui ne sont pas techniques, dans des équipes parfois bilingues, et qui consultent souvent leur téléphone. Les messages doivent donc être clairs, traduits et utilisables sur petit écran. Cette rubrique sert à repérer ce qui gênerait un collègue qui n'a rien lu de ce cahier.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Vérifier la langue et le vocabulaire",
+          "why": "Les textes des Routines sont écrits pour un public non technique, en français comme en anglais. Les messages envoyés par l'application (cloche et e-mail) sont écrits dans la langue de la personne qui les reçoit. Cette étape vérifie que rien ne reste dans la mauvaise langue et qu'aucun mot technique ne trouble le lecteur.",
+          "what": "Que tous les textes des Routines sont lisibles, sans jargon, dans les deux langues.",
+          "how": [
+            {
+              "do": "Passez l'interface en anglais (Réglages › Général › Langue) et rouvrez la page Routines.",
+              "why": "Pour contrôler la traduction de toute la page."
+            },
+            {
+              "do": "Relevez les textes restés en français, notamment les onglets, le menu « New routine », le formulaire et les messages.",
+              "why": "Un texte non traduit déroute un utilisateur qui travaille en anglais."
+            },
+            {
+              "do": "Relevez les mots techniques que vous ne comprenez pas (« jeton », « API », « connecteur »).",
+              "why": "Le vocabulaire doit être celui de votre métier."
+            },
+            {
+              "do": "Remettez l'interface en français et refaites une lecture rapide du formulaire.",
+              "why": "Pour laisser le compte dans l'état où vous l'avez trouvé."
+            }
+          ],
+          "tip": "Les onglets s'appellent « Yours » et « Templates » en anglais, et « Les vôtres » et « Modèles » en français.",
+          "say": "Quand un mot vous arrête, notez-le. Un collègue s'y arrêtera aussi.",
+          "more": [
+            "Comptez les clics entre la page Routines et une routine créée et testée.",
+            "Demandez à quelqu'un qui n'a rien lu de créer une routine seul. Notez où il hésite.",
+            "Notez trois mots de l'écran des Routines que vous remplaceriez."
+          ],
+          "expect": "Aucun texte technique ou mal traduit, dans les deux langues.",
+          "shot": null
+        },
+        {
+          "id": "7.2",
+          "title": "Utiliser les Routines sur téléphone",
+          "why": "Beaucoup d'utilisateurs ouvrent Avatawork sur leur téléphone, souvent juste après avoir reçu une notification. Les gestes essentiels, c'est-à-dire retrouver sa routine, la mettre en pause, ouvrir une exécution, doivent y rester possibles au doigt. D'après le code, la liste n'affiche sur petit écran que le nom et le sous-titre de chaque routine. Les colonnes « État » et « Prochaine exécution » sont masquées. Cette étape vérifie ce que cela change en pratique.",
+          "what": "Que la page, le menu d'actions, le formulaire et la cloche restent utilisables au doigt.",
+          "how": [
+            {
+              "do": "Sur un téléphone, ouvrez le menu de navigation puis Création › Routines.",
+              "why": "Si vous ne trouvez pas la ligne « Routines » sur téléphone, notez le chemin que vous avez dû suivre."
+            },
+            {
+              "do": "Lisez une ligne de la liste.",
+              "why": "Vérifiez si vous voyez qu'une routine est active ou en pause. Notez ce qui manque."
+            },
+            {
+              "do": "Ouvrez le menu « Options » d'une ligne et mettez la routine en pause, puis réactivez-la.",
+              "why": "Le menu doit rester utilisable au doigt."
+            },
+            {
+              "do": "Ouvrez le formulaire d'une routine et parcourez ses trois onglets.",
+              "why": "Chaque champ doit rester accessible sans défilement horizontal."
+            },
+            {
+              "do": "Depuis la cloche du téléphone, ouvrez une notification de routine.",
+              "why": "Elle doit mener à la conversation de l'exécution."
+            }
+          ],
+          "tip": "Pour tester sans téléphone, réduisez la largeur de la fenêtre du navigateur jusqu'à environ 400 pixels.",
+          "say": "Sur téléphone, ouvrez le menu « Options » de la ligne pour savoir si une routine est active (« Pause ») ou en pause (« Réactiver »).",
+          "more": [
+            "Sur téléphone, retrouvez la prochaine exécution d'une routine. Est-ce possible sans ouvrir la routine ?",
+            "Sur téléphone, créez une routine « Une seule fois ». Les champs date et heure sont-ils faciles à utiliser ?",
+            "Faites lancer une routine à quelqu'un qui n'a rien lu. Où hésite-t-il ?"
+          ],
+          "expect": "Sur téléphone, on peut retrouver une routine, ouvrir son menu, la mettre en pause, parcourir le formulaire et ouvrir une notification.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "x1",
+      "title": "Le briefing du lundi, pour de vrai",
+      "text": "Créez depuis le formulaire une vraie routine utile à votre métier, par exemple un point hebdomadaire sur un sujet de votre client. Fixez un budget bas, lancez-la une fois, jugez le livrable comme si vous le receviez d'un stagiaire, puis supprimez-la. Notez le temps gagné, ce qui manquait à la consigne, et si vous lui feriez confiance sans relire."
+    },
+    {
+      "id": "x2",
+      "title": "Une seule fois, dans cinq minutes",
+      "text": "Programmez une routine « Une seule fois » dans cinq à dix minutes, avec un budget bas, et n'y touchez plus. Regardez la liste, la cloche et votre messagerie. Notez l'écart entre l'heure choisie et le vrai départ, le délai de la notification et l'état affiché après le passage. Supprimez la routine ensuite."
+    },
+    {
+      "id": "x3",
+      "title": "Le test du budget serré",
+      "text": "Avec la même consigne, essayez trois budgets, un très bas, un modeste et un large, en lançant une fois à chaque fois. Comparez le livrable, le coût réel et la pastille de résultat. Notez à partir de quel budget le travail devient utilisable, et si les messages vous ont aidé à comprendre."
+    },
+    {
+      "id": "x4",
+      "title": "Le collègue et la limite",
+      "text": "À deux comptes du même espace, créez chacun une routine d'essai et observez qui voit quoi dans les listes, la cloche et l'historique du Chat. Si la limite du forfait est basse, constatez qui est refusé et ce que le message lui apprend. Supprimez toutes vos routines d'essai ensuite."
+    },
+    {
+      "id": "x5",
+      "title": "Le test du débutant sur téléphone",
+      "text": "Demandez à quelqu'un qui n'a rien lu de retrouver sur son téléphone une routine, de la mettre en pause puis de lire sa dernière exécution, sans l'aider. Notez où il hésite, ce qu'il croit que les mots « État », « Prochaine exécution » et « Pause » veulent dire, et ce qu'il n'ose pas toucher."
+    }
+  ]
+}

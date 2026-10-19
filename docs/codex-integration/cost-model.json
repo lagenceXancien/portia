@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "status": "inputs_required_no_estimate",
+  "checked_at": "2026-09-08",
+  "currency": null,
+  "credit_conversion": null,
+  "rounding_policy": null,
+  "discount_rate": null,
+  "horizons_years": [3, 5],
+  "runtime_version_observed_only": "0.153.4",
+  "production_model": null,
+  "price_catalog_source": null,
+  "price_catalog_checked_at": null,
+  "provider_exposure_bound": null,
+  "customer_cap_policy": "Do not debit beyond authorized credits; record operator cost separately.",
+  "unknown_usage_policy": "pending_usage_then_reconcile_not_zero",
+  "scenarios": {
+    "low": {"years": [], "active_workspaces": null, "tasks_per_month": null, "peak_concurrency": null},
+    "base": {"years": [], "active_workspaces": null, "tasks_per_month": null, "peak_concurrency": null},
+    "high": {"years": [], "active_workspaces": null, "tasks_per_month": null, "peak_concurrency": null}
+  },
+  "cost_components": ["non_overlapping_model_token_categories", "external_tools", "runtime", "storage", "engineering", "qualification", "operations", "support", "incidents", "provider_exit"],
+  "unit_of_value": "accepted_business_artifact",
+  "tco_3_years": null,
+  "tco_5_years": null,
+  "notes": "Populate dated prices, measured volumes, staffing and approved policies. Never derive cost from available budget. See billing.md."
+}

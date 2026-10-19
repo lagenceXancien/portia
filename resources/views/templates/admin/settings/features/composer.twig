@@ -2,7 +2,7 @@
 {% set active_menu = '/admin/settings' %}
 
 {% set xdata = 'settings' %}
-{% block title p__('title', 'Configuration Musique')|title %}
+{% block title p__('title', 'Music settings')|title %}
 
 {% set services = config.model.registry.directory|filter(service => service.models|filter(model => model.type == 'composition')|length > 0) %}
 
@@ -13,7 +13,7 @@
 			<i class="ti ti-chevron-right"></i>
 		</a>
 
-		<h1>{{ p__('heading', 'Musique') }}</h1>
+		<h1>{{ p__('heading', 'Music') }}</h1>
 	</div>
 
 	<x-form>
@@ -42,7 +42,7 @@
 						</div>
 						<ul class="info mt-2 text-failure">
 							<li>
-								L'ancien service musical AI/ML API a été remplacé par les modèles actuels. Gardez Musique activé uniquement si votre catalogue contient au moins un modèle audio disponible.
+								{{ __('The legacy AI/ML API music service has been replaced by the current models. Only keep Music enabled if your catalog includes at least one available audio model.') }}
 							</li>
 						</ul>
 					</div>

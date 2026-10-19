@@ -1,0 +1,14 @@
+{
+  "modules": [
+    { "id": "chat", "url": "https://claude.ai/artifact/LoKWYcTBBFumNs4MnSWzpy", "blurb": "Parler à l'IA, joindre des fichiers, confier un travail, régler son compte." },
+    { "id": "image", "url": "https://claude.ai/artifact/RewpDhTFFjmr9PZkqB6G3h", "blurb": "Créer, retoucher et retrouver des images." },
+    { "id": "video", "url": "https://claude.ai/artifact/NEWGb527jb3eDTozBkBLrn", "blurb": "Créer des vidéos, du texte ou d'une image, et les monter." },
+    { "id": "audio", "url": "https://claude.ai/artifact/AxMy7DKqdWm5baWM87Sg9Q", "blurb": "Composer de la musique, nettoyer une voix, gérer les voix off." },
+    { "id": "promptkit", "url": "https://claude.ai/artifact/KwdwF2TaTRi62TDhjTP1gT", "blurb": "Rédiger avec des modèles, puis retoucher dans l'éditeur de documents." },
+    { "id": "bibliotheque", "url": "https://claude.ai/artifact/EKSPxjcTbVFkNiSbZtigEA", "blurb": "Retrouver, partager et réutiliser tout ce que vous avez créé." },
+    { "id": "sources-assistants", "url": "https://claude.ai/artifact/SgBQcd4Nuq9NogMwxYVJ6R", "blurb": "Donner à l'IA vos documents de référence et créer des assistants préréglés." },
+    { "id": "agents", "url": "https://claude.ai/artifact/G5zQZ3dHnMkw3xNkBYMozy", "blurb": "Confier un vrai travail à un Agent, avec un budget et des accords." },
+    { "id": "routines", "url": "https://claude.ai/artifact/LEsmstHkDLpMVZnnGVHgnS", "blurb": "Faire refaire un travail à un Agent à intervalles réguliers." },
+    { "id": "reglages", "url": "https://claude.ai/artifact/RZhCp4t2XCrDySRckBZLW4", "blurb": "Régler son compte, gérer l'espace de travail, l'équipe et les crédits." }
+  ]
+}

@@ -12,6 +12,7 @@ use Presentation\Resources\DateTimeResource;
 class TranscriptionResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(private TranscriptionEntity $transcription)
     {
@@ -27,6 +28,8 @@ class TranscriptionResource implements JsonSerializable
             'id' => $tr->getId(),
             'model' => $tr->getModel(),
             'visibility' => $tr->getVisibility(),
+            'is_temporary' => $tr->isTemporary(),
+            'expires_at' => new DateTimeResource($tr->getExpiresAt()),
             'cost' => $tr->getCost(),
             'created_at' => new DateTimeResource($tr->getCreatedAt()),
             'updated_at' => new DateTimeResource($tr->getUpdatedAt()),
@@ -39,7 +42,9 @@ class TranscriptionResource implements JsonSerializable
             'content' => $tr->getContent(),
             'title' => $tr->getTitle(),
             'meta' => $tr->getMeta(),
+            'state' => $tr->getState(),
             'user' => new UserResource($tr->getUser()),
+            ...$this->resourceAccessEnvelope($tr),
         ];
     }
 }

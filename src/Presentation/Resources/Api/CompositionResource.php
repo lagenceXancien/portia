@@ -12,6 +12,7 @@ use Presentation\Resources\DateTimeResource;
 class CompositionResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(private CompositionEntity $composition) {}
 
@@ -35,6 +36,8 @@ class CompositionResource implements JsonSerializable
             'user' => new UserResource($i->getUser()),
             'output_file' => new FileResource($i->getOutputFile()),
             'cover_image' => $i->getCoverImage() ? new ImageFileResource($i->getCoverImage()) : null,
+            // The viewer's rights, for the Library's menu (r14), as the other items carry them.
+            ...$this->resourceAccessEnvelope($i),
         ];
     }
 }

@@ -20,7 +20,18 @@
   ]) %}
 {% endif %}
 
-{% set capabilities = ['embedding_search', 'web_search', 'google_search', 'web_read', 'web_extract', 'web_scrap', 'generate_image', 'generate_document', 'generate_pdf']|filter(
+{# What the transcription tool can be handed (V5). Gated with the capability
+   that owns it, so a workspace without it cannot attach a recording nothing
+   will read. Kept to what the provider accepts -- see ConversationMediaCatalogue. #}
+{% set media_types = [] %}
+{% if option.features.tools.generate_media.is_enabled|default(false)
+  and workspace.subscription.plan.config.tools.generate_media|default(false) %}
+	{% set media_types = ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/webm', 'audio/x-m4a', 'video/mp4', 'video/mpeg', 'video/webm'] %}
+{% endif %}
+
+{% set canvas_enabled = option.features.tools.canvas.is_enabled|default(false) and workspace.subscription.plan.config.tools.canvas|default(false) %}
+
+{% set capabilities = ['embedding_search', 'web_search', 'google_search', 'web_read', 'web_extract', 'web_scrap', 'generate_media', 'generate_document', 'generate_pdf']|filter(
   cap => (option.features.tools[cap].is_enabled is defined
     ? option.features.tools[cap].is_enabled
     : cap in ['generate_document', 'generate_pdf'])
@@ -28,296 +39,173 @@
 ) %}
 
 {% set active_menu = '/app/chat' %}
-{% set toolLabels = {
-	'generate_image': __('Image générée'),
-	'generate_document': __('Document généré'),
-	'generate_pdf': __('PDF généré'),
-	'web_scrap': __('Site web analysé'),
-	'google_search': __('Recherche Google effectuée'),
-	'youtube': __('Vidéo YouTube récupérée'),
-	'web_search': __('Recherche web effectuée'),
-	'embedding_search': __('Fichiers importés recherchés'),
-	'key_facts': __('Faits clés récupérés'),
-	'get_memory': __('Mémoires récupérées'),
-	'save_memory': __('Mémoire mise à jour'),
-	'chat_history': __('Historique de conversation récupéré'),
-	'knowledge_base': __('Base de connaissances recherchée'),
-	'work_folder_context': __('Contexte du dossier récupéré'),
-	'editor_document_context': __('Contexte du document récupéré')
+{% set new_button = {
+  label: p__('button', 'New chat'),
+  link: new_chat_href,
 } %}
-{% set toolLabels = toolLabels|merge({
-	'web_read': __('Page web lue'),
-	'web_extract': __('Données web extraites'),
-	'site_map': __('Plan du site récupéré'),
-	'site_crawl': __('Exploration du site terminée'),
-	'web_monitor': __('Surveillance web terminée')
-}) %}
-{% set toolProcessingLabels = {
-	'generate_image': __('Génération de l’image...'),
-	'generate_document': __('Génération du document...'),
-	'generate_pdf': __('Génération du PDF...'),
-	'web_scrap': __('Analyse du site web...'),
-	'google_search': __('Recherche sur Google...'),
-	'youtube': __('Récupération de la vidéo YouTube...'),
-	'web_search': __('Recherche sur le web...'),
-	'embedding_search': __('Recherche dans les fichiers importés...'),
-	'key_facts': __('Récupération des faits clés...'),
-	'get_memory': __('Récupération des mémoires...'),
-	'save_memory': __('Enregistrement de la mémoire...'),
-	'chat_history': __('Récupération de l’historique...'),
-	'knowledge_base': __('Recherche dans la base de connaissances...'),
-	'work_folder_context': __('Récupération du contexte du dossier...'),
-	'editor_document_context': __('Lecture du document...')
+{# V5 Recents: the sidebar list reads the shared `recents` store, which chat.js
+   also writes through `history`. #}
+{% set recents = {
+	label: p__('nav', 'Chat'),
+	item_url: 'app/chat',
+	library_url: 'app/library/conversations',
+	api_type: 'conversations',
+	select: true,
 } %}
-{% set toolProcessingLabels = toolProcessingLabels|merge({
-	'web_read': __('Lecture web...'),
-	'web_extract': __('Extraction web...'),
-	'site_map': __('Cartographie du site...'),
-	'site_crawl': __('Exploration du site...'),
-	'web_monitor': __('Surveillance de la page...')
-}) %}
+{% set head = {
+	delete_modal: 'delete-modal',
+	own_delete_modal: false,
+	buttons: '/snippets/head/chat.twig',
+	actions: '/snippets/head/chat-actions.twig',
+} %}
 {% set xdata %}
 chat(
-{{ (model ?? option.features.chat.default_model ?? 'gpt-3.5-turbo')|json_encode|raw }},
+{{ (model ?? option.features.chat.default_model ?? 'gpt-4.1-mini')|json_encode|raw }},
 {{ services|json_encode|raw }},
 {{ (assistant ?? null )|json_encode|raw }},
 {{ (conversation ?? null )|json_encode|raw }},
 {{ types|json_encode|raw }},
-{{ toolLabels|json_encode|raw }},
-{{ toolProcessingLabels|json_encode|raw }},
-{{ __('Réflexion...')|json_encode|raw }},
-{{ __('Traitement...')|json_encode|raw }},
+{{ __('Thinking...')|json_encode|raw }},
+{{ __('Processing...')|json_encode|raw }},
 {{ {
+	'workspaceKnowledgeEndpoint': '/api/workspaces/' ~ workspace.id ~ '/knowledge/capability',
+	'workspaceKnowledgeLinkEndpoint': '/api/workspaces/' ~ workspace.id ~ '/microsoft/link/start',
+	'workspaceKnowledgeEnabled': workspace.subscription.plan.config.tools.search_workspace_knowledge|default(false),
 	'effortLabel': {
-		'none': __('Désactivé'),
+		'none': __('Off'),
+		'on': __('On'),
 		'minimal': __('Minimal'),
 		'low': __('Low'),
 		'medium': __('Medium'),
 		'high': __('High'),
 		'xhigh': __('Extra high'),
 		'max': __('Max'),
-	}
+	},
+	'apps': {
+		'imagine': option.features.imagine.is_enabled|default(false) ? true : false,
+		'video': option.features.video.is_enabled|default(false) ? true : false,
+		'voiceover': option.features.voiceover.is_enabled|default(false) ? true : false,
+		'transcriber': option.features.transcriber.is_enabled|default(false) ? true : false,
+	},
+	'mediaTypes': media_types,
+	'skippedLabel': __('Skipped'),
+	'pickedVoiceFallback': __('Voice chosen'),
+	'connectorTools': connector_tools|default({}),
+	'connectorInterfaces': connector_interfaces|default(false),
+	'connectorLabels': {
+		'tool': __('Connector tool'),
+		'using': __('Using :name...'),
+		'declined': __(':name — declined'),
+		'failed': __(':name — failed'),
+	},
 }|json_encode|raw }},
 {{ user|json_encode|raw }}
 )
 {% endset %}
 {% block title p__('title', 'Chat')|title %}
 
-{% block context_bar %}
-	<template x-if="isTemporary">
-		<div class="sticky top-0 z-10 bg-content text-main px-4 md:px-6 py-2" x-ref="incognitoBar">
-			<div class="flex items-center gap-4 justify-between">
-				<div class="flex items-center gap-2">
-					<i class="text-2xl ti ti-ghost-filled"></i>
-					<div class=" text-sm">{{ __('Incognito mode') }}</div>
-				</div>
-
-				<div class="flex items-center gap-4">
-					<template x-if="conversation">
-						<button type="button" data-testid="chat-save-temporary" class="button px-4 button-dimmed button-xs" :processing="isSavingConversation" :disabled="isSavingConversation || hasActiveGeneration" @click="saveTemporaryConversation()" x-tooltip.raw="{{ __('Save this conversation to history') }}">
-							{% include "/snippets/spinner.twig" %}
-							{{ p__('button', 'Save') }}
-						</button>
-					</template>
-
-					<button type="button" class="text-content-dimmed hover:text-main disabled:opacity-50" :disabled="hasActiveGeneration" aria-label="{{ __('Close') }}" x-tooltip.raw="{{ __('Close') }}" @click="turnOffIncognito()">
-						<i class="text-2xl ti ti-x"></i>
-					</button>
-				</div>
-			</div>
-		</div>
-	</template>
+{% block head %}
+	{% include "/snippets/head.twig" with {ref: 'conversation'} %}
 {% endblock %}
 
 {% block sidebar %}
-	<div class="hidden group-data-[key=history]/sidebar:block">
-		<div class="flex items-center justify-between p-4 border-b border-line sticky top-0 bg-main z-10">
-			<h2>{{ p__('heading', 'Historique') }}</h2>
+	{% include "/snippets/details.twig" with {
+		ref: 'conversation',
+		insights: '/snippets/details/chat.twig',
+	} %}
 
-			<button type="button" class="text-content-dimmed hover:text-content" @click="sidebar.close()" x-tooltip.raw.placement.left="{{ __('Fermer') }}">
-				<i class="text-2xl ti ti-x"></i>
-			</button>
-		</div>
+	{% if canvas_enabled %}
+		{% include "/snippets/canvas.twig" %}
+	{% endif %}
 
-		<div class="flex flex-col">
-			<template x-if="pinnedHistory.length > 0">
-				<div>
-					<div class="px-4 py-2 text-[11px] font-semibold tracking-wide text-content-dimmed uppercase">
-						{{ __('Épinglé') }}
-					</div>
-
-					<template x-for="i in pinnedHistory" :key="`pinned-${i.id}`">
-						<div class="group/history relative border-b border-line-dimmed" :class="conversation?.id == i.id ? 'bg-line-dimmed/60' : ''">
-							<a :href="`app/chat/${i.id}`" class="flex gap-3 items-start p-4 pe-12 hover:bg-line-dimmed/40" :aria-busy="loadingConversationId === i.id ? 'true' : 'false'" @click.prevent="openConversation(i)">
-								<x-avatar :title="i.title" class="shrink-0"></x-avatar>
-
-								<div class="min-w-0 overflow-hidden">
-									<div x-text="i.title || `{{ __('Ressource sans titre') }}`" class="overflow-hidden text-sm text-ellipsis text-nowrap max-w-full" :class="i.title ? '' : 'text-content-dimmed'"></div>
-
-									<div class="flex">
-										<x-time :datetime="i.updated_at || i.created_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-									</div>
-								</div>
-							</a>
-
-							<button type="button" class="absolute top-4 right-4 text-content-dimmed transition hover:text-content" x-tooltip.raw="{{ __('Désépingler') }}" @click.stop="toggleConversationPin(i)">
-								<i class="text-base ti ti-pinned-filled"></i>
-							</button>
-						</div>
-					</template>
-				</div>
-			</template>
-
-			<template x-if="recentHistory.length > 0">
-				<div>
-					<div class="px-4 py-2 text-[11px] font-semibold tracking-wide text-content-dimmed uppercase">
-						{{ __('Récent') }}
-					</div>
-
-					<template x-for="i in recentHistory" :key="`recent-${i.id}`">
-						<div class="group/history relative border-b border-line-dimmed" :class="conversation?.id == i.id ? 'bg-line-dimmed/60' : ''">
-							<a :href="`app/chat/${i.id}`" class="flex gap-3 items-start p-4 pe-12 hover:bg-line-dimmed/40" :aria-busy="loadingConversationId === i.id ? 'true' : 'false'" @click.prevent="openConversation(i)">
-								<x-avatar :title="i.title" class="shrink-0"></x-avatar>
-
-								<div class="min-w-0 overflow-hidden">
-									<div x-text="i.title || `{{ __('Ressource sans titre') }}`" class="overflow-hidden text-sm text-ellipsis text-nowrap max-w-full" :class="i.title ? '' : 'text-content-dimmed'"></div>
-
-									<div class="flex">
-										<x-time :datetime="i.updated_at || i.created_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-									</div>
-								</div>
-							</a>
-
-							<button type="button" class="absolute top-4 right-4 text-content-dimmed opacity-0 transition group-hover/history:opacity-100 hover:text-content" x-tooltip.raw="{{ __('Épingler') }}" @click.stop="toggleConversationPin(i)">
-								<i class="text-base ti ti-pin"></i>
-							</button>
-						</div>
-					</template>
-				</div>
-			</template>
-
-			<template x-if="!historyLoaded">
-				<div class="my-8 flex justify-center">
-					<button type="button" @click="fetchHistory()" class="font-semibold hover:underline text-sm">
-						{{ __('Charger plus') }}
-					</button>
-				</div>
-			</template>
-
-			<template x-if="historyLoaded && history.length === 0">
-				<div class="p-4 text-content-dimmed">
-					{{ __('Aucune conversation pour le moment') }}
-				</div>
-			</template>
-		</div>
+	{# Avatawork's work pane (deliverables, sources, automations), beside
+	   Details and Canvas; the head bar's "…" menu toggles it. #}
+	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
+		{% include "snippets/chat/side-panel.twig" %}
 	</div>
-{% endblock %}
-
-{% block toolbar %}
-	<template x-if="!isTemporary">
-		<div class="absolute z-10 top-4 end-10 hidden md:flex gap-2 transition-all ease-in">
-			{% if option.features.chat.temporary_chat.is_enabled|default(false) and workspace.subscription.plan.config.chat.temporary_chat|default(false) %}
-				<template x-if="!conversation">
-					<button type="button" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Incognito mode') }}" @click="turnOnIncognito()">
-						<i class="text-2xl ti ti-ghost"></i>
-					</button>
-				</template>
-			{% endif %}
-
-			<a href="{{ new_chat_href }}" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Nouvelle conversation') }}">
-				<i class="text-2xl ti ti-square-rounded-plus"></i>
-			</a>
-
-			<a href="app/library/conversations" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Historique') }}" @click.prevent="sidebar.open('history')">
-				<i class="text-2xl ti ti-file-stack"></i>
-			</a>
-		</div>
-	</template>
 {% endblock %}
 
 {% block template %}
 	<div class="flex flex-col gap-4 grow">
 		<div class="relative" :class="conversation ? '' : 'flex justify-center my-auto'">
 			<template x-if="!conversation">
-				<div
-					class="flex flex-col gap-6 my-10 text-center transition-all duration-1000 ease-out md:my-0"
-					:class="isTemporary ? 'grayscale-100 opacity-90' : ''"
-					data-testid="chat-empty-state">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#00A6FB] to-[#006ABF] tool-icon">
-						<div class="bg-linear-to-br from-[#00A6FB] to-[#006ABF]"></div>
+				<div class="flex flex-col gap-6 my-10 text-center md:my-0" data-testid="chat-empty-state">
+					<template x-if="assistant?.avatar">
+						<x-avatar :src="assistant.avatar" class="mx-auto size-16 private-grey"></x-avatar>
+					</template>
 
-						{% include "snippets/icons/chat.twig" %}
+					<template x-if="!assistant?.avatar">
+						<div class="mx-auto size-16 bg-linear-to-br from-[#00A6FB] to-[#006ABF] tool-icon">
+							<div class="bg-linear-to-br from-[#00A6FB] to-[#006ABF]"></div>
+							{% include "snippets/icons/chat.twig" %}
+						</div>
+					</template>
+
+					<div class="flex flex-col gap-2 items-center">
+						<template x-if="assistant">
+							<div class="flex flex-col gap-1 items-center">
+								<h1 x-text="assistant.name"></h1>
+								<p class="text-lg font-light" x-text="assistant.description"></p>
+							</div>
+						</template>
+
+						<template x-if="!assistant">
+							<div class="flex flex-col gap-1 items-center">
+								<h1>{{ p__('heading', 'Chat with AI') }}</h1>
+								<p class="text-lg font-light">
+									{{ __('Fast, smart, and always ready to assist.') }}
+								</p>
+							</div>
+						</template>
+
+						{# L'équipe d'Agents, comme les visages de l'accueil d'Atoms (25/09). #}
+						<template x-if="!assistant && !$store.privateMode?.active && agents.length > 0">
+							<div class="flex gap-2 justify-center mt-2" data-testid="chat-agent-team">
+								<template x-for="agent in agents.slice(0, 8)" :key="agent.id">
+									<button type="button" class="rounded-full" @click="chooseAgent(agent.id); $nextTick(() => $refs.prompt?.focus())" x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name" :aria-label="agent.name">
+										<x-avatar length="1" :title="agent.name" :src="agent.avatar"></x-avatar>
+									</button>
+								</template>
+							</div>
+						</template>
+
+						{% include "/snippets/private-note.twig" %}
 					</div>
 
-					<template x-if="assistant">
-						<div>
-							<h1 x-text="assistant?.name || ''"></h1>
-							<p class="mt-1 text-lg font-light text-content-dimmed" x-text="assistant?.description || ''"></p>
-						</div>
-					</template>
-
-					<template x-if="!assistant">
-						<div>
-							<h1>{{ p__('heading', 'Discuter avec l’IA') }}</h1>
-							<p class="mt-1 text-lg font-light text-content-dimmed">
-								{{ __('Rapide, intelligent et toujours prêt à vous aider.') }}
+					{# Avatawork: the accounts this assistant's tools need. Without one
+					   the assistant simply lacks the tool and answers badly for a
+					   reason nobody sees in the thread. #}
+					{% if composio_invitation.items|default([])|length > 0 %}
+						<div class="flex flex-col gap-2 items-center">
+							<p class="text-sm text-content-dimmed">
+								{{ __('Connect your accounts so the assistant can use them.') }}
 							</p>
-						</div>
-					</template>
 
-					<template x-if="selectedWorkFolderId">
-						<button type="button" class="mx-auto inline-flex max-w-full items-center gap-2 rounded-full border border-line px-3 py-2 text-sm text-content-dimmed hover:border-content hover:text-content" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Contexte de travail') }}">
-							<span class="inline-flex size-2 shrink-0 rounded-full bg-success"></span>
-							<span class="shrink-0">{{ __('Contexte actif') }}</span>
-							<span class="min-w-0 truncate font-semibold text-content" x-text="workFolderDisplayName()"></span>
-							<i class="ti text-xs" :class="workFolderLoading ? 'ti-loader animate-spin' : 'ti-caret-up-down-filled'"></i>
-						</button>
-					</template>
+							<div class="flex flex-wrap gap-2 justify-center">
+								{% for tool in composio_invitation.items %}
+									<a href="composio/connexion/{{ tool.slug }}" class="button button-sm button-outline">
+										{% if tool.logo %}
+											<img src="{{ tool.logo }}" alt="" width="16" height="16" loading="lazy" class="object-contain size-4" onerror="this.remove()">
+										{% else %}
+											<i class="ti ti-plug-connected"></i>
+										{% endif %}
+
+										{{ __('Connect %s', tool.label) }}
+									</a>
+								{% endfor %}
+
+								{# Others wait on the Connectors page: named, never listed here. #}
+								{% if composio_invitation.more %}
+									<a href="app/settings/connections" class="button button-sm button-ghost">{{ p__('composio', 'All connectors') }}<i class="ti ti-arrow-right"></i></a>
+								{% endif %}
+							</div>
+						</div>
+					{% endif %}
 				</div>
 			</template>
 
 			<template x-if="conversation">
 				<div class="flex flex-col gap-4">
-					<div class="grow">
-						<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="conversation.title">
-							<textarea placeholder="{{ __('Ressource sans titre') }}" autocomplete="off" x-model="conversation.title" rows="1" @input.debounce.750ms="save(conversation)" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
-						</div>
-
-						<template x-if="!conversation.is_temporary">
-							<div class="mt-1">
-								<x-uuid x-text="conversation.id"></x-uuid>
-							</div>
-						</template>
-					</div>
-
-					<div class="flex gap-4 items-center">
-						<div class="flex gap-4 items-center me-auto">
-							<template x-if="!conversation.is_temporary">
-								{% include "snippets/audience.twig" with {ref: 'conversation'} %}
-							</template>
-
-							<template x-if="conversation.is_pinned">
-								<span class="inline-flex gap-1 items-center rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
-									<i class="ti ti-pinned-filled text-sm"></i>
-									{{ __('Épinglé') }}
-								</span>
-							</template>
-
-							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-								<span class="flex gap-1 items-center text-sm text-content-dimmed">
-									<i class="text-base ti ti-coins"></i>
-									<x-credit :data-value="conversation.cost" format="{{ __(":count credits") }}"></x-credit>
-								</span>
-							{% endif %}
-						</div>
-
-						<template x-if="!conversation.is_temporary">
-							<button @click="modal.open('delete-modal');" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content group">
-								<i class="text-xl ti ti-trash group-hover:text-failure"></i>
-							</button>
-						</template>
-					</div>
-
 					<template x-if="conversation.meta?.migration">
 						<div class="text-xs text-content-dimmed">
 							<i class="ti ti-info-square-rounded"></i>
@@ -355,9 +243,18 @@ chat(
 						</div>
 					</template>
 
-					<div class="flex flex-col gap-6 md:gap-10 mt-6">
-						<template x-for="node in tree">
-							<div class="last:min-h-[calc(100dvh-18rem)] lg:last:min-h-[calc(100dvh-15.5rem)] has-[[data-editing]]:[&_[data-branch-nav]]:hidden">
+					<div class="flex flex-col gap-6 md:gap-10 mt-6"
+						@connector-view:message.window="sendFromInterface($event.detail)">
+						<template x-for="node in tree" :key="node.children[node.index]?.id">
+							{# Le dernier échange réserve une hauteur d'écran pendant la
+							   génération, pour que la question reste en haut et que la
+							   réponse s'écrive dessous. Cette réserve restait ensuite en
+							   place : une réponse courte laissait un vide d'un écran et
+							   le défilement jusqu'en bas chassait les messages
+							   précédents hors de vue. Elle ne dure plus que le temps de
+							   la génération. #}
+							<div class="has-[[data-editing]]:[&_[data-branch-nav]]:hidden"
+								:class="hasActiveGeneration ? 'last:min-h-[calc(100dvh-18rem)] lg:last:min-h-[calc(100dvh-15.5rem)]' : ''">
 								{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
 								<template x-if="node.children.length > 1">
@@ -379,642 +276,122 @@ chat(
 								</template>
 							</div>
 						</template>
+
+						{# A preset conversation whose seed turn was never answered
+						   (tab closed mid-stream, request failed): offer the start
+						   the page would have made on arrival. #}
+						<template x-if="canResumePreset">
+							<div class="flex ps-8">
+								<button type="button" class="button button-sm" @click="generateFrom(getLastMessage().id)">
+									{{ p__('button', 'Generate') }}
+								</button>
+							</div>
+						</template>
 					</div>
 				</div>
 			</template>
 
-			<button x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-md border-line bg-main" x-tooltip.raw="{{ __('Répondre') }}" @click="selectQuote">
-				<i class="text-lg ti ti-corner-down-right"></i>
-				{{ p__('button', 'Répondre') }}
-			</button>
+			{#
+				Selection bar. It stays the element JS positions and toggles —
+				handleTextSelection() writes its dataset and coordinates — but now
+				carries two actions instead of one.
+			#}
+			{% include "snippets/chat/selection-bar.twig" with {
+				show_side_discussion: brainstorm_module is defined and brainstorm_module
+			} %}
 		</div>
 	</div>
 
-	<modal-element name="models">
-		<div @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Modèles') }}</h2>
-
-				<button type="button" class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()">
-					<i class="text-xl ti ti-x"></i>
-				</button>
-			</div>
-
-			<div class="flex flex-col gap-2">
-				<input type="text" class="mt-2 input" placeholder="{{ __('Rechercher des modèles') }}" x-model="query">
-
-				<div class="scroll-area">
-					<div class="mb-3 flex flex-wrap gap-1">
-						<template x-for="category in modelCategoryTabs" :key="category.key">
-							<button type="button" class="button button-xs" :class="modelCategoryFilter === category.key ? 'button-dimmed' : 'button-outline'" @click="modelCategoryFilter = category.key">
-								<span x-text="category.label"></span>
-								<span class="badge badge-outline text-[10px]" x-text="category.count"></span>
-							</button>
-						</template>
-					</div>
-					<div class="grid grid-cols-1 gap-1">
-						<template x-for="m in adapters" :key="m.key + '-' + m.model.key">
-							<template x-if="search(query, m, 'adapter') && (modelCategoryFilter === 'all' || adapterCategory(m).key === modelCategoryFilter)">
-								<div class="relative flex group" :class="m.model.granted ? null : 'opacity-50 hover:opacity-100'">
-									<button type="button" data-testid="chat-model-option" :data-model-name="m.model.name" :data-model-granted="m.model.granted ? 'true' : 'false'" :data-model-premium="m.model.config?.premium ? 'true' : 'false'" :data-model-tools="(m.model.tools || m.model.config?.tools || m.model.capabilities?.function_calling || m.model.capabilities?.tools || m.model.config?.capabilities?.function_calling || m.model.config?.capabilities?.tools) ? 'true' : 'false'" @click="chooseAdapter(m)" class="box w-full flex flex-col text-start gap-4">
-										<div class="flex items-center gap-2">
-											<x-avatar :mask="m.model.icon" :icon="!m.model.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
-
-											<div class="flex flex-col min-w-0">
-												<div class="flex flex-wrap items-center gap-1.5">
-													<h3 class="text-sm line-clamp-2" x-text="m.model.name" :title="m.model.name"></h3>
-													<span class="badge badge-outline text-xs" x-text="m.model.chat_category_label || modelCategoryLabel(m)"></span>
-													<template x-if="m.model.config?.premium">
-														<span class="badge badge-outline text-xs">{{ __('Premium') }}</span>
-													</template>
-												</div>
-											</div>
-										</div>
-
-										<template x-if="m.model.config?.premium">
-											<p class="text-xs text-content-dimmed">{{ __('Analyse multi-modèles, coût supérieur') }}</p>
-										</template>
-
-										<template x-if="m.model.description">
-											<p x-text="m.model.description" class="text-xs text-content-dimmed line-clamp-4"></p>
-										</template>
-
-										<div class="flex items-center gap-1 mt-auto">
-											<template x-if="m.model.modalities?.input?.includes('image')">
-												<i class="ti ti-photo text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Peut analyser les images') }}"></i>
-											</template>
-
-											<template x-if="m.model.capabilities?.function_calling">
-												<i @click.stop="modal.open('supercharged')" class="ti ti-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Outils avancés activés') }}"></i>
-											</template>
-
-											<template x-if="m.model.capabilities?.reasoning">
-												<i class="ti ti-brain text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Raisonnement activé') }}"></i>
-											</template>
-
-											<template x-if="m.model.attributes?.preview">
-												<i class="ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Expérimental') }}"></i>
-											</template>
-
-											<template x-if="m.model.attributes?.turbo">
-												<i class="ti ti-progress-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Optimisé pour la vitesse') }}"></i>
-											</template>
-										</div>
-
-										<template x-if="!m.model.granted">
-											<span class="flex items-center w-full gap-1">
-												<i class="ti ti-diamond"></i>
-												<span class="text-xs">{{ __('Changer de forfait') }}</span>
-											</span>
-										</template>
-									</button>
-
-									<template x-if="m.model.granted && !m.pinned">
-										<button type="button" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Épingler') }}" @click="togglePin(m, 'model')"></button>
-									</template>
-
-									<template x-if="m.model.granted && m.pinned">
-										<button type="button" class="ti ti-pinned-filled text-base text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Désépingler') }}" @click="togglePin(m, 'model')"></button>
-									</template>
-
-									<template x-if="!m.model.granted">
-										<a href="app/billing" class="full"></a>
-									</template>
-
-									<a :href="`app/models/?model=${m.model.key}`" target="_blank" class="ti ti-arrow-up-right absolute bottom-4 text-content-dimmed hover:text-content right-4 transition-all invisible group-hover:visible translate-y-2 -translate-x-2 group-hover:translate-y-0 group-hover:translate-x-0 group-hover:delay-1000" x-tooltip.raw="{{ __('Voir les détails du modèle') }}"></a>
-								</div>
-							</template>
-						</template>
-					</div>
-				</div>
-			</div>
-		</div>
-	</modal-element>
-
-	<modal-element name="delete-modal">
-		<template x-if="conversation">
-			<form class="flex flex-col gap-6 items-center modal" @submit.prevent="remove(conversation);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Do you really want to delete the conversation?') }}
-					</div>
-
-					<p class="text-sm text-content-dimmed">
-						{{ __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.') }}
-					</p>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'No, cancel') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isDeleting">
-						{% include "/snippets/spinner.twig" %}
-
-						{{ p__('button', 'Yes, delete') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
-
-	<modal-element name="options">
-		<form @submit.prevent="applyOptions" class="flex flex-col gap-6 modal">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
-
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
-			</div>
-
-			<div>
-				<label>{{ p__('label', 'Modèle et assistant') }}</label>
-
-				<button type="button" class="flex relative gap-2 items-center mt-1 w-full text-start box hover:border-line group" @click="modal.open('assistant-list-modal')">
-					<x-avatar class="mt-0.5" :icon="options?.assistant ? 'box' : 'sparkles'" :src="options?.assistant ? options.assistant.avatar : `{{ option.features.chat.avatar is defined and option.features.chat.avatar ? option.features.chat.avatar : null }}`"></x-avatar>
-
-					<div class="grow">
-						<div class="flex gap-2 items-start">
-							<h3 x-text="options?.assistant ? options.assistant.name : `{{ option.features.chat.name ?? 'AI' }}`" class="line-clamp-1"></h3>
-						</div>
-
-						<template x-if="options?.assistant && options.assistant.expertise">
-							<div class="text-sm text-content-dimmed" x-text="options.assistant.expertise"></div>
-						</template>
-
-						<template x-if="!options?.assistant">
-							<div class="text-sm text-content-dimmed">
-								{{ __('Universal AI bot') }}
-							</div>
-						</template>
-					</div>
-
-					<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
-				</button>
-
-				{% include "snippets/chat/options-model-picker.twig" %}
-
-				<button type="button" class="hidden" @click="modelCategoryFilter = adapterCategory(options?.adapter || adapter).key; modal.open('models')">
-					<x-avatar :mask="options?.adapter?.model.icon" :icon="!options?.adapter?.model.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
-
-					<div class="grow">
-						<div class="flex gap-2 items-start">
-							<h3 x-text="options?.adapter ? options.adapter.model.name : `{{ __('Choisir un modèle') }}`" class="line-clamp-1"></h3>
-						</div>
-
-						<template x-if="options?.adapter">
-							<div class="text-sm text-content-dimmed line-clamp-1" x-text="options.adapter.model.description || ''"></div>
-						</template>
-					</div>
-
-					<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
-				</button>
-			</div>
-
-			<div>
-				<button type="submit" class="w-full button">
-					{{ p__('button', 'Confirmer') }}
-				</button>
-			</div>
-		</form>
-	</modal-element>
-
-	<modal-element name="assistant-list-modal">
-		<div class="flex flex-col gap-6 modal">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Assistants') }}</h2>
-
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
-			</div>
-
-			<div class="flex flex-col gap-2">
-				<input type="text" class="mt-2 input" placeholder="{{ __('Rechercher des assistants') }}" x-model="query">
-
-				<div class="scroll-area">
-					<div class="grid grid-cols-2 gap-1">
-						<div class="relative flex group">
-							<button type="button" @click="chooseAssistant(null)" class="box w-full flex flex-col items-center text-center gap-4">
-								<div class="flex flex-col items-center gap-2">
-									<x-avatar icon="box" :src="`{{ option.features.chat.avatar is defined and option.features.chat.avatar ? option.features.chat.avatar : null }}`" :title="`{{ option.features.chat.name ?? 'AI' }}`"></x-avatar>
-
-									<div class="flex flex-col items-center">
-										<h3 class="text-sm line-clamp-1" x-text="`{{ option.features.chat.name ?? 'AI' }}`"></h3>
-										<div class="text-xs text-content-dimmed line-clamp-1" x-text="`{{ __('Universal AI bot') }}`"></div>
-									</div>
-								</div>
-							</button>
-						</div>
-
-						<template x-for="a in assistants" :key="a.id">
-							<template x-if="search(query, a, 'assistant')">
-								<div class="relative flex group" :class="a.granted ? null : 'opacity-50 hover:opacity-100'">
-									<button type="button" @click="chooseAssistant(a)" class="box w-full flex flex-col text-center items-center gap-4">
-										<div class="flex flex-col items-center gap-2">
-											<x-avatar icon="box" :src="a.avatar" :title="a.name"></x-avatar>
-
-											<div class="flex flex-col">
-												<h3 class="text-sm line-clamp-1" x-text="a.name" :title="a.name"></h3>
-												<template x-if="a.expertise">
-													<div class="text-xs text-content-dimmed line-clamp-1" x-text="a.expertise"></div>
-												</template>
-											</div>
-										</div>
-
-										<template x-if="a.description">
-											<p x-text="a.description" class="text-xs text-content-dimmed line-clamp-3"></p>
-										</template>
-
-										<template x-if="!a.granted">
-											<span class="flex items-center justify-center w-full gap-1">
-												<i class="ti ti-diamond"></i>
-												<span class="text-xs">{{ __('Changer de forfait') }}</span>
-											</span>
-										</template>
-									</button>
-
-									<template x-if="a.granted && !a.pinned">
-										<button type="button" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Épingler') }}" @click="togglePin(a, 'assistant')"></button>
-									</template>
-
-									<template x-if="a.granted && a.pinned">
-										<button type="button" class="ti ti-pinned-filled text-base text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Désépingler') }}" @click="togglePin(a, 'assistant')"></button>
-									</template>
-
-									<template x-if="!a.granted">
-										<a href="app/billing" class="full"></a>
-									</template>
-								</div>
-							</template>
-						</template>
-					</div>
-				</div>
-			</div>
-		</div>
-	</modal-element>
-
-	<modal-element name="work-folder-context">
-		<div class="flex flex-col gap-6 modal max-w-[min(42rem,calc(100vw-2rem))] overflow-x-hidden">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Contexte de travail') }}</h2>
-
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
-			</div>
-
-			<div class="flex flex-col gap-3 min-w-0 overflow-x-hidden">
-				<input type="search" class="input min-w-0 w-full" placeholder="{{ p__('placeholder', 'Rechercher un dossier') }}" x-model="workFolderQuery">
-
-				<div class="scroll-area overflow-x-hidden">
-					<div class="grid gap-1 min-w-0 overflow-x-hidden">
-						<button type="button" class="box flex items-center gap-3 text-start hover:border-line min-w-0 overflow-hidden" @click="clearWorkFolder()">
-							<x-avatar icon="folder-off" class="avatar-sm"></x-avatar>
-
-							<div class="min-w-0 overflow-hidden">
-								<div class="font-semibold">{{ __('Aucun dossier') }}</div>
-								<div class="text-xs text-content-dimmed">{{ __('Utiliser la conversation sans contexte de dossier.') }}</div>
-							</div>
-
-							<template x-if="!selectedWorkFolderId">
-								<i class="ms-auto text-2xl ti ti-square-rounded-check-filled text-success"></i>
-							</template>
-						</button>
-
-						<template x-if="workFoldersLoading && workFolders.length === 0">
-							<div class="grid gap-1">
-								<div class="box skeleton h-16"></div>
-								<div class="box skeleton h-16"></div>
-								<div class="box skeleton h-16"></div>
-							</div>
-						</template>
-
-						<template x-if="!workFoldersLoading && workFolders.length === 0">
-							<div class="p-4 text-sm text-content-dimmed">
-								{{ __('Aucun dossier trouvé.') }}
-							</div>
-						</template>
-
-						<template x-for="folder in workFolders" :key="folder.id">
-							<button type="button" class="box flex items-center gap-3 text-start hover:border-line min-w-0 overflow-hidden" @click="chooseWorkFolder(folder)">
-								<span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-line-dimmed text-content-dimmed">
-									<i class="text-lg" :class="folder.type === 'client' ? 'ti ti-building' : 'ti ti-folder'"></i>
-								</span>
-
-								<div class="min-w-0 grow overflow-hidden">
-									<div class="font-semibold truncate" x-text="folder.name"></div>
-									<div class="flex flex-wrap items-center gap-2 text-xs text-content-dimmed min-w-0">
-										<span class="badge shrink-0 max-w-full whitespace-normal break-words" x-text="workFolderContextLabel(folder)"></span>
-										<span class="min-w-0 max-w-full truncate" x-show="workFolderContextDescription(folder)" x-text="workFolderContextDescription(folder)"></span>
-									</div>
-								</div>
-
-								<template x-if="selectedWorkFolderId === folder.id">
-									<i class="ms-auto text-2xl ti ti-square-rounded-check-filled text-success"></i>
-								</template>
-							</button>
-						</template>
-					</div>
-				</div>
-			</div>
-		</div>
-	</modal-element>
-
-	{% include "snippets/chat/save-memory-output-modal.twig" %}
-
-	{% include "snippets/supercharged.twig" %}
-
-	<modal-element name="attachments">
-		<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Fichiers joints') }}</h2>
-
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
-			</div>
-
-			<template x-if="files.length > 0">
-				<div class="flex flex-col gap-1">
-					<template x-for="(file, index) in files" :key="index">
-						<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group">
-							<div class="flex justify-center items-center size-10 shrink-0">
-								<template x-if="file.type.startsWith('image/')">
-									<img :src="previewUrl(file)" alt="" class="object-cover object-center w-full h-full rounded-lg"/>
-								</template>
-
-								<template x-if="!file.type.startsWith('image/')">
-									<i class="text-2xl ti ti-file-description"></i>
-								</template>
-							</div>
-
-							<div class="flex min-w-0 flex-col gap-0.5 shrink">
-								<div class="flex min-w-0 items-center gap-2 text-sm font-bold">
-									<span class="min-w-0 truncate" x-text="file.name">{{ __('File') }}</span>
-								</div>
-
-								<div class="min-w-0 truncate text-xs text-content-dimmed">
-									<span class="uppercase" x-text="file.type"></span>
-									·
-									<x-filesize :data-value="file.size"></x-filesize>
-								</div>
-							</div>
-
-							<button type="button" class="text-2xl ms-auto ti ti-trash text-content-dimmed opacity-0 group-hover:opacity-100 transition-all hover:text-failure" @click="removeFile(index)"></button>
-						</div>
-					</template>
-				</div>
-			</template>
-
-			<template x-if="files.length === 0">
-				<div class="flex relative flex-col gap-4 items-center p-10 group bg-line-super-dimmed/50 border border-line-dimmed rounded-lg">
-					<div class="flex flex-col gap-1 items-center text-center">
-						<h3>{{ p__('heading', 'Aucun fichier joint') }}</h3>
-						<p class="text-sm text-content-dimmed">{{ p__('info', 'Aucun fichier joint pour le moment.') }}</p>
-					</div>
-
-					<div>
-						<button type="button" @click="$refs.file.click()" class="button button-sm button-outline">
-							<i class="ti ti-plus"></i>
-							{{ p__('button', 'Ajouter des fichiers') }}
-						</button>
-					</div>
-				</div>
-			</template>
-
-			<div class="flex flex-col gap-2">
-				<template x-if="files.length < maxFiles && files.length > 0">
-					<button type="button" class="button w-full" @click="$refs.file.click()">
-						<i class="ti ti-plus"></i>
-						{{ p__('button', 'Ajouter des fichiers') }}
-					</button>
-				</template>
-
-				<button type="submit" class="w-full button button-outline">
-					{{ p__('button', 'Fermer') }}
-				</button>
-			</div>
-		</form>
-	</modal-element>
+	{% include "snippets/chat/modals.twig" %}
+
+	{# V5: audience at page level, its chip in Details. With Avatawork's scoped
+	   access there is no local modal; this keeps the conversation in step
+	   with the shared access panel. #}
+	{% include "/snippets/audience.twig" with {
+		ref: 'conversation',
+		with_chip: false,
+		access_resource_type: 'library_item',
+		access_resource_id_expression: 'conversation.id'
+	} %}
+
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete chat'),
+		resource: 'conversation',
+		action: 'remove(conversation)',
+		message: __('Do you really want to delete the conversation?'),
+		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	} %}
 {% endblock %}
 
 {% block footer %}
 	<div class="sticky bottom-0 z-40 mt-auto">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
-		<div class="relative bg-main">
-			{% include "snippets/chat/scroll-to-bottom.twig" %}
-			{% include "snippets/chat/session-limit-banner.twig" %}
+		<div class="relative">
+			{# Canvas comments waiting to be sent: their own strip above the box,
+			   the shape of the session-usage notice. #}
+			<template x-if="($store.canvas?.comments?.length || 0) > 0">
+				<div class="flex flex-col mx-6 rounded-t-3xl border border-line border-b-0 bg-line-dimmed text-sm" x-data="{ expanded: window.innerWidth >= 1024 }">
+					<div class="flex gap-2 items-center px-4 py-2">
+						<i class="text-base ti ti-message-2 text-content-dimmed"></i>
 
-			<form @submit.prevent="{{ workspace.subscription.plan.config.chat.is_enabled|default(false) ? 'submit' : '' }}">
-				<template x-if="adapter && adapter.file_types.length > 0">
-					<x-dropzone>
-						<input type="file" multiple @change="addFiles($refs.file.files).finally(() => $refs.file.value = null)" name="files[]" :accept="adapter.file_accept" class="hidden" x-ref="file">
+						<span class="min-w-0 truncate">
+							<span x-text="$store.canvas.comments.length"></span>
+							<span x-text="$store.canvas.comments.length === 1 ? {{ __('comment on')|json_encode|e('html_attr') }} : {{ __('comments on')|json_encode|e('html_attr') }}"></span>
+							<span class="font-bold" x-text="$store.canvas.commentTitle"></span>
+						</span>
 
-						<div class="flex flex-col gap-6 items-center">
-							<i class="text-6xl ti ti-upload text-content-dimmed"></i>
-							<div class="flex flex-col gap-2 text-center max-w-[30rem]">
-								<h2>{{ p__('heading', 'Déposez les fichiers ici') }}</h2>
-
-								<div class="text-sm text-content-dimmed" x-text="adapter.file_types.join(', ')"></div>
-							</div>
-						</div>
-					</x-dropzone>
-				</template>
-
-				<div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 py-3">
-					<button type="button" class="flex shrink-0 items-center" @click="showOptions()" x-tooltip.placement="assistant ? assistant.name : `{{ option.features.chat.name|default(p__('heading', 'Chat IA')) }}`">
-						<template x-if="assistant">
-							<x-avatar data-testid="chat-composer-avatar" length="1" class="avatar-sm hover:outline-line-dimmed hover:outline-offset-1 hover:outline-2" :src="assistant.avatar" icon="box"></x-avatar>
-						</template>
-
-						<template x-if="!assistant">
-							<x-avatar data-testid="chat-composer-avatar" length="1" class="avatar-sm hover:outline-line-dimmed hover:outline-offset-1 hover:outline-2" src="{{ option.features.chat.avatar|default(null) }}" icon="box"></x-avatar>
-						</template>
-					</button>
-
-					<div class="relative shrink-0" @click.outside="closeModelPicker()" @keydown.escape.window="closeModelPicker()">
-						<template x-if="adapter">
-							<button type="button" data-testid="chat-model-picker-open" class="capitalize button button-xs button-dimmed max-w-[16rem] shrink-0 sm:max-w-[20rem]" @click.stop="toggleModelPicker()">
-								<span class="truncate" x-text="modelCategoryLabel(adapter)"></span>
-								<span class="badge badge-outline max-w-28 truncate text-[10px] sm:max-w-40" x-text="adapter.model.name"></span>
-								<template x-if="adapter.model.config?.premium">
-									<span class="badge badge-outline text-[10px]">{{ __('Premium') }}</span>
-								</template>
-								<i class="ti ti-caret-up-down-filled text-xs"></i>
+						<div class="flex gap-1 items-center ms-auto shrink-0">
+							<button type="button"
+								class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content"
+								:aria-label="expanded ? {{ p__('label', 'Collapse')|json_encode|e('html_attr') }} : {{ p__('label', 'Expand')|json_encode|e('html_attr') }}"
+								@click="expanded = !expanded">
+								<i class="text-base ti" :class="expanded ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
 							</button>
-						</template>
 
-						{% include "snippets/chat/model-picker-popover.twig" %}
-					</div>
-
-					<a href="{{ new_chat_href }}" data-testid="chat-new-conversation-sticky" class="button button-xs button-dimmed shrink-0 px-2" aria-label="{{ __('Nouvelle conversation') }}" x-tooltip.raw="{{ __('Nouvelle conversation') }}">
-						<i class="ti ti-square-rounded-plus"></i>
-					</a>
-
-					{% include "snippets/chat/attachment-stack.twig" %}
-
-					<div class="ms-auto flex shrink-0 items-center gap-1">
-						<template x-if="assistant?.model && assistant.model !== adapter?.model.key && isModelGranted(assistant.model)">
-							<button type="button" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Utiliser le modèle recommandé') }}" @click="selectModel(assistant.model)">
-								<i class="ti ti-arrow-up-left"></i>
-							</button>
-						</template>
-
-						<template x-if="adapter && adapter.model.modalities?.input?.includes('image')">
-							<i class="cursor-auto ti ti-photo text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Vision IA activée') }}"></i>
-						</template>
-
-						{% if capabilities|length > 0 %}
-							<template x-if="adapter && (adapter.model.capabilities?.function_calling)">
-								<button type="button" @click="modal.open('supercharged')" class="ti ti-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Outils avancés activés') }}"></button>
-							</template>
-						{% endif %}
-
-						{% include "snippets/chat/reasoning-control.twig" %}
-					</div>
-				</div>
-
-				{% include "snippets/chat/unavailable-model.twig" %}
-
-				<div
-					class="relative rounded-3xl bg-line-dimmed p-0.5 shadow-xs transition-all duration-300 ease-out has-[textarea:focus]:bg-linear-to-br has-[textarea:focus]:from-gradient-from has-[textarea:focus]:to-gradient-to has-[textarea:focus]:shadow-lg has-[textarea:focus]:shadow-content/10"
-					data-testid="chat-composer-glow">
-					<template x-if="quote">
-						<div class="flex gap-2 border-2 border-main border-b-0 items-start p-2 ps-3 text-sm rounded-t-[1.375rem] bg-line-super-dimmed text-content-dimmed">
-
-							<i class="w-6 text-base text-center ti ti-corner-down-right mt-0.5"></i>
-
-							<div x-text="quote" class="overflow-y-auto max-h-24 grow"></div>
-
-							<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center w-10 hover:text-content mt-0.5">
+							<button type="button"
+								class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content"
+								aria-label="{{ p__('label', 'Clear all') }}"
+								x-tooltip.raw="{{ __('Clear all') }}"
+								@click="clearComments()">
 								<i class="text-base ti ti-x"></i>
 							</button>
 						</div>
-					</template>
+					</div>
 
-					<div class="flex min-h-28 flex-col gap-2 p-2 rounded-[1.375rem] bg-main" :class="{'rounded-t-none' : quote }">
-						<template x-if="recording">
-							<div class="min-w-0 grow px-2 pt-2">
-								<x-wave :src="previewUrl(recording)" class="flex gap-2 items-center group">
-									<button type="button" play-pause class="text-content-dimmed">
-										<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
-										<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
+					<div class="flex flex-col overflow-y-auto max-h-40 scrollbar-hairline" x-show="expanded" x-cloak>
+						<template x-for="note in $store.canvas.comments" :key="note.id">
+							<div class="flex gap-2 items-start px-4 py-2 border-t border-line-super-dimmed"
+								@mouseenter="emphasizeComment(note.id, true)"
+								@mouseleave="emphasizeComment(note.id, false)">
+								<i class="mt-0.5 text-base ti ti-corner-down-right text-content-dimmed"></i>
 
-										<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="20px" height="20px" viewbox="0 0 50 50" style="enable-background:new 0 0 50 50;" class="hidden group-[[state=loading]]:block group-[[state=loaded]]:block" xml:space="preserve">
-											<path fill="currentColor" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z">
-												<animateTransform attributetype="xml" attributename="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatcount="indefinite"></animateTransform>
-												</path>
-											</svg>
-										</button>
-
-										<div class="h-10 grow" wave></div>
-
-										<span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">
-											00:00
-										</span>
-
-										<button type="button" class="text-content-dimmed hover:text-content" @click="removeRecording()" x-tooltip.raw="{{ __('Supprimer l’enregistrement') }}" aria-label="{{ __('Supprimer l’enregistrement') }}">
-											<i class="ti ti-x text-2xl"></i>
-										</button>
-									</x-wave>
-								</div>
-							</template>
-
-						<template x-if="!recording">
-							<div class="overflow-y-auto max-h-36 autogrow-textarea text-content min-w-0 px-3 pt-3" :data-replicated-value="prompt">
-								<textarea data-testid="chat-compose-input" :placeholder="isRecording ? {{ __('Écoute en cours...')|json_encode }} : {{ __('Posez votre question')|json_encode }}" autocomplete="off" rows="1" x-model="prompt" x-ref="prompt" :disabled="isRecording" class="disabled:animate-pulse block w-full p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" required @keydown.enter="{{ workspace.subscription.plan.config.chat.is_enabled is defined and workspace.subscription.plan.config.chat.is_enabled ? 'enter' : '' }}" @paste="paste"></textarea>
-							</div>
-						</template>
-
-						<div class="flex min-w-0 items-center gap-1">
-							<div class="flex min-w-0 grow items-center gap-1">
-								<template x-if="adapter && adapter.file_types.length > 0">
-									<button type="button" aria-label="{{ __('Ajouter un fichier') }}" class="flex shrink-0 justify-center items-center w-10 h-10 text-content-dimmed hover:text-content" @click="$refs.file.click()" :disabled="files.length >= maxFiles">
-										<i class="text-2xl -rotate-45 ti ti-paperclip"></i>
-									</button>
-								</template>
-
-								<button type="button" data-testid="chat-work-folder-picker-open" class="button button-xs min-w-0 max-w-[12rem] shrink sm:max-w-56" :class="selectedWorkFolderId ? 'button-dimmed' : 'button-outline'" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Contexte de travail') }}">
-									<i class="ti" :class="workFolder?.type === 'client' ? 'ti-building' : 'ti-folders'"></i>
-									<span class="inline-flex size-1.5 shrink-0 rounded-full bg-success" x-show="selectedWorkFolderId"></span>
-									<span class="min-w-0 truncate" x-text="workFolderDisplayName()"></span>
-									<i class="ti text-xs" :class="workFolderLoading ? 'ti-loader animate-spin' : 'ti-caret-up-down-filled'"></i>
+								<button type="button" class="min-w-0 grow text-start" @click="revealComment(note.id)">
+									<div class="truncate text-content-dimmed" x-text="note.quote"></div>
+									<div class="truncate" x-text="note.comment"></div>
 								</button>
 
-								<template x-if="selectedWorkFolderId">
-									<a class="shrink-0 text-content-dimmed hover:text-content" :href="workFolder?.href || `/app/work-folders/${selectedWorkFolderId}`" x-tooltip.raw="{{ __('Ouvrir le dossier') }}">
-										<i class="text-lg ti ti-external-link"></i>
-									</a>
-								</template>
+								<button type="button"
+									class="flex shrink-0 justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content"
+									aria-label="{{ p__('label', 'Remove') }}"
+									@click="removeComment(note.id)">
+									<i class="text-base ti ti-x"></i>
+								</button>
 							</div>
-
-							<div class="flex shrink-0 items-center gap-1 ms-auto">
-							{% if workspace.subscription.plan.config.chat.is_enabled|default(false) %}
-								{% if option.features.chat.dictation.is_enabled|default(false) %}
-									<template x-if="adapter && !prompt && !recording">
-										<button type="button" class="text-content-dimmed hover:text-content gap-1 size-10 flex justify-center items-center group" :class="isRecording ? 'hover:border hover:border-line-dimmed rounded-[0.875rem]' : null" :aria-label="isRecording ? {{ __('Arrêter l’enregistrement')|json_encode }} : {{ __('Dicter')|json_encode }}" x-tooltip="isRecording ? {{ __('Arrêter l’enregistrement')|json_encode }} : {{ __('Dicter')|json_encode }}" @click="isRecording ? stopRecording() : startRecording()">
-											<template x-if="!isRecording">
-												<i class="ti ti-microphone text-2xl"></i>
-											</template>
-
-											<template x-if="isRecording">
-												<i class="ti ti-player-stop-filled text-2xl hidden group-hover:block"></i>
-											</template>
-
-											<template x-if="isRecording">
-												<template x-for="bar in visualizerBars" :key="bar.id">
-													<div :style="`height: ${bar.height}px`" class="w-1 rounded-full transition-all duration-100 ease-out group-hover:hidden" :class="bar.active ? 'bg-content' : 'bg-line'"></div>
-												</template>
-											</template>
-										</button>
-									</template>
-								{% endif %}
-
-								<template x-if="adapter && (hasActiveGeneration || prompt || recording || {{ option.features.chat.dictation.is_enabled|default(false) ? 'false' : 'true' }})">
-									<button type="button" data-testid="chat-compose-submit" class="p-0 size-10 button rounded-[0.875rem]" :class="hasActiveGeneration ? 'button-dimmed border border-line text-content hover:bg-line-dimmed' : 'button-accent'" :processing="isStoppingGeneration" :disabled="!hasActiveGeneration && !prompt && !recording" :aria-label="hasActiveGeneration ? {{ __('Arrêter')|json_encode }} : {{ __('Envoyer')|json_encode }}" @click.prevent.stop="hasActiveGeneration ? stopAllGenerations() : submit()" x-tooltip="hasActiveGeneration ? {{ __('Arrêter')|json_encode }} : {{ __('Envoyer')|json_encode }}">
-										{% include "/snippets/spinner.twig" %}
-
-										<template x-if="!hasActiveGeneration">
-											<i class="ti ti-arrow-up"></i>
-										</template>
-
-										<template x-if="hasActiveGeneration && !isStoppingGeneration">
-											<i class="ti ti-square-filled text-sm"></i>
-										</template>
-									</button>
-								</template>
-
-								<template x-if="!adapter">
-									<a href="app/billing" class="p-0 w-10 h-10 button button-dimmed rounded-[0.875rem]" x-tooltip.raw="{{ __('Changer de forfait') }}">
-										<i class="ti ti-lock-up"></i>
-									</a>
-								</template>
-							{% else %}
-								<a href="app/billing" class="p-0 w-10 h-10 button button-dimmed rounded-[0.875rem]" x-tooltip.raw="{{ __('Changer de forfait') }}">
-									<i class="ti ti-lock-up"></i>
-								</a>
-							{% endif %}
-							</div>
-						</div>
+						</template>
 					</div>
 				</div>
-			</form>
+			</template>
+
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities} %}
 
 			{% include "/sections/footer.twig" %}
 		</div>
 	</div>
+
+	{# One selection popover for the page: the Canvas panel and every document
+	   rendered in the thread raise the same one. #}
+	{% if canvas_enabled %}
+		{% include "/snippets/canvas-comment-box.twig" %}
+	{% endif %}
 {% endblock %}

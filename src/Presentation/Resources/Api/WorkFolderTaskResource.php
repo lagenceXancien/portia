@@ -63,21 +63,21 @@ class WorkFolderTaskResource implements JsonSerializable
     private function statusLabel(WorkFolderTaskStatus $status): string
     {
         return match ($status) {
-            WorkFolderTaskStatus::TODO => p__('input-value', 'À faire'),
-            WorkFolderTaskStatus::IN_PROGRESS => p__('input-value', 'En cours'),
-            WorkFolderTaskStatus::WAITING => p__('input-value', 'En attente'),
-            WorkFolderTaskStatus::DONE => p__('input-value', 'Terminée'),
-            WorkFolderTaskStatus::CANCELLED => p__('input-value', 'Annulée'),
+            WorkFolderTaskStatus::TODO => p__('input-value', 'To do'),
+            WorkFolderTaskStatus::IN_PROGRESS => p__('input-value', 'In progress'),
+            WorkFolderTaskStatus::WAITING => p__('input-value', 'Pending'),
+            WorkFolderTaskStatus::DONE => p__('input-value', 'Done'),
+            WorkFolderTaskStatus::CANCELLED => p__('input-value', 'Canceled'),
         };
     }
 
     private function priorityLabel(WorkFolderTaskPriority $priority): string
     {
         return match ($priority) {
-            WorkFolderTaskPriority::LOW => p__('input-value', 'Basse'),
-            WorkFolderTaskPriority::NORMAL => p__('input-value', 'Normale'),
-            WorkFolderTaskPriority::HIGH => p__('input-value', 'Haute'),
-            WorkFolderTaskPriority::URGENT => p__('input-value', 'Urgente'),
+            WorkFolderTaskPriority::LOW => p__('input-value', 'Minor'),
+            WorkFolderTaskPriority::NORMAL => p__('input-value', 'Normal'),
+            WorkFolderTaskPriority::HIGH => p__('input-value', 'Major'),
+            WorkFolderTaskPriority::URGENT => p__('input-value', 'Urgent'),
         };
     }
 }

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Assistant\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Assistant\Domain\ValueObjects\Description;
+use Assistant\Domain\ValueObjects\AllowedTools;
 use Ai\Domain\ValueObjects\Instructions;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Visibility;
@@ -13,6 +15,7 @@ use Assistant\Domain\ValueObjects\Name;
 use Assistant\Domain\ValueObjects\Status;
 use Assistant\Domain\ValueObjects\AvatarUrl;
 use Assistant\Domain\ValueObjects\Expertise;
+use Category\Domain\Entities\CategoryEntity;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -35,6 +38,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInterface
 {
+    use TrashableResource;
+
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -93,6 +98,10 @@ class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInter
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?UserEntity $user = null;
 
+    #[ORM\ManyToOne(targetEntity: CategoryEntity::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?CategoryEntity $category = null;
+
     public function __construct(Name $name)
     {
         $this->id = new Id();
@@ -104,6 +113,8 @@ class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInter
         $this->model = new Model();
         $this->status = Status::ACTIVE;
         $this->position = new Position();
+        // Ownerless assistants are system catalog entries. User-created
+        // assistants are explicitly switched to PRIVATE by their command.
         $this->visibility = Visibility::PUBLIC;
         $this->createdAt = new DateTimeImmutable();
 
@@ -238,7 +249,7 @@ class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInter
      */
     public function setAllowedTools(?array $allowedTools): self
     {
-        $this->allowedTools = self::normalizeAllowedTools($allowedTools);
+        $this->allowedTools = (new AllowedTools($allowedTools))->values();
         return $this;
     }
 
@@ -298,6 +309,17 @@ class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInter
         return !$this->dataset->isEmpty();
     }
 
+    public function getCategory(): ?CategoryEntity
+    {
+        return $this->category;
+    }
+
+    public function setCategory(?CategoryEntity $category): self
+    {
+        $this->category = $category;
+        return $this;
+    }
+
     public function getWorkspace(): ?WorkspaceEntity
     {
         return $this->workspace;
@@ -329,32 +351,5 @@ class AssistantEntity implements DatasetOwnerInterface, VectorSearchContextInter
         foreach ($this->getDataset() as $unit) {
             yield $unit->getId();
         }
-    }
-
-    /**
-     * @param null|array<int,mixed> $allowedTools
-     * @return null|array<int,string>
-     */
-    private static function normalizeAllowedTools(?array $allowedTools): ?array
-    {
-        if ($allowedTools === null) {
-            return null;
-        }
-
-        $normalized = [];
-        foreach ($allowedTools as $tool) {
-            if (!is_string($tool)) {
-                continue;
-            }
-
-            $tool = trim($tool);
-            if ($tool === '') {
-                continue;
-            }
-
-            $normalized[$tool] = $tool;
-        }
-
-        return array_values($normalized);
     }
 }

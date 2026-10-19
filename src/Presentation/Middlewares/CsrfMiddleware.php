@@ -81,17 +81,6 @@ final class CsrfMiddleware implements MiddlewareInterface
         $uri = $request->getUri();
         $scheme = strtolower($uri->getScheme());
         $host = strtolower($uri->getHost());
-
-        $serverParams = $request->getServerParams();
-        $httpHost = (string) ($serverParams['HTTP_HOST'] ?? $request->getHeaderLine('Host'));
-
-        if (($host === '' || $host === '_') && $httpHost !== '') {
-            $parsedHost = parse_url('http://' . $httpHost, PHP_URL_HOST);
-            if ($parsedHost) {
-                $host = strtolower($parsedHost);
-            }
-        }
-
         if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
             return false;
         }
@@ -102,17 +91,7 @@ final class CsrfMiddleware implements MiddlewareInterface
         }
 
         $originPort = $parts['port'] ?? $this->defaultPort($originScheme);
-        $requestPort = $uri->getPort();
-
-        if ($requestPort === null || $requestPort === $this->defaultPort($scheme)) {
-            if ($httpHost !== '') {
-                $hostPort = parse_url('http://' . $httpHost, PHP_URL_PORT);
-                if ($hostPort !== null && $hostPort !== false) {
-                    $requestPort = (int) $hostPort;
-                }
-            }
-        }
-        $requestPort ??= $this->defaultPort($scheme);
+        $requestPort = $uri->getPort() ?? $this->defaultPort($scheme);
 
         return hash_equals($scheme, $originScheme)
             && hash_equals($host, strtolower((string) $parts['host']))

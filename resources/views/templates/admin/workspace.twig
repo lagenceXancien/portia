@@ -32,7 +32,8 @@
 {% set xdata %}
 workspace({{ current_workspace|json_encode|raw }},
 {{ ranges|json_encode|raw }},
-"last_30_days")
+"last_30_days",
+{{ knowledge_status|json_encode|raw }})
 {% endset %}
 
 {% block title p__('title', 'Workspace details')|title %}
@@ -65,6 +66,19 @@ workspace({{ current_workspace|json_encode|raw }},
 			</div>
 
 			<div class="flex flex-col gap-1">
+				<div class="grid gap-3 p-4 rounded-2xl bg-intermediate sm:grid-cols-[1fr_auto] sm:items-end">
+					<label>
+						<span class="label">{{ __('Workspace type') }}</span>
+						<select class="mt-2 input" x-model="kindSelection">
+							<option value="personal">{{ __('Personal — no SharePoint') }}</option>
+							<option value="shared">{{ __('Shared — team') }}</option>
+						</select>
+						<small class="mt-2 block text-content-dimmed">{{ __('Only a shared workspace can use Microsoft 365 and SharePoint knowledge.') }}</small>
+					</label>
+					<button class="button button-sm button-dimmed" @click="updateKind()" :disabled="isProcessing || (kindSelection === workspace.kind && !workspace.kind_review_required)" x-text="workspace.kind_review_required ? '{{ __('Confirm the classification')|e('js') }}' : '{{ __('Save type')|e('js') }}'">{{ __('Save type') }}</button>
+					<p x-cloak x-show="workspace.kind_review_required" class="text-sm text-alert sm:col-span-2">{{ __('Legacy classification to be reviewed by an administrator.') }}</p>
+				</div>
+
 				<div class="flex gap-3 justify-between items-center p-4 rounded-2xl bg-intermediate text-intermediate-content">
 					<x-avatar class="bg-main text-content" icon="building"></x-avatar>
 
@@ -123,6 +137,80 @@ workspace({{ current_workspace|json_encode|raw }},
 					</div>
 				</template>
 			</div>
+		</section>
+
+		<section class="flex flex-col gap-5 box" data-density="comfortable">
+			<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+				<div>
+					<h2>{{ __('SharePoint knowledge') }}</h2>
+					<p class="text-sm text-content-dimmed">{{ __('Activation and security validation specific to this workspace.') }}</p>
+				</div>
+				<span class="badge shrink-0" :class="{
+					'badge-success': knowledgeState === 'operational',
+					'badge-failure': knowledgeState === 'interrupted',
+					'badge-info': knowledgeState === 'verifying',
+				}">
+					<i class="ti" :class="{
+						'ti-circle-check': knowledgeState === 'operational',
+						'ti-plug-connected-x': knowledgeState === 'interrupted',
+						'ti-clock': knowledgeState === 'verifying',
+						'ti-adjustments': knowledgeState === 'setup',
+						'ti-lock': knowledgeState === 'personal',
+					}"></i>
+					<span x-text="{
+						operational: '{{ __('Operational')|e('js') }}',
+						interrupted: '{{ __('Interrupted')|e('js') }}',
+						verifying: '{{ __('Awaiting verification')|e('js') }}',
+						setup: '{{ __('Setup required')|e('js') }}',
+						personal: '{{ __('Not available')|e('js') }}',
+					}[knowledgeState]"></span>
+				</span>
+			</div>
+
+			<template x-if="knowledgeState === 'personal'">
+				<p class="text-sm text-content-dimmed">{{ __('A personal workspace can’t use Microsoft 365 or SharePoint knowledge. Change its type to « Shared — team » to offer them.') }}</p>
+			</template>
+
+			<template x-if="knowledgeState !== 'personal'">
+				<div class="flex flex-col gap-5">
+					<div class="grid gap-2 sm:grid-cols-2">
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('Global authorization') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.globally_authorized ? '{{ __('Turned on')|e('js') }}' : '{{ __('Turned off')|e('js') }}'"></span></div>
+						<div class="rounded-xl bg-intermediate p-4">
+							<strong class="block text-sm">{{ __('Document service') }}</strong>
+							<span class="text-xs" :class="knowledgeState === 'interrupted' ? 'text-failure' : 'text-content-dimmed'" x-text="{
+								operational: '{{ __('Connected')|e('js') }}',
+								interrupted: '{{ __('Interrupted')|e('js') }}',
+								verifying: '{{ __('Not verified yet')|e('js') }}',
+								setup: knowledge.platform_operational ? '{{ __('Not connected')|e('js') }}' : '{{ __('Platform setup incomplete')|e('js') }}',
+							}[knowledgeState]"></span>
+						</div>
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('Workspace') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.workspace_enabled ? '{{ __('Enabled')|e('js') }}' : '{{ __('Disabled')|e('js') }}'"></span></div>
+						<div class="rounded-xl bg-intermediate p-4"><strong class="block text-sm">{{ __('SharePoint permission check') }}</strong><span class="text-xs text-content-dimmed" x-text="knowledge.effective_access_approved ? '{{ __('Pilot approved')|e('js') }}' : '{{ __('Approval required')|e('js') }}'"></span></div>
+					</div>
+
+					<template x-if="knowledgeState === 'interrupted'">
+						<div class="flex gap-4 items-start box" role="status">
+							<x-avatar class="text-failure bg-failure/10" icon="plug-connected-x"></x-avatar>
+							<div class="flex flex-col gap-1 grow min-w-0">
+								<h3>{{ __('AX BRAIN is off for this workspace') }}</h3>
+								<p class="text-sm text-content-dimmed" x-text="knowledge.error_label"></p>
+								<p class="text-xs text-content-dimmed">
+									{{ __('Last failure') }} <x-time :datetime="knowledge.last_failure_at"></x-time> · {{ __('Avatawork checks the service again every minute.') }}
+								</p>
+							</div>
+						</div>
+					</template>
+
+					<div class="flex flex-wrap gap-2 justify-end">
+						<button type="button" class="button button-sm button-outline" x-show="knowledge.workspace_enabled && knowledgeState !== 'operational'" :disabled="knowledgeVerifying" :processing="knowledgeVerifying" @click="verifyKnowledge()">
+							{% include "/snippets/spinner.twig" %}
+							<i class="ti ti-refresh" x-show="!knowledgeVerifying"></i>
+							{{ __('Verify now') }}
+						</button>
+						<button class="button button-sm" :class="knowledge.effective_access_approved ? 'button-failure' : 'button-accent'" :disabled="knowledgeProcessing" @click="updateKnowledgeApproval(!knowledge.effective_access_approved)" x-text="knowledge.effective_access_approved ? '{{ __('Withdraw pilot approval')|e('js') }}' : '{{ __('Approve secure check V2')|e('js') }}'"></button>
+					</div>
+				</div>
+			</template>
 		</section>
 
 		<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -492,6 +580,69 @@ workspace({{ current_workspace|json_encode|raw }},
 		</template>
 
 		<template x-if="assistants.length > 0">
+			{% if agent_executions is defined and agent_executions and agent_executions.enabled %}
+				{% set agent_status_labels = {
+					'queued': __('Ready to launch'), 'running': __('In progress'),
+					'waiting_user': __('Your reply is needed'), 'waiting_approval': __('Action to approve'),
+					'waiting_budget': __('Budget to top up'), 'succeeded': __('Completed'),
+					'failed': __('Did not finish'), 'cancelled': __('Halted'),
+					'reconciliation': __('Verifying'),
+					'reserved': __('Budget reserved'), 'settled': __('Billing complete')
+				} %}
+				{# Les exécutions agent de cet espace, avec sa consommation et ses
+				   assistants. L'inspection détaillée reste dans l'exploitation. #}
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+					<div class="flex gap-2 items-center">
+						<h2>{{ p__('heading', 'Agent runs') }}</h2>
+
+						<a class="badge" href="admin/settings/missions">
+							{{ p__('button', 'Operations') }}
+						</a>
+					</div>
+
+					{% if agent_executions.total == 0 %}
+						<p class="text-sm text-content-dimmed">
+							{{ __('No runs for this workspace.') }}
+						</p>
+					{% else %}
+						<p class="text-sm text-content-dimmed">
+							{{ agent_executions.total }} {{ __('in total') }} ·
+							{{ agent_executions.running }} {{ __('in progress') }}
+						</p>
+
+						<div class="overflow-x-auto">
+							<table class="w-full text-sm">
+								<thead class="text-xs text-content-dimmed">
+									<tr class="border-b border-line">
+										<th class="py-2 font-normal text-start">{{ __('Started') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('State') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('Billing') }}</th>
+										<th class="py-2 font-normal text-start">{{ __('Credits') }}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{% for row in agent_executions.rows %}
+										<tr class="border-b border-line-dimmed">
+											<td class="py-2 whitespace-nowrap"><x-time datetime="{{ row.created_at }}" data-type="date"></x-time></td>
+											<td class="py-2"><div class="flex"><span class="badge">{{ agent_status_labels[row.status] ?? row.status }}</span></div></td>
+											<td class="py-2"><div class="flex"><span class="badge">{{ agent_status_labels[row.financial_status] ?? row.financial_status }}</span></div></td>
+											<td class="py-2 whitespace-nowrap">
+												{% if row.charged_credits is null %}
+													<span class="text-content-dimmed">—</span>
+												{% else %}
+													<x-credit data-value="{{ row.charged_credits }}"></x-credit>
+												{% endif %}
+												<span class="text-content-dimmed">/ <x-credit data-value="{{ row.credit_cap }}"></x-credit></span>
+											</td>
+										</tr>
+									{% endfor %}
+								</tbody>
+							</table>
+						</div>
+					{% endif %}
+				</section>
+			{% endif %}
+
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 				<div class="flex gap-2 items-center">
 					<h2>{{ p__('heading', 'Custom assistants') }}</h2>
@@ -602,9 +753,7 @@ workspace({{ current_workspace|json_encode|raw }},
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div>
@@ -633,9 +782,7 @@ workspace({{ current_workspace|json_encode|raw }},
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'New subscription') }}</h2>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div>
@@ -688,11 +835,7 @@ workspace({{ current_workspace|json_encode|raw }},
       <div class="flex justify-between items-center"> 
         <h2 class="text-xl">{{ p__('heading', 'Adjust add-on credits') }}</h2>
 
-        <button
-          class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line"
-          @click="modal.close()" type="button">
-          <i class="text-xl ti ti-x"></i>
-        </button>
+        {% include "/snippets/modal-close.twig" %}
       </div>
 
       <div>
@@ -714,7 +857,7 @@ workspace({{ current_workspace|json_encode|raw }},
         <label class="inline-flex gap-2 items-center cursor-pointer">
           <input type="checkbox" name="total" class="hidden peer" x-model="total" :disabled="workspace.credit_count == null">
 
-          <span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-disabled:opacity-50 peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          <span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-disabled:opacity-50 peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
           <span class="text-content-dimmed peer-checked:hidden peer-disabled:opacity-50">
             {{ p__('input-value', 'No') }}
@@ -764,5 +907,30 @@ workspace({{ current_workspace|json_encode|raw }},
       </div>
     </form>
   </x-form>
+</modal-element>
+
+{% include "sections/delete-modal.twig" with {
+	name: 'workspace-kind-modal',
+	resource: false,
+	heading: __('Mark this workspace as personal?'),
+	message: __('Microsoft 365 and SharePoint knowledge will be blocked immediately for this workspace.'),
+	action: 'saveKind()',
+	cancel_action: 'kindSelection = workspace.kind; modal.close()',
+	processing: 'isProcessing',
+	confirm_label: __('Save type')
+} %}
+
+<modal-element name="workspace-knowledge-approval-modal">
+	<form class="flex flex-col gap-8 modal" @submit.prevent="saveKnowledgeApproval(true)">
+		<div class="flex flex-col gap-2">
+			<h2 class="text-xl">{{ __('Approve secure check V2') }}</h2>
+			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
+		</div>
+
+		<div class="flex gap-2 items-center">
+			<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button class="grow button" type="submit" :processing="knowledgeProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Approve') }}</button>
+		</div>
+	</form>
 </modal-element>
 {% endblock %}

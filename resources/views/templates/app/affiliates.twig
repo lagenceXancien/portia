@@ -1,5 +1,8 @@
 {% extends "/layouts/main.twig" %}
 
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/affiliates' %}
+
 {% set xdata = 'affiliates' %}
 {% block title p__('title', 'Affiliates')|title %}
 
@@ -241,9 +244,7 @@
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Payout settings') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div class="flex flex-col gap-6">
@@ -295,9 +296,7 @@
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Withdrawal request') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>

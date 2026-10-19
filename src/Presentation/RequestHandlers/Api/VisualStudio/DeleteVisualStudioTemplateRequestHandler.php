@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
+use Access\Application\Services\ResourceTrashService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\NotFoundException;
@@ -21,7 +24,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class DeleteVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi implements RequestHandlerInterface
 {
     public function __construct(
-        private VisualStudioProjectRepositoryInterface $projects
+        private VisualStudioProjectRepositoryInterface $projects,
+        private ?ResourceTrashService $trash = null,
     ) {
     }
 
@@ -31,15 +35,26 @@ class DeleteVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi i
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $project = $this->findProject($this->projects, (string) $request->getAttribute('id'), $workspace, $user);
+        $project = $this->findProject(
+            $this->projects,
+            (string) $request->getAttribute('id'),
+            $workspace,
+            $user,
+            AccessCapability::TRASH,
+        );
         $metadata = $project->getMetadata() ?? [];
 
         if (($metadata['document_type'] ?? null) !== 'visual_studio_template') {
             throw new NotFoundException();
         }
 
-        $project->setStatus(VisualStudioProjectEntity::STATUS_ARCHIVED);
-        $this->projects->flush();
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
+                ->trash($user, $project);
+        } else {
+            $project->setStatus(VisualStudioProjectEntity::STATUS_ARCHIVED);
+            $this->projects->flush();
+        }
 
         return new JsonResponse(new VisualStudioTemplateResource($project, $user));
     }

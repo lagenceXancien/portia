@@ -37,6 +37,20 @@ class VideoWebhookProcessor
         VideoEntity $entity,
         stdClass $data
     ): void {
+        // Commandée par un Agent : son travail la paie, dans son plafond ; l'espace
+        // n'est ni débité ni libéré ici (22/09, phase 1).
+        if ($entity->hasMeta('paid_by_mission') && $this->billing !== null) {
+            $this->billing->paidElsewhere(fn () => $this->process($entity, $data));
+            return;
+        }
+
+        $this->process($entity, $data);
+    }
+
+    private function process(
+        VideoEntity $entity,
+        stdClass $data
+    ): void {
         $user = $entity->getUser();
         $ws = $entity->getWorkspace();
 
@@ -45,7 +59,7 @@ class VideoWebhookProcessor
             $entity->getMeta('generation_stopped')
             || $entity->getState() === State::FAILED
             || (
-                $entity->getState() === State::COMPLETED
+                $entity->getState()->isSuccess()
                 && !in_array($incomingState, ['COMPLETED', 'OK'], true)
             )
         ) {
@@ -57,8 +71,8 @@ class VideoWebhookProcessor
         match ($state) {
             'IN_QUEUE' => $entity->setState(State::QUEUED),
             'IN_PROGRESS' => $entity->setState(State::PROCESSING),
-            'COMPLETED' => $entity->setState(State::COMPLETED),
-            'OK' => $entity->setState(State::COMPLETED),
+            'COMPLETED' => $entity->markCompleted(),
+            'OK' => $entity->markCompleted(),
             'ERROR' => $entity->setState(State::FAILED),
             'FAILED' => $entity->setState(State::FAILED),
             'CANCELLED' => $entity->setState(State::FAILED),
@@ -71,7 +85,7 @@ class VideoWebhookProcessor
                 'failure_reason',
                 $this->client->normalizeProviderError(
                     $detail ?? $data->error ?? null,
-                    'La génération vidéo a échoué chez le fournisseur.',
+                    'Video generation failed at the provider.',
                 ),
             );
 
@@ -97,7 +111,7 @@ class VideoWebhookProcessor
         }
 
         if (
-            $entity->getState() == State::COMPLETED
+            $entity->getState()->isSuccess()
             && !$entity->getOutputFile()
         ) {
             if (!isset($data->payload->video->url)) {
@@ -142,21 +156,26 @@ class VideoWebhookProcessor
         }
 
         if (
-            $entity->getState() == State::COMPLETED
+            $entity->getState()->isSuccess()
             && $entity->hasMeta('falai_response_url')
             && !$entity->hasMeta('falai_cost_calculated')
         ) {
-            $url = $entity->getMeta('falai_response_url');
-            $resp = $this->client->sendQueueRequest('GET', $url);
+            $count = $this->billableUnits($data);
 
-            $count = $resp->hasHeader('x-fal-billable-units')
-                ? (float) $resp->getHeaderLine('x-fal-billable-units')
-                : 0;
+            if ($count === null) {
+                $url = $entity->getMeta('falai_response_url');
+                $resp = $this->client->sendQueueRequest('GET', $url);
+                $header = trim(
+                    $resp->getHeaderLine('x-fal-billable-units')
+                );
+                $count = is_numeric($header) ? (float) $header : 0.0;
+            }
 
             if ($count > 0) {
                 $cost = $this->calc->calculate(
                     $count,
-                    $entity->getModel()
+                    $entity->getModel(),
+                    params: (array) $entity->getRequestParams()
                 );
             } else {
                 $cost = new CreditCount(
@@ -174,6 +193,13 @@ class VideoWebhookProcessor
             $this->billing->release($ws, $reserved, $entity->getModel());
             $this->billing->consume($ws, $cost, $entity->getModel());
         }
+    }
+
+    private function billableUnits(stdClass $data): ?float
+    {
+        $value = $data->billable_units ?? null;
+
+        return is_numeric($value) ? (float) $value : null;
     }
 
     private function extensionForContentType(string $type): string

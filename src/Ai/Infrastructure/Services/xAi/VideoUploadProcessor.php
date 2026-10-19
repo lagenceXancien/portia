@@ -44,7 +44,7 @@ class VideoUploadProcessor
             $this->settleCost($entity);
             $entity->addMeta('xai_upload_processed', true);
             $entity->setOutputFile($this->files->create($key, $videoContent));
-            $entity->setState(State::COMPLETED);
+            $entity->markCompleted();
         } catch (Throwable $error) {
             if ($written) {
                 $this->deleteFailedUpload($key);
@@ -55,7 +55,7 @@ class VideoUploadProcessor
 
     private function wasProcessed(VideoEntity $entity): bool
     {
-        return $entity->getState() === State::COMPLETED
+        return $entity->getState()->isSuccess()
             || $entity->hasMeta('xai_upload_processed');
     }
 
@@ -80,7 +80,7 @@ class VideoUploadProcessor
         $duration = $requestParams->duration ?? 8;
         $duration = is_numeric($duration) ? (int) $duration : 8;
         $duration = max(1, min(15, $duration));
-        $cost = $this->calc->calculate($duration, $model);
+        $cost = $this->calc->calculate($duration, $model, params: (array) $requestParams);
 
         $imageCount = (int) ($entity->getMeta('input_image_count') ?: 0);
         if ($imageCount > 0) {

@@ -83,7 +83,7 @@ class SaveStabilityAiOptionsRequestHandler extends OptionsApi implements
             $payload = $this->secretPreserver->preserve($payload);
         } catch (InvalidArgumentException $exception) {
             throw new UnprocessableEntityException(
-                $exception->getMessage(),
+                'Invalid secret update request.',
                 previous: $exception
             );
         }

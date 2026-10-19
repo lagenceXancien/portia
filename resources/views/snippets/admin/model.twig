@@ -28,6 +28,14 @@
 						</button>
 					</li>
 
+					<li>
+						<button type="button" class="menu-item" @click.prevent="update(item, m, {attributes: {deprecated: !m.attributes?.deprecated}})">
+							<i class="ti" :class="m.attributes?.deprecated ? 'ti-arrow-up-circle' : 'ti-archive'"></i>
+
+							<span x-text="m.attributes?.deprecated ? {{ p__('button', 'Reinstate')|json_encode }} : {{ p__('button', 'Deprecate')|json_encode }}"></span>
+						</button>
+					</li>
+
 					<template x-if="m.custom">
 						<li>
 							<button type="button" class="menu-item" @click.prevent="edit(item, m)">
@@ -79,6 +87,10 @@
 			<i class="pointer-events-auto cursor-auto ti ti-brain text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Reasoning enabled') }}"></i>
 		</template>
 
+		<template x-if="m.attributes?.deprecated">
+			<span class="badge badge-outline me-1 pointer-events-auto cursor-auto">{{ __('Phased out') }}</span>
+		</template>
+
 		<template x-if="m.attributes?.preview">
 			<i class="pointer-events-auto cursor-auto ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
 		</template>
@@ -90,7 +102,7 @@
 
 		<div class="relative ms-auto pointer-events-none">
 			<input type="checkbox" class="hidden peer" :value="m.key" :checked="m.enabled" @change="update(item, m, {'enabled': $event.target.checked})" x-ref="checkbox">
-			<span class="block w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+			<span class="block w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 		</div>
 	</div>
 </div>

@@ -1,24 +1,22 @@
-<modal-element name="save-memory-output">
+<modal-element :name="modalName('save-memory-output')">
 	<template x-if="memorySaveDraft">
-		<form class="flex flex-col gap-6 modal" @submit.prevent="saveMemoryOutput()">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="saveMemoryOutput()">
 			<div class="flex justify-between items-center">
 				<div class="min-w-0">
-					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Enregistrer dans la mémoire du dossier') }}</h2>
+					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Save to folder memory') }}</h2>
 					<p class="mt-1 text-sm text-content-dimmed">
-						<span x-text="workFolder?.name || '{{ __('Dossier sélectionné')|e('js') }}'"></span>
+						<span x-text="workFolder?.name || '{{ __('Selected folder')|e('js') }}'"></span>
 						<span>&middot;</span>
-						<span>{{ __('Mémoire du dossier') }}</span>
+						<span>{{ __('Folder memory') }}</span>
 					</p>
 				</div>
 
-				<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-					<i class="text-xl ti ti-x"></i>
-				</button>
+				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			<div class="grid gap-4">
-				<div class="rounded-lg bg-intermediate p-3 text-sm text-content-dimmed">
-					{{ __('Cette production sera sauvegardée comme contexte réutilisable pour les prochains travaux IA du dossier.') }}
+				<div class="box text-sm text-content-dimmed">
+					{{ __('This output will be saved as reusable context for future AI work in this folder.') }}
 				</div>
 
 				<div>
@@ -34,11 +32,11 @@
 				<div class="flex flex-wrap gap-2 text-xs text-content-dimmed">
 					<span class="badge">
 						<i class="ti ti-sparkles"></i>
-						{{ __('Production IA') }}
+						{{ __('AI output') }}
 					</span>
 					<span class="badge">
 						<i class="ti ti-database"></i>
-						{{ __('Mémoire du dossier') }}
+						{{ __('Folder memory') }}
 					</span>
 					<span class="badge" x-text="memorySaveTypeLabel(memorySaveDraft.metadata?.artifact_type)"></span>
 					<template x-if="memorySaveDraft.metadata?.action_label">
@@ -49,14 +47,14 @@
 
 			<div class="flex gap-4 justify-end items-center">
 				<button class="button button-outline" @click="modal.close()" type="button">
-					{{ p__('button', 'Annuler') }}
+					{{ p__('button', 'Cancel') }}
 				</button>
 
 				<button class="button" type="submit" :processing="memorySaveDraft.isSaving">
 					{% include "/snippets/spinner.twig" %}
 					<span class="inline-flex items-center gap-2">
 						<i class="ti ti-database-plus"></i>
-						{{ p__('button', 'Enregistrer') }}
+						{{ p__('button', 'Save') }}
 					</span>
 				</button>
 			</div>

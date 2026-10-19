@@ -1,0 +1,481 @@
+<title>Recette Portia</title>
+<style>
+/* Layout : en-tête + navigation des phases à gauche (au-dessus sur téléphone) + une carte par étape.
+   Aucun décor : même sobriété que l'app (gris neutres, rouge Portia réservé à l'action principale). */
+:root{
+  --bg:#f6f6f7; --surface:#fff; --surface-2:#f0f0f2; --line:#e3e3e7; --line-2:#cfcfd6;
+  --fg:#17171a; --fg-2:#55555e; --fg-3:#80808a;
+  --accent:#d6173f; --accent-fg:#fff;
+  --ok:#14804a; --ok-bg:#e3f5ea; --warn:#9a6200; --warn-bg:#fdf1d8; --ko:#c0182e; --ko-bg:#fde6e9; --block:#4a4a55; --block-bg:#e8e8ec;
+  --font:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-d:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141416; --surface:#1d1d20; --surface-2:#26262a; --line:#2f2f34; --line-2:#44444b;
+  --fg:#f1f1f3; --fg-2:#b4b4bd; --fg-3:#84848e; --accent:#ee3a5f;
+  --ok:#4ed08a; --ok-bg:#12301f; --warn:#f0b647; --warn-bg:#36290d; --ko:#ff7285; --ko-bg:#3a1219; --block:#c7c7d1; --block-bg:#303036; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);padding-inline:16px;padding-block:0 64px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin-inline:auto}
+h1,h2,h3{font-family:var(--font-d);font-weight:600;letter-spacing:-.01em;text-wrap:balance;margin:0}
+a{color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* en-tête */
+.top{padding-block:28px 20px;display:grid;gap:14px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.1}
+.intro{max-width:68ch;color:var(--fg-2);margin:0}
+.hook{max-width:60ch;margin:0;font-size:clamp(17px,2.2vw,20px);line-height:1.45;color:var(--fg)}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--fg-2)}
+.facts b{color:var(--fg);font-weight:600}
+.kit{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.kit p{margin:0 0 6px;color:var(--fg);font-weight:600}
+.kit ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.kit .warn{margin:8px 0 0;font-weight:400;color:var(--fg-2)}
+.kit .warn b{color:var(--fg)}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none;font-size:15px}
+.cta:hover{opacity:.9}
+.ctx{max-width:68ch;font-size:14px;color:var(--fg-2)}
+.ctx summary{cursor:pointer;color:var(--fg-3);font-size:13px}
+.ctx[open] summary{margin-bottom:10px}
+.ctx .intro,.ctx .prereq{margin-bottom:10px}
+.prereq{max-width:68ch;margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg-2);font-size:14px}
+.prereq b{color:var(--fg);font-weight:600}
+.me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.me .dot{width:8px;height:8px;border-radius:50%;background:var(--fg-3)}
+.me.live .dot{background:var(--ok)}
+.banner{padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14px}
+
+/* progression : collée en haut */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+.pgrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.bar{flex:1 1 220px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .b-ok{background:var(--ok)}.bar .b-warn{background:var(--warn)}.bar .b-ko{background:var(--ko)}.bar .b-block{background:var(--block)}
+.counts{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--fg-2)}
+.counts b{font-weight:600;color:var(--fg)}
+.filters{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:3px 12px;font-size:13px;cursor:pointer;color:var(--fg-2)}
+.chip[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* corps */
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;padding-top:24px;align-items:start}
+.nav{position:sticky;top:72px;display:grid;gap:2px;font-size:14px}
+.nav a{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;text-decoration:none;color:var(--fg-2)}
+.nav a:hover{background:var(--surface-2);color:var(--fg)}
+.nav a.on{background:var(--surface);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.nav small{font:500 12px var(--mono);color:var(--fg-3)}
+.main{display:grid;gap:40px;min-width:0}
+.phase{display:grid;gap:14px;scroll-margin-top:90px}
+.phead{display:grid;gap:2px}
+.phead h2{font-size:24px}
+.phead p{margin:0;color:var(--fg-2)}
+
+/* carte d'étape */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:16px;scroll-margin-top:90px;min-width:0}
+.step[data-st=ok]{border-left:3px solid var(--ok)}
+.step[data-st=remark]{border-left:3px solid var(--warn)}
+.step[data-st=ko]{border-left:3px solid var(--ko)}
+.step[data-st=block]{border-left:3px solid var(--block)}
+.shead{display:flex;gap:12px;align-items:baseline}
+.snum{font:600 13px var(--mono);color:var(--fg-3);flex:none}
+.shead h3{font-size:19px;line-height:1.25}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;min-width:0}
+.lbl{font:500 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3);margin:0 0 6px}
+.blk{min-width:0}
+.blk p{margin:0}
+ol.how{margin:0;padding-left:20px;display:grid;gap:5px}
+.shot{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:6px 10px;font-size:12px;color:var(--fg-3);border-top:1px solid var(--line)}
+.shot.empty{display:grid;place-items:center;aspect-ratio:16/10;color:var(--fg-3);font-size:13px;text-align:center;padding:12px;border-style:dashed}
+.tip,.more,.expect{padding:10px 12px;border-radius:12px;font-size:14px}
+.tip{background:var(--surface-2)}
+.more{border:1px dashed var(--line-2)}
+.more ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.expect{background:var(--ok-bg);color:var(--fg)}
+.expect .lbl{color:var(--ok)}
+.blkgrid{display:grid;gap:10px}
+
+/* tutoriel : à quoi ça sert, pas à pas expliqué, à retenir pour former */
+.role{max-width:68ch;margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--fg-2)}
+.role b{color:var(--fg);font-weight:600}
+.whyp{margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);color:var(--fg-2);max-width:78ch}
+.whyp .lbl{margin-bottom:4px}
+.why{padding:14px 16px;border-radius:12px;background:var(--surface-2)}
+.why p:last-child{margin:0}
+.why .lbl{color:var(--fg-2)}
+.tuto{display:grid;gap:14px;min-width:0;padding-top:12px}
+.gist{margin:-8px 0 0;color:var(--fg-2);font-size:15px;max-width:72ch}
+.cols.one{grid-template-columns:minmax(0,1fr)}
+.cols .shot{align-self:start}
+.blk .expect{margin-top:12px}
+.deep summary{cursor:pointer;font-size:13.5px;color:var(--fg-2);padding:6px 0;list-style:none;display:inline-flex;gap:6px;align-items:center}
+.deep summary::before{content:'+';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line-2);font-size:12px;line-height:1}
+.deep[open] summary::before{content:'–'}
+.deep summary::-webkit-details-marker{display:none}
+.segrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ask{font-weight:600;font-size:14px}
+.fbmore{display:grid;gap:10px}
+ol.how li{padding-left:2px}
+ol.how .do{font-weight:550;display:block}
+ol.how .because{display:block;color:var(--fg-2);font-size:14px;margin-top:1px}
+.say{padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);font-size:14px}
+.say p:last-child{margin:0;font-weight:550}
+.testbox{display:grid;gap:12px;padding:14px 16px;border:1px dashed var(--line-2);border-radius:12px;min-width:0}
+.testbox .lbl:first-child{color:var(--accent)}
+
+/* retour */
+.fb{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:7px 14px;cursor:pointer;font-weight:550;font-size:14px}
+.seg button:hover{background:var(--surface-2)}
+.seg button[aria-pressed=true][data-v=ok],.seg button[aria-pressed=true][data-v=done]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.seg button[aria-pressed=true][data-v=remark]{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.seg button[aria-pressed=true][data-v=ko]{background:var(--ko-bg);border-color:var(--ko);color:var(--ko)}
+.seg button[aria-pressed=true][data-v=block]{background:var(--block-bg);border-color:var(--block);color:var(--block)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,textarea{width:100%;border:1px solid var(--line-2);background:var(--bg);border-radius:10px;padding:9px 11px}
+select{width:auto}
+textarea{min-height:76px;resize:vertical}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:13.5px}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{position:relative;width:96px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.thumb button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:20px;padding:0;cursor:pointer}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-3)}
+.saved{font-family:var(--mono)}
+.saved.err{color:var(--ko)}
+
+/* missions et bilan */
+.missions{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.final{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px}
+.stars{display:flex;gap:6px}
+.stars button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-weight:600}
+.stars button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* agrandissement */
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:50;padding:20px;cursor:zoom-out}
+.lb img{max-width:100%;max-height:100%;border-radius:8px}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .nav{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .nav a{white-space:nowrap;border:1px solid var(--line)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.step{transition:border-color .2s}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker" id="kicker"></div>
+    <h1 id="h1"></h1>
+    <p class="hook" id="hook"></p>
+    <ul class="facts" id="facts"></ul>
+    <div class="kit" id="kit"></div>
+    <div class="go">
+      <a class="cta" id="cta" href="#">Commencer →</a>
+      <span class="me" id="me"><span class="dot"></span><span id="meTxt">Connexion à la base de retours…</span></span>
+    </div>
+    <p class="role"><b>Vous êtes parmi les premiers à l'utiliser.</b> Un clic par étape (OK, Remarque, KO) suffit : c'est ce qui décide de ce qu'on corrige avant le lancement. Et vous saurez ensuite le montrer à vos collègues.</p>
+    <details class="ctx">
+      <summary>Tout le contexte et les consignes détaillées (facultatif)</summary>
+      <p class="intro" id="intro"></p>
+      <p class="prereq" id="prereq"></p>
+    </details>
+    <div class="banner" id="ro" hidden></div>
+  </header>
+
+  <div class="progress">
+    <div class="pgrow">
+      <div class="bar" id="bar" role="progressbar" aria-label="Avancement"></div>
+      <div class="counts" id="counts"></div>
+      <div class="filters" id="filters">
+        <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+        <button class="chip" data-f="todo" aria-pressed="false">À faire</button>
+        <button class="chip" data-f="bad" aria-pressed="false">KO et bloqués</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <nav class="nav" id="nav" aria-label="Phases"></nav>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div class="lb" id="lb" hidden><img alt=""></div>
+
+<script type="application/json" id="mod">{"id":"audio","title":"Musique et voix","hook":"Une musique d'ambiance pour un film, une voix nettoyée pour un podcast : vérifiez que c'est simple et que ça sonne bien.","cost":"Coût : ≈ 10 crédits","kit":["Un casque ou des écouteurs","Un court enregistrement avec du bruit de fond (facultatif)"],"warn":"restez sur les durées courtes : 15 secondes de musique coûtent environ 5 crédits.","intro":"Dans une agence, le son fait la moitié d'une vidéo. Une musique d'ambiance donne le ton d'un film de présentation. Un bruitage (une porte qui claque, un public qui applaudit) rend une scène vivante. Une interview tournée dans une rue bruyante doit être nettoyée avant le montage. Ce module regroupe les outils qui fabriquent et réparent ce son. Le studio « Musique » compose des musiques et des effets sonores à partir d'une description écrite. L'« Isolateur de voix » nettoie un enregistrement pour ne garder que la voix. Les créations se rangent dans la Bibliothèque, carte « Musiques ». Ce cahier est à la fois un test et un tutoriel : vous parcourez chaque écran, vous vérifiez qu'il fait ce qu'il annonce, et vous comprenez à quoi sert chaque geste, pour former ensuite vos collègues. Trois choses à savoir avant de commencer sur la préversion. Un, le studio « Voix off » est coupé : il n'est ni dans le menu, ni dans le « + », et son adresse renvoie à l'accueil. C'est un interrupteur général que seul un administrateur peut rallumer. La phase 6 se limite donc à le constater. Deux, l'« Isolateur de voix » est grisé pour l'espace « L'Agence X » : son forfait ne l'inclut pas. La page s'ouvre, mais la flèche d'envoi est remplacée par un cadenas. Vous testez l'écran, pas le nettoyage. Trois, le studio Musique n'affiche aucun prix avant l'envoi. Vous mesurez le coût en relevant le solde avant et après. Une musique « Musique Standard » de 15 secondes a coûté 5,5 crédits le 09/10. Deux fabrications payantes suffisent (3.2 et 3.5), une troisième est facultative (3.4). Comptez 1 h 30, ou une phase à la fois.","prereq":"Votre compte de testeur sur https://recette.avatawork.com, membre de l'espace « L'Agence X » (passez d'abord le Module 0 « Premiers pas » si ce n'est pas fait), interface en français (menu du compte, « Paramètres », « Général », « Langue »). Un crédit est l'unité qui paie une fabrication. Le solde se lit dans le menu du compte, « Facturation », bloc « Utilisation », ligne « N crédits restants ». C'est le solde de tout l'espace, partagé avec vos collègues : notez l'heure de chaque relevé, un collègue peut dépenser en même temps que vous. Règle d'or pour les essais : modèle « Musique Standard », durée « 15s ». Évitez Google Lyria pour les essais : ces modèles composent toujours 30 secondes, sans réglage de durée. Pas plus de trois fabrications payantes pour tout le cahier. Préparez un casque, une fenêtre d'au moins 1 024 pixels de large (en dessous, les puces de réglage disparaissent), un enregistrement de 10 à 15 secondes qui vous appartient (mp3, m4a ou wav, votre voix avec un bruit de fond), un PDF ou une image quelconque, un téléphone et un collègue pour le partage. Demandent un administrateur, donc hors de portée d'un membre : rallumer « Voix off », ouvrir l'Isolateur de voix au forfait de l'espace, préparer un compte sans crédits ou un compte d'un autre forfait. Signalez ces besoins à l'équipe de recette plutôt que de les contourner.","phases":[{"id":"p1","title":"Premier contact avec le studio Musique","lead":"On ouvre le studio, on repère ses zones, on passe d'un studio à l'autre. Rien de payant ici.","why":"C'est la rubrique que vous montrerez en premier à un collègue qui cherche une musique pour la vidéo d'un client. Avant de produire quoi que ce soit, il faut savoir où l'on écrit, où l'on règle et comment on envoie. Dix minutes ici évitent de chercher les commandes quand le client attend.","steps":[{"id":"1.1","title":"Ouvrir le studio Musique","why":"Le studio Musique est l'atelier où l'on fabrique un morceau ou un effet sonore (un bruitage court) à partir d'une description écrite. On y va dès qu'un projet a besoin d'un habillage sonore, par exemple la musique d'un teaser. Repérer ses zones tout de suite évite de les chercher plus tard. Si un bouton « Configurer les modèles » remplace le champ de saisie, aucun modèle audio n'est disponible pour l'espace : il n'y a rien d'autre à faire que le signaler.","how":[{"do":"Dans le menu de gauche, rubrique « Applications », cliquez sur « Musique ». L'adresse devient /app/composer.","why":"C'est l'entrée habituelle du studio. Si la ligne est pâle avec un cadenas au survol, le forfait ne l'inclut pas (étape 7.1)."},{"do":"Regardez l'écran sans cliquer. Vous devez lire le titre « Musique » et la phrase « Décrivez un morceau, un genre ou une ambiance : le modèle le compose. ».","why":"C'est la promesse de l'outil, en une phrase. Vous pourrez la répéter telle quelle en formation."},{"do":"En haut au centre, repérez « Créations » et « Bibliothèque ». En haut à droite, survolez les icônes : « Éditeur de prompt », « Réglages », « Mode atelier », puis la cloche.","why":"« Créations » liste vos sons passés, « Bibliothèque » ouvre le rangement permanent. « Réglages » affiche tous les choix dans un panneau à droite, « Mode atelier » ouvre ensemble vos créations et ce panneau."},{"do":"En bas, repérez le champ de saisie, la ligne de puces dessous (« Musique », le nom du modèle, « Durée »), l'engrenage et, à droite, la flèche d'envoi grisée.","why":"Le champ reçoit la description. Les puces choisissent ce que l'on fabrique, avec quel moteur et pour combien de temps. La flèche reste grisée tant qu'il manque la description."}],"tip":"Avec « Musique Standard », le texte d'aide du champ dit « Décrivez la musique instrumentale à composer... » : ce modèle ne chante pas.","say":"Retenez que le studio Musique tient en trois zones : le champ en bas, les puces de réglage juste dessous et les onglets en haut.","what":"Que l'écran d'accueil du studio Musique s'affiche sans erreur et qu'on comprenne où écrire, où régler et comment envoyer.","more":["Rechargez la page avec F5. L'écran revient-il identique ?","Rétrécissez la fenêtre. À partir de quelle largeur les puces « Durée » et suivantes disparaissent-elles ? Le code les masque sous 1 024 pixels.","Sans lire ce cahier, devinez à quoi sert chaque icône du haut à droite, puis vérifiez avec les infobulles. Notez ce qui n'était pas clair."],"expect":"Page « Musique » complète, aucune erreur, champ de saisie prêt, flèche d'envoi grisée tant que le champ est vide.","shot":"1.1"},{"id":"1.2","title":"Passer d'un studio à l'autre","why":"Un projet d'agence mélange image, vidéo et son. Plutôt que de recopier un texte d'un écran à l'autre, le menu du nom du studio vous emmène dans le studio voisin avec la description déjà écrite. Ce menu ne propose que trois studios : Image, Vidéo et Musique. L'Isolateur de voix ne s'ouvre que par le menu de gauche. Le « + » en haut du menu de gauche est l'autre porte d'entrée : il crée n'importe quoi depuis n'importe où.","how":[{"do":"Dans le champ, écrivez « Ambiance chaleureuse de hall d'hôtel, piano doux ».","why":"Pour avoir un texte à transporter et vérifier qu'il ne se perd pas en route."},{"do":"En haut à gauche, cliquez sur le nom « Musique » (petite flèche vers le bas). Le menu propose Image, Vidéo et Musique, avec une coche sur Musique.","why":"C'est le raccourci entre les trois studios, sans repasser par le menu de gauche."},{"do":"Choisissez « Vidéo ». Le texte doit se retrouver dans le champ du studio Vidéo. Ne lancez rien.","why":"Le menu confie votre texte au studio suivant juste avant de changer de page : c'est ce qui vous évite la ressaisie."},{"do":"Revenez à « Musique » par le même menu. Cliquez ensuite sur le « + » en haut du menu de gauche et lisez la liste.","why":"Vous devez y voir « Musique », mais pas « Voix off » (coupée sur la préversion) ni « Isolateur de voix » (il n'y a jamais figuré)."}],"tip":"Le menu se ferme avec la touche Échap ou d'un clic ailleurs. Le « + » remonte en tête le dernier choix que vous y avez fait.","say":"Quand vous voulez essayer la même idée dans un autre studio, passez par le nom du studio en haut à gauche : votre texte vous suit.","what":"Que le menu du nom du studio change de studio en emportant le texte, et que le « + » liste la Musique.","more":["Changez de studio avec un champ vide. Rien d'étrange ne doit apparaître.","Après le changement de studio, utilisez le bouton Précédent du navigateur. Que devient votre texte ?","Hors d'un champ de saisie, appuyez sur la touche N. D'après le code, elle ouvre une nouvelle musique. Le constatez-vous ?"],"expect":"Le texte est repris dans l'autre studio. Le menu se ferme au clic ailleurs ou avec Échap. Le « + » propose « Musique » et pas « Voix off ».","shot":null}]},{"id":"p2","title":"Préparer : outil, modèle, durée, coût","lead":"On choisit ce qu'on fabrique, avec quel moteur, pour combien de temps, et on relève le solde. Rien de payant ici.","why":"Avant de lancer une musique pour un client, une agence doit savoir ce qu'elle commande et ce que cela coûte. Cette rubrique apprend à régler le studio et à comparer les modèles. Comme le studio n'affiche pas de prix avant l'envoi, elle apprend aussi à mesurer la dépense par le solde.","steps":[{"id":"2.1","title":"Choisir entre Musique et Effets sonores","why":"Le studio fabrique deux familles de sons. La musique est un morceau (ambiance, rythme, parfois chanté). L'effet sonore est un bruit court et précis : des pas, une sonnerie, une foule. La puce « Outil » choisit la famille et ne garde que les modèles (les moteurs d'IA) qui la savent faire. Vérifier cette puce avant d'écrire évite de demander un bruitage à un moteur de musique.","how":[{"do":"Cliquez sur la première puce sous le champ. Elle affiche une note de musique et « Musique ».","why":"C'est là que l'on dit ce que l'on veut fabriquer. Elle n'apparaît que s'il existe plus d'un choix."},{"do":"Choisissez « Effets sonores ». Le texte d'aide du champ doit devenir « Décrivez le son, l’action ou l’ambiance à créer... » et le modèle « Bruitage Standard » ou « Bruitage HQ ».","why":"Le texte d'aide et le modèle s'adaptent pour vous guider vers une bonne description."},{"do":"Choisissez « Tous », ouvrez la liste des modèles (étape suivante) et notez ce qu'elle contient.","why":"« Tous » mélange musiques et bruitages, qui n'ont ni les mêmes durées ni les mêmes réglages."},{"do":"Revenez sur « Musique ».","why":"Pour repartir de l'état normal avant les étapes suivantes."}],"tip":"Le panneau « Réglages » (icône en haut à droite) a sa propre ligne « Outil » : elle pilote le même choix que la puce.","say":"Avant d'écrire, regardez la puce Outil pour savoir si vous demandez une musique ou un bruitage.","what":"Que la puce « Outil » change le texte d'aide du champ et la liste des modèles.","more":["Changez d'outil avec un texte déjà écrit. Le texte reste-t-il ?","Changez d'outil plusieurs fois très vite. Le modèle affiché suit-il toujours l'outil ?","Ouvrez le panneau « Réglages » et changez l'outil depuis la ligne « Outil ». La puce suit-elle ?"],"expect":"Le texte d'aide du champ et la liste des modèles suivent l'outil choisi.","shot":null},{"id":"2.2","title":"Choisir un modèle","why":"Un modèle est le moteur d'IA qui fabrique le son. Chacun a son style, ses réglages, ses durées possibles et son prix. La fenêtre des modèles les présente en cartes : nom, fournisseur (CassetteAI, ElevenLabs, Google DeepMind) et courte description. Choisir en connaissance de cause évite de prendre un moteur cher pour un simple essai. Une carte pâle portant « Mettre à niveau le forfait » signale un modèle que le forfait de l'espace n'ouvre pas.","how":[{"do":"Cliquez sur le nom du modèle sous le champ, par exemple « Musique Standard » (deux petites flèches à droite). La fenêtre « Modes & Modèles » s'ouvre.","why":"C'est la porte d'entrée du choix du moteur."},{"do":"Lisez les cartes de l'outil « Musique » : sur la préversion, attendez-vous à « Musique Standard », « Musique HQ » et des « Google Lyria ». Notez la liste exacte.","why":"La liste dépend de ce que l'administrateur a activé. Votre note fixe ce que voient les utilisateurs."},{"do":"Dans « Rechercher des modèles », tapez « google », puis effacez.","why":"La recherche porte sur le nom, le fournisseur et la description. On retrouve la liste complète une fois le champ vide."},{"do":"Survolez une carte : repérez l'épingle « Épingler » et, après un court délai, la flèche « Voir les détails du modèle ».","why":"L'épingle garde vos favoris sous la main. La flèche ouvre la fiche du modèle dans un nouvel onglet."},{"do":"Cliquez sur la carte « Musique Standard ». La fenêtre se ferme et le nom change sous le champ.","why":"Changer de modèle remet les réglages à leurs valeurs de départ. C'est normal, mais il faut le savoir pour ne pas croire qu'un réglage a disparu."}],"tip":"Les épingles et le dernier modèle utilisé sont gardés dans votre navigateur, pas dans votre compte. Sur un autre ordinateur, vous repartez de zéro.","say":"Ouvrez la fenêtre des modèles quand vous hésitez : chaque carte dit qui fabrique le son et si le forfait l'ouvre.","what":"Que la fenêtre des modèles s'ouvre, que la recherche et le choix fonctionnent, et que les modèles fermés par le forfait soient signalés.","more":["Tapez une recherche qui ne donne rien. Que montre la fenêtre ? Une grille vide sans phrase est à noter.","Si une carte est pâle avec « Mettre à niveau le forfait », cliquez dessus : vous devez arriver sur « Facturation ».","Le titre « Modes & Modèles » vous paraît-il juste alors que la fenêtre ne propose que des modèles ?"],"expect":"Une grille de cartes, une recherche qui filtre, un choix qui se reflète sous le champ, et un lien vers « Facturation » sur chaque carte fermée.","shot":"2.2"},{"id":"2.3","title":"Régler la durée, les options et la graine","why":"La durée est la longueur du son demandé. C'est le réglage qui pèse le plus sur la facture, puisque ces modèles sont facturés à la seconde. Avec « Musique Standard », la puce « Durée » propose 15s, 30s, 1 min et 2 min, et part de 30s. La « Graine » est un nombre : avec la même description, le même modèle et la même graine, le fournisseur est censé refaire un résultat proche, ce qui sert à reproduire une version validée. Les puces montrent les réglages courants, l'engrenage ouvre la liste complète.","how":[{"do":"Cliquez sur la puce « Durée » (elle affiche « 30s ») et choisissez « 15s ».","why":"La durée la plus courte limite la dépense des essais. C'est la règle d'or du cahier."},{"do":"Cliquez sur l'engrenage (infobulle « Afficher les options liées au modèle »). La fenêtre « Options » s'ouvre : le modèle, « Durée », « Graine ».","why":"Elle liste tous les réglages du modèle, y compris la graine que les puces ne montrent pas. Un point rouge sur l'engrenage signale qu'un réglage a bougé."},{"do":"Tapez un nombre dans « Graine », par exemple 42. Le bouton « Réinitialiser » apparaît à côté du titre. Cliquez dessus.","why":"« Réinitialiser » n'apparaît que lorsqu'un réglage s'écarte du départ. Il ramène tout aux valeurs d'origine, durée comprise : remettez « 15s » ensuite."},{"do":"Cliquez sur « Confirmer », puis ouvrez le panneau « Réglages » (icône en haut à droite). Vérifiez que les valeurs sont les mêmes.","why":"Les puces, la fenêtre et le panneau pilotent les mêmes valeurs. Si l'un change, les autres suivent."},{"do":"Choisissez un instant « Musique HQ » et regardez ses réglages : « Durée » à partir de 30s, « Instrumental », « Respecter les sections », « Format de fichier ». Revenez à « Musique Standard » et à « 15s ».","why":"Chaque modèle a ses réglages. « Instrumental » coupé, le champ demande aussi les paroles."}],"tip":"Dans le menu d'une puce, la ligne « Automatique » laisse le fournisseur décider. Pour un essai à budget serré, fixez au contraire la durée vous-même.","say":"Quand vous voulez maîtriser la dépense, fixez vous-même la durée avant d'envoyer : c'est elle qui coûte.","what":"Que les puces, la fenêtre « Options » et le panneau « Réglages » montrent les mêmes valeurs, et que « Réinitialiser » fonctionne.","more":["Choisissez « Google Lyria 2 » : aucune puce « Durée ». Ouvrez l'engrenage : vous trouvez « À éviter » et, plus bas, « Invite négatif ». D'après le code, seul « À éviter » part avec la demande. Notez si les deux champs vous paraissent faire double emploi.","Si une puce affiche « ON » ou « OFF » en anglais, notez-le avec le nom du modèle.","Sous 1 024 pixels de large, les puces disparaissent. Retrouvez-vous les mêmes choix par l'engrenage ?"],"expect":"Des réglages cohérents entre puces, fenêtre « Options » et panneau « Réglages », et un « Réinitialiser » qui ramène les valeurs de départ.","shot":null},{"id":"2.4","title":"Relever le solde, faute de prix affiché","why":"Dans les studios Image et Vidéo, une pile de pièces suivie d'un nombre annonce le coût avant l'envoi. Dans le studio Musique, ce nombre n'apparaît pas : le code ne l'affiche que si le modèle a une estimation, et aucun modèle de musique ou de bruitage n'en a dans le registre actuel. Le seul moyen de connaître le prix est donc de relever le solde avant et après. Le repère mesuré le 09/10 : 5,5 crédits pour 15 secondes de « Musique Standard ».","how":[{"do":"Champ vide, survolez la flèche d'envoi grisée. L'infobulle doit dire « Décrivez la musique à composer ».","why":"Pour vérifier que l'outil nomme ce qui manque au lieu de laisser croire qu'il est cassé."},{"do":"Écrivez « Musique douce pour un hall d'hôtel ». La flèche s'active.","why":"Une description courte suffit pour activer l'envoi."},{"do":"Cherchez à gauche de la flèche une pile de pièces et un nombre. Notez qu'il n'y en a pas, avec chaque modèle que vous essayez.","why":"Pour confirmer ce que le code annonce : le prix n'est pas affiché avant l'envoi."},{"do":"Ouvrez le menu de votre compte, « Facturation ». Dans le bloc « Utilisation », notez « N crédits restants » et l'heure.","why":"Sans ce chiffre de départ, vous ne pourrez pas mesurer la dépense de l'étape 3.2."}],"tip":"Si une pile de pièces apparaît malgré tout, notez le nombre et le modèle : l'administrateur aura donné un prix à ce modèle depuis le 11/10.","say":"Quand le studio Musique n'affiche pas de prix, relevez le solde avant et après : 15 secondes de Musique Standard coûtent environ 5,5 crédits.","what":"L'absence d'estimation avant l'envoi, l'infobulle de la flèche grisée, et un solde de départ relevé.","more":["Passez l'outil sur « Effets sonores » et survolez la flèche grisée. L'infobulle parle-t-elle encore de « musique » ? D'après le code, oui.","Écrivez une description très longue. Le champ s'arrête-t-il à la longueur maximale du modèle (1 000 caractères pour « Musique Standard », 800 pour les bruitages) ?","Appuyez sur Entrée avec le champ vide. Rien ne doit partir."],"expect":"Aucun nombre de crédits avant l'envoi, une infobulle qui dit ce qui manque, et un solde de départ noté avec l'heure.","shot":"2.4"}]},{"id":"p3","title":"Fabriquer, écouter, varier","lead":"On écrit une bonne description, on lance une fabrication courte, on écoute, on varie. C'est ici que les crédits se dépensent.","why":"C'est le cœur du travail. Un client demande une ambiance pour son film, vous proposez un morceau, il répond « plus lent, avec de la guitare ». Cette rubrique apprend à décrire un son, à lancer une fabrication courte, à l'écouter et à la faire évoluer sans tout recommencer.","steps":[{"id":"3.1","title":"Écrire une bonne description sonore","why":"La description, qu'on appelle aussi « invite », est le texte que l'IA lit pour savoir quoi fabriquer. Pour une musique, une bonne invite dit le genre, l'ambiance, les instruments, le rythme et l'usage prévu. Plus elle est précise, moins on gaspille de crédits en essais. Le studio refuse les noms d'artistes réels et les paroles protégées : décrivez le style avec vos mots. Contrairement au studio Image, la Musique n'a ni « Surprenez-moi » ni « Améliorer ».","how":[{"do":"Vérifiez : outil « Musique », modèle « Musique Standard », durée « 15s ».","why":"Pour que la description soit prête à partir à l'étape suivante, au plus bas coût."},{"do":"Écrivez « Musique instrumentale douce pour une vidéo de présentation d'hôtel à Abidjan, piano et guitare acoustique, tempo lent, ambiance chaleureuse. ».","why":"Cette invite donne un usage, des instruments, un rythme et une ambiance. Chaque élément réduit le hasard."},{"do":"Relisez-la en cherchant ce qui manque : genre, instruments, rythme, ambiance, usage.","why":"C'est la grille de contrôle à transmettre à vos collègues."},{"do":"Cliquez sur l'icône « Éditeur de prompt » en haut à droite, lisez ce qu'elle propose, puis fermez sans rien appliquer.","why":"Elle ouvre une discussion avec l'IA qui aide à reformuler l'invite, et réécrit le champ si vous l'acceptez. Une discussion peut consommer des crédits : notez votre solde si vous l'essayez."},{"do":"Ne lancez pas encore. Gardez le texte pour l'étape 3.2.","why":"L'envoi est payant et se fait à l'étape suivante, solde relevé."}],"tip":"N'écrivez jamais le nom d'un artiste connu ni des paroles d'une chanson existante. Décrivez le genre, l'époque, les instruments et l'ambiance.","say":"Quand vous décrivez un son, donnez le genre, l'ambiance, les instruments, le rythme et l'usage, jamais un nom d'artiste.","what":"Que le champ accepte la description et que l'Éditeur de prompt soit trouvable. Aucune fabrication ici.","more":["Appuyez sur Maj+Entrée dans le champ. Vous devez obtenir un retour à la ligne, sans envoi.","Écrivez la même description en anglais. Le champ l'accepte-t-il de la même façon ?","Dans l'Éditeur de prompt, votre description de départ est-elle déjà reprise ?"],"expect":"Une description saisie, aucune fabrication lancée, une idée claire de ce qui fait une bonne invite.","shot":null},{"id":"3.2","title":"Lancer une première musique courte (payant, environ 5,5 crédits)","why":"C'est le moment où l'IA compose. Pendant l'attente, le studio affiche « Composition en cours... » et prévient que cela peut prendre plusieurs minutes. Il n'y a pas de bouton pour annuler, et l'écran ne dit pas que vous pouvez quitter la page : restez-y. Quand la musique est prête, elle s'ouvre directement, sans message de fin. D'après le code, les crédits sont débités une fois le son livré.","how":[{"do":"Fermez l'onglet « Créations » s'il est ouvert. Vérifiez « Musique Standard », « 15s », votre invite en place, et votre solde noté à l'étape 2.4.","why":"Onglet « Créations » ouvert, le résultat se range dans la liste au lieu de s'ouvrir, et l'adresse ne change pas."},{"do":"Cliquez sur la flèche d'envoi (ou appuyez sur Entrée).","why":"C'est l'action payante. Les deux gestes font la même chose."},{"do":"Observez « Composition en cours... » et la phrase « La génération peut prendre plusieurs minutes. Veuillez patienter. ». Ne quittez pas la page.","why":"Pour vérifier que l'attente est expliquée et que le studio ne paraît pas planté."},{"do":"À la fin, la musique s'ouvre. L'adresse se termine par /app/composer/ suivi d'un identifiant, et le champ de saisie disparaît.","why":"L'identifiant est celui de votre musique : il permet de la retrouver ou d'en envoyer le lien à un collègue."},{"do":"Ouvrez « Facturation » et notez « N crédits restants ». Calculez l'écart avec le relevé de départ.","why":"C'est le vrai prix de votre musique, à comparer au repère de 5,5 crédits."}],"tip":"Si rien ne se passe au premier clic, vérifiez que « Composition en cours... » n'est pas affiché avant de recliquer, pour ne pas payer deux fois.","say":"Quand vous lancez une musique, restez sur la page jusqu'au résultat et relevez le solde avant et après.","what":"Que l'envoi lance la fabrication, que l'attente soit expliquée, que le résultat s'ouvre à sa propre adresse, et que la baisse du solde soit proche de 5,5 crédits.","more":["Cliquez deux fois très vite sur la flèche. Le code ignore le second envoi pendant le premier : le constatez-vous dans le solde ?","Un collègue a-t-il dépensé en même temps que vous ? Si l'écart est très différent de 5,5, vérifiez l'heure de vos relevés avant de conclure.","Sans message de fin, remarqueriez-vous que la musique est prête si vous étiez dans un autre onglet ? Notez votre avis."],"expect":"L'écran d'attente, puis la musique ouverte à l'adresse /app/composer/\u003cidentifiant>, et un solde qui baisse d'environ 5,5 crédits.","shot":null},{"id":"3.3","title":"Écouter le résultat et lire ce qu'il a coûté","why":"Une fois la musique prête, l'écran devient un poste d'écoute : un lecteur avec la forme d'onde, la durée et une icône de téléchargement, parfois une jaquette (image de couverture) et des paroles, puis la description utilisée. Écouter tout de suite au casque est le seul vrai test de qualité. Le panneau « Détails » indique ensuite ce que la fabrication a coûté, arrondi, et le poids du fichier.","how":[{"do":"Cliquez sur le bouton lecture du lecteur et écoutez au moins dix secondes au casque.","why":"Un son se juge à l'oreille. Notez si le style correspond à la description."},{"do":"Regardez la durée à droite de l'onde et comparez-la aux 15 secondes demandées.","why":"Pour repérer un écart entre ce qui a été commandé et ce qui est livré."},{"do":"Cliquez sur la description affichée sous le lecteur. Le message doit dire « Invite copiée dans le presse-papiers ».","why":"Copier la description permet de la réutiliser ou de la transmettre à un collègue."},{"do":"Cliquez sur les trois points en haut à droite, puis « Détails » (ou Ctrl+Maj+D). Sous « Analyses », lisez « Utilisation » (en crédits) et « Taille du fichier ».","why":"Pour comparer le coût affiché à la baisse du solde mesurée à l'étape 3.2."}],"tip":"Le 09/10, le lecteur est resté sur un indicateur de chargement, sans onde, dans un navigateur piloté à distance. Le code du lecteur n'a pas changé depuis. Si cela vous arrive dans un navigateur ordinaire, notez-le, puis écoutez le son par l'icône de téléchargement.","say":"Quand une musique arrive, écoutez-la au casque, puis vérifiez dans Détails ce qu'elle a coûté.","what":"Que le lecteur joue le son, que la durée corresponde à la demande, et que le coût de « Détails » ressemble à la baisse du solde.","more":["Le lecteur affiche-t-il l'onde et la durée, ou reste-t-il sur l'indicateur de chargement ? Précisez le navigateur et l'ordinateur.","Ouvrez la musique dans un deuxième onglet. Le lecteur y fonctionne-t-il ?","Le panneau « Détails » indique-t-il le modèle sous le même nom que la puce du studio ?"],"expect":"Un lecteur qui joue, une durée d'environ 15 secondes, une invite copiable, un coût visible dans « Détails » proche de la baisse du solde.","shot":"3.3"},{"id":"3.4","title":"Varier avec Remixer ou repartir avec Nouveau (payant en option)","why":"Un client valide rarement le premier essai. « Remixer » remet dans le champ la même description, le même modèle et les mêmes réglages, sans rien lancer, pour que vous changiez un seul élément. « Nouveau » repart d'un écran vide. Changer un élément à la fois permet de comprendre ce qui fait la différence. La graine sert ici : notez-la dans « Options » si vous voulez pouvoir refaire une version validée.","how":[{"do":"Sous la description, repérez « Que souhaitez-vous faire ? » et survolez « Remixer ». L'infobulle dit « Réutiliser cette invite, ce modèle et ces paramètres ».","why":"Pour savoir ce que fait le bouton avant de cliquer."},{"do":"Cliquez sur « Remixer ». Le champ revient avec la description, « Musique Standard » et « 15s ». Le solde ne bouge pas.","why":"Remixer prépare la prochaine fabrication, il ne la lance pas."},{"do":"Remplacez un seul mot, par exemple « piano » par « violoncelle ».","why":"Un seul changement à la fois, sinon on ne sait plus ce qui a produit la différence."},{"do":"Facultatif, payant (environ 5,5 crédits) : envoyez, puis écoutez les deux versions l'une après l'autre.","why":"Pour entendre l'effet du mot changé. Cette variante compte dans vos trois fabrications."},{"do":"Sur une musique ouverte, cliquez sur « Nouveau » (infobulle « Composer une nouvelle musique »).","why":"Pour vérifier que l'écran se vide et que les réglages reviennent à leurs valeurs de départ."}],"tip":"Après un envoi réussi, le champ se vide. Pour réutiliser une description, passez par Remixer plutôt que de la retaper.","say":"Quand un client demande une variante, cliquez sur Remixer et changez un seul élément à la fois.","what":"Que Remixer reprenne la description et les réglages sans débiter, et que Nouveau vide l'écran.","more":["Remixez, puis passez l'outil sur « Effets sonores ». La description reste-t-elle ?","Remixez deux fois de suite sans envoyer. Le solde ne doit pas bouger.","Après « Nouveau », la durée est-elle revenue à 30s ? Un utilisateur pressé risque alors de payer le double."],"expect":"Remixer remet invite, modèle et réglages sans coût. Nouveau vide l'écran. La variante payante, si vous l'avez lancée, apparaît à côté de la première dans « Créations ».","shot":null},{"id":"3.5","title":"Fabriquer un effet sonore court (payant, à relever)","why":"Un effet sonore se commande comme une musique, mais il est bref et précis. Une agence s'en sert pour souligner une transition, une porte qui s'ouvre ou un clic dans une vidéo de démonstration. Avec « Bruitage Standard », la puce « Durée » propose 3s, 5s, 10s et 20s. « Bruitage HQ » règle sa durée dans « Options » (de 0,5 à 22 secondes) et propose « Bouclable », un son qui se répète sans coupure. Le prix n'est pas affiché : relevez le solde.","how":[{"do":"Notez le solde dans « Facturation ». Choisissez l'outil « Effets sonores », le modèle « Bruitage Standard » et la durée « 3s ».","why":"Un bruitage court coûte peu : c'est le meilleur terrain d'essai."},{"do":"Écrivez « Une porte en bois qui se ferme dans une pièce vide, léger écho ».","why":"Un bruitage se décrit par la matière, le lieu et l'action."},{"do":"Cliquez sur la flèche d'envoi et attendez le résultat.","why":"C'est votre deuxième fabrication payante."},{"do":"Écoutez, comparez la durée aux 3 secondes demandées, ouvrez « Détails » et relevez le solde.","why":"Pour connaître le prix d'un bruitage, que personne n'a encore mesuré sur la préversion."}],"tip":"Un bruitage trop long se coupe au montage. Commandez court, vous pourrez le répéter.","say":"Pour un bruitage, décrivez la matière, le lieu et l'action, et demandez la durée la plus courte.","what":"Que l'outil « Effets sonores » produise un son court fidèle à la description, et que son coût soit relevé.","more":["Avec « Bruitage HQ », ouvrez « Options » : la durée y est-elle facile à régler sans puce ?","Notez le coût mesuré pour 3 secondes. Est-il proportionnel à celui de la musique (environ 0,37 crédit par seconde) ?","Ouvrez « Détails » : le nom du modèle est-il le même que sur la puce ?"],"expect":"Un son d'environ 3 secondes, un coût visible dans « Détails » et un écart de solde relevé.","shot":null}]},{"id":"p4","title":"Garder, retrouver, partager, supprimer","lead":"Renommer, télécharger, retrouver dans Créations et dans la Bibliothèque, partager, supprimer.","why":"Une musique n'a de valeur que si on la retrouve et si on peut la livrer. Dans une agence, le fichier part chez le monteur, le titre doit parler à l'équipe et un collègue doit parfois écouter la proposition. Cette rubrique vérifie que le son ne se perd pas et que le partage respecte les droits de chacun. Gardez la suppression (4.4) pour la fin.","steps":[{"id":"4.1","title":"Renommer et télécharger","why":"Renommer sert à retrouver le morceau : sans titre, la musique s'affiche « Musique sans titre » dans la Bibliothèque. Télécharger, c'est enregistrer le fichier sur l'ordinateur pour le donner au monteur. Le format dépend du modèle (le 09/10, un fichier .wav pour « Musique Standard »). Les droits d'utilisation des sons générés dans des films clients restent à préciser avec l'équipe produit avant toute diffusion.","how":[{"do":"Sur votre musique ouverte, cliquez sur le titre en haut à gauche (infobulle « Renommer »), tapez « Essai hôtel 15s », puis Entrée. Échap annule.","why":"Un titre parlant évite de chercher un fichier par sa date."},{"do":"Rechargez la page avec F5.","why":"Pour vérifier que le titre est enregistré, pas seulement affiché."},{"do":"Ouvrez le menu des trois points. Lisez les entrées : « Détails », « Renommer », « Télécharger l’audio », « Marquer comme lu » ou « non lu », « Ouvrir dans un nouvel onglet », « Supprimer », avec une lettre à droite de plusieurs d'entre elles.","why":"Ces lettres sont des raccourcis : menu ouvert, R renomme, O ouvre un onglet, D supprime. Elles font gagner du temps aux utilisateurs réguliers."},{"do":"Cliquez sur « Télécharger l’audio » (ou sur l'icône de téléchargement du lecteur), puis ouvrez le fichier avec le lecteur de votre ordinateur.","why":"Un fichier qui ne s'ouvre qu'en ligne ne sert à rien au monteur. Notez le format et la durée."}],"tip":"Nommez chaque son avec le client et l'usage, par exemple « Hotel_Abidjan_ambiance_15s ».","say":"Quand une musique vous plaît, renommez-la tout de suite et téléchargez-la, avant qu'elle ne se noie dans la liste.","what":"Que le titre se modifie et se conserve, et que le fichier téléchargé se lise hors du navigateur.","more":["S'il y a une jaquette, l'entrée « Télécharger l’image de couverture » apparaît-elle ?","Le nom du fichier téléchargé est-il compréhensible pour un monteur ?","Menu ouvert, appuyez sur R. Le titre passe-t-il en modification ?"],"expect":"Un titre modifiable qui reste après rechargement, et un fichier lisible hors du navigateur.","shot":null},{"id":"4.2","title":"Retrouver dans Créations et dans la Bibliothèque","why":"Il y a deux façons de retrouver vos sons. L'onglet « Créations » du studio affiche le fil de vos fabrications, avec un lecteur dans chaque ligne et une recherche. La Bibliothèque range tout en cartes, dont « Musiques », qui rassemble musiques et effets sonores. Ici, on vérifie seulement que votre musique y est, bien nommée, avec le bon modèle et le bon coût. Le fonctionnement général de la Bibliothèque a son propre cahier.","how":[{"do":"En haut au centre du studio, cliquez sur « Créations ». Écoutez un son dans la liste et tapez un mot du titre dans « Rechercher... ».","why":"C'est le chemin le plus court pour reprendre le travail de la veille."},{"do":"Cliquez sur « Bibliothèque » (en haut au centre). Vous arrivez sur la page « Musiques », avec « Total N musiques ».","why":"C'est le rangement permanent, partagé par tous vos outils."},{"do":"Repérez votre ligne : icône ou jaquette, titre, date, modèle, crédits, lecteur. Comparez le modèle et le coût à ceux du panneau « Détails ».","why":"Le 09/10, la ligne affichait « Music Generator » au lieu de « Musique Standard », et « 5.4999999945 crédits » au lieu d'un nombre arrondi. Le code de cette page n'a pas changé : vérifiez si c'est toujours le cas."},{"do":"Cliquez sur « Actions » à droite de la ligne et lisez les entrées : « Ouvrir dans le studio », « Renommer », « Télécharger », « Lier à un dossier », « Partager », « Ouvrir dans un nouvel onglet », « Supprimer ».","why":"Pour connaître ce qu'on peut faire sans quitter la liste."},{"do":"Cliquez sur le titre de la musique. Le studio doit s'ouvrir sur elle.","why":"Pour vérifier que la liste et le studio mènent au même fichier."}],"tip":"Si une ligne affiche « Fichier audio indisponible », notez le titre : le fichier manque côté serveur.","say":"Pour retrouver un son, passez par Créations pour le travail récent et par la carte Musiques pour l'archive.","what":"Que la musique se retrouve dans Créations et dans « Musiques », avec son titre, son modèle et son coût lisibles.","more":["La page « Musiques » n'a pas de champ de recherche, contrairement à « Créations ». Est-ce gênant quand la liste s'allonge ?","Le lecteur de la liste joue-t-il, ou reste-t-il sur l'indicateur de chargement comme le 09/10 ?","Votre musique est-elle visible dans la carte « Musiques » d'un collègue à qui vous ne l'avez pas partagée ? Elle ne doit pas l'être."],"expect":"La musique apparaît dans Créations et dans « Musiques », et un clic sur son titre ouvre le studio. Le nom du modèle et le coût affichés sont notés tels quels.","shot":"4.2"},{"id":"4.3","title":"Partager avec un collègue","why":"Le partage décide qui peut écouter et réutiliser un son. Il fait passer une proposition de brouillon personnel à ressource d'équipe. La fenêtre « Qui a accès » propose trois niveaux : « Vous seul », « Les personnes que vous invitez », « Tout l’espace de travail ». Le partage avec la communauté est réservé aux images et aux vidéos : il ne doit pas apparaître pour un son.","how":[{"do":"Sur votre musique ouverte, cliquez sur l'icône « Partager » en haut à droite. La fenêtre « Qui a accès » s'ouvre.","why":"C'est l'endroit où l'on règle la diffusion d'un son."},{"do":"Lisez les trois niveaux et leur phrase d'explication, la partie « Membres invités », et la phrase du bas « Votre accès : ».","why":"Pour savoir ce qui est possible avant de choisir. Notez si « Lien public » ou « Partager avec la communauté » apparaissent."},{"do":"Survolez « Les personnes que vous invitez » et cliquez sur « Sélectionner ». Dans « Sélectionner un membre », choisissez votre collègue, puis « Ajouter ».","why":"C'est le niveau le plus étroit qui permet à une seule personne d'écouter."},{"do":"Demandez à votre collègue d'ouvrir sa Bibliothèque, carte « Musiques ». Notez ce qu'il peut faire : écouter, télécharger, renommer, supprimer.","why":"Pour constater que les droits suivent le choix de partage."},{"do":"Lisez l'avertissement affiché sous « Vous seul » (les personnes invitées perdront l'accès), survolez cette ligne et cliquez sur « Sélectionner ». Demandez ensuite à votre collègue de recharger sa page.","why":"Pour vérifier que l'accès disparaît vraiment, sans délai ni reste."}],"tip":"À faire à deux. N'activez pas « Lien public » sans l'accord de l'équipe de recette : il rend le son accessible sans compte, hors de l'agence.","say":"Quand vous partagez un son, choisissez le niveau le plus étroit qui suffit.","what":"Que le partage suive les droits, qu'un collègue voie ce que vous lui avez ouvert et plus rien après retrait, et que la communauté ne soit pas proposée pour un son.","more":["Avec « Tout l’espace de travail », quel rôle est proposé à côté ? Votre collègue peut-il supprimer votre musique ?","Après le retour à « Vous seul », l'adresse /app/composer/\u003cidentifiant> fonctionne-t-elle encore chez lui ?","Sur une musique d'un collègue, que voyez-vous dans « Qui a accès » ?"],"expect":"Les droits suivent le choix de partage, sans accès résiduel, et la communauté n'est pas proposée pour un son.","shot":null},{"id":"4.4","title":"Supprimer une musique de test","why":"Supprimer sert à ne pas encombrer la Bibliothèque de brouillons. La fenêtre de confirmation annonce une suppression définitive. Rien dans le code n'indique un remboursement des crédits dépensés. Ne supprimez que vos propres essais, et seulement après les captures et le partage.","how":[{"do":"Ouvrez une de vos musiques de test, puis le menu des trois points, « Supprimer » (en rouge).","why":"Le rouge signale une action sans retour."},{"do":"Lisez la fenêtre « Supprimer la musique » : « Voulez-vous vraiment supprimer cette composition ? » puis la phrase sur la suppression définitive.","why":"Pour vérifier que l'avertissement se comprend."},{"do":"Cliquez d'abord sur « Annuler » et vérifiez que rien n'a changé. Recommencez et confirmez.","why":"Pour tester les deux issues de la fenêtre."},{"do":"Vérifiez le message « La musique a été supprimée. », le retour à l'accueil du studio, puis l'absence du son dans « Créations » et dans « Musiques ».","why":"La suppression doit être complète, sans ligne fantôme."}],"tip":"Depuis la Bibliothèque, la fenêtre dit « Voulez-vous vraiment supprimer cette musique ? » : le mot change selon l'endroit, notez-le si cela vous gêne.","say":"Avant de supprimer, lisez la fenêtre : un son supprimé ne revient pas, et ses crédits non plus.","what":"Que la suppression demande une confirmation claire et retire le son partout.","more":["Supprimez depuis la liste « Musiques » plutôt que depuis le studio. Le message de succès est-il le même ?","Après la suppression, utilisez le bouton Précédent du navigateur. Que montre l'ancienne adresse ?","Comparez le solde avant et après la suppression. Il ne doit pas remonter."],"expect":"Une confirmation claire, le message « La musique a été supprimée. », et un son absent de Créations et de « Musiques ».","shot":null}]},{"id":"p5","title":"L'Isolateur de voix (écran seulement)","lead":"On découvre l'écran, on dépose un fichier, on l'écoute, sans rien envoyer : le forfait de l'espace ne permet pas l'isolation. Rien de payant ici.","why":"Une interview tournée dans la rue ou un message vocal enregistré près d'une climatisation contiennent un bruit de fond qui gêne le montage. L'Isolateur de voix sert à récupérer une voix propre. Pour « L'Agence X », il est fermé par le forfait : vous apprenez l'écran et ce qu'il promet, pour pouvoir le présenter le jour où il sera ouvert, et vous vérifiez que le blocage est compréhensible.","steps":[{"id":"5.1","title":"Ouvrir l'isolateur et lire ce qu'il promet","why":"L'Isolateur de voix prend un enregistrement et en produit une version où le bruit de fond est réduit. D'après le code, il livre la voix nettoyée et garde l'original à côté, pour comparer. L'écran n'a aucun réglage et n'annonce ni taille maximale, ni durée, ni coût. Pour votre espace, l'entrée du menu est pâle et la flèche d'envoi est remplacée par un cadenas.","how":[{"do":"Dans le menu de gauche, rubrique « Applications », survolez « Isolateur de voix ». La ligne reprend sa couleur et un cadenas apparaît, avec l'infobulle « Non inclus dans votre forfait ».","why":"C'est ainsi que l'application signale un outil hors forfait : visible, mais pâle."},{"do":"Cliquez dessus. La page s'ouvre quand même : titre « Isolateur de voix », phrase « Isolez la voix du bruit de fond. ».","why":"La page reste consultable pour qu'on sache ce que l'outil ferait."},{"do":"En bas, lisez la zone « Glissez-déposez ou téléchargez le fichier ici » et la liste « flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, ou webm ».","why":"Ce sont les seuls formats acceptés. Un mp4 peut être une vidéo dont on garde le son."},{"do":"Survolez le cadenas à droite. L'infobulle dit « Améliorez votre forfait ». Ne cliquez pas, ou revenez après : il mène à « Facturation ».","why":"Pour vérifier que le blocage est expliqué et mène à l'endroit où l'on peut agir."}],"tip":"« Améliorez votre forfait » s'adresse à quelqu'un qui peut acheter. Un membre doit plutôt s'adresser au propriétaire de l'espace : notez si l'écran le dit.","say":"Retenez que l'isolateur garde la voix et réduit le bruit, et qu'il conserve l'original pour comparer.","what":"Que l'entrée grisée explique son blocage, que la page s'ouvre, et que la zone de dépôt et ses formats soient compréhensibles.","more":["Cherchez à l'écran une taille maximale, une durée ou un coût. Notez ce qui manque à un utilisateur avant d'envoyer.","Le bouton « Nouvelle isolation » du menu de gauche ramène-t-il à cet écran ?","Ouvrez l'écran sur téléphone, où il n'y a pas de survol. Comprenez-vous pourquoi l'envoi est bloqué ?"],"expect":"Une entrée pâle avec cadenas au survol, une page qui s'ouvre, une zone de dépôt avec la liste des formats, et un cadenas à la place de la flèche d'envoi.","shot":"5.1"},{"id":"5.2","title":"Déposer un fichier et l'écouter, sans envoyer","why":"Avant de nettoyer une voix, il faut vérifier le fichier : un enregistrement trop court, trop bruité ou au mauvais format donne des surprises. L'écran affiche le fichier déposé avec un petit lecteur, ce qui permet de l'écouter et de se raviser. Cette partie fonctionne même sans le forfait, car rien n'est envoyé.","how":[{"do":"Cliquez sur la zone du trombone et choisissez votre enregistrement de 10 à 15 secondes.","why":"Court et à vous : il respecte la vie privée de chacun."},{"do":"Le fichier apparaît avec une icône de note, une onde et un bouton lecture. Écoutez-le.","why":"Pour vérifier que le bon fichier est pris avant tout envoi."},{"do":"Survolez l'icône du fichier et cliquez sur la croix pour le retirer. Remettez-le.","why":"Pour vérifier qu'on peut se raviser."},{"do":"Glissez un PDF ou une image sur la page. Un grand cadre « Déposez le fichier ici » apparaît. Lâchez le fichier.","why":"D'après le code, un fichier d'un autre format est ignoré, sans message. Notez ce que vous voyez."}],"tip":"N'utilisez jamais l'enregistrement d'un client, d'un collègue ou d'une réunion réelle sans l'accord des personnes.","say":"Avant d'isoler une voix, déposez le fichier et écoutez-le : il doit être court, à vous, et dans un format de la liste.","what":"Qu'un bon fichier s'affiche avec son lecteur et se retire, et qu'un mauvais fichier ne soit pas pris.","more":["Le refus silencieux d'un PDF vous paraît-il suffisant, ou faudrait-il un message ?","Déposez deux fichiers son à la fois. Lequel est gardé ?","Appuyez sur Entrée avec un fichier déposé. Rien ne doit partir."],"expect":"Un fichier son déposé s'écoute et se retire. Un PDF ou une image n'est pas pris. Aucun crédit n'est débité.","shot":null},{"id":"5.3","title":"La carte « Voix isolées » de la Bibliothèque","why":"Quand l'isolateur sera ouvert, ses résultats se rangeront dans la carte « Voix isolées » de la Bibliothèque. La carte dit « Voix nettoyées et séparées du bruit de fond. », alors que l'outil livre la voix nettoyée et l'original, pas le bruit à part. Vous vérifiez ici que la liste vide se lit bien et que ses mots correspondent à l'outil.","how":[{"do":"Ouvrez la Bibliothèque par le menu de gauche et repérez la carte « Voix isolées ». Lisez sa phrase.","why":"Pour comparer la promesse de la carte à celle de l'outil (5.1)."},{"do":"Cliquez sur la carte. Lisez le titre, le message de liste vide et les en-têtes de colonne.","why":"D'après le code, la liste vide dit « Il n'y a pas encore de voix. » et une colonne s'appelle « Discours ». Notez si ces mots vous paraissent justes."}],"tip":"Un collègue qui aurait isolé une voix avant le changement de forfait pourrait en avoir une : ne supprimez rien qui ne soit pas à vous.","say":"Retenez que les voix isolées se rangent dans leur propre carte de la Bibliothèque, à côté des Musiques.","what":"Que la carte et la page « Voix isolées » s'ouvrent, et que leurs mots correspondent à ce que fait l'outil.","more":["Quel mot utiliseriez-vous à la place de « Discours » ?","Quand le forfait sera ouvert, il faudra tester : un envoi de 10 à 15 secondes, l'écoute avec la case « Voir l'audio original », les téléchargements « Audio isolé » et « Fichier original », la suppression. Notez si vous voulez être volontaire.","La page de liste vide propose-t-elle un chemin vers l'isolateur ?"],"expect":"Une carte et une page qui s'ouvrent, une liste vide qui le dit, et vos remarques sur le vocabulaire.","shot":null}]},{"id":"p6","title":"Voix off (coupée sur la préversion)","lead":"Le studio Voix off est coupé par un administrateur. On constate seulement qu'il n'apparaît nulle part. Rien de payant ici.","why":"Une voix off est la voix qui lit le message d'une vidéo. Portia sait la fabriquer avec une voix de synthèse, mais le studio est coupé sur la préversion par un interrupteur général, que seul un administrateur règle. Un studio coupé doit disparaître proprement, sans lien mort : c'est ce que vous vérifiez. Le jour où il sera rallumé, l'équipe de recette ajoutera ses étapes.","steps":[{"id":"6.1","title":"Constater que Voix off est fermée partout","why":"Quand un module est coupé, l'utilisateur ne doit trouver ni entrée de menu, ni carte, ni lien qui mène à une page vide. D'après le code, l'interrupteur général retire l'entrée du menu, l'offre du « + » et la carte « Voix off » de la Bibliothèque, et l'adresse du studio renvoie à l'accueil.","how":[{"do":"Dans le menu de gauche, rubrique « Applications », cherchez « Voix off ».","why":"Elle ne doit pas y être."},{"do":"Cliquez sur le « + » en haut du menu de gauche et cherchez « Voix off ».","why":"Elle ne doit pas y être non plus."},{"do":"Ouvrez la Bibliothèque et cherchez une carte « Voix off » ou « Voix clonées ».","why":"Elles n'apparaissent que si le studio est allumé."},{"do":"Tapez dans la barre d'adresse recette.avatawork.com/app/voiceover et validez.","why":"Vous devez revenir à l'accueil de l'application, sans page d'erreur."}],"tip":"Si vous trouvez « Voix off » quelque part, notez où et prévenez l'équipe de recette : le studio a peut-être été rallumé, et ce cahier doit alors être complété.","say":"Quand un outil n'apparaît nulle part, c'est qu'il est coupé pour tout le monde : demandez à un administrateur, pas au support du forfait.","what":"Que Voix off soit absente du menu, du « + » et de la Bibliothèque, et que son adresse renvoie à l'accueil sans erreur.","more":["L'accueil explique-t-il pourquoi vous y avez été renvoyé ? Un utilisateur qui suit un vieux lien comprendrait-il ?","Le Chat ou un Agent proposent-ils encore de fabriquer une voix off ? Notez ce que vous voyez, sans rien lancer.","Un document de l'éditeur propose-t-il un bloc « Voix off » ?"],"expect":"Aucune trace de Voix off dans le menu, le « + » et la Bibliothèque, et un retour à l'accueil pour /app/voiceover.","shot":null}]},{"id":"p7","title":"Forfait, erreurs, téléphone, langue, mode privé","lead":"Les conditions d'usage réelles : ce qui est fermé, ce qui échoue, le petit écran, l'anglais, le mode privé.","why":"Dans la vraie vie, les collègues n'ont pas tous les mêmes droits, certains manquent de crédits au pire moment, beaucoup valident sur téléphone et l'agence travaille en plusieurs langues. Cette rubrique vérifie que les outils audio restent cohérents et expliquent ce qui ne marche pas.","steps":[{"id":"7.1","title":"Forfait et entrées grisées","why":"Le forfait est l'abonnement de l'espace : il décide des outils et des modèles ouverts. Ce qu'il ne permet pas doit se voir et s'expliquer. Une entrée de menu hors forfait reste visible mais pâle, avec un cadenas et l'infobulle « Non inclus dans votre forfait », qui n'apparaissent qu'au survol. Dans un studio, la flèche d'envoi devient un cadenas qui mène à « Facturation ». L'Isolateur de voix en est l'exemple vivant pour « L'Agence X ».","how":[{"do":"Dans le menu de gauche, repérez « Musique » et « Isolateur de voix ». Notez celles qui sont pâles.","why":"Pour voir ce que le forfait ferme."},{"do":"Survolez l'entrée pâle. Notez exactement l'infobulle du cadenas.","why":"Pour vérifier que le blocage est expliqué par une phrase."},{"do":"Dans le studio Musique, ouvrez la fenêtre des modèles. Si une carte porte « Mettre à niveau le forfait », choisissez-la, puis survolez le cadenas qui remplace la flèche d'envoi.","why":"L'infobulle doit dire que le modèle n'est pas dans votre forfait et proposer d'en choisir un autre."},{"do":"Notez par écrit tout texte qui explique le blocage, ou son absence quand on ne survole pas.","why":"Votre note aide l'équipe produit à décider s'il faut une explication visible sans survol."}],"tip":"Sur téléphone, il n'y a pas de survol : vérifiez si l'explication reste lisible autrement.","say":"Quand un outil est pâle dans le menu, c'est le forfait qui ne l'ouvre pas : survolez-le pour lire la raison.","what":"Que ce que le forfait ne permet pas soit visible, expliqué et mène à « Facturation ».","more":["« Facturation » permet-elle à un membre de faire quelque chose, ou seulement au propriétaire de l'espace ? Notez ce que vous voyez.","Le cadenas de la Musique et celui de l'Isolateur ont-ils la même infobulle ?","Avec un compte d'un autre forfait (à demander à un administrateur), les entrées changent-elles ?"],"expect":"Les verrous sont accompagnés d'une explication au survol et mènent à « Facturation ». L'absence d'explication sans survol est notée.","shot":"7.1"},{"id":"7.2","title":"Échecs, refus et crédits épuisés","why":"Un son peut ne pas partir pour trois raisons : le réseau coupe, le contrôle de sécurité du modèle refuse la demande, ou l'espace n'a plus de crédits. Dans chaque cas, le message doit être en français, poli, clair, et dire quoi faire, et le texte saisi doit rester dans le champ. D'après le catalogue, les messages d'échec de la Musique tutoient encore (« Évite », « décris », « Essaie »), alors que le reste de l'application vouvoie.","how":[{"do":"Écrivez une description courte, coupez le Wi-Fi, puis cliquez sur la flèche d'envoi. Notez le message, rétablissez le réseau.","why":"Sans réseau, rien ne part chez le fournisseur : l'essai est gratuit. Vérifiez que la description est toujours dans le champ."},{"do":"Facultatif, payant si la demande passe (environ 5,5 crédits) : avec « Musique Standard » et « 15s », écrivez une description qui cite un artiste réel connu et envoyez. Notez le message mot pour mot.","why":"Pour voir le message de refus de sécurité et sa forme d'adresse. Si la demande est acceptée, elle compte dans vos trois fabrications."},{"do":"Après chaque échec, vérifiez que la description est restée dans le champ et que le solde n'a pas bougé.","why":"Un échec ne doit ni vous faire perdre votre texte ni vous coûter."}],"tip":"Ne cherchez pas à provoquer des contenus choquants. Si un refus survient, notez le message et passez.","say":"Quand un son échoue, lisez le message : il dit s'il faut changer la description, le modèle ou recharger le compte.","what":"Que chaque échec affiche un message compréhensible, que le texte reste dans le champ, et qu'aucun échec ne soit facturé.","more":["D'après le code, un espace sans crédits reçoit le message anglais « Insufficient credits », absent du catalogue français. Ce test demande un compte vide préparé par un administrateur : signalez-le si vous en avez un.","Le message propose-t-il un lien vers « Facturation » ?","Notez chaque phrase en « tu » avec l'écran où elle apparaît."],"expect":"Des messages compréhensibles, le texte conservé, aucun débit sur un échec, et la liste des phrases en anglais ou en « tu ».","shot":null},{"id":"7.3","title":"Sur téléphone","why":"Beaucoup de validations se font sur téléphone, dans le taxi ou chez le client. Sous 1 024 pixels de large, les puces de réglage disparaissent et tout passe par l'engrenage. L'écoute est le test le plus important : un son qui ne se lit pas sur un téléphone ne sert à rien en réunion.","how":[{"do":"Ouvrez recette.avatawork.com sur téléphone, connectez-vous, ouvrez « Musique ».","why":"Pour partir de l'usage réel."},{"do":"Cherchez la durée : seules les puces « Musique » et du modèle restent. Ouvrez l'engrenage et vérifiez que « Durée » y est.","why":"L'engrenage remplace les puces sur petit écran."},{"do":"Ouvrez votre musique de test dans la carte « Musiques » de la Bibliothèque et jouez-la avec le son du téléphone.","why":"Pour vérifier le lecteur au doigt."},{"do":"Ouvrez l'Isolateur de voix et touchez la zone de dépôt : le téléphone propose-t-il ses fichiers ? N'envoyez rien.","why":"Pour vérifier l'accès aux fichiers sur mobile."}],"tip":"Sur téléphone, quand une musique est ouverte, la barre du haut montre son titre et masque les onglets « Créations » et « Bibliothèque ». Fermez la musique pour les retrouver.","say":"Sur téléphone, les réglages passent par l'engrenage, et les lecteurs se jouent au doigt.","what":"Que la Musique et l'Isolateur restent utilisables sur téléphone et que les lecteurs jouent le son.","more":["Le bouton « Actions » de la liste « Musiques » se touche-t-il facilement ?","Des textes sont-ils coupés ou illisibles ?","La flèche d'envoi reste-t-elle atteignable quand le clavier est ouvert ?"],"expect":"Les deux outils s'utilisent sur téléphone, les lecteurs jouent le son, et la durée reste réglable par l'engrenage.","shot":null},{"id":"7.4","title":"Changer la langue de l'interface","why":"L'agence travaille en français et en anglais. Les textes de l'application suivent la langue choisie dans « Paramètres », « Général », « Langue ». Cette étape vérifie que les écrans audio basculent sans mélange, et repère les phrases restées dans la mauvaise langue.","how":[{"do":"Menu du compte, « Paramètres », « Général » : passez « Langue » en anglais et enregistrez.","why":"Pour voir les mêmes écrans dans l'autre langue."},{"do":"Ouvrez « Music » et « Voice isolator », puis la Bibliothèque, carte « Music tracks ». Relevez titres, boutons et infobulles.","why":"Pour vérifier que tout a basculé."},{"do":"Repassez en français. Parcourez de nouveau les mêmes écrans et notez les phrases restées en anglais.","why":"Pour repérer les oublis de traduction, comme « ON » et « OFF » sur une puce."},{"do":"Remettez la langue d'origine de votre compte.","why":"Pour ne pas fausser les autres cahiers."}],"tip":"Les noms de modèles et de fournisseurs restent dans leur langue d'origine : c'est normal.","say":"Si une phrase reste dans la mauvaise langue, notez l'écran et la phrase exacte.","what":"Que les écrans audio changent entièrement de langue, et que les phrases restées dans l'autre langue soient notées.","more":["Les descriptions des modèles, écrites en français, restent-elles en français dans l'interface anglaise ?","Les messages d'erreur de la Musique sont-ils traduits ?","La langue choisie reste-t-elle après déconnexion ?"],"expect":"Les écrans audio changent de langue, et les phrases restées dans l'autre langue sont notées avec leur écran.","shot":null},{"id":"7.5","title":"Le mode privé et les écrans audio","why":"Le mode privé permet de travailler sans laisser de trace : ce qui est créé pendant ce temps n'entre ni dans l'historique ni dans la Bibliothèque, et disparaît après un délai. Depuis le 08/10, le studio Musique n'est pas couvert : on n'y trouve pas l'interrupteur, et ce qu'on y crée est gardé. L'Isolateur, lui, est couvert. Un utilisateur doit savoir où il laisse une trace.","how":[{"do":"À côté du « + » en haut du menu de gauche, cherchez l'icône de fantôme « Mode privé ». Si elle n'existe pas sur l'écran du Chat, le forfait ne l'offre pas : notez-le et passez cette étape.","why":"L'interrupteur n'apparaît que si l'installation et le forfait l'offrent."},{"do":"Depuis le Chat, activez le mode privé, puis ouvrez « Musique ».","why":"Le fantôme disparaît, et une bande en bas dit « Le mode privé ne s’applique pas ici : ce que vous créez sur cet écran est conservé. »."},{"do":"Ouvrez l'Isolateur de voix.","why":"Sous le titre, une phrase doit dire « Le mode privé est activé. Ce que vous créez ici ne figure pas dans votre historique ni votre bibliothèque, et est supprimé après la période de rétention. »."},{"do":"Revenez au Chat et quittez le mode privé (infobulle « Quitter le mode privé »).","why":"Pour ne pas fausser la suite de vos tests."}],"tip":"Ne lancez aucune musique pendant ce test : elle serait gardée et payée comme d'habitude.","say":"Quand vous êtes en mode privé, regardez le bas de l'écran : le studio Musique prévient qu'il garde tout.","what":"Que le studio Musique annonce clairement qu'il n'est pas couvert par le mode privé, et que l'Isolateur annonce qu'il l'est.","more":["La bande du studio Musique gêne-t-elle la lecture du champ ou de la flèche d'envoi ?","Sur téléphone, la bande reste-t-elle lisible ?","Rechargez la page Musique en mode privé. La bande revient-elle ?"],"expect":"Pas d'interrupteur et une bande claire dans la Musique, une phrase sous le titre de l'Isolateur, et un mode privé quitté à la fin.","shot":null}]}],"missions":[{"id":"x1","title":"Cassez-le en 5 minutes sans rien dépenser","text":"Essayez de faire planter le studio Musique et l'Isolateur sans lancer de fabrication : textes énormes, clics répétés sur les puces, changements de modèle et d'outil à la chaîne, fichiers de mauvais type glissés sur l'Isolateur, plusieurs onglets ouverts, F5 au milieu d'un réglage. Notez tout ce qui bloque, se fige ou affiche une erreur."},{"id":"x2","title":"Habiller la vidéo d'un client","text":"Imaginez une vidéo de présentation de 30 secondes pour un hôtel. Fabriquez une ambiance musicale de 15 secondes et un bruitage de 3 secondes, deux fabrications au plus. Notez la dépense de chacune par le solde, puis dites ce qui vous a manqué pour livrer : la voix off étant coupée, comment la remplaceriez-vous aujourd'hui ?"},{"id":"x3","title":"Le test du débutant","text":"Faites utiliser le studio Musique à quelqu'un qui n'a rien lu, sans l'aider, jusqu'au moment d'envoyer (arrêtez-le avant l'envoi). Notez où il hésite, surtout devant le choix du modèle, de la durée, l'absence de prix et la différence entre musique et effet sonore."},{"id":"x4","title":"À deux en même temps","text":"Deux testeurs dans le même espace. L'un partage une musique avec l'autre par « Les personnes que vous invitez », l'autre tente de l'écouter, de la renommer et de la supprimer depuis sa Bibliothèque. Puis le partage est retiré. Notez qui voit quoi, à quel moment, et comment le solde commun évolue."}]}</script>
+<script type="application/json" id="shots">{"1.1":"/_blob/e1e4587a672ae92251078309dc04c1c3","2.2":"/_blob/80d56a13e77d14c0f7a83ab53abbca4b","2.4":"/_blob/c9866ba2b4a844fc4942c31ffc4101eb","3.3":"/_blob/4f05933285c8d58165b9b85f60bc8996","4.2":"/_blob/c4b89ff742e2a60756704bce6cc77f2f","5.1":"/_blob/f4d80cd77016efc689e22b515651e255","7.1":"/_blob/98311f808f1e3287d1cf722ffb707cdc"}</script>
+<script>
+(function(){
+  var M = JSON.parse(document.getElementById('mod').textContent);
+  var SHOTS = JSON.parse(document.getElementById('shots').textContent);
+  var ST = {ok:'OK', remark:'Remarque', ko:'KO', block:'Bloqué'};
+  var ST_M = {done:'Fait', remark:'Remarque', ko:'Défaut'};
+  var SEV = [['mineur','Gêne mineure'],['gênant','Gênant'],['bloquant','Bloquant']];
+  var db = null, uid = null, myName = '', unsub = null;
+  var mine = {};     // stepId -> doc data (mes retours)
+  var others = {};   // stepId -> {n, ko}
+  var timers = {}, filter = 'all';
+  var $ = function(s,r){return (r||document).querySelector(s)};
+  function el(t,a,k){var e=document.createElement(t);if(a)for(var x in a){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else e.setAttribute(x,a[x])}(k||[]).forEach(function(c){if(c)e.appendChild(c)});return e}
+  function docId(step){return M.id+'__'+step+'__'+uid}
+  function steps(){var o=[];M.phases.forEach(function(p){p.steps.forEach(function(s){o.push(s)})});return o}
+
+  /* ---------- rendu statique ---------- */
+  $('#kicker').textContent = 'Cahier de recette';
+  $('#h1').textContent = M.title;
+  document.title = 'Recette ' + M.title;
+  $('#intro').textContent = M.intro;
+  var pre = $('#prereq'); pre.innerHTML=''; pre.appendChild(el('b',{text:'Avant de commencer. '})); pre.appendChild(document.createTextNode(M.prereq));
+  $('#hook').textContent = M.hook || M.intro;
+  var nSteps = steps().length, mins = nSteps * 3, perPhase = Math.max(5, Math.round(mins / M.phases.length / 5) * 5);
+  var total = mins >= 60 ? '≈ ' + (Math.round(mins / 30) / 2).toString().replace('.', ',') + ' h' : '≈ ' + mins + ' min';
+  [['', total + ' en tout'], ['', M.phases.length + ' rubriques de ≈ ' + perPhase + ' min'], ['', nSteps + ' étapes']].concat(M.cost ? [['', M.cost]] : [])
+    .forEach(function(f){ $('#facts').appendChild(el('li',{text:f[1]})) });
+  var kit = $('#kit');
+  if (M.kit && M.kit.length) {
+    kit.appendChild(el('p',{text:'À préparer'}));
+    kit.appendChild(el('ul',{},M.kit.map(function(k){return el('li',{text:k})})));
+  }
+  if (M.warn) kit.appendChild(el('p',{class:'warn'},[el('b',{text:'À savoir : '}), document.createTextNode(M.warn)]));
+  if (!kit.childNodes.length) kit.hidden = true;
+  $('#cta').setAttribute('href', '#' + M.phases[0].id);
+
+  var nav = $('#nav'), main = $('#main');
+  M.phases.forEach(function(p,i){
+    nav.appendChild(el('a',{href:'#'+p.id,'data-p':p.id},[el('span',{text:p.title}),el('small',{id:'nc-'+p.id,text:'0/'+p.steps.length})]));
+    var sec = el('section',{class:'phase',id:p.id});
+    var ph = el('div',{class:'phead'},[el('h2',{text:p.title}),el('p',{text:p.lead})]);
+    if(p.why) ph.appendChild(el('details',{class:'deep'},[el('summary',{text:'À quoi sert cette rubrique'}),el('div',{class:'whyp',style:'margin-top:6px'},[el('p',{text:p.why,style:'margin:0'})])]));
+    sec.appendChild(ph);
+    p.steps.forEach(function(s){sec.appendChild(stepCard(s))});
+    main.appendChild(sec);
+  });
+  nav.appendChild(el('a',{href:'#missions'},[el('span',{text:'Explorer'}),el('small',{text:M.missions.length+''})]));
+  nav.appendChild(el('a',{href:'#bilan'},[el('span',{text:'Votre avis'}),el('small',{text:'1'})]));
+
+  var ms = el('section',{class:'phase',id:'missions'});
+  ms.appendChild(el('div',{class:'phead'},[el('h2',{text:'Missions d\'exploration'}),el('p',{text:'Pas de script ici. Sortez du chemin prévu : c\'est là qu\'on trouve le plus de défauts.'})]));
+  var mg = el('div',{class:'missions'});
+  M.missions.forEach(function(m){
+    var c = el('div',{class:'step','data-id':m.id,'data-kind':'m'});
+    c.appendChild(el('div',{class:'shead'},[el('h3',{text:m.title})]));
+    c.appendChild(el('p',{text:m.text,style:'margin:0;color:var(--fg-2)'}));
+    c.appendChild(feedback(m.id,'m'));
+    mg.appendChild(c);
+  });
+  ms.appendChild(mg); main.appendChild(ms);
+
+  var fin = el('section',{class:'phase',id:'bilan'});
+  fin.appendChild(el('div',{class:'phead'},[el('h2',{text:'Votre avis d\'ensemble'}),el('p',{text:'Une fois le parcours terminé.'})]));
+  var fc = el('div',{class:'final','data-id':'_global'});
+  fc.appendChild(el('p',{class:'lbl',text:'Prise en main : de 1 (très difficile) à 5 (évidente)'}));
+  var stars = el('div',{class:'stars'});
+  [1,2,3,4,5].forEach(function(n){var b=el('button',{type:'button','data-n':n,'aria-pressed':'false',text:n});b.onclick=function(){setField('_global',{score:n})};stars.appendChild(b)});
+  fc.appendChild(stars);
+  fc.appendChild(el('p',{class:'lbl',text:'Ce qui vous a le plus gêné, ce qui vous a le plus plu, ce que vous ajouteriez'}));
+  var gt = el('textarea',{id:'g-comment','aria-label':'Avis d\'ensemble'}); gt.oninput=function(){setField('_global',{comment:gt.value})};
+  fc.appendChild(gt);
+  fc.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-_global'})]));
+  fin.appendChild(fc); main.appendChild(fin);
+
+  function stepCard(s){
+    var c = el('article',{class:'step',id:'s'+s.id.replace('.','-'),'data-id':s.id,'data-kind':'s'});
+    c.appendChild(el('div',{class:'shead'},[el('span',{class:'snum',text:s.id}),el('h3',{text:s.title})]));
+    if(s.say) c.appendChild(el('p',{class:'gist',text:s.say}));
+    /* l'essentiel : les gestes, la capture, l'attendu */
+    var left = el('div',{class:'blk'});
+    var ol = el('ol',{class:'how'});
+    s.how.forEach(function(h){ ol.appendChild(el('li',{text:typeof h==='string'?h:h.do})) });
+    left.appendChild(ol);
+    left.appendChild(el('div',{class:'expect'},[el('p',{class:'lbl',text:'Vous devez obtenir'}),el('p',{text:s.expect})]));
+    var cols = [left];
+    var url = s.shot && SHOTS[s.shot];
+    if(url){
+      var im = el('img',{src:url,alt:'Capture de l\'étape '+s.id,loading:'lazy'});
+      var b = el('button',{type:'button','aria-label':'Agrandir la capture'},[im]); b.onclick=function(){lightbox(url)};
+      cols.push(el('figure',{class:'shot'},[b,el('figcaption',{text:'Ce que vous devez voir · cliquer pour agrandir'})]));
+    }
+    c.appendChild(el('div',{class:url?'cols':'cols one'},cols));
+    /* le reste, à la demande */
+    var det = el('details',{class:'deep'});
+    det.appendChild(el('summary',{text:'Comprendre, astuce et pistes pour aller plus loin'}));
+    var inner = el('div',{class:'tuto'});
+    if(s.why) inner.appendChild(el('div',{class:'why'},[el('p',{class:'lbl',text:'À quoi ça sert'}),el('p',{text:s.why})]));
+    var why = s.how.filter(function(h){return typeof h!=='string'&&h.why});
+    if(why.length){
+      var ol2 = el('ol',{class:'how'});
+      s.how.forEach(function(h){var li=el('li');if(typeof h==='string'){li.textContent=h}else{li.appendChild(el('span',{class:'do',text:h.do}));if(h.why)li.appendChild(el('span',{class:'because',text:h.why}))}ol2.appendChild(li)});
+      inner.appendChild(el('div',{class:'blk'},[el('p',{class:'lbl',text:'Pourquoi chaque geste'}),ol2]));
+    }
+    if(s.tip) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Astuce'}),el('p',{text:s.tip})]));
+    if(s.what) inner.appendChild(el('div',{class:'tip'},[el('p',{class:'lbl',text:'Ce que vous vérifiez'}),el('p',{text:s.what})]));
+    if(s.more && s.more.length){var ul = el('ul'); s.more.forEach(function(m){ul.appendChild(el('li',{text:m}))});
+      inner.appendChild(el('div',{class:'more'},[el('p',{class:'lbl',text:'Allez plus loin'}),ul]));}
+    det.appendChild(inner);
+    c.appendChild(det);
+    c.appendChild(feedback(s.id,'s'));
+    return c;
+  }
+
+  function feedback(id,kind){
+    var f = el('div',{class:'fb'});
+    var seg = el('div',{class:'seg',role:'group','aria-label':'Résultat'});
+    var set = kind==='m' ? ST_M : ST;
+    Object.keys(set).forEach(function(k){
+      var b = el('button',{type:'button','data-v':k,'aria-pressed':'false',text:set[k]});
+      b.onclick=function(){var cur=(mine[id]||{}).status; setField(id,{status:cur===k?'':k})};
+      seg.appendChild(b);
+    });
+    f.appendChild(el('div',{class:'segrow'},[el('span',{class:'ask',text:kind==='m'?'Mission :':'Votre avis :'}),seg]));
+    var full = f; f = el('div',{class:'fbmore','data-more':'1',hidden:''}); full.appendChild(f);
+    var sevRow = el('div',{class:'row','data-sev':'1',hidden:''});
+    var sel = el('select',{'aria-label':'Gravité'},[el('option',{value:'',text:'Gravité…'})].concat(SEV.map(function(x){return el('option',{value:x[0],text:x[1]})})));
+    sel.onchange=function(){setField(id,{severity:sel.value})};
+    sevRow.appendChild(sel); f.appendChild(sevRow);
+    var ta = el('textarea',{'aria-label':'Commentaire',placeholder:kind==='m'?'Ce que vous avez essayé, ce qui s\'est passé':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.'});
+    ta.oninput=function(){setField(id,{comment:ta.value})};
+    ta.onpaste=function(e){var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(i){return i.type.indexOf('image/')===0})[0];if(it){e.preventDefault();addImage(id,it.getAsFile())}};
+    f.appendChild(ta);
+    var th = el('div',{class:'thumbs','data-th':'1'}); f.appendChild(th);
+    var fi = el('input',{type:'file',accept:'image/*',hidden:''}); fi.onchange=function(){if(fi.files[0])addImage(id,fi.files[0]);fi.value=''};
+    var add = el('button',{type:'button',class:'btn',text:'Joindre une capture'}); add.onclick=function(){fi.click()};
+    f.appendChild(el('div',{class:'row'},[add,fi]));
+    full.appendChild(el('div',{class:'meta'},[el('span',{class:'saved',id:'sv-'+id}),el('span',{id:'ot-'+id})]));
+    return full;
+  }
+
+  /* ---------- état et écriture ---------- */
+  function setField(id,patch){
+    if(!db||!uid){ro('Vos retours ne sont pas enregistrés : base indisponible.');return}
+    mine[id]=Object.assign({},mine[id]||{},patch);
+    paint(id);
+    clearTimeout(timers[id]);
+    sv(id,'Enregistrement…');
+    timers[id]=setTimeout(function(){save(id)},700);
+  }
+  var queue={};
+  function save(id){
+    if(queue[id]){timers[id]=setTimeout(function(){save(id)},400);return}
+    var d=Object.assign({mod:M.id,step:id,uid:uid,at:new Date().toISOString(),env:navigator.userAgent.slice(0,140)+' · '+innerWidth+'x'+innerHeight},mine[id]);
+    queue[id]=1;
+    db.doc('retours/'+docId(id)).set(d).then(function(){sv(id,'Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))},function(e){sv(id,'Échec de l\'enregistrement ('+(e&&e.code||'erreur')+')',1)}).then(function(){delete queue[id]});
+  }
+  function sv(id,t,err){var n=$('#sv-'+id);if(n){n.textContent=t;n.className='saved'+(err?' err':'')}}
+  function ro(t){var b=$('#ro');b.textContent=t;b.hidden=!t}
+
+  function addImage(id,file){
+    var cur=(mine[id]||{}).imgs||[];
+    if(cur.length>=2){sv(id,'Deux captures au maximum par étape.',1);return}
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1280/Math.max(w,h)),cv=document.createElement('canvas');
+      cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      var q=.72,out=cv.toDataURL('image/jpeg',q);
+      while(out.length>110000&&q>.35){q-=.1;out=cv.toDataURL('image/jpeg',q)}
+      if(out.length>140000){sv(id,'Capture trop lourde, recadrez-la.',1);return}
+      setField(id,{imgs:cur.concat([out])});
+    };
+    im.onerror=function(){sv(id,'Image illisible.',1)};
+    im.src=u;
+  }
+
+  function paint(id){
+    var d=mine[id]||{};
+    if(id==='_global'){
+      [].forEach.call($('#bilan').querySelectorAll('.stars button'),function(b){b.setAttribute('aria-pressed',String(+b.dataset.n===d.score))});
+      var g=$('#g-comment');if(g&&document.activeElement!==g)g.value=d.comment||'';
+      return;
+    }
+    var c=document.querySelector('[data-id="'+id+'"][data-kind]');if(!c)return;
+    c.dataset.st=d.status||'';
+    [].forEach.call(c.querySelectorAll('.seg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.v===d.status))});
+    var fm=c.querySelector('[data-more]');if(fm)fm.hidden=!(d.status||d.comment||(d.imgs&&d.imgs.length));
+    var ta0=c.querySelector('textarea');if(ta0)ta0.placeholder=(d.status==='ok'||d.status==='done')?'Un mot si vous voulez (facultatif)':(d.status==='remark'?'Votre remarque : ce qui vous a gêné ou surpris':'Ce que vous avez vu, ce que vous attendiez. Collez une capture avec Ctrl + V.');
+    var sr=c.querySelector('[data-sev]');sr.hidden=!(d.status==='ko'||d.status==='block');
+    if(!sr.hidden){sr.querySelector('select').value=d.severity||''}
+    var ta=c.querySelector('textarea');if(document.activeElement!==ta)ta.value=d.comment||'';
+    var th=c.querySelector('[data-th]');th.innerHTML='';
+    (d.imgs||[]).forEach(function(src,i){
+      var im=el('img',{src:src,alt:'Capture jointe '+(i+1)});im.onclick=function(){lightbox(src)};
+      var x=el('button',{type:'button','aria-label':'Retirer la capture',text:'×'});x.onclick=function(){var a=(mine[id].imgs||[]).slice();a.splice(i,1);setField(id,{imgs:a})};
+      th.appendChild(el('div',{class:'thumb'},[im,x]));
+    });
+    var o=others[id];var on=$('#ot-'+id);if(on)on.textContent=o&&o.n?(o.n+' autre'+(o.n>1?'s':'')+' testeur'+(o.n>1?'s':'')+' ont répondu'+(o.ko?' · '+o.ko+' KO':'')):'';
+    summary();
+  }
+
+  function summary(){
+    var all=steps(),n={ok:0,remark:0,ko:0,block:0},done=0;
+    all.forEach(function(s){var st=(mine[s.id]||{}).status;if(st&&n[st]!==undefined){n[st]++;done++}});
+    var t=all.length;
+    $('#bar').innerHTML='';
+    ['ok','warn','ko','block'].forEach(function(k,i){var v=n[['ok','remark','ko','block'][i]];$('#bar').appendChild(el('i',{class:'b-'+k,style:'width:'+(100*v/t)+'%'}))});
+    $('#bar').setAttribute('aria-valuenow',done);$('#bar').setAttribute('aria-valuemax',t);
+    $('#counts').innerHTML='<span><b>'+done+'/'+t+'</b> étapes</span><span><b>'+n.ok+'</b> OK</span><span><b>'+n.remark+'</b> remarques</span><span><b>'+n.ko+'</b> KO</span><span><b>'+n.block+'</b> bloquées</span>';
+    M.phases.forEach(function(p){var c=p.steps.filter(function(s){return (mine[s.id]||{}).status}).length;var e=$('#nc-'+p.id);if(e)e.textContent=c+'/'+p.steps.length});
+    applyFilter();
+  }
+  function applyFilter(){
+    steps().forEach(function(s){
+      var c=document.querySelector('[data-id="'+s.id+'"][data-kind="s"]'),st=(mine[s.id]||{}).status,show=true;
+      if(filter==='todo')show=!st;if(filter==='bad')show=st==='ko'||st==='block';
+      c.hidden=!show;
+    });
+  }
+  $('#filters').onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;[].forEach.call(this.children,function(x){x.setAttribute('aria-pressed',String(x===b))});applyFilter()};
+
+  function lightbox(src){var l=$('#lb');l.querySelector('img').src=src;l.hidden=false}
+  $('#lb').onclick=function(){this.hidden=true};
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')$('#lb').hidden=true});
+
+  /* phase active dans la navigation */
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){[].forEach.call(nav.children,function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    [].forEach.call(document.querySelectorAll('.phase'),function(p){io.observe(p)});
+  }
+
+  summary();
+
+  /* ---------- capacités : se brancher quand elles répondent ---------- */
+  function ready(){
+    if(!window.claude||!window.claude.use){setTimeout(ready,150);return}
+    Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+      db=r[0];var user=r[1];
+      if(!db||!user){$('#meTxt').textContent='Lecture seule';ro('Vous consultez ce cahier sans pouvoir y répondre. Ouvrez-le depuis votre compte Claude pour que vos retours soient enregistrés.');return}
+      return Promise.all([user.id(),user.me()]).then(function(v){
+        uid=v[0];myName=(v[1]&&v[1].name)||'';
+        if(!uid){$('#meTxt').textContent='Lecture seule';ro('Identité introuvable : vos retours ne seront pas enregistrés.');db=null;return}
+        $('#me').classList.add('live');
+        $('#meTxt').textContent=(myName?'Connecté en tant que '+myName+' · ':'')+'vos retours sont enregistrés automatiquement.';
+        unsub=db.collection('retours').where('mod','==',M.id).onSnapshot(function(snap){
+          var oth={};
+          snap.docs.forEach(function(d){
+            var x=d.data()||{};
+            if(x.uid===uid){ if(!queue[x.step]&&!timers[x.step]){mine[x.step]=x;paint(x.step)} }
+            else if(x.status){var o=oth[x.step]||(oth[x.step]={n:0,ko:0});o.n++;if(x.status==='ko'||x.status==='block')o.ko++}
+          });
+          others=oth;steps().forEach(function(s){paint(s.id)});M.missions.forEach(function(m){paint(m.id)});paint('_global');
+        },function(e){ro('Lecture des retours impossible ('+(e&&e.code||'erreur')+').')});
+      });
+    });
+  }
+  ready();
+})();
+</script>

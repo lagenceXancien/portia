@@ -8,7 +8,6 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\MessagePartInterface;
 use Ai\Domain\ValueObjects\Parts\TextPart;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
-use Ai\Domain\ValueObjects\Quote;
 use File\Domain\Entities\ImageFileEntity;
 use File\Infrastructure\FileService;
 use Throwable;
@@ -17,54 +16,99 @@ final class MessageHistoryBuilder
 {
     public function __construct(
         private FileService $fs,
-    ) {}
+    ) {
+    }
 
     /**
      * OpenAI Responses API input items.
      *
      * @return array<int, array<string, mixed>>
      */
-    public function buildInput(MessageEntity $message): array
-    {
+    /**
+     * Walks the thread from the newest message back, like the Anthropic
+     * builder does. Unbounded, a long thread re-sent every image in base64
+     * on every turn and eventually hit context_length_exceeded for good.
+     *
+     * @param bool $withImages false for a model whose input modalities lack
+     *                         "image": inlining one there is a permanent 400.
+     */
+    public function buildInput(
+        MessageEntity $message,
+        int $maxMessages = 20,
+        int $maxImages = 2,
+        int $maxContextChars = 400000,
+        bool $withImages = true,
+    ): array {
         $input = [];
         $current = $message;
+        $messages = 0;
+        $chars = 0;
+        $imageBudget = $withImages ? $maxImages : 0;
 
         while (true) {
-            $items = $this->expandMessage($current);
+            $items = $this->expandMessage($current, $imageBudget);
+            $chars += $this->charsOf($items);
+            if ($messages > 0 && $chars > $maxContextChars) {
+                break;
+            }
+
             foreach (array_reverse($items) as $item) {
                 array_unshift($input, $item);
             }
 
-            if ($current->getParent()) {
-                $current = $current->getParent();
-                continue;
+            if (++$messages >= $maxMessages || !$current->getParent()) {
+                break;
             }
 
-            break;
+            $current = $current->getParent();
         }
 
         return $input;
     }
 
+    /** @param array<int, array<string, mixed>> $items */
+    private function charsOf(array $items): int
+    {
+        $chars = 0;
+        foreach ($items as $item) {
+            foreach ((array) ($item['content'] ?? []) as $block) {
+                $chars += strlen((string) (is_array($block) ? ($block['text'] ?? '') : $block));
+            }
+            $chars += strlen((string) ($item['arguments'] ?? '')) + strlen((string) ($item['output'] ?? ''));
+        }
+
+        return $chars;
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function expandMessage(MessageEntity $message): array
+    private function expandMessage(MessageEntity $message, int &$imageBudget): array
     {
         $items = [];
         $role = $message->getRole()->value;
         $parts = $message->getParts();
         $imageBlocks = [];
 
-        if ($message->getQuote()->value) {
-            $items[] = $this->quoteMessage($message->getQuote());
-        }
+        // The quoted passage rides inside the turn it belongs to. Sent as its
+        // own system entry it read as background boilerplate rather than as the
+        // text the user is pointing at.
+        $quote = $message->getQuote()->value
+            ? "\n\nThe user is referring to this in particular:\n"
+                . $message->getQuote()->value
+            : '';
 
         if ($role === 'user') {
+            // Newest images first: the walk starts at the latest message, so
+            // the budget keeps what the user just attached.
             foreach ($message->getImages() as $img) {
+                if ($imageBudget <= 0) {
+                    break;
+                }
                 $block = $this->imageBlock($img);
                 if ($block) {
                     $imageBlocks[] = $block;
+                    $imageBudget--;
                 }
             }
         }
@@ -85,6 +129,10 @@ final class MessageHistoryBuilder
                     }
                 }
 
+                if ($quote !== '') {
+                    $content[] = $this->textContent($role, $quote);
+                }
+
                 if ($content) {
                     $items[] = $this->contentMessage($role, $content);
                 }
@@ -99,17 +147,29 @@ final class MessageHistoryBuilder
                 }
             }
 
+            if ($quote !== '') {
+                $items[] = $this->textMessage($role, $quote);
+            }
+
             return $items;
         }
 
         $text = $message->getText();
+        if ($text) {
+            $text .= $quote;
+        }
+
         if ($text || $imageBlocks) {
             $content = $imageBlocks;
             if ($text) {
                 $content[] = $this->textContent($role, $text);
+            } elseif ($quote !== '') {
+                $content[] = $this->textContent($role, $quote);
             }
 
             $items[] = $this->contentMessage($role, $content);
+        } elseif ($quote !== '') {
+            $items[] = $this->textMessage($role, $quote);
         }
 
         return $items;
@@ -125,15 +185,10 @@ final class MessageHistoryBuilder
         }
 
         if ($part instanceof ToolPart) {
-            if ($part->state === 'call' && $part->result === null) {
-                return [[
-                    'type' => 'function_call',
-                    'call_id' => $part->id,
-                    'name' => $part->name,
-                    'arguments' => json_encode($part->params),
-                ]];
-            }
-
+            // A call persisted without its result (generation interrupted
+            // between the call and the tool's answer) must not be replayed:
+            // the Responses API rejects a function_call with no output, which
+            // would fail every later turn of this branch.
             if ($part->result !== null) {
                 return [
                     [
@@ -177,15 +232,6 @@ final class MessageHistoryBuilder
         return [
             'type' => $role === 'assistant' ? 'output_text' : 'input_text',
             'text' => $text,
-        ];
-    }
-
-    private function quoteMessage(Quote $quote): array
-    {
-        return [
-            'role' => 'system',
-            'content' => 'The user is referring to this in particular:\n' . $quote->value,
-            'type' => 'message',
         ];
     }
 

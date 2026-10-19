@@ -71,11 +71,15 @@
 
 					<div>
 						<div class="relative text-lg font-bold">
-							<x-credit :data-value="pack.credit_count"></x-credit>
+							{% if option.billing.usage_mode|default('unpaced') == 'session' %}
+								<x-money :data-value="(pack.credit_count / {{ max(1, option.billing.credits_per_currency|default(1)) }}) * {{ 10 ** currency.fraction_digits }}" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}" fraction="auto"></x-money>
+							{% else %}
+								<x-credit :data-value="pack.credit_count"></x-credit>
+							{% endif %}
 						</div>
 
 						<p class="text-sm text-content-dimmed">
-							{{ __('Credits') }}
+							{{ option.billing.usage_mode|default('unpaced') == 'session' ? p__('label', 'Usage') : __('Credits') }}
 						</p>
 					</div>
 

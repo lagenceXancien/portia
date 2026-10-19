@@ -56,14 +56,14 @@ final class PromptKitPromptAssistantServiceTest extends TestCase
             ));
 
         // A workspace never written to a database: the ledger applies the
-        // debit directly, there is no row to lock.
+        // debit directly, there is no row to lock (C2-31).
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('contains')->willReturn(false);
         $service = new PromptKitPromptAssistantService(
             $factory,
             $modelAccess,
             $dispatcher,
-            new WorkspaceCreditLedger($entityManager)
+            ledger: new WorkspaceCreditLedger($entityManager),
         );
 
         $draft = $service->generateDraftFromIdea(
@@ -79,6 +79,49 @@ final class PromptKitPromptAssistantServiceTest extends TestCase
             $draft['prompt']
         );
         self::assertSame(998.0, (float) $workspace->getCreditCount()->value);
+    }
+
+    public function testTheOutputTemplateVariablesAreImposedOnTheDraft(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $instruction = '';
+
+        $completion = $this->createMock(CompletionServiceInterface::class);
+        $completion
+            ->method('generateCompletion')
+            ->willReturnCallback(function ($model, array $params) use (&$instruction): \Generator {
+                $instruction = $params['prompt'];
+                return $this->completionStream();
+            });
+
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($completion);
+
+        $modelAccess = $this->createMock(WorkspaceModelAccessService::class);
+        $modelAccess->method('getAccessibleKeys')->willReturn(['test-promptkit-model']);
+
+        $service = new PromptKitPromptAssistantService(
+            $factory,
+            $modelAccess,
+            $this->createMock(EventDispatcherInterface::class)
+        );
+
+        $service->generateDraftFromIdea($workspace, $user, 'Un contrat de prestation.', [
+            'template_variables' => [
+                (object) ['name' => 'client_name', 'columns' => null],
+                ['name' => 'line_items', 'columns' => ['description', 'amount']],
+                ['name' => 'document_title'],
+                ['name' => 'not a name'],
+            ],
+        ]);
+
+        self::assertStringContainsString('Output template variables:', $instruction);
+        self::assertStringContainsString("- client_name\n", $instruction);
+        self::assertStringContainsString('- line_items (table with columns: description, amount)', $instruction);
+
+        // Filled by every export on its own, and never a name at all.
+        self::assertStringNotContainsString('- document_title', $instruction);
+        self::assertStringNotContainsString('not a name', $instruction);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\Middlewares;
 
 use Easy\Container\Attributes\Inject;
+use Gettext\Generator\ArrayGenerator;
 use Gettext\Loader\PoLoader;
 use Gettext\Translations;
 use Gettext\Translator;
@@ -19,12 +20,14 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\I18n\LocaleSettings;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 
 class LocaleMiddleware implements MiddlewareInterface
 {
     private array $enabledLocaleCodes = [];
+    private string $defaultLocale;
     private PoLoader $poLoader;
 
     public function __construct(
@@ -36,16 +39,19 @@ class LocaleMiddleware implements MiddlewareInterface
         #[Inject('config.dirs.extensions')]
         private string $extDir,
 
+        private LocaleSettings $localeSettings,
+
+        #[Inject('config.dirs.cache')]
+        private string $cacheDir,
+
         #[Inject('option.theme')]
         private string $theme = 'avatawork/default',
 
-        #[Inject('config.locale.locales')]
-        private array $locales = [],
-
-        #[Inject('config.locale.default')]
-        private string $defaultLocale = 'en-US'
+        #[Inject('option.site.name')]
+        private mixed $siteName = null,
     ) {
-        $this->enabledLocaleCodes = $this->enabledLocales();
+        $this->enabledLocaleCodes = $this->localeSettings->enabledCodes();
+        $this->defaultLocale = $this->localeSettings->default();
         $this->poLoader = new PoLoader();
     }
 
@@ -81,15 +87,17 @@ class LocaleMiddleware implements MiddlewareInterface
 
         $this->loadPluginTranslations($translations, $languages);
 
-        $translator = $translations ?
-            Translator::createFromTranslations(...$translations)
-            : new Translator();
+        $translator = new Translator();
+        foreach ($translations as $compiled) {
+            $translator->addTranslations($compiled);
+        }
 
-        TranslatorFunctions::register($translator);
+        // The product's name, as set in Settings › General (r05).
+        TranslatorFunctions::register(\Shared\Infrastructure\I18n\BrandedTranslator::wrap($translator, $this->siteName));
 
         $localeObj = null;
         $themeLocaleObj = null;
-        foreach ($this->locales as $loc) {
+        foreach ($this->localeSettings->all() as $loc) {
             if ($loc['code'] === $locale && $loc['enabled'] === true) {
                 $localeObj = $loc;
             }
@@ -125,17 +133,40 @@ class LocaleMiddleware implements MiddlewareInterface
                 continue;
             }
 
-            $translation = $this->poLoader->loadFile($filePath);
-
-            if ($callback !== null) {
-                $callback($translation);
-            }
-
-            $translations[] = $translation;
+            $translations[] = $this->compiled($filePath, $callback);
             return $loc;
         }
 
         return $this->defaultLocale;
+    }
+
+    /**
+     * A catalogue parsed once into a PHP array that OPcache serves: parsing the
+     * 1.1 MB messages.po took about 55 ms on every request (27/09). The key holds
+     * the file's time, so an edited catalogue is read again.
+     */
+    private function compiled(string $file, ?callable $callback): array
+    {
+        // ponytail: older compiled copies stay in var/cache/i18n until the cache is cleared.
+        $cache = $this->cacheDir . '/i18n/' . sha1($file) . '-' . filemtime($file) . '.php';
+        if (is_file($cache)) {
+            return require $cache;
+        }
+
+        $translation = $this->poLoader->loadFile($file);
+        if ($callback !== null) {
+            $callback($translation);
+        }
+        $array = (new ArrayGenerator())->generateArray($translation);
+
+        if (is_dir(dirname($cache)) || @mkdir(dirname($cache), 0775, true)) {
+            $tmp = $cache . '.' . bin2hex(random_bytes(4));
+            if (file_put_contents($tmp, '<?php return ' . var_export($array, true) . ';') !== false) {
+                @rename($tmp, $cache);
+            }
+        }
+
+        return $array;
     }
 
     private function findLocale(string $locale): ?string
@@ -153,19 +184,6 @@ class LocaleMiddleware implements MiddlewareInterface
         }
 
         return null;
-    }
-
-    private function enabledLocales(): array
-    {
-        $locales = [];
-
-        foreach ($this->locales as $locale) {
-            if ($locale['enabled']) {
-                $locales[] = $locale['code'];
-            }
-        }
-
-        return array_unique($locales);
     }
 
     private function getPreferredLanguages(ServerRequestInterface $request): array

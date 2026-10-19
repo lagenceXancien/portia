@@ -6,13 +6,14 @@ FROM node:24.18.0-alpine@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a
 
 WORKDIR /app
 
-# Copy dependency files
-COPY package.json package-lock.json vite.config.mjs ./
-COPY resources ./resources
-COPY public ./public
-
-# Install dependencies and build assets
+# Dependencies first, so a source change keeps the npm layer cached
+COPY package.json package-lock.json ./
 RUN npm ci
+
+# The whole tree, as on the recette: the build imports config/studio, runs
+# scripts/prune-stale-assets.mjs and Tailwind scans the templates and the
+# PHP sources for class names (.dockerignore keeps the rest out).
+COPY . .
 RUN npm run build
 
 # ==============================================================================
@@ -47,6 +48,7 @@ RUN install-php-extensions \
     opcache \
     sodium \
     mbstring \
+    sockets \
     exif
 
 # The base image keeps its compilation toolchain (PHPIZE_DEPS and what they

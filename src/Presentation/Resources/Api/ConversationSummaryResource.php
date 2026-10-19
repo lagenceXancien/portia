@@ -21,6 +21,7 @@ final class ConversationSummaryResource implements JsonSerializable
     public function jsonSerialize(): array
     {
         $lastMessage = $this->conversation->getLastMessage();
+        $assistant = $lastMessage?->getAssistant();
         $preview = trim((string) ($lastMessage?->getText() ?? ''));
         if (mb_strlen($preview) > 240) {
             $preview = rtrim(mb_substr($preview, 0, 237)) . '...';
@@ -45,6 +46,14 @@ final class ConversationSummaryResource implements JsonSerializable
                 $this->conversation->getMessages()
             ),
             'preview' => $preview,
+            'assistant' => $assistant ? [
+                'id' => (string) $assistant->getId(),
+                'name' => $assistant->getName()->value,
+            ] : null,
+            // Une demande d'agent vit dans sa conversation : la liste le dit,
+            // pour qu'aucun autre écran n'ait à la répéter.
+            'agent_request' => is_array($this->conversation->getMeta('agent'))
+                && !empty($this->conversation->getMeta('agent')['mission_id']),
         ];
     }
 }

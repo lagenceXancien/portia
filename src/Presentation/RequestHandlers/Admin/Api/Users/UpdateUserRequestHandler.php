@@ -101,7 +101,7 @@ class UpdateUserRequestHandler extends UserApi implements
         ) {
             /** @var UserEntity|null $actor */
             $actor = $request->getAttribute(UserEntity::class);
-            $this->audit?->record(
+            $this->audit?->recordBestEffort(
                 'admin.account_change',
                 'success',
                 'admin',

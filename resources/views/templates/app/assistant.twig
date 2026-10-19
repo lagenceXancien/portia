@@ -23,7 +23,7 @@ assistant(
 
 				<div class="flex flex-col gap-1">
 					<h1>
-						<span x-show="!assistant">{{ p__('heading', 'Créer un assistant') }}</span>
+						<span x-show="!assistant">{{ p__('heading', 'Create an assistant') }}</span>
 						<span x-show="assistant">
 							{{ p__('heading', 'Edit assistant') }}:
 
@@ -78,9 +78,16 @@ assistant(
 								</div>
 							</div>
 
-							<button type="button" class="button button-sm button-outline" @click="isEditing = true">
-								{{ p__('button', 'Modifier les détails') }}
-							</button>
+							<div class="flex flex-wrap gap-2">
+								{% include "snippets/access/scope-trigger.twig" with {
+									resource_type: 'assistant',
+									resource_id_expression: 'assistant.id',
+									scope_expression: 'assistant.access?.scope'
+								} only %}
+								<button type="button" class="button button-sm button-outline" @click="isEditing = true">
+									{{ p__('button', 'Edit details') }}
+								</button>
+							</div>
 						</div>
 
 						<hr>
@@ -93,6 +100,16 @@ assistant(
 								</template>
 								<template x-if="!assistant.expertise">
 									<div class="text-content-dimmed" x-text="`{{ __('Not set') }}`"></div>
+								</template>
+							</div>
+
+							<div class="min-w-min">
+								<div class="label">{{ p__('label', 'Category') }}</div>
+								<template x-if="assistant.category">
+									<div x-text="assistant.category.title"></div>
+								</template>
+								<template x-if="!assistant.category">
+									<div class="text-content-dimmed">{{ p__('input-value', 'Uncategorized') }}</div>
 								</template>
 							</div>
 
@@ -121,7 +138,7 @@ assistant(
 							<div class="flex flex-wrap gap-2">
 								<a :href="`app/chat/${assistant.id}`" class="button button-sm">
 									<i class="ti ti-message-2-filled"></i>
-									{{ p__('button', 'Démarrer une conversation') }}
+									{{ p__('button', 'Start a conversation') }}
 								</a>
 
 							</div>
@@ -133,37 +150,27 @@ assistant(
 					<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
 						<h2 class="col-span-2">{{ p__('heading', 'Details') }}</h2>
 
-						<div class="relative col-span-2 p-6 mt-2 box" x-data="{file:null}">
-							<div class="flex relative z-10 flex-col gap-6 justify-between items-start sm:flex-row">
-								<div class="flex gap-2 items-center">
-									<x-avatar icon="box" :src="avatarPreview()"></x-avatar>
+						<div class="col-span-2">{% include 'snippets/forms/assistant-avatar.twig' with {
+                            avatar_source: 'avatarPreview()',
+                            avatar_name: "model.name || assistant?.name || '" ~ __('Assistant name')|e('js') ~ "'",
+                            avatar_expertise: "model.expertise || assistant?.expertise || '" ~ __('Expertise')|e('js') ~ "'",
+                            avatar_ref: 'file',
+                            avatar_change: 'setAvatarFile($event.target.files[0])'
+                        } only %}</div>
 
-									<div>
-										<div class="font-bold" x-text="model.name || assistant?.name || `{{ __('Nom de l’assistant') }}`"></div>
-
-										<div class="text-xs text-content-dimmed" x-text="model.expertise || assistant?.expertise || `{{ __('Expertise') }}`"></div>
-									</div>
-								</div>
-
-								<button type="button" class="w-full button button-sm button-dimmed sm:w-auto" @click="$refs.file.click()">{{ p__('button', 'Parcourir les fichiers') }}</button>
-							</div>
-
-							<input type="file" @change="setAvatarFile($refs.file.files[0]); $refs.file.value = ''" class="hidden" accept="image/jpeg,image/png,image/webp" x-ref="file">
-						</div>
-
-						<div>
+                        <div>
 							<label for="name">{{ p__('label', 'Name') }}</label>
 							<input type="text" id="name" class="mt-2 input" autocomplete="off" :placeholder="assistant?.name || `{{ __('Mail Guru') }}`" required x-model="model.name" maxlength="64"/>
 						</div>
 
 						<div>
 							<label for="expertise">{{ p__('label', 'Expertise') }}</label>
-							<input type="text" id="expertise" class="mt-2 input" autocomplete="off" :placeholder="assistant?.expertise || `{{ __('Assistant e-mail') }}`" x-model="model.expertise" maxlength="128"/>
+							<input type="text" id="expertise" class="mt-2 input" autocomplete="off" :placeholder="assistant?.expertise || `{{ __('Email assistant') }}`" x-model="model.expertise" maxlength="128"/>
 						</div>
 
-						<div class="md:col-span-2">
+						<div>
 							<label for="description">{{ p__('label', 'Description') }}</label>
-							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Ajoutez une courte description du rôle de cet assistant') }}`" x-model="model.description" maxlength="255">
+							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Add a short description of this assistant’s role') }}`" x-model="model.description" maxlength="255">
 
 							<ul class="info mt-2">
 								<li>
@@ -172,10 +179,22 @@ assistant(
 							</ul>
 						</div>
 
+						<div>
+							<label for="assistant-category">{{ p__('label', 'Category') }}</label>
+
+							<select class="mt-2 input" id="assistant-category" x-model="model.category_id" :disabled="!categoriesFetched">
+								<option value="">{{ p__('input-value', 'Uncategorized') }}</option>
+
+								<template x-for="category in categories" :key="category.id">
+									<option :value="category.id" x-text="category.title"></option>
+								</template>
+							</select>
+						</div>
+
 						<div class="md:col-span-2">
 							<label for="instructions">{{ p__('label', 'Instructions') }}</label>
 
-							<textarea id="instructions" rows="5" class="mt-2 input" autocomplete="off" :placeholder="assistant?.instructions || `{{ __('Que fait cet assistant ? Comment doit-il se comporter ? Que doit-il éviter ?') }}`" x-model="model.instructions"></textarea>
+							<textarea id="instructions" rows="5" class="mt-2 input" autocomplete="off" :placeholder="assistant?.instructions || `{{ __('What does this assistant do? How should it behave? What should it avoid?') }}`" x-model="model.instructions"></textarea>
 
 							<ul class="info mt-2">
 								<li>
@@ -189,10 +208,10 @@ assistant(
 						</div>
 
 						<div>
-							<label for="model">{{ p__('label', 'Visibility') }}</label>
+							<label for="visibility">{{ p__('label', 'Visibility') }}</label>
 
 							<select class="mt-2 input" id="visibility" x-model="model.visibility">
-								<option value="2">{{ p__('input-value', 'Public') }}</option>
+								{% if user.role == 'admin' %}<option value="2">{{ p__('input-value', 'Public') }}</option>{% endif %}
 								<option value="1">{{ p__('input-value', 'Workspace') }}</option>
 								<option value="0">{{ p__('input-value', 'Only me') }}</option>
 							</select>
@@ -236,10 +255,6 @@ assistant(
 							</select>
 
 							<ul class="info mt-2">
-								<li x-cloak x-show="unavailableRecommendedModel" class="text-failure">
-									{{ __("Le modèle recommandé enregistré n'est plus disponible dans ce workspace.") }}
-									<span class="font-medium text-content" x-text="unavailableRecommendedModel"></span>
-								</li>
 								<li>
 									{{ __("The recommended model will be automatically used when users start a chat with the assistant, if their workspace has access to it.") }}
 								</li>
@@ -250,20 +265,28 @@ assistant(
 									{{ __("Users can always switch to a different model through the chat settings.") }}
 								</li>
 							</ul>
+
+							<ul class="info mt-2" x-cloak x-show="unavailableRecommendedModel">
+								<li class="text-failure">
+									{{ __("The saved recommended model is no longer available in this workspace.") }}
+									<span class="font-medium text-content" x-text="unavailableRecommendedModel"></span>
+								</li>
+							</ul>
 						</div>
 					</section>
 				</template>
 
+
 				<template x-if="!isEditing">
 					<section class="grid gap-6 box" data-density="comfortable" x-show="!isEditing">
 						<div class="flex items-center justify-between">
-							<h2>{{ p__('heading', 'Base de connaissances') }}</h2>
+							<h2>{{ p__('heading', 'Knowledge base') }}</h2>
 
 							<template x-if="resources.length > 0 || (assistant?.dataset || []).length > 0">
 								<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
 									<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
 										<i class="ti ti-plus"></i>
-										{{ p__('button', 'Ajouter un document') }}
+										{{ p__('button', 'Add a document') }}
 									</button>
 
 									<div class="menu" x-ref="context">
@@ -271,21 +294,21 @@ assistant(
 											<li>
 												<button class="menu-item" @click.prevent="modal.open('select-source-modal')">
 													<i class="ti ti-hand-click"></i>
-													{{ __('Sélectionner des sources') }}
+													{{ __('Select sources') }}
 												</button>
 											</li>
 
 											<li>
 												<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
-													<i class="ti ti-file-description"></i>
-													{{ __('Ajouter des fichiers') }}
+													<i class="ti ti-file-text"></i>
+													{{ __('Add files') }}
 												</button>
 											</li>
 
 											<li>
 												<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
 													<i class="ti ti-link"></i>
-													{{ __('Ajouter des liens') }}
+													{{ __('Add links') }}
 												</button>
 											</li>
 										</ul>
@@ -297,9 +320,9 @@ assistant(
 						<template x-if="resources.length == 0 && (assistant?.dataset || []).length == 0">
 							<div class="flex relative flex-col gap-4 items-center p-10 group bg-line-super-dimmed/50 border border-line-dimmed rounded-lg">
 								<div class="flex flex-col gap-1 items-center">
-									<h3>{{ p__('heading', 'Aucun document') }}</h3>
+									<h3>{{ p__('heading', 'No documents') }}</h3>
 									<p class="text-sm text-content-dimmed">
-										{{ p__('info', 'Cet assistant n’a pas encore de document attaché.') }}
+										{{ p__('info', 'This assistant has no documents attached yet.') }}
 									</p>
 								</div>
 
@@ -307,7 +330,7 @@ assistant(
 									<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
 										<button type="button" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
 											<i class="ti ti-plus"></i>
-											{{ p__('button', 'Ajouter un document') }}
+											{{ p__('button', 'Add a document') }}
 										</button>
 
 										<div class="menu" x-ref="context">
@@ -315,21 +338,21 @@ assistant(
 												<li>
 													<button class="menu-item" @click.prevent="modal.open('select-source-modal')">
 														<i class="ti ti-hand-click"></i>
-														{{ __('Sélectionner des sources') }}
+														{{ __('Select sources') }}
 													</button>
 												</li>
 
 												<li>
 													<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
-														<i class="ti ti-file-description"></i>
-														{{ __('Ajouter des fichiers') }}
+														<i class="ti ti-file-text"></i>
+														{{ __('Add files') }}
 													</button>
 												</li>
 
 												<li>
 													<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
 														<i class="ti ti-link"></i>
-														{{ __('Ajouter des liens') }}
+														{{ __('Add links') }}
 													</button>
 												</li>
 											</ul>
@@ -346,7 +369,7 @@ assistant(
 										<template x-if="unit.object === 'file_unit'">
 											<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group" :key="unit.id" x-data>
 												<div class="flex justify-center items-center w-10 h-10 shrink-0">
-													<i class="text-2xl ti ti-file-description"></i>
+													<i class="text-2xl ti ti-file-text"></i>
 												</div>
 
 												<div class="min-w-0 grow">
@@ -357,20 +380,29 @@ assistant(
 														·
 														<x-filesize :data-value="unit.file.size"></x-filesize>
 														·
-														{{ __('Prêt à utiliser') }}
+														<span :class="unit.indexed === false ? 'text-alert' : null"
+														      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to go') }}`"></span>
 													</div>
 												</div>
 
 												<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
-													<button type="button" class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-														<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-													</button>
+													{% include "snippets/context-menu-trigger.twig" with {
+														menu_ref: 'context',
+														label: __('Actions')
+													} only %}
 
 													<div class="menu" x-ref="context">
 														<ul>
+															<li x-show="unit.indexed === false && unit.author?.id == $store.user?.id">
+																<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); reindexUnit(unit)" :disabled="unit.reindexing === true">
+																	<i class="ti ti-refresh"></i>
+																	{{ p__('button', 'Reindex') }}
+																</button>
+															</li>
+
 															<li>
 																<a :href="unit.file.url" download target="_blank" class="menu-item">
-																	{{ p__('button', 'Télécharger') }}
+																	{{ p__('button', 'Download') }}
 																</a>
 															</li>
 
@@ -402,20 +434,29 @@ assistant(
 															<x-time :datetime="unit.created_at" data-type="date"></x-time>
 														</span>
 														·
-														{{ __('Prêt à utiliser') }}
+														<span :class="unit.indexed === false ? 'text-alert' : null"
+														      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to go') }}`"></span>
 													</div>
 												</div>
 
 												<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
-													<button type="button" class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-														<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-													</button>
+													{% include "snippets/context-menu-trigger.twig" with {
+														menu_ref: 'context',
+														label: __('Actions')
+													} only %}
 
 													<div class="menu" x-ref="context">
 														<ul>
+															<li x-show="unit.indexed === false && unit.author?.id == $store.user?.id">
+																<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); reindexUnit(unit)" :disabled="unit.reindexing === true">
+																	<i class="ti ti-refresh"></i>
+																	{{ p__('button', 'Reindex') }}
+																</button>
+															</li>
+
 															<li>
 																<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
-																	{{ p__('button', 'Supprimer') }}
+																	{{ p__('button', 'Detach') }}
 																</button>
 															</li>
 														</ul>
@@ -446,20 +487,20 @@ assistant(
 													</template>
 													·
 													<template x-if="r.status == 'processing'">
-														<span class="text-content animate-pulse">{{ __('Traitement') }}</span>
+														<span class="text-content animate-pulse">{{ __('Processing step') }}</span>
 													</template>
 
 											<template x-if="r.status == 'pending'">
-												<span class="text-orange-500">{{ __('En attente') }}</span>
+												<span class="text-orange-500">{{ __('Pending') }}</span>
 											</template>
 
 											<template x-if="r.status == 'retrying'">
-												<span class="text-orange-500">{{ __('Nouvelle tentative...') }}</span>
+												<span class="text-orange-500">{{ __('Retrying...') }}</span>
 											</template>
 
 											<template x-if="r.status == 'failed'">
 														<span class="inline-flex gap-1 items-center text-failure">
-															{{ __('Erreur') }}
+															{{ __('Error') }}
 															<i class="text-sm ti ti-alert-circle" x-tooltip="r.error"></i>
 														</span>
 													</template>
@@ -468,14 +509,14 @@ assistant(
 
 											<div class="text-content-dimmed shrink-0">
 									<template x-if="r.status == 'failed'">
-										<button type="button" class="me-2" @click="retryResource(r)" aria-label="{{ __('Réessayer') }}">
-											<i class="text-xl ti ti-refresh" x-tooltip.raw="{{ __('Réessayer') }}"></i>
+										<button type="button" class="me-2" @click="retryResource(r)" aria-label="{{ __('Retry') }}">
+											<i class="text-xl ti ti-refresh" x-tooltip.raw="{{ __('Retry') }}"></i>
 										</button>
 									</template>
 
 									<template x-if="r.status != 'processing' && r.status != 'retrying'">
-										<button type="button" @click="removeResource(r)" aria-label="{{ __('Retirer') }}">
-														<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Retirer') }}"></i>
+										<button type="button" @click="removeResource(r)" aria-label="{{ __('Unlink') }}">
+														<i class="text-2xl ti ti-trash" x-tooltip.raw="{{ __('Unlink') }}"></i>
 													</button>
 												</template>
 
@@ -491,20 +532,20 @@ assistant(
 					</section>
 				</template>
 
-				<template x-if="assistant && !isEditing">
+				<template x-if="assistant && !isEditing && (assistant.access?.capabilities ? assistant.access.capabilities.trash === true : true)">
 					<section class="flex flex-col gap-6 box" data-density="comfortable">
-						<h2>{{ p__('heading', 'Zone de danger') }}</h2>
+						<h2>{{ p__('heading', 'Danger zone') }}</h2>
 
 						<div class="flex justify-between items-center">
 							<div class="">
-								<label>{{ p__('label', 'Supprimer l’assistant') }}</label>
+								<label>{{ p__('label', 'Delete this assistant') }}</label>
 								<div>
-									{{ __('Une fois l’assistant supprimé, il ne pourra pas être restauré.') }}
+									{{ __('Once the assistant is deleted, it can’t be restored.') }}
 								</div>
 							</div>
 
 							<button type="button" class="button button-outline button-sm text-failure" @click="modal.open('delete-assistant-modal')">
-								{{ p__('button', 'Supprimer l’assistant') }}
+								{{ p__('button', 'Delete this assistant') }}
 							</button>
 						</div>
 					</section>
@@ -515,11 +556,11 @@ assistant(
 				<div class="flex flex-col gap-2 justify-end md:col-span-2">
 					<button type="submit" class="button w-full" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
-						{{ p__('button', 'Enregistrer les modifications') }}
+						{{ p__('button', 'Save changes') }}
 					</button>
 
 					<button type="button" class="button button-outline w-full" @click="cancelEditing()">
-						{{ p__('button', 'Annuler') }}
+						{{ p__('button', 'Cancel') }}
 					</button>
 				</div>
 			</template>
@@ -529,87 +570,51 @@ assistant(
 					<button type="submit" class="button w-full" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
-						{{ p__('button', 'Créer l’assistant') }}
+						{{ p__('button', 'Create the assistant') }}
 					</button>
 				</div>
 			</template>
 		</form>
 	</x-form>
 
-	<template x-if="assistant">
-		<modal-element name="delete-assistant-modal">
-			<form class="modal" @submit.prevent="remove()">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete assistant'),
+		name: 'delete-assistant-modal',
+		resource: 'assistant',
+		action: 'remove()',
+		processing: 'isProcessing',
+		message: __('Do you really want to delete this assistant?'),
+		details: __("This action is permanent. Existing conversations with this assistant will be kept."),
+		cancel_label: p__('button', 'Cancel'),
+		confirm_label: p__('button', 'Delete this assistant')
+	} %}
 
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
+	<modal-element name="assistant-public-sources-modal">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="confirmPublicSources()">
+			<div class="flex flex-col gap-2">
+				<h2 class="text-xl">{{ p__('heading', 'Publish assistant') }}</h2>
+				<p class="text-content-dimmed">{{ __('This assistant has sources. Do you want to publish it?') }}</p>
+			</div>
 
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="mt-4 text-lg text-center"></div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Voulez-vous vraiment supprimer cet assistant ?') }}
-					</div>
-
-					<p class="text-sm text-content-dimmed">
-						{{ __("Cette action est définitive. Les conversations existantes avec cet assistant seront conservées.") }}
-					</p>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center mt-10">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'Annuler') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isProcessing">
-						{% include "/snippets/spinner.twig" %}
-						{{ p__('button', 'Supprimer l’assistant') }}
-					</button>
-				</div>
-			</form>
-		</modal-element>
-	</template>
+			<div class="flex gap-2 items-center">
+				<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				<button class="grow button" type="submit" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Publish') }}
+				</button>
+			</div>
+		</form>
+	</modal-element>
 
 	{% include "snippets/add-source-modals.twig" %}
 
-	<modal-element name="delete-modal">
-		<template x-if="currentResource">
-			<form class="modal flex flex-col items-center gap-6" @submit.prevent="deleteResource(currentResource);">
-				<div class="relative flex items-center justify-center w-24 h-24 mx-auto rounded-full text-failure/25">
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex items-center justify-center w-20 h-20 text-4xl transition-all rounded-full bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-unlink"></i>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Voulez-vous vraiment détacher ce fichier ?') }}
-					</div>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'Non, annuler') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isDeleting">
-						{% include "/snippets/spinner.twig" %}
-
-						{{ p__('button', 'Oui, détacher') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Detach source'),
+		action: 'deleteResource(currentResource)',
+		message: __('Do you really want to detach this source?'),
+		details: __('The source will be detached from this assistant and removed from its knowledge. This action cannot be reverted once confirmed.'),
+		cancel_label: p__('button', 'No, cancel'),
+		confirm_label: p__('button', 'Yes, detach')
+	} %}
 
 {% endblock %}

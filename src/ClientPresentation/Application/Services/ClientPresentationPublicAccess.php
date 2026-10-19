@@ -11,15 +11,17 @@ final class ClientPresentationPublicAccess
 {
     private const ASSET_KINDS = ['preview', 'thumbnail', 'download'];
     private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', 'lvh.me', 'avatawork.localhost'];
+    private const PRIVATE_REFERENCE_KEYS = [
+        'workspace_id', 'work_folder_id', 'folder_id', 'user_id', 'owner_id',
+        'resource_id', 'source_id', 'assistant_id', 'preset_id', 'voice_id',
+        'library_item_id', 'conversation_id', 'client_presentation_id',
+        'file_id', 'cover_file_id', 'asset_id', 'internal_url', 'internal_href',
+    ];
 
-    /** @param string|null $unlockToken Proof of the password, carried by the asset URLs (C2-33). */
-    public function resource(
-        ClientPresentationEntity $presentation,
-        array $comments = [],
-        ?string $unlockToken = null
-    ): array {
+    public function resource(ClientPresentationEntity $presentation, array $comments = []): array
+    {
         $resource = (new ClientPresentationResource($presentation, $comments))->jsonSerialize();
-        $resource['content'] = $this->publicContent($presentation, $unlockToken);
+        $resource['content'] = $this->publicContent($presentation);
         $resource['comments'] = array_map(
             fn (array $comment): array => $this->publicComment($comment),
             array_filter($resource['comments'] ?? [], 'is_array')
@@ -31,36 +33,33 @@ final class ClientPresentationPublicAccess
             $resource['history'],
             $resource['recipients'],
             $resource['workspace_id'],
-            $resource['user_id']
+            $resource['user_id'],
+            $resource['folder'],
+            $resource['access']
         );
-
-        if (isset($resource['folder']) && is_array($resource['folder'])) {
-            unset($resource['folder']['href']);
-            if (isset($resource['folder']['parent']) && is_array($resource['folder']['parent'])) {
-                unset($resource['folder']['parent']['href']);
-            }
-        }
 
         return $resource;
     }
 
-    public function publicContent(ClientPresentationEntity $presentation, ?string $unlockToken = null): array
+    public function publicContent(ClientPresentationEntity $presentation): array
     {
         $content = $presentation->getContent();
         $blocks = is_array($content['blocks'] ?? null) ? $content['blocks'] : [];
         $content['blocks'] = array_values(array_map(
-            fn (array $block): array => $this->publicBlock($presentation, $block, $unlockToken),
+            fn (array $block): array => $this->sanitizeProjection(
+                $this->publicBlock($presentation, $block),
+            ),
             array_filter($blocks, 'is_array')
         ));
 
-        return $content;
+        /** @var array $projection */
+        $projection = $this->sanitizeProjection($content);
+
+        return $projection;
     }
 
-    public function publicBlock(
-        ClientPresentationEntity $presentation,
-        array $block,
-        ?string $unlockToken = null
-    ): array {
+    public function publicBlock(ClientPresentationEntity $presentation, array $block): array
+    {
         if (($block['type'] ?? null) !== 'avataworkAsset') {
             return $block;
         }
@@ -70,7 +69,7 @@ final class ClientPresentationPublicAccess
         $blockId = $this->blockId($block);
 
         foreach (self::ASSET_KINDS as $kind) {
-            $url = $this->signedAssetUrl($presentation, $data, $blockId, $kind, $unlockToken);
+            $url = $this->signedAssetUrl($presentation, $data, $blockId, $kind);
             if ($kind === 'download') {
                 $data['download_url'] = $url;
                 continue;
@@ -167,7 +166,12 @@ final class ClientPresentationPublicAccess
         return $fileId === '' ? null : $fileId;
     }
 
-    public function signature(ClientPresentationEntity $presentation, string $blockId, string $kind, string $fileId): string
+    /**
+     * Le lien d'un fichier expire, et il tombe dès que le mot de passe de la
+     * présentation change : un lien transmis ne vaut plus pour toujours sans
+     * le mot de passe (audit C2-33).
+     */
+    public function signature(ClientPresentationEntity $presentation, string $blockId, string $kind, string $fileId, int $expires): string
     {
         return hash_hmac(
             'sha256',
@@ -176,6 +180,8 @@ final class ClientPresentationPublicAccess
                 $blockId,
                 $kind,
                 $fileId,
+                (string) $expires,
+                hash('sha256', (string) ($presentation->getMetadata()['share']['password_hash'] ?? '')),
             ]),
             (string) env('JWT_TOKEN')
         );
@@ -186,10 +192,11 @@ final class ClientPresentationPublicAccess
         string $blockId,
         string $kind,
         string $fileId,
-        string $signature
+        string $signature,
+        int $expires,
     ): bool {
-        return hash_equals(
-            $this->signature($presentation, $blockId, $kind, $fileId),
+        return $expires >= time() && hash_equals(
+            $this->signature($presentation, $blockId, $kind, $fileId, $expires),
             $signature
         );
     }
@@ -239,17 +246,34 @@ final class ClientPresentationPublicAccess
 
     public function publicComment(array $comment): array
     {
-        unset($comment['author_email']);
+        unset($comment['author_email'], $comment['author_user_id']);
         return $comment;
     }
 
-    private function signedAssetUrl(
-        ClientPresentationEntity $presentation,
-        array $data,
-        string $blockId,
-        string $kind,
-        ?string $unlockToken
-    ): ?string {
+    private function sanitizeProjection(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            $sanitized = [];
+            foreach ($value as $key => $item) {
+                if (is_string($key) && in_array(strtolower($key), self::PRIVATE_REFERENCE_KEYS, true)) {
+                    continue;
+                }
+                $sanitized[$key] = $this->sanitizeProjection($item);
+            }
+            return $sanitized;
+        }
+        if (
+            is_string($value)
+            && (str_starts_with($value, '/app/') || str_starts_with($value, '/api/'))
+        ) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    private function signedAssetUrl(ClientPresentationEntity $presentation, array $data, string $blockId, string $kind): ?string
+    {
         if (!$presentation->getPublicToken() || $blockId === '') {
             return null;
         }
@@ -259,14 +283,16 @@ final class ClientPresentationPublicAccess
             return null;
         }
 
-        $url = sprintf(
-            '/p/%s/assets/%s/%s?s=%s',
+        // Valable 24 h, arrondi à l'heure pour que le navigateur garde le fichier en cache.
+        $expires = (intdiv(time(), 3600) + 25) * 3600;
+
+        return sprintf(
+            '/p/%s/assets/%s/%s?e=%d&s=%s',
             rawurlencode((string) $presentation->getPublicToken()),
             rawurlencode($blockId),
             rawurlencode($kind),
-            rawurlencode($this->signature($presentation, $blockId, $kind, $fileId))
+            $expires,
+            rawurlencode($this->signature($presentation, $blockId, $kind, $fileId, $expires))
         );
-
-        return $unlockToken === null ? $url : $url . '&u=' . rawurlencode($unlockToken);
     }
 }

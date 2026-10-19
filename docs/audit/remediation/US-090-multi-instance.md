@@ -42,7 +42,7 @@ l'exécution à la base par `CronRunGuard` : verrou nommé MySQL, plus un
 intervalle minimal de 45 s entre deux exécutions. Aucune instance n'est
 désignée : si celle qui exécutait tombe, une autre prend le relais.
 
-Essai avec trois conteneurs PHP 8.2 sur la même base MySQL 8.0.46, boucles
+Essai avec trois conteneurs PHP 8.2 sur la même base MySQL 8.0.46 (exécuté sur 8.0 ; à rejouer sur 8.4), boucles
 décalées de 20 s, 175 s d'observation :
 
 | | Exécutions des tâches |

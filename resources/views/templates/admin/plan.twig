@@ -41,7 +41,7 @@ plan(
 )
 {% endset %}
 
-{% block title (is_duplicate|default(false) ? p__('title', 'Duplicate plan') : (plan is defined ? p__('title', 'Edit plan') : p__('title', 'New plan')))|title %}
+{% block title(is_duplicate|default(false) ? p__('title', 'Duplicate plan') : (plan is defined ? p__('title', 'Edit plan') : p__('title', 'New plan')))|title %}
 
 {% block template %}
 	<x-form>
@@ -99,10 +99,10 @@ plan(
 					<section class="grid gap-6 box" data-density="comfortable">
 						<div class="flex flex-col gap-2">
 							{% set link %}
-							<a :href="`admin/plans/${plan.id}`" target="_blank" class="group">
-								<span class="group-hover:underline" x-text="plan.title"></span>
-								<i class="ti ti-external-link text-content-dimmed text-base group-hover:text-content"></i>
-							</a>
+								<a :href="`admin/plans/${plan.id}`" target="_blank" class="group">
+									<span class="group-hover:underline" x-text="plan.title"></span>
+									<i class="ti ti-external-link text-content-dimmed text-base group-hover:text-content"></i>
+								</a>
 							{% endset %}
 
 							<h2>{{ p__('heading', 'Duplicating from %s', link)|raw }}</h2>
@@ -177,10 +177,10 @@ plan(
 								<label class="inline-flex gap-2 items-center mt-3 cursor-pointer">
 									<input type="checkbox" name="is_featured" class="hidden peer" x-model="model.is_featured">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 									<span class="text-content-dimmed peer-checked:text-success">
-										{{ p__('label', 'Featured plan')}}
+										{{ p__('label', 'Featured plan') }}
 									</span>
 								</label>
 							</div>
@@ -208,7 +208,7 @@ plan(
 							<ul class="mt-2 info">
 								<li>
 									{% set link %}
-									<a href="https://tabler-icons.io/" target="_blank" class="font-semibold text-content">Tabler Icons</a>
+										<a href="https://tabler-icons.io/" target="_blank" class="font-semibold text-content">Tabler Icons</a>
 									{% endset %}
 
 									{{ __('Include SVG source code or name of the any icon from %s', link)|raw }}
@@ -265,11 +265,11 @@ plan(
 						<template x-if="model.billing_cycle == 'one-time'">
 							<ul class="info mt-2">
 								<li>
-									{{ __("Add-on credits are non-recurring, permanent extras that can be purchased at any time to enhance the current subscription of a workspace. These credits are used only after the workspace's regular, recurring credits are depleted.")}}
+									{{ __("Add-on credits are non-recurring, permanent extras that can be purchased at any time to enhance the current subscription of a workspace. These credits are used only after the workspace's regular, recurring credits are depleted.") }}
 								</li>
 
 								<li>
-									{{ __('Add-on credits can be applied to any active subscription, whether free or paid. However, they require an active subscription to be usable.')}}
+									{{ __('Add-on credits can be applied to any active subscription, whether free or paid. However, they require an active subscription to be usable.') }}
 								</li>
 							</ul>
 						</template>
@@ -416,6 +416,11 @@ plan(
 										{% if option.features.writer.is_enabled is not defined or option.features.writer.is_enabled == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 										{% endif %}
+
+										{# The Writer's output is a conversation, so this switch
+																																																																						   does nothing on a plan without Chat. Said here, where
+																																																																						   the mistake would be made. #}
+										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-show="!model.config.chat.is_enabled && model.config.writer.is_enabled" x-cloak x-tooltip.raw="{{ __('Requires the Chat tool, which this plan does not include') }}"></i>
 									</div>
 
 									<p class="font-normal text-content-dimmed">
@@ -426,49 +431,28 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.writer.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center label">
-										{{ p__('heading', 'Coder') }}
-
-										{% if option.features.coder.is_enabled is not defined or option.features.coder.is_enabled == false %}
-											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
-										{% endif %}
-									</div>
-									<p class="font-normal text-content-dimmed">
-										{{ p__('coder-tool-description', 'Ready to write code at the speed of light?') }}
-									</p>
-								</div>
-
-								<div class="ms-auto">
-									<input type="checkbox" class="hidden peer" x-model="model.config.coder.is_enabled">
-
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
-								</div>
-							</label>
-
-							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
-								<div>
-									<div class="flex gap-2 items-center label">
-										{{ p__('heading', 'Vidéo') }}
+										{{ p__('heading', 'Video') }}
 
 										{% if option.features.video.is_enabled is not defined or option.features.video.is_enabled == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('video-tool-description', 'Créez, modifiez et améliorez des vidéos avec les workflows IA.') }}
+										{{ p__('video-tool-description', 'Create, edit and enhance videos with AI workflows.') }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.video.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -482,14 +466,14 @@ plan(
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('imagine-tool-description', 'Créez, modifiez, vectorisez et améliorez vos visuels.') }}
+										{{ p__('imagine-tool-description', 'Create, edit, vectorize and enhance your visuals.') }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.imagine.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -503,35 +487,35 @@ plan(
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('visual-studio-tool-description', 'Assemblez des workflows image, vidéo et audio avec des blocs visuels.') }}
+										{{ p__('visual-studio-tool-description', 'Build image, video and audio workflows with visual blocks.') }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.visual_studio.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center label">
-										{{ p__('heading', 'Réunions') }}
+										{{ p__('heading', 'Meetings') }}
 
 										{% if option.features.transcriber.is_enabled is not defined or option.features.transcriber.is_enabled == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('transcriber-tool-description', 'Transcrivez vos réunions et générez synthèses, actions et comptes rendus.')  }}
+										{{ p__('transcriber-tool-description', 'Transcribe your meetings and generate summaries, action items and minutes.')  }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.transcriber.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -552,7 +536,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.voiceover.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -573,7 +557,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.chat.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -594,7 +578,28 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.coach.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center label">
+										{{ p__('heading', 'Watch') }}
+
+										{% if option.features.tools.web_monitor.is_enabled is defined and option.features.tools.web_monitor.is_enabled == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
+										{% endif %}
+									</div>
+									<p class="font-normal text-content-dimmed">
+										{{ p__('watch-tool-description', 'Continuous AI monitoring of sources, with verified critical alerts') }}
+									</p>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" x-model="model.config.watch.is_enabled">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -608,14 +613,14 @@ plan(
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('voice-isolator-tool-description', 'Isolate voice from background noise.')  }}
+										{{ p__('voice-isolator-tool-description', 'Isolate voice from background noise.') }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.voice_isolator.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -629,35 +634,108 @@ plan(
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('classifier-tool-description', 'Classify content as potentially harmful across several categories.')  }}
+										{{ p__('classifier-tool-description', 'Classify content as potentially harmful across several categories.') }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.classifier.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center label">
-										{{ p__('heading', 'Musique') }}
+										{{ p__('heading', 'Music') }}
 
 										{% if option.features.composer.is_enabled is not defined or option.features.composer.is_enabled == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
 										{% endif %}
 									</div>
 									<p class="font-normal text-content-dimmed">
-										{{ p__('composer-tool-description', 'Créez de la musique, des ambiances et des effets sonores.')  }}
+										{{ p__('composer-tool-description', 'Create music, ambiences and sound effects.')  }}
 									</p>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" x-model="model.config.composer.is_enabled">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+						</div>
+					</section>
+				</template>
+
+				<template x-if="model.billing_cycle != 'one-time'">
+					<section class="flex flex-col gap-6 box md:group-[:not([data-tab='entitlements'])]:hidden" data-density="comfortable">
+						<h2>{{ p__('heading', 'Studio styles') }}</h2>
+
+						<div class="grid gap-6 md:grid-cols-2">
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line md:col-span-2">
+								<div>
+									<div class="flex gap-2 items-center label">{{ p__('heading', 'Style library') }}</div>
+									<p class="font-normal text-content-dimmed">
+										{{ __('Styles provided by Avatawork and personal styles, applied in one click in the Image and Video Studios.') }}
+									</p>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" x-model="model.config.styles.is_enabled">
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<div>
+								<label for="custom-styles-limit">{{ p__('label', 'Personal styles per member') }}</label>
+								<input type="number" id="custom-styles-limit" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.config.styles.custom_styles_limit"/>
+
+								<ul class="info mt-2">
+									<li>{{ __('Leave empty for unlimited. Zero prevents creating styles.') }}</li>
+								</ul>
+							</div>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center label">{{ p__('heading', 'Sharing with the team') }}</div>
+									<p class="font-normal text-content-dimmed">{{ __('A personal style can be shared with the whole workspace.') }}</p>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" x-model="model.config.styles.workspace_styles_enabled">
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+						</div>
+					</section>
+				</template>
+
+				{# PromptKit's two plan limits (r19): read by the server, set nowhere, so sharing a template with the workspace stayed off everywhere. #}
+				<template x-if="model.billing_cycle != 'one-time'">
+					<section class="flex flex-col gap-6 box md:group-[:not([data-tab='entitlements'])]:hidden" data-density="comfortable">
+						<h2>PromptKit</h2>
+
+						<div class="grid gap-2 md:grid-cols-2">
+							<div>
+								<label for="custom-templates-limit">{{ p__('label', 'Personal templates per member') }}</label>
+								<input type="number" id="custom-templates-limit" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.config.writer.custom_templates_limit"/>
+
+								<ul class="info mt-2">
+									<li>{{ __('Leave empty for unlimited. Zero prevents creating templates.') }}</li>
+								</ul>
+							</div>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center label">{{ p__('heading', 'Sharing with the team') }}</div>
+									<p class="font-normal text-content-dimmed">{{ __('A personal template can be shared with the whole workspace.') }}</p>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" x-model="model.config.writer.workspace_templates_enabled">
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 						</div>
@@ -687,7 +765,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="embedding_search" x-model="model.config.tools['embedding_search']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -711,7 +789,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="google_search" x-model="model.config.tools['google_search']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -735,7 +813,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="web_search" x-model="model.config.tools['web_search']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -759,7 +837,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="youtube" x-model="model.config.tools['youtube']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -781,7 +859,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="web_scrap" x-model="model.config.tools['web_scrap']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -805,7 +883,7 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="web_read" x-model="model.config.tools['web_read']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -829,7 +907,31 @@ plan(
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="web_extract" x-model="model.config.tools['web_extract']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Work folder web import') }}
+
+										{% if option.web_research.firecrawl.api_key is not defined or option.web_research.firecrawl.api_key is empty %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Missing web research API key') }}"></i>
+										{% elseif option.features.tools.web_import.is_enabled|default(false) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Import web pages as work folder sources') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="web_import" x-model="model.config.tools['web_import']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -867,29 +969,29 @@ plan(
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center text-sm">
-										{{ __('Image generation') }}
+										{{ __('Media generation') }}
 
-										{% if option.features.tools.generate_image.is_enabled is not defined or option.features.tools.generate_image.is_enabled == false %}
+										{% if option.features.tools.generate_media.is_enabled is not defined or option.features.tools.generate_media.is_enabled == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
 										{% endif %}
 									</div>
 
 									<div class="font-normal text-content-dimmed">
-										{{ __('Generate images based on prompts') }}
+										{{ __('Generate images, video, voice-overs and transcripts from chat') }}
 									</div>
 								</div>
 
 								<div class="ms-auto">
-									<input type="checkbox" class="hidden peer" value="generate_image" x-model="model.config.tools['generate_image']">
+									<input type="checkbox" class="hidden peer" value="generate_media" x-model="model.config.tools['generate_media']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center text-sm">
-										{{ __('Génération de PDF') }}
+										{{ __('PDF generation') }}
 
 										{% if option.features.tools.generate_pdf.is_enabled|default(true) == false %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
@@ -897,14 +999,14 @@ plan(
 									</div>
 
 									<div class="font-normal text-content-dimmed">
-										{{ __('Créer des fichiers PDF téléchargeables depuis le chat') }}
+										{{ __('Create downloadable PDF files from the chat') }}
 									</div>
 								</div>
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="generate_pdf" x-model="model.config.tools['generate_pdf']">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
@@ -925,6 +1027,162 @@ plan(
 
 								<div class="ms-auto">
 									<input type="checkbox" class="hidden peer" value="memory" x-model="model.config.tools['memory']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Chat history') }}
+
+										{% if option.features.tools.chat_history.is_enabled|default(option.features.tools.memory.is_enabled|default(false)) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Read back past conversations') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="chat_history" x-model="model.config.tools['chat_history']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Prompt editor') }}
+
+										{% if option.features.brainstorm.is_enabled|default(false) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Rephrase a prompt through conversation, in the studios') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="brainstorm" x-model="model.config.tools['brainstorm']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div><div class="flex gap-2 items-center text-sm">{{ __('AX Brain · Workspace knowledge') }}</div><div class="font-normal text-content-dimmed">{{ __('Managed RAG search, filtered by Avatawork ACLs') }}</div></div>
+								<div class="ms-auto"><input type="checkbox" class="hidden peer" value="search_workspace_knowledge" x-model="model.config.tools['search_workspace_knowledge']"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+							</label>
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div><div class="flex gap-2 items-center text-sm">{{ __('Connected tools') }}</div><div class="font-normal text-content-dimmed">{{ __('Actions on the external accounts each person connects (Composio)') }}</div></div>
+								<div class="ms-auto"><input type="checkbox" class="hidden peer" value="composio" x-model="model.config.tools['composio']"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+							</label>
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div><div class="flex gap-2 items-center text-sm">{{ __('Connected tools · write') }}</div><div class="font-normal text-content-dimmed">{{ __('Allows actions that change something: send, create, delete') }}</div></div>
+								<div class="ms-auto"><input type="checkbox" class="hidden peer" value="composio_write" x-model="model.config.tools['composio_write']"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Canvas') }}
+
+										{% if option.features.tools.canvas.is_enabled|default(false) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Write documents to a side panel and edit them in place') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="canvas" x-model="model.config.tools['canvas']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Clarifying questions') }}
+
+										{% if option.features.tools.ask_questions.is_enabled|default(false) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Let the model ask multiple-choice questions before answering an ambiguous request') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="ask_questions" x-model="model.config.tools['ask_questions']">
+
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+
+							{# Reglages fins de la memoire, visibles seulement si elle est vendue. #}
+							<template x-if="model.config.tools['memory']">
+								<div class="flex flex-col gap-4 ps-4 border-s border-line">
+									<div>
+										<label>{{ p__('label', 'Memories per user') }}</label>
+
+										<input type="number" class="mt-2 input" min="1" max="250" placeholder="200" x-model.number="model.config.memory.max_memories_per_user">
+
+										<ul class="info mt-2">
+											<li>
+												{{ __('Hard ceiling of 250: beyond that, an older memory would simply stop being reachable.') }}
+											</li>
+										</ul>
+									</div>
+
+									<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+										<div>
+											<div class="text-sm">{{ __('Automatic saving') }}</div>
+
+											<div class="font-normal text-content-dimmed">
+												{{ __('The assistant records facts on its own. Turn it off to let users write their own memories only.') }}
+											</div>
+										</div>
+
+										<div class="ms-auto">
+											<input type="checkbox" class="hidden peer" x-model="model.config.memory.auto_save_enabled">
+
+											<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+										</div>
+									</label>
+								</div>
+							</template>
+
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="flex gap-2 items-center text-sm">
+										{{ __('Connectors') }}
+
+										{% if option.features.tools.connectors.is_enabled|default(false) == false %}
+											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
+										{% endif %}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Let members connect MCP servers and use their tools in chat') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" value="connectors" x-model="model.config.tools['connectors']">
 
 									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
@@ -970,6 +1228,66 @@ plan(
 									</li>
 								</ul>
 							</div>
+
+							<div>
+								<label for="routines-max-active">{{ p__('label', 'Active routines per workspace') }}</label>
+								<input type="number" id="routines-max-active" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.routines.max_active"/>
+								<ul class="info mt-2"><li>{{ __('Agent routines active at the same time in a workspace. Zero: the plan allows none.') }}</li></ul>
+							</div>
+
+							<div>
+								<label for="routines-max-runs">{{ p__('label', 'Routine runs per day') }}</label>
+								<input type="number" id="routines-max-runs" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.routines.max_runs_per_day"/>
+								<ul class="info mt-2"><li>{{ __('Beyond this, over the last 24 hours, the workspace’s routines wait: a scheduled run is skipped and the person is notified.') }}</li></ul>
+							</div>
+
+							<div>
+								<label for="watch-active-cap">{{ p__('label', 'Active watches cap') }}</label>
+								<input type="number" id="watch-active-cap" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.watch.active_watch_cap"/>
+
+								<ul class="info mt-2">
+									<li>
+										{% if option.features.tools.web_monitor.is_enabled|default(false) == false %}
+											{{ __('Watch is disabled globally: no plan can use it until the Monitor feature is enabled.') }}
+										{% else %}
+											{{ __('Maximum number of active watches per workspace. Set to zero to sell this plan without Watch.') }}
+										{% endif %}
+									</li>
+								</ul>
+							</div>
+
+							<div>
+								<label for="watch-monthly-credit-cap">{{ p__('label', 'Watch monthly provider credit cap') }}</label>
+								<input type="number" id="watch-monthly-credit-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" step="1" x-model="model.config.watch.monthly_provider_credit_cap"/>
+
+								<ul class="info mt-2">
+									<li>
+										{{ __('Leave blank for unlimited. When the cap is reached, scheduled watch runs are postponed instead of consuming more provider credits.') }}
+									</li>
+								</ul>
+							</div>
+
+							<div>
+								<label for="watch-max-sources">{{ p__('label', 'Sources collected per watch run') }}</label>
+								<input type="number" id="watch-max-sources" class="mt-2 input" autocomplete="off" min="1" max="1000" step="1" x-model="model.config.watch.max_sources_per_run"/>
+
+								<ul class="info mt-2">
+									<li>
+										{{ __('Between 1 and 1000. A lower value reduces provider cost and run duration.') }}
+									</li>
+								</ul>
+							</div>
+
+							<div>
+								<label for="custom-connectors-cap">{{ p__('label', 'Custom connectors cap') }}</label>
+								<input type="number" id="custom-connectors-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" x-model="model.config.connectors.custom_cap"/>
+
+								<ul class="info mt-2">
+									<li>
+										{{ __('How many MCP servers a workspace can add by URL. Leave blank for unlimited. Set to zero to disable custom connectors. Catalogue connectors do not count.') }}
+									</li>
+								</ul>
+							</div>
 						</div>
 					</section>
 				</template>
@@ -982,31 +1300,31 @@ plan(
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
 									<div class="flex gap-2 items-center text-sm">
-										{{ __('Temporary chats') }}
+										{{ __('Private mode') }}
 
-										{% if not option.features.chat.temporary_chat.is_enabled|default(false) %}
+										{% if not option.features.private_mode.is_enabled|default(false) %}
 											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Feature is disabled globally') }}"></i>
 										{% endif %}
 									</div>
 
 									<div class="font-normal text-content-dimmed">
-										{{ __('Allow users to start chats that are not saved to history') }}
+										{{ __('Allow users to switch on private mode, where nothing they create is saved') }}
 									</div>
 								</div>
 
 								<div class="ms-auto">
-									<input type="checkbox" class="hidden peer" x-model="model.config.chat.temporary_chat">
+									<input type="checkbox" class="hidden peer" x-model="model.config.private_mode">
 
-									<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 								</div>
 							</label>
 
 							<ul class="info">
 								<li>
-									{{ __('Temporary chats are hidden from conversation history, have no access to memories or past context, and are automatically deleted after the global retention period.') }}
+									{{ __('Chats, images, videos and everything else created in private mode stay out of history and the library, and are deleted automatically after the global retention period.') }}
 								</li>
 								<li>
-									{{ __('The global temporary chat feature must also be enabled in the chat settings for this to take effect.') }}
+									{{ __('Private mode must also be enabled globally in the feature settings for this to take effect.') }}
 								</li>
 							</ul>
 						</div>
@@ -1031,79 +1349,13 @@ plan(
 					<section class="flex flex-col gap-6 box md:group-[:not([data-tab='models'])]:hidden" data-density="comfortable">
 						<h2>{{ p__('heading', 'Models') }}</h2>
 
-						<div class="grid gap-6 md:grid-cols-2">
-							<div>
-								<label class="flex gap-2 items-center">
-									{{ p__('label', 'Writer model') }}
-
-									<i class="text-base leading-5 ti ti-alert-square-rounded-filled text-failure" x-show="!model.config.writer.is_enabled" x-cloak x-tooltip.raw="{{ __('Writer tool is disabled') }}"></i>
-								</label>
-
-								<select class="mt-2 input" x-model="model.config.writer.model">
-									{% for service in config.model.registry.directory %}
-										{% for model in service.models %}
-											{% if model.type == 'llm' %}
-												<option value="{{ model.key }}">
-													{{ service.name }}
-													/
-													{{ model.name }}
-												</option>
-											{% endif %}
-										{% endfor %}
-									{% endfor %}
-								</select>
-							</div>
-
-							<div>
-								<label class="flex gap-2 items-center">
-									{{ p__('label', 'Coder model') }}
-
-									<i class="text-base leading-5 ti ti-alert-square-rounded-filled text-failure" x-show="!model.config.coder.is_enabled" x-cloak x-tooltip.raw="{{ __('Coder tool is disabled') }}"></i>
-								</label>
-
-								<select class="mt-2 input" x-model="model.config.coder.model">
-									{% for service in config.model.registry.directory %}
-										{% for model in service.models %}
-											{% if model.type == 'llm' %}
-												<option value="{{ model.key }}">
-													{{ service.name }}
-													/
-													{{ model.name }}
-												</option>
-											{% endif %}
-										{% endfor %}
-									{% endfor %}
-								</select>
-							</div>
-
-							<div>
-								<label>{{ p__('label', 'Title generator model') }}</label>
-
-								<select class="mt-2 input" x-model="model.config.titler.model">
-									{% for service in config.model.registry.directory %}
-										{% for model in service.models %}
-											{% if model.type == 'llm' %}
-												<option value="{{ model.key }}">
-													{{ service.name }}
-													/
-													{{ model.name }}
-												</option>
-											{% endif %}
-										{% endfor %}
-									{% endfor %}
-								</select>
-							</div>
-						</div>
-
-						<hr class="my-2">
-
 						<div class="flex gap-2 items-center p-3 rounded-lg bg-intermediate">
 							{{ p__('label', 'All models') }}
 
 							<label class="inline-flex gap-2 items-center ms-auto cursor-pointer">
 								<input type="checkbox" name="status" class="hidden peer" :checked="model.config.models === null" @change="model.config.models = $el.checked ? null : {}">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</label>
 						</div>
 
@@ -1132,13 +1384,38 @@ plan(
 
 													<div class="ms-auto">
 														<input type="checkbox" class="hidden peer" value="{{ model.key }}" x-model="model.config.models['{{ model.key }}']">
-														<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+														<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 													</div>
 												</label>
 											{% endfor %}
 										{% endfor %}
 									</div>
 								{% endfor %}
+
+								{# Les capacités d'agent ont leur propre modèle, leur propre
+								   clé et leurs propres tarifs : le forfait décide quand même
+								   qui a le droit de les lancer. #}
+								{% if agent_models|default([]) is not empty %}
+									<hr class="my-2">
+
+									<h3 class="flex gap-2 items-center">{{ p__('heading', 'Agent capabilities') }}</h3>
+
+									<div class="grid gap-2 md:grid-cols-2">
+										{% for entry in agent_models %}
+											<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+												<div>
+													<div class="flex gap-2 items-center text-sm">{{ entry.label }}</div>
+													<div class="font-normal text-content-dimmed">{{ entry.key }}</div>
+												</div>
+
+												<div class="ms-auto">
+													<input type="checkbox" class="hidden peer" value="{{ entry.key }}" x-model="model.config.models['{{ entry.key }}']">
+													<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+												</div>
+											</label>
+										{% endfor %}
+									</div>
+								{% endif %}
 							</div>
 						</template>
 					</section>
@@ -1158,7 +1435,7 @@ plan(
 							<label class="inline-flex gap-2 items-center ms-auto cursor-pointer">
 								<input type="checkbox" name="status" class="hidden peer" :checked="model.config.assistants === null" @change="fetchAssistants(); model.config.assistants = $el.checked ? null : []">
 
-								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 							</label>
 						</div>
 
@@ -1205,24 +1482,119 @@ plan(
 						</div>
 
 						<template x-if="model.config.presets != null && presets != null">
+							<div class="flex flex-col gap-4">
+								<div class="tabs tabs-sm self-start">
+									{% for filter in [
+										{value: 'all', label: __('All')},
+										{value: 'completion', label: __('Writer')},
+										{value: 'image-generation', label: __('Image')},
+										{value: 'video-generation', label: __('Video')},
+										{value: 'style', label: p__('input-value', 'Studio style (image and video)')}
+									] %}
+										<button type="button" :class="presetType === '{{ filter.value }}' ? 'active' : ''" x-show="countPresetsOfType('{{ filter.value }}') > 0" @click="presetType = '{{ filter.value }}'">
+											{{ filter.label }}
+											<span class="ms-1 opacity-60" x-text="countPresetsOfType('{{ filter.value }}')"></span>
+										</button>
+									{% endfor %}
+								</div>
+
+								<div class="grid gap-2 md:grid-cols-2">
+									<template x-for="preset in filteredPresets" :key="preset.id">
+										<label class="flex gap-3 items-center text-sm box">
+											<template x-if="preset.preview">
+												<x-avatar :src="preset.preview.url"></x-avatar>
+											</template>
+
+											<template x-if="!preset.preview">
+												<x-avatar :style="{backgroundColor: preset.color, color: '#fff'}" :title="preset.title" :icon="preset.image"></x-avatar>
+											</template>
+
+											<div class="flex flex-col gap-1">
+												<div x-text="preset.title"></div>
+
+												<div class="text-content-dimmed font-normal text-xs">
+													<template x-if="preset.type == 'completion'">
+														<span>{{ __('Writer') }}</span>
+													</template>
+
+													<template x-if="preset.type == 'image-generation'">
+														<span>{{ __('Image') }}</span>
+													</template>
+
+													<template x-if="preset.type == 'video-generation'">
+														<span>{{ __('Video') }}</span>
+													</template>
+
+													<template x-if="preset.type == 'style'">
+														<span>{{ p__('input-value', 'Studio style (image and video)') }}</span>
+													</template>
+
+													<template x-if="preset.category">
+														<span>
+															&middot;
+															<span x-text="preset.category?.title"></span>
+														</span>
+													</template>
+												</div>
+											</div>
+
+											<input type="checkbox" class="hidden peer" :value="preset.id" x-model="model.config.presets" :checked="model.config.presets != null && model.config.presets.includes(preset.id)">
+
+											<i class="text-2xl hidden ms-auto ti ti-square-rounded-check-filled peer-checked:inline"></i>
+											<i class="text-2xl ms-auto ti ti-square-rounded peer-checked:hidden"></i>
+										</label>
+									</template>
+								</div>
+							</div>
+						</template>
+					</section>
+				</template>
+
+				<template x-if="model.billing_cycle != 'one-time'">
+					<section class="flex flex-col gap-6 box md:group-[:not([data-tab='library'])]:hidden" data-density="comfortable" x-init="model.config.connectors.catalogue !== null ? fetchConnectors() : null">
+						<h2 class="md:col-span-2">{{ p__('heading', 'Connectors') }}</h2>
+
+						<div class="flex gap-2 items-center p-3 rounded-lg bg-intermediate">
+							{{ p__('label', 'All connectors') }}
+
+							<template x-if="model.config.connectors.catalogue !== null && connectors == null">
+								{% include "snippets/spinner.twig" %}
+							</template>
+
+							<label class="inline-flex gap-2 items-center ms-auto cursor-pointer">
+								<input type="checkbox" name="status" class="hidden peer" :checked="model.config.connectors.catalogue === null" @change="fetchConnectors(); model.config.connectors.catalogue = $el.checked ? null : []">
+
+								<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							</label>
+						</div>
+
+						<template x-if="model.config.connectors.catalogue != null && connectors != null">
 							<div class="grid gap-2 md:grid-cols-2">
-								<template x-for="preset in presets" :key="preset.id">
+								<template x-for="connector in connectors" :key="connector.id">
 									<label class="flex gap-3 items-center text-sm box">
-										<x-avatar :style="{backgroundColor: preset.color, color: '#fff'}" :title="preset.title" :icon="preset.image"></x-avatar>
+										<x-avatar :title="connector.name" :src="connector.icon_url"></x-avatar>
 
 										<div>
-											<div class="font-bold" x-text="preset.title"></div>
-											<template x-if="preset.expertise">
-												<div class="text-content-dimmed" x-text="preset.category?.title"></div>
+											<div class="flex gap-2 items-center font-bold">
+												<span x-text="connector.name"></span>
+
+												<template x-if="connector.status == 0">
+													<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Connector is disabled globally') }}"></i>
+												</template>
+											</div>
+
+											<template x-if="connector.description">
+												<div class="text-content-dimmed line-clamp-1" x-text="connector.description"></div>
 											</template>
 										</div>
 
-										<input type="checkbox" class="hidden peer" :value="preset.id" x-model="model.config.presets" :checked="model.config.presets != null && model.config.presets.includes(preset.id)">
+										<input type="checkbox" class="hidden peer" :value="connector.slug" x-model="model.config.connectors.catalogue" :checked="model.config.connectors.catalogue != null && model.config.connectors.catalogue.includes(connector.slug)">
 
-										<i class="text-2xl hidden ms-auto ti ti-square-rounded-check-filled peer-checked:inline"></i>
-										<i class="text-2xl ms-auto ti ti-square-rounded peer-checked:hidden"></i>
-									</label>
-								</template>
+											<i class="text-2xl hidden ms-auto ti ti-square-rounded-check-filled peer-checked:inline"></i>
+											<i class="text-2xl ms-auto ti ti-square-rounded peer-checked:hidden"></i>
+										</label>
+									</template>
+								</div>
 							</div>
 						</template>
 					</section>

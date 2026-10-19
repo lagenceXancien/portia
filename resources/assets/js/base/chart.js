@@ -1,7 +1,5 @@
 'use strict';
 
-import ApexCharts from 'apexcharts'
-
 function createSuperset(dataset, minDataPoints) {
     // Sort the dataset by date
     dataset.sort((a, b) => new Date(a.category) - new Date(b.category));
@@ -56,8 +54,25 @@ export class ChartElement extends HTMLElement {
         super();
 
         this.chart = null;
+        this.chartPromise = null;
         this.container = this.querySelector('[chart]') || this;
         this.rtl = this.isRtl();
+        this.visible = false;
+        this.observer = null;
+    }
+
+    connectedCallback() {
+        if (!('IntersectionObserver' in window)) {
+            this.activate();
+            return;
+        }
+
+        this.observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                this.activate();
+            }
+        }, { rootMargin: '160px' });
+        this.observer.observe(this);
     }
 
     isRtl() {
@@ -74,10 +89,26 @@ export class ChartElement extends HTMLElement {
     }
 
     disconnectedCallback() {
-        this.render();
+        this.observer?.disconnect();
+        this.observer = null;
+        this.chart?.destroy();
+        this.chart = null;
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue !== newValue && this.visible) {
+            this.render();
+        }
+    }
+
+    activate() {
+        if (this.visible) {
+            return;
+        }
+
+        this.visible = true;
+        this.observer?.disconnect();
+        this.observer = null;
         this.render();
     }
 
@@ -96,11 +127,23 @@ export class ChartElement extends HTMLElement {
         this.wave.seekTo(duration / this.wave.getDuration());
     }
 
-    render() {
+    async render() {
+        if (!this.visible) {
+            return;
+        }
+
         let set = JSON.parse(this.getAttribute('set') || '[]');
         set = createSuperset(set, 30);
 
         if (!this.chart) {
+            if (!this.chartPromise) {
+                this.chartPromise = import('apexcharts').then((module) => module.default);
+            }
+            const ApexCharts = await this.chartPromise;
+            if (!this.isConnected || this.chart) {
+                return;
+            }
+
             this.chart = new ApexCharts(this.container, {
                 series: [],
                 chart: {
@@ -210,7 +253,7 @@ export class ChartElement extends HTMLElement {
                 }
             });
 
-            this.chart.render();
+            await this.chart.render();
         }
 
         let data = set.map(row => {

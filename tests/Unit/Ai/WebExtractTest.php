@@ -122,7 +122,14 @@ final class WebExtractTest extends TestCase
         ]);
 
         $payload = json_decode($response->content, true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('Blocked', $payload['web_extract']['results'][0]['error']);
+        self::assertSame(
+            'Web extraction failed for this URL.',
+            $payload['web_extract']['results'][0]['error'],
+        );
+        self::assertSame(
+            'web_extract_request_failed',
+            $payload['web_extract']['results'][0]['error_code'],
+        );
         self::assertSame(429, $payload['web_extract']['results'][0]['status_code']);
         self::assertSame(['ok' => true], $payload['web_extract']['results'][1]['json']);
     }

@@ -27,9 +27,14 @@ interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
 
     public function filterByFolder(WorkFolderEntity $folder): static;
 
+    /** @param list<WorkFolderEntity> $folders */
+    public function filterByFolders(array $folders): static;
+
     public function filterByWorkspace(WorkspaceEntity $workspace): static;
 
     public function filterByStatus(WorkFolderTaskStatus $status): static;
+
+    public function withOverviewRelations(): static;
 
     public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static;
 

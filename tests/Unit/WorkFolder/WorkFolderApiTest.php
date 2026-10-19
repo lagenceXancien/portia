@@ -321,6 +321,7 @@ final class WorkFolderApiTest extends TestCase
 
         $children = $this->createMock(WorkFolderRepositoryInterface::class);
         $children->expects(self::once())->method('sortByCreated')->with(SortDirection::DESC)->willReturnSelf();
+        $children->expects(self::once())->method('setMaxResults')->willReturnSelf();
         $children->expects(self::once())->method('getIterator')->willReturn(new ArrayIterator([$project]));
 
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
@@ -803,11 +804,10 @@ TEXT, $item->getBody());
         self::assertTrue($sharedResult['is_available']);
         self::assertSame('Secret launch', $sharedResult['title']);
 
-        // Preserve the existing PUBLIC split: it remains available to global
-        // presentation contexts, but does not become a colleague library item.
+        // Publiée dans Explorer : lisible par tout compte, choix de l'auteur.
         $private->setVisibility(Visibility::PUBLIC);
         self::assertTrue($resolver->resolve($link)['is_available']);
-        self::assertFalse($resolver->resolve($link, $colleague)['is_available']);
+        self::assertTrue($resolver->resolve($link, $colleague)['is_available']);
     }
 
     public function testListLinksEndpointRedactsUnavailablePrivateTarget(): void

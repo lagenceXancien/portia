@@ -74,23 +74,18 @@ class SendDailyCoachNotification
             try {
                 $content = $session->getContent();
                 $sourceCount = $content['source_count'] ?? count($content['source_snippets'] ?? []);
-                $continuityMessage = $sourceCount > 0
-                    ? sprintf(
-                        'Ta séance s\'appuie sur %d source%s récente%s.',
-                        $sourceCount,
-                        $sourceCount > 1 ? 's' : '',
-                        $sourceCount > 1 ? 's' : ''
-                    )
-                    : 'Ta prochaine séance est prête.';
 
+                // The cron has no `__()`: the template writes the texts in
+                // the recipient's language.
                 $this->email->sendTemplate(
-                    $goal->getUser()->getEmail()->value,
+                    $goal->getUser()->requireContactEmail()->value,
                     '@emails/coach-daily.twig',
                     [
                         'user' => $goal->getUser(),
                         'goal_title' => $goal->getTitle(),
                         'session_title' => $session->getTitle(),
-                        'continuity_message' => $continuityMessage,
+                        'source_count' => (int) $sourceCount,
+                        'locale' => $goal->getUser()->getLanguage()->value,
                     ]
                 );
 

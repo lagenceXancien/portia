@@ -84,6 +84,14 @@ class SubscriptionEntity
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_failed_at', nullable: true)]
     private ?DateTimeInterface $paymentFailedAt = null;
 
+    /**
+     * When the provider issued the payment report applied last. Providers do
+     * not deliver in order: a report older than this one is ignored, so a
+     * late "failed" never undoes a newer "paid" (review of 15/10).
+     */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'payment_status_at', nullable: true)]
+    private ?DateTimeInterface $paymentStatusAt = null;
+
     #[ORM\OneToOne(targetEntity: OrderEntity::class, inversedBy: 'subscription')]
     private ?OrderEntity $order = null;
 
@@ -100,27 +108,32 @@ class SubscriptionEntity
         $subs = new self(
             $order->getWorkspace(),
             $order->getPlan(),
-            $order->getTrialPeriodDays()
+            $order->getTrialPeriodDays(),
         );
+        $subs->associateOrder($order);
 
-        $subs->order = $order;
-        $subs->externalId = $order->getExternalId();
-        $subs->paymentGateway = $order->getPaymentGateway();
+        return $subs;
+    }
 
+    public function associateOrder(OrderEntity $order): void
+    {
+        $this->order = $order;
+        $this->externalId = $order->getExternalId();
+        $this->paymentGateway = $order->getPaymentGateway();
         if ($order->isPaid()) {
-            $subs->cancelAt = null;
-            $subs->canceledAt = null;
+            $this->cancelAt = null;
+            $this->canceledAt = null;
 
-            $renewIn = $subs->trialPeriodDays->value > 0
-                ? $subs->trialPeriodDays->value : 30;
-            $subs->renewAt = new DateTime(
-                $subs->createdAt->format('Y-m-d H:i:s') . " +{$renewIn} days"
+            $renewIn = $this->trialPeriodDays->value > 0
+                ? $this->trialPeriodDays->value
+                : 30;
+            $this->renewAt = new DateTime(
+                $this->createdAt->format('Y-m-d H:i:s')
+                    . " +{$renewIn} days",
             );
         }
 
-        $order->setSubscription($subs);
-
-        return $subs;
+        $order->setSubscription($this);
     }
 
     /**
@@ -225,17 +238,36 @@ class SubscriptionEntity
     }
 
     /** The provider reported a failed charge: credit renewals stop until it reports a payment (C2-30). */
-    public function recordPaymentFailure(): void
+    public function recordPaymentFailure(?DateTimeInterface $reportedAt = null): void
     {
+        if (!$this->acceptsReportFrom($reportedAt)) {
+            return;
+        }
+
         if ($this->paymentFailedAt === null) {
             $this->paymentFailedAt = new DateTime();
         }
     }
 
     /** The provider reported a successful charge: credit renewals resume (C2-30). */
-    public function recordPayment(): void
+    public function recordPayment(?DateTimeInterface $reportedAt = null): void
     {
+        if (!$this->acceptsReportFrom($reportedAt)) {
+            return;
+        }
+
         $this->paymentFailedAt = null;
+    }
+
+    private function acceptsReportFrom(?DateTimeInterface $reportedAt): bool
+    {
+        if ($reportedAt !== null && $this->paymentStatusAt !== null && $reportedAt < $this->paymentStatusAt) {
+            return false;
+        }
+
+        $this->paymentStatusAt = $reportedAt ?? new DateTime();
+
+        return true;
     }
 
     public function isUnpaid(): bool

@@ -17,6 +17,10 @@ use ReflectionProperty;
 
 final class ProgressionContainerWiringTest extends TestCase
 {
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
     public function testApplicationContainerInjectsRuntimeAssistantIntoCoachAiServices(): void
     {
         $container = $this->applicationContainer();
@@ -56,10 +60,36 @@ final class ProgressionContainerWiringTest extends TestCase
 
     private function applicationContainer(): ContainerInterface
     {
-        /** @var ContainerInterface $container */
-        $container = require dirname(__DIR__, 3) . '/bootstrap/app.php';
+        $root = dirname(__DIR__, 3);
+        $fixtureRoot = sys_get_temp_dir() . '/avatawork-wiring-registry-' . bin2hex(random_bytes(6));
+        mkdir($fixtureRoot . '/config/registry', 0700, true);
+        copy($root . '/config/registry/base.json', $fixtureRoot . '/config/registry/base.json');
 
-        return $container;
+        try {
+            // Exercise real production providers and bootstrappers using the shipped
+            // catalog, independent of a developer's encrypted registry and BYOK keys.
+            $container = require $root . '/bootstrap/container.php';
+            $registry = new \Shared\Infrastructure\Services\ModelRegistry(
+                $this->createStub(\Shared\Infrastructure\Helpers\AssetHelper::class),
+                $fixtureRoot,
+                new \Shared\Infrastructure\Security\ModelRegistrySecretCipher(
+                    \Tests\Support\InMemoryKeyEncryptionKeyProvider::oneVersion(),
+                ),
+                'test',
+            );
+            $container->set(\Shared\Infrastructure\Services\ModelRegistry::class, $registry);
+            $app = new \Application($container, true);
+            $app->addServiceProvider(...$container->get('providers'))
+                ->addBootstrapper(...$container->get('bootstrappers'))
+                ->boot();
+
+            return $container;
+        } finally {
+            unlink($fixtureRoot . '/config/registry/base.json');
+            rmdir($fixtureRoot . '/config/registry');
+            rmdir($fixtureRoot . '/config');
+            rmdir($fixtureRoot);
+        }
     }
 
     private function property(object $object, string $property): mixed

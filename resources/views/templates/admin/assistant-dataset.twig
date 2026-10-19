@@ -32,7 +32,7 @@ assistant({{ assistant|json_encode|raw }})
 						<template x-for="unit in assistant.dataset.filter(item => item.object === 'file_unit')">
 							<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line group" :key="unit.id" x-data>
 								<div class="flex justify-center items-center w-10 h-10 shrink-0">
-									<i class="text-2xl ti ti-file-description"></i>
+									<i class="text-2xl ti ti-file-text"></i>
 								</div>
 
 								<div class="min-w-0 grow">
@@ -43,7 +43,8 @@ assistant({{ assistant|json_encode|raw }})
 										·
 										<x-filesize :data-value="unit.file.size"></x-filesize>
 										·
-										{{ __('Ready to use') }}
+										<span :class="unit.indexed === false ? 'text-alert' : null"
+										      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to use') }}`"></span>
 									</div>
 								</div>
 
@@ -75,7 +76,7 @@ assistant({{ assistant|json_encode|raw }})
 						<template x-for="file in files">
 							<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line" :class="['pending', 'error'].includes(file.status) ? 'opacity-50 hover:opacity-100' : null" :key="file.id">
 								<div class="flex justify-center items-center w-10 h-10 shrink-0">
-									<i class="text-2xl ti ti-file-description"></i>
+									<i class="text-2xl ti ti-file-text"></i>
 								</div>
 
 								<div class="min-w-0 grow">
@@ -93,7 +94,7 @@ assistant({{ assistant|json_encode|raw }})
 										<template x-if="file.status == 'error'">
 											<span class="inline-flex gap-1 items-center text-failure">
 												{{ __('Error') }}
-												<i class="text-sm ti ti-alert-circle" x-tooltip="file.error"></i>
+												<i class="text-sm ti ti-alert-square-rounded" x-tooltip="file.error"></i>
 											</span>
 										</template>
 									</div>
@@ -187,7 +188,8 @@ assistant({{ assistant|json_encode|raw }})
 												<x-time :datetime="unit.created_at" data-type="date"></x-time>
 											</span>
 											·
-											{{ __('Ready to use') }}
+											<span :class="unit.indexed === false ? 'text-alert' : null"
+											      x-text="unit.indexed === false ? `{{ __('Needs reindexing') }}` : `{{ __('Ready to use') }}`"></span>
 										</div>
 									</div>
 

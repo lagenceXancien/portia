@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Application\Services\GenerationRunService;
 use Ai\Domain\Exceptions\GenerationInProgressException;
+use Ai\Domain\Exceptions\WorkspaceGenerationLimitException;
 use Ai\Domain\ValueObjects\Model;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\Services\CreditReservationService;
@@ -120,6 +121,251 @@ final class GenerationDurabilityTest extends TestCase
         );
     }
 
+    public function testReservationHandleReplaysWithoutAllocatingTwice(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $em = $this->entityManager($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::once())->method('reserve');
+        $service = new CreditReservationService($em, $billing);
+        $model = new Model('test-model');
+        $correlation = $this->uuid();
+
+        $created = $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            $model,
+            'web_preview',
+            $correlation,
+        );
+        $replayed = $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            $model,
+            'web_preview',
+            $correlation,
+        );
+
+        self::assertNotNull($created);
+        self::assertNotNull($replayed);
+        self::assertTrue($created->created);
+        self::assertTrue($replayed->isReplay());
+        self::assertSame(
+            $created->reservationId,
+            $replayed->reservationId,
+        );
+        self::assertSame(
+            1,
+            (int) $connection->fetchOne('SELECT COUNT(*) FROM credit_reservation')
+        );
+    }
+
+    public function testReleasedReservationIsReallocatedBeforeRetry(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::exactly(2))->method('reserve');
+        $billing->expects(self::once())->method('release');
+        $service = new CreditReservationService(
+            $this->entityManager($connection),
+            $billing,
+        );
+        $model = new Model('test-model');
+        $correlation = $this->uuid();
+
+        $first = $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            $model,
+            'web_preview',
+            $correlation,
+        );
+        self::assertNotNull($first);
+        $service->release($first, $workspace);
+
+        $retry = $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            $model,
+            'web_preview',
+            $correlation,
+        );
+
+        self::assertNotNull($retry);
+        self::assertTrue($retry->isReserved());
+        self::assertFalse($retry->isReplay());
+        self::assertSame(
+            $first->reservationId,
+            $retry->reservationId,
+        );
+        self::assertSame(
+            'reserved',
+            $connection->fetchOne(
+                'SELECT status FROM credit_reservation',
+            ),
+        );
+    }
+
+    public function testProviderReservationCanBeClaimedOnlyOnce(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::once())->method('reserve');
+        $service = new CreditReservationService(
+            $this->entityManager($connection),
+            $billing,
+        );
+        $fingerprint = hash('sha256', 'same-payload');
+        $handle = $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            new Model('test-model'),
+            'web_preview',
+            $this->uuid(),
+            requestFingerprint: $fingerprint,
+        );
+        self::assertNotNull($handle);
+
+        self::assertTrue($service->claimProviderCall($handle, $workspace));
+        self::assertFalse($service->claimProviderCall($handle, $workspace));
+        self::assertSame(
+            'executing',
+            $connection->fetchOne(
+                'SELECT status FROM credit_reservation',
+            ),
+        );
+    }
+
+    public function testIdempotencyFingerprintMismatchIsRejected(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::once())->method('reserve');
+        $service = new CreditReservationService(
+            $this->entityManager($connection),
+            $billing,
+        );
+        $correlation = $this->uuid();
+        $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            new Model('test-model'),
+            'web_preview',
+            $correlation,
+            requestFingerprint: hash('sha256', 'first-payload'),
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $service->reserveHandle(
+            $workspace,
+            new CreditCount(5),
+            new Model('test-model'),
+            'web_preview',
+            $correlation,
+            requestFingerprint: hash('sha256', 'different-payload'),
+        );
+    }
+
+    public function testExpiredExecutingReservationSettlesEstimate(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::once())->method('reserve');
+        $billing->expects(self::once())->method('release');
+        $billing->expects(self::once())->method('consume')->with(
+            $workspace,
+            self::callback(
+                static fn(CreditCount $cost): bool =>
+                    (float) $cost->value === 9.0,
+            ),
+            self::isInstanceOf(Model::class),
+        );
+        $service = new CreditReservationService(
+            $this->entityManager($connection),
+            $billing,
+        );
+        $handle = $service->reserveHandle(
+            $workspace,
+            new CreditCount(9),
+            new Model('test-model'),
+            'web_scrape',
+            $this->uuid(),
+        );
+        self::assertNotNull($handle);
+        self::assertTrue(
+            $service->claimProviderCall($handle, $workspace),
+        );
+
+        $service->expire($handle, $workspace);
+
+        self::assertSame(
+            'settled',
+            $connection->fetchOne(
+                'SELECT status FROM credit_reservation',
+            ),
+        );
+    }
+
+    public function testExpiryCanSettleTheConservativeEstimate(): void
+    {
+        [, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $em = $this->entityManager($connection);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('isBillable')->willReturn(true);
+        $billing->expects(self::once())->method('reserve');
+        $billing->expects(self::once())->method('release');
+        $billing->expects(self::once())->method('consume')->with(
+            $workspace,
+            self::callback(
+                static fn(CreditCount $cost): bool => (float) $cost->value === 7.0
+            ),
+            self::callback(
+                static fn(Model $model): bool => $model->value === 'test-model'
+            ),
+        );
+        $service = new CreditReservationService($em, $billing);
+
+        $handle = $service->reserveHandle(
+            $workspace,
+            new CreditCount(7),
+            new Model('test-model'),
+            'web_crawl',
+            $this->uuid(),
+            CreditReservationService::EXPIRY_SETTLE_ESTIMATE,
+        );
+        self::assertNotNull($handle);
+
+        $service->expire($handle, $workspace);
+
+        self::assertSame(
+            'settled',
+            $connection->fetchOne('SELECT status FROM credit_reservation')
+        );
+        self::assertSame(
+            7.0,
+            (float) $connection->fetchOne(
+                'SELECT actual_credit_count FROM credit_reservation'
+            )
+        );
+    }
+
     public function testIdempotencyKeyIsScopedToConversation(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -133,7 +379,10 @@ final class GenerationDurabilityTest extends TestCase
         $first = $service->start($firstConversation, $workspace, $user, $key);
         $second = $service->start($secondConversation, $workspace, $user, $key);
 
-        self::assertNotSame($first->id, $second->id);
+        self::assertNotSame(
+            $first->id,
+            $second->id,
+        );
         self::assertSame(2, (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM conversation_generation_run'
         ));
@@ -266,6 +515,7 @@ final class GenerationDurabilityTest extends TestCase
             'model' => 'test-model',
             'estimated_credit_count' => 4,
             'status' => 'reserved',
+            'request_fingerprint' => str_repeat('0', 64),
             'created_at' => $old,
             'expires_at' => $future,
         ], [
@@ -306,6 +556,66 @@ final class GenerationDurabilityTest extends TestCase
         );
     }
 
+    public function testCronScrubsExpiredTerminalProviderResults(): void
+    {
+        $connection = $this->connection();
+        $this->createReservationTable($connection);
+        $workspaceId = \Ramsey\Uuid\Uuid::uuid7();
+        $connection->insert('credit_reservation', [
+            'id' => \Ramsey\Uuid\Uuid::uuid7()->getBytes(),
+            'workspace_id' => $workspaceId->getBytes(),
+            'correlation_id' => 'expired-provider-result',
+            'operation' => 'web_preview',
+            'model' => 'web_research',
+            'estimated_credit_count' => 0,
+            'actual_credit_count' => 0,
+            'status' => 'settled',
+            'expiry_policy' => 'release',
+            'request_fingerprint' => str_repeat('a', 64),
+            'provider_result' => '{"preview":{"links":[]}}',
+            'created_at' => (new \DateTimeImmutable('-2 hours'))
+                ->format('Y-m-d H:i:s'),
+            'expires_at' => (new \DateTimeImmutable('-1 hour'))
+                ->format('Y-m-d H:i:s'),
+            'settled_at' => (new \DateTimeImmutable('-90 minutes'))
+                ->format('Y-m-d H:i:s'),
+        ], [
+            'id' => \Doctrine\DBAL\ParameterType::BINARY,
+            'workspace_id' => \Doctrine\DBAL\ParameterType::BINARY,
+        ]);
+
+        (new ReleaseExpiredCreditReservations(
+            $this->entityManager($connection),
+        ))(new CronEvent());
+
+        self::assertNull($connection->fetchOne(
+            'SELECT provider_result FROM credit_reservation',
+        ));
+    }
+
+    public function testAWorkspaceCannotHoldMoreConcurrentRunsThanTheCap(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createRunTable($connection);
+        $service = new GenerationRunService($this->entityManager($connection));
+
+        // One run per conversation is allowed; the cap is on the workspace.
+        for ($i = 0; $i < GenerationRunService::MAX_RUNNING_PER_WORKSPACE; $i++) {
+            $service->start(Fixtures::conversation($workspace, $user), $workspace, $user, $this->uuid());
+        }
+
+        try {
+            $service->start(Fixtures::conversation($workspace, $user), $workspace, $user, $this->uuid());
+            self::fail('The workspace cap must refuse one more concurrent generation.');
+        } catch (WorkspaceGenerationLimitException $error) {
+            self::assertStringContainsString(
+                (string) GenerationRunService::MAX_RUNNING_PER_WORKSPACE,
+                $error->getMessage()
+            );
+        }
+    }
+
     private function connection(): Connection
     {
         return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
@@ -340,7 +650,10 @@ CREATE TABLE credit_reservation (
  operation VARCHAR(128) NOT NULL, model VARCHAR(255) NOT NULL,
  estimated_credit_count NUMERIC(23,11) NOT NULL,
  actual_credit_count NUMERIC(23,11) NULL, status VARCHAR(16) NOT NULL,
+ expiry_policy VARCHAR(32) NOT NULL DEFAULT 'release',
+ request_fingerprint VARCHAR(64) NOT NULL, provider_result TEXT NULL,
  created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, settled_at DATETIME NULL
+ ,UNIQUE (workspace_id, correlation_id, operation)
 )
 SQL);
     }

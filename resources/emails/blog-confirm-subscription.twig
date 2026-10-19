@@ -1,22 +1,22 @@
 {% extends "@emails/layout.twig" %}
 
 {% block content %}
-  <h1 style="margin:0 0 16px;">Confirmez votre inscription</h1>
+  <h1 style="margin:0 0 16px;">{{ __('Confirm your subscription') }}</h1>
 
   <p style="margin:0 0 16px;">
-    Vous avez demande a rejoindre la newsletter de <strong>{{ site.title }}</strong>.
+    {{ __('You asked to join the <strong>:site</strong> newsletter.')|replace({':site': site.title|e})|raw }}
   </p>
 
   <p style="margin:0 0 24px;">
-    Cliquez sur le bouton ci-dessous pour confirmer votre adresse e-mail et recevoir les prochains articles, tutoriels et actualites.
+    {{ __('Click the button below to confirm your email address and receive upcoming articles, tutorials and news.') }}
   </p>
 
   <p style="margin:0 0 24px;">
-    <a href="{{ confirm_url }}" class="button">Confirmer mon inscription</a>
+    <a href="{{ confirm_url }}" class="button">{{ __('Confirm my subscription') }}</a>
   </p>
 
   <p style="margin:0;">
-    Si vous n'etes pas a l'origine de cette demande, vous pouvez ignorer cet e-mail.
+    {{ __('If you didn’t make this request, you can ignore this email.') }}
   </p>
 
   {% if site.footerText %}

@@ -12,6 +12,7 @@ use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 class VisualStudioProjectResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private VisualStudioProjectEntity $project
@@ -35,6 +36,7 @@ class VisualStudioProjectResource implements JsonSerializable
             'status' => $project->getStatus(),
             'created_at' => new DateTimeResource($project->getCreatedAt()),
             'updated_at' => new DateTimeResource($project->getUpdatedAt()),
+            ...$this->resourceAccessEnvelope($project),
         ];
     }
 }

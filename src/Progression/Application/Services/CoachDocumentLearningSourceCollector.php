@@ -45,7 +45,7 @@ final class CoachDocumentLearningSourceCollector
             ->filterByWorkspace($goal->getWorkspace())
             ->filterByUser($goal->getUser(), $goal->getWorkspace())
             ->filterByType(ItemType::DOCUMENT)
-            ->filterByState(State::COMPLETED);
+            ->filterByState(State::COMPLETED, State::UNREAD);
 
         if ($start) {
             $items = $items->createdAfter($start);

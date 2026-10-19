@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     appendReasoningToFormData,
+    conversationPath,
     createIdempotencyKey,
     initialReasoningForModel,
     isTemporaryConversation,
@@ -172,6 +173,11 @@ describe('chat generation protocol', () => {
         expect(isTemporaryConversation({ temporary: true })).toBe(true);
         expect(isTemporaryConversation({ id: 'tmp-conversation-1' })).toBe(true);
         expect(isTemporaryConversation({ id: 'persisted' })).toBe(false);
+    });
+
+    it('never exposes a temporary conversation id in the browser path', () => {
+        expect(conversationPath({ id: 'temporary-id', is_temporary: true })).toBe('/app/chat');
+        expect(conversationPath({ id: 'permanent-id', is_temporary: false })).toBe('/app/chat/permanent-id');
     });
 });
 

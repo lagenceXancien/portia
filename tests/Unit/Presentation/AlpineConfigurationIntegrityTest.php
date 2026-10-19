@@ -108,12 +108,12 @@ final class AlpineConfigurationIntegrityTest extends TestCase
             $this->root . '/resources/assets/js/base/nav-section.js'
         );
 
-        self::assertStringContainsString('data-nav-section-toggle="admin.{{ key }}"', $template);
-        self::assertStringContainsString('data-nav-section-toggle="app.{{ key }}"', $template);
-        self::assertGreaterThanOrEqual(2, substr_count($template, 'x-show="open"'));
-        self::assertGreaterThanOrEqual(2, substr_count($template, ':aria-expanded="open.toString()"'));
+        // Version 5 renders app and admin sections from one loop, namespaced by view.
+        self::assertStringContainsString('data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}"', $template);
+        self::assertGreaterThanOrEqual(1, substr_count($template, 'x-show="expanded"'));
+        self::assertGreaterThanOrEqual(1, substr_count($template, ':aria-expanded="expanded.toString()"'));
         self::assertStringContainsString('typeof stored[id] === \'boolean\'', $component);
-        self::assertStringContainsString('writeState(namespace, key, this.open)', $component);
+        self::assertStringContainsString('writeState(namespace, key, this.expanded)', $component);
     }
 
     private function templateDepth(string $source): int

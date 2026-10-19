@@ -130,7 +130,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         string $outcome,
         string $reason,
     ): void {
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'auth.login',
             $outcome,
             'user',
@@ -150,7 +150,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         string $outcome,
         string $reason,
     ): void {
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'auth.login',
             $outcome,
             'anonymous',

@@ -1,146 +1,107 @@
 {% extends "/layouts/main.twig" %}
-{% set mobile_head_button = { link: 'app/video' } %}
+{% set new_button = { label: p__('button', 'New video'), link: 'app/video' } %}
 
 {% set active_menu = '/app/video' %}
+{% set studio_atelier = true %}
+{% set head = {
+	tabs: '/snippets/tool-tabs.twig',
+	delete_modal: 'delete-modal',
+	own_delete_modal: false,
+	buttons: '/snippets/head/studio.twig',
+	studio: 'video',
+	actions: '/snippets/head/video.twig',
+} %}
+{% set recents = {
+	label: p__('nav', 'Video'),
+	item_url: 'app/video',
+	library_url: 'app/library/videos',
+	api_type: 'videos',
+	select: true,
+} %}
 {% set xdata %}video(
 	`{{ option.features.video.default_model|default(null) }}`,
 {{ services|json_encode|raw }},
-{{ (video ?? null )|json_encode()|raw }}
+{{ (video ?? null )|json_encode()|raw }},
+{{ {
+	shelf: templates|default([]),
+	count: template_count|default(0),
+	community_available: community_available|default(false),
+	community_enabled: community_enabled|default(false),
+	color_palettes: user.preferences.color_palettes|default([]),
+	labels: {
+		needs_prompt: __('Describe what you want to create'),
+		needs_one_image: __(':name starts from an image: add one with the +'),
+		needs_images: __(':name needs :count images: add them with the +'),
+		needs_frame: __('Add a starting image to continue'),
+	}
+}|json_encode|raw }}
 ){% endset %}
-{% block title p__('title', 'Vidéo')|title %}
+{% block title p__('title', 'Video')|title %}
 
-{% block sidebar %}
-	<div class="hidden group-data-[key=history]/sidebar:block">
-		<div class="flex items-center justify-between p-4 border-b border-line sticky top-0 bg-main z-10">
-			<h2>{{ p__('heading', 'Historique') }}</h2>
 
-			<button type="button" class="text-content-dimmed hover:text-content" @click="sidebar.close()" x-tooltip.raw.placement.left="{{ __('Fermer') }}">
-				<i class="text-2xl ti ti-x"></i>
-			</button>
-		</div>
-
-		<div>
-			<template x-for="i in history" :key="i.id">
-				<a :href="`app/video/${i.id}`" class="flex gap-2 items-center p-4 border-b border-line-dimmed hover:bg-line-dimmed/50" :class="preview?.id == i.id ? 'bg-line-dimmed/50' : ''" @click.prevent="select(i)">
-					<x-avatar :title="i.title" :src="i.cover_image?.url" :hash="i.cover_image?.blur_hash" icon="slideshow" class="shrink-0"></x-avatar>
-
-					<div class="overflow-hidden">
-						<div x-text="i.title || `{{ __('Ressource sans titre') }}`" class="overflow-hidden text-sm text-ellipsis text-nowrap max-w-full" :class="i.title ? '' : 'text-content-dimmed'"></div>
-
-						<div class="flex">
-							<x-time :datetime="i.created_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-						</div>
-					</div>
-				</a>
-			</template>
-
-			<template x-if="!historyLoaded">
-				<div class="my-8 flex justify-center">
-					<button type="button" @click="fetchHistory()" class="font-semibold hover:underline text-sm">
-						{{ __('Charger plus') }}
-					</button>
-				</div>
-			</template>
-
-			<template x-if="historyLoaded && history.length === 0">
-				<div class="p-4 text-content-dimmed">
-					{{ __('Aucune vidéo pour le moment') }}
-				</div>
-			</template>
-		</div>
-	</div>
+{% block head %}
+	{% include '/snippets/studio-return-to-chat.twig' %}
+	{% include "/snippets/head.twig" with {ref: 'preview'} %}
 {% endblock %}
 
-{% block toolbar %}
-	<div class="absolute z-10 top-4 end-10 hidden md:flex gap-2 transition-all ease-in">
-		<a href="app/video" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Nouvelle vidéo') }}">
-			<i class="text-2xl ti ti-square-rounded-plus"></i>
-		</a>
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {
+		ref: 'preview',
+		insights: '/snippets/details/video.twig',
+	} %}
 
-		<a href="app/library/video" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Historique') }}" @click.prevent="sidebar.open('history')">
-			<i class="text-2xl ti ti-file-stack"></i>
-		</a>
-	</div>
+	{% include "/snippets/studio-settings-pane.twig" with {references: true, cinema: true, styles: true} %}
 {% endblock %}
 
 {% block template %}
-	<div class="flex flex-col gap-4 grow">
-		<div :class="preview && [3, 4].includes(preview.state) ? '' : 'flex justify-center my-auto'">
-			<template x-if="!adapter?.model && !preview && !isProcessing">
-				<div class="my-8 flex max-w-md flex-col items-center gap-4 px-4 text-center md:my-0">
-					<div class="flex size-14 items-center justify-center rounded-xl bg-line-dimmed text-2xl text-content-dimmed">
-						<i class="ti ti-video-off"></i>
-					</div>
-					<div>
-						<h1>{{ __('Aucun modèle vidéo disponible') }}</h1>
-						<p class="mt-2 text-sm text-content-dimmed">{{ __('Configurez un modèle vidéo pour commencer à générer des vidéos.') }}</p>
-					</div>
-					<a href="/app/models" class="button button-outline">{{ __('Configurer les modèles') }}</a>
-					<button type="button" disabled class="button button-dimmed">{{ p__('button', 'Générer') }}</button>
-				</div>
-			</template>
+	{# A tab takes over the content column: its pane stands in for the
+				   splash, the in-flight state and the finished generation alike. #}
+	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/video'} %}
 
-			<template x-if="adapter?.model && !preview && !isProcessing">
-				<div class="my-8 w-full max-w-5xl px-4 md:my-0">
-					<div class="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-start">
-						<div class="w-14 h-14 shrink-0 bg-linear-to-br from-[#FF188F] to-[#F38383] tool-icon">
-							<div class="bg-linear-to-br from-[#FF188F] to-[#F38383]"></div>
+	<div class="flex flex-col gap-4 grow" x-show="!activeTab">
+		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
+			<template x-if="!preview && !isProcessing">
+				<div class="my-10 text-center md:my-0">
+					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#FF188F] to-[#F38383] tool-icon">
+						<div class="bg-linear-to-br from-[#FF188F] to-[#F38383]"></div>
 
-							{% include "snippets/icons/video.twig" %}
-						</div>
-
-						<div>
-							<h1>{{ p__('heading', 'Vidéo') }}</h1>
-							<p class="mt-1 max-w-2xl text-sm text-content-dimmed">
-								{{ __('Créez, modifiez, animez ou améliorez vos vidéos avec le workflow adapté.') }}
-							</p>
-						</div>
+						{% include "snippets/icons/video.twig" %}
 					</div>
 
-					<div class="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" x-show="visibleWorkflowTabs().length > 1">
-						<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
-							<button type="button" class="group flex min-h-28 gap-3 rounded-lg border p-4 text-start transition hover:-translate-y-0.5" :class="workflow === tab.key ? 'border-content bg-line-dimmed text-content shadow-sm' : 'border-line-dimmed bg-main/60 text-content hover:border-line hover:bg-line-dimmed/50'" @click="selectWorkflow(tab.key)">
-								<span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-line-dimmed text-xl transition group-hover:bg-line" :class="workflow === tab.key ? 'text-content' : 'text-content-dimmed'">
-									<i class="ti" :class="tab.icon"></i>
-								</span>
+					<h1 class="mt-6">{{ p__('heading', 'Video') }}</h1>
+					<p class="mt-1 text-lg font-light text-content-dimmed">
+						{{ __('Use your imagination to create awesome videos.') }}</p>
 
-								<span class="min-w-0">
-									<span class="flex items-center gap-2 font-semibold">
-										<span x-text="tab.label"></span>
-										<span class="text-[0.6875rem] font-bold uppercase tracking-wide text-content-dimmed" x-text="workflowCount(tab.key) === 1 ? '1 modèle' : `${workflowCount(tab.key)} modèles`"></span>
-									</span>
-									<span class="mt-1 block text-xs leading-5 text-content-dimmed" x-text="tab.description"></span>
-								</span>
-							</button>
-						</template>
-					</div>
+					<template x-if="!adapter?.model">
+						<a href="app/models" class="mt-6 button button-outline button-sm">{{ __('Configure models') }}</a>
+					</template>
+
+					{% include "/snippets/private-note.twig" %}
 				</div>
 			</template>
 
 			<template x-if="isProcessing">
-				<div class="my-10 text-center md:my-0">
-					<div class="flex justify-center text-content-dimmed">
-						{% include "snippets/spinner.twig" with {size: '4rem'} %}
-					</div>
+				<div class="flex flex-col gap-4 pt-20">
+					<canvas is="x-orb" data-state="composing" data-size="64"></canvas>
 
-					<h1 class="mt-6">{{ p__('heading', 'Préparation...') }}</h1>
-					<p class="mt-1 text-lg font-light text-content-dimmed">
-						{{ __('Veuillez patienter pendant le traitement de votre demande.') }}</p>
+					<div class="flex flex-col gap-1">
+						<h1>{{ p__('heading', 'Preparing...') }}</h1>
+						<p class="text-lg font-light text-content-dimmed">
+							{{ __('Please wait while your request is processed.') }}</p>
+					</div>
 				</div>
 			</template>
 
-			<template x-if="preview && !isProcessing && preview.state < 3">
-				<div class="my-10 text-center md:my-0 flex flex-col gap-6">
-					<div class="flex justify-center text-content-dimmed">
-						{% include "snippets/spinner.twig" with {size: '4rem'} %}
-					</div>
+			<template x-if="preview && !isProcessing && $itemState.inFlight(preview.state)">
+				<div class="flex flex-col gap-4 pt-20">
+					<canvas is="x-orb" data-state="composing" data-size="64"></canvas>
 
 					<div class="flex flex-col gap-1">
-						<h1>{{ p__('heading', 'Génération de la vidéo...') }}</h1>
+						<h1>{{ p__('heading', 'Generating video...') }}</h1>
 
 						<template x-if="!preview.progress">
 							<p class="text-lg font-light text-content-dimmed">
-								{{ __('Cela peut prendre un moment. Vous pouvez quitter cette page.') }}</p>
+								{{ __('This may take a while. You can leave this page.') }}</p>
 						</template>
 
 						<template x-if="preview.progress">
@@ -149,556 +110,173 @@
 							{% endset %}
 
 							<p class="text-lg font-light text-content-dimmed">
-								{{ __('Votre vidéo arrive (:progress terminé).', {':progress': progress})|raw }}
+								{{ __('Your video is on its way (:progress complete).', {':progress': progress})|raw }}
 							</p>
 						</template>
 
 						<template x-if="preview.progress">
-							<div class="mt-4 flex justify-center">
-								<div class="w-full max-w-2xs h-2 bg-line-dimmed rounded-sm">
-									<div :style="`width: ${preview.progress}%`" class="h-full bg-content rounded-sm transition-all"></div>
+							<div class="mt-4">
+								<div class="w-full max-w-2xs h-2 rounded-sm bg-line-dimmed">
+									<div :style="`width: ${preview.progress}%`" class="h-full rounded-sm transition-all bg-content"></div>
 								</div>
 							</div>
 						</template>
 					</div>
 
-					<hr class="border-none h-px bg-line-dimmed bg-linear-to-r from-main via-line-dimmed to-main">
+					<hr class="border-none h-px bg-line-dimmed">
 
-					<div class="flex flex-col items-center gap-2 group">
-						<span class="text-xs font-medium text-content-super-dimmed">{{ __('Que souhaitez-vous faire ?') }}</span>
-
-						<div class="flex items-center gap-2 text-xl px-2 py-1.5 rounded-lg border border-line-dimmed group-hover:border-line">
-							<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Créer une nouvelle vidéo à partir de zéro') }}" @click="actionNew">
-								<i class="ti ti-square-rounded-plus"></i>
-								<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Nouveau') }}</span>
-							</button>
-
-							<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Reprendre les paramètres et générer une nouvelle vidéo') }}" @click="actionRevise">
-								<i class="ti ti-versions"></i>
-								<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Réviser') }}</span>
-							</button>
-						</div>
-					</div>
+					{% include "/snippets/generation-actions.twig" with {
+						align: 'start',
+						new_tooltip: __('Generate a new video from scratch'),
+						remix_tooltip: __('Reuse this prompt, model and settings')
+					} %}
 				</div>
 			</template>
 
-			<template x-if="preview && !isProcessing && [3, 4].includes(preview.state)">
-				<div class="flex flex-col gap-10">
-					<div class="flex flex-col gap-4">
-						<div>
-							<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="preview.title">
-								<textarea placeholder="{{ __('Ressource sans titre') }}" autocomplete="off" x-model="preview.title" rows="1" @input.debounce.750ms="save(preview)" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
+			<template x-if="preview && !isProcessing && $itemState.terminal(preview.state)">
+				<div class="flex flex-col gap-4">
+					<template x-if="$itemState.failed(preview.state)">
+						<div class="flex flex-col gap-4 pt-20">
+							<div class="size-16 flex items-center justify-center text-content-dimmed">
+								<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewbox="0 0 24 24" fill="none">
+									<path fill-rule="evenodd" clip-rule="evenodd" d="M9.98966 10.91C10.4482 10.609 11.0657 10.5541 11.6048 10.8884L14.9764 12.9785C15.5136 13.3116 15.75 13.8874 15.75 14.4102C15.75 14.933 15.5136 15.5088 14.9764 15.8418L11.6048 17.932C11.0657 18.2662 10.4482 18.2114 9.98966 17.9103C9.539 17.6144 9.25 17.0934 9.25 16.5003V12.32C9.25 11.727 9.539 11.2059 9.98966 10.91ZM10.8129 12.1639C10.7945 12.176 10.75 12.2203 10.75 12.32V16.5003C10.75 16.6 10.7945 16.6443 10.8129 16.6564L10.8142 16.6572L14.186 14.5669C14.2072 14.5538 14.25 14.5085 14.25 14.4102C14.25 14.3118 14.2072 14.2665 14.186 14.2534L10.8145 12.1633L10.8129 12.1639Z" fill="currentColor"></path>
+									<path fill-rule="evenodd" clip-rule="evenodd" d="M8.69935 1.25001C8.4795 1.24995 8.31094 1.2499 8.16359 1.26571C6.80943 1.41104 5.77295 2.52304 5.71005 3.87007C4.51917 4.22559 3.67058 5.3275 3.65528 6.5913C3.05445 6.77164 2.53621 7.05606 2.11196 7.51432C1.45997 8.21857 1.25792 9.08649 1.25023 10.1003C1.24283 11.075 1.41651 12.3067 1.63219 13.8363L2.07118 16.9499C2.23979 18.146 2.37676 19.1176 2.58989 19.879C2.81286 20.6756 3.14152 21.331 3.75003 21.8349C4.35372 22.3347 5.06993 22.5502 5.91647 22.6518C6.73501 22.75 7.76474 22.75 9.04682 22.75H14.9531C16.2352 22.75 17.265 22.75 18.0835 22.6518C18.9301 22.5502 19.6463 22.3347 20.25 21.8349C20.8585 21.331 21.1871 20.6756 21.4101 19.879C21.6232 19.1176 21.7602 18.146 21.9288 16.9499L22.3678 13.8363C22.5835 12.3067 22.7572 11.075 22.7498 10.1003C22.7421 9.08649 22.54 8.21857 21.888 7.51432C21.4637 7.05595 20.9453 6.77151 20.3443 6.59118C20.3289 5.3275 19.4805 4.22571 18.2897 3.87013C18.2268 2.52307 17.1903 1.41104 15.8362 1.26571C15.6888 1.2499 15.5203 1.24995 15.3004 1.25001H8.69935ZM18.8105 6.32781C18.6734 5.72018 18.1306 5.25001 17.4617 5.25001H6.53787C5.86896 5.25001 5.32618 5.72019 5.18902 6.32785C6.11481 6.24999 7.24973 6.25 8.61594 6.25001H15.384C16.75 6.25 17.8848 6.24999 18.8105 6.32781ZM16.7677 3.75001C16.6611 3.22633 16.2263 2.8162 15.6761 2.75715C15.6198 2.75111 15.5396 2.75001 15.2588 2.75001H8.74099C8.46013 2.75001 8.37993 2.75111 8.32365 2.75715C7.77344 2.8162 7.33862 3.22633 7.2321 3.75001H16.7677ZM3.21267 8.53336C3.51557 8.20618 3.97106 7.98917 4.85612 7.87145C5.75726 7.75159 6.96357 7.75001 8.67239 7.75001H15.3276C17.0364 7.75001 18.2427 7.75159 19.1439 7.87145C20.0289 7.98917 20.4844 8.20618 20.7873 8.53336C21.0832 8.85293 21.2436 9.28782 21.2498 10.1117C21.2563 10.9618 21.1002 12.0828 20.8738 13.6883L20.4509 16.6883C20.2731 17.9491 20.1486 18.821 19.9656 19.4747C19.7894 20.1042 19.582 20.4405 19.2934 20.6795C18.9999 20.9225 18.6058 21.0784 17.9048 21.1625C17.1861 21.2488 16.2465 21.25 14.9046 21.25H9.09536C7.75347 21.25 6.81393 21.2488 6.09519 21.1625C5.39417 21.0784 5.00014 20.9225 4.70664 20.6795C4.41795 20.4405 4.21058 20.1042 4.03437 19.4747C3.8514 18.821 3.7269 17.9491 3.54913 16.6883L3.12616 13.6883C2.89981 12.0828 2.74373 10.9618 2.75018 10.1117C2.75644 9.28782 2.91681 8.85293 3.21267 8.53336Z" fill="currentColor"></path>
+								</svg>
 							</div>
 
-							<div class="mt-1">
-								<x-uuid x-text="preview.id"></x-uuid>
+							<div class="flex flex-col gap-1">
+								<h1>{{ p__('heading', 'Video generation failed') }}</h1>
+								<p class="text-lg font-light text-content-dimmed">
+									{{ __('Failed to generate video.') }}
+								</p>
 							</div>
-						</div>
 
-						<div class="flex gap-4 items-center">
-							{% include "snippets/audience.twig" with {ref: 'preview'} %}
-
-							<span class="hidden gap-1 items-center text-sm whitespace-nowrap text-content-dimmed md:flex">
-								<i class="text-base ti ti-cpu-2"></i>
-								<span x-text="previewModelName(preview)"></span>
-							</span>
-
-							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-								<span class="flex gap-1 items-center text-sm whitespace-nowrap text-content-dimmed me-auto">
-									<i class="text-base ti ti-coins"></i>
-									<x-credit :data-value="preview.cost" format="{{ __(":count credits") }}"></x-credit>
-								</span>
-							{% endif %}
-
-							<template x-if="preview.output_file">
-								<a :href="preview.output_file.url" type="button" download="video.mp4" target="_blank" class="transition-all text-content-dimmed hover:text-content">
-									<i class="text-xl ti ti-download"></i>
-								</a>
+							<template x-if="preview.meta.failure_reason">
+								<p class="text-sm font-medium text-failure">
+									<span x-text="$__(preview.meta.failure_reason)"></span>
+								</p>
 							</template>
-
-							<button type="button" @click="modal.open('delete-modal');" class="transition-all text-content-dimmed hover:text-failure">
-								<i class="text-xl ti ti-trash"></i>
-							</button>
 						</div>
-					</div>
+					</template>
 
-					<div class="flex flex-col gap-4">
-						<template x-if="preview.state === 4">
-							<div class="flex flex-col gap-4 rounded-lg bg-line-super-dimmed text-center box items-center" data-density="comfortable">
-								<div class="flex flex-col gap-1">
-									<h1>{{ p__('heading', 'Échec de la génération vidéo') }}</h1>
-									<p class="text-lg font-light text-content-dimmed">
-										{{ __('Échec de la génération de la vidéo.') }}
-									</p>
-								</div>
+					<template x-if="preview.output_file">
+						<div class="overflow-hidden rounded-3xl border-2 border-line-dimmed">
+							<video controls autoplay class="block w-full" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+						</div>
+					</template>
 
-								<template x-if="preview.meta.failure_reason">
-									<p class="text-sm text-failure font-medium">
-										<span x-text="preview.meta.failure_reason"></span>
-									</p>
+					<div class="flex flex-col gap-4" :class="!$itemState.failed(preview.state) ? 'px-4' : null">
+						<template x-if="preview.params.prompt && !$itemState.failed(preview.state)">
+							<div>
+								<x-copy x-ref="promptText" class="text-sm text-content-dimmed hover:text-content" :class="promptExpanded ? 'block' : 'line-clamp-2'" data-msg="{{ __('Prompt copied to clipboard') }}" x-text="preview.params.prompt" :data-copy="preview.params.prompt"></x-copy>
+
+								<template x-if="promptOverflows">
+									<button type="button" class="block mt-1 text-xs font-medium cursor-pointer text-content-dimmed hover:text-content" @click="promptExpanded = !promptExpanded">
+										<span x-show="!promptExpanded">{{ __('Show more') }}</span>
+										<span x-show="promptExpanded">{{ __('Show less') }}</span>
+									</button>
 								</template>
 							</div>
 						</template>
 
-						<template x-if="preview.output_file">
-							<div class="p-1 rounded-3xl border group border-line">
-								<video controls autoplay class="w-full rounded-[1.25rem]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+						{# Which template made this, and a way straight back to it.
+												   Shown for locked templates too: the recipe stays hidden,
+												   but the name of the thing that made it is not a secret. #}
+						<template x-if="preview.preset">
+							<div class="flex gap-2 items-center">
+								<template x-if="preview.preset.preview">
+									<img :src="preview.preset.preview.url" alt="" class="object-cover rounded-[10px] border size-8 border-line-dimmed shrink-0">
+								</template>
+
+								<div class="flex flex-col min-w-0">
+									<span class="text-xs text-content-dimmed">{{ __('Made with') }}</span>
+									<span class="text-sm font-semibold truncate" x-text="preview.preset.title"></span>
+								</div>
+
+								<button type="button" class="shrink-0 ms-auto button button-outline button-sm" @click="useTemplate(preview.preset)">
+									{{ p__('button', 'Use this template') }}
+								</button>
 							</div>
 						</template>
 
-						<template x-if="preview.params.prompt">
-							<div class="text-xs text-center">
-								<x-copy class="text-content-dimmed hover:text-content" data-msg="{{ __('Invite copiée dans le presse-papiers') }}" x-text="preview.params.prompt" :data-copy="preview.params.prompt"></x-copy>
-							</div>
+						<template x-if="preview.params.prompt || preview.preset">
+							<hr class="border-none h-px bg-line-dimmed">
 						</template>
 
-						<template x-if="preview.params.prompt">
-							<hr class="border-none h-px bg-line-dimmed bg-linear-to-r from-main via-line-dimmed to-main">
-						</template>
-
-						<div class="flex flex-col items-center gap-2 group">
-							<span class="text-xs font-medium text-content-super-dimmed">{{ __('Que souhaitez-vous faire ?') }}</span>
-
-							<div class="flex items-center gap-2 text-xl px-2 py-1.5 rounded-lg border border-line-dimmed group-hover:border-line">
-								<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Créer une nouvelle vidéo à partir de zéro') }}" @click="actionNew">
-									<i class="ti ti-square-rounded-plus"></i>
-									<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Nouveau') }}</span>
-								</button>
-
-								<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Reprendre les paramètres et générer une nouvelle vidéo') }}" @click="actionRevise">
-									<i class="ti ti-versions"></i>
-									<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Réviser') }}</span>
-								</button>
-
-								<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Utiliser cette vidéo comme source pour une modification') }}" @click="actionEdit">
-									<i class="ti ti-cut"></i>
-									<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Modifier') }}</span>
-								</button>
-
-								<button type="button" class="flex items-center font-bold text-content-dimmed hover:text-content transition-all" x-tooltip.raw.html="{{ __('Utiliser cette vidéo comme source pour l’améliorer') }}" @click="actionUpscale">
-									<i class="ti ti-maximize"></i>
-									<span class="block text-xs max-w-0 overflow-hidden transition-all group-hover:ms-1 group-hover:max-w-md group-hover:opacity-100 opacity-0 whitespace-nowrap">{{ __('Améliorer') }}</span>
-								</button>
-							</div>
-						</div>
+						{% include "/snippets/generation-actions.twig" with {
+							align: 'start',
+							video_tools: true,
+							feedback: true,
+							new_tooltip: __('Generate a new video from scratch'),
+							remix_tooltip: __('Reuse this prompt, model and settings')
+						} %}
 					</div>
 				</div>
 			</template>
 		</div>
 	</div>
 
-	{% include "snippets/media-model-picker-modal.twig" %}
+	{% include "/snippets/studio-models-modal.twig" %}
+	{% include "/snippets/studio-options-modal.twig" with {references: true, cinema: true} %}
+	{% include "/snippets/media-library-picker-modal.twig" %}
+	{% include "/snippets/generation-feedback-modal.twig" %}
+	{% include "/snippets/studio-styles-modal.twig" %}
+	{% include "/snippets/library/work-folder-link-modal.twig" %}
 
-	<modal-element name="options">
-		<template x-if="adapter">
-			<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
-				<div class="flex justify-between items-center">
-					<div class="flex items-center gap-2">
-						<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
+	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false, with_community: true} %}
 
-						<template x-if="JSON.stringify(original) != JSON.stringify(params)">
-							<button type="button" class="button button-xs button-dimmed" @click="reset">
-								{{ p__('button', 'Réinitialiser') }}
-							</button>
-						</template>
-					</div>
-
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
-				</div>
-
-				<template x-if="adapter?.model">
-					<button type="button" class="box w-full flex items-center gap-2 text-start" @click="modal.open('models')">
-						<x-avatar :mask="adapter?.model?.icon" :icon="!adapter?.model?.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
-
-						<div>
-							<div class="font-bold" x-text="adapterDisplayName()"></div>
-							<template x-if="adapter?.model?.description">
-								<div class="text-xs text-content-dimmed line-clamp-1" x-text="adapter?.model?.description"></div>
-							</template>
-						</div>
-
-						<i class="ti ti-caret-up-down-filled text-base ms-auto"></i>
-					</button>
-				</template>
-
-				<template x-for="group in paramGroups().filter(g => !g.advanced)" :key="group.key">
-					<div class="flex flex-col gap-4">
-						<div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-content-dimmed">
-							<i class="ti" :class="group.icon"></i>
-							<span x-text="group.label"></span>
-						</div>
-
-						<template x-for="f in group.fields" :key="f.key">
-							{% include "snippets/model-param-field.twig" %}
-						</template>
-					</div>
-				</template>
-
-				<template x-if="paramGroups().some(g => g.advanced)">
-					<div class="flex flex-col gap-4">
-						<button type="button" class="flex items-center gap-2 text-sm text-content-dimmed hover:text-content" @click="showAdvanced = !showAdvanced">
-							<i class="ti" :class="showAdvanced ? 'ti-chevron-down' : 'ti-chevron-right'"></i>
-							<span>{{ p__('button', 'Paramètres avancés') }}</span>
-						</button>
-
-						<template x-if="showAdvanced">
-							<div class="flex flex-col gap-6">
-								<template x-for="f in paramGroups().find(g => g.advanced).fields" :key="f.key">
-									{% include "snippets/model-param-field.twig" %}
-								</template>
-							</div>
-						</template>
-					</div>
-				</template>
-
-				<template x-if="activeModelConfig().negative_prompt">
-					<div>
-						<label for="negative_prompt">
-							{{ p__('label', 'Invite négative') }}
-						</label>
-
-						<input type="text" id="negative_prompt" class="mt-2 input" autocomplete="off" placeholder="{{ __('Saisissez l’invite négative ici') }}" x-model="negativePrompt"/>
-					</div>
-				</template>
-
-				<template x-if="activeFramesConfig()">
-					<div class="flex flex-col gap-2">
-						<label>
-							<i class="text-xl ti ti-keyframes"></i>
-							<span>
-								{{ p__('label', 'Frames') }}
-
-								<template x-if="activeFramesConfig()?.required">
-									<span>
-										*
-									</span>
-								</template>
-							</span>
-						</label>
-
-						<input type="file" @change="addFrame($event)" name="file" :accept="(activeFramesConfig().mime || []).join(',')" class="hidden" :multiple="(activeFramesConfig().limit || 1) > 1" x-ref="file">
-
-						<div class="flex flex-wrap gap-1">
-							<template x-for="(frame, index) in frames" :key="index">
-								<div class="w-28 h-36 border border-line bg-line-dimmed rounded-lg relative overflow-hidden group">
-									<img :src="URL.createObjectURL(frame)" class="w-full h-full object-cover rounded-lg transition-all group-hover:scale-105 duration-1000">
-
-									<template x-if="adapter?.model?.config?.frames?.reference_tag">
-										<span class="absolute bottom-2 start-2 px-1.5 py-0.5 text-xs font-semibold rounded bg-main/90 text-content" x-text="'@' + adapter?.model?.config?.frames?.reference_tag + (index + 1)"></span>
-									</template>
-
-									<button type="button" class="hidden group-hover:flex absolute top-2 end-2 size-6 items-center justify-center rounded-full bg-button text-button-content" @click="removeFrame(frame)">
-										<i class="ti ti-x"></i>
-									</button>
-								</div>
-							</template>
-
-							<template x-if="frames.length < (activeFramesConfig().limit || 1)">
-								<button type="button" class="w-28 h-36 flex flex-col justify-between text-start border-dashed items-start gap-2 border border-line hover:bg-intermediate hover:text-intermediate-content rounded-lg p-4" @click="$refs.file.click()">
-									<i class="ti ti-plus"></i>
-
-									<span class="text-sm font-medium uppercase">
-										<template x-if="frames.length == 0 && [1,2].includes(activeFramesConfig().limit || 1)">
-											<span>
-												{{ p__('label', 'Image de départ') }}
-											</span>
-										</template>
-
-										<template x-if="frames.length == 1 && activeFramesConfig().limit == 2">
-											<span>
-												{{ p__('label', 'Image de fin') }}
-											</span>
-										</template>
-
-										<template x-if="activeFramesConfig().limit > 2">
-											<span>
-												{{ p__('label', 'Ajouter une frame') }}
-											</span>
-										</template>
-									</span>
-								</button>
-							</template>
-						</div>
-					</div>
-				</template>
-
-				<template x-for="input in activeMediaInputs()" :key="input.key">
-					<div class="flex flex-col gap-2">
-						<label>
-							<i class="text-xl ti" :class="(input.accept || input.mime || []).some(type => type.startsWith('video/')) ? 'ti-video' : 'ti-photo-plus'"></i>
-							<span x-text="input.label || input.key"></span>
-						</label>
-
-						<input type="file" :id="`video-media-${input.key}`" @change="addMedia($event, input)" :accept="mediaAccept(input)" class="hidden" :multiple="(input.limit || 1) > 1">
-
-						<div class="flex flex-wrap gap-1">
-							<template x-for="file in mediaInputFiles(input)" :key="file.name + file.size">
-								<div class="w-28 h-36 border border-line bg-line-dimmed rounded-lg relative overflow-hidden group">
-									<template x-if="isImageFile(file)">
-										<img :src="URL.createObjectURL(file)" class="w-full h-full object-cover rounded-lg transition-all group-hover:scale-105 duration-1000">
-									</template>
-
-									<template x-if="!isImageFile(file)">
-										<div class="w-full h-full flex flex-col items-center justify-center gap-2 p-3 text-center text-content-dimmed">
-											<i class="ti ti-file text-2xl"></i>
-											<span class="text-xs line-clamp-3" x-text="file.name"></span>
-										</div>
-									</template>
-
-									<button type="button" class="hidden group-hover:flex absolute top-2 end-2 size-6 items-center justify-center rounded-full bg-button text-button-content" @click="removeMedia(input, file)">
-										<i class="ti ti-x"></i>
-									</button>
-								</div>
-							</template>
-
-							<template x-if="mediaInputFiles(input).length < (input.limit || 1)">
-								<label :for="`video-media-${input.key}`" class="w-28 h-36 flex flex-col justify-between text-start border-dashed items-start gap-2 border border-line hover:bg-intermediate hover:text-intermediate-content rounded-lg p-4 cursor-pointer">
-									<i class="ti ti-plus"></i>
-									<span class="text-sm font-medium uppercase" x-text="input.short_label || input.label || input.key"></span>
-								</label>
-							</template>
-						</div>
-					</div>
-				</template>
-
-				<div>
-					<button type="submit" class="w-full button">
-						{{ p__('button', 'Confirmer') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
-
-	<modal-element name="delete-modal">
-		<template x-if="preview">
-			<form class="modal flex flex-col items-center gap-6" @submit.prevent="remove(preview);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
-
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Voulez-vous vraiment supprimer cette vidéo ?') }}
-					</div>
-
-					<p class="text-sm text-content-dimmed">
-						{{ __('Tous les contenus et fichiers associés seront supprimés définitivement. Cette action est irréversible une fois confirmée.') }}
-					</p>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'Non, annuler') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isDeleting">
-						{% include "/snippets/spinner.twig" %}
-
-						{{ p__('button', 'Oui, supprimer') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete video'),
+		resource: 'preview',
+		action: 'remove(preview)',
+		processing: 'isDeleting',
+		message: __('Do you really want to delete the video?'),
+		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	} %}
 {% endblock %}
 
 {% block footer %}
 	<div class="sticky bottom-0 z-40 mt-auto">
-		<div class="h-4 to-transparent bg-linear-to-t from-main"></div>
+		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="bg-main">
-			<template x-if="form">
-				<form @submit.prevent="{{ workspace.subscription.plan.config.video.is_enabled|default(false) ? 'submit($el)' : '' }}">
-					<div class="workflow-tabs flex flex-wrap items-center gap-1 px-3 pt-0 pb-3 min-h-12" x-show="visibleWorkflowTabs().length > 1 && preview">
-						<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
-							<button type="button" class="button button-xs workflow-tab-button shrink-0" :class="workflow === tab.key ? 'button-accent' : 'button-outline'" @click="selectWorkflow(tab.key)">
-								<i class="ti" :class="tab.icon"></i>
-								<span x-text="tab.label"></span>
-							</button>
-						</template>
-					</div>
+			{% include "/snippets/template-shelf.twig" %}
 
-					<div class="flex items-center gap-2 py-2 px-3 text-xs">
-						<template x-if="adapter?.model">
-							<button type="button" class="button button-xs button-outline" @click="modal.open('models');">
-								<x-avatar :mask="adapter?.model?.icon" :icon="!adapter?.model?.icon ? 'cpu' : null" class="contain avatar-sm bg-transparent -mx-1"></x-avatar>
-								<span x-text="adapterDisplayName()"></span>
-								<i class="ti text-xs ti-caret-up-down-filled"></i>
-							</button>
-						</template>
-
-						<template x-if="!adapter?.model">
-							<a href="/app/models" class="button button-xs button-outline text-content-dimmed">
-								<i class="ti ti-video-off"></i>
-								<span>{{ __('Aucun modèle vidéo disponible') }}</span>
-							</a>
-						</template>
-
-						<template x-if="frames.length > 0 || optionSummaryCount() > 0">
-							<button type="button" class="flex items-center gap-2 border-s border-line ps-4 ms-2 text-content-dimmed font-semibold" @click.stop="modal.open('options')">
-								<template x-if="params.resolution && (f = activeModelConfig().params?.find(p => p.key == 'resolution'))">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ p__('label', 'Resolution') }}">
-										<i class="text-base ti ti-maximize"></i>
-										<span x-text="f.options.find(o => o.value == params.resolution)?.label"></span>
-									</span>
-								</template>
-
-								<template x-if="params.aspect_ratio && (f = activeModelConfig().params?.find(p => p.key == 'aspect_ratio'))">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ p__('label', 'Aspect ratio') }}">
-										<i class="text-base ti ti-crop-portrait"></i>
-										<span x-text="f.options.find(o => o.value == params.aspect_ratio)?.label"></span>
-									</span>
-								</template>
-
-								<template x-if="params.duration && (f = activeModelConfig().params?.find(p => p.key == 'duration'))">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ p__('label', 'Duration') }}">
-										<i class="text-base ti ti-clock"></i>
-										<span x-text="f.options.find(o => o.value == params.duration)?.label"></span>
-									</span>
-								</template>
-
-								<template x-if="params.loop && (f = activeModelConfig().params?.find(p => p.key == 'loop'))">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ p__('label', 'Loop') }}">
-										<i class="text-base ti ti-infinity"></i>
-									</span>
-								</template>
-
-								<template x-if="frames.length > 0">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ __('Frames') }}">
-										<i class="text-base ti ti-keyframes"></i>
-										<span x-text="frames.length"></span>
-									</span>
-								</template>
-
-								<template x-if="advancedParamKeys().filter(p => !['aspect_ratio', 'duration', 'resolution', 'loop'].includes(p)).length > 0 || mediaTotalCount() > 0">
-									<span class="flex items-center gap-1 hover:text-content" x-tooltip.raw="{{ __('Options avancées') }}">
-										<i class="text-base ti ti-adjustments"></i>
-										<span x-text="advancedParamKeys().filter(p => !['aspect_ratio', 'duration', 'resolution', 'loop'].includes(p)).length + mediaTotalCount()"></span>
-									</span>
-								</template>
-							</button>
-						</template>
-
-						<template x-if="frames.length == 0 && optionSummaryCount() == 0">
-							<button type="button" class="relative text-base hover:text-content" x-tooltip.raw="{{ p__('button', 'Afficher les options du modèle') }}" @click.stop="modal.open('options')" :class="JSON.stringify(original) !== JSON.stringify(params) ? 'text-content' : 'text-content-dimmed'">
-								<i class="ti ti-settings"></i>
-
-								<template x-if="JSON.stringify(original) != JSON.stringify(params)">
-									<i class="absolute bottom-3 start-2 ti ti-point-filled text-failure"></i>
-								</template>
-							</button>
-						</template>
-
-						<template x-if="currentCost > 0">
-							<span class="flex gap-1 items-center text-content-dimmed font-semibold ms-auto" x-tooltip.raw="{{ __('Crédits minimum requis') }}">
-								<i class="ti ti-coins text-base"></i>
-								<x-credit :data-value="currentCost" format="{{ __(":count credits") }}"></x-credit>
-							</span>
-						</template>
-					</div>
-
+			{# A source video or voice the next generation will use: V5's
+			   strip above the composer. #}
+			<template x-if="form && (sourceVideo || sourceAudio)">
+				<div class="flex flex-col gap-2 px-4 pt-3 pb-7 -mb-4 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed">
 					<template x-if="sourceVideo">
-						<div class="px-3 pb-3">
-							<div class="flex items-center gap-3 rounded-2xl border border-line p-3 bg-line-super-dimmed/30">
-								<x-avatar :title="sourceVideo.title" :src="sourceVideo.poster" icon="video" class="shrink-0"></x-avatar>
-
-								<div class="min-w-0 grow">
-									<div class="flex items-center gap-1 text-xs font-semibold text-content-dimmed">
-										<i class="ti ti-video"></i>
-										<span>{{ __('Vidéo source') }}</span>
-									</div>
-
-									<div class="text-sm font-medium line-clamp-1" x-text="sourceVideo.title"></div>
-									<div class="text-xs text-content-dimmed">{{ __('La prochaine génération utilisera cette vidéo.') }}</div>
-								</div>
-
-								<button type="button" class="button button-xs button-dimmed shrink-0" @click="removeSourceVideo()" x-tooltip.raw="{{ __('Retirer la source') }}">
-									<i class="ti ti-x"></i>
-								</button>
-							</div>
+						<div class="flex gap-2 items-center">
+							<i class="text-base ti ti-video text-content-dimmed"></i>
+							<span class="truncate grow" x-text="sourceVideo.title"></span>
+							<button type="button" class="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:text-content" @click="removeSourceVideo()" x-tooltip.raw="{{ __('Remove source') }}">
+								<i class="ti ti-x"></i>
+							</button>
 						</div>
 					</template>
 
 					<template x-if="sourceAudio">
-						<div class="px-3 pb-3">
-							<div class="flex items-center gap-3 rounded-2xl border border-line p-3 bg-line-super-dimmed/30">
-								<div class="flex justify-center items-center size-10 rounded-xl bg-line-dimmed text-content-dimmed shrink-0">
-									<i class="ti ti-microphone-2"></i>
-								</div>
-
-								<div class="min-w-0 grow">
-									<div class="flex items-center gap-1 text-xs font-semibold text-content-dimmed">
-										<i class="ti ti-microphone-2"></i>
-										<span>{{ __('Voix ou audio vocal') }}</span>
-									</div>
-
-									<div class="text-sm font-medium line-clamp-1" x-text="sourceAudio.title"></div>
-									<div class="text-xs text-content-dimmed">{{ __('La prochaine génération synchronisera le visage avec cette voix ou cet audio vocal.') }}</div>
-								</div>
-
-								<button type="button" class="button button-xs button-dimmed shrink-0" @click="removeSourceAudio()" x-tooltip.raw="{{ __('Retirer la source') }}">
-									<i class="ti ti-x"></i>
-								</button>
-							</div>
+						<div class="flex gap-2 items-center">
+							<i class="text-base ti ti-microphone text-content-dimmed"></i>
+							<span class="truncate grow" x-text="sourceAudio.title"></span>
+							<button type="button" class="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:text-content" @click="removeSourceAudio()" x-tooltip.raw="{{ __('Remove source') }}">
+								<i class="ti ti-x"></i>
+							</button>
 						</div>
 					</template>
-
-					<div class="relative p-0.5 rounded-3xl bg-line-dimmed has-[textarea:focus]:bg-linear-to-br has-[textarea:focus]:from-gradient-from has-[textarea:focus]:to-gradient-to">
-						<div class="flex gap-2 items-end p-2 rounded-[1.375rem] bg-main" :class="{'ps-4': !activeFramesConfig() }">
-							<input x-show="activeFramesConfig()" type="file" @change="addFrame($event)" name="file" :accept="(activeFramesConfig()?.mime || []).join(',')" class="hidden" :multiple="(activeFramesConfig()?.limit || 1) > 1" x-ref="file">
-
-							<template x-if="activeFramesConfig()">
-								<button type="button" class="flex justify-center items-center w-10 h-10 text-content-dimmed hover:text-content" @click="frames.length == (activeFramesConfig().limit || 1) ? modal.open('options') : $refs.file.click()" x-tooltip.raw="{{ __('Ajouter des frames') }}">
-									<i class="text-2xl ti ti-plus"></i>
-								</button>
-							</template>
-
-							<div class="overflow-y-auto mb-2 max-h-36 autogrow-textarea text-content grow" :data-replicated-value="prompt">
-								<textarea placeholder="{{ __('Tapez une invite ici...') }}" autocomplete="off" rows="1" x-model="prompt" x-ref="prompt" :maxlength="activeModelConfig().prompt_length" class="block p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" @keydown.enter="{{ workspace.subscription.plan.config.video.is_enabled|default(false) ? 'enter' : '' }}" :required="activeModelConfig().prompt !== false && !params.multi_prompt"></textarea>
-							</div>
-
-							<div class="flex gap-2 items-center ms-auto">
-								{% if workspace.subscription.plan.config.video.is_enabled|default(false) %}
-									<template x-if="adapter?.model?.granted">
-										<button type="submit" class="p-0 w-10 h-10 button rounded-[0.875rem] button-accent" :disabled="!canSubmit()" :processing="isProcessing">
-											{% include "/snippets/spinner.twig" %}
-
-											<template x-if="!isProcessing">
-												<i class="ti ti-arrow-up"></i>
-											</template>
-										</button>
-									</template>
-
-									<template x-if="adapter?.model && !adapter?.model?.granted">
-										<a href="app/billing" class="p-0 w-10 h-10 button rounded-[0.875rem] button-dimmed" x-tooltip.raw="{{ __('Le modèle sélectionné n’est pas disponible dans votre forfait. Changez de forfait ou sélectionnez un autre modèle.') }}">
-											<i class="ti ti-lock-up"></i>
-										</a>
-									</template>
-
-									<template x-if="!adapter?.model">
-										<button type="button" disabled class="p-0 w-10 h-10 button rounded-[0.875rem] button-dimmed" x-tooltip.raw="{{ __('Aucun modèle vidéo n’est disponible. Configurez un modèle avant de générer une vidéo.') }}">
-											<i class="ti ti-video-off"></i>
-										</button>
-									</template>
-								{% else %}
-									<a href="app/billing" class="p-0 w-10 h-10 button rounded-[0.875rem] button-dimmed" x-tooltip.raw="{{ __('Changer de forfait') }}">
-										<i class="ti ti-lock-up"></i>
-									</a>
-								{% endif %}
-							</div>
-						</div>
-					</div>
-				</form>
+				</div>
 			</template>
+
+			{% include "/snippets/media-composer.twig" with {
+				plan: 'video',
+				submit: 'submit($el)',
+				placeholder: 'promptPlaceholder()',
+				pattern: 'tagPattern()',
+				attachments: true,
+				styles: true,
+				cinema: true,
+			} %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

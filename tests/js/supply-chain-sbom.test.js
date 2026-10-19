@@ -37,8 +37,8 @@ describe('deterministic CycloneDX lockfile SBOM', () => {
         expect(bom.dependencies).toHaveLength(bom.components.length + 1);
         expect(bom.metadata.component).toMatchObject({
             name: 'avatawork',
-            version: '4.1.1',
-            purl: 'pkg:generic/avatawork@4.1.1',
+            version: '5.1.0',
+            purl: 'pkg:generic/avatawork@5.1.0',
         });
         expect(bom).not.toHaveProperty('serialNumber');
         expect(bom.metadata).not.toHaveProperty('timestamp');
@@ -121,6 +121,16 @@ describe('GitHub Actions supply-chain policy', () => {
         expect(validateWorkflowPins(mutable, policy).errors[0]).toContain('not pinned');
         expect(validateWorkflowPins(undocumented, policy).errors[0]).toContain('version comment');
     });
+
+    it('requires service containers to use immutable digests', () => {
+        const pinned = '      image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8\n';
+        const mutable = '      image: mysql:8.4\n';
+
+        expect(validateWorkflowServiceImages(pinned).errors).toEqual([]);
+        expect(validateWorkflowServiceImages(mutable).errors[0]).toContain(
+            'not pinned by a precise tag and a sha256 digest',
+        );
+    });
 });
 
 describe('container image supply-chain policy', () => {
@@ -188,7 +198,8 @@ describe('container image supply-chain policy', () => {
 
         expect(tracked.errors).toEqual([]);
         expect(used.errors).toEqual([]);
-        expect(used.images.length).toBeGreaterThanOrEqual(4);
+        // MySQL and Semgrep since the V5.1 merge; the S3 test service comes back with object storage.
+        expect(used.images.length).toBeGreaterThanOrEqual(2);
         for (const image of used.images) {
             expect(tracked.images).toContain(image);
         }

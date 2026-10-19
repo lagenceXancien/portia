@@ -50,7 +50,7 @@ final class StoredXssContractTest extends TestCase
                 'item.title',
             ],
             'account memory' => [
-                'resources/views/templates/app/account/memories.twig',
+                'resources/views/templates/app/settings/memories.twig',
                 'memory.content',
             ],
             'affiliate bank requisites' => [

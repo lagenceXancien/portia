@@ -71,7 +71,7 @@ final class TrademarkSymbolContractTest extends TestCase
                 if (!in_array($file->getExtension(), self::EXTENSIONS, true)) {
                     continue;
                 }
-                $relative = substr($file->getPathname(), strlen($root) + 1);
+                $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($root) + 1));
                 if ($relative === self::DECODING_TABLE || str_starts_with($relative, 'docs/audit/remediation/US-16')) {
                     continue;
                 }

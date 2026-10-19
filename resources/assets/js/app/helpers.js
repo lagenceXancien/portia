@@ -2,12 +2,16 @@
 
 import api from './api';
 
-export function getCategoryList() {
+export function getCategoryList(target = null) {
     let categories = [];
     let fetchedAll = false;
 
     async function getList(cursor = null) {
         let params = {};
+
+        if (target) {
+            params.target = target;
+        }
 
         if (cursor) {
             params.starting_after = cursor;
@@ -18,13 +22,13 @@ export function getCategoryList() {
 
         if (content.data.length == 0) {
             fetchedAll = true;
-            return;
+            return categories;
         }
 
         categories.push(...content.data);
 
         if (!fetchedAll) {
-            getList(categories[categories.length - 1].id);
+            await getList(categories[categories.length - 1].id);
         }
 
         return categories;
@@ -33,34 +37,37 @@ export function getCategoryList() {
     return getList();
 }
 
+/**
+ * Tous les forfaits, page après page.
+ *
+ * La page suivante était demandée sans être attendue, et la liste rendue
+ * avant qu'elle arrive : un appel de plus à chaque chargement, dont le
+ * résultat partait à la poubelle — et un deuxième lot de forfaits jamais
+ * affiché, pour qui en a plus d'une page. La récursion est attendue, et la
+ * taille de page demandée : une page incomplète est la dernière, donc rien
+ * ne va plus chercher un lot vide pour l'apprendre.
+ */
+const PLANS_PAR_PAGE = 100;
+
 export function getPlanList() {
-    let plans = [];
-    let fetchedAll = false;
+    const plans = [];
 
     async function getList(cursor = null) {
-        let params = {
-            'sort': 'price:asc'
-        };
+        const params = { 'sort': 'price:asc', limit: PLANS_PAR_PAGE };
 
         if (cursor) {
             params.starting_after = cursor;
         }
 
-        let response = await api.get('/billing/plans', params);
-        let content = await response.json();
+        const response = await api.get('/billing/plans', params);
+        const content = await response.json();
+        const page = content.data || [];
 
-        if (content.data.length == 0) {
-            fetchedAll = true;
-            return;
-        }
+        plans.push(...page);
 
-        plans.push(...content.data);
-
-        if (!fetchedAll) {
-            getList(plans[plans.length - 1].id);
-        }
-
-        return plans;
+        return page.length < PLANS_PAR_PAGE
+            ? plans
+            : getList(page[page.length - 1].id);
     }
 
     return getList();

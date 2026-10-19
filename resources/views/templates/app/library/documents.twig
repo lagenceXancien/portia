@@ -23,6 +23,16 @@ list("/library/documents",
 		<h1>{{ p__('heading', 'Documents') }}</h1>
 	</div>
 
+	{# The trash (e22), where a deletion goes in enforce mode: restorable for 30 days. #}
+	{% if trash_enabled|default(false) %}
+		<div class="overflow-x-auto scrollbar-hairline">
+			<div class="tabs w-max">
+				<a href="app/library/documents" class="{{ trash ? '' : 'active' }}">{{ p__('heading', 'Documents') }}</a>
+				<a href="app/library/documents?trash=1" class="{{ trash ? 'active' : '' }}">{{ __('Trash') }}</a>
+			</div>
+		</div>
+	{% endif %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with { 
   total: __("Total :count documents"),
@@ -47,7 +57,7 @@ list("/library/documents",
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no documents yet.'), reset: __('There are no documment matching your search.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no documents yet.'), reset: __('There are no documents matching your search.') } %}
 		</div>
 
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
@@ -77,7 +87,9 @@ list("/library/documents",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
-					<a :href="`app/writer/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% if not trash|default(false) %}
+					<a :href="`app/editor/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title" :icon="doc.preset?.image" :style="{backgroundColor: doc.preset ? doc.preset.color : null, color: doc.preset ? '#fff' : null}"></x-avatar>
@@ -93,20 +105,30 @@ list("/library/documents",
 
 					<div class="justify-self-end md:col-span-1">
 						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
+							{% include "snippets/context-menu-trigger.twig" with {
+								menu_ref: 'context',
+								label: __('Actions')
+							} only %}
 
-							<button @click="$refs.context.toggleAttribute('data-open')">
-								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-							</button>
-
-							<div class="z-10 menu" x-ref="context">
+							<div class="menu" x-ref="context">
+								{% if trash|default(false) %}
 								<ul>
 									<li>
-										<a :href="`app/writer/${doc.id}`" class="menu-item">
-											<i class="ti ti-pencil"></i>
-											{{ __('Edit') }}
-										</a>
+										<button class="menu-item" @click.prevent="restoreResource(doc)">
+											<i class="ti ti-restore"></i>
+											{{ __('Restore') }}
+										</button>
 									</li>
 
+									<li>
+										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('purge-modal')">
+											<i class="ti ti-trash-x"></i>
+											{{ __('Delete permanently') }}
+										</button>
+									</li>
+								</ul>
+								{% else %}
+								<ul>
 									<li>
 										<a :href="`app/editor/${doc.id}`" class="menu-item">
 											<i class="ti ti-file-text-spark"></i>
@@ -117,18 +139,19 @@ list("/library/documents",
 
 									<li>
 										<button class="menu-item" @click.prevent="openWorkFolderLinkModal(doc)">
-											<i class="ti ti-folder-symlink"></i>
-											{{ p__("button", "Lier à un dossier") }}
+											<i class="ti ti-folder"></i>
+											{{ p__("button", "Link to a folder") }}
 										</button>
 									</li>
 
-									<li>
+									<li x-show="can(doc, 'trash')">
 										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('delete-modal')">
 											<i class="ti ti-trash"></i>
 											{{ __('Delete') }}
 										</button>
 									</li>
 								</ul>
+								{% endif %}
 							</div>
 						</div>
 					</div>
@@ -139,9 +162,24 @@ list("/library/documents",
 
 	{% include "snippets/library/work-folder-link-modal.twig" %}
 
-	{% include "sections/delete-modal.twig" with { 
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete document'),
 		message: __('Do you really want to delete the document?'),
 		title: 'currentResource.title',
-		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+		details: trash_enabled|default(false)
+			? __('The document goes to the trash, where it can be restored for 30 days.')
+			: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
+
+	{% if trash|default(false) %}
+		{% include "sections/delete-modal.twig" with {
+			name: 'purge-modal',
+			heading: p__('heading', 'Delete permanently'),
+			action: 'purgeResource(currentResource)',
+			message: __('Do you really want to delete the document?'),
+			title: 'currentResource.title',
+			details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.'),
+			confirm_label: __('Delete permanently'),
+		} %}
+	{% endif %}
 {% endblock %}

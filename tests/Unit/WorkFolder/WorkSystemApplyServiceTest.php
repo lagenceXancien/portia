@@ -57,6 +57,27 @@ final class WorkSystemApplyServiceTest extends TestCase
         self::assertSame('Client representative', $contactRows[0]->getRole());
     }
 
+    public function testApplyingToAnExistingClientReusesThePhaseOfTheSameName(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        [$service, $folders, $tasks] = $this->service();
+        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $user);
+        $folders->add($client);
+        $plan = fn (string $task) => ['title' => 'Mise à jour', 'blocks' => [
+            ['key' => 'p', 'type' => 'phase', 'title' => 'Recette agent'],
+            ['key' => 't', 'type' => 'task', 'title' => $task, 'parent_key' => 'p'],
+        ]];
+
+        $service->apply($workspace, $user, $plan('Vérifier la demande d’accord'), $client);
+        $service->apply($workspace, $user, $plan('Relire les journaux'), $client);
+        // Renvoyer une tâche existante ne la double pas.
+        $again = $service->apply($workspace, $user, $plan('relire les journaux'), $client);
+
+        self::assertCount(1, iterator_to_array($folders->filterByType(WorkFolderType::PROJECT)->getIterator()));
+        self::assertCount(2, iterator_to_array($tasks->getIterator()));
+        self::assertSame([], $again['created']['tasks']);
+    }
+
     public function testApplyRejectsProjectAsRootFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

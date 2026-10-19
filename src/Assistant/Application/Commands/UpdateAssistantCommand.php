@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Assistant\Application\Commands;
 
+use Category\Domain\Entities\CategoryEntity;
 use Ai\Domain\ValueObjects\Instructions;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Visibility;
@@ -32,6 +33,8 @@ class UpdateAssistantCommand
     public ?Model $model = null;
     public ?Id $before = null;
     public ?Id $after = null;
+    public null|Id|CategoryEntity $category = null;
+    public bool $categoryChanged = false;
 
     public function __construct(string|Id|AssistantEntity $assistant)
     {
@@ -92,6 +95,14 @@ class UpdateAssistantCommand
     public function setAfter(null|string|Id $after): void
     {
         $this->after = is_string($after) ? new Id($after) : $after;
+    }
+
+    public function setCategory(null|string|Id|CategoryEntity $category): void
+    {
+        $this->category = is_string($category)
+            ? new Id($category)
+            : $category;
+        $this->categoryChanged = true;
     }
 
 }

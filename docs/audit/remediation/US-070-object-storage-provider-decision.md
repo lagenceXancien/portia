@@ -1,5 +1,7 @@
 # US-070 — Décision : fournisseur de stockage objet
 
+**Statut dans la version fusionnée (branche `fusion/v51`) : reporté après l'ouverture du 28/10.** La version fusionnée garde les fichiers sur le disque du serveur (stockage local seulement) : le code S3 de la remédiation n'y est pas repris et la sonde du stockage objet a été retirée des contrôles de santé. Ce qui suit décrit la branche du lot 2. Voir [FUSION-V51.md](FUSION-V51.md).
+
 Décision attendue de l'acquéreur avec le développement. Préparé le
 2026-09-29.
 

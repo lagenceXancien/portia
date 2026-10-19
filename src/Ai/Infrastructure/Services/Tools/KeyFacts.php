@@ -71,6 +71,11 @@ class KeyFacts extends AbstractTool implements ToolInterface
             ]
         ];
 
+        $preferredName = $user->getPreferences()->preferredName;
+        if ($preferredName) {
+            $data['user']['preferred_name'] = $preferredName;
+        }
+
         $sub = $workspace->getSubscription();
         if ($sub) {
             $plan = $sub->getPlan();

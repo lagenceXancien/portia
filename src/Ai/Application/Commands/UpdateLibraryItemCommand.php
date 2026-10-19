@@ -21,8 +21,15 @@ class UpdateLibraryItemCommand
     public ?Title $title = null;
     public ?Content $content = null;
     public ?Visibility $visibility = null;
+
+    /**
+     * Publish to, or withdraw from, the community feed. Null leaves the
+     * listing alone -- distinct from false, which un-lists.
+     */
+    public ?bool $community = null;
     public ?array $meta = null;
     public ?bool $isPinned = null;
+    public ?bool $read = null;
     private bool $permanentRequested = false;
 
     public function __construct(

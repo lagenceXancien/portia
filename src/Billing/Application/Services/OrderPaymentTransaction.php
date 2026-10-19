@@ -78,7 +78,7 @@ final class OrderPaymentTransaction
                         LockMode::PESSIMISTIC_WRITE
                     );
                     $operation($order);
-                    $this->audit?->record(
+                    $this->audit?->recordBestEffort(
                         $auditEvent,
                         'verified',
                         $actorType,

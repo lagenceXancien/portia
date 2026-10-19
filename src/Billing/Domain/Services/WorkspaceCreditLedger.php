@@ -51,14 +51,31 @@ final class WorkspaceCreditLedger
             throw new LogicException('The credits cannot change: the entity manager is closed.');
         }
 
-        $this->entityManager->wrapInTransaction(function () use ($workspace, $mutation): void {
-            // Pending changes of the request are written first, so that the
-            // balances read below are the latest.
-            $this->entityManager->flush();
+        // Not EntityManager::wrapInTransaction(): it closes the entity manager
+        // whenever an exception crosses it, and the mutations throw ordinary
+        // refusals (renewal not due, unpaid, credits insufficient). A closed
+        // manager stopped every later renewal of the cron run and lost the
+        // rest of a refused request (review of 15/10).
+        // Pending changes of the request are written first, so that the
+        // balances read below are the latest. Outside the transaction: rolled
+        // back with a refusal, they would be lost while Doctrine believes
+        // them stored.
+        $this->entityManager->flush();
+
+        $connection = $this->entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
             $this->lockAndReread($workspace);
             $mutation();
             $this->entityManager->flush();
-        });
+            $connection->commit();
+        } catch (\Throwable $error) {
+            if ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
+            throw $error;
+        }
     }
 
     public function credit(WorkspaceEntity $workspace, CreditCount $count): void
@@ -81,14 +98,25 @@ final class WorkspaceCreditLedger
             throw new LogicException('The workspace row is gone.');
         }
 
+        $resetsAt = $row['usage_session_resets_at'] === null
+            ? null
+            : new DateTimeImmutable((string) $row['usage_session_resets_at'], new DateTimeZone('UTC'));
         $workspace->reloadCredits(
             $this->count($row['credit_count']),
             $this->count($row['allocated_credit_count']),
             $this->count($row['usage_session_credit_count']),
-            $row['usage_session_resets_at'] === null
-                ? null
-                : new DateTimeImmutable((string) $row['usage_session_resets_at'], new DateTimeZone('UTC')),
+            $resetsAt,
         );
+        // Doctrine compares the final values with what it last knew of the
+        // row, not with what was just read: a balance that ends equal to that
+        // stale snapshot was never written, and reserved credits stayed
+        // allocated for good (review of 15/10). It now knows the row as read.
+        $this->rememberAsStored($workspace, [
+            'creditCount.value' => $this->count($row['credit_count'])->value,
+            'allocated.value' => $this->count($row['allocated_credit_count'])->value,
+            'usageSessionCredits.value' => $this->count($row['usage_session_credit_count'])->value,
+            'usageSessionResetsAt' => $resetsAt,
+        ]);
 
         $subscription = $workspace->getSubscription();
         if ($subscription instanceof SubscriptionEntity && $this->isStored($subscription)) {
@@ -99,6 +127,16 @@ final class WorkspaceCreditLedger
                 [ParameterType::BINARY],
             );
             $subscription->reloadUsageCount($this->count($usage));
+            $this->rememberAsStored($subscription, ['usageCount.value' => $this->count($usage)->value]);
+        }
+    }
+
+    /** @param array<string,mixed> $fields */
+    private function rememberAsStored(object $entity, array $fields): void
+    {
+        $unitOfWork = $this->entityManager->getUnitOfWork();
+        foreach ($fields as $field => $value) {
+            $unitOfWork->setOriginalEntityProperty(spl_object_id($entity), $field, $value);
         }
     }
 

@@ -10,12 +10,16 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Effort;
 use Ai\Domain\ValueObjects\Quote;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Domain\ValueObjects\Stream\ToolCallPart;
 use Ai\Domain\ValueObjects\Stream\ToolResultPart;
 use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\CallException;
+use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolResponseStream;
 use Billing\Domain\ValueObjects\CreditCount;
 use File\Infrastructure\FileService;
@@ -25,6 +29,10 @@ use Override;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use Traversable;
+use Ai\Domain\Exceptions\GenerationCancelledException;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Domain\Exceptions\UsageLimitException;
+use Psr\Log\LoggerInterface;
 
 class MessageService implements MessageServiceInterface
 {
@@ -38,7 +46,9 @@ class MessageService implements MessageServiceInterface
         private CostCalculator $calc,
         private FileService $fs,
         private ToolCollection $tools,
+        private PersonalizationBuilder $personalization,
         private ModelRegistry $registry,
+        private ?LoggerInterface $logger = null,
     ) {
         // Find the Ollama provider in the directory array
         foreach ($this->registry['directory'] as $provider) {
@@ -75,12 +85,14 @@ class MessageService implements MessageServiceInterface
         MessageEntity $message,
         ?array $params = null,
     ): Generator {
+        $knowledgeCitations = new \Ai\Application\Services\WorkspaceKnowledgeCitationScope();
         $inputTokensCount = 0;
         $outputTokensCount = 0;
         $toolCost = new CreditCount(0);
         $messages = $this->buildMessageHistory(
             $message,
-            128000
+            128000,
+            model: $model,
         );
 
         $streaming = $this->supportsStreaming($model);
@@ -111,7 +123,7 @@ class MessageService implements MessageServiceInterface
         }
 
         if (($config['capabilities']['function_calling'] ?? false)) {
-            $tools = $this->getTools($message);
+            $tools = $this->getTools($message, $model);
             if ($tools) {
                 $body['tools'] = $tools;
                 $body['stream'] = false;
@@ -154,15 +166,35 @@ class MessageService implements MessageServiceInterface
         }
 
         $callAgain = false;
+        $executedCalls = 0;
+        $suspended = null;
+        $interactive = [];
 
+        // Two passes. Order within a batch is the model's, not ours, so an
+        // interactive call sitting first must not cost the model the tools it
+        // asked for alongside it: resolve everything resolvable here, suspend
+        // afterwards.
         foreach ($calls as $call) {
+            $tool = $this->tools->find($call->function->name);
+
+            if ($tool instanceof InteractiveToolInterface) {
+                $interactive[] = [
+                    'id' => (string) ($call->id ?? uniqid('call_', true)),
+                    'name' => (string) $call->function->name,
+                    'params' => (array) $call->function->arguments,
+                ];
+                continue;
+            }
+
             $arguments = (array) $call->function->arguments;
             $callId = $call->id ?? uniqid('call_', true);
             yield new ToolCallPart($callId, $call->function->name, $arguments);
 
-            $tool = $this->tools->find($call->function->name);
-            if (!$tool) {
-                $content = 'The requested tool is not available.';
+            if (!$tool || ++$executedCalls > ToolCollection::MAX_CALLS_PER_TURN) {
+                $content = $tool
+                    ? 'Skipped: at most ' . ToolCollection::MAX_CALLS_PER_TURN
+                        . ' tool calls per turn. Ask again for the rest if still needed.'
+                    : 'The requested tool is not available.';
                 yield new ToolResultPart(
                     $callId,
                     $call->function->name,
@@ -176,7 +208,9 @@ class MessageService implements MessageServiceInterface
 
             $handledInUi = false;
             try {
-                $cr = $tool->call(
+                $cr = $tool instanceof MessageContextToolInterface
+                    ? $tool->callForMessage($message, $model, $message->getAssistant(), $arguments)
+                    : $tool->call(
                     $message->getConversation(),
                     $message->getConversation()->getWorkspace(),
                     $message->getUser() ?? $message->getConversation()->getUser(),
@@ -206,12 +240,28 @@ class MessageService implements MessageServiceInterface
 
                 yield from (new ToolResponseStream())->attachments($cr);
 
-                $content = $cr->content;
+                $content = ToolCollection::clip($cr->content);
             } catch (CallException $th) {
                 $handledInUi = $th->isHandledInUi();
                 $content = $th->getMessage();
+            } catch (GenerationCancelledException | InsufficientCreditsException | UsageLimitException $th) {
+                // The client hung up, or billing said no: not a tool failure.
+                throw $th;
+            } catch (Throwable $th) {
+                // A broken tool must not cost the user the whole answer: hand
+                // the model a failure result and let it finish with what it has.
+                $this->logger?->error('Chat tool call failed.', [
+                    'tool' => $call->function->name,
+                    'exception' => $th,
+                ]);
+                $content = sprintf(
+                    'The "%s" tool failed and returned no result. '
+                        . 'Answer with what you already have and tell the user it was unavailable.',
+                    $call->function->name
+                );
             }
 
+            $content = $knowledgeCitations->normalize($call->function->name, $content);
             yield new ToolResultPart($callId, $call->function->name, $arguments, $content);
 
             $body['messages'][] = [
@@ -225,6 +275,14 @@ class MessageService implements MessageServiceInterface
             }
 
             $callAgain = true;
+        }
+
+        if ($interactive) {
+            // The user resolves this one, so there is nothing to send back to
+            // the model yet. Only the first suspends — a message carries at
+            // most one pending interactive part.
+            $suspended = $interactive[0];
+            $callAgain = false;
         }
 
         if ($callAgain) {
@@ -271,13 +329,72 @@ class MessageService implements MessageServiceInterface
                     + (float) $toolCost->value
             )
         );
+
+        if ($suspended) {
+            // Persist the call pending. The answer arrives as a separate
+            // request that resumes generation from this message.
+            yield new ToolCallPart(
+                $suspended['id'],
+                $suspended['name'],
+                $suspended['params']
+            );
+        }
+    }
+
+    /**
+     * Splits an assistant turn's tool calls into the call list and the matching
+     * tool messages, in the shape this service already speaks mid-loop.
+     *
+     * Without this the history carries text only, so a tool call and its result
+     * vanish on the next turn — which breaks any tool whose answer has to
+     * survive into a later turn, clarifying questions above all.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
+     */
+    private function expandToolParts(MessageEntity $message): array
+    {
+        if ($message->getRole()->value !== 'assistant') {
+            return [[], []];
+        }
+
+        $calls = [];
+        $results = [];
+
+        foreach ($message->getParts()->all() as $part) {
+            if (!$part instanceof ToolPart) {
+                continue;
+            }
+
+            // A call still waiting on the user has no result yet. Sending it
+            // without one leaves the model waiting too.
+            if ($part->result === null) {
+                continue;
+            }
+
+            $calls[] = [
+                'id' => $part->id,
+                'type' => 'function',
+                'function' => [
+                    'name' => $part->name,
+                    'arguments' => json_encode($part->params),
+                ],
+            ];
+
+            $results[] = [
+                'role' => 'tool',
+                'content' => $part->result,
+            ];
+        }
+
+        return [$calls, $results];
     }
 
     private function buildMessageHistory(
         MessageEntity $message,
         int $maxContextTokens,
         int $maxMessages = 20,
-        int $maxImages = 2
+        int $maxImages = 2,
+        ?Model $model = null,
     ): array {
         $messages = [];
         $current = $message;
@@ -285,8 +402,13 @@ class MessageService implements MessageServiceInterface
 
         $imageCount = 0;
         while (true) {
-            $text = $current->getText();
+            [$toolCalls, $toolResults] = $this->expandToolParts($current);
+            $text = $current->getModelText();
             if ($text) {
+                // Carried in the message rather than emitted as its own system
+                // entry, so the passage stays attached to its turn.
+                $text = $this->withQuote($text, $current->getQuote());
+
                 $tokens = 0;
                 $images = [];
 
@@ -315,6 +437,10 @@ class MessageService implements MessageServiceInterface
 
                 $inputTokensCount += $tokens;
 
+                if ($toolCalls) {
+                    array_splice($messages, 0, 0, $toolResults);
+                }
+
                 $msg = [
                     'role' => $current->getRole()->value,
                     'content' => $text
@@ -324,14 +450,21 @@ class MessageService implements MessageServiceInterface
                     $msg['images'] = $images;
                 }
 
-                array_unshift($messages, $msg);
-
-                if ($current->getQuote()->value) {
-                    array_unshift(
-                        $messages,
-                        $this->generateQuoteMessage($current->getQuote())
-                    );
+                if ($toolCalls) {
+                    // One assistant message carrying both the text and the
+                    // calls, matching what this service sends mid-loop.
+                    $msg['tool_calls'] = $toolCalls;
                 }
+
+                array_unshift($messages, $msg);
+            } elseif ($toolCalls) {
+                // An assistant turn can be nothing but a tool call.
+                array_splice($messages, 0, 0, $toolResults);
+                array_unshift($messages, [
+                    'role' => 'assistant',
+                    'content' => '',
+                    'tool_calls' => $toolCalls,
+                ]);
             }
 
             if (count($messages) >= $maxMessages) {
@@ -346,6 +479,14 @@ class MessageService implements MessageServiceInterface
             break;
         }
 
+        $personalization = $this->personalization->build($message);
+        if ($personalization) {
+            array_unshift($messages, [
+                'role' => 'system',
+                'content' => $personalization
+            ]);
+        }
+
         $assistant = $message->getAssistant();
         if ($assistant) {
             if ($assistant->getInstructions()->value) {
@@ -357,7 +498,7 @@ class MessageService implements MessageServiceInterface
         }
 
         // Add system instructions from tools
-        foreach ($this->tools->getSystemInstructionsForMessage($message) as $instructions) {
+        foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
             $messages[] = [
                 'role' => 'system',
                 'content' => $instructions
@@ -374,19 +515,23 @@ class MessageService implements MessageServiceInterface
         return $messages;
     }
 
-    private function generateQuoteMessage(Quote $quote): array
+    /** Appends the quoted passage to the message it was written alongside. */
+    private function withQuote(string $text, Quote $quote): string
     {
-        return [
-            'role' => 'system',
-            'content' => 'The user is referring to this in particular:\n' . $quote->value
-        ];
+        if (!$quote->value) {
+            return $text;
+        }
+
+        return $text
+            . "\n\nThe user is referring to this in particular:\n"
+            . $quote->value;
     }
 
-    private function getTools(MessageEntity $message): array
+    private function getTools(MessageEntity $message, ?Model $model = null): array
     {
         $tools = [];
 
-        foreach ($this->tools->getToolsForMessage($message) as $key => $tool) {
+        foreach ($this->tools->getToolsForMessage($message, $model) as $key => $tool) {
             $tools[] = [
                 'type' => 'function',
                 'function' => [

@@ -1,66 +1,35 @@
 {% extends "/layouts/main.twig" %}
-{% set mobile_head_button = {
+{% set new_button = {
+  label: p__('button', 'New classification'),
   link: 'app/classifier'
 } %}
 
 {% set active_menu = '/app/classifier' %}
+{% set head = {
+	delete_modal: 'delete-modal',
+	own_delete_modal: false,
+} %}
+{% set recents = {
+	label: p__('nav', 'Classifier'),
+	item_url: 'app/classifier',
+	library_url: 'app/library/classifications',
+	api_type: 'classifications',
+	select: true,
+} %}
 {% set xdata %}
 classifier({{ (classification ?? null )|json_encode|raw }})
 {% endset %}
 {% block title p__('title', 'Classifier')|title %}
 
-{% block sidebar %}
-	<div class="hidden group-data-[key=history]/sidebar:block">
-		<div class="flex items-center justify-between p-4 border-b border-line sticky top-0 bg-main z-10">
-			<h2>{{ p__('heading', 'History') }}</h2>
-
-			<button type="button" class="text-content-dimmed hover:text-content" @click="sidebar.close()" x-tooltip.raw.placement.left="{{ __('Close') }}">
-				<i class="text-2xl ti ti-x"></i>
-			</button>
-		</div>
-
-		<div>
-			<template x-for="i in history" :key="i.id">
-				<a :href="`app/classifier/${i.id}`" class="flex gap-2 items-center p-4 border-b border-line-dimmed hover:bg-line-dimmed/50" :class="conversation?.id == i.id ? 'bg-line-dimmed/50' : ''" @click.prevent="select(i)">
-					<x-avatar :title="i.title" class="shrink-0"></x-avatar>
-
-					<div class="overflow-hidden">
-						<div x-text="i.title || `{{ __('Untitled resource') }}`" class="overflow-hidden text-sm text-ellipsis text-nowrap max-w-full" :class="i.title ? '' : 'text-content-dimmed'"></div>
-
-						<div class="flex">
-							<x-time :datetime="i.created_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-						</div>
-					</div>
-				</a>
-			</template>
-
-			<template x-if="!historyLoaded">
-				<div class="my-8 flex justify-center">
-					<button type="button" @click="fetchHistory()" class="font-semibold hover:underline text-sm">
-						{{ __('Load more') }}
-					</button>
-				</div>
-			</template>
-
-			<template x-if="historyLoaded && history.length === 0">
-				<div class="p-4 text-content-dimmed">
-					{{ __('No classifications yet') }}
-				</div>
-			</template>
-		</div>
-	</div>
+{% block head %}
+	{% include "/snippets/head.twig" with {ref: 'preview'} %}
 {% endblock %}
 
-{% block toolbar %}
-	<div class="absolute z-10 top-4 end-10 hidden md:flex gap-2 transition-all ease-in">
-		<a href="app/classifier" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('New classification') }}">
-			<i class="text-2xl ti ti-square-rounded-plus"></i>
-		</a>
-
-		<a href="app/library/classifications" class="text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('History') }}" @click.prevent="sidebar.open('history')">
-			<i class="text-2xl ti ti-file-stack"></i>
-		</a>
-	</div>
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {
+		ref: 'preview',
+		insights: '/snippets/details/classifier.twig',
+	} %}
 {% endblock %}
 
 {% block template %}
@@ -78,6 +47,8 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 					<p class="mt-1 text-lg font-light text-content-dimmed">
 						{{ p__('classifier-tool-description', 'Classify content as potentially harmful across several categories.')  }}
 					</p>
+
+					{% include "/snippets/private-note.twig" %}
 				</div>
 			</template>
 
@@ -126,43 +97,6 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 
 			<template x-if="preview && !isProcessing">
 				<div class="flex flex-col gap-4">
-					<div class="grow">
-						<div class="text-xl autogrow-textarea font-editor-heading" :data-replicated-value="preview.title">
-							<textarea placeholder="{{ __('Untitled resource') }}" autocomplete="off" x-model="preview.title" rows="1" @input.debounce.750ms="save(preview)" class="block px-0 py-0 w-full bg-transparent border-0 ring-0 transition-colors appearance-none outline-none resize-none placeholder:text-content-dimmed placeholder:opacity-50 read-only:text-content-dimmed"></textarea>
-						</div>
-
-						<div class="mt-1">
-							<x-uuid x-text="preview.id"></x-uuid>
-						</div>
-					</div>
-
-					<div class="flex gap-4 items-center">
-						<div class="flex gap-4 items-center me-auto">
-							{% include "snippets/audience.twig" %}
-
-							<span class="flex gap-1 items-center text-sm text-content-dimmed">
-								{% set count %}
-								<span x-text="preview.params.input.length"></span>
-								{% endset %}
-
-								<i class="text-base ti ti-square-rounded-letter-t"></i>
-								{{ __(":count characters", {':count': count})|raw }}
-							</span>
-
-							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-								<template x-if="preview.cost > 0">
-									<span class="flex gap-1 items-center text-sm text-content-dimmed">
-										<i class="text-base ti ti-coins"></i>
-										<x-credit :data-value="preview.cost" format="{{ __(":count credits") }}"></x-credit>
-									</span>
-								</template>
-							{% endif %}
-						</div>
-
-						<button @click="modal.open('delete-modal');" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content group">
-							<i class="text-xl ti ti-trash group-hover:text-failure"></i>
-						</button>
-					</div>
 
 					<div class="flex flex-col gap-4 mt-4 box" data-density="comfortable">
 						<div>
@@ -244,7 +178,7 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 						</div>
 
 						<div class="flex">
-							<x-copy :data-copy="preview.params.input" class="flex gap-1 items-center text-sm transition-all text-content-dimmed hover:text-content">
+							<x-copy :data-copy="preview.params.input" class="flex gap-1 items-center text-sm transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] text-content-dimmed hover:text-content">
 								<i class="text-xl ti ti-copy"></i>
 
 								<span class="hidden md:inline">{{ p__('button', 'Copy') }}</span>
@@ -256,43 +190,15 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 		</div>
 	</div>
 
-	<modal-element name="delete-modal">
-		<template x-if="preview">
-			<form class="flex flex-col gap-6 items-center modal" @submit.prevent="remove(preview);">
-				<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-					<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-					</svg>
+	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
 
-					<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-						<i class="text-4xl ti ti-trash"></i>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2 items-center text-center">
-					<div class="text-lg text-center">
-						{{ __('Do you really want to delete the classification?') }}
-					</div>
-
-					<p class="text-sm text-content-dimmed">
-						{{ __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.') }}
-					</p>
-				</div>
-
-				<div class="flex gap-4 justify-center items-center">
-					<button class="button button-outline" @click="modal.close()" type="button">
-						{{ p__('button', 'No, cancel') }}
-					</button>
-
-					<button class="button button-failure" type="submit" :processing="isDeleting">
-						{% include "/snippets/spinner.twig" %}
-
-						{{ p__('button', 'Yes, delete') }}
-					</button>
-				</div>
-			</form>
-		</template>
-	</modal-element>
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Delete classification'),
+		resource: 'preview',
+		action: 'remove(preview)',
+		message: __('Do you really want to delete the classification?'),
+		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	} %}
 {% endblock %}
 
 {% block footer %}
@@ -318,7 +224,7 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 								</button>
 							{% else %}
 								<a href="app/billing" class="p-0 w-10 h-10 rounded-[0.875rem] button button-dimmed" x-tooltip.raw="{{ __('Upgrade your plan') }}">
-									<i class="ti ti-lock-up"></i>
+									<i class="ti ti-lock"></i>
 								</a>
 							{% endif %}
 						</div>

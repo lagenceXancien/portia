@@ -10,9 +10,7 @@ use Override;
 use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\FileSystem\Adapters\CdnAdapterInterface;
 use Shared\Infrastructure\FileSystem\Adapters\LocalCdnAdapter;
-use Shared\Infrastructure\FileSystem\Adapters\SignedUrlAdapterInterface;
 use Shared\Infrastructure\FileSystem\Exceptions\AdapterNotFoundException;
-use Shared\Infrastructure\FileSystem\ObjectStorage\StoredFileUrlSigner;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -31,25 +29,9 @@ class Cdn extends FileSystem implements CdnInterface
 
         #[Inject('option.cdn.group_by')]
         private ?string $groupBy = null,
-        #[Inject('config.storage.cdn_adapter')]
-        private ?string $requiredAdapter = null,
-        #[Inject('config.storage.s3.signed_url_ttl')]
-        private int $signedUrlTtl = 300,
-        private ?StoredFileUrlSigner $signer = null,
     ) {
         if (is_null($this->adapterLookupKey)) {
             $this->adapterLookupKey = LocalCdnAdapter::LOOKUP_KEY;
-        }
-
-        // The environment decides where files go (US-071). An object storage
-        // that cannot be used is an error: files never fall back silently to
-        // the public directory of the web server.
-        if ($this->requiredAdapter !== null) {
-            $this->adapterLookupKey = $this->requiredAdapter;
-            $this->adapter = $this->collection->get($this->adapterLookupKey);
-            parent::__construct($this->adapter);
-
-            return;
         }
 
         try {
@@ -70,17 +52,6 @@ class Cdn extends FileSystem implements CdnInterface
     public function getUrl(string $path): ?string
     {
         return $this->adapter->getUrl($path);
-    }
-
-    #[Override]
-    public function getTemporaryUrl(string $path, ?int $ttl = null): ?string
-    {
-        $url = $this->getUrl($path);
-        if (!$this->adapter instanceof SignedUrlAdapterInterface || $this->signer === null) {
-            return $url;
-        }
-
-        return $url . '?' . $this->signer->query($path, $ttl ?? $this->signedUrlTtl);
     }
 
     #[Override]
@@ -119,10 +90,6 @@ class Cdn extends FileSystem implements CdnInterface
         string $contents,
         array $config = []
     ): void {
-        if ($this->adapter instanceof SignedUrlAdapterInterface) {
-            $config['visibility'] = Visibility::PRIVATE;
-        }
-
         if ($this->signUrls && !isset($config['visibility'])) {
             $config['visibility'] = Visibility::PRIVATE;
         }

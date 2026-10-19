@@ -56,6 +56,26 @@ final class InMemoryWorkFolderRepository implements WorkFolderRepositoryInterfac
         return $this->withFilter(fn(WorkFolderEntity $folder): bool => $folder->getWorkspace()->getId()->equals($id));
     }
 
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->withFilter(static function (WorkFolderEntity $folder) use ($ids): bool {
+            foreach ($ids as $id) {
+                if ($folder->getId()->equals($id)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    public function excludeOwnedBy(\User\Domain\Entities\UserEntity $user): static
+    {
+        return $this->withFilter(
+            fn(WorkFolderEntity $folder): bool => !$folder->getOwner()?->getId()->equals($user->getId())
+        );
+    }
+
     public function filterByParent(WorkFolderEntity $parent): static
     {
         return $this->withFilter(
@@ -66,6 +86,16 @@ final class InMemoryWorkFolderRepository implements WorkFolderRepositoryInterfac
     public function filterRoot(): static
     {
         return $this->withFilter(fn(WorkFolderEntity $folder): bool => $folder->getParent() === null);
+    }
+
+    public function filterNotTrashed(): static
+    {
+        return $this->withFilter(fn(WorkFolderEntity $folder): bool => !$folder->isTrashed());
+    }
+
+    public function filterTrashed(): static
+    {
+        return $this->withFilter(fn(WorkFolderEntity $folder): bool => $folder->isTrashed());
     }
 
     public function filterUnfiled(): static

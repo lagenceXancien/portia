@@ -10,7 +10,6 @@ use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Image\ImageServiceInterface;
 use Ai\Domain\ValueObjects\RequestParams;
-use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
@@ -51,8 +50,17 @@ class ImageService implements ImageServiceInterface
         private EntityManagerInterface $em,
         #[Inject('option.features.imagine.is_enabled')]
         private bool $isToolEnabled = false,
+
+        #[Inject('option.features.tools.generate_media.is_enabled')]
+        private ?bool $isChatGenerationEnabled = false,
     ) {
-        if (!$this->isToolEnabled) {
+        // Two doors to the same models. Hiding the standalone Imagine
+        // app used to empty this list, which silently took image
+        // generation out of chat too -- and only for the providers
+        // that read the flag, so OpenAi and xAi kept working and the
+        // behaviour looked arbitrary. Either surface being on is
+        // reason enough to load them.
+        if (!$this->isToolEnabled && !$this->isChatGenerationEnabled) {
             $this->models = [];
         }
     }
@@ -78,10 +86,10 @@ class ImageService implements ImageServiceInterface
         ?array $params = null
     ): ImageEntity {
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
 
@@ -122,7 +130,7 @@ class ImageService implements ImageServiceInterface
                     'visibility' => Visibility::PUBLIC,
                 ]);
 
-                $url = $this->cdn->getTemporaryUrl($key, 3600);
+                $url = $this->cdn->getUrl($key);
                 $body['modify_image_ref'] = [
                     'url' => $url,
                     'weight' => 1,
@@ -158,7 +166,7 @@ class ImageService implements ImageServiceInterface
         $resp = $this->mediaFetcher->fetchLumaImage($url);
         $content = $resp->body;
 
-        $cost = $this->calc->calculate(1, $model);
+        $cost = $this->calc->calculate(1, $model, params: $params);
 
         $img = imagecreatefromstring($content);
         if (!$img) {
@@ -200,7 +208,7 @@ class ImageService implements ImageServiceInterface
         );
 
         $entity->setOutputFile($file);
-        $entity->setState(State::COMPLETED);
+        $entity->markCompleted();
 
         return $entity;
     }

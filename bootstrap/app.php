@@ -7,6 +7,8 @@ use Plugin\Infrastructure\ThemePreviewResolver;
 use Presentation\Cookies\PreviewCookie;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\ServiceProviderInterface;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 
 // Make everything relative to the application root directory.
 chdir(dirname(__DIR__));
@@ -24,8 +26,12 @@ $providers = $container->get('providers');
 $bootstrappers = $container->get('bootstrappers');
 
 $previewCookie = $_COOKIE[PreviewCookie::NAME] ?? null;
+$themeCache = $container->get('config.enable_caching')
+    ? new FilesystemAdapter(directory: $container->get('config.dirs.cache'))
+    : null;
 $themePreviewResolver = new ThemePreviewResolver(
-    $container->get('config.dirs.extensions')
+    $container->get('config.dirs.extensions'),
+    $themeCache,
 );
 if (
     is_string($previewCookie)
@@ -36,10 +42,16 @@ if (
 
 $app = new Application(
     $container,
-    (bool) $container->get('config.enable_debugging')
+    (bool) $container->get('config.enable_debugging'),
+    $container->get(PerformanceRecorder::class),
 );
+$bootstrapStartedAt = hrtime(true);
 $app->addServiceProvider(...$providers)
     ->addBootstrapper(...$bootstrappers)
     ->boot();
+$container->get(PerformanceRecorder::class)->record(
+    'bootstrap.total',
+    PerformanceRecorder::elapsedMilliseconds($bootstrapStartedAt),
+);
 
 return $container;

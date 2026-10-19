@@ -11,6 +11,7 @@ use User\Domain\Entities\UserEntity;
 use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 use VisualStudio\Domain\Exceptions\VisualStudioProjectNotFoundException;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 interface VisualStudioProjectRepositoryInterface extends RepositoryInterface
 {
@@ -25,7 +26,12 @@ interface VisualStudioProjectRepositoryInterface extends RepositoryInterface
 
     public function filterByWorkspace(WorkspaceEntity $workspace): static;
 
+    public function filterByWorkFolder(WorkFolderEntity $folder): static;
+
     public function filterByUser(UserEntity $user): static;
+
+    /** @param Id|array<Id> $ids */
+    public function filterById(Id|array $ids): static;
 
     public function filterByStatus(string $status): static;
 

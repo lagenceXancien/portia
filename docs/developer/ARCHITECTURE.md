@@ -202,7 +202,7 @@ Avatawork n'est pas une SPA unique. L'architecture combine :
 - Alpine.js pour les interactions locales et composants de page ;
 - modules JavaScript chargés à la demande pour les surfaces lourdes ;
 - React 18 pour certaines expériences riches, notamment Visual Studio/XYFlow ;
-- Editor.js pour les documents structurés ;
+- Tiptap pour les documents structurés ;
 - Tailwind CSS 4 pour le design system utilitaire ;
 - Vite pour le développement, le bundling et le manifest d'assets.
 
@@ -213,12 +213,12 @@ flowchart TD
     HTML --> Alpine["Alpine.js : interactions locales"]
     HTML --> WebComponents["Composants web / modules lazy"]
     HTML --> React["React : surfaces graphiques"]
-    HTML --> Editor["Editor.js : documents structurés"]
+    HTML --> Editor["Tiptap : documents structurés"]
 ```
 
 `vite.config.js` possède plusieurs entrées : base, application, authentification, administration, Visual Studio partagé, présentation client publique, styles et icônes. La compilation écrit dans `public/`, conserve le reste du document root et produit un manifest. Les bundles générés ne constituent pas la source : une installation ou un déploiement doit exécuter `npm run build`.
 
-Les dépendances spécialisées incluent XYFlow, ApexCharts, WaveSurfer, KaTeX, highlight.js, morphdom, les plugins Editor.js, parsing de flux d'événements et composants de validation.
+Les dépendances spécialisées incluent XYFlow, ApexCharts, WaveSurfer, KaTeX, highlight.js, morphdom, les extensions Tiptap, parsing de flux d'événements et composants de validation.
 
 ## 7. Fournisseurs externes et ports d'adaptation
 

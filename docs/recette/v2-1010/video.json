@@ -1,0 +1,1056 @@
+{
+  "id": "video",
+  "title": "Studio Vidéo",
+  "intro": "Dans une agence, le Studio Vidéo sert à fabriquer en quelques minutes de courtes séquences animées avec l'IA. Par exemple pour donner du mouvement à un visuel validé par un client avant de le publier sur les réseaux sociaux, pour créer un plan d'ambiance pour un teaser, ou pour montrer une idée en réunion avant de décider d'un vrai tournage. On y écrit une consigne (on parle d'invite), on choisit un modèle (le moteur d'IA qui fabrique la vidéo), une durée et un format, puis on lance. Une génération vidéo consomme de vrais crédits et peut durer plusieurs minutes. Ce cahier est à la fois un test et un tutoriel. Vous parcourez chaque écran, du choix du modèle jusqu'à la Bibliothèque et au montage. Vous vérifiez que l'outil fait ce qu'il annonce, et vous comprenez à quoi sert chaque rubrique, chaque étape et chaque clic, pour pouvoir ensuite former vos collègues. Presque tout se teste sans rien dépenser. Seule la phase 5 lance des générations, trois courtes au plus. Comptez 90 minutes pour tout faire, ou une phase à la fois.",
+  "prereq": "Un compte déjà configuré sur recette.avatawork.com (passez d'abord le Module 0 « Premiers pas » si ce n'est pas fait), avec des crédits. Un crédit est l'unité qui sert à payer une génération. Avant de commencer, relevez votre solde dans Facturation. Règle d'or pour chaque génération. Prenez le modèle dont l'estimation affichée à l'écran est la plus basse, la durée la plus courte et la résolution la plus basse proposée. Les modèles, les durées et les prix de la recette sont réglés sur le serveur, ce cahier ne vous dit donc pas quel modèle choisir. C'est à vous de comparer les estimations. Prévoyez sous la main un ordinateur avec une fenêtre large (au moins 1 100 pixels, sinon les puces de réglage disparaissent), un téléphone, une image jpg, png ou webp, un collègue pour le partage, et si l'équipe de recette peut en préparer un, un compte presque vide de crédits.",
+  "phases": [
+    {
+      "id": "p1",
+      "title": "Premier contact",
+      "lead": "On ouvre le studio, on repère ses zones, on passe d'un studio à l'autre. Rien de payant ici.",
+      "why": "C'est la rubrique que vous montrerez en premier à un collègue qui découvre l'outil, ou à quelqu'un qui revient après plusieurs semaines. Avant de produire quoi que ce soit, il faut savoir où l'on est, où l'on écrit et comment on envoie. Prendre dix minutes ici évite de chercher les commandes au moment où un client attend sa vidéo.",
+      "steps": [
+        {
+          "id": "1.1",
+          "title": "Ouvrir le Studio Vidéo",
+          "why": "Le Studio Vidéo est l'atelier où l'on fabrique une vidéo à partir d'un texte, d'une image ou d'un modèle de départ. On y va dès qu'un besoin de mouvement apparaît, par exemple animer un visuel de campagne ou imaginer un plan d'ambiance. Repérer ses zones tout de suite évite de chercher plus tard. Le champ du bas est l'endroit où l'on décrit la vidéo. Les onglets du haut donnent accès à vos créations passées, aux modèles de départ et à la Bibliothèque. Si un lien « Configurer les modèles » remplace le champ, votre compte n'a aucun modèle vidéo disponible, et il n'y a rien d'autre à faire que le signaler.",
+          "what": "Que l'écran d'accueil du Studio Vidéo s'affiche sans erreur et qu'on comprenne où écrire.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, section « Applications », cliquez sur « Vidéo ».",
+              "why": "C'est l'entrée habituelle du studio. Si la ligne est grisée avec un cadenas, c'est que votre forfait n'inclut pas la vidéo (étape 7.2)."
+            },
+            {
+              "do": "Regardez l'écran sans cliquer. Vous devez voir le titre « Vidéo », la phrase « Utilisez votre imagination pour créer des vidéos incroyables. » et, en bas, le champ « Tapez une invite ici... ».",
+              "why": "Une invite est la consigne écrite que l'IA va suivre. Ce champ est donc l'endroit le plus important de l'écran, et c'est là que vous reviendrez à chaque vidéo."
+            },
+            {
+              "do": "Repérez en haut au centre les onglets « Créations », « Modèles », « Communauté » et « Bibliothèque ». Certains peuvent manquer, notez lesquels.",
+              "why": "« Créations » liste vos vidéos et images passées. « Modèles » propose des points de départ prêts à l'emploi et n'apparaît que s'il en existe au moins un. « Communauté » montre les créations partagées par d'autres et n'apparaît que lorsqu'assez de créations sont partagées. « Bibliothèque » ouvre la page qui range toutes vos vidéos."
+            },
+            {
+              "do": "Cliquez sur « Nouvelle vidéo » (le + en haut du menu).",
+              "why": "Pour repartir d'un écran vierge. C'est le geste à faire entre deux vidéos, pour ne pas traîner les réglages de la précédente."
+            }
+          ],
+          "tip": "Si la page vous renvoie à l'accueil, notez-le aussi.",
+          "say": "Retenez que le Studio Vidéo tient en trois zones, le champ de saisie en bas, les réglages juste dessous et les onglets en haut.",
+          "more": [
+            "Rechargez la page avec F5. L'écran est-il identique ?",
+            "Rétrécissez la fenêtre. Quelles zones disparaissent, et à partir de quelle largeur ? Le code masque les puces de réglage sous 1 024 pixels, vérifiez-le.",
+            "Sans rien lire de ce cahier, devinez à quoi servent les onglets du haut. Notez ce que vous avez compris."
+          ],
+          "expect": "Page « Vidéo » complète, aucune erreur, champ « Tapez une invite ici... » prêt à écrire, bouton d'envoi (flèche vers le haut) grisé tant qu'il n'y a pas de texte.",
+          "shot": "1.1"
+        },
+        {
+          "id": "1.2",
+          "title": "Passer d'un studio à l'autre",
+          "why": "Un projet d'agence mélange souvent image, vidéo et musique. Plutôt que de recopier votre texte d'un écran à l'autre, ce menu vous emmène dans le studio voisin en emportant l'invite déjà écrite. C'est pratique quand vous avez rédigé une idée et que vous hésitez entre en tirer une image fixe ou une vidéo. Depuis le Studio Image, quand une image terminée est ouverte, le même menu vous emmène vers la Vidéo avec cette image comme point de départ.",
+          "what": "Que le menu du nom du studio permette de changer de studio en emportant son texte.",
+          "how": [
+            {
+              "do": "Dans le champ, écrivez « Un chat roux marche sur un toit au lever du soleil ».",
+              "why": "Pour avoir un texte à transporter et vérifier qu'il ne se perd pas en route."
+            },
+            {
+              "do": "En haut à gauche, cliquez sur le nom « Vidéo » (petite flèche vers le bas). Un menu propose Image, Vidéo et Musique.",
+              "why": "Ce menu est le raccourci entre les trois studios. Il évite de repasser par le menu de gauche."
+            },
+            {
+              "do": "Choisissez « Image ». Le texte doit se retrouver dans le champ du Studio Image.",
+              "why": "Le menu confie votre texte au studio suivant juste avant de changer de page, c'est ce qui vous fait gagner la ressaisie."
+            },
+            {
+              "do": "Revenez au Studio Vidéo par le même menu.",
+              "why": "Pour vérifier que l'aller-retour fonctionne et que rien n'est perdu."
+            }
+          ],
+          "tip": "Le texte voyage quand vous passez par ce menu. Fermez-le avec la touche Échap si vous changez d'avis.",
+          "say": "Quand vous voulez essayer la même idée dans un autre studio, passez par le nom du studio en haut à gauche, votre texte vous suit.",
+          "more": [
+            "Faites la même chose avec un champ vide. Rien de bizarre ne doit apparaître.",
+            "Passez par « Musique ». Le texte suit-il aussi ?",
+            "Utilisez le bouton Précédent du navigateur après avoir changé de studio. Que devient votre texte ?"
+          ],
+          "expect": "Le texte est repris dans l'autre studio. Le menu se ferme au clic ailleurs ou avec Échap.",
+          "shot": null
+        },
+        {
+          "id": "1.3",
+          "title": "Un bouton d'envoi qui explique pourquoi il est grisé",
+          "why": "La flèche d'envoi lance la génération, donc dépense des crédits. Elle reste grisée tant qu'il manque quelque chose, par exemple une consigne ou une image obligatoire. Plutôt que de vous laisser deviner, l'infobulle nomme le premier élément qui manque. C'est le premier réflexe à transmettre à vos collègues quand ils se disent que l'outil est bloqué. Il faut aussi leur dire que la touche Entrée envoie la génération quand le bouton est actif, d'après le code.",
+          "what": "Que l'impossibilité d'envoyer soit expliquée à l'écran et non laissée à deviner.",
+          "how": [
+            {
+              "do": "Champ vide. Repérez le bouton rond avec une flèche vers le haut, en bas à droite du champ. Il est grisé.",
+              "why": "Il est grisé parce qu'il n'y a aucune consigne à envoyer."
+            },
+            {
+              "do": "Passez la souris dessus. Une infobulle donne la raison, par exemple « Écrivez une invite ».",
+              "why": "L'infobulle reprend exactement la condition qui bloque, c'est elle qu'il faut lire en cas de doute."
+            },
+            {
+              "do": "Écrivez quelques mots. Le bouton devient actif. Ne cliquez pas dessus et n'appuyez pas sur Entrée.",
+              "why": "Dès qu'il y a une consigne, le bouton s'active, ce qui prouve que l'écran sait ce qui lui manque. Un envoi lancerait une vraie génération payante."
+            },
+            {
+              "do": "Si le modèle demande une image de départ, lisez l'infobulle qui commence par « Ajoutez : » et notez-la.",
+              "why": "Certains modèles ne savent fabriquer une vidéo qu'à partir d'une image (phase 4). L'infobulle vous dit laquelle il attend."
+            }
+          ],
+          "tip": "Ne cliquez pas sur la flèche pour l'instant. Un envoi lance une vraie génération payante.",
+          "say": "Quand le bouton d'envoi est grisé, passez la souris dessus, l'infobulle dit ce qu'il manque.",
+          "more": [
+            "Collez un texte de 5 000 caractères. Le champ s'arrête-t-il de lui-même ? À partir de combien ?",
+            "Tapez uniquement des espaces. Le bouton reste-t-il grisé ? Notez ce que vous voyez.",
+            "Effacez votre texte. Le bouton se grise-t-il de nouveau, avec la même infobulle ?"
+          ],
+          "expect": "Une infobulle claire et en français sur le bouton grisé. Le bouton s'active dès que l'invite et les images demandées sont là.",
+          "shot": null
+        },
+        {
+          "id": "1.4",
+          "title": "Le panneau Réglages et le mode atelier",
+          "why": "Les réglages d'une vidéo (outil, modèle, durée, format, images de référence, style, Cinéma) sont disponibles de deux façons. Sous le champ, sous forme de puces. Ou tous ensemble, dans le panneau « Réglages » à droite. Ce sont les mêmes valeurs, modifier l'une met l'autre à jour. Le mode atelier ouvre côte à côte vos créations, au centre, et ce panneau. Il sert aux séances de travail où l'on regarde le résultat précédent, on ajuste un réglage et on relance. Pour un envoi rapide, l'écran simple suffit.",
+          "what": "Que tous les réglages se retrouvent au même endroit et que le mode atelier se comprenne.",
+          "how": [
+            {
+              "do": "En haut à droite, cliquez sur l'icône à curseurs (infobulle « Réglages »).",
+              "why": "Pour ouvrir le panneau qui rassemble l'outil, le modèle, ses paramètres, les images de référence et le style au même endroit."
+            },
+            {
+              "do": "Cliquez sur l'icône « Mode atelier » (infobulle « Mode atelier : vos créations et tous les réglages »). L'onglet « Créations » s'ouvre au centre et le panneau reste ouvert.",
+              "why": "Pour avoir sous les yeux le travail déjà fait et les réglages, sans changer de page."
+            },
+            {
+              "do": "Changez la durée dans le panneau, puis regardez la puce « Durée » sous le champ.",
+              "why": "Pour constater que panneau et puces pilotent les mêmes valeurs. C'est ce qui permet de choisir l'endroit le plus confortable."
+            },
+            {
+              "do": "Cliquez de nouveau sur « Mode atelier » pour revenir à l'écran simple, puis fermez le panneau avec la croix.",
+              "why": "Pour retrouver l'écran épuré, utile quand on n'a qu'une consigne à envoyer."
+            }
+          ],
+          "tip": "Le navigateur retient votre choix de mode atelier. Rechargez la page pour voir si l'écran s'ouvre directement en mode atelier.",
+          "say": "Quand vous itérez sur une vidéo, ouvrez le mode atelier, vous voyez vos créations et vos réglages en même temps.",
+          "more": [
+            "Ouvrez le panneau pendant qu'une vidéo est ouverte. Que montre-t-il ?",
+            "Changez de modèle avec le panneau ouvert. Tout se met-il à jour ?",
+            "Ouvrez le panneau sur une fenêtre étroite. Le champ de saisie reste-t-il utilisable ?"
+          ],
+          "expect": "Le panneau et les puces affichent les mêmes valeurs. Le mode atelier ouvre Créations et Réglages ensemble, et se referme proprement.",
+          "shot": "1.4"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "title": "Modèles et réglages",
+      "lead": "On choisit l'outil et le modèle, puis on règle durée, format et résolution. Rien de payant ici.",
+      "why": "Chaque vidéo est fabriquée par un modèle, c'est-à-dire un moteur d'IA fourni par un éditeur. Les modèles n'ont ni les mêmes capacités (partir d'une image, durée maximale, résolution) ni le même prix. Vous venez dans cette rubrique à chaque nouveau brief, pour arbitrer entre qualité, rapidité et coût avant de lancer quoi que ce soit.",
+      "steps": [
+        {
+          "id": "2.1",
+          "title": "Choisir un outil puis un modèle",
+          "why": "L'outil dit ce que la prochaine génération doit faire (créer une vidéo, la modifier, l'améliorer...). Le modèle est le moteur d'IA choisi pour réaliser cet outil. Vous venez ici dès que le brief change, par exemple quand il faut animer une image plutôt que partir d'un texte. La liste ne montre que les modèles de l'outil en cours, et ceux que votre forfait n'inclut pas sont rangés à la fin, atténués. Le nom d'un modèle ne dit rien de son prix, c'est l'estimation de l'étape 2.2 qui permet de comparer.",
+          "what": "Que la liste des modèles soit lisible, que le verrouillage par forfait se voie et que le modèle choisi soit bien celui qui travaillera.",
+          "how": [
+            {
+              "do": "Sous le champ de saisie, cliquez sur le nom du modèle (il porte deux petites flèches).",
+              "why": "C'est le seul endroit où le modèle en cours est écrit en toutes lettres, et le chemin vers la liste complète."
+            },
+            {
+              "do": "La fenêtre « Modes & Modèles » s'ouvre. Lisez les cartes avec leur nom, leur éditeur et leur description. Survolez les petites icônes quand elles existent (« Expérimental », « Optimisé pour la vitesse »).",
+              "why": "La description est votre seule aide pour choisir sans connaître les noms. Les icônes signalent un modèle encore en rodage et un modèle pensé pour aller vite."
+            },
+            {
+              "do": "Dans « Rechercher des modèles », tapez « Kling » (ou le nom d'un autre modèle de la liste) puis effacez.",
+              "why": "Quand la liste est longue, la recherche permet de retrouver un modèle sans la faire défiler. Elle porte sur le nom et la description."
+            },
+            {
+              "do": "Cliquez sur une carte.",
+              "why": "Pour choisir le modèle. La fenêtre se ferme et son nom s'affiche sous le champ. D'après le code, changer de modèle remet les réglages à leurs valeurs d'origine et retire les images déjà ajoutées."
+            },
+            {
+              "do": "S'il y a une puce avec le nom d'un outil (par exemple « Créer ») avant le modèle, ouvrez-la et choisissez un autre outil (« Référence », « Modifier », « Améliorer »...).",
+              "why": "Pour dire au studio ce que vous voulez faire. D'après le studio, « Créer » part d'une invite, d'une image ou de plusieurs images. « Référence » guide le style ou la continuité avec des images. « Modifier » transforme une vidéo existante. « Mouvement » contrôle la caméra. « Améliorer » augmente la netteté ou la résolution. « Synchronisation labiale » cale une voix sur un visage. « Échanger » remplace un visage ou un élément. « Son » ajoute de l'ambiance sonore. La liste des modèles se filtre selon l'outil, et la puce n'apparaît que si votre compte a des modèles pour plusieurs outils."
+            }
+          ],
+          "tip": "Un modèle en grisé avec « Mettre à niveau le forfait » est hors de votre forfait. Au survol d'une carte, l'icône d'épingle garde vos modèles favoris en tête de liste, et une petite flèche ouvre la page de détails du modèle. Le studio se souvient du dernier modèle utilisé pour une génération.",
+          "say": "Quand vous changez de modèle, vérifiez le prix affiché avant de lancer, le nom ne vous dit pas ce que ça coûte.",
+          "more": [
+            "Épinglez deux modèles puis rechargez la page. Sont-ils toujours en tête ?",
+            "Cliquez sur un modèle grisé. Où arrivez-vous, et le message est-il clair ?",
+            "Sans connaître les noms, pourriez-vous choisir un modèle « rapide » ou « économique » ? Sinon, que manque-t-il à l'écran ?"
+          ],
+          "expect": "Le modèle choisi s'affiche sous le champ. Les modèles hors forfait sont grisés et renvoient vers la Facturation. La recherche et l'épinglage fonctionnent.",
+          "shot": "2.1"
+        },
+        {
+          "id": "2.2",
+          "title": "Durée, format et résolution",
+          "why": "La durée est la longueur de la vidéo, en secondes. Le format donne ses proportions, par exemple plus haut que large pour un contenu vertical de réseau social, ou plus large que haut pour un écran de télévision, selon ce que propose le modèle. La résolution est la finesse de l'image, c'est-à-dire le nombre de points qui la composent. Le prix estimé dépend des réglages que le modèle déclare, le plus souvent la durée et la résolution, vous le constaterez en changeant les valeurs. Pour essayer une idée, on prend donc une vidéo courte en basse résolution, parce qu'un essai raté coûte alors moins cher. On monte en qualité seulement quand l'idée est validée avec le client.",
+          "what": "Que les puces de réglage soient compréhensibles et que le prix annoncé suive la durée choisie.",
+          "how": [
+            {
+              "do": "Sur ordinateur, repérez sous le champ les puces « Durée », « Format » et « Résolution » (selon le modèle).",
+              "why": "Ce sont les trois réglages qui comptent le plus, placés sous la main. Ils ne s'affichent qu'à partir de 1 024 pixels de large."
+            },
+            {
+              "do": "Cliquez sur « Durée » et choisissez la valeur la plus courte de la liste.",
+              "why": "La durée courte est le point de départ d'un essai économique. Les valeurs proposées viennent du modèle, pas du studio."
+            },
+            {
+              "do": "Regardez le nombre à côté de la petite pile de pièces, à droite du champ. C'est le prix estimé en crédits. Notez-le.",
+              "why": "L'estimation se recalcule à chaque réglage. L'infobulle parle d'un minimum parce que le coût final est calculé à l'arrivée de la vidéo, il peut donc différer légèrement."
+            },
+            {
+              "do": "Choisissez la durée la plus longue, notez le nouveau prix, puis revenez à la plus courte.",
+              "why": "Pour voir par vous-même comment le prix évolue avec la durée, et savoir expliquer à un collègue pourquoi une vidéo longue coûte plus."
+            },
+            {
+              "do": "Rouvrez la puce et choisissez « Automatique ».",
+              "why": "Pour retirer votre choix et laisser le modèle appliquer sa propre valeur par défaut."
+            }
+          ],
+          "tip": "En général, le moins cher est la durée la plus courte avec la résolution la plus basse. Comparez trois modèles de cette façon et gardez celui dont l'estimation est la plus basse pour la suite du cahier.",
+          "say": "Quand vous testez une idée, prenez la durée la plus courte et la résolution la plus basse, vous montez en qualité quand le client a validé.",
+          "more": [
+            "Trouvez un modèle sans puce « Durée ». Que se passe-t-il pour le prix ?",
+            "Choisissez une durée puis changez de modèle. Le réglage est-il conservé ou remis à zéro ? D'après le code, il est remis à zéro.",
+            "Sur une fenêtre de moins de 1 000 pixels de large, où sont passées les puces ?"
+          ],
+          "expect": "Les puces affichent la valeur choisie. Le prix change avec la durée, et avec la résolution quand elle compte. « Automatique » remet la valeur par défaut du modèle.",
+          "shot": null
+        },
+        {
+          "id": "2.3",
+          "title": "Options avancées et Réinitialiser",
+          "why": "Les puces ne montrent que trois réglages. La fenêtre « Options » liste tous ceux que le modèle propose, les courants d'abord et les experts ensuite. Selon le modèle, on y trouve par exemple la génération du son, une graine (un nombre qui sert à tenter de retrouver un résultat proche) ou l'invite négative, qui décrit ce que vous ne voulez pas voir à l'image. On y vient quand le résultat n'est pas celui du brief et qu'une puce ne suffit pas. Le bouton « Réinitialiser » sert à repartir proprement des valeurs d'origine du modèle.",
+          "what": "Que les réglages détaillés soient trouvables, que leur modification se voie et qu'on puisse tout remettre à zéro.",
+          "how": [
+            {
+              "do": "Cliquez sur l'engrenage à droite des puces (infobulle « Afficher les options liées au modèle »). La fenêtre « Options » s'ouvre.",
+              "why": "C'est la porte d'entrée vers tous les réglages du modèle. Elle reste visible même sur petit écran, où les puces ont disparu."
+            },
+            {
+              "do": "Parcourez les réglages du modèle. Changez-en deux, par exemple la durée et le format.",
+              "why": "Pour voir comment le modèle présente ses options et vérifier que les puces suivent vos changements."
+            },
+            {
+              "do": "Fermez avec « Confirmer ». Un point rouge apparaît sur l'engrenage.",
+              "why": "Le point rouge rappelle que des réglages s'écartent des valeurs d'origine. Il apparaît aussi quand le Cinéma est activé."
+            },
+            {
+              "do": "Rouvrez « Options » et cliquez sur « Réinitialiser ». Les valeurs reviennent à celles du modèle et le point rouge disparaît.",
+              "why": "Pour repartir de zéro en un clic. D'après le code, ce bouton retire aussi les images que vous aviez ajoutées, vérifiez-le."
+            },
+            {
+              "do": "S'il existe un champ d'invite négative (texte d'aide « Tapez l'invite négative ici »), écrivez « flou, texte parasite ».",
+              "why": "Pour dire au modèle ce qu'il doit éviter. Tous les modèles ne proposent pas ce champ."
+            }
+          ],
+          "tip": "Les mêmes réglages existent dans le panneau « Réglages » de l'étape 1.4. Changez-en un à un endroit et vérifiez qu'il bouge à l'autre.",
+          "say": "Quand les puces ne suffisent pas, ouvrez l'engrenage, et utilisez Réinitialiser pour repartir des valeurs du modèle.",
+          "more": [
+            "Dans un champ numérique, entrez une valeur trop grande ou négative. Que répond l'écran ?",
+            "Changez de modèle alors que des réglages sont modifiés. Que deviennent-ils ?",
+            "Ouvrez « Options » sur un modèle d'outil « Améliorer ». Les réglages ont-ils du sens sans connaître le métier ?"
+          ],
+          "expect": "Les réglages modifiés se signalent par le point rouge. « Réinitialiser » remet tout au défaut. Aucune valeur impossible n'est acceptée en silence.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "title": "Écrire et mettre en forme",
+      "lead": "L'invite, ses aides, les styles, le Cinéma et les modèles de départ. Ne lancez aucune génération ici.",
+      "why": "L'invite décide en grande partie du résultat. Cette rubrique rassemble ce qui vous aide à bien la formuler (les aides à l'écriture), à lui donner une signature visuelle (les styles et le Cinéma) ou à ne pas partir de zéro (les modèles de départ). En agence, c'est ici qu'on injecte l'ambiance d'un client et qu'on fait gagner du temps aux collègues moins expérimentés.",
+      "steps": [
+        {
+          "id": "3.1",
+          "title": "Écrire l'invite et ses aides",
+          "why": "Une bonne invite décrit une scène en quelques phrases, par exemple le sujet, le lieu, la lumière et le mouvement de caméra. Trois aides existent pour les moments où l'inspiration manque. « Surprenez-moi » demande au studio d'écrire une invite à votre place. « Améliorer » réécrit votre texte en une consigne plus complète pour la vidéo. L'éditeur de prompt ouvre une discussion pour affiner le texte pas à pas. D'après le code, « Surprenez-moi » et « Améliorer » consomment des crédits par défaut (la plateforme peut désactiver cette facturation). Le « Améliorer » du champ n'a rien à voir avec le bouton « Améliorer » sous une vidéo terminée, qui sert à l'agrandir et l'affiner (étape 6.3).",
+          "what": "Que les aides à l'écriture produisent un texte utile et qu'on sache lesquelles peuvent coûter des crédits.",
+          "how": [
+            {
+              "do": "Champ vide. Repérez le bouton « Surprenez-moi » dans le champ et cliquez dessus. Un texte s'écrit lettre par lettre.",
+              "why": "Pour obtenir une idée de départ quand vous n'en avez pas. Le texte est écrit dans le champ, jamais envoyé tout seul."
+            },
+            {
+              "do": "Effacez-le, écrivez « une tasse de café fumante sur une table en bois », attendez une seconde, puis cliquez sur « Améliorer » à la fin du texte.",
+              "why": "Le bouton apparaît au bout du texte quand vous avez fini de taper. Il transforme une phrase courte en consigne plus riche. Comparez les deux versions pour juger de l'apport."
+            },
+            {
+              "do": "Cliquez sur l'icône de bulle en haut à droite (infobulle « Éditeur de prompt »). Une discussion flottante s'ouvre avec votre texte en citation. Demandez « rends-le plus cinématographique ».",
+              "why": "Pour affiner par un échange, comme avec un collègue, plutôt qu'en une seule réécriture."
+            },
+            {
+              "do": "Sous la réponse, cliquez sur l'icône « Utiliser ce texte ». Le message « Ajouté au formulaire. » s'affiche et le champ est mis à jour.",
+              "why": "Pour copier la réponse choisie dans le champ. Rien n'est envoyé tant que vous ne cliquez pas sur la flèche."
+            }
+          ],
+          "tip": "Relevez votre solde avant et après chaque aide pour voir ce qu'elle coûte. Le coût de l'éditeur de prompt n'a pas été vérifié dans le code. Si un de ces boutons est absent, notez-le.",
+          "say": "Quand vous manquez d'idées, utilisez Surprenez-moi, quand vous avez une idée courte, utilisez Améliorer, et n'oubliez pas que ces aides peuvent coûter des crédits.",
+          "more": [
+            "Le bouton « Améliorer » est-il visible quand le champ est vide ?",
+            "Cliquez deux fois très vite sur « Surprenez-moi ». Un seul texte doit s'écrire.",
+            "Fermez la discussion flottante en pleine réponse, puis rouvrez-la. Retrouvez-vous votre échange ?"
+          ],
+          "expect": "Le texte apparaît dans le champ sans jamais être envoyé tout seul. En cas d'échec, un message en français, par exemple « Impossible d'écrire une invite. Veuillez réessayer. ».",
+          "shot": null
+        },
+        {
+          "id": "3.2",
+          "title": "Les styles",
+          "why": "Un style est un complément de rendu, par exemple « lumière dorée, grain fin », que le studio ajoute à la fin de votre invite au moment de l'envoi. Il se reconnaît à son nom court précédé d'un dièse. Quand un client a une ambiance maison, on la capture une fois en style, et toute l'équipe l'applique en un clic au lieu de recopier les mêmes mots dans chaque invite. Il existe trois familles. Les styles fournis par Avatawork, les vôtres, et ceux partagés par l'équipe. Quand vous créez un style, l'image que vous ajoutez sert de vignette pour le reconnaître, elle n'est jamais envoyée au modèle.",
+          "what": "Qu'on applique un style en un clic, qu'on puisse en créer un et qu'on sache ce qu'il ajoute au texte.",
+          "how": [
+            {
+              "do": "Sur ordinateur, cliquez sur la puce « Style » sous le champ et choisissez un style dans le menu.",
+              "why": "Pour appliquer une ambiance sans écrire un mot. Le menu ne montre que quelques styles, le vôtre d'abord, puis ceux de l'équipe, puis ceux d'Avatawork."
+            },
+            {
+              "do": "Dans le même menu, cliquez sur « Tous les styles ». La fenêtre « Styles » s'ouvre avec les onglets Tous, Avatawork, Les miens, Équipe, et la recherche « Rechercher un style ».",
+              "why": "Pour parcourir la bibliothèque complète quand le menu ne suffit pas, et savoir d'où vient chaque style."
+            },
+            {
+              "do": "Si le bouton « Créer » est présent, cliquez dessus. Ajoutez une image (jpg, png ou webp), tapez le nom court « #test » et le rendu « lumière dorée, grain fin », gardez « Moi seulement », puis « Créer et appliquer ». Notez le message qui suit.",
+              "why": "Pour enregistrer une ambiance réutilisable. Le nom court est le repère, le rendu est le texte ajouté à vos invites, « Moi seulement » garde le style privé."
+            },
+            {
+              "do": "Retirez le style avec « Aucun » dans le menu de la puce.",
+              "why": "Pour repartir d'une invite sans ajout."
+            }
+          ],
+          "tip": "Un style ajoute son texte à votre invite au moment de l'envoi. Le texte que vous voyez dans le champ ne change pas.",
+          "say": "Quand une ambiance revient souvent, créez-en un style, toute l'équipe pourra l'appliquer en un clic.",
+          "more": [
+            "Tapez un nom court de plus de 40 caractères. Que fait le champ ?",
+            "Laissez « Le rendu, en quelques mots » vide. Le bouton « Créer et appliquer » reste-t-il grisé ?",
+            "Passez votre style en « Toute l'équipe », puis demandez à un collègue de le chercher dans l'onglet « Équipe »."
+          ],
+          "expect": "Le style choisi apparaît sur la puce. La création confirme par un message du type « Style #test créé et appliqué. ». « Aucun » le retire.",
+          "shot": "3.2"
+        },
+        {
+          "id": "3.3",
+          "title": "Le panneau Cinéma",
+          "why": "Le Cinéma traduit des choix de réalisateur en consigne pour le modèle. Vous choisissez un mouvement de caméra, un type d'objectif, une focale (qui règle l'ouverture du champ), une ouverture, un type de plan, une pellicule, un look de film, une lumière ou une palette de couleurs. Le studio les écrit pour vous en une phrase en anglais, la langue que suit le modèle. Cela vous évite d'en connaître le vocabulaire. Le modèle reste libre de suivre ou non cette phrase. Tant que vous laissez « Automatique », rien n'est ajouté. Le Cinéma n'est proposé que pour les modèles qui reçoivent une invite.",
+          "what": "Que les réglages de caméra se choisissent simplement et se retrouvent dans la demande envoyée.",
+          "how": [
+            {
+              "do": "Ouvrez « Options » (engrenage), repérez le bloc « Cinéma » et activez l'interrupteur à droite.",
+              "why": "Tant que l'interrupteur est coupé, aucun choix n'est ajouté à l'invite. Vos choix sont gardés si vous le coupez."
+            },
+            {
+              "do": "Parcourez les onglets « Setup », « Caméra », « Look », « Palette » et « Lumière ». Dans « Caméra », choisissez « Travelling » en cliquant la carte ou à la molette. Dans « Setup », choisissez la focale « 35 mm ».",
+              "why": "Le travelling est un mouvement de caméra qui accompagne le sujet. La focale règle l'ouverture du champ. Chaque onglet regroupe des réglages qui vont ensemble, les mouvements dans « Caméra », l'optique dans « Setup »."
+            },
+            {
+              "do": "Dans « Palette » ou « Lumière », cliquez sur une vignette pour la choisir. La première vignette s'appelle « Automatique ».",
+              "why": "Une palette fixe les couleurs dominantes, une lumière fixe l'éclairage. « Automatique » laisse le modèle décider."
+            },
+            {
+              "do": "Fermez avec « Confirmer ». Une ligne sous le champ liste vos choix. Retirez-en un avec sa petite croix.",
+              "why": "Cette ligne permet de contrôler d'un coup d'œil ce qui sera ajouté à l'invite. La croix remet le réglage sur Automatique."
+            },
+            {
+              "do": "Rouvrez le panneau et cliquez sur « Tout réinitialiser ».",
+              "why": "Pour effacer tous les choix du Cinéma d'un coup. Ce bouton est distinct du « Réinitialiser » des options."
+            }
+          ],
+          "tip": "À l'envoi, vos choix s'ajoutent au texte sous forme d'une phrase en anglais qui commence par « Cinematic: ». Vous la retrouverez sous la vidéo à l'étape 6.1. Dites si cela vous surprend.",
+          "say": "Quand vous voulez un rendu de cinéma sans connaître le jargon, activez le Cinéma et choisissez vos réglages dans les onglets.",
+          "more": [
+            "Dans « Palette », créez une palette avec « Nouvelle palette », saisissez un code couleur faux comme « zzz ». Que répond l'écran ?",
+            "Ajoutez des couleurs à une palette jusqu'à ce que le bouton « + » disparaisse. À combien de couleurs ? Le code en prévoit 12.",
+            "L'onglet « Setup » est-il en français ? Notez-le s'il reste en anglais."
+          ],
+          "expect": "Les choix se voient sur la ligne sous le champ, se retirent un par un ou tous ensemble. L'interrupteur coupé désactive le Cinéma sans perdre vos choix.",
+          "shot": "3.3"
+        },
+        {
+          "id": "3.4",
+          "title": "Les modèles de départ",
+          "why": "Un modèle de départ est une recette prête à l'emploi. Elle préremplit l'invite, choisit le modèle de vidéo et fixe certains réglages. Certaines recettes demandent aussi une image. En agence, c'est utile pour un format qui revient, comme un teaser produit, et pour qu'un collègue débutant parte d'un point de départ déjà réglé. Attention au vocabulaire. Le mot « modèle » désigne ici une recette, alors que « modèle » dans la liste de l'étape 2.1 désigne le moteur d'IA. Une recette verrouillée cache son contenu, vous ne voyez alors que son nom. Un cadenas sur une carte signale un modèle de départ que votre forfait n'inclut pas.",
+          "what": "Que les modèles de départ s'appliquent en un clic et que ceux qui sont hors forfait soient signalés.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Modèles » en haut. S'il manque, notez-le.",
+              "why": "C'est le catalogue des recettes. L'onglet n'existe que s'il y en a au moins une d'active."
+            },
+            {
+              "do": "Survolez quelques cartes. Certaines jouent un aperçu en vidéo.",
+              "why": "Pour juger du résultat attendu avant de choisir, sans rien lancer."
+            },
+            {
+              "do": "Cliquez sur une carte. L'onglet se ferme et une puce au nom du modèle de départ apparaît dans la zone de saisie. Lisez le champ, texte prérempli ou message qui commence par « Prêt ».",
+              "why": "La recette est appliquée. Si elle est modifiable, son texte s'écrit dans le champ et vous pouvez le réécrire. Si elle est verrouillée, le champ vous dit qu'elle a tout ce qu'il lui faut."
+            },
+            {
+              "do": "Si le modèle demande une image, le bouton d'envoi reste grisé. Lisez son infobulle (par exemple « Ajoutez une image de départ pour utiliser ce modèle »). La fenêtre « Options » peut s'ouvrir d'elle-même, fermez-la avec « Confirmer ».",
+              "why": "Certaines recettes ne fonctionnent qu'avec une image. Le studio vous le dit plutôt que de laisser le bouton muet."
+            },
+            {
+              "do": "Retirez le modèle avec la croix qui apparaît au survol de sa puce (infobulle « Effacer le modèle »).",
+              "why": "Pour revenir à une saisie libre. Le texte prérempli est effacé avec la recette."
+            }
+          ],
+          "tip": "Sur grand écran, cinq modèles s'affichent aussi au-dessus du champ avec une carte « Voir tous les modèles ». Un cadenas en haut à droite d'une carte veut dire modèle hors forfait.",
+          "say": "Quand un format se répète, partez d'un modèle de départ, ne confondez pas avec le modèle d'IA qui fabrique la vidéo.",
+          "more": [
+            "Cliquez sur une carte avec cadenas. Où arrivez-vous ?",
+            "Choisissez un modèle de départ, puis cherchez à changer de modèle de vidéo. La puce du modèle est-elle encore là ?",
+            "Faites défiler l'onglet jusqu'au bout et utilisez « Charger plus » s'il existe."
+          ],
+          "expect": "Le modèle de départ se met en place en un clic, ses exigences (image, texte) sont dites par l'infobulle du bouton, et la croix le retire.",
+          "shot": "3.4"
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "title": "Image vers vidéo",
+      "lead": "Partir d'une image venue de l'ordinateur, de la Bibliothèque ou du Studio Image. Aucune génération ici.",
+      "why": "Une vidéo qui part d'une image existante donne en général plus de maîtrise sur le point de départ que le texte seul. C'est le cas typique d'une affiche, d'un packshot (la photo d'un produit sur fond neutre) ou d'une photo de campagne que le client a déjà validée et que l'on veut animer. Cette rubrique montre les trois façons d'amener l'image dans le studio.",
+      "steps": [
+        {
+          "id": "4.1",
+          "title": "Ajouter une image depuis l'ordinateur",
+          "why": "L'image de départ est la première image de la vidéo, celle que le modèle va animer. On parle d'image vers vidéo. Certains modèles acceptent aussi une image de fin, qui sera la dernière image. L'ordre des images décide alors de laquelle est le départ et de laquelle est la fin. Choisissez cette voie pour une photo qui n'existe que sur votre ordinateur, un packshot fourni par le client par exemple. Pensez à ajouter vos images après avoir choisi le modèle, car d'après le code, changer de modèle retire les images déjà ajoutées.",
+          "what": "Qu'une image ajoutée devienne l'image de départ, avec un ordre lisible quand le modèle en accepte deux.",
+          "how": [
+            {
+              "do": "Choisissez un modèle qui accepte des images (le bouton « + » apparaît à gauche des puces, infobulle « Ajouter des images »). S'il n'apparaît pas, essayez un autre modèle.",
+              "why": "Tous les modèles ne savent pas partir d'une image. Le « + » n'est affiché que s'il y a quelque chose à ajouter."
+            },
+            {
+              "do": "Cliquez sur « + ». Si un menu propose des lignes marquées « Ordinateur » et « Bibliothèque », choisissez la ligne « Ordinateur », puis une image jpg, png ou webp.",
+              "why": "Pour envoyer un fichier de votre poste. Les formats jpg, png et webp sont ceux que le studio accepte."
+            },
+            {
+              "do": "Une vignette apparaît. Cliquez dessus pour déplier la pile, survolez-la pour voir sa croix de retrait.",
+              "why": "La pile garde la place quand il y a plusieurs images. La croix permet de retirer une image ajoutée par erreur."
+            },
+            {
+              "do": "Si le modèle accepte une deuxième image, ajoutez-en une, ouvrez le panneau « Réglages » et utilisez les flèches « Avancer » et « Reculer » pour inverser les deux. Les étiquettes disent laquelle est « Image de départ » et laquelle est « Image de fin ».",
+              "why": "Pour choisir quelle image ouvre la vidéo et laquelle la termine. L'ordre décide du rôle de chaque image."
+            }
+          ],
+          "tip": "Vous pouvez aussi glisser une image depuis votre bureau directement sur la zone de saisie.",
+          "say": "Quand vous partez d'une image, vérifiez dans le panneau Réglages laquelle est l'image de départ et laquelle est l'image de fin.",
+          "more": [
+            "Ajoutez plus d'images que la limite du modèle. Quel message apparaît ?",
+            "Glissez un fichier qui n'est pas une image, ou un fichier très lourd. Le refus est-il clair ?",
+            "Changez de modèle après avoir ajouté l'image. Est-elle conservée ? D'après le code, elle est retirée, notez ce que vous constatez."
+          ],
+          "expect": "Les images ajoutées s'affichent en vignettes, dans le bon ordre, avec leur rôle (départ, fin). Chaque refus a un message en français.",
+          "shot": null
+        },
+        {
+          "id": "4.2",
+          "title": "Ajouter une image depuis la Bibliothèque ou les Créations",
+          "why": "La Bibliothèque garde les images que vous avez déjà fabriquées dans le Studio Image, et l'onglet « Créations » les liste aussi. Les réutiliser évite de les télécharger puis de les renvoyer. La plateforme vérifie elle-même vos droits d'accès à l'image, rien n'est copié inutilement. C'est la voie naturelle quand un visuel vient d'être généré par vous ou par un collègue. Si l'image est introuvable, ou si vous n'y avez pas accès, le studio vous le dit.",
+          "what": "Que l'on retrouve et réutilise ses images sans les télécharger de nouveau.",
+          "how": [
+            {
+              "do": "Avec un modèle qui accepte des images, cliquez sur « + » puis sur la ligne marquée « Bibliothèque ».",
+              "why": "Pour choisir parmi les images déjà générées plutôt que d'aller chercher un fichier sur l'ordinateur."
+            },
+            {
+              "do": "La fenêtre « Vos images générées » s'ouvre. Cochez une image et cliquez sur « Utiliser cette image ».",
+              "why": "Le nombre d'images choisissables est limité par le modèle. Le message à côté du titre indique le maximum."
+            },
+            {
+              "do": "Autre chemin. Onglet « Créations », bouton « Images », puis « Utiliser comme départ » à côté d'une image.",
+              "why": "Pour partir d'une création récente sans ouvrir de fenêtre. Si le modèle en cours n'accepte pas d'image de départ, le studio en choisit un de votre forfait qui l'accepte, et vous le dit."
+            },
+            {
+              "do": "Lisez la notification. Elle dit soit « ... est l'image de départ de la vidéo », soit que le studio a changé de modèle pour en prendre un qui accepte une image de départ.",
+              "why": "Pour ne pas être surpris par un changement de modèle, donc de prix. Relisez l'estimation après un tel changement."
+            }
+          ],
+          "tip": "Sans image dans la Bibliothèque, la fenêtre dit « Aucune image générée pour le moment. Créez une image, elle apparaîtra ici. ». Faites alors l'étape 4.1 à la place.",
+          "say": "Quand l'image existe déjà dans la plateforme, prenez-la dans la Bibliothèque, pas besoin de la retélécharger.",
+          "more": [
+            "Cochez plus d'images que le modèle n'en accepte. Que répond l'écran ?",
+            "Cochez une image puis fermez la fenêtre sans valider. Rien ne doit être ajouté.",
+            "À côté du titre de la fenêtre, le mot « maximum » est-il en français ? Notez-le."
+          ],
+          "expect": "L'image choisie arrive dans la pile de départ, un message l'annonce, et le studio ne perd pas votre texte.",
+          "shot": null
+        },
+        {
+          "id": "4.3",
+          "title": "« Animer en vidéo » depuis le Studio Image",
+          "why": "C'est le chemin le plus court pour animer une image que vous venez de créer. Le bouton « Animer en vidéo » ouvre le Studio Vidéo avec cette image déjà posée comme première image. Il évite de passer par la Bibliothèque. L'adresse porte l'identifiant de l'image et le studio ne l'utilise qu'une fois, pour qu'un rechargement de page ne l'ajoute pas une seconde fois. Si votre forfait n'a aucun modèle capable de partir d'une image, un message vous l'explique.",
+          "what": "Que la passerelle depuis une image mène au Studio Vidéo avec l'image déjà en place.",
+          "how": [
+            {
+              "do": "Menu « Image ». Ouvrez une image déjà créée (dans « Créations » ou la Bibliothèque).",
+              "why": "Le bouton n'existe que sur une image terminée, il faut donc une image prête."
+            },
+            {
+              "do": "Sous l'image, cliquez sur « Animer en vidéo ». Dans la Bibliothèque, le même choix se trouve dans le menu « ... » de l'image.",
+              "why": "Pour passer d'un studio à l'autre en emportant l'image, sans rien retélécharger."
+            },
+            {
+              "do": "Le Studio Vidéo s'ouvre. Lisez la notification et vérifiez la vignette dans la pile.",
+              "why": "La notification confirme que l'image est en place, ou que le studio a changé de modèle pour en prendre un qui accepte une image de départ."
+            },
+            {
+              "do": "Rechargez la page avec F5. L'image ne doit pas se rattacher une seconde fois.",
+              "why": "Pour vérifier que l'ajout automatique ne se répète pas à chaque rechargement."
+            }
+          ],
+          "tip": "Si l'image n'a pas de bouton « Animer en vidéo », vérifiez qu'elle est terminée et que le Studio Vidéo est ouvert à votre compte. Notez le cas.",
+          "say": "Quand une image est validée, cliquez sur Animer en vidéo, elle devient la première image de la vidéo.",
+          "more": [
+            "Modifiez l'adresse en /app/video?image=abc (une image qui n'existe pas). Le message « Cette image est introuvable ou n'est plus accessible. » s'affiche-t-il ?",
+            "Essayez avec l'image d'un collègue qui ne l'a pas partagée.",
+            "Si votre forfait n'a aucun modèle avec image de départ, un message le dit-il clairement ?"
+          ],
+          "expect": "Le Studio Vidéo s'ouvre avec l'image en vignette et une notification. Après un rechargement, l'image n'est pas rajoutée.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "title": "Générer, coûts et erreurs",
+      "lead": "La seule phase qui dépense des crédits. Trois générations au plus, courtes, avec le modèle dont l'estimation est la plus basse.",
+      "why": "C'est le moment où l'on dépense pour de vrai. Vous y apprenez les réflexes qui évitent les mauvaises surprises en production. Lire le prix avant d'envoyer, ne pas relancer pendant l'attente, comprendre un échec et savoir ce qui est facturé ou rendu. À transmettre à toute personne qui lancera des générations pour un client.",
+      "steps": [
+        {
+          "id": "5.1",
+          "title": "Lire l'estimation avant d'envoyer",
+          "why": "Avant de lancer, le studio affiche à droite du champ le prix estimé en crédits, à côté d'une petite pile de pièces. Votre solde se consulte dans Facturation. Lire cette estimation avant chaque envoi évite de découvrir après coup qu'une vidéo longue en haute résolution a coûté bien plus que prévu. Comparer deux ou trois modèles pour la même durée permet de choisir en connaissance de cause. L'infobulle parle d'un minimum. Le coût final est calculé à l'arrivée, il peut donc être un peu différent.",
+          "what": "Que le prix annoncé avant l'envoi existe, suive les réglages et se comprenne sans explication.",
+          "how": [
+            {
+              "do": "Choisissez le modèle dont l'estimation est la plus basse parmi ceux que vous avez comparés, la durée la plus courte et la résolution la plus basse.",
+              "why": "Pour que votre essai coûte le moins possible. Vous gardez le budget pour les vraies productions."
+            },
+            {
+              "do": "Écrivez « Un plan large d'un marché de Treichville au lever du jour, lumière douce, caméra fixe. »",
+              "why": "Une invite simple et précise, qui montre un lieu, un cadrage, une lumière et un mouvement de caméra."
+            },
+            {
+              "do": "Repérez le nombre à côté de la petite pile de pièces, juste avant la flèche d'envoi. Passez la souris dessus et lisez l'infobulle « Crédits minimum requis pour utiliser ce modèle ».",
+              "why": "Pour savoir ce que la génération va coûter au moins, avant de cliquer."
+            },
+            {
+              "do": "Ouvrez le menu de votre profil, « Facturation », et notez « Total des crédits restants » avant d'aller plus loin.",
+              "why": "Sans ce chiffre de départ, vous ne pourrez pas vérifier ce qui a été débité à l'étape 5.4."
+            }
+          ],
+          "tip": "Prenez une capture du nombre avant d'envoyer, elle servira à l'étape 5.4. Si aucun nombre n'apparaît, notez-le. Le modèle n'a pas de prix, ou le compte n'affiche pas les crédits.",
+          "say": "Quand vous êtes sur le point de lancer, lisez le nombre à côté de la pile de pièces, c'est ce que vous allez payer au minimum.",
+          "more": [
+            "Changez de modèle et comparez trois estimations pour la même durée.",
+            "Ajoutez un style ou un réglage Cinéma. Le prix bouge-t-il ?",
+            "L'infobulle dit « minimum ». Comprenez-vous si le coût final peut être plus élevé ?"
+          ],
+          "expect": "Un nombre de crédits visible, qui change avec la durée (et la résolution), noté avant l'envoi.",
+          "shot": "5.1"
+        },
+        {
+          "id": "5.2",
+          "title": "Lancer une génération courte",
+          "why": "Votre demande part chez le fournisseur du modèle, qui la met en file d'attente. L'attente va de quelques dizaines de secondes à plusieurs minutes. D'après le code, le studio vérifie l'avancement toutes les cinq secondes, et vous pouvez quitter la page sans perdre la vidéo. À l'envoi, le champ de saisie se vide, votre texte est conservé dans la vidéo et revient avec « Remixer ».",
+          "what": "Que la génération démarre, informe de l'attente et aboutisse.",
+          "how": [
+            {
+              "do": "Cliquez sur la flèche d'envoi. L'écran affiche « Préparation... » puis « Génération de la vidéo... ».",
+              "why": "Pour lancer la génération. Le premier message dit que la demande est en cours d'envoi, le second que le fournisseur travaille."
+            },
+            {
+              "do": "Lisez le texte d'attente. Il dit « Cela peut prendre un moment. Vous pouvez quitter cette page. » ou, si le fournisseur donne l'avancement, « Votre vidéo est en cours (... % terminé). » avec une barre.",
+              "why": "Pour savoir si vous pouvez faire autre chose pendant ce temps. Ici, oui."
+            },
+            {
+              "do": "Notez l'heure d'envoi, et l'heure d'arrivée de la vidéo. Faites l'étape 5.3 pendant l'attente.",
+              "why": "Ces deux heures donnent la durée réelle d'attente, utile pour planifier un vrai projet."
+            },
+            {
+              "do": "À l'arrivée, la vidéo se lit dans un lecteur avec commandes.",
+              "why": "Pour vérifier que le résultat s'affiche sans manipulation."
+            }
+          ],
+          "tip": "L'attente va de quelques dizaines de secondes à plusieurs minutes selon le modèle. Ne relancez pas pendant l'attente, vous paieriez deux fois.",
+          "say": "Quand vous avez lancé une vidéo, ne relancez pas, faites autre chose, elle vous attendra dans les Récents.",
+          "more": [
+            "Cliquez sur « Nouveau » pendant l'attente et préparez une deuxième vidéo sans l'envoyer. La première continue-t-elle ?",
+            "Rechargez la page avec F5 pendant l'attente. La vidéo est-elle toujours suivie ?",
+            "Notez si une notification ou une cloche vous prévient quand la vidéo est prête."
+          ],
+          "expect": "Écran d'attente en français, aucun message d'erreur, vidéo qui arrive et se lit. La vidéo apparaît dans les « Récents » du menu de gauche.",
+          "shot": "5.2"
+        },
+        {
+          "id": "5.3",
+          "title": "Quitter la page et revenir",
+          "why": "Une vidéo peut mettre plusieurs minutes à arriver. Pour que ce temps ne bloque pas votre journée, la génération continue chez le fournisseur même si vous changez de page ou fermez l'onglet. Il faut donc pouvoir retrouver la vidéo en cours, avec un état juste, sans doublon et sans vidéo perdue. C'est ce que vous vérifiez ici. En situation réelle, c'est le geste qui vous permet de lancer une vidéo puis de reprendre un autre travail.",
+          "what": "Qu'une génération en cours ne se perde pas quand on change de page.",
+          "how": [
+            {
+              "do": "Pendant que la vidéo de l'étape 5.2 se génère, cliquez sur « Bibliothèque » en haut. La page « Vidéos » s'ouvre.",
+              "why": "La Bibliothèque range toutes vos vidéos, y compris celles qui sont encore en route."
+            },
+            {
+              "do": "Repérez la vignette de la vidéo en cours, avec son indicateur d'attente.",
+              "why": "L'indicateur dit que la vidéo n'est pas terminée. Sans lui, vous la prendriez pour perdue."
+            },
+            {
+              "do": "Revenez dans le Studio Vidéo par le menu de gauche (ligne de la vidéo dans les « Récents ») ou en cliquant sur la vignette.",
+              "why": "Les Récents sont le raccourci vers vos dernières créations."
+            },
+            {
+              "do": "Vérifiez que l'état est juste (en cours ou terminée) et que la vidéo se lit quand elle est prête.",
+              "why": "Pour confirmer que l'état affiché suit la réalité."
+            }
+          ],
+          "tip": "Si la vidéo est déjà terminée quand vous arrivez à cette étape, notez simplement qu'elle est bien dans la Bibliothèque et dans les « Récents ».",
+          "say": "Quand une vidéo est en cours, vous pouvez changer de page, retrouvez-la dans les Récents ou la Bibliothèque.",
+          "more": [
+            "Fermez complètement l'onglet pendant l'attente, puis rouvrez le site. Retrouvez-vous la vidéo ?",
+            "Ouvrez la même vidéo dans deux onglets. Les deux se mettent-ils à jour ?",
+            "Coupez votre Wi-Fi dix secondes pendant l'attente puis rétablissez-le."
+          ],
+          "expect": "La vidéo en cours reste suivie, apparaît terminée au bon moment, sans doublon ni vidéo perdue.",
+          "shot": null
+        },
+        {
+          "id": "5.4",
+          "title": "Le débit après coup",
+          "why": "Au lancement, la plateforme met de côté le montant estimé. À l'arrivée de la vidéo, d'après le code des modèles fal, elle le remplace par le coût réel calculé à partir de ce que le fournisseur a facturé. L'estimation, l'utilisation affichée sur la vidéo et la baisse réelle du solde doivent donc raconter la même histoire. Un petit écart peut venir d'un arrondi. Un grand écart est à signaler, car en agence c'est un budget client qui est en jeu.",
+          "what": "Que les crédits débités correspondent à l'estimation et soient lisibles.",
+          "how": [
+            {
+              "do": "Quand la vidéo est prête, rouvrez « Facturation » et relevez « Total des crédits restants ». Calculez la différence avec l'avant.",
+              "why": "C'est la dépense réelle, vue du compte."
+            },
+            {
+              "do": "Sur la vidéo, cliquez sur « ... » en haut à droite puis sur « Détails ».",
+              "why": "Le panneau de détails regroupe les chiffres propres à cette vidéo."
+            },
+            {
+              "do": "Dans « Analyses », lisez les tuiles « Utilisation » (en crédits), « Dimensions » et « Taille du fichier ».",
+              "why": "« Utilisation » est le coût enregistré pour cette vidéo. Dimensions et taille servent à vérifier que le fichier correspond à la résolution demandée."
+            },
+            {
+              "do": "Comparez trois chiffres, l'estimation avant, l'utilisation indiquée, la différence réelle du solde.",
+              "why": "Si ces trois chiffres concordent, vous pouvez annoncer un coût fiable à un client."
+            }
+          ],
+          "tip": "Si vous avez aussi utilisé « Surprenez-moi », « Améliorer » ou l'éditeur de prompt, leur coût s'ajoute à celui de la vidéo. Un petit écart peut venir d'un arrondi, un grand écart se signale.",
+          "say": "Quand une vidéo est prête, comparez l'estimation, l'utilisation affichée dans les Détails et la baisse du solde, les trois doivent concorder.",
+          "more": [
+            "Regardez Facturation pendant l'attente d'une génération. Le solde baisse-t-il tout de suite ou seulement à l'arrivée ?",
+            "Rechargez Facturation. Le chiffre est-il stable ?",
+            "Si vous voyez un pourcentage d'utilisation au lieu de crédits, notez-le. L'écran vous suffit-il à comprendre ?"
+          ],
+          "expect": "Estimation, utilisation affichée et écart du solde sont cohérents. Les dimensions et la taille du fichier sont renseignées.",
+          "shot": null
+        },
+        {
+          "id": "5.5",
+          "title": "Quand la génération échoue ou est refusée",
+          "why": "Un envoi peut échouer de deux façons. Avant d'appeler le fournisseur, la plateforme applique ses règles de contenu et peut refuser votre consigne. Ensuite, le fournisseur peut lui-même échouer, parfois après plusieurs minutes. Dans les deux cas, vous devez comprendre ce qui s'est passé, ne rien perdre de votre texte et ne pas payer pour rien. D'après le code des modèles fal, en cas d'échec le montant mis de côté est rendu. Le bouton « Remixer » vous permet alors de réessayer sans tout retaper.",
+          "what": "Que les échecs soient dits en français, sans perte de crédits ni de texte.",
+          "how": [
+            {
+              "do": "Demandez à l'équipe de recette quelle consigne ou quel fichier déclenche un refus de contenu ou un échec. N'inventez pas de texte choquant.",
+              "why": "Pour provoquer un échec de façon contrôlée, avec l'accord de l'équipe."
+            },
+            {
+              "do": "Envoyez-la. Lisez le message, une notification ou l'écran « Échec de la génération de la vidéo » avec « Impossible de générer la vidéo. » et la raison en rouge.",
+              "why": "Pour vérifier que l'erreur est dite en français, avec une raison compréhensible."
+            },
+            {
+              "do": "Vérifiez dans Facturation que le solde est revenu à sa valeur d'avant l'envoi.",
+              "why": "Un échec ne doit rien coûter. C'est le point le plus important de cette étape."
+            },
+            {
+              "do": "Cliquez sur « Remixer ». Votre texte et vos réglages doivent revenir pour un nouvel essai.",
+              "why": "Pour réessayer sans tout ressaisir, après avoir corrigé la consigne."
+            }
+          ],
+          "tip": "Un refus de contenu arrive avant toute facturation. Un échec du fournisseur arrive parfois après plusieurs minutes, et le crédit mis de côté doit être rendu.",
+          "say": "Quand une génération échoue, vérifiez que le solde est revenu, puis utilisez Remixer pour réessayer sans retaper.",
+          "more": [
+            "Coupez le réseau au moment de cliquer sur la flèche d'envoi. L'écran revient-il au formulaire, sans vidéo fantôme dans les « Récents » ?",
+            "Envoyez un texte avec des accents, des guillemets « » et des émojis. Tout passe-t-il ?",
+            "Si aucun refus ne se produit sur un texte que l'équipe de recette annonçait comme refusé, notez-le."
+          ],
+          "expect": "Un message clair et en français qui dit quoi faire, un solde intact après un échec, un texte récupérable avec « Remixer ».",
+          "shot": null
+        },
+        {
+          "id": "5.6",
+          "title": "Crédits insuffisants",
+          "why": "En pleine production, il arrive que le solde ne couvre plus la génération voulue. L'outil doit alors refuser clairement, avant de rien fabriquer, vous dire combien il faut et combien il reste, et vous montrer où recharger. Vous testez aussi la bande rouge qui s'affiche en haut de l'écran quand le solde tombe à zéro. Retenez que le compte des crédits dépend de l'espace de travail, et que toute la recharge passe par Facturation.",
+          "what": "Que le manque de crédits soit annoncé clairement, avec un chemin pour en ajouter.",
+          "how": [
+            {
+              "do": "Avec un compte de test presque vide (à demander à l'équipe de recette), choisissez un modèle et cliquez sur la flèche d'envoi.",
+              "why": "Pour provoquer le refus sans dépenser de vrais crédits."
+            },
+            {
+              "do": "Lisez le message. Il doit dire ce que la génération demande et ce qu'il vous reste, avec une invitation à recharger depuis Facturation.",
+              "why": "Le message prévu est « Cette génération demande ... crédits ; il vous en reste ... Rechargez depuis Facturation pour continuer. »"
+            },
+            {
+              "do": "Quand le solde est à zéro, une bande rouge apparaît en haut de l'écran. Cliquez dessus. Vous arrivez sur Facturation.",
+              "why": "La bande est un rappel permanent et un raccourci vers la recharge."
+            },
+            {
+              "do": "Vérifiez qu'aucune vidéo n'a été créée dans les « Récents ».",
+              "why": "Un refus pour manque de crédits ne doit laisser aucune vidéo fantôme."
+            }
+          ],
+          "tip": "Si le compte affiche un pourcentage de session au lieu de crédits, le message parle plutôt de la limite d'utilisation de la période.",
+          "say": "Quand le message parle de crédits insuffisants, relevez le chiffre demandé et le chiffre restant, puis allez dans Facturation.",
+          "more": [
+            "Choisissez un modèle moins cher avec une durée plus courte et réessayez. Le refus disparaît-il quand le prix baisse ?",
+            "Envoyez depuis deux onglets en même temps avec un solde à peine suffisant pour une seule vidéo.",
+            "Le message vous dit-il quoi faire si vous n'êtes pas le propriétaire de l'espace ?"
+          ],
+          "expect": "Un refus clair avec des chiffres, qui n'efface pas votre texte, et un chemin direct vers Facturation. Aucune vidéo fantôme.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "title": "Après la génération",
+      "lead": "Lire, télécharger, réutiliser, retrouver, supprimer, monter.",
+      "why": "Une vidéo générée est une matière première avant d'être un livrable. On la regarde, on la nomme, on la télécharge, on la retravaille ou on l'assemble avec d'autres plans. Cette rubrique suit le cycle de vie d'une création, de la lecture jusqu'au montage. Vous y venez pour préparer ce que vous remettrez à un client.",
+      "steps": [
+        {
+          "id": "6.1",
+          "title": "Lire, télécharger, renommer",
+          "why": "Une fois la vidéo prête, vous la contrôlez et vous en faites quelque chose. Le titre est ce que vos collègues verront dans la Bibliothèque. Un titre clair, avec le nom du client, la campagne et la version, évite de chercher. Le texte de l'invite est affiché sous la vidéo et se copie d'un clic. Pratique pour garder la recette d'un bon résultat. Le fichier téléchargé s'appelle toujours video.mp4. Pensez à le renommer sur votre poste avant de l'envoyer à quelqu'un.",
+          "what": "Que le résultat se lise bien et que ses actions fassent ce qu'elles annoncent.",
+          "how": [
+            {
+              "do": "Sur la vidéo ouverte, utilisez les commandes du lecteur (lecture, son, plein écran).",
+              "why": "Pour contrôler le résultat comme le ferait le client, image et son."
+            },
+            {
+              "do": "Sous la vidéo, lisez l'invite. Si elle est longue, « Afficher plus » puis « Afficher moins ». Cliquez sur le texte. « Invite copiée dans le presse-papiers » s'affiche.",
+              "why": "Pour récupérer l'invite exacte qui a produit ce résultat et la réutiliser ailleurs."
+            },
+            {
+              "do": "Cliquez sur le titre en haut pour le renommer (Entrée valide, Échap annule).",
+              "why": "Pour que la vidéo soit reconnaissable dans la Bibliothèque."
+            },
+            {
+              "do": "Cliquez sur « ... » en haut à droite puis « Télécharger ». Ouvrez le fichier (il s'appelle video.mp4) dans votre lecteur habituel.",
+              "why": "Pour obtenir le fichier à livrer ou à insérer dans une présentation, et vérifier qu'il se lit hors de la plateforme."
+            }
+          ],
+          "tip": "Selon le navigateur, la lecture automatique peut être bloquée ou muette, notez ce que vous constatez. Si vous avez utilisé le Cinéma, la phrase « Cinematic: ... » se trouve à la fin de l'invite.",
+          "say": "Quand une vidéo vous convient, donnez-lui un titre clair, puis téléchargez-la, le fichier s'appelle toujours video.mp4.",
+          "more": [
+            "Donnez un titre vide, puis un titre de 300 caractères.",
+            "Essayez le menu « ... » sur une vidéo encore en cours. Que propose-t-il ?",
+            "Téléchargez depuis un téléphone. Le fichier s'ouvre-t-il ?"
+          ],
+          "expect": "La vidéo se lit, l'invite se copie, le titre se change, le fichier téléchargé est lisible.",
+          "shot": "6.1"
+        },
+        {
+          "id": "6.2",
+          "title": "Nouveau, Remixer et donner son avis",
+          "why": "Sous une vidéo, « Que souhaitez-vous faire ? » propose deux façons de continuer. « Nouveau » repart de zéro, il vide le texte, les réglages et les images. « Remixer » ramène tout le travail précédent dans le formulaire, avec l'invite, le modèle, les réglages et les images, pour que vous changiez un détail et relanciez. Si vous aviez utilisé le Cinéma, la phrase en anglais redevient des réglages Cinéma. Remixer ne lance rien. Les pouces « Utile » et « Un problème » envoient votre avis à l'équipe produit, c'est ce qui permet d'améliorer l'outil.",
+          "what": "Que les boutons sous la vidéo mènent à un nouvel essai sans rien perdre, et que l'avis s'envoie.",
+          "how": [
+            {
+              "do": "Sous la vidéo, repérez « Que souhaitez-vous faire ? » avec « Nouveau » et « Remixer ». Survolez-les pour lire les infobulles.",
+              "why": "Les infobulles rappellent la différence. L'une repart de zéro, l'autre réutilise l'invite, le modèle et les paramètres."
+            },
+            {
+              "do": "Cliquez sur « Remixer ». L'invite, le modèle et les réglages reviennent dans le formulaire, images comprises. Changez un mot. N'envoyez pas.",
+              "why": "C'est la façon normale de corriger une vidéo presque bonne. On ajuste une consigne plutôt que de tout refaire."
+            },
+            {
+              "do": "Rouvrez la vidéo (dans « Récents ») puis cliquez sur « Nouveau ». Le formulaire repart d'une page blanche.",
+              "why": "Pour vérifier que « Nouveau » ne garde rien du travail précédent."
+            },
+            {
+              "do": "Cliquez sur le pouce « Utile » ou « Un problème ». La fenêtre « Votre avis sur ce résultat » s'ouvre. Choisissez une catégorie, écrivez un commentaire, puis « Envoyer le retour ». Notez « Merci, votre retour a été transmis. »",
+              "why": "Pour signaler à l'équipe ce qui marche ou ce qui ne va pas, avec un contexte précis."
+            }
+          ],
+          "tip": "Remixer ne lance rien. Il prépare un nouvel essai. Vérifiez le prix avant d'envoyer.",
+          "say": "Quand une vidéo est presque bonne, utilisez Remixer et changez un détail, utilisez Nouveau seulement pour repartir de zéro.",
+          "more": [
+            "Écrivez un commentaire de plus de 1 000 caractères. Que fait le champ ?",
+            "Envoyez deux avis de suite sur la même vidéo.",
+            "Remixez une vidéo faite avec un modèle qui n'est plus disponible. Un message vous prévient-il ?"
+          ],
+          "expect": "« Remixer » restitue tout le travail précédent, « Nouveau » repart de zéro, l'avis est confirmé par un message.",
+          "shot": null
+        },
+        {
+          "id": "6.3",
+          "title": "Modifier et améliorer une vidéo",
+          "why": "Quand une vidéo est presque bonne, on peut la retravailler plutôt que d'en refaire une. « Modifier » transforme la vidéo avec une consigne ciblée. « Améliorer » augmente sa netteté ou sa résolution, par exemple avant une livraison. Ces boutons ne s'affichent que si la vidéo est terminée et si votre forfait donne accès à un modèle de ce type. Ces deux actions ouvrent le formulaire avec votre vidéo comme source. Elles se facturent comme une génération, et leur prix peut différer de celui d'une création, lisez-le avant tout envoi. Ne confondez pas cet « Améliorer » avec celui du champ d'invite (étape 3.1).",
+          "what": "Que les actions sur une vidéo finie ouvrent le bon outil avec la vidéo en source.",
+          "how": [
+            {
+              "do": "Sur une vidéo terminée, cherchez les boutons « Modifier » et « Améliorer ». Ils n'apparaissent que si votre forfait donne accès à un modèle de ce type. S'ils manquent, notez-le.",
+              "why": "Pour savoir ce que votre forfait permet. Un bouton absent veut dire que votre forfait ne contient pas ce modèle."
+            },
+            {
+              "do": "Cliquez sur « Modifier ». L'outil passe sur « Modifier » et une bande au-dessus du champ montre la vidéo source avec une croix (infobulle « Retirer la source »).",
+              "why": "La bande confirme quelle vidéo sera transformée. La croix permet de la retirer si vous vous êtes trompé."
+            },
+            {
+              "do": "Retirez la source, rouvrez la vidéo et cliquez sur « Améliorer ». Vérifiez le modèle choisi et le prix.",
+              "why": "Pour voir que le studio choisit lui-même un modèle adapté, et ce que cela coûte."
+            },
+            {
+              "do": "N'envoyez pas, sauf si le prix est très bas.",
+              "why": "Ces opérations peuvent coûter plus qu'une création simple."
+            }
+          ],
+          "tip": "Le prix d'« Améliorer » ou de « Modifier » peut différer de celui d'une création. Lisez-le avant tout envoi.",
+          "say": "Quand une vidéo est presque bonne, utilisez Modifier pour la transformer ou Améliorer pour l'affiner, et lisez le prix avant d'envoyer.",
+          "more": [
+            "Avec la source en place, passez sur l'outil « Créer ». La bande de la source disparaît-elle ?",
+            "Envoyez « Modifier » sans écrire de consigne. Le bouton d'envoi dit-il pourquoi il est grisé ?",
+            "Quels autres outils (« Synchronisation labiale », « Échanger », « Son ») apparaissent chez vous ? Notez-les. Pour ceux qui travaillent sur le visage d'une vraie personne, une case de consentement est demandée dans les options."
+          ],
+          "expect": "Chaque bouton ouvre l'outil prévu avec la vidéo en source, le modèle adapté et son prix.",
+          "shot": null
+        },
+        {
+          "id": "6.4",
+          "title": "Retrouver, rechercher, supprimer",
+          "why": "Après quelques semaines, une agence a des centaines de vidéos. L'onglet « Créations » du studio affiche votre fil personnel avec l'invite, le modèle, le format et la date. La Bibliothèque est la page qui range tout, avec son compteur, ses onglets « Toutes » et « Montages » et le menu de chaque vignette. Dans ce menu, « Lier à un dossier » rattache la vidéo à un dossier de travail, pour la retrouver vite et nourrir le contexte de l'IA. La suppression est définitive, d'après le message de la fenêtre. Faites-la donc sur une vidéo jetable.",
+          "what": "Que l'on retrouve ses vidéos et qu'on les supprime proprement.",
+          "how": [
+            {
+              "do": "Cliquez sur l'onglet « Créations » puis sur le bouton « Vidéos ». Dans « Rechercher... », tapez un mot de votre invite, puis un mot absent. Lisez « Aucune création ne correspond à cette recherche. »",
+              "why": "Pour vérifier que la recherche retrouve une vidéo et que son absence est dite clairement."
+            },
+            {
+              "do": "Survolez une vidéo, elle se joue. Cliquez dessus, elle s'ouvre.",
+              "why": "Le survol permet de parcourir sans ouvrir chaque vidéo."
+            },
+            {
+              "do": "Cliquez sur « Bibliothèque ». Lisez « Total ... vidéos », les onglets « Toutes » et « Montages », puis ouvrez le menu d'une vignette.",
+              "why": "La Bibliothèque est le lieu de rangement. « Montages » regroupe les films rendus depuis l'éditeur de montage."
+            },
+            {
+              "do": "Choisissez « Supprimer » sur une vidéo jetable, lisez la fenêtre « Supprimer la vidéo », annulez une fois, puis confirmez. Notez le message de succès, puis tapez l'ancienne adresse de la vidéo dans le navigateur.",
+              "why": "Le message prévient que tous les contenus et fichiers associés seront supprimés définitivement. Annuler une fois prouve que la confirmation est réelle. L'ancienne adresse doit mener à un écran cohérent."
+            }
+          ],
+          "tip": "Le menu d'une vignette propose Ouvrir dans le studio, Renommer, Télécharger, Monter en vidéo, Lier à un dossier, Partager, Marquer comme non lu, Ouvrir dans un nouvel onglet et Supprimer. Selon vos droits, certains choix manquent.",
+          "say": "Quand vous cherchez une vidéo, passez par Créations ou la Bibliothèque, et ne supprimez que ce dont vous êtes sûr, c'est définitif.",
+          "more": [
+            "Utilisez « Charger plus » en bas de la Bibliothèque. Arrivent-elles sans doublon ?",
+            "Cherchez avec une faute de frappe ou sans accent.",
+            "Supprimez une vidéo qui vous a été partagée par un collègue. Est-ce permis, et le message est-il clair ?"
+          ],
+          "expect": "La recherche trouve la vidéo. La suppression demande confirmation, annonce son succès, et l'ancienne adresse ramène à un écran cohérent.",
+          "shot": null
+        },
+        {
+          "id": "6.5",
+          "title": "Monter en vidéo",
+          "why": "Un clip généré dure quelques secondes. Un film de campagne en demande plusieurs, mis bout à bout. Le montage est l'éditeur où l'on assemble des plans (vidéos, images, voix off, musique) sur une ligne de temps pour fabriquer un film plus long. Le bouton « Monter en vidéo » envoie la création vers l'éditeur comme premier plan d'un nouveau montage. Dans « Créations » et dans la Bibliothèque, vous pouvez en cocher plusieurs. Elles sont numérotées dans l'ordre de vos clics, et ce numéro est leur ordre dans le montage. Un montage prend 30 créations au plus. Les montages à terminer se retrouvent en « Brouillons » dans l'onglet « Montages » de la Bibliothèque.",
+          "what": "Que le passage d'une création vers l'éditeur de montage marche et qu'on retrouve ses montages.",
+          "how": [
+            {
+              "do": "Sur une vidéo terminée, cherchez le bouton « Monter en vidéo ». S'il manque, notez-le.",
+              "why": "C'est la porte d'entrée vers l'assemblage de plusieurs plans."
+            },
+            {
+              "do": "Cliquez dessus. Une notification « Préparation du montage... » apparaît, puis l'éditeur « Retoucher le montage » s'ouvre avec la vidéo comme premier plan.",
+              "why": "Pour vérifier que la création arrive bien dans l'éditeur, prête à être complétée."
+            },
+            {
+              "do": "Revenez au studio. Dans « Créations », survolez deux vignettes et cochez le rond en haut à gauche (infobulle « Choisir pour un montage »). Une barre « 2 créations choisies » apparaît, avec « Monter en vidéo » et « Vider la sélection ».",
+              "why": "Pour monter plusieurs plans d'un coup. Les numéros donnent l'ordre dans lequel ils seront placés. « Vider la sélection » annule le choix."
+            },
+            {
+              "do": "Dans « Bibliothèque », onglet « Montages », cherchez une section « Brouillons ».",
+              "why": "Un brouillon est un montage à finir, jamais rendu ou avec des changements non encore rendus. Le retrouver évite de perdre un travail en cours."
+            }
+          ],
+          "tip": "L'éditeur de montage est un module à part. Ici, vous vérifiez seulement l'entrée et le retour.",
+          "say": "Quand il vous faut plusieurs plans, cochez-les dans l'ordre voulu puis cliquez sur Monter en vidéo, les montages à finir attendent dans les Brouillons.",
+          "more": [
+            "Cochez 31 créations. Le message « 30 créations au plus dans un montage. » apparaît-il ?",
+            "Double-cliquez très vite sur « Monter en vidéo ». Un seul montage doit s'ouvrir.",
+            "Dans « Brouillons », ouvrez le menu de suppression d'un brouillon et lisez la fenêtre avant d'annuler."
+          ],
+          "expect": "Le montage s'ouvre en quelques secondes avec la création choisie. La sélection se compte et se vide. Les brouillons se retrouvent dans la Bibliothèque.",
+          "shot": null
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "title": "Chat, forfait, téléphone, langue",
+      "lead": "Les conditions d'usage réelles.",
+      "why": "Dans la vraie vie, les collègues ne travaillent pas tous de la même façon. Certains passent par le Chat, d'autres ont un forfait limité, beaucoup valident sur téléphone, et l'agence travaille en plusieurs langues. Cette rubrique vérifie que le Studio Vidéo reste cohérent dans toutes ces situations.",
+      "steps": [
+        {
+          "id": "7.1",
+          "title": "Le Mode Vidéo dans le Chat",
+          "why": "Dans le Chat, le « Mode Studio » permet de demander une vidéo sans quitter la discussion. Le Mode Vidéo reprend les réglages du Studio Vidéo, c'est-à-dire le modèle, la durée, le style et le Cinéma. C'est utile quand l'idée naît d'une conversation avec l'IA et que vous voulez la voir tout de suite. Sur un résultat vidéo du Chat, un lien « Studio Vidéo » ouvre le studio complet, avec un bouton « Retour au chat » qui vous ramène à la conversation d'origine. Pour un travail plus fin (images de référence, montage), le Studio Vidéo reste le bon endroit.",
+          "what": "Que la passerelle du Chat vers le Studio Vidéo propose les mêmes réglages et le même prix.",
+          "how": [
+            {
+              "do": "Ouvrez le Chat. Cliquez sur « + » (infobulle « Ajouter et choisir »), puis « Mode Studio », puis « Mode Vidéo ».",
+              "why": "Pour basculer le Chat en fabrication de vidéo."
+            },
+            {
+              "do": "Une ligne de puces du Studio apparaît dans la zone de saisie avec le prix en crédits. Changez le modèle et la durée, puis ouvrez l'engrenage. Le Cinéma est là.",
+              "why": "Pour vérifier que vous retrouvez les mêmes réglages et le même prix que dans le Studio Vidéo."
+            },
+            {
+              "do": "Notez ce qui manque par rapport au Studio Vidéo (par exemple les images de référence).",
+              "why": "Pour savoir quand le Chat suffit et quand il faut passer au studio."
+            },
+            {
+              "do": "Retirez le mode avec la croix de la pastille ou avec « Texte seul ». Le Chat doit répondre de nouveau en texte.",
+              "why": "Pour revenir à une conversation ordinaire, sans produire de vidéo par erreur."
+            },
+            {
+              "do": "Si un lien « Studio Vidéo » est proposé sur un résultat vidéo du Chat, cliquez dessus. Le studio s'ouvre avec un bouton « Retour au chat » en haut.",
+              "why": "Pour passer du Chat au studio complet, puis revenir à la même conversation."
+            }
+          ],
+          "tip": "N'envoyez rien en Mode Vidéo, sauf une fois avec le modèle dont l'estimation est la plus basse et la durée la plus courte. Sans l'entrée « Mode Studio » dans le menu, un droit manque à votre forfait, notez-le.",
+          "say": "Quand l'idée naît dans une conversation, passez en Mode Vidéo, et pour un travail plus fin, ouvrez le Studio Vidéo.",
+          "more": [
+            "Changez le modèle dans le Chat, passez au Studio Vidéo. Le modèle est-il retenu ?",
+            "Cliquez sur « Retour au chat ». Revenez-vous à la bonne conversation ?",
+            "Ouvrez le Mode Vidéo dans une conversation en incognito. Que se passe-t-il ?"
+          ],
+          "expect": "Les puces et le prix du Chat suivent ceux du Studio Vidéo. La croix retire le mode. Le lien de retour ramène à la conversation d'origine.",
+          "shot": "7.1"
+        },
+        {
+          "id": "7.2",
+          "title": "Forfait, droits et partage",
+          "why": "Un forfait est l'abonnement qui détermine les modèles et les fonctions auxquels vous avez accès. Ce qu'il ne permet pas doit se voir et s'expliquer, par un cadenas et une infobulle, jamais par un bouton qui ne fait rien. Le partage décide ensuite qui peut voir une vidéo. La fenêtre « Qui a accès » propose trois niveaux. « Vous seul », « Les personnes que vous invitez » et « Tout l'espace de travail ». Elle propose aussi un lien public et le partage avec la communauté, qui élargissent la diffusion. Elle sert à faire passer une vidéo de brouillon personnel à ressource d'équipe.",
+          "what": "Que ce que le forfait ne permet pas soit visible et expliqué, et que le partage suive les droits.",
+          "how": [
+            {
+              "do": "Dans le menu de gauche, repérez « Vidéo ». S'il est grisé avec un cadenas, survolez-le. L'infobulle doit dire « Non inclus dans votre forfait ».",
+              "why": "Pour vérifier que l'outil explique ce qui est fermé."
+            },
+            {
+              "do": "Dans la fenêtre « Modes & Modèles », cliquez sur un modèle grisé « Mettre à niveau le forfait ». Vous arrivez sur Facturation.",
+              "why": "Pour vérifier que le blocage mène directement à l'endroit où l'on peut agir."
+            },
+            {
+              "do": "Sur une vidéo terminée, cliquez sur l'icône « Partager » en haut. La fenêtre « Qui a accès » s'ouvre. Choisissez « Tout l'espace de travail » en cliquant sur « Sélectionner » (le bouton apparaît au survol de la ligne).",
+              "why": "Pour ouvrir la vidéo à vos collègues de l'espace. Le menu de niveau qui s'affiche règle ce qu'ils peuvent en faire."
+            },
+            {
+              "do": "Demandez à un collègue d'ouvrir la vidéo depuis son compte. Notez ce qu'il peut faire (lire, renommer, supprimer). Puis repassez sur « Vous seul » et vérifiez qu'il perd l'accès.",
+              "why": "Pour constater que les droits suivent bien le choix de partage, sans délai ni accès qui traîne."
+            }
+          ],
+          "tip": "À faire à deux. Le deuxième testeur note ce qu'il voit et ce qu'il peut faire. N'activez ni « Lien public » ni « Partager avec la communauté » sans l'accord de l'équipe de recette, ils rendent la vidéo visible bien au-delà de l'agence. L'onglet « Communauté » n'apparaît que lorsqu'assez de créations sont partagées.",
+          "say": "Quand vous partagez une vidéo, choisissez le niveau le plus étroit qui suffit, Vous seul, Les personnes invitées, ou Tout l'espace de travail.",
+          "more": [
+            "Un collègue peut-il supprimer votre vidéo ? Devrait-il ?",
+            "Cherchez une action grisée ou absente chez le collègue, et vérifiez que son infobulle explique pourquoi.",
+            "Dans « Styles », le choix « Toute l'équipe » est-il bloqué pour un compte sans droit ?"
+          ],
+          "expect": "Les verrous sont toujours accompagnés d'une explication. Les droits suivent le choix de partage, sans délai ni accès résiduel.",
+          "shot": null
+        },
+        {
+          "id": "7.3",
+          "title": "Sur téléphone",
+          "why": "Beaucoup de validations se font sur téléphone, entre deux rendez-vous. Sur un petit écran, il n'y a pas la place pour toutes les puces. Le studio les remplace par l'engrenage « Options », où se trouvent les mêmes réglages. Les onglets du haut s'effacent aussi quand une vidéo est ouverte, pour laisser la place à son titre. Cette étape vérifie que tout reste utilisable au pouce, sans zoom ni débordement.",
+          "what": "Que le studio soit utilisable au pouce, sans zoom ni débordement.",
+          "how": [
+            {
+              "do": "Ouvrez recette.avatawork.com sur votre téléphone, connectez-vous, ouvrez le menu et choisissez « Vidéo ».",
+              "why": "Pour partir de la situation réelle d'un collègue en déplacement."
+            },
+            {
+              "do": "Écrivez une invite. Les puces de durée, format et résolution ne sont pas affichées sur petit écran. Vérifiez que l'engrenage « Options » permet de tout régler.",
+              "why": "L'engrenage prend le relais des puces quand elles ne tiennent plus."
+            },
+            {
+              "do": "Ajoutez une photo prise à l'instant avec « + » et vérifiez l'estimation en crédits.",
+              "why": "Pour tester le cas typique, photographier un produit et l'animer, ainsi que l'affichage du prix sur petit écran."
+            },
+            {
+              "do": "Ouvrez une vidéo existante, lancez-la, tournez le téléphone en paysage, ouvrez l'onglet « Créations ».",
+              "why": "Pour vérifier la lecture et l'orientation, qui sont les deux usages d'un téléphone."
+            },
+            {
+              "do": "Vérifiez que le bouton d'envoi reste visible quand le clavier est ouvert.",
+              "why": "Un bouton caché par le clavier empêche d'envoyer."
+            }
+          ],
+          "tip": "Sur petit écran, les onglets du haut s'effacent quand une vidéo est ouverte pour laisser la place à son titre. Ils reviennent quand vous la fermez.",
+          "say": "Quand vous êtes sur téléphone, passez par l'engrenage Options pour régler la vidéo, les puces n'y sont pas affichées.",
+          "more": [
+            "Ajoutez une photo de votre appareil photo en haute définition. Est-elle acceptée ?",
+            "Passez en mode avion au moment d'envoyer. Le message est-il compréhensible ?",
+            "Lisez une vidéo en plein écran, puis revenez. L'écran garde-t-il sa place ?"
+          ],
+          "expect": "Tout est cliquable au pouce, rien ne déborde, le champ de saisie et le bouton d'envoi restent visibles avec le clavier.",
+          "shot": null
+        },
+        {
+          "id": "7.4",
+          "title": "Changer de langue",
+          "why": "Une agence peut travailler avec des collègues ou des clients de langues différentes. Toute l'interface du studio doit suivre la langue choisie, sans mélange, pour qu'un utilisateur ne tombe pas sur un bouton qu'il ne comprend pas. Vous cherchez donc les textes restés dans la mauvaise langue. Un seul est voulu en anglais dans les deux langues, la phrase « Cinematic: ... » du Cinéma, car c'est la langue que suit le modèle.",
+          "what": "Que toute l'interface du studio suive la langue choisie, sans mélange.",
+          "how": [
+            {
+              "do": "Allez dans Réglages › Général › Langue et passez en anglais.",
+              "why": "Pour voir l'interface comme la verra un collègue anglophone."
+            },
+            {
+              "do": "Parcourez le Studio Vidéo (titre, champ, puces, fenêtres de modèles, d'options, de styles, de Cinéma, détails, avis, Bibliothèque). Cherchez les textes restés en français.",
+              "why": "Pour repérer les écrans que la traduction a oubliés."
+            },
+            {
+              "do": "Revenez en français et cherchez les textes restés en anglais.",
+              "why": "Le travail se fait dans les deux sens, car un oubli peut exister dans chaque langue."
+            },
+            {
+              "do": "Regardez les noms et descriptions des modèles dans les deux langues.",
+              "why": "Ces textes viennent des fournisseurs et peuvent rester dans leur langue d'origine. C'est à vous de dire si cela gêne."
+            }
+          ],
+          "tip": "En français, deux textes sont à surveiller. L'onglet « Setup » du Cinéma et le mot « maximum » dans la fenêtre « Vos images générées ». Prenez des captures des textes mélangés et collez-les dans votre retour.",
+          "say": "Quand vous voyez un texte dans la mauvaise langue, prenez une capture et notez l'écran, c'est un oubli de traduction à corriger.",
+          "more": [
+            "Les messages d'erreur et les infobulles sont-ils aussi traduits ?",
+            "Écrivez une invite en français avec accents et guillemets. Le champ les garde-t-il ?",
+            "La phrase « Cinematic: ... » ajoutée par le Cinéma est en anglais dans les deux langues. Est-ce acceptable pour vous ?"
+          ],
+          "expect": "Aucun libellé dans la mauvaise langue, accents corrects, hors textes écrits pour le modèle comme la phrase du Cinéma.",
+          "shot": null
+        }
+      ]
+    }
+  ],
+  "missions": [
+    { "id": "x1", "title": "Cassez-le en 5 minutes sans rien dépenser", "text": "Essayez de faire planter le studio sans lancer de génération, avec des textes énormes, clics répétés sur les puces, changements de modèle à la chaîne, plusieurs onglets ouverts, retours arrière. Notez tout ce qui bloque ou affiche une erreur." },
+    { "id": "x2", "title": "Une vraie demande client", "text": "Imaginez une vidéo de 5 secondes pour un post de réseau social d'un client. Préparez-la de bout en bout, en choisissant vous-même le modèle, la durée et le style. Fixez-vous une limite de trois générations et notez celles qui ont servi." },
+    { "id": "x3", "title": "Le test du débutant", "text": "Faites utiliser le studio à quelqu'un qui n'a rien lu, sans l'aider, pour obtenir une vidéo courte. Notez où il hésite, surtout devant le choix du modèle, la durée et le prix." },
+    { "id": "x4", "title": "Comparez à ce que vous connaissez", "text": "Si vous avez déjà utilisé Runway, Kling, Sora, Veo ou un outil de montage, refaites la même idée ici. Qu'est-ce qui manque ? Qu'est-ce qui est mieux ? Le prix annoncé est-il plus clair qu'ailleurs ?" },
+    { "id": "x5", "title": "À deux en même temps", "text": "Deux testeurs dans le même espace. Chacun lance une courte génération, partage une vidéo, en ouvre une de l'autre. Notez qui voit quoi, comment le solde de crédits évolue, et les surprises." }
+  ]
+}

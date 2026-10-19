@@ -351,11 +351,23 @@ function validateFrontendPresentation() {
     || !modelWorkflows.includes("const workflows = ['video.create']")
     || !modelWorkflows.includes("workflows.push('video.reference')")
     || !modelWorkflows.includes("activeWorkflow === 'image.create'")
-    || !modelWorkflows.includes('next.images = null')
     || !modelWorkflows.includes("activeWorkflow === 'video.create'")
     || !modelWorkflows.includes('next.frames =')
   ) {
     fail('model-workflows.js must preserve workflow visibility for legacy models without config.product');
+  }
+
+  // image.create used to null out `images` and drop every media input that did
+  // not name the workflow explicitly, which hid a model's reference slots behind
+  // the Modifier tab. Beta feedback: generating from references is creation, not
+  // modification. The slots stay, optional, and the painted mask stays out —
+  // there is nothing to paint on before there is a source image.
+  if (modelWorkflows.includes('next.images = null')
+    || !modelWorkflows.includes('next.images = { ...next.images, required: false }')
+    || !modelWorkflows.includes('.filter(input => !isMaskInput(input))')
+    || !modelWorkflows.includes('function isMaskInput(input)')
+  ) {
+    fail('model-workflows.js must keep a model whole in image.create: optional references, no mask');
   }
 
   if (!imagine.includes("from './model-workflows'")

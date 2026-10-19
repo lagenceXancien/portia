@@ -1,281 +1,31 @@
 'use strict';
 
 import Alpine from 'alpinejs';
-import EditorJS from '@editorjs/editorjs';
-import Header from '@editorjs/header';
-import List from '@editorjs/list';
-import Quote from '@editorjs/quote';
+import { EventSourceParserStream } from 'eventsource-parser/stream';
+import '../../css/editor.css';
+import '../../css/annotations.css';
 import api from './api';
+import { BlockEditor } from './block-editor';
+import {
+  uid,
+  normalizeListStyle,
+  firstString,
+  markdownLikeTextToEditorBlocks,
+  editorHtmlToMarkdownLikeText,
+  nativeBlocksForAsset,
+  assetBlockData,
+  AssetNode,
+  ASSET_BLOCK,
+} from './editor-asset-block';
+import { inlineAiStreamDelta, normalizeInlineAiOutput } from './editor-inline-ai';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
+import { giveStudioAnnotations } from './studio-handoff.js';
 
 const AUTOSAVE_DELAY = 900;
-const HISTORY_CAPTURE_DELAY = 350;
-const HISTORY_LIMIT = 60;
-const LEGACY_TEXTUAL_ASSET_TYPES = new Set([
-  'document',
-  'note',
-  'artifact',
-  'task',
-  'transcription',
-  'code_document',
-]);
-const MEDIA_ASSET_TYPES = new Set(['image', 'video', 'audio']);
-const LIST_STYLES = new Set(['ordered', 'unordered', 'checklist']);
-
-function uid(prefix = 'block') {
-  return `${prefix}-${Math.random().toString(16).slice(2)}-${Date.now().toString(16)}`;
-}
 
 function plainObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-}
-
-function normalizeListStyle(style) {
-  const value = String(style || '').trim();
-
-  return LIST_STYLES.has(value) ? value : 'unordered';
-}
-
-function firstString(...values) {
-  const value = values.find((candidate) => candidate !== undefined && candidate !== null);
-  return String(value === undefined || value === null ? '' : value);
-}
-
-function firstNonEmptyString(...values) {
-  const value = values.find((candidate) => (
-    candidate !== undefined
-    && candidate !== null
-    && String(candidate).trim() !== ''
-  ));
-
-  return firstString(value);
-}
-
-function escapeHtml(value) {
-  const div = document.createElement('div');
-  div.textContent = String(value || '');
-  return div.innerHTML;
-}
-
-function formatInlineText(value) {
-  return escapeHtml(value)
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/__([^_]+)__/g, '<b>$1</b>')
-    .replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
-}
-
-function paragraphBlock(text) {
-  return {
-    type: 'paragraph',
-    data: {
-      text: formatInlineText(text).replace(/\n/g, '<br>'),
-    },
-  };
-}
-
-function headerBlock(text, level = 2) {
-  return {
-    type: 'header',
-    data: {
-      text: formatInlineText(text),
-      level: Math.min(3, Math.max(1, Number(level || 2))),
-    },
-  };
-}
-
-function listBlock(items, style = 'unordered') {
-  return {
-    type: 'list',
-    data: {
-      style: normalizeListStyle(style),
-      meta: {},
-      items: items.map((item) => ({
-        content: formatInlineText(item),
-        meta: {},
-        items: [],
-      })),
-    },
-  };
-}
-
-function quoteBlock(text) {
-  return {
-    type: 'quote',
-    data: {
-      text: formatInlineText(text).replace(/\n/g, '<br>'),
-      caption: '',
-      alignment: 'left',
-    },
-  };
-}
-
-function markdownLikeTextToEditorBlocks(text, options = {}) {
-  const normalized = firstString(text).replace(/\r\n?/g, '\n').trim();
-  if (!normalized) {
-    return [];
-  }
-
-  const blocks = [];
-  const paragraphLines = [];
-  const quoteLines = [];
-  let listItems = [];
-  let listStyle = null;
-  const headingOffset = Number(options.headingOffset || 0);
-
-  const flushParagraph = () => {
-    const value = paragraphLines.join('\n').trim();
-    paragraphLines.length = 0;
-
-    if (value) {
-      blocks.push(paragraphBlock(value));
-    }
-  };
-
-  const flushList = () => {
-    if (listItems.length > 0) {
-      blocks.push(listBlock(listItems, listStyle || 'unordered'));
-    }
-
-    listItems = [];
-    listStyle = null;
-  };
-
-  const flushQuote = () => {
-    const value = quoteLines.join('\n').trim();
-    quoteLines.length = 0;
-
-    if (value) {
-      blocks.push(quoteBlock(value));
-    }
-  };
-
-  normalized
-    .split('\n')
-    .forEach((line) => {
-      const trimmed = line.trim();
-
-      if (!trimmed) {
-        flushParagraph();
-        flushList();
-        flushQuote();
-        return;
-      }
-
-      const header = trimmed.match(/^(#{1,3})\s+(.+)$/);
-      if (header) {
-        flushParagraph();
-        flushList();
-        flushQuote();
-        blocks.push(headerBlock(header[2], header[1].length + headingOffset));
-        return;
-      }
-
-      const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
-      if (bullet) {
-        flushParagraph();
-        flushQuote();
-
-        if (listStyle && listStyle !== 'unordered') {
-          flushList();
-        }
-
-        listStyle = 'unordered';
-        listItems.push(bullet[1]);
-        return;
-      }
-
-      const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
-      if (ordered) {
-        flushParagraph();
-        flushQuote();
-
-        if (listStyle && listStyle !== 'ordered') {
-          flushList();
-        }
-
-        listStyle = 'ordered';
-        listItems.push(ordered[1]);
-        return;
-      }
-
-      const quote = trimmed.match(/^>\s?(.+)$/);
-      if (quote) {
-        flushParagraph();
-        flushList();
-        quoteLines.push(quote[1]);
-        return;
-      }
-
-      flushList();
-      flushQuote();
-      paragraphLines.push(trimmed);
-    });
-
-  flushParagraph();
-  flushList();
-  flushQuote();
-
-  return blocks;
-}
-
-function editorHtmlToMarkdownLikeText(value) {
-  const html = firstString(value);
-  if (!html.includes('<')) {
-    return html;
-  }
-
-  const wrapper = document.createElement('div');
-  wrapper.innerHTML = html.replace(/<br\s*\/?>/gi, '\n');
-
-  const serialize = (node) => {
-    if (node.nodeType === 3) {
-      return node.textContent || '';
-    }
-
-    if (node.nodeType !== 1) {
-      return '';
-    }
-
-    const tag = node.tagName.toLowerCase();
-    const children = Array.from(node.childNodes).map(serialize).join('');
-
-    if (tag === 'br') {
-      return '\n';
-    }
-
-    if (tag === 'strong' || tag === 'b') {
-      return `**${children}**`;
-    }
-
-    if (tag === 'em' || tag === 'i') {
-      return `*${children}*`;
-    }
-
-    if (/^h[1-3]$/.test(tag)) {
-      return `${'#'.repeat(Number(tag.slice(1)))} ${children}\n\n`;
-    }
-
-    if (tag === 'p' || tag === 'div' || tag === 'section' || tag === 'article') {
-      return `${children}\n\n`;
-    }
-
-    if (tag === 'blockquote') {
-      return `${children.split('\n').filter(Boolean).map((line) => `> ${line}`).join('\n')}\n\n`;
-    }
-
-    if (tag === 'li') {
-      return `- ${children}\n`;
-    }
-
-    if (tag === 'ul' || tag === 'ol') {
-      return `${children}\n`;
-    }
-
-    return children;
-  };
-
-  return Array.from(wrapper.childNodes).map(serialize).join('').replace(/\n{3,}/g, '\n\n');
 }
 
 function hasMarkdownBlockMarkers(value) {
@@ -294,59 +44,6 @@ function expandMarkdownParagraphBlock(block = {}) {
   });
 
   return blocks.length > 0 ? blocks : [block];
-}
-
-function assetText(asset = {}) {
-  const text = firstNonEmptyString(
-    asset.metadata?.text,
-    asset.metadata?.excerpt,
-    asset.description
-  ).trim();
-
-  return text.includes('<') ? editorHtmlToMarkdownLikeText(text).trim() : text;
-}
-
-function assetPresentationMode(asset = {}) {
-  const type = asset.type || asset.asset_type || asset.snapshot?.media_type || '';
-  const explicitMode = firstString(
-    asset.presentation_mode,
-    asset.snapshot?.presentation_mode,
-    asset.metadata?.presentation_mode
-  ).trim();
-
-  if (['native_text', 'media', 'attachment'].includes(explicitMode)) {
-    return explicitMode;
-  }
-
-  if (LEGACY_TEXTUAL_ASSET_TYPES.has(type)) {
-    return 'native_text';
-  }
-
-  return MEDIA_ASSET_TYPES.has(type) ? 'media' : 'attachment';
-}
-
-function nativeBlocksForAsset(asset = {}) {
-  if (assetPresentationMode(asset) !== 'native_text') {
-    return [];
-  }
-
-  const blocks = [];
-  const title = firstString(asset.title).trim();
-  const text = assetText(asset);
-
-  if (title) {
-    blocks.push(headerBlock(title, 2));
-  }
-
-  blocks.push(...markdownLikeTextToEditorBlocks(text, {
-    headingOffset: title ? 1 : 0,
-  }));
-
-  if (blocks.length === 1 && firstString(asset.description).trim()) {
-    blocks.push(paragraphBlock(asset.description));
-  }
-
-  return blocks;
 }
 
 function expandNativeAssetBlock(block = {}) {
@@ -385,6 +82,16 @@ function cleanEditorValue(value = {}) {
   };
 }
 
+/** A template's grey line, kept on its empty paragraph or heading. */
+function hintOf(data = {}) {
+  return typeof data.hint === 'string' && data.hint.trim() ? { hint: data.hint } : {};
+}
+
+/** A paragraph with nothing written in it, a template's grey hint or not. */
+function isEmptyLine(node) {
+  return node.type.name === 'paragraph' && node.content.size === 0;
+}
+
 function normalizeEditorBlock(block = {}) {
   const data = block.data || {};
   const id = block.id || data?.block_id || uid(block.type || 'block');
@@ -395,6 +102,7 @@ function normalizeEditorBlock(block = {}) {
       id,
       data: {
         text: firstString(data.text, data.content),
+        ...hintOf(data),
       },
     };
   }
@@ -406,6 +114,7 @@ function normalizeEditorBlock(block = {}) {
       data: {
         text: firstString(data.text, data.content),
         level: Number(data.level || 2),
+        ...hintOf(data),
       },
     };
   }
@@ -523,47 +232,6 @@ function normalizeListItemMeta(item = {}, style = 'unordered') {
   return normalized;
 }
 
-function assetBlockData(asset = {}) {
-  const fileId = asset.file_id || asset.metadata?.file_id || '';
-  const coverFileId = asset.cover_file_id || asset.metadata?.cover_file_id || '';
-  const text = assetText(asset);
-  const metadata = {
-    ...(asset.metadata || {}),
-    file_id: fileId,
-    cover_file_id: coverFileId,
-    text,
-  };
-
-  return {
-    block_id: uid('asset'),
-    asset_id: asset.id || '',
-    asset_type: asset.type || 'asset',
-    presentation_mode: assetPresentationMode(asset),
-    layout: asset.type === 'image' ? 'image-feature' : 'card',
-    title: asset.title || __('Asset'),
-    caption: asset.description || '',
-    thumbnail_url: asset.thumbnail_url || '',
-    preview_url: asset.preview_url || '',
-    file_id: fileId,
-    cover_file_id: coverFileId,
-    width: asset.width || asset.metadata?.width || null,
-    height: asset.height || asset.metadata?.height || null,
-    source: asset.source || '',
-    snapshot: {
-      title: asset.title || '',
-      description: asset.description || '',
-      file_id: fileId,
-      cover_file_id: coverFileId,
-      width: asset.width || asset.metadata?.width || null,
-      height: asset.height || asset.metadata?.height || null,
-      media_type: asset.type || 'asset',
-      presentation_mode: assetPresentationMode(asset),
-      metadata,
-      text,
-    },
-  };
-}
-
 function dateFromTimestamp(timestamp) {
   if (!timestamp) {
     return '';
@@ -603,180 +271,6 @@ function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-class AvataworkAssetBlock {
-  static get toolbox() {
-    return {
-      title: __('Asset'),
-      icon: '<i class="ti ti-package"></i>',
-    };
-  }
-
-  constructor({ data }) {
-    this.data = {
-      block_id: data?.block_id || uid('asset'),
-      asset_id: data?.asset_id || '',
-      asset_type: data?.asset_type || 'asset',
-      presentation_mode: assetPresentationMode(data || {}),
-      layout: data?.layout || 'card',
-      title: data?.title || __('Asset'),
-      caption: data?.caption || '',
-      thumbnail_url: data?.thumbnail_url || '',
-      preview_url: data?.preview_url || '',
-      file_id: data?.file_id || data?.snapshot?.file_id || data?.snapshot?.metadata?.file_id || '',
-      cover_file_id: data?.cover_file_id || data?.snapshot?.cover_file_id || data?.snapshot?.metadata?.cover_file_id || '',
-      width: data?.width || data?.snapshot?.width || data?.snapshot?.metadata?.width || null,
-      height: data?.height || data?.snapshot?.height || data?.snapshot?.metadata?.height || null,
-      source: data?.source || '',
-      snapshot: data?.snapshot || {},
-    };
-  }
-
-  render() {
-    const root = document.createElement('article');
-    root.className = `avata-presentation-asset avata-presentation-asset--${this.data.asset_type} avata-presentation-asset--${this.data.presentation_mode}`;
-    root.dataset.presentationBlockId = this.data.block_id;
-    root.dataset.assetType = this.data.asset_type;
-    root.innerHTML = this.markup();
-
-    root.querySelector('[data-field="title"]')?.addEventListener('input', (event) => {
-      this.data.title = event.target.textContent || '';
-    });
-    root.querySelector('[data-field="caption"]')?.addEventListener('input', (event) => {
-      this.data.caption = event.target.textContent || '';
-    });
-
-    return root;
-  }
-
-  save() {
-    return this.data;
-  }
-
-  markup() {
-    const media = this.mediaMarkup();
-    const typeLabel = this.typeLabel();
-
-    return `
-      <div class="avata-presentation-asset__inner">
-        <div class="avata-presentation-asset__media">
-          ${media}
-        </div>
-        <div class="avata-presentation-asset__body">
-          <div class="avata-presentation-asset__eyebrow">
-            <i class="ti ${this.icon()}" aria-hidden="true"></i>
-            <span>${this.escape(typeLabel)}</span>
-          </div>
-          <h3 class="avata-presentation-asset__title" contenteditable="true" data-field="title">${this.escape(this.data.title)}</h3>
-          <p class="avata-presentation-asset__caption" contenteditable="true" data-field="caption">${this.escape(this.data.caption)}</p>
-        </div>
-      </div>
-    `;
-  }
-
-  mediaMarkup() {
-    const url = this.data.preview_url || this.data.thumbnail_url;
-    if (this.data.presentation_mode === 'attachment') {
-      const tag = url ? 'a' : 'div';
-      const href = url ? ` href="${this.escapeAttr(url)}" target="_blank" rel="noreferrer"` : '';
-      const title = url ? ` title="${this.escapeAttr(__('Ouvrir la pièce jointe'))}"` : '';
-
-      return `<${tag}${href}${title} class="avata-presentation-asset__attachment">
-        <i class="ti ${this.icon()}" aria-hidden="true"></i>
-      </${tag}>`;
-    }
-
-    if (this.data.asset_type === 'video' && url) {
-      return `<video src="${this.escapeAttr(url)}" poster="${this.escapeAttr(this.data.thumbnail_url)}" controls class="avata-presentation-asset__video"></video>`;
-    }
-
-    if (this.data.asset_type === 'audio' && url) {
-      return `
-        <div class="avata-presentation-asset__audio">
-          <div class="avata-presentation-asset__audio-head">
-            <i class="ti ti-music" aria-hidden="true"></i>
-            <span>${this.escape(__('Audio'))}</span>
-          </div>
-          <div class="avata-presentation-asset__wave" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <audio src="${this.escapeAttr(url)}" controls></audio>
-        </div>
-      `;
-    }
-
-    if (this.data.asset_type === 'image' && url) {
-      return `<img src="${this.escapeAttr(url)}" alt="" class="avata-presentation-asset__image">`;
-    }
-
-    const tag = url ? 'a' : 'div';
-    const href = url ? ` href="${this.escapeAttr(url)}" target="_blank" rel="noreferrer"` : '';
-
-    return `<${tag}${href} class="avata-presentation-asset__placeholder">
-      <i class="ti ${this.icon()}" aria-hidden="true"></i>
-    </${tag}>`;
-  }
-
-  icon() {
-    return {
-      image: 'ti-photo',
-      video: 'ti-video',
-      audio: 'ti-music',
-      document: 'ti-file-text',
-      transcription: 'ti-file-description',
-      conversation: 'ti-messages',
-      task: 'ti-list-check',
-      note: 'ti-note',
-      artifact: 'ti-sparkles',
-      folder_context: 'ti-folders',
-      memory: 'ti-brain',
-      code_document: 'ti-code',
-      classification: 'ti-list-details',
-      assistant: 'ti-robot',
-      link: 'ti-link',
-      file: 'ti-paperclip',
-      file_unit: 'ti-paperclip',
-      link_unit: 'ti-link',
-      contact: 'ti-user',
-      visual_studio: 'ti-vector',
-      work_folder: 'ti-folders',
-    }[this.data.asset_type] || 'ti-package';
-  }
-
-  typeLabel() {
-    return {
-      image: __('Image'),
-      video: __('Vidéo'),
-      audio: __('Audio'),
-      document: __('Document'),
-      transcription: __('Réunion'),
-      conversation: __('Conversation'),
-      task: __('Tâche'),
-      note: __('Note'),
-      artifact: __('Production IA'),
-      folder_context: __('Contexte du dossier'),
-      memory: __('Mémoire'),
-      code_document: __('Code'),
-      classification: __('Classification'),
-      assistant: __('Assistant'),
-      link: __('Lien'),
-      file: __('Fichier'),
-      file_unit: __('Fichier'),
-      link_unit: __('Lien'),
-      contact: __('Contact'),
-      visual_studio: __('Canvas'),
-      work_folder: __('Dossier'),
-    }[this.data.asset_type] || __('Asset');
-  }
-
-  escape(value) {
-    return escapeHtml(value);
-  }
-
-  escapeAttr(value) {
-    return this.escape(value).replace(/"/g, '&quot;');
-  }
-}
-
 export function clientPresentationView() {
   Alpine.data('clientPresentationView', (initialPresentation = {}) => ({
     presentation: initialPresentation,
@@ -793,14 +287,24 @@ export function clientPresentationView() {
     isPublishing: false,
     isSending: false,
     isApplyingTemplate: false,
-    saveLabel: __('Enregistré'),
+    commentDraft: '',
+    editingCommentId: null,
+    editingCommentDraft: '',
+    pendingComment: null,
+    isDeletingComment: false,
+    saveLabel: __('Saved'),
     saveTimer: null,
-    historyTimer: null,
-    historyPast: [],
-    historyFuture: [],
-    isRestoringHistory: false,
+    // Changes not written yet.
+    dirty: false,
+    historyTick: 0,
+    // The block the caret was last in: where an asset from the picker goes.
+    caretBlock: null,
     keydownHandler: null,
     editor: null,
+    // "/ Ask AI": the request, its draft shown in place, the block it goes in.
+    aiWriter: { open: false, prompt: '', status: 'idle', markdown: '', blockId: null, top: 0, left: 0 },
+    aiWriterAbort: null,
+    aiWriterElement: null,
     share: {
       contact_id: '',
       name: '',
@@ -813,11 +317,18 @@ export function clientPresentationView() {
     },
 
     get canUndo() {
-      return this.historyPast.length > 1 && !this.isRestoringHistory;
+      // Read so the head bar looks again after every edit.
+      void this.historyTick;
+      return this.can('edit') && Boolean(this.editor?.canUndo());
     },
 
     get canRedo() {
-      return this.historyFuture.length > 0 && !this.isRestoringHistory;
+      void this.historyTick;
+      return this.can('edit') && Boolean(this.editor?.canRedo());
+    },
+
+    can(capability) {
+      return this.presentation?.access?.capabilities?.[capability] !== false;
     },
 
     init() {
@@ -827,12 +338,11 @@ export function clientPresentationView() {
       this.$nextTick(() => this.initEditor());
       this.keydownHandler = (event) => this.handleKeydown(event);
       window.addEventListener('keydown', this.keydownHandler);
-      window.addEventListener('beforeunload', () => this.saveNow());
+      window.addEventListener('pagehide', () => this.saveNow());
     },
 
     destroy() {
       clearTimeout(this.saveTimer);
-      clearTimeout(this.historyTimer);
       if (this.keydownHandler) {
         window.removeEventListener('keydown', this.keydownHandler);
       }
@@ -879,6 +389,37 @@ export function clientPresentationView() {
       return this.comments.filter((comment) => comment.status === 'open').length;
     },
 
+    /**
+     * The render a client placed points on (e26), from the presentation's block: a video opened at the
+     * first point's second, so the pins sit on the frame the client saw.
+     */
+    annotatedMedia(comment) {
+      if (!comment?.annotations?.length || !['image', 'video'].includes(comment.asset_type)) {
+        return null;
+      }
+      const block = (this.presentation.content?.blocks || [])
+        .find((candidate) => [candidate.id, candidate.data?.block_id].includes(comment.block_id));
+      const data = block?.data || {};
+      const url = data.preview_url || data.thumbnail_url || data.download_url || '';
+      if (!url) {
+        return null;
+      }
+      const at = comment.annotations[0]?.t;
+      return comment.asset_type === 'video'
+        ? { type: 'video', url: at != null ? `${url}#t=${at}` : url }
+        : { type: 'image', url, libraryId: data.library_item_id || null };
+    },
+
+    /** The client's points on an image, to the Image studio: its retouch opens with them painted and said (e26). */
+    retouchInStudio(comment) {
+      const media = this.annotatedMedia(comment);
+      if (media?.type !== 'image' || !media.libraryId) {
+        return;
+      }
+      giveStudioAnnotations(media.libraryId, comment.annotations.map(({ x, y, text }) => ({ x, y, text })));
+      window.location.href = `/app/imagine/${media.libraryId}`;
+    },
+
     syncShareOptions() {
       const options = this.presentation.share_options || {};
       this.share.expires_at = dateFromTimestamp(this.presentation.expires_at);
@@ -899,104 +440,62 @@ export function clientPresentationView() {
         return;
       }
 
-      this.editor = new EditorJS({
-        holder,
-        autofocus: false,
-        data: cleanEditorValue(this.presentation.content || {}),
-        tools: {
-          header: Header,
-          list: List,
-          quote: Quote,
-          avataworkAsset: AvataworkAssetBlock,
-        },
-        onChange: () => {
-          if (!this.isRestoringHistory) {
-            this.scheduleHistoryCapture();
-            this.queueSave();
-          }
-        },
-      });
-
-      this.editor.isReady
-        .then(() => this.captureHistory({ clearFuture: false }))
-        .catch(() => {
-          this.editor = null;
-          this.saveLabel = __('Erreur de chargement');
-        });
-    },
-
-    scheduleHistoryCapture() {
-      clearTimeout(this.historyTimer);
-      this.historyTimer = setTimeout(() => this.captureHistory(), HISTORY_CAPTURE_DELAY);
-    },
-
-    async editorSnapshot() {
-      if (!this.editor) {
-        return '';
-      }
-
-      await this.editor.isReady;
-      return JSON.stringify(cleanEditorValue(await this.editor.save()));
-    },
-
-    async captureHistory(options = {}) {
-      if (!this.editor || this.isRestoringHistory) {
-        return;
-      }
-
-      const clearFuture = options.clearFuture !== false;
-      const snapshot = await this.editorSnapshot();
-      if (!snapshot || this.historyPast[this.historyPast.length - 1] === snapshot) {
-        return;
-      }
-
-      this.historyPast.push(snapshot);
-      if (this.historyPast.length > HISTORY_LIMIT) {
-        this.historyPast.shift();
-      }
-
-      if (clearFuture) {
-        this.historyFuture = [];
-      }
-    },
-
-    async renderEditorSnapshot(snapshot) {
-      if (!this.editor || !snapshot) {
-        return;
-      }
-
-      this.isRestoringHistory = true;
       try {
-        await this.editor.isReady;
-        await this.editor.render(cleanEditorValue(JSON.parse(snapshot)));
-      } finally {
-        this.isRestoringHistory = false;
-      }
+        this.editor = new BlockEditor({
+          holder,
+          readOnly: !this.can('edit'),
+          data: cleanEditorValue(this.presentation.content || {}),
+          placeholder: __('Type / to insert a block'),
+          customBlocks: { avataworkAsset: ASSET_BLOCK },
+          extensions: [AssetNode],
+          commands: this.presentationCommands(),
+          // What the page sent to the client can show: text, headings,
+          // lists, quotes and asset cards.
+          without: ['codeBlock', 'horizontalRule', 'taskList', 'table', 'link', 'strike'],
+          onChange: () => {
+            if (this.can('edit')) {
+              this.queueSave();
+            }
+          },
+          onTransaction: ({ docChanged, selectionChanged }) => {
+            if (docChanged) {
+              this.historyTick += 1;
+            }
 
-      this.queueSave();
+            if ((docChanged || selectionChanged) && this.editor?.hasFocus()) {
+              this.caretBlock = this.editor.currentBlockIndex();
+            }
+          },
+        });
+      } catch (error) {
+        console.error(error);
+        this.saveLabel = __('Loading error');
+      }
     },
 
-    async undo() {
-      clearTimeout(this.historyTimer);
-      await this.captureHistory({ clearFuture: false });
-      if (!this.canUndo) {
+    /** Swap the whole content, as one step that undo takes back. */
+    replaceEditorContent(value) {
+      if (!this.editor) {
         return;
       }
 
-      const current = this.historyPast.pop();
-      this.historyFuture.push(current);
-      await this.renderEditorSnapshot(this.historyPast[this.historyPast.length - 1]);
+      this.editor.replaceBlocks(
+        0,
+        this.editor.blocks.getBlocksCount() - 1,
+        cleanEditorValue(value || {}).blocks
+      );
     },
 
-    async redo() {
-      clearTimeout(this.historyTimer);
-      if (!this.canRedo) {
-        return;
+    undo() {
+      if (this.can('edit')) {
+        this.editor?.undo();
       }
+    },
 
-      const next = this.historyFuture.pop();
-      this.historyPast.push(next);
-      await this.renderEditorSnapshot(next);
+    redo() {
+      if (this.can('edit')) {
+        this.editor?.redo();
+      }
     },
 
     handleKeydown(event) {
@@ -1081,32 +580,215 @@ export function clientPresentationView() {
       }
     },
 
-    async insertEditorBlocks(blocks) {
-      await this.editor?.isReady;
-      if (!this.editor || !Array.isArray(blocks) || blocks.length === 0) {
+    insertAsset(asset) {
+      if (!this.editor || !this.can('edit')) {
         return;
       }
 
-      const startIndex = this.editor.blocks.getBlocksCount?.();
-      blocks.forEach((block, offset) => {
-        const index = Number.isInteger(startIndex) ? startIndex + offset : undefined;
-        this.editor.blocks.insert(block.type, block.data || {}, {}, index, false);
-      });
-    },
-
-    async insertAsset(asset) {
-      await this.editor?.isReady;
-      await this.captureHistory({ clearFuture: false });
-
       const nativeBlocks = nativeBlocksForAsset(asset);
-      if (nativeBlocks.length > 0) {
-        await this.insertEditorBlocks(nativeBlocks);
-      } else {
-        this.editor.blocks.insert('avataworkAsset', assetBlockData(asset));
+      const blocks = nativeBlocks.length > 0 ? nativeBlocks : [{ type: 'avataworkAsset', data: assetBlockData(asset) }];
+      const count = this.editor.blocks.getBlocksCount();
+      const current = this.caretBlock === null ? null : this.editor.blockAt(this.caretBlock);
+
+      // On an empty line (the "/" line, a template's "drop it here"), the
+      // asset takes its place; under the block the person was in otherwise.
+      if (current && isEmptyLine(current.node)) {
+        this.editor.replaceBlocks(this.caretBlock, this.caretBlock, blocks, { focus: true });
+        return;
       }
 
-      await this.captureHistory();
-      this.queueSave();
+      this.editor.insertBlocks(
+        this.caretBlock === null ? count : Math.min(this.caretBlock + 1, count),
+        blocks,
+        { focus: true }
+      );
+    },
+
+    /** The "/" menu's own entries: what the folder holds, and the AI. */
+    presentationCommands() {
+      return [{
+        id: 'asset',
+        icon: 'ti-photo',
+        label: __('Folder asset'),
+        contexts: ['slash'],
+        emptyLabel: __('No assets available.'),
+        run: () => this.assets.map((asset) => ({
+          icon: this.assetIcon(asset),
+          label: asset.title,
+          run: () => this.insertAsset(asset),
+        })),
+      }, {
+        id: 'ask_ai',
+        icon: 'ti-sparkles',
+        label: __('Ask AI'),
+        contexts: ['slash'],
+        run: ({ blockIndex, rect }) => this.openAiWriter(blockIndex, rect),
+      }];
+    },
+
+    openAiWriter(blockIndex, rect) {
+      this.closeAiWriter();
+      this.aiWriter = {
+        open: true,
+        prompt: '',
+        status: 'idle',
+        markdown: '',
+        blockId: this.editor.blockId(blockIndex),
+        top: 0,
+        left: 0,
+      };
+      this.placeAiWriter(rect);
+      // After the editor's own focus, which Tiptap gives on the next frame.
+      this.$nextTick(() => window.requestAnimationFrame(() => this.$refs.aiWriterPrompt?.focus()));
+    },
+
+    /** Under the line (then under the draft), in the text's own frame so it scrolls with it. */
+    placeAiWriter(rect) {
+      const frame = this.$refs.editorHolder?.parentElement?.getBoundingClientRect();
+      if (!rect || !frame) {
+        return;
+      }
+
+      this.aiWriter.top = Math.round(rect.bottom - frame.top + 8);
+      this.aiWriter.left = Math.round(Math.max(0, Math.min(rect.left - frame.left, frame.width - 432)));
+    },
+
+    aiWriterTarget() {
+      const index = this.editor?.blockIndexById(this.aiWriter.blockId) ?? -1;
+      return index >= 0 ? this.editor.blockAt(index) : null;
+    },
+
+    renderAiWriterDraft() {
+      const block = this.aiWriterTarget();
+      const blocks = markdownLikeTextToEditorBlocks(this.aiWriter.markdown);
+
+      if (!block || blocks.length === 0) {
+        this.editor?.setOverlay('ai-draft', null);
+        return;
+      }
+
+      // The draft stands where the text will go: in place of an empty line,
+      // under the block otherwise. One element for the whole stream: the
+      // editor keeps the widget it already shows under the same key.
+      const empty = isEmptyLine(block.node);
+      const element = this.aiWriterElement
+        || (this.aiWriterElement = Object.assign(document.createElement('div'), { className: 'avata-editor-ai-draft is-block' }));
+      element.replaceChildren(this.editor.renderBlocks(blocks));
+      this.editor.setOverlay('ai-draft', [
+        ...(empty ? [{ node: block.pos, class: 'avata-editor-ai-replaced' }] : []),
+        { widget: empty ? block.pos : block.pos + block.node.nodeSize, dom: element, side: empty ? -1 : 1, key: 'ai-writer' },
+      ]);
+      this.$nextTick(() => this.placeAiWriter(element.getBoundingClientRect()));
+    },
+
+    async runAiWriter() {
+      const instruction = this.aiWriter.prompt.trim();
+      const block = this.aiWriterTarget();
+
+      if (!instruction || !block || this.aiWriter.status === 'generating') {
+        return;
+      }
+
+      this.aiWriterAbort?.abort();
+      this.aiWriterAbort = new AbortController();
+      this.aiWriter.status = 'generating';
+      this.aiWriter.markdown = '';
+      this.editor.setOverlay('ai-draft', null);
+      let raw = '';
+
+      try {
+        const response = await api.post(`/presentations/${this.presentation.id}/inline-ai`, {
+          instruction,
+          block_markdown: editorHtmlToMarkdownLikeText(this.editor.toBlock(block.node)?.data?.text || ''),
+        }, { signal: this.aiWriterAbort.signal });
+        const reader = response.body
+          .pipeThrough(new TextDecoderStream())
+          .pipeThrough(new EventSourceParserStream())
+          .getReader();
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) {
+            break;
+          }
+
+          if (value.event === 'error') {
+            throw new Error(value.data || __('Generation failed.'));
+          }
+
+          const delta = inlineAiStreamDelta(value.event, value.data);
+          if (delta) {
+            raw += delta;
+            this.aiWriter.markdown = normalizeInlineAiOutput(raw);
+            this.renderAiWriterDraft();
+          }
+        }
+
+        this.aiWriter.status = this.aiWriter.markdown.trim() ? 'done' : 'error';
+      } catch (error) {
+        if (error?.name !== 'AbortError') {
+          console.error(error);
+          this.aiWriter.status = 'error';
+        }
+      }
+    },
+
+    /** The draft into the presentation, as one step undo takes back. */
+    insertAiWriterDraft() {
+      const block = this.aiWriterTarget();
+      const blocks = markdownLikeTextToEditorBlocks(this.aiWriter.markdown);
+      this.editor.setOverlay('ai-draft', null);
+
+      if (block && blocks.length > 0) {
+        if (isEmptyLine(block.node)) {
+          this.editor.replaceBlocks(block.index, block.index, blocks, { focus: true });
+        } else {
+          this.editor.insertBlocks(block.index + 1, blocks, { focus: true });
+        }
+      }
+
+      this.aiWriter.open = false;
+      this.aiWriter.status = 'idle';
+    },
+
+    closeAiWriter() {
+      this.aiWriterAbort?.abort();
+      this.aiWriterAbort = null;
+      this.editor?.setOverlay('ai-draft', null);
+
+      if (this.aiWriter.open) {
+        this.aiWriter.open = false;
+        this.aiWriter.status = 'idle';
+        this.editor?.tiptap.commands.focus();
+      }
+    },
+
+    /**
+     * The page the client will see, in a new tab, with what is written now:
+     * nothing is published or sent. The tab opens on the click, before the
+     * save, or the browser would take it for a pop-up.
+     */
+    async previewAsClient() {
+      const tab = window.open('', '_blank');
+
+      try {
+        await this.saveNow();
+      } catch {
+        // The head bar says the save failed; the preview shows the last saved text.
+      }
+
+      if (tab) {
+        tab.location.href = `/app/presentations/${this.presentation.id}?preview=1`;
+      }
+    },
+
+    /** Nothing written yet but the title: the page offers a way to start. */
+    get isBlank() {
+      void this.historyTick;
+
+      return Boolean(this.editor)
+        && this.editor.blocks.getBlocksCount() <= 3
+        && this.editor.saveSync().blocks.length <= 1;
     },
 
     async insertAssetFromPicker(asset) {
@@ -1120,36 +802,57 @@ export function clientPresentationView() {
     },
 
     async applyTemplate(templateKey) {
+      if (!this.can('edit')) {
+        return;
+      }
+
       this.isApplyingTemplate = true;
       try {
-        await this.captureHistory({ clearFuture: false });
         const response = await api.post(`/presentations/${this.presentation.id}/template`, {
           template: templateKey,
         });
         this.setPresentation(response.data);
-        await this.editor?.isReady;
-        await this.renderEditorSnapshot(JSON.stringify(cleanEditorValue(response.data.content || {})));
-        await this.captureHistory();
-        toast.success(__('Template appliqué.'));
+        this.replaceEditorContent(response.data.content);
+        toast.success(__('Template applied.'));
       } finally {
         this.isApplyingTemplate = false;
       }
     },
 
+    /** Rename from the head bar (head.twig `rename_fn`); saved with the content. */
+    renamePresentation(item, title) {
+      if (!this.can('edit')) {
+        return;
+      }
+
+      this.title = title;
+      this.presentation.title = title;
+      this.queueSave();
+    },
+
     queueSave() {
-      this.saveLabel = __('Modifications en attente');
+      if (!this.can('edit')) {
+        return;
+      }
+
+      this.dirty = true;
+      this.saveLabel = __('Pending changes');
       clearTimeout(this.saveTimer);
       this.saveTimer = setTimeout(() => this.saveNow(), AUTOSAVE_DELAY);
     },
 
+    // Only what changed here is written: saving an untouched page (on leaving
+    // it, before a preview or an export) would put an older text back over a
+    // newer one, from another tab or a template.
     async saveNow() {
-      if (!this.editor || this.isSaving) {
+      if (!this.can('edit') || !this.editor || this.isSaving || !this.dirty) {
         return;
       }
 
       clearTimeout(this.saveTimer);
+      this.dirty = false;
       this.isSaving = true;
-      this.saveLabel = __('Enregistrement...');
+      this.saveLabel = __('Saving...');
       try {
         await this.editor.isReady;
         const content = await this.editor.save();
@@ -1158,12 +861,17 @@ export function clientPresentationView() {
           content: cleanEditorValue(content),
         });
         this.setPresentation(response.data);
-        this.saveLabel = __('Enregistré');
+        this.saveLabel = __('Saved');
       } catch (error) {
-        this.saveLabel = __('Erreur de sauvegarde');
+        this.dirty = true;
+        this.saveLabel = __('Saving failed');
         throw error;
       } finally {
         this.isSaving = false;
+        // Written while this save was on its way: the next one takes it.
+        if (this.dirty && this.saveLabel !== __('Saving failed')) {
+          this.queueSave();
+        }
       }
     },
 
@@ -1203,7 +911,7 @@ export function clientPresentationView() {
         && !this.hasExistingSharePassword()
         && !String(this.share.password || '').trim()
       ) {
-        toast.error(__('Saisissez un mot de passe pour protéger la présentation.'));
+        toast.error(__('Enter a password to protect the presentation.'));
         return false;
       }
 
@@ -1211,11 +919,11 @@ export function clientPresentationView() {
     },
 
     shareModalErrorHandler(response, message) {
-      toast.error(message || __('Une erreur est survenue.'));
+      toast.error(message || __('Something went wrong.'));
     },
 
     async saveShareOptions({ showToast = true } = {}) {
-      if (!this.validateShareOptions()) {
+      if (!this.can('publish') || !this.validateShareOptions()) {
         return null;
       }
 
@@ -1227,14 +935,14 @@ export function clientPresentationView() {
       this.setPresentation(response.data);
 
       if (showToast) {
-        toast.show(__('Options de partage enregistrées.'), 'ti ti-settings');
+        toast.show(__('Sharing options saved.'), 'ti ti-settings');
       }
 
       return response;
     },
 
     async publish() {
-      if (!this.validateShareOptions()) {
+      if (!this.can('publish') || !this.validateShareOptions()) {
         return null;
       }
 
@@ -1247,7 +955,7 @@ export function clientPresentationView() {
           { errorHandler: (response, message) => this.shareModalErrorHandler(response, message) }
         );
         this.setPresentation(response.data);
-        toast.success(__('Lien public généré.'));
+        toast.success(__('Public link generated.'));
         return response;
       } finally {
         this.isPublishing = false;
@@ -1255,6 +963,10 @@ export function clientPresentationView() {
     },
 
     async openSharePanel() {
+      if (!this.can('publish')) {
+        return;
+      }
+
       if (!this.presentation.public_url) {
         const published = await this.publish();
         if (!published) {
@@ -1265,7 +977,7 @@ export function clientPresentationView() {
     },
 
     async disablePublicLink() {
-      if (!this.presentation.public_url) {
+      if (!this.can('publish') || !this.presentation.public_url) {
         return;
       }
 
@@ -1274,10 +986,14 @@ export function clientPresentationView() {
       });
 
       this.setPresentation(response.data);
-      toast.show(__('Lien désactivé.'), 'ti ti-link-off');
+      toast.show(__('Link disabled.'), 'ti ti-link-off');
     },
 
     async sendShare() {
+      if (!this.can('publish')) {
+        return;
+      }
+
       this.isSending = true;
       try {
         const saved = await this.saveShareOptions({ showToast: false });
@@ -1291,7 +1007,7 @@ export function clientPresentationView() {
           { errorHandler: (response, message) => this.shareModalErrorHandler(response, message) }
         );
         this.setPresentation(response.data);
-        toast.success(__('Présentation envoyée.'));
+        toast.success(__('Presentation sent.'));
         window.modal.close();
       } finally {
         this.isSending = false;
@@ -1299,13 +1015,17 @@ export function clientPresentationView() {
     },
 
     async requestReview() {
+      if (!this.can('publish')) {
+        return;
+      }
+
       try {
         const response = await api.post(
           `/presentations/${this.presentation.id}/review-request`,
           {},
           {
             errorHandler: (response, message) => {
-              toast.error(message || __('Ajoutez un destinataire pour demander une validation.'));
+              toast.error(message || __('Add a recipient to request approval.'));
               if (response.status === 422) {
                 this.openSharePanel();
               }
@@ -1313,40 +1033,98 @@ export function clientPresentationView() {
           }
         );
         this.setPresentation(response.data);
-        toast.success(__('Demande de validation envoyée.'));
+        toast.success(__('Approval request sent.'));
       } catch (error) {
         // The API error handler already displayed the actionable message.
       }
     },
 
     async setReviewStatus(status) {
+      if (!this.can('edit')) {
+        return;
+      }
+
       const response = await api.patch(`/presentations/${this.presentation.id}`, {
         review_status: status,
       });
       this.setPresentation(response.data);
-      toast.show(__('Statut de validation mis à jour.'), 'ti ti-check');
+      toast.show(__('Approval status updated.'), 'ti ti-check');
     },
 
     async restoreHistoryVersion(version) {
-      if (!this.historyVersionIsRestorable(version)) {
-        toast.show(__('Cette version ne contient pas encore de contenu restaurable.'), 'ti ti-alert-circle');
+      if (!this.can('edit') || !this.historyVersionIsRestorable(version)) {
+        toast.show(__('This version doesn’t have any restorable content yet.'), 'ti ti-alert-square-rounded');
         return;
       }
 
-      await this.editor?.isReady;
-      await this.captureHistory({ clearFuture: false });
-      await this.renderEditorSnapshot(JSON.stringify(cleanEditorValue(version.content || {})));
+      this.replaceEditorContent(version.content);
       this.title = version.title || this.title;
-      await this.captureHistory();
       this.queueSave();
-      toast.show(__('Version chargée dans l’éditeur.'), 'ti ti-history');
+      toast.show(__('Version loaded in the editor.'), 'ti ti-history');
     },
 
     async updateCommentStatus(comment, status) {
+      if (!comment?.capabilities?.moderate) {
+        return;
+      }
+
       const response = await api.patch(`/presentations/${this.presentation.id}/comments/${comment.id}`, {
         status,
       });
       this.setPresentation(response.data);
+    },
+
+    async addComment() {
+      const message = String(this.commentDraft || '').trim();
+      if (!this.can('comment') || !message) {
+        return;
+      }
+
+      const response = await api.post(`/presentations/${this.presentation.id}/comments`, { message });
+      this.comments.push(response.data);
+      this.commentDraft = '';
+      toast.success(__('Comment added.'));
+    },
+
+    startEditingComment(comment) {
+      if (!comment?.capabilities?.edit) {
+        return;
+      }
+
+      this.editingCommentId = comment.id;
+      this.editingCommentDraft = comment.message || '';
+    },
+
+    cancelEditingComment() {
+      this.editingCommentId = null;
+      this.editingCommentDraft = '';
+    },
+
+    async saveComment(comment) {
+      const message = String(this.editingCommentDraft || '').trim();
+      if (!comment?.capabilities?.edit || !message) {
+        return;
+      }
+
+      const response = await api.patch(`/presentations/${this.presentation.id}/comments/${comment.id}`, { message });
+      this.setPresentation(response.data);
+      this.cancelEditingComment();
+    },
+
+    async deleteComment(comment) {
+      if (!comment?.capabilities?.delete) {
+        return;
+      }
+
+      this.isDeletingComment = true;
+      try {
+        await api.delete(`/presentations/${this.presentation.id}/comments/${comment.id}`);
+        this.comments = this.comments.filter((candidate) => candidate.id !== comment.id);
+        this.pendingComment = null;
+        window.modal.close();
+      } finally {
+        this.isDeletingComment = false;
+      }
     },
 
     absolutePublicUrl() {
@@ -1360,20 +1138,20 @@ export function clientPresentationView() {
     async copyPublicLink() {
       const url = this.absolutePublicUrl();
       if (!url) {
-        toast.error(__('Aucun lien public à copier.'));
+        toast.error(__('No public link to copy.'));
         return;
       }
 
       if (!navigator.clipboard?.writeText) {
-        toast.error(__('La copie du lien n’est pas disponible dans ce navigateur.'));
+        toast.error(__('Copying links isn’t available in this browser.'));
         return;
       }
 
       try {
         await navigator.clipboard.writeText(url);
-        toast.show(__('Lien copié.'), 'ti ti-copy');
+        toast.show(__('Link copied.'), 'ti ti-copy');
       } catch (error) {
-        toast.error(__('Impossible de copier le lien.'));
+        toast.error(__('Couldn’t copy the link.'));
       }
     },
 
@@ -1396,18 +1174,18 @@ export function clientPresentationView() {
 
     statusLabel() {
       return {
-        draft: __('Brouillon'),
-        published: __('Publié'),
-        disabled: __('Lien désactivé'),
+        draft: __('Draft'),
+        published: __('Published'),
+        disabled: __('Link disabled'),
       }[this.presentation.status] || this.presentation.status;
     },
 
     reviewStatusLabel() {
       return {
-        open: __('Ouvert'),
-        requested: __('Validation demandée'),
-        approved: __('Approuvé'),
-        changes_requested: __('Modifications demandées'),
+        open: __('Open for comments'),
+        requested: __('Approval requested'),
+        approved: __('Approved'),
+        changes_requested: __('Changes requested'),
       }[this.presentation.review_status] || this.presentation.review_status;
     },
 
@@ -1417,13 +1195,13 @@ export function clientPresentationView() {
         video: 'ti-video',
         audio: 'ti-music',
         document: 'ti-file-text',
-        transcription: 'ti-file-description',
+        transcription: 'ti-file-text',
         conversation: 'ti-messages',
         task: 'ti-list-check',
         note: 'ti-note',
         artifact: 'ti-sparkles',
-        folder_context: 'ti-folders',
-        memory: 'ti-brain',
+        folder_context: 'ti-folder',
+        memory: 'ti-bulb',
         code_document: 'ti-code',
         classification: 'ti-list-details',
         assistant: 'ti-robot',
@@ -1433,33 +1211,33 @@ export function clientPresentationView() {
         link_unit: 'ti-link',
         contact: 'ti-user',
         visual_studio: 'ti-vector',
-        work_folder: 'ti-folders',
+        work_folder: 'ti-folder',
       }[asset.type] || 'ti-package';
     },
 
     assetTypeLabel(asset) {
       return {
         image: __('Image'),
-        video: __('Vidéo'),
+        video: __('Video'),
         audio: __('Audio'),
         document: __('Document'),
-        transcription: __('Réunion'),
+        transcription: __('Meeting'),
         conversation: __('Conversation'),
-        task: __('Tâche'),
+        task: __('Task'),
         note: __('Note'),
-        artifact: __('Production IA'),
-        folder_context: __('Contexte du dossier'),
-        memory: __('Mémoire'),
+        artifact: __('AI output'),
+        folder_context: __('Folder context'),
+        memory: __('Memory'),
         code_document: __('Code'),
         classification: __('Classification'),
         assistant: __('Assistant'),
-        link: __('Lien'),
-        file: __('Fichier'),
-        file_unit: __('Fichier'),
-        link_unit: __('Lien'),
+        link: __('Link'),
+        file: __('File'),
+        file_unit: __('File'),
+        link_unit: __('Link'),
         contact: __('Contact'),
         visual_studio: __('Canvas'),
-        work_folder: __('Dossier'),
+        work_folder: __('Folder'),
       }[asset.type] || asset.type || __('Asset');
     },
   }));

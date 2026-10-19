@@ -1,6 +1,5 @@
 'use strict';
 
-import { __ } from "./translate";
 import { decodeBlurHash } from 'fast-blurhash';
 
 export class AvatarElement extends HTMLElement {

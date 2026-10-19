@@ -2,6 +2,7 @@
 
 import { copyTextToClipboard, inIframe } from "./helpers";
 import { toast } from "./toast";
+import { __ } from './translate';
 
 export class CopyElement extends HTMLElement {
     constructor() {
@@ -14,7 +15,7 @@ export class CopyElement extends HTMLElement {
         }
 
         if (!this.hasAttribute('title')) {
-            this.setAttribute('title', "Click to copy")
+            this.setAttribute('title', __("Click to copy"))
         }
 
         this.classList.add(

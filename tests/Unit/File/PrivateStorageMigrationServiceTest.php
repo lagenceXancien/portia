@@ -168,8 +168,8 @@ final class PrivateStorageMigrationServiceTest extends TestCase
     }
 
     /**
-     * US-027: the batch size is bounded and the LIMIT is a bound integer
-     * parameter, whatever the caller passes.
+     * US-027: the batch size is clamped, so the LIMIT is always a bounded
+     * integer, whatever the caller passes.
      *
      * @dataProvider batchSizes
      */
@@ -280,11 +280,6 @@ final class TestCdn extends Filesystem implements CdnInterface
     public function getUrl(string $path): ?string
     {
         return 'https://public.example/' . ltrim($path, '/');
-    }
-
-    public function getTemporaryUrl(string $path, ?int $ttl = null): ?string
-    {
-        return $this->getUrl($path);
     }
 
     public function getAdapterLookupKey(): string

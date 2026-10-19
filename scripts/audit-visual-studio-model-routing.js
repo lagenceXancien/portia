@@ -7,8 +7,8 @@ const root = path.resolve(__dirname, '..');
 const visualStudioPath = path.join(root, 'resources/assets/js/app/visual-studio.jsx');
 const visualStudioRoutingPath = path.join(root, 'resources/assets/js/app/visual-studio-model-routing.js');
 const registryPath = path.join(root, 'config/registry/base.json');
-const source = fs.readFileSync(visualStudioPath, 'utf8');
-const routingSource = fs.readFileSync(visualStudioRoutingPath, 'utf8');
+const source = fs.readFileSync(visualStudioPath, 'utf8').replace(/\r\n/g, '\n');
+const routingSource = fs.readFileSync(visualStudioRoutingPath, 'utf8').replace(/\r\n/g, '\n');
 const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
 const errors = [];
 

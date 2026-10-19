@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Dataset\Application\Services;
 
-use Ai\Domain\Embedding\EmbeddingServiceInterface;
 use Ai\Domain\Embedding\VectorStoreInterface;
-use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use Billing\Domain\Events\CreditUsageEvent;
@@ -36,7 +34,6 @@ use Shared\Infrastructure\Uploads\UploadKind;
 use Shared\Infrastructure\Uploads\UploadPolicy;
 use Throwable;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Billing\Domain\Services\WorkspaceCreditLedger;
 
 class DataUnitService
 {
@@ -44,17 +41,15 @@ class DataUnitService
         private PrivateStorageInterface $privateStorage,
         private UploadPolicy $uploadPolicy,
         private DocumentReader $reader,
-        private AiServiceFactoryInterface $factory,
         private VectorStoreInterface $store,
         private DataUnitCleanupService $cleanup,
+        private DataUnitIndexer $indexer,
         private EventDispatcherInterface $dispatcher,
-        #[Inject('option.embeddings.model')]
-        private string $embeddingModel = 'text-embedding-3-small',
         #[Inject('option.billing.charge_for_data_units')]
         private bool $chargeForDataUnits = true,
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
-        private ?WorkspaceCreditLedger $ledger = null,
+        private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
     ) {
     }
 
@@ -94,17 +89,7 @@ class DataUnitService
                 $upload->contents,
                 $upload->extension
             );
-            if ($embedable) {
-                $model = new Model($this->embeddingModel);
-                $service = $this->factory->create(
-                    EmbeddingServiceInterface::class,
-                    $model
-                );
-                $resp = $service->generateEmbedding($model, $embedable);
-
-                $this->store->upsert($unit->getId(), $resp->embedding);
-                $unit->setCost($resp->cost);
-            }
+            $unit->setCost($this->indexer->bestEffort($unit, $embedable));
 
             $owner->addDataUnit($unit);
             $this->deductCost($unit->getCost(), $workspace);
@@ -136,15 +121,7 @@ class DataUnitService
     ): LinkUnitEntity {
         $embedable = $this->reader->readFromUrl($url->value);
         $unit = new LinkUnitEntity($url);
-
-        if ($embedable) {
-            $model = new Model($this->embeddingModel);
-            $service = $this->factory->create(EmbeddingServiceInterface::class, $model);
-            $resp = $service->generateEmbedding($model, $embedable);
-
-            $this->store->upsert($unit->getId(), $resp->embedding);
-            $unit->setCost($resp->cost);
-        }
+        $unit->setCost($this->indexer->bestEffort($unit, $embedable));
 
         $owner->addDataUnit($unit);
         $this->deductCost($unit->getCost(), $workspace);
@@ -175,7 +152,9 @@ class DataUnitService
             return;
         }
 
-        $this->debit($workspace, $cost);
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
         $this->dispatcher->dispatch(new CreditUsageEvent($workspace, $cost));
     }
 
@@ -187,19 +166,5 @@ class DataUnitService
         $name = trim($name);
 
         return mb_convert_case($name, MB_CASE_TITLE, 'UTF-8');
-    }
-
-    /** Every debit goes through the credit ledger, which locks the workspace row (C2-31). */
-    private function debit(WorkspaceEntity $workspace, CreditCount $cost): void
-    {
-        if ($this->ledger === null) {
-            $workspace->deductCredit($cost, $this->negativeBalance);
-
-            return;
-        }
-
-        $this->ledger->apply($workspace, function () use ($workspace, $cost): void {
-            $workspace->deductCredit($cost, $this->negativeBalance);
-        });
     }
 }

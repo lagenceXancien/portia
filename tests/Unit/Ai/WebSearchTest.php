@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\CallException;
@@ -11,6 +12,7 @@ use Ai\Infrastructure\Services\Tools\WebSearch;
 use Ai\Infrastructure\Services\WebResearch\WebResearchProviderInterface;
 use Ai\Infrastructure\Services\WebResearch\WebResearchResponse;
 use Ai\Infrastructure\Services\WebResearch\WebResearchResultNormalizer;
+use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
@@ -65,6 +67,27 @@ final class WebSearchTest extends TestCase
         self::assertArrayHasKey('runtime_context', $payload);
         self::assertSame('actualite IA', $payload['web_search']['query']);
         self::assertSame('Example news', $payload['web_search']['results']['web'][0]['title']);
+    }
+
+    public function testAWorkspaceWithoutCreditGetsAResultNotAProviderCall(): void
+    {
+        $provider = new RecordingWebResearchProvider();
+        $calc = $this->createMock(CostCalculator::class);
+        $billing = $this->createMock(BillingService::class);
+        $billing->method('assertCanConsume')->willThrowException(new InsufficientCreditsException());
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $tool = new WebSearch($provider, new WebResearchResultNormalizer(), $calc, true, billing: $billing);
+
+        try {
+            $tool->call($conversation, $workspace, $user, params: ['query' => 'anything']);
+            self::fail('A paid search must be refused before the provider is called.');
+        } catch (CallException $error) {
+            // The model gets a result it can answer around; before, the
+            // provider was called first and the cost settled afterwards.
+            self::assertStringContainsString('Not enough credit', $error->getMessage());
+            self::assertSame([], $provider->lastSearchPayload);
+        }
     }
 
     public function testSnippetsModeDoesNotRequestPageMarkdownOrSummary(): void

@@ -119,6 +119,70 @@ final class FederatedIdentityServiceTest extends TestCase
         );
     }
 
+    public function testMicrosoftContactHintDoesNotMarkNewAccountEmailAsVerified(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->method('findOneBy')->willReturn(null);
+        $em = $this->entityManager($repository);
+        $user = $this->user('contact@example.test');
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::exactly(2))->method('dispatch')
+            ->willReturnCallback(static function ($command) use ($user) {
+                if ($command instanceof \User\Application\Commands\ReadUserCommand) {
+                    throw new UserNotFoundException(new Email('contact@example.test'));
+                }
+                self::assertInstanceOf(\User\Application\Commands\CreateUserCommand::class, $command);
+                self::assertFalse($command->isEmailVerified->value);
+                return $user;
+            });
+        $em->expects(self::once())->method('persist')->with(self::isInstanceOf(FederatedIdentityEntity::class));
+
+        $resolved = (new FederatedIdentityService($dispatcher, $em))->resolve(
+            'microsoft',
+            new FederatedIdentityProfile('tenant:object', 'contact@example.test', 'A', 'User', false),
+            $this->transaction('microsoft'),
+        );
+
+        self::assertSame($user, $resolved);
+    }
+
+    public function testUnverifiedMicrosoftContactStillRequiresExplicitLinkForExistingEmail(): void
+    {
+        $repository = $this->createStub(EntityRepository::class);
+        $repository->method('findOneBy')->willReturn(null);
+        $em = $this->entityManager($repository);
+        $em->expects(self::never())->method('persist');
+        $dispatcher = $this->createStub(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturn($this->user('existing@example.test'));
+
+        $this->expectException(AccountLinkRequiresReauthenticationException::class);
+        (new FederatedIdentityService($dispatcher, $em))->resolve(
+            'microsoft',
+            new FederatedIdentityProfile('tenant:object', 'existing@example.test', 'A', 'User', false),
+            $this->transaction('microsoft'),
+        );
+    }
+
+    public function testMicrosoftStableSubjectRemainsUsableWhenContactEmailChanges(): void
+    {
+        $user = $this->user('verified@example.test');
+        $identity = new FederatedIdentityEntity('microsoft', 'tenant:object', $user, 'old@example.test');
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects(self::once())->method('findOneBy')
+            ->with(['provider' => 'microsoft', 'subject' => 'tenant:object'])->willReturn($identity);
+        $em = $this->entityManager($repository);
+        $em->expects(self::never())->method('persist');
+
+        $resolved = (new FederatedIdentityService($this->createStub(Dispatcher::class), $em))->resolve(
+            'microsoft',
+            new FederatedIdentityProfile('tenant:object', 'new@example.test', 'A', 'User', false),
+            $this->transaction('microsoft'),
+        );
+
+        self::assertSame($user, $resolved);
+        self::assertSame('verified@example.test', $user->getEmail()->value);
+    }
+
     private function entityManager(EntityRepository $repository): EntityManagerInterface
     {
         $em = $this->createMock(EntityManagerInterface::class);

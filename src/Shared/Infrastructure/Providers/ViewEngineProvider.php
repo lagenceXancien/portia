@@ -20,10 +20,10 @@ use Twig\RuntimeLoader\RuntimeLoaderInterface;
 class ViewEngineProvider implements ServiceProviderInterface
 {
     /**
-     * @param string $viewsDir 
-     * @param string $cacheDir 
-     * @param bool $enableDebugging 
-     * @return void 
+     * @param string $viewsDir
+     * @param string $cacheDir
+     * @param bool $enableDebugging
+     * @return void
      */
     public function __construct(
         private CustomExtension $customExtension,
@@ -34,6 +34,8 @@ class ViewEngineProvider implements ServiceProviderInterface
         private string $viewsDir,
         #[Inject('config.dirs.cache')]
         private string $cacheDir,
+        #[Inject('config.environment')]
+        private string $environment = 'install',
         #[Inject('config.enable_debugging')]
         private bool $enableDebugging = false,
         #[Inject('config.enable_caching')]
@@ -60,13 +62,28 @@ class ViewEngineProvider implements ServiceProviderInterface
 
             // Enable strict variables in debug mode.
             'strict_variables' => $this->enableDebugging,
+
+            // Recompile a template whose source changed.
+            //
+            // Twig defaults this to `debug`, so an install running DEBUG=0 with
+            // CACHE=true served whatever it compiled first and never noticed the
+            // .twig files moving underneath it — for as long as nobody emptied
+            // var/cache by hand, and there is no command that does. That is how a
+            // page ended up running yesterday's markup against today's JS bundle,
+            // calling a method the bundle no longer exported.
+            //
+            // Production keeps the pure-cache behaviour it has today: a deploy
+            // ships a fresh tree, so the extra stat per template would buy
+            // nothing there.
+            'auto_reload' => $this->enableDebugging || $this->environment !== 'prod',
         ]);
 
         $twig->addExtension(new IntlExtension());
         $twig->addExtension(new GetTextExtension());
         $twig->addExtension(new MarkdownExtension());
         $twig->addExtension($this->customExtension);
-        $twig->addGlobal('env', $_ENV);
+        // Only what templates read: the whole $_ENV put the database password and JWT secret in every template (27/09).
+        $twig->addGlobal('env', array_intersect_key($_ENV, ['HMR' => true, 'COOKIE_PREFIX' => true]));
 
         $twig->addRuntimeLoader(new class implements RuntimeLoaderInterface
         {

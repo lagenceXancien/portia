@@ -1,5 +1,7 @@
 # US-170 à US-172 — Package de livraison, archives et empreintes
 
+**Statut : à refaire sur la version fusionnée.** Les empreintes citées ici portent sur le commit `50c6c30` de la branche du lot 2, qui n'est pas la version finale : la version de référence pour le test d'intrusion est la version fusionnée (branche `fusion/v51`), à figer une fois sa CI verte. Voir [FUSION-V51.md](FUSION-V51.md).
+
 Date : 2026-10-01, empreintes régénérées le 2026-10-08 sur le commit final du lot 2 (C2-50).
 
 ## État des stories

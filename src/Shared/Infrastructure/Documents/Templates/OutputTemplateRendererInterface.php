@@ -15,5 +15,6 @@ interface OutputTemplateRendererInterface
         string $downloadName,
         array $scalars,
         array $collections = [],
+        string $locale = OutputTemplateFilters::DEFAULT_LOCALE,
     ): TemplateRenderResult;
 }

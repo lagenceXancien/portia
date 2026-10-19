@@ -26,7 +26,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="features[voiceover][is_enabled]" class="hidden peer" {{ option.features.voiceover.is_enabled is defined and option.features.voiceover.is_enabled ? 'checked' : '' }}>
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('input-value', 'Disabled') }}
@@ -48,7 +48,7 @@
 						<label class="inline-flex gap-2 items-center cursor-pointer">
 							<input type="checkbox" name="features[voiceover][is_voice_cloning_enabled]" class="hidden peer" {{ option.features.voiceover.is_voice_cloning_enabled|default(false) ? 'checked' : '' }} x-model="is_enabled">
 
-							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
 							<span class="text-content-dimmed peer-checked:hidden">
 								{{ p__('input-value', 'Disabled') }}

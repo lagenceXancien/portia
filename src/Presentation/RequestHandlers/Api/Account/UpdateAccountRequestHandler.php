@@ -59,6 +59,16 @@ class UpdateAccountRequestHandler extends AccountApi implements
 
         $cmd = new UpdateUserCommand($user);
 
+        // The account form collects one "Full name" field; the domain keeps
+        // first and last separate. Split on the first space so the rejoin is
+        // exact — "Maria del Carmen Garcia" comes back the way it was typed.
+        if (property_exists($payload, 'full_name')) {
+            [$firstName, $lastName] = $this->splitFullName($payload->full_name);
+
+            $cmd->setFirstName($firstName);
+            $cmd->setLastName($lastName);
+        }
+
         if (property_exists($payload, 'first_name')) {
             $cmd->setFirstName($payload->first_name);
         }
@@ -98,6 +108,7 @@ class UpdateAccountRequestHandler extends AccountApi implements
     private function validateRequest(ServerRequestInterface $req): void
     {
         $rules = [
+            'full_name' => 'string|max:101',
             'first_name' => 'string|max:50',
             'last_name' => 'string|max:50',
             'language' => 'string|max:5',
@@ -106,5 +117,31 @@ class UpdateAccountRequestHandler extends AccountApi implements
         ];
 
         $this->validator->validateRequest($req, $rules);
+    }
+
+    /**
+     * Splits a full name into its first and last parts.
+     *
+     * Both parts are required by the domain, so a name with no space in it
+     * cannot be stored. Rather than inventing a surname, surface that as a
+     * validation error on the field the user actually typed into.
+     *
+     * @return array{0: string, 1: string}
+     * @throws ValidationException
+     */
+    private function splitFullName(string $fullName): array
+    {
+        $fullName = trim(preg_replace('/\s+/u', ' ', $fullName) ?? '');
+
+        $parts = explode(' ', $fullName, 2);
+
+        if (count($parts) < 2 || trim($parts[1]) === '') {
+            throw new ValidationException(
+                __('Please enter both your first and last name.'),
+                'full_name'
+            );
+        }
+
+        return [$parts[0], trim($parts[1])];
     }
 }

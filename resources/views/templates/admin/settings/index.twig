@@ -12,12 +12,23 @@
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
 			<a href="admin/settings/general" class="flex gap-4 items-center box hover:border-line">
-				<x-avatar icon="settings-2"></x-avatar>
+				<x-avatar icon="settings"></x-avatar>
 
 				<div>
 					<h3>{{ p__('heading', 'General') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Website and SEO') }}
+					</p>
+				</div>
+			</a>
+
+			<a href="admin/settings/languages" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="language"></x-avatar>
+
+				<div>
+					<h3>{{ p__('heading', 'Languages') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Available languages and the default') }}
 					</p>
 				</div>
 			</a>
@@ -27,7 +38,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Public details') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Address, contacts etc.') }}
 					</p>
 				</div>
@@ -38,7 +49,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Policies') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Legal terms') }}
 					</p>
 				</div>
@@ -49,7 +60,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'PWA') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Progressive Web App settings') }}
 					</p>
 				</div>
@@ -60,7 +71,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Features') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Configure features') }}
 					</p>
 				</div>
@@ -71,11 +82,34 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Models') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Configure AI models') }}
 					</p>
 				</div>
 			</a>
+
+			<a href="admin/settings/agents" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="robot"></x-avatar>
+
+				<div>
+					<h3>{{ p__('heading', 'Agent infrastructure') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Connections and models available to agents') }}
+					</p>
+				</div>
+			</a>
+
+			<a href="admin/settings/seeds" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="package-import"></x-avatar>
+
+				<div>
+					<h3>{{ p__('heading', 'Starter content') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Import the content that comes with Avatawork') }}
+					</p>
+				</div>
+			</a>
+
 
 			{% for item in nav.admin.settings.common.items|default([]) %}
 				<a href="{{ item.url }}" class="flex gap-4 items-center box hover:border-line">
@@ -97,7 +131,7 @@
 								{% endif %}
 							</div>
 						</div>
-						<p class="mt-1 text-sm text-content-dimmed">
+						<p class="text-sm text-content-dimmed">
 							{{ p__('nav', item.description) }}
 						</p>
 					</div>
@@ -115,7 +149,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Logo') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Logo and favicon') }}
 					</p>
 				</div>
@@ -126,7 +160,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Appearance') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Color schemes etc.') }}
 					</p>
 				</div>
@@ -143,7 +177,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Billing') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Currency and subscriptions') }}
 					</p>
 				</div>
@@ -154,7 +188,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Payments') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Payment gateway integrations') }}
 					</p>
 				</div>
@@ -165,8 +199,19 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Credit ratios') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Credit usage rates') }}
+					</p>
+				</div>
+			</a>
+
+			<a href="admin/settings/provider-balances" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="battery-2"></x-avatar>
+
+				<div>
+					<h3>{{ p__('heading', 'Provider balances') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Alerts before a provider account runs dry') }}
 					</p>
 				</div>
 			</a>
@@ -176,7 +221,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Exchange') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Currency exchange rate providers') }}
 					</p>
 				</div>
@@ -189,7 +234,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Tax engines') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Tax engines') }}
 					</p>
 				</div>
@@ -202,7 +247,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Affiliates') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Affiliate program settings') }}
 					</p>
 				</div>
@@ -219,7 +264,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Mail') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Transport and sender details') }}
 					</p>
 				</div>
@@ -230,7 +275,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'SMTP') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('SMTP transport details') }}
 					</p>
 				</div>
@@ -247,7 +292,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Account settings') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Accounts and sign up form') }}
 					</p>
 				</div>
@@ -258,7 +303,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Identity providers') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('3rd party identiy providers') }}
 					</p>
 				</div>
@@ -269,7 +314,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'CAPTCHA') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Google reCAPTCHA') }}
 					</p>
 				</div>
@@ -286,7 +331,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'File storage') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('File storage settings') }}
 					</p>
 				</div>
@@ -297,7 +342,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Cloud storage') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Integrated cloud storage options') }}
 					</p>
 				</div>
@@ -308,7 +353,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Embeddings') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Embedding adapter and model') }}
 					</p>
 				</div>
@@ -319,7 +364,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Vector databases') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Configure vector database adapters') }}
 					</p>
 				</div>
@@ -331,12 +376,32 @@
 		<h2>{{ p__('heading', 'Integrations') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			<a href="admin/settings/microsoft" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="brand-windows"></x-avatar>
+
+				<div>
+					<h3>Microsoft Entra & SharePoint</h3>
+					<p class="mt-1 text-sm text-content-dimmed">
+						{{ __('Prepare visual validation and configure the three applications') }}
+					</p>
+				</div>
+			</a>
+
+			<a href="admin/settings/pinecone" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="bulb"></x-avatar>
+
+				<div>
+					<h3>Pinecone Assistant & AX Brain</h3>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Local status, circuit breaker, Assistants and usage') }}</p>
+				</div>
+			</a>
+
 			<a href="admin/settings/openai" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-openai"></x-avatar>
 
 				<div>
 					<h3>OpenAI</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -353,7 +418,7 @@
 
 				<div>
 					<h3>Cohere</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -371,7 +436,7 @@
 
 				<div>
 					<h3>Anthropic / Claude AI</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -386,7 +451,7 @@
 
 				<div>
 					<h3>xAI / Grok</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -399,7 +464,7 @@
 
 				<div>
 					<h3>ElevenLabs</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -414,7 +479,7 @@
 
 				<div>
 					<h3>Speechify</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -425,7 +490,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Google Cloud Platform') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Google credentials for TTS etc.') }}
 					</p>
 				</div>
@@ -436,7 +501,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Azure') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Credentials for Azure TTS etc.') }}
 					</p>
 				</div>
@@ -474,7 +539,7 @@
 
 				<div>
 					<h3>Fal AI</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -495,7 +560,7 @@
 				<div>
 					<h3>Luma AI</h3>
 
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -508,7 +573,7 @@
 
 				<div>
 					<h3>Stability AI</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -521,7 +586,7 @@
 
 				<div>
 					<h3>Clipdrop</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('API keys and service config') }}
 					</p>
 				</div>
@@ -536,7 +601,7 @@
 
 				<div>
 					<h3>OneSignal</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Push notifications') }}
 					</p>
 				</div>
@@ -552,7 +617,7 @@
 
 				<div>
 					<h3>Serper</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Google search API') }}
 					</p>
 				</div>
@@ -562,9 +627,20 @@
 				<x-avatar icon="world-search"></x-avatar>
 
 				<div>
-					<h3>{{ p__('heading', 'Recherche web') }}</h3>
+					<h3>{{ p__('heading', 'Web search') }}</h3>
 					<p class="mt-1 text-sm text-content-dimmed">
 						{{ __('Search, read, crawl and monitoring provider') }}
+					</p>
+				</div>
+			</a>
+
+			<a href="admin/settings/composio" class="flex gap-4 items-center box hover:border-line">
+				<x-avatar icon="plug-connected"></x-avatar>
+
+				<div>
+					<h3>{{ p__('heading', 'Connected tools') }}</h3>
+					<p class="mt-1 text-sm text-content-dimmed">
+						{{ __('Composio key for the external tools each person connects') }}
 					</p>
 				</div>
 			</a>
@@ -579,7 +655,7 @@
 
 				<div>
 					<h3>Search API</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Google search & YouTube API') }}
 					</p>
 				</div>
@@ -590,7 +666,7 @@
 
 				<div>
 					<h3>{{ p__('heading', 'Script Tags') }}</h3>
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Custom tags, Google Analytics etc.') }}
 					</p>
 				</div>
@@ -619,7 +695,7 @@
 						<i class="text-base cursor-auto ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
 					</div>
 
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Local LLM server for various models') }}
 					</p>
 				</div>
@@ -636,13 +712,13 @@
 								<i class="text-base cursor-auto ti ti-info-square-rounded-filled text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Custom LLM server') }}"></i>
 							</div>
 
-							<p class="mt-1 text-sm text-content-dimmed">
+							<p class="text-sm text-content-dimmed">
 								{{ __('Custom OpenAI compatible LLM server') }}
 							</p>
 						</div>
 					</a>
 
-					<button type="button" class="text-2xl ms-auto opacity-0 transition-all group-hover:opacity-100 ti ti-trash text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Delete') }}" @click.prevent="currentResource = `{{ llm.key }}`; modal.open('llm-delete-modal')"></button>
+					<button type="button" class="text-2xl ms-auto opacity-0 transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-hover:opacity-100 ti ti-trash text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Delete') }}" @click.prevent="currentResource = `{{ llm.key }}`; modal.open('llm-delete-modal')"></button>
 				</div>
 			{% endfor %}
 
@@ -657,49 +733,24 @@
 
 				<div>
 					<div class="flex gap-1 items-center">
-						<h3>New server</h3>
+						<h3>{{ p__('heading', 'New server') }}</h3>
 						<i class="text-base cursor-auto ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
 					</div>
 
-					<p class="mt-1 text-sm text-content-dimmed">
+					<p class="text-sm text-content-dimmed">
 						{{ __('Custom OpenAI compatible LLM server') }}
 					</p>
 				</div>
 			</a>
 		</div>
 
-		<modal-element name="llm-delete-modal">
-			<template x-if="currentResource">
-				<form class="modal" @submit.prevent="deleteLlmServer(currentResource);">
-					<div class="flex relative justify-center items-center mx-auto w-24 h-24 rounded-full text-failure/25">
-
-						<svg class="absolute top-0 left-0 w-full h-full" width="112" height="112" viewbox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-							<circle cx="56" cy="56" r="55.5" stroke="currentColor" stroke-dasharray="8 8"/>
-						</svg>
-
-						<div class="flex justify-center items-center w-20 h-20 text-4xl rounded-full transition-all bg-failure/25 text-failure">
-							<i class="text-4xl ti ti-trash"></i>
-						</div>
-					</div>
-
-					<div class="mt-4 text-lg text-center">
-						{{ __('Are you sure you want to delete the LLM server?') }}
-					</div>
-
-					<div class="flex gap-4 justify-center items-center mt-10">
-						<button class="button button-outline" @click="modal.close()" type="button">
-							{{ p__('button', 'No, cancel') }}
-						</button>
-
-						<button class="button button-failure" type="submit" :processing="isDeleting">
-							{% include "/snippets/spinner.twig" %}
-
-							{{ p__('button', 'Yes, delete') }}
-						</button>
-					</div>
-				</form>
-			</template>
-		</modal-element>
+		{% include "sections/delete-modal.twig" with {
+			heading: p__('heading', 'Delete LLM server'),
+			name: 'llm-delete-modal',
+			action: 'deleteLlmServer(currentResource)',
+			message: __('Are you sure you want to delete the LLM server?'),
+			details: __('This LLM server will be permanently deleted. This action cannot be reverted once confirmed.')
+		} %}
 	</div>
 
 {% endblock %}

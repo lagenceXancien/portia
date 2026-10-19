@@ -9,6 +9,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use Shared\Infrastructure\BootstrapperInterface;
 use Shared\Infrastructure\ServiceProviderInterface;
+use Shared\Infrastructure\Performance\PerformanceRecorder;
 
 class Application
 {
@@ -43,6 +44,7 @@ class Application
     public function __construct(
         private Container $container,
         private bool $isDebugModeEnabled = false,
+        private ?PerformanceRecorder $performance = null,
     ) {
         $this->configErrorReporting();
         $this->setDefaultTimezone();
@@ -111,19 +113,26 @@ class Application
     private function invokeServiceProviders(): void
     {
         foreach ($this->providers as $provider) {
-            if (is_string($provider)) {
-                $provider = $this->container->get($provider);
-            }
+            $providerName = is_string($provider) ? $provider : $provider::class;
+            $operation = function () use ($provider): void {
+                if (is_string($provider)) {
+                    $provider = $this->container->get($provider);
+                }
 
-            if (!($provider instanceof ServiceProviderInterface)) {
-                throw new \Exception(sprintf(
-                    "%s must implement %s",
-                    get_class($provider),
-                    ServiceProviderInterface::class
-                ));
-            }
+                if (!($provider instanceof ServiceProviderInterface)) {
+                    throw new \Exception(sprintf(
+                        "%s must implement %s",
+                        get_class($provider),
+                        ServiceProviderInterface::class
+                    ));
+                }
 
-            $provider->register($this);
+                $provider->register($this);
+            };
+
+            $this->performance
+                ? $this->performance->measure('bootstrap.provider', $operation, ['component' => $providerName])
+                : $operation();
         }
     }
 
@@ -136,19 +145,26 @@ class Application
     private function invokeBootstrappers(): void
     {
         foreach ($this->bootstrappers as $bootstrapper) {
-            if (is_string($bootstrapper)) {
-                $bootstrapper = $this->container->get($bootstrapper);
-            }
+            $bootstrapperName = is_string($bootstrapper) ? $bootstrapper : $bootstrapper::class;
+            $operation = function () use ($bootstrapper): void {
+                if (is_string($bootstrapper)) {
+                    $bootstrapper = $this->container->get($bootstrapper);
+                }
 
-            if (!($bootstrapper instanceof BootstrapperInterface)) {
-                throw new \Exception(sprintf(
-                    "%s must implement %s",
-                    get_class($bootstrapper),
-                    BootstrapperInterface::class
-                ));
-            }
+                if (!($bootstrapper instanceof BootstrapperInterface)) {
+                    throw new \Exception(sprintf(
+                        "%s must implement %s",
+                        get_class($bootstrapper),
+                        BootstrapperInterface::class
+                    ));
+                }
 
-            $bootstrapper->bootstrap();
+                $bootstrapper->bootstrap();
+            };
+
+            $this->performance
+                ? $this->performance->measure('bootstrap.component', $operation, ['component' => $bootstrapperName])
+                : $operation();
         }
     }
 

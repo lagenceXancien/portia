@@ -16,6 +16,7 @@ use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 use VisualStudio\Domain\Exceptions\VisualStudioProjectNotFoundException;
 use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 class VisualStudioProjectRepository extends AbstractRepository implements VisualStudioProjectRepositoryInterface
 {
@@ -63,11 +64,42 @@ class VisualStudioProjectRepository extends AbstractRepository implements Visual
     }
 
     #[Override]
+    public function filterByWorkFolder(WorkFolderEntity $folder): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($folder) {
+            $qb->andWhere(self::ALIAS . '.workFolder = :workFolder')
+                ->setParameter(
+                    ':workFolder',
+                    $folder->getId()->getValue()->getBytes(),
+                    Types::STRING,
+                );
+        });
+    }
+
+    #[Override]
     public function filterByUser(UserEntity $user): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($user) {
             $qb->andWhere(self::ALIAS . '.user = :user')
                 ->setParameter(':user', $user->getId()->getValue()->getBytes(), Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        return $this->filter(static function (QueryBuilder $qb) use ($ids) {
+            if ($ids === []) {
+                $qb->andWhere('1 = 0');
+                return;
+            }
+            $qb->andWhere(self::ALIAS . '.id.value IN (:accessIds)')
+                ->setParameter(
+                    'accessIds',
+                    array_map(static fn(Id $id): string => $id->getValue()->getBytes(), $ids),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
         });
     }
 

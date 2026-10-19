@@ -33,12 +33,12 @@ class InvalidPasswordException extends Exception
             case self::TYPE_INCORRECT:
                 return sprintf(
                     "Password is incorrect for user <%s>!",
-                    $this->user->getEmail()->value
+                    (string) $this->user->getId()
                 );
             case self::TYPE_SAME_AS_OLD:
                 return sprintf(
                     "New password is the same as old for user <%s>!",
-                    $this->user->getEmail()->value
+                    (string) $this->user->getId()
                 );
             default:
                 return "Password is invalid!";

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Preset\Domain\Entities;
 
+use Access\Domain\Entities\Traits\TrashableResource;
 use Ai\Domain\ValueObjects\Model;
 use Category\Domain\Entities\CategoryEntity;
 use Dataset\Domain\Entities\AbstractDataUnitEntity;
@@ -16,11 +17,13 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Dataset\Domain\Interfaces\DatasetOwnerInterface;
 use DomainException;
-use Preset\Domain\Exceptions\LockedPresetException;
+use File\Domain\Entities\AbstractFileEntity;
+use File\Domain\Entities\ImageFileEntity;
 use Preset\Domain\ValueObjects\Color;
 use Preset\Domain\ValueObjects\Description;
 use Preset\Domain\ValueObjects\Image;
 use Preset\Domain\ValueObjects\Scope;
+use Preset\Domain\ValueObjects\Settings;
 use Preset\Domain\ValueObjects\Status;
 use Preset\Domain\ValueObjects\Template;
 use Preset\Domain\ValueObjects\Title;
@@ -39,6 +42,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\HasLifecycleCallbacks]
 class PresetEntity implements DatasetOwnerInterface
 {
+    use TrashableResource;
+
     /** A unique numeric identifier of the entity. */
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -67,17 +72,49 @@ class PresetEntity implements DatasetOwnerInterface
     #[ORM\Embedded(class: Color::class, columnPrefix: false)]
     private Color $color;
 
+    /**
+     * The model the preset's author nominates for it. A suggestion the wizard
+     * opens on, not a constraint: the user can pick another, and a workspace
+     * whose plan does not grant this one never sees it.
+     *
+     * Stored in Avatawork's `default_model` column, which already held this
+     * recommendation before V5 introduced its own `model` column.
+     */
     #[ORM\Embedded(class: Model::class, columnPrefix: 'default_')]
-    private Model $defaultModel;
+    private Model $model;
 
     #[ORM\Embedded(class: Position::class, columnPrefix: false)]
     private Position $position;
 
-    #[ORM\Column(type: Types::JSON, name: 'settings', nullable: true)]
-    private ?array $settings = [];
-
+    /**
+     * A locked preset hides its prompt, its model and the params its author
+     * pinned from the end user, who may still change everything else. Admins
+     * toggle it freely; it is not a one-way door.
+     */
     #[ORM\Column(type: Types::BOOLEAN, name: "is_locked", nullable: false)]
     private bool $isLocked = false;
+
+    /** Params, input-image requirements and prompt policy. Empty for Writer presets. */
+    #[ORM\Embedded(class: Settings::class, columnPrefix: false)]
+    private Settings $settings;
+
+    /**
+     * The still shown on the template card.
+     *
+     * Cascades persist: the file is created alongside the preset it belongs
+     * to and is reachable only through it, so callers should not have to
+     * remember to persist it separately. Without this the flush blows up
+     * *after* the response has been written -- valid JSON with an exception
+     * appended, and nothing saved.
+     */
+    #[ORM\ManyToOne(targetEntity: ImageFileEntity::class, cascade: ['persist'])]
+    #[ORM\JoinColumn(name: 'preview_file_id', onDelete: "SET NULL")]
+    private ?ImageFileEntity $previewFile = null;
+
+    /** Optional motion preview (gif/webp/mp4) swapped in on hover. */
+    #[ORM\ManyToOne(targetEntity: AbstractFileEntity::class, cascade: ['persist'])]
+    #[ORM\JoinColumn(name: 'hover_file_id', onDelete: "SET NULL")]
+    private ?AbstractFileEntity $hoverFile = null;
 
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
@@ -125,7 +162,8 @@ class PresetEntity implements DatasetOwnerInterface
         $this->template = new Template();
         $this->image = new Image();
         $this->color = new Color();
-        $this->defaultModel = new Model();
+        $this->model = new Model();
+        $this->settings = new Settings();
         $this->position = new Position();
         $this->createdAt = new DateTimeImmutable();
         $this->dataset = new ArrayCollection();
@@ -193,10 +231,6 @@ class PresetEntity implements DatasetOwnerInterface
 
     public function setTemplate(Template $template): self
     {
-        if ($this->isLocked) {
-            throw new LockedPresetException();
-        }
-
         $this->template = $template;
         return $this;
     }
@@ -223,14 +257,14 @@ class PresetEntity implements DatasetOwnerInterface
         return $this;
     }
 
-    public function getDefaultModel(): Model
+    public function getModel(): Model
     {
-        return $this->defaultModel;
+        return $this->model;
     }
 
-    public function setDefaultModel(Model $defaultModel): self
+    public function setModel(Model $model): self
     {
-        $this->defaultModel = $defaultModel;
+        $this->model = $model;
         return $this;
     }
 
@@ -294,21 +328,6 @@ class PresetEntity implements DatasetOwnerInterface
     ): self {
         $this->workspace = $workspace;
         $this->user = $user;
-        return $this;
-    }
-
-    public function getSettings(): array
-    {
-        return $this->settings ?? [];
-    }
-
-    public function setSettings(?array $settings): self
-    {
-        if ($this->isLocked) {
-            throw new LockedPresetException();
-        }
-
-        $this->settings = $settings ?? [];
         return $this;
     }
 
@@ -405,15 +424,58 @@ class PresetEntity implements DatasetOwnerInterface
         return $this;
     }
 
-    /** 
-     * Locked presets' template and settings cannot be modified.
-     * Once a preset is locked, it cannot be unlocked.
-     * 
-     * @return void
+    public function getSettings(): Settings
+    {
+        return $this->settings;
+    }
+
+    public function setSettings(Settings $settings): self
+    {
+        $this->settings = $settings;
+        return $this;
+    }
+
+    public function getPreviewFile(): ?ImageFileEntity
+    {
+        return $this->previewFile;
+    }
+
+    public function setPreviewFile(?ImageFileEntity $file): self
+    {
+        $this->previewFile = $file;
+        return $this;
+    }
+
+    public function getHoverFile(): ?AbstractFileEntity
+    {
+        return $this->hoverFile;
+    }
+
+    public function setHoverFile(?AbstractFileEntity $file): self
+    {
+        $this->hoverFile = $file;
+        return $this;
+    }
+
+    /**
+     * Locking withholds the prompt, the model and the pinned params from the
+     * end user. It is a presentation rule, not an immutability rule -- the
+     * admin who locked a preset can unlock it again.
      */
     public function lock(): void
     {
         $this->isLocked = true;
+    }
+
+    public function unlock(): void
+    {
+        $this->isLocked = false;
+    }
+
+    public function setLocked(bool $locked): self
+    {
+        $this->isLocked = $locked;
+        return $this;
     }
 
     public function isLocked(): bool

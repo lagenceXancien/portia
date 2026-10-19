@@ -65,7 +65,12 @@ class CreateVisualStudioQaSpeechRequestHandler extends VisualStudioQaApi impleme
         }
 
         /** @var VoiceEntity $voice */
-        $voice = $this->voiceRepo->ofId(new Id((string) $payload->voice_id));
+        try {
+            $voiceId = new Id((string) $payload->voice_id);
+        } catch (\Ramsey\Uuid\Exception\InvalidUuidStringException $th) {
+            throw new \Presentation\Validation\ValidationException(__('Invalid voice ID.'), 'voice_id', previous: $th);
+        }
+        $voice = $this->voiceRepo->ofId($voiceId);
 
         if ($voice->getModel()->value !== (string) $payload->model) {
             throw new UnprocessableEntityException(

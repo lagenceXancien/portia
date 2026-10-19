@@ -26,6 +26,8 @@ final class UploadPolicy
     public const CHAT_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
     public const SOURCE_MAX_BYTES = 25 * 1024 * 1024;
     public const AUDIO_MAX_BYTES = 25 * 1024 * 1024;
+    /** About 1 h 30 of MP3 at 128 kb/s with room to spare; the server's upload limit is 200 MB. */
+    public const MEETING_MAX_BYTES = 190 * 1024 * 1024;
     public const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
     public const MAX_IMAGE_PIXELS = 25_000_000;
     public const MAX_AVATAR_DIMENSION = 1024;
@@ -64,6 +66,7 @@ final class UploadPolicy
             UploadKind::CHAT => self::CHAT_MAX_BYTES,
             UploadKind::SOURCE => self::SOURCE_MAX_BYTES,
             UploadKind::AUDIO => self::AUDIO_MAX_BYTES,
+            UploadKind::MEETING => self::MEETING_MAX_BYTES,
             UploadKind::AVATAR => self::AVATAR_MAX_BYTES,
         };
 
@@ -193,7 +196,7 @@ final class UploadPolicy
         $allowed = match ($kind) {
             UploadKind::CHAT => $documents + $image,
             UploadKind::SOURCE => $documents,
-            UploadKind::AUDIO => $audio,
+            UploadKind::AUDIO, UploadKind::MEETING => $audio,
             UploadKind::AVATAR => $image,
         };
 

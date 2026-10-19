@@ -12,6 +12,7 @@ use Presentation\Resources\DateTimeResource;
 class ClientPresentationResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private ClientPresentationEntity $presentation,
@@ -26,6 +27,9 @@ class ClientPresentationResource implements JsonSerializable
         $presentation = $this->presentation;
         $folder = $presentation->getFolder();
         $parent = $folder->getParent();
+        if ($parent !== null && !$this->canSerializeResource($parent)) {
+            $parent = null;
+        }
 
         return [
             'object' => 'client_presentation',
@@ -65,6 +69,7 @@ class ClientPresentationResource implements JsonSerializable
             ],
             'comments' => $this->comments,
             'recipients' => $this->recipients,
+            ...$this->resourceAccessEnvelope($presentation),
         ];
     }
 

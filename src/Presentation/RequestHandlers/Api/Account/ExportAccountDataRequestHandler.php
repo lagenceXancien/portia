@@ -35,7 +35,7 @@ final class ExportAccountDataRequestHandler extends AccountApi implements
         foreach ($manifest['categories'] as $category) {
             $recordCount += $category['records'];
         }
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'privacy.export',
             'completed',
             'user',

@@ -9,6 +9,7 @@ use Option\Infrastructure\OptionResolver;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Twig\Environment;
 use Shared\Infrastructure\Email\Attachment;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -37,25 +38,49 @@ class EmailService
 
         #[Inject('option.mail.from.name')]
         private ?string $fromName = null,
+
+        private ?LocaleTranslator $locales = null,
     ) {}
 
-    /**
-     * Renders the template and hands the e-mail to the transport. A transport
-     * failure is retried, then reported: the error is never swallowed, so a
-     * caller for whom the e-mail matters can fail its own operation (C2-37).
-     *
-     * @throws EmailDeliveryException
-     */
     public function sendTemplate(
-        string|array $to,
+        string|array $recipients,
         ?string $template = null,
         ?array $data = null,
         ?array $attachments = null
+    ): void {
+        try {
+            $this->sendTemplateOrFail(
+                $recipients,
+                $template,
+                $data,
+                $attachments
+            );
+        } catch (Throwable) {
+            // Already reported as a critical alert by sendTemplateOrFail(): a
+            // best-effort message never fails the action that triggered it.
+        }
+    }
+
+    /**
+     * Sends a template while preserving transport failures for durable jobs.
+     * Existing request/response callers should keep using sendTemplate().
+     * A transport failure is retried, then reported (C2-37).
+     *
+     * @throws EmailDeliveryException
+     */
+    public function sendTemplateOrFail(
+        string|array $recipients,
+        ?string $template = null,
+        ?array $data = null,
+        ?array $attachments = null,
+        ?string $messageId = null,
     ): void {
         if (is_null($data)) {
             $data = [];
         }
 
+        // The recipient's language, when the caller knows it.
+        $locale = is_string($data['locale'] ?? null) ? $data['locale'] : null;
         $data = array_merge(
             $data,
             $this->optionResolver->getOptionMap()
@@ -75,17 +100,23 @@ class EmailService
 
         try {
             $email = $this->createEmail();
-            $email->to(...(is_array($to) ? $to : [$to]));
+            $email->to(
+                ...(is_array($recipients) ? $recipients : [$recipients])
+            );
+            if ($messageId !== null) {
+                $email->getHeaders()->addIdHeader('Message-ID', $messageId);
+            }
 
             if ($template) {
                 // Render the template to get both subject and content
                 $wrapper = $this->twig->load($template);
-
-                // Get subject from the template
-                $subject = trim($wrapper->renderBlock('subject', $data));
-
-                // Get content from the template
-                $content = $wrapper->render($data);
+                $render = static fn (): array => [
+                    trim($wrapper->renderBlock('subject', $data)),
+                    $wrapper->render($data),
+                ];
+                [$subject, $content] = $this->locales
+                    ? $this->locales->within($locale, $render)
+                    : $render();
                 $email
                     ->subject($subject)
                     ->html($content);
@@ -99,49 +130,57 @@ class EmailService
                     $attachment->contentType
                 );
             }
-        } catch (Throwable $th) {
+        } catch (Throwable $error) {
             // A template or address error does not improve by retrying.
-            $this->alert($template, 1, $th);
-            throw new EmailDeliveryException($template, 1, $th);
+            $this->alert($template, 1, $error);
+            throw new EmailDeliveryException($template, 1, $error);
         }
 
         $this->deliver($email, $template);
     }
 
-    /** @throws EmailDeliveryException */
+    /**
+     * Hands the message to the transport. A transport failure is retried; the
+     * last one is never silent: it is logged as a critical
+     * email_delivery_failed alert, then rethrown for the callers whose outcome
+     * depends on it (audit C2-37).
+     *
+     * @throws EmailDeliveryException
+     */
     private function deliver(Email $email, ?string $template): void
     {
         for ($attempt = 1; $attempt <= self::DELIVERY_ATTEMPTS; $attempt++) {
             try {
                 $this->transport->send($email);
                 return;
-            } catch (TransportExceptionInterface $th) {
+            } catch (TransportExceptionInterface $error) {
                 if ($attempt === self::DELIVERY_ATTEMPTS) {
-                    $this->alert($template, $attempt, $th);
-                    throw new EmailDeliveryException($template, $attempt, $th);
+                    $this->alert($template, $attempt, $error, count($email->getTo()));
+                    throw new EmailDeliveryException($template, $attempt, $error);
                 }
 
                 $this->logger?->warning('E-mail transport failed, retrying.', [
                     'event' => 'email_delivery_retry',
                     'template' => $template,
                     'attempt' => $attempt,
-                    'exception' => $th,
+                    'exception' => $error,
                 ]);
                 $this->pauseBeforeRetry($attempt);
-            } catch (Throwable $th) {
-                $this->alert($template, $attempt, $th);
-                throw new EmailDeliveryException($template, $attempt, $th);
+            } catch (Throwable $error) {
+                $this->alert($template, $attempt, $error, count($email->getTo()));
+                throw new EmailDeliveryException($template, $attempt, $error);
             }
         }
     }
 
-    /** The alert the operators watch for (HIGH_AVAILABILITY.md, section 6): no address, no content. */
-    private function alert(?string $template, int $attempts, Throwable $error): void
+    /** The alert the operators watch for: no address, no content. */
+    private function alert(?string $template, int $attempts, Throwable $error, int $recipients = 0): void
     {
         $this->logger?->critical('E-mail delivery failed.', [
             'event' => 'email_delivery_failed',
             'template' => $template,
             'attempts' => $attempts,
+            'recipients' => $recipients,
             'exception' => $error,
         ]);
     }
@@ -149,6 +188,12 @@ class EmailService
     protected function pauseBeforeRetry(int $attempt): void
     {
         usleep(250_000 * $attempt);
+    }
+
+    /** A plain-text message, for operations alerts that must not depend on a template. */
+    public function sendTextOrFail(array $recipients, string $subject, string $text): void
+    {
+        $this->transport->send($this->createEmail()->to(...$recipients)->subject($subject)->text($text));
     }
 
     private function createEmail(): Email

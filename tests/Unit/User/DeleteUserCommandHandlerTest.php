@@ -21,7 +21,7 @@ use User\Domain\ValueObjects\Role;
 
 final class DeleteUserCommandHandlerTest extends TestCase
 {
-    public function testAdministrativeDeletionUsesDurableErasureWorkflow(): void
+    public function testAdministrativeDeletionErasesImmediately(): void
     {
         [$subject] = Fixtures::userAndWorkspace();
         $actor = new UserEntity(
@@ -33,7 +33,7 @@ final class DeleteUserCommandHandlerTest extends TestCase
         $receipt = new PrivacyErasureReceipt(
             '05dc6ce3-0eb5-4f65-aa78-876e80fe1f90',
             'subject-reference',
-            PrivacyErasureStatus::QUEUED,
+            PrivacyErasureStatus::COMPLETED,
             [],
             null,
             null
@@ -49,7 +49,7 @@ final class DeleteUserCommandHandlerTest extends TestCase
             PrivacyErasureOrchestratorInterface::class
         );
         $orchestrator->expects(self::once())
-            ->method('request')
+            ->method('eraseImmediately')
             ->with($subject, $actor, 'admin')
             ->willReturn($receipt);
 
@@ -79,7 +79,7 @@ final class DeleteUserCommandHandlerTest extends TestCase
         $orchestrator = $this->createMock(
             PrivacyErasureOrchestratorInterface::class
         );
-        $orchestrator->expects(self::never())->method('request');
+        $orchestrator->expects(self::never())->method('eraseImmediately');
 
         $this->expectException(AccountDeletionBlockedException::class);
 

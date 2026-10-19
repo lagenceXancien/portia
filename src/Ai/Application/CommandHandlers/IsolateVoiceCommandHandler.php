@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ai\Application\CommandHandlers;
 
 use Ai\Application\Commands\IsolateVoiceCommand;
+use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\IsolatedVoice\VoiceIsolatorServiceInterface;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
@@ -42,6 +43,8 @@ class IsolateVoiceCommandHandler
         private BillingService $billing,
         private ?PrivateStorageInterface $privateStorage = null,
         private ?UploadPolicy $uploadPolicy = null,
+        private ?\Ai\Application\Services\ModelGate $models = null,
+        private PrivateModeContext $privateMode = new PrivateModeContext(),
     ) {
     }
 
@@ -56,6 +59,7 @@ class IsolateVoiceCommandHandler
             : $this->userRepo->ofId($cmd->user);
 
         $this->billing->assertCanConsume($ws, $cmd->model);
+        $this->models?->assertUsable($cmd->model);
 
         $upload = $this->uploadPolicy?->validate($cmd->file, UploadKind::AUDIO);
         if ($upload !== null) {
@@ -135,6 +139,7 @@ class IsolateVoiceCommandHandler
                 $cost
             );
 
+            $this->privateMode->apply($entity);
             $this->repo->add($entity);
             $this->billing->consume($ws, $cost, $cmd->model);
 

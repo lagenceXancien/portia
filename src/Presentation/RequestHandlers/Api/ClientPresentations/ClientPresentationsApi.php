@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\ClientPresentations;
 
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use ClientPresentation\Domain\Exceptions\ClientPresentationNotFoundException;
 use ClientPresentation\Domain\Repositories\ClientPresentationCommentRepositoryInterface;
@@ -11,6 +14,8 @@ use ClientPresentation\Domain\Repositories\ClientPresentationRecipientRepository
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use DateTimeImmutable;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Exceptions\HttpException;
+use Easy\Http\Message\StatusCode;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Resources\Api\ClientPresentationCommentResource;
 use Presentation\Resources\Api\ClientPresentationRecipientResource;
@@ -19,6 +24,7 @@ use Presentation\Validation\ValidationException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role as PlatformRole;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[\Easy\Router\Attributes\Path('/presentations')]
@@ -30,7 +36,8 @@ abstract class ClientPresentationsApi extends Api
         ClientPresentationRepositoryInterface $presentations,
         string $id,
         WorkspaceEntity $workspace,
-        UserEntity $user
+        UserEntity $user,
+        AccessCapability $capability = AccessCapability::READ,
     ): ClientPresentationEntity {
         try {
             $presentation = $presentations->ofId(new Id($id));
@@ -38,9 +45,29 @@ abstract class ClientPresentationsApi extends Api
             throw new NotFoundException(previous: $th);
         }
 
-        if (
-            !$presentation->getWorkspace()->getId()->equals($workspace->getId())
-            || !$presentation->getUser()->getId()->equals($user->getId())
+        if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
+            if (
+                $user->getRole() !== PlatformRole::ADMIN
+                && !$presentation->getWorkspace()->getId()->equals($workspace->getId())
+            ) {
+                throw new NotFoundException();
+            }
+            /** @var AccessDecisionService|null $access */
+            $access = \Application::make(AccessDecisionService::class);
+            if ($access === null) {
+                throw new NotFoundException();
+            }
+            $decision = $access->decide($user, $presentation, requestedCapability: $capability);
+            if (!$decision->grants($capability)) {
+                if (!$decision->grants(AccessCapability::READ)) {
+                    throw new NotFoundException();
+                }
+                throw new HttpException(statusCode: StatusCode::FORBIDDEN);
+            }
+        } elseif (
+            $user->getRole() !== PlatformRole::ADMIN
+            && (!$presentation->getWorkspace()->getId()->equals($workspace->getId())
+                || !$presentation->getUser()->getId()->equals($user->getId()))
         ) {
             throw new NotFoundException();
         }
@@ -229,7 +256,7 @@ abstract class ClientPresentationsApi extends Api
 
         if ($passwordEnabled && empty($share['password_hash']) && $password === '') {
             throw new ValidationException(
-                'Le mot de passe est requis pour protéger la présentation.',
+                __('A password is required to protect the presentation.'),
                 'password'
             );
         }

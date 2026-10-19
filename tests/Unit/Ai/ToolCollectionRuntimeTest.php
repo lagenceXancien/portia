@@ -22,6 +22,8 @@ use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Ai\Infrastructure\Services\Tools\WebExtract;
 use Ai\Infrastructure\Services\Tools\WebRead;
 use Ai\Infrastructure\Services\Tools\WebScrap;
+use Ai\Infrastructure\Services\Tools\SiteCrawl;
+use Ai\Infrastructure\Services\Tools\WebMonitor;
 use Ai\Infrastructure\Services\Tools\WebSearch;
 use Ai\Infrastructure\Services\Tools\WorkFolderContext;
 use Assistant\Domain\Entities\AssistantEntity;
@@ -45,6 +47,34 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 final class ToolCollectionRuntimeTest extends TestCase
 {
+    public function testRegenerationDiscoversToolsAndInstructionsUsingTheEffectiveModel(): void
+    {
+        [$message] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => ['search_workspace_knowledge' => true],
+        ]);
+        self::assertSame('test-chat-model', $message->getModel()->value);
+        $tool = $this->createMock(\Ai\Infrastructure\Services\Tools\MessageContextToolInterface::class);
+        $tool->method('isEnabled')->willReturn(true);
+        $tool->method('isAvailableForModel')->willReturnCallback(
+            static fn (MessageEntity $context, Model $model): bool => $model->value === 'approved-regeneration-model',
+        );
+        $tool->method('getSystemInstructions')->willReturn('AX BRAIN grounding and abstention instructions.');
+        $collection = $this->toolCollection(['search_workspace_knowledge' => $tool]);
+
+        self::assertSame([], iterator_to_array($collection->getToolsForMessage($message)));
+        self::assertSame([], $collection->getSystemInstructionsForMessage($message));
+        $effectiveModel = new Model('approved-regeneration-model');
+        self::assertSame(['search_workspace_knowledge'], array_keys(iterator_to_array(
+            $collection->getToolsForMessage($message, $effectiveModel),
+        )));
+        self::assertContains('AX BRAIN grounding and abstention instructions.',
+            $collection->getSystemInstructionsForMessage($message, $effectiveModel));
+        self::assertStringContainsString('AX BRAIN grounding and abstention instructions.',
+            (new \Ai\Infrastructure\Services\OpenAi\InstructionsBuilder($collection, new \Ai\Infrastructure\Services\PersonalizationBuilder()))->build($message, $effectiveModel));
+        self::assertSame([], iterator_to_array($collection->getToolsForMessage($message, new Model('another-unapproved-model'))));
+    }
+
     public function testPlanEnabledToolsAreExposedWithoutRuntimeFiltering(): void
     {
         [$message] = $this->messageWithPlan([
@@ -67,6 +97,61 @@ final class ToolCollectionRuntimeTest extends TestCase
         self::assertContains(GoogleSearch::LOOKUP_KEY, $keys);
         self::assertContains(GenerateDocument::LOOKUP_KEY, $keys);
         self::assertContains(GetMemory::LOOKUP_KEY, $keys);
+        self::assertContains(ChatHistory::LOOKUP_KEY, $keys);
+
+        // Un Agent choisi pour le message fait le livrable, pas le chat.
+        $message->addMeta('agent_request', ['agent_id' => 'agent-1']);
+        $keys = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+        self::assertNotContains(GenerateDocument::LOOKUP_KEY, $keys);
+        self::assertContains(GoogleSearch::LOOKUP_KEY, $keys);
+    }
+
+    /**
+     * Se souvenir de faits et relire des conversations sont deux droits
+     * distincts : un forfait peut vendre l'un sans l'autre.
+     */
+    public function testMemoryAndChatHistoryAreSoldSeparately(): void
+    {
+        [$message] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => [
+                'memory' => true,
+                'chat_history' => false,
+            ],
+        ]);
+
+        $collection = $this->toolCollection([
+            GetMemory::LOOKUP_KEY => new RuntimeFakeTool('memory'),
+            ChatHistory::LOOKUP_KEY => new RuntimeFakeTool('history'),
+        ]);
+
+        $keys = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+
+        self::assertContains(GetMemory::LOOKUP_KEY, $keys);
+        self::assertNotContains(ChatHistory::LOOKUP_KEY, $keys);
+    }
+
+    /**
+     * L'inverse doit marcher aussi : vendre l'historique sans la memoire.
+     */
+    public function testChatHistoryCanBeSoldWithoutMemory(): void
+    {
+        [$message] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => [
+                'memory' => false,
+                'chat_history' => true,
+            ],
+        ]);
+
+        $collection = $this->toolCollection([
+            GetMemory::LOOKUP_KEY => new RuntimeFakeTool('memory'),
+            ChatHistory::LOOKUP_KEY => new RuntimeFakeTool('history'),
+        ]);
+
+        $keys = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+
+        self::assertNotContains(GetMemory::LOOKUP_KEY, $keys);
         self::assertContains(ChatHistory::LOOKUP_KEY, $keys);
     }
 
@@ -115,6 +200,25 @@ final class ToolCollectionRuntimeTest extends TestCase
 
         self::assertNotContains(GoogleSearch::LOOKUP_KEY, $keys);
         self::assertNotContains(GeneratePdf::LOOKUP_KEY, $keys);
+    }
+
+    /** Audit AX Brain 02/10: a model could run a tool it was never offered by naming it. */
+    public function testATheToolNotOfferedForTheMessageCannotBeRunByName(): void
+    {
+        [$message] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => [GoogleSearch::LOOKUP_KEY => true, GeneratePdf::LOOKUP_KEY => false],
+        ]);
+        $collection = $this->toolCollection([
+            GoogleSearch::LOOKUP_KEY => new RuntimeFakeTool('google'),
+            GeneratePdf::LOOKUP_KEY => new RuntimeFakeTool('pdf'),
+        ]);
+        self::assertNotNull($collection->find(GeneratePdf::LOOKUP_KEY), 'Before any message, lookups are unchanged.');
+
+        iterator_to_array($collection->getToolsForMessage($message));
+
+        self::assertNotNull($collection->find(GoogleSearch::LOOKUP_KEY));
+        self::assertNull($collection->find(GeneratePdf::LOOKUP_KEY));
     }
 
     public function testWebSearchTakesPriorityOverLegacyGoogleSearch(): void
@@ -374,6 +478,114 @@ final class ToolCollectionRuntimeTest extends TestCase
         self::assertContains(KnowledgeBase::LOOKUP_KEY, $withAssistant);
     }
 
+    public function testAssistantFromAnotherWorkspaceCannotReachTools(): void
+    {
+        $plan = [
+            'chat' => ['is_enabled' => true],
+            'tools' => [GoogleSearch::LOOKUP_KEY => true, 'memory' => true],
+        ];
+        [$message, $workspace] = $this->messageWithPlan($plan);
+        $user = $message->getConversation()->getUser();
+
+        $local = new AssistantEntity(new Name('Local assistant'));
+        $local->setOwner($workspace, $user);
+
+        [, $foreignWorkspace] = Fixtures::userAndWorkspace();
+        $foreign = new AssistantEntity(new Name('Community assistant'));
+        $foreign->setOwner($foreignWorkspace, $user);
+
+        $platform = new AssistantEntity(new Name('Platform assistant'));
+
+        $tools = fn(?AssistantEntity $assistant): array => array_keys(iterator_to_array(
+            $this->toolCollection([
+                GoogleSearch::LOOKUP_KEY => new RuntimeFakeTool('google'),
+                GetMemory::LOOKUP_KEY => new RuntimeFakeTool('memory'),
+                KnowledgeBase::LOOKUP_KEY => new RuntimeFakeTool('knowledge'),
+            ])->getToolsForMessage(MessageEntity::userMessage(
+                $message->getConversation(),
+                new Content('Go'),
+                $user,
+                new Model('test-chat-model'),
+                new CreditCount(0),
+                assistant: $assistant
+            ))
+        ));
+
+        // A community assistant published elsewhere drives this conversation's
+        // system prompt: it must not reach memory or billable web tools.
+        self::assertSame([KnowledgeBase::LOOKUP_KEY], $tools($foreign));
+
+        // Assistants of this workspace, and platform ones, are unaffected.
+        self::assertContains(GoogleSearch::LOOKUP_KEY, $tools($local));
+        self::assertContains(GetMemory::LOOKUP_KEY, $tools($local));
+        self::assertContains(GoogleSearch::LOOKUP_KEY, $tools($platform));
+    }
+
+    public function testCrawlAndMonitorAreOfferedOnlyToAnAssistantThatNamesThem(): void
+    {
+        [$message, $workspace] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => [
+                WebSearch::LOOKUP_KEY => true,
+                SiteCrawl::LOOKUP_KEY => true,
+                WebMonitor::LOOKUP_KEY => true,
+            ],
+        ]);
+        $user = $message->getConversation()->getUser();
+
+        $tools = fn(?AssistantEntity $assistant): array => array_keys(iterator_to_array(
+            $this->toolCollection([
+                WebSearch::LOOKUP_KEY => new RuntimeFakeTool('search'),
+                SiteCrawl::LOOKUP_KEY => new RuntimeFakeTool('crawl'),
+                WebMonitor::LOOKUP_KEY => new RuntimeFakeTool('monitor'),
+            ])->getToolsForMessage(MessageEntity::userMessage(
+                $message->getConversation(),
+                new Content('Go'),
+                $user,
+                new Model('test-chat-model'),
+                new CreditCount(0),
+                assistant: $assistant
+            ))
+        ));
+
+        // Plain chat: research yes, ingestion operations no.
+        $plain = $tools(null);
+        self::assertContains(WebSearch::LOOKUP_KEY, $plain);
+        self::assertNotContains(SiteCrawl::LOOKUP_KEY, $plain);
+        self::assertNotContains(WebMonitor::LOOKUP_KEY, $plain);
+
+        // An assistant configured for crawling keeps it.
+        $crawler = new AssistantEntity(new Name('Crawler'));
+        $crawler->setOwner($workspace, $user);
+        $crawler->setAllowedTools([SiteCrawl::LOOKUP_KEY]);
+        self::assertContains(SiteCrawl::LOOKUP_KEY, $tools($crawler));
+    }
+
+    public function testAToolResultIsClippedBeforeItReachesTheModel(): void
+    {
+        $short = str_repeat('a', 100);
+        self::assertSame($short, ToolCollection::clip($short));
+
+        $clipped = ToolCollection::clip(str_repeat('é', ToolCollection::MAX_RESULT_CHARS + 500));
+        self::assertSame(ToolCollection::MAX_RESULT_CHARS, mb_strlen(explode("\n[truncated", $clipped)[0]));
+        self::assertStringContainsString('[truncated: result exceeded', $clipped);
+    }
+
+    public function testLargeKnowledgeResultsKeepValidJsonAndCitations(): void
+    {
+        $result = new \Rag\Application\Contracts\WorkspaceKnowledgeResult('sources_found', [
+            new \Rag\Application\Contracts\WorkspaceKnowledgePassage(str_repeat('Texte vérifié. ', 6000), .9, 'S1'),
+        ], [new \Rag\Application\Contracts\WorkspaceKnowledgeCitation('S1', 'source-a', 'Procédure', 'https://example.com/procedure')]);
+        $clipped = ToolCollection::clip(json_encode($result, JSON_THROW_ON_ERROR));
+        self::assertLessThanOrEqual(ToolCollection::MAX_RESULT_CHARS, mb_strlen($clipped));
+        $normalized = (new \Ai\Application\Services\WorkspaceKnowledgeCitationScope())->normalize('search_workspace_knowledge', $clipped);
+        $data = json_decode($normalized, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('sources_found', $data['status']);
+        self::assertSame('D1', $data['passages'][0]['citation_id']);
+        self::assertSame('https://example.com/procedure', $data['citations'][0]['url']);
+        self::assertTrue($data['truncated']);
+    }
+
     public function testGeneratePdfAndDocumentAreStandardPlanTools(): void
     {
         [$message] = $this->messageWithPlan([
@@ -429,7 +641,7 @@ final class ToolCollectionRuntimeTest extends TestCase
             'tools' => ['memory' => true],
         ]);
         $conversation = $message->getConversation();
-        $conversation->setExpiresAt(new DateTimeImmutable('+1 hour'));
+        $conversation->markTemporary(new DateTimeImmutable('+1 day'), \Ai\Domain\ValueObjects\PrivateSessionId::generate());
         $conversation->addMeta('work_folder_id', (string) new \Shared\Domain\ValueObjects\Id());
         $conversation->addMeta('editor_document_id', (string) new \Shared\Domain\ValueObjects\Id());
         $assistant = new AssistantEntity(new Name('Temporary assistant'));
@@ -575,7 +787,7 @@ final class RuntimeFakeTool implements ToolInterface
         return new CallResponse($this->name, new CreditCount(0));
     }
 
-    public function getSystemInstructions(): ?string
+    public function getSystemInstructions(?\Ai\Domain\Entities\MessageEntity $message = null): ?string
     {
         return $this->name . ' instructions';
     }

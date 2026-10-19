@@ -8,6 +8,7 @@ use Ai\Domain\ValueObjects\Visibility;
 use User\Domain\Entities\UserEntity;
 use Voice\Domain\Entities\VoiceEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use User\Domain\ValueObjects\Role;
 
 final class VoiceUsagePolicy
 {
@@ -16,34 +17,32 @@ final class VoiceUsagePolicy
         VoiceEntity $voice,
         ?WorkspaceEntity $targetWorkspace = null,
     ): bool {
-        $visibility = $voice->getVisibility();
-
-        if ($visibility === Visibility::PUBLIC) {
+        if ($user->getRole() === Role::ADMIN) {
             return true;
         }
 
+        $visibility = $voice->getVisibility();
+
         $voiceWorkspace = $voice->getWorkspace();
-        if ($voiceWorkspace === null) {
+        if ($voiceWorkspace === null && $visibility !== Visibility::PUBLIC) {
             return false;
         }
 
         if (
-            $targetWorkspace !== null
+            $visibility !== Visibility::PUBLIC
+            && $targetWorkspace !== null
+            && $voiceWorkspace !== null
             && !$voiceWorkspace->getId()->equals($targetWorkspace->getId())
         ) {
             return false;
         }
 
-        if ($visibility === Visibility::PRIVATE) {
-            $owner = $voice->getUser();
+        $owner = $voice->getUser();
 
-            return $owner !== null && $owner->getId()->equals($user->getId());
-        }
-
-        if ($visibility === Visibility::WORKSPACE) {
-            return $voiceWorkspace->hasUser($user);
-        }
-
-        return false;
+        return match ($visibility) {
+            Visibility::PUBLIC => true,
+            Visibility::PRIVATE => $owner !== null && $owner->getId()->equals($user->getId()),
+            Visibility::WORKSPACE => $voiceWorkspace?->hasUser($user) ?? false,
+        };
     }
 }

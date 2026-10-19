@@ -40,6 +40,15 @@ export function isTemporaryConversation(conversation) {
         || /^conversation-\d+/.test(id);
 }
 
+/**
+ * Temporary conversation identifiers must never be written to browser history.
+ */
+export function conversationPath(conversation, basePath = '/app/chat') {
+    return isTemporaryConversation(conversation)
+        ? basePath
+        : `${basePath}/${conversation.id}`;
+}
+
 export function initialReasoningForModel(model) {
     const profile = model?.capabilities?.reasoning;
 

@@ -15,6 +15,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use RuntimeException;
+use Symfony\Component\HttpClient\Psr18Client;
 use Workspace\Domain\ValueObjects\ByokProvider;
 use Workspace\Infrastructure\Security\ByokKeyContext;
 
@@ -32,6 +33,7 @@ class Client
         #[Inject('option.openai.api_secret_key')]
         private ?string $apiKey = null,
         private ?ByokKeyContext $byokKeyContext = null,
+        private ?\Ai\Application\Services\ProviderAlerts $alerts = null,
     ) {
     }
 
@@ -41,6 +43,9 @@ class Client
      * @throws ApiException
      * @throws RuntimeException
      */
+    /** Seconds without a byte for a call that answers in one block (image, transcription). */
+    public const BLOCK_ANSWER_TIMEOUT = 300;
+
     public function sendRequest(
         string $method,
         string $path,
@@ -48,6 +53,7 @@ class Client
         array $params = [],
         array $headers = [],
         int $attempt = 0,
+        ?int $timeout = null,
     ): ResponseInterface {
         $this->requestPolicy->assertHeaders($headers);
         $url = $this->requestPolicy->fixedOriginUrl(
@@ -83,6 +89,11 @@ class Client
             $builder = new MultipartStreamBuilder($this->streamFactory);
 
             foreach ($body as $key => $value) {
+                // A list sends one part per item under the same name (known_speaker_names[]...).
+                if (is_array($value) && array_is_list($value)) {
+                    foreach ($value as $item) { $builder->addResource($key, (string) $item); }
+                    continue;
+                }
                 $options = [];
                 if (is_array($value) && array_key_exists('resource', $value)) {
                     $options = array_intersect_key(
@@ -108,14 +119,31 @@ class Client
                 ));
         }
 
-        $resp = $this->client->sendRequest($req);
+        // A call that answers in one block (an image, a transcription) is
+        // silent until it is done: it may wait longer than the two-minute
+        // idle limit every other provider call keeps (C2-23).
+        $client = $timeout !== null && $this->client instanceof Psr18Client
+            ? $this->client->withOptions(['timeout' => $timeout])
+            : $this->client;
+        $resp = $client->sendRequest($req);
 
         $code = $resp->getStatusCode();
         if ($code === 401) {
-            throw new ApiException('Incorrect OpenAI API key provided. Please contact your workspace owner.');
+            throw new ApiException('The OpenAI API key is incorrect. Contact your workspace owner.');
         } elseif ($code === 429) {
+            // 22/09 : le compte n'avait plus de crédit ; trois attentes suivies de
+            // « réessayez dans un instant » laissaient croire à un simple débit.
+            $error = json_decode((string) $resp->getBody(), true)['error'] ?? [];
+            if (($error['type'] ?? null) === 'insufficient_quota' || ($error['code'] ?? null) === 'insufficient_quota') {
+                if ($this->hasCustomKey()) {
+                    throw new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException('The OpenAI account linked to your key is out of credit.');
+                }
+                $this->alerts?->exhausted('openai', (string) ($error['message'] ?? 'insufficient_quota'));
+                throw new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException();
+            }
+
             if ($attempt >= 3) {
-                throw new ApiException('OpenAI API rate limit exceeded. Please try again later.');
+                throw new ApiException('OpenAI is rate-limiting requests. Try again in a moment.');
             }
 
             $tokensLeft = $resp->getHeaderLine('x-ratelimit-remaining-tokens');
@@ -129,7 +157,7 @@ class Client
             $wait = $this->retryDelaySeconds($wait, $attempt);
 
             if ($wait > 30) {
-                throw new ApiException('OpenAI API rate limit exceeded. Please try again later.');
+                throw new ApiException('OpenAI is rate-limiting requests. Try again in a moment.');
             }
 
             if ($wait > 0) {
@@ -141,7 +169,8 @@ class Client
                 $body,
                 $params,
                 $headers,
-                $attempt + 1
+                $attempt + 1,
+                $timeout
             );
         } elseif ($code !== 200) {
             $contents = $resp->getBody()->getContents();

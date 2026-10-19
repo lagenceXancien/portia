@@ -10,6 +10,6 @@ final class GenerationInProgressException extends RuntimeException
 {
     public function __construct()
     {
-        parent::__construct('Une génération est déjà en cours pour cette conversation.');
+        parent::__construct('A response is already being generated for this conversation.');
     }
 }

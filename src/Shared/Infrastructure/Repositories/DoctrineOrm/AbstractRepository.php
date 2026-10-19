@@ -60,6 +60,9 @@ abstract class AbstractRepository implements RepositoryInterface
         if ($metadata->hasField('deletedAt')) {
             $this->qb->andWhere($alias . '.deletedAt IS NULL');
         }
+        if ($metadata->hasField('erasedAt')) {
+            $this->qb->andWhere($alias . '.erasedAt IS NULL');
+        }
     }
 
     /**

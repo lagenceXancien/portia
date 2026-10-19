@@ -21,5 +21,9 @@ interface WebIngestionJobRepositoryInterface extends RepositoryInterface
      */
     public function ofId(Id $id): WebIngestionJobEntity;
 
+    public function ofCreditReservationId(
+        string $reservationId,
+    ): ?WebIngestionJobEntity;
+
     public function filterByFolder(WorkFolderEntity $folder): static;
 }

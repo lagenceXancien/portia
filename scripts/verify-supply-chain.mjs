@@ -171,7 +171,7 @@ export function validateImagePins(text, sourceName) {
  * @param {string[]} referenceImages pinned images of the Dockerfile and Compose files
  * @returns {{errors: string[], images: string[]}}
  */
-export function validateWorkflowServiceImages(workflowText, sourceName, referenceImages) {
+export function validateWorkflowServiceImages(workflowText, sourceName = 'workflow', referenceImages = []) {
     // "image:" of a service container, and "<NAME>_IMAGE:" variables used by
     // "docker run" steps.
     const imageLines = [

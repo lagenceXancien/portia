@@ -12,7 +12,16 @@ use Throwable;
 class DocumentReader
 {
     /** @var array<class-string<DocumentReaderInterface>|DocumentReaderInterface> */
-    private array $readers;
+    private array $readers = [
+        Readers\PdfDocumentReader::class,
+        Readers\WordDocumentReader::class,
+        Readers\HtmlDocumentReader::class,
+        Readers\XmlDocumentReader::class,
+        Readers\JsonDocumentReader::class,
+        Readers\YamlDocumentReader::class,
+        Readers\CsvDocumentReader::class,
+        Readers\PlainTextDocumentReader::class,
+    ];
 
     public function __construct(
         private readonly PublicHttpFetcher $fetcher,

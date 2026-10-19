@@ -53,21 +53,21 @@ class WorkFolderWorkResource implements JsonSerializable
     private function stateLabel(WorkFolderWorkState $state): string
     {
         return match ($state) {
-            WorkFolderWorkState::TODO => p__('input-value', 'À faire'),
-            WorkFolderWorkState::IN_PROGRESS => p__('input-value', 'En cours'),
-            WorkFolderWorkState::WAITING => p__('input-value', 'En attente'),
-            WorkFolderWorkState::DONE => p__('input-value', 'Terminé'),
-            WorkFolderWorkState::CANCELLED => p__('input-value', 'Annulé'),
+            WorkFolderWorkState::TODO => p__('input-value', 'To do'),
+            WorkFolderWorkState::IN_PROGRESS => p__('input-value', 'In progress'),
+            WorkFolderWorkState::WAITING => p__('input-value', 'Pending'),
+            WorkFolderWorkState::DONE => p__('input-value', 'Completed'),
+            WorkFolderWorkState::CANCELLED => p__('input-value', 'Dropped'),
         };
     }
 
     private function priorityLabel(WorkFolderWorkPriority $priority): string
     {
         return match ($priority) {
-            WorkFolderWorkPriority::LOW => p__('input-value', 'Basse'),
-            WorkFolderWorkPriority::NORMAL => p__('input-value', 'Normale'),
-            WorkFolderWorkPriority::HIGH => p__('input-value', 'Haute'),
-            WorkFolderWorkPriority::URGENT => p__('input-value', 'Urgente'),
+            WorkFolderWorkPriority::LOW => p__('input-value', 'Minor'),
+            WorkFolderWorkPriority::NORMAL => p__('input-value', 'Normal'),
+            WorkFolderWorkPriority::HIGH => p__('input-value', 'Major'),
+            WorkFolderWorkPriority::URGENT => p__('input-value', 'Urgent'),
         };
     }
 }

@@ -36,10 +36,30 @@ ${line_items.line_total}
 Repeated rows are supported in:
 
 - `DOCX` table rows
-- `XLSX` spreadsheet rows
+- `XLSX` spreadsheet rows, formulas included
 - `HTML` table rows
 
-`PPTX` is limited to simple placeholders in V1.
+`PPTX` is limited to simple placeholders and filters.
+
+### Formatting
+
+```text
+${signed_at | date:long}
+${amount | currency:EUR}
+${client_name | upper}
+${notes | default:Néant}
+```
+
+### Repeated and conditional sections
+
+```text
+${each:line_items} … ${/each:line_items}
+${if:signed_at} … ${/if:signed_at}
+${unless:signed_at} … ${/unless:signed_at}
+```
+
+`DOCX` and `HTML` only, one level deep. See
+[PRESET_OUTPUT_TEMPLATES.md](../../PRESET_OUTPUT_TEMPLATES.md) for the rules.
 
 ## Practical usage
 

@@ -1,0 +1,428 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Infrastructure\Persistence;
+
+use AgentWork\Domain\MissionException;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Ramsey\Uuid\Uuid;
+
+/** Durable records use CAS revisions; no provider call belongs inside a DB transaction. */
+final class MissionStore
+{
+    public function __construct(private Connection $db, private ?\Doctrine\ORM\EntityManagerInterface $em = null) {}
+
+    public function transaction(callable $work): mixed { return $this->db->transactional(fn () => $work()); }
+
+    /**
+     * Ajuste ce que les actions d'une mission tiennent engagé dans son plafond :
+     * une action finie rend l'écart entre son estimation et son coût établi.
+     */
+    public function commit(string $missionId, float $delta): void
+    {
+        if ($delta == 0.0) { return; }
+        $this->transaction(function () use ($missionId, $delta) {
+            $mission = $this->get($missionId);
+            $mission['payload']['tool_committed_credits'] = max(0.0, (float) ($mission['payload']['tool_committed_credits'] ?? 0) + $delta);
+            $this->save($mission);
+        });
+    }
+
+    public function archiveCorrections(array $mission, array $archive): void
+    {
+        if ($archive['kind'] !== 'accounting' || $archive['workspace_id'] !== $mission['workspace_id']) { throw new MissionException('invalid_accounting_archive'); }
+        $this->db->executeStatement('UPDATE agent_work_record SET parent_id = ?, owner_id = ? WHERE parent_id = ? AND workspace_id = ? AND kind = ?',
+            [$archive['id'], \AgentWork\Application\MissionAccountingArchive::OWNER, $mission['id'], $mission['workspace_id'], 'credit_correction']);
+    }
+
+    public function create(string $kind, string $workspace, string $owner, string $key, array $payload, ?string $parent = null, string $status = 'pending'): array
+    {
+        $dedup = hash('sha256', $key);
+        $existing = $this->db->fetchAssociative('SELECT * FROM agent_work_record WHERE workspace_id = ? AND kind = ? AND dedup_key = ?', [$workspace, $kind, $dedup]);
+        if ($existing) { return $this->decode($existing); }
+        $row = ['id' => Uuid::uuid7()->toString(), 'workspace_id' => $workspace, 'owner_id' => $owner,
+            'kind' => $kind, 'parent_id' => $parent, 'dedup_key' => $dedup, 'status' => $status,
+            'revision' => 1, 'payload' => self::json($payload), 'created_at' => time(), 'updated_at' => time(),
+            'next_at' => 0, 'lease_until' => 0, 'lease_token' => null];
+        try { $this->db->insert('agent_work_record', $row); }
+        catch (UniqueConstraintViolationException $error) {
+            // An idempotent command can cross a second browser tab. Returning
+            // its durable row makes a proposal launch a single mission even
+            // when the two HTTP idempotency keys differ.
+            $existing = $this->db->fetchAssociative('SELECT * FROM agent_work_record WHERE workspace_id = ? AND kind = ? AND dedup_key = ?', [$workspace, $kind, $dedup]);
+            if ($existing) { return $this->decode($existing); }
+            throw new MissionException('concurrent_request_retry');
+        }
+        return $this->decode($row);
+    }
+
+    public function get(string $id, ?string $workspace = null): array
+    {
+        $sql = 'SELECT * FROM agent_work_record WHERE id = ?';
+        $params = [$id];
+        if ($workspace !== null) { $sql .= ' AND workspace_id = ?'; $params[] = $workspace; }
+        $row = $this->db->fetchAssociative($sql, $params);
+        if (!$row) { throw new MissionException('mission_resource_not_found', 404); }
+        return $this->decode($row);
+    }
+    public function byKey(string $kind, string $workspace, string $key): ?array
+    {
+        $r = $this->db->fetchAssociative('SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ? AND dedup_key = ?', [$kind, $workspace, hash('sha256', $key)]);
+        return $r ? $this->decode($r) : null;
+    }
+    public function consumeInbox(): void
+    {
+        foreach ($this->due('inbox', 100) as $event) {
+            $session = $this->byKey('provider_session', 'provider', \AgentWork\Domain\Provider::resourceKey($event['payload']['provider'] ?? \AgentWork\Domain\Provider::OPENAI, (string) ($event['payload']['session_id'] ?? '')));
+            if (!$session) {
+                // Creation webhook can arrive before the local session mapping commits.
+                if (time() - $event['created_at'] < 3600) { $event['next_at'] = time() + 60; }
+                else { $event['status'] = 'unmatched'; }
+            } else {
+                $mission = $this->get($session['parent_id']);
+                foreach ($this->list('run', $mission['workspace_id'], $mission['id']) as $run) {
+                    if ($run['status'] === 'active') { $run['next_at'] = 0; $this->save($run); }
+                }
+                $event['status'] = 'done';
+            }
+            $this->save($event);
+        }
+    }
+
+    public function save(array $row, ?string $event = null, array $eventPayload = []): array
+    {
+        return $this->transaction(function () use ($row, $event, $eventPayload) {
+            // The mission cost is cumulative, including resumed attempts. Apply
+            // only its delta in the same CAS transaction, never debit the wallet.
+            if ($row['kind'] === 'mission' && isset($row['payload']['charged_credits'], $row['payload']['conversation_id'])) {
+                $net = max(0, (float) $row['payload']['charged_credits'] - (float) ($row['payload']['refunded_credits'] ?? 0));
+                $delta = $net - (float) ($row['payload']['conversation_cost_projected'] ?? 0);
+                if ($delta != 0 && Uuid::isValid($row['payload']['conversation_id']) && Uuid::isValid($row['workspace_id'])) {
+                    $changed = $this->db->executeStatement(
+                        "UPDATE library_item SET used_credit_count = COALESCE(used_credit_count, 0) + ? WHERE id = ? AND workspace_id = ? AND discr = 'conversation'",
+                        [$delta, Uuid::fromString($row['payload']['conversation_id'])->getBytes(), Uuid::fromString($row['workspace_id'])->getBytes()]);
+                    if ($changed === 1) { $row['payload']['conversation_cost_projected'] = $net; }
+                }
+            }
+            $updated = $this->db->executeStatement(
+                'UPDATE agent_work_record SET payload = ?, status = ?, revision = revision + 1, updated_at = ?, next_at = ? WHERE id = ? AND revision = ?',
+                [self::json($row['payload']), $row['status'], time(), $row['next_at'], $row['id'], $row['revision']]
+            );
+            if ($updated !== 1) { throw new MissionException('concurrent_update_retry'); }
+            ++$row['revision'];
+            if ($row['kind'] === 'mission') { $this->indexDependencies($row); }
+            if ($event !== null) {
+                $this->appendEvent($row['id'], $event, $eventPayload);
+            }
+            return $row;
+        });
+    }
+
+    public function list(string $kind, string $workspace, ?string $parent = null, int $limit = 100, int $offset = 0): array
+    {
+        $sql = 'SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ?';
+        $params = [$kind, $workspace];
+        if ($parent !== null) { $sql .= ' AND parent_id = ?'; $params[] = $parent; }
+        $sql .= ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, min($limit, 500)) . ' OFFSET ' . max(0, $offset);
+        return array_map($this->decode(...), $this->db->fetchAllAssociative($sql, $params));
+    }
+
+    /**
+     * Les demandes terminées dans une fenêtre, tous espaces confondus.
+     *
+     * La date de fin vit dans le payload, que le stockage ne sait pas filtrer :
+     * on borne donc sur la création, largement, et on trie en PHP. Une demande
+     * dure au plus quelques heures, la marge d'une semaine les couvre toutes.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function finishedBetween(int $from, int $to): array
+    {
+        // ponytail: borne basse seulement. Une demande dure au plus quelques
+        // heures, mais borner aussi par le haut supposerait que l'horloge qui a
+        // écrit la création et celle qui lit le rapport sont d'accord.
+        $rows = array_map($this->decode(...), $this->db->fetchAllAssociative(
+            "SELECT * FROM agent_work_record WHERE kind = 'mission' AND created_at >= ? ORDER BY created_at",
+            [$from - 604800]));
+
+        return array_values(array_filter($rows, static function (array $row) use ($from, $to): bool {
+            $finished = $row['payload']['finished_at'] ?? null;
+            return is_int($finished) && $finished >= $from && $finished < $to;
+        }));
+    }
+
+    /** Independent sequence: token deltas must not invalidate business revisions. */
+    public function appendEvent(string $missionId, string $type, array $payload): void
+    {
+        $this->transaction(function () use ($missionId, $type, $payload) {
+            $mission = $this->get($missionId);
+            $guard = $this->create('event_sequence', $mission['workspace_id'], $mission['owner_id'], $missionId, [], $missionId);
+            $this->db->executeStatement('UPDATE agent_work_record SET revision = revision + 1 WHERE id = ?', [$guard['id']]);
+            $sequence = max((int) $this->db->fetchOne('SELECT revision FROM agent_work_record WHERE id = ?', [$guard['id']]), 1 + (int) $this->db->fetchOne('SELECT MAX(sequence) FROM agent_work_event WHERE mission_id = ?', [$missionId]));
+            $this->db->insert('agent_work_event', ['mission_id' => $missionId, 'sequence' => $sequence, 'type' => $type, 'payload' => self::json($payload), 'created_at' => time()]);
+        });
+    }
+
+    public function due(string $kind, int $limit = 20): array
+    {
+        return array_map($this->decode(...), $this->db->fetchAllAssociative(
+            "SELECT * FROM agent_work_record WHERE kind = ? AND status IN ('pending', 'active') AND next_at <= ? AND lease_until < ? ORDER BY next_at, created_at LIMIT " . max(1, min($limit, 100)),
+            [$kind, time(), time()]));
+    }
+    /** Les enregistrements d'un état, tous espaces confondus : ce qu'une tâche de fond doit reprendre. */
+    public function withStatus(string $kind, string $status, int $limit = 100): array
+    {
+        return array_map($this->decode(...), $this->db->fetchAllAssociative(
+            "SELECT * FROM agent_work_record WHERE kind = ? AND status = ? ORDER BY updated_at LIMIT " . max(1, min($limit, 500)), [$kind, $status]));
+    }
+    public function all(string $kind, string $workspace, ?string $parent = null): iterable
+    {
+        for ($offset = 0; ; $offset += 100) {
+            $rows = $this->list($kind, $workspace, $parent, 100, $offset);
+            foreach ($rows as $row) { yield $row; }
+            if (count($rows) < 100) { return; }
+        }
+    }
+
+    /**
+     * Ce qu'ont réellement coûté les derniers travaux réussis d'un Agent, du
+     * plus récent au plus ancien.
+     *
+     * @return list<float>
+     */
+    public function recentAgentCosts(string $agentId, int $limit = 10): array
+    {
+        $costs = [];
+        foreach ($this->db->fetchFirstColumn("SELECT payload FROM agent_work_record WHERE kind = 'mission' AND status = 'succeeded' AND payload LIKE ? ORDER BY updated_at DESC LIMIT " . max(1, min($limit, 50)),
+            ['%"agent_definition_id":' . json_encode($agentId) . '%']) as $payload) {
+            $charged = json_decode((string) $payload, true)['charged_credits'] ?? null;
+            if (is_numeric($charged) && $charged > 0) { $costs[] = (float) $charged; }
+        }
+        return $costs;
+    }
+
+    public function claim(string $id, int $seconds = 120): ?string
+    {
+        $token = bin2hex(random_bytes(16));
+        return $this->db->executeStatement('UPDATE agent_work_record SET lease_token = ?, lease_until = ? WHERE id = ? AND lease_until < ?', [$token, time() + $seconds, $id, time()]) === 1 ? $token : null;
+    }
+
+    public function renewLease(string $id, string $token, int $seconds = 300): void
+    {
+        // MySQL compte les lignes modifiées, pas trouvées : deux renouvellements dans la même seconde
+        // donnent 0 alors que le bail est toujours tenu. On relit avant de le déclarer perdu.
+        if ($this->db->executeStatement('UPDATE agent_work_record SET lease_until = ? WHERE id = ? AND lease_token = ? AND lease_until >= ?', [time() + $seconds, $id, $token, time()]) !== 1
+            && $this->db->fetchOne('SELECT 1 FROM agent_work_record WHERE id = ? AND lease_token = ? AND lease_until >= ?', [$id, $token, time()]) === false) {
+            throw new \AgentWork\Domain\MissionException('mission_lease_lost');
+        }
+    }
+    public function release(string $id, string $token): void
+    {
+        $this->db->executeStatement('UPDATE agent_work_record SET lease_token = NULL, lease_until = 0 WHERE id = ? AND lease_token = ?', [$id, $token]);
+    }
+
+    public function events(string $mission, int $after = 0): array
+    {
+        return array_map(function (array $r): array { $r['payload'] = json_decode($r['payload'], true, 512, JSON_THROW_ON_ERROR); return $r; },
+            $this->db->fetchAllAssociative('SELECT * FROM agent_work_event WHERE mission_id = ? AND sequence > ? ORDER BY sequence LIMIT 200', [$mission, max(0, $after)]));
+    }
+
+    public function delete(string $id): void { $this->db->delete('agent_work_record', ['id' => $id]); }
+    /** Records of a kind whose payload names an identifier, across workspaces: an administrator's clean-up. */
+    public function referencing(string $kind, string $id, int $limit = 1000): array
+    {
+        return array_map($this->decode(...), $this->db->fetchAllAssociative(
+            'SELECT * FROM agent_work_record WHERE kind = ? AND payload LIKE ? ORDER BY created_at LIMIT ' . max(1, min($limit, 5000)),
+            [$kind, '%' . addcslashes($id, '%_\\') . '%']));
+    }
+    public function history(string $workspace, string $missionId, ?string $before = null): array
+    {
+        $sql = "SELECT * FROM agent_work_record WHERE workspace_id = ? AND parent_id = ? AND kind IN ('command','item','operation','attempt','artifact','subagent')";
+        $parameters = [$workspace, $missionId];
+        if ($before !== null && $before !== '') {
+            $cursor = $this->get($before, $workspace);
+            if ($cursor['parent_id'] !== $missionId) { throw new MissionException('invalid_history_cursor', 422); }
+            $sql .= ' AND (created_at < ? OR (created_at = ? AND id < ?))';
+            array_push($parameters, $cursor['created_at'], $cursor['created_at'], $cursor['id']);
+        }
+        return array_map($this->decode(...), $this->db->fetchAllAssociative($sql . ' ORDER BY created_at DESC, id DESC LIMIT 51', $parameters));
+    }
+
+    public function owned(string $owner): array
+    {
+        return array_map($this->decode(...), $this->db->fetchAllAssociative('SELECT * FROM agent_work_record WHERE owner_id = ? ORDER BY created_at, id', [$owner]));
+    }
+    public function indexDependencies(array $mission): void
+    {
+        if (!$this->db->createSchemaManager()->tablesExist(['agent_work_dependency'])) { return; }
+        // Historical dependencies remain until Privacy explicitly erases them.
+        $targets = array_map(fn ($r) => [$r['target_type'], $r['target_id']], $this->db->fetchAllAssociative('SELECT target_type, target_id FROM agent_work_dependency WHERE mission_id = ?', [$mission['id']]));
+        $targets[] = ['user', $mission['owner_id']];
+        foreach ($mission['payload']['collaborators'] ?? [] as $id) { $targets[] = ['user', $id]; }
+        $configurationId = $mission['payload']['configuration']['published_version_id'] ?? $mission['payload']['published_version_id'] ?? null;
+        if (is_string($configurationId) && $configurationId !== '') {
+            try {
+                $configuration = $this->get($configurationId);
+                if ($configuration['kind'] === 'configuration') {
+                    $targets[] = ['configuration', $configurationId];
+                    $targets[] = ['user', $configuration['owner_id']];
+                }
+            } catch (MissionException) {
+                // Historical references are retained below. A missing definition
+                // must not prevent Privacy from indexing every other subject.
+                $targets[] = ['configuration', $configurationId];
+            }
+        }
+        foreach ($mission['payload']['sources'] ?? [] as $source) {
+            $targets[] = [$source['type'], $source['id']];
+            if (!empty($source['delegation_id'])) {
+                $targets[] = ['delegation', $source['delegation_id']];
+                try { $grant = $this->get($source['delegation_id'], $mission['workspace_id']); $targets[] = ['user', $grant['owner_id']]; } catch (MissionException) {}
+            }
+        }
+        foreach ($mission['payload']['configuration']['connections'] ?? [] as $connection) {
+            if (!empty($connection['connection_id'])) { $targets[] = ['connection', $connection['connection_id']]; }
+            if (!empty($connection['delegation_id'])) {
+                $targets[] = ['delegation', $connection['delegation_id']];
+                try { $grant = $this->get($connection['delegation_id'], $mission['workspace_id']); $targets[] = ['user', $grant['owner_id']]; } catch (MissionException) {}
+            }
+        }
+        foreach ($this->all('operation', $mission['workspace_id'], $mission['id']) as $operation) {
+            if (!empty($operation['payload']['context']['owner_id'])) { $targets[] = ['user', $operation['payload']['context']['owner_id']]; }
+        }
+        foreach ($this->all('command', $mission['workspace_id'], $mission['id']) as $command) { $targets[] = ['user', $command['owner_id']]; }
+        foreach (['artifact_review', 'notification', 'operator_command', 'provider_file', 'operation_review'] as $kind) {
+            foreach ($this->all($kind, $mission['workspace_id'], $mission['id']) as $related) { $targets[] = ['user', $related['owner_id']]; }
+        }
+        // New operation/audit kinds must not escape the cross-owner Privacy index.
+        // Some durable records are owned by a service account while their payload
+        // names a beneficiary, delegant, approver or importer. Index both forms.
+        foreach ($this->db->fetchAllAssociative('SELECT owner_id, payload FROM agent_work_record WHERE parent_id = ? AND workspace_id = ?', [$mission['id'], $mission['workspace_id']]) as $related) {
+            if ($related['owner_id'] !== \AgentWork\Application\MissionAccountingArchive::OWNER) { $targets[] = ['user', $related['owner_id']]; }
+            $payload = json_decode($related['payload'], true, 512, JSON_THROW_ON_ERROR);
+            foreach ($this->personalReferences($payload) as $actor) { $targets[] = ['user', $actor]; }
+        }
+        foreach ($this->all('attempt', $mission['workspace_id'], $mission['id']) as $attempt) {
+            foreach ($attempt['payload']['sources'] ?? [] as $source) {
+                $targets[] = [$source['type'], $source['id']];
+                if (!empty($source['delegation_id'])) { $targets[] = ['delegation', $source['delegation_id']]; }
+            }
+        }
+        foreach ($this->all('artifact', $mission['workspace_id'], $mission['id']) as $artifact) {
+            if (!empty($artifact['payload']['document_id'])) { $targets[] = ['library_item', $artifact['payload']['document_id']]; }
+        }
+        if ($this->em) {
+            $descriptors = new \Access\Domain\Services\AccessResourceDescriptorFactory();
+            foreach ($targets as [$type, $id]) {
+                $class = match ($type) {
+                    'library_item' => \Ai\Domain\Entities\AbstractLibraryItemEntity::class,
+                    'work_folder' => \WorkFolder\Domain\Entities\WorkFolderEntity::class,
+                    'assistant' => \Assistant\Domain\Entities\AssistantEntity::class,
+                    'preset' => \Preset\Domain\Entities\PresetEntity::class,
+                    'data_unit' => \Dataset\Domain\Entities\AbstractDataUnitEntity::class,
+                    'rag_document' => \Rag\Domain\Entities\RagRemoteDocumentEntity::class,
+                    'sharepoint_binding' => \Microsoft\Domain\Entities\SharePointBindingEntity::class,
+                    default => null,
+                };
+                if ($class === null || !\Ramsey\Uuid\Uuid::isValid($id)) { continue; }
+                $entity = $this->em->find($class, new \Shared\Domain\ValueObjects\Id($id));
+                if (!$entity) { continue; }
+                if ($entity instanceof \Rag\Domain\Entities\RagRemoteDocumentEntity) {
+                    $provenance = $entity->getProvenance(); $visited = [];
+                    while ($provenance && !isset($visited[(string) $provenance->getId()])) {
+                        $visited[(string) $provenance->getId()] = true;
+                        if ($provenance->getActor()) { $targets[] = ['user', (string) $provenance->getActor()->getId()]; }
+                        $provenance = $provenance->getPreviousVersion();
+                    }
+                    $entity = $entity->getBinding();
+                }
+                if ($entity instanceof \Microsoft\Domain\Entities\SharePointBindingEntity) {
+                    $targets[] = ['sharepoint_binding', (string) $entity->getId()];
+                    $targets[] = ['connection', (string) $entity->getSite()->getConnection()->getId()];
+                    $entity = $entity->getWorkFolder();
+                }
+                $descriptor = $descriptors->describe($entity);
+                if ($descriptor->owner) { $targets[] = ['user', (string) $descriptor->owner->getId()]; }
+            }
+        }
+        $this->db->delete('agent_work_dependency', ['mission_id' => $mission['id']]);
+        $seen = [];
+        foreach ($targets as [$type, $id]) {
+            if (isset($seen[$type . ':' . $id])) { continue; } $seen[$type . ':' . $id] = true;
+            $this->db->insert('agent_work_dependency', ['mission_id' => $mission['id'], 'workspace_id' => $mission['workspace_id'], 'target_type' => $type, 'target_id' => $id]);
+        }
+    }
+    public function affectedMissions(string $type, string $id): array
+    {
+        if (!$this->db->createSchemaManager()->tablesExist(['agent_work_dependency'])) { return []; }
+        return array_map($this->get(...), $this->db->fetchFirstColumn('SELECT d.mission_id FROM agent_work_dependency d JOIN agent_work_record r ON r.id = d.mission_id WHERE d.target_type = ? AND d.target_id = ?', [$type, $id]));
+    }
+    public function purgeEvents(string $missionId): void { $this->db->delete('agent_work_event', ['mission_id' => $missionId]); }
+    /**
+     * Une place pour travailler (26/09) : au plus $workspaceLimit travaux par espace, pour
+     * qu'un client ne prenne pas la place des autres, et au plus $limit sur la plateforme,
+     * simple garde-fou technique. null : pas de limite à ce niveau.
+     */
+    public function sessionSlot(array $mission, ?int $limit, ?int $workspaceLimit = null): bool
+    {
+        return $this->transaction(function () use ($mission, $limit, $workspaceLimit) {
+            $guard = $this->create('admission', 'system', 'system', 'sessions', []);
+            $this->db->executeStatement('UPDATE agent_work_record SET revision = revision + 1 WHERE id = ?', [$guard['id']]);
+            $existing = $this->db->fetchAssociative("SELECT * FROM agent_work_record WHERE kind = 'session_slot' AND parent_id = ?", [$mission['id']]);
+            if ($existing && $existing['status'] === 'active') { return true; }
+            // Un travail en pause (budget, accord, réponse attendue) ne travaille pas : il ne garde
+            // pas la place. Le 25/09, un travail « waiting_budget » depuis 6 h bloquait tous les autres.
+            // ponytail: à la reprise il repart sans repasser ici, la limite peut être dépassée d'autant.
+            if ($workspaceLimit !== null && ($workspaceLimit < 1 || count($this->slotHolders($mission['workspace_id'])) >= $workspaceLimit)) { return false; }
+            if ($limit !== null && ($limit < 1 || count($this->slotHolders()) >= $limit)) { return false; }
+            $slot = $this->create('session_slot', $mission['workspace_id'], $mission['owner_id'], $mission['id'], [], $mission['id'], 'active');
+            if ($slot['status'] !== 'active') { $slot['status'] = 'active'; $this->save($slot); }
+            return true;
+        });
+    }
+    /** @return list<array> Les travaux qui occupent une place, ceux qu'un travail « queued » attend. */
+    public function slotHolders(?string $workspace = null): array
+    {
+        return array_map(fn ($row) => $this->decode($row), $this->db->fetchAllAssociative("SELECT m.* FROM agent_work_record s JOIN agent_work_record m ON m.id = s.parent_id
+            WHERE s.kind = 'session_slot' AND s.status = 'active' AND m.status NOT IN ('waiting_user', 'waiting_approval', 'waiting_budget')"
+            . ($workspace === null ? '' : ' AND s.workspace_id = ?') . ' ORDER BY s.created_at', $workspace === null ? [] : [$workspace]));
+    }
+    public function releaseSessionSlot(array $mission): void
+    {
+        $this->db->executeStatement("UPDATE agent_work_record SET status = 'done', revision = revision + 1 WHERE kind = 'session_slot' AND parent_id = ?", [$mission['id']]);
+    }
+
+    public static function json(array $value): string { return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+    public static function fingerprint(array $value): string
+    {
+        $sort = function (array $v) use (&$sort): array { if (!array_is_list($v)) { ksort($v); } foreach ($v as &$entry) { if (is_array($entry)) { $entry = $sort($entry); } } return $v; };
+        return hash('sha256', self::json($sort($value)));
+    }
+    /** @return list<string> */
+    private function personalReferences(array $payload): array
+    {
+        $single = ['actor_id', 'approver_id', 'approved_by', 'reviewed_by', 'reconciled_by', 'created_by', 'importer_id',
+            'recipient_id', 'beneficiary_id', 'delegant_id', 'delegated_by', 'account_owner_id', 'contributor_id', 'owner_id'];
+        $multiple = ['contributors', 'collaborators', 'beneficiaries', 'recipients'];
+        $found = [];
+        $walk = function (array $value) use (&$walk, &$found, $single, $multiple): void {
+            foreach ($value as $key => $entry) {
+                if (in_array((string) $key, $single, true) && is_string($entry) && $entry !== '') { $found[$entry] = true; }
+                if (in_array((string) $key, $multiple, true) && is_array($entry)) {
+                    foreach ($entry as $id) { if (is_string($id) && $id !== '') { $found[$id] = true; } }
+                }
+                if (is_array($entry)) { $walk($entry); }
+            }
+        };
+        $walk($payload);
+        return array_keys($found);
+    }
+    private function decode(array $row): array
+    {
+        $row['payload'] = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        foreach (['revision', 'created_at', 'updated_at', 'next_at', 'lease_until'] as $key) { $row[$key] = (int) $row[$key]; }
+        return $row;
+    }
+}

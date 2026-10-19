@@ -6,9 +6,11 @@ namespace Tests\Unit\Shared;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\UnitOfWork;
 use Laminas\Diactoros\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Shared\Infrastructure\Persistence\ResponsePersistenceFinalizer;
 
@@ -81,5 +83,54 @@ final class ResponsePersistenceFinalizerTest extends TestCase
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testUnchangedGetDoesNotFlush(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $unitOfWork = $this->createMock(UnitOfWork::class);
+        $unitOfWork->expects(self::once())->method('computeChangeSets');
+        $unitOfWork->method('getScheduledEntityInsertions')->willReturn([]);
+        $unitOfWork->method('getScheduledEntityUpdates')->willReturn([]);
+        $unitOfWork->method('getScheduledEntityDeletions')->willReturn([]);
+        $unitOfWork->method('getScheduledCollectionUpdates')->willReturn([]);
+        $unitOfWork->method('getScheduledCollectionDeletions')->willReturn([]);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->expects(self::never())->method('flush');
+        $request = $this->createMock(ServerRequestInterface::class);
+        $request->method('getMethod')->willReturn('GET');
+
+        $response = (new ResponsePersistenceFinalizer(
+            $entityManager,
+            $this->createMock(LoggerInterface::class),
+        ))->finalize(new Response(status: 200), $request);
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function testGetWithScheduledWriteIsFlushed(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $unitOfWork = $this->createMock(UnitOfWork::class);
+        $unitOfWork->method('getScheduledEntityInsertions')->willReturn([new \stdClass()]);
+        $unitOfWork->method('getScheduledEntityUpdates')->willReturn([]);
+        $unitOfWork->method('getScheduledEntityDeletions')->willReturn([]);
+        $unitOfWork->method('getScheduledCollectionUpdates')->willReturn([]);
+        $unitOfWork->method('getScheduledCollectionDeletions')->willReturn([]);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getConnection')->willReturn($connection);
+        $entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
+        $entityManager->expects(self::once())->method('flush');
+        $request = $this->createMock(ServerRequestInterface::class);
+        $request->method('getMethod')->willReturn('HEAD');
+
+        (new ResponsePersistenceFinalizer(
+            $entityManager,
+            $this->createMock(LoggerInterface::class),
+        ))->finalize(new Response(status: 200), $request);
     }
 }

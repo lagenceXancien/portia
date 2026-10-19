@@ -49,7 +49,7 @@ final class CreateWorkFolderPresentationRequestHandlerTest extends TestCase
 
         self::assertSame(201, $response->getStatusCode());
         self::assertCount(1, $presentations->added);
-        self::assertSame('Présentation - ADS', $presentations->added[0]->getTitle());
+        self::assertSame('Presentation - ADS', $presentations->added[0]->getTitle());
     }
 
     public function testApplyingTemplateAppendsBlocksWithoutDeletingExistingContent(): void

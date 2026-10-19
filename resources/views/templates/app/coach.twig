@@ -1,8 +1,9 @@
 {% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
 
 {% set active_menu = '/app/coach' %}
-{% set main_container_class = 'w-full px-0 lg:px-0 min-h-0' %}
-{% set main_content_max_width = 'max-w-none min-h-0' %}
+{% set new_button = { label: p__('button', 'New program'), link: 'app/coach?new=1' } %}
 
 {% block title p__('title', 'Coach')|title %}
 
@@ -19,347 +20,276 @@
     transcription_model: option.progression.transcription_model|default('')
 } %}
 
+{# The page's component, so the Recents section, the head bar and the
+   Details pane all read the programmes it holds. #}
+{% set xdata %}coachApp({{ coach_defaults|json_encode|raw }}){% endset %}
+
+{# A programme is not a library item: the head bar carries its title and
+   its own "…" entries (head.twig with library: false). #}
+{% set head = {
+	library: false,
+	title: 'item.title',
+	actions: '/snippets/head/coach.twig',
+} %}
+
+{% block head %}
+	<template x-if="program && !isLoading && ['today', 'settings', 'journal', 'debrief'].includes(screen)">
+		{% include "/snippets/head.twig" with {ref: 'program'} %}
+	</template>
+{% endblock %}
+
+{% block sidebar %}
+	{% include "/snippets/details.twig" with {ref: 'program', insights: '/snippets/details/coach.twig'} %}
+{% endblock %}
+
+{# Programmes: V5's Recents section, rendered in the sidebar where Recents
+   sit on tool pages. A filled dot marks a session ready to take. #}
+{% block history %}
+	<div class="group/nav-section shrink-0" data-nav-section="app.recents" x-data="navSection('app', 'recents')" :class="{ 'is-collapsed': !expanded }" x-show="programs.length > 0" x-cloak>
+		<h4 class="flex gap-1 items-center p-1 text-xs font-medium text-intermediate-content-dimmed">
+			<span role="button" class="cursor-pointer" @click="toggleSection()">
+				<span>{{ p__('nav', 'Recents') }} &middot; {{ p__('nav', 'Coach') }}</span>
+				<i class="inline-flex rotate-90 transition-transform ti ti-chevron-right group-[.is-collapsed]/nav-section:rotate-0"></i>
+			</span>
+		</h4>
+
+		<div class="grid min-h-0 grid-rows-[1fr] mt-1 group-[.is-collapsed]/nav-section:grid-rows-[0fr] group-[.is-collapsed]/nav-section:mt-0">
+			<ul class="flex overflow-hidden flex-col gap-0.5">
+				<template x-for="entry in programs" :key="entry.program.id">
+					<li>
+						<div class="flex relative items-center p-1 text-sm rounded-lg transition hover:bg-intermediate lg:hover:bg-main lg:dark:hover:bg-[#040505]" :class="entry.program.id === selectedProgramId && screen !== 'onboarding' ? 'bg-main text-content dark:bg-[#040505]' : ''">
+							<div class="flex justify-center items-center size-5 shrink-0" x-tooltip="entry.session_state === 'ready' ? `{{ __('Session ready') }}` : `{{ __('Preparing') }}`">
+								<template x-if="entry.session_state === 'ready'">
+									<span class="rounded-full size-1 shrink-0 bg-content"></span>
+								</template>
+
+								<template x-if="entry.session_state !== 'ready'">
+									<span class="rounded-full border size-1 shrink-0 border-intermediate-content-dimmed"></span>
+								</template>
+							</div>
+
+							<a href="app/coach" class="overflow-hidden flex-1 no-underline whitespace-nowrap hover:no-underline text-ellipsis" @click.prevent="selectProgram(entry.program.id); delete document.documentElement.dataset.mobileMenu" x-text="entry.program.title"></a>
+						</div>
+					</li>
+				</template>
+			</ul>
+		</div>
+	</div>
+{% endblock %}
+
 {% block template %}
-<div x-data='coachApp({{ coach_defaults|json_encode|raw }})' class="min-h-full">
-    <div class="mx-auto grid max-w-7xl gap-6 px-5 py-6 pb-20 md:px-8 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)] lg:gap-8">
+	<template x-if="isLoading">
+		<div class="flex flex-col gap-4">
+			<div class="w-48 h-8 loading"></div>
+			<div class="h-36 box loading"></div>
+		</div>
+	</template>
+	<div x-show="!isLoading && screen === 'error'" x-cloak class="flex gap-4 items-start box">
+		<x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
+		<div class="grow">
+			<h3>{{ __('Coach unavailable') }}</h3>
+			<p class="text-sm text-content-dimmed" x-text="loadError || '{{ __('Coach couldn’t load your programs.') }}'"></p>
+			<button type="button" class="mt-4 button button-sm button-outline" @click="fetchToday()" :disabled="isLoading">
+				<i class="ti ti-refresh"></i>
+				<span>{{ p__('button', 'Try again') }}</span>
+			</button>
+		</div>
+	</div>
 
-        <div x-show="isLoading" class="lg:col-span-2 grid gap-4">
-            <div class="h-8 w-48 animate-pulse rounded bg-line"></div>
-            <div class="h-36 animate-pulse rounded-lg bg-line"></div>
-        </div>
+	{# Today: the selected programme, as a library header over its sections #}
+	<div x-show="!isLoading && screen === 'today'" x-cloak class="flex flex-col gap-8">
+		<div class="flex gap-4 justify-between items-start">
+			<div class="flex flex-col items-start gap-2 min-w-0">
+				<span class="font-semibold text-xs text-content-dimmed" x-text="vocab.goalTypeLabel[program?.goal_type] || `{{ p__('label', 'Program') }}`"></span>
+				<h1 class="break-words" x-text="program?.title"></h1>
+				<p class="text-sm text-content-dimmed" x-text="continuityMessage"></p>
 
-        <template x-if="!isLoading && !['onboarding', 'error'].includes(screen)">
-            <aside class="min-w-0 border-b border-line-dimmed pb-6 lg:border-b-0 lg:border-e lg:pe-8 lg:pb-0">
-                <div class="mb-5 flex items-center justify-between gap-3">
-                    <div>
-                        <h1 class="text-lg font-semibold text-content">{{ p__('heading', 'Coach') }}</h1>
-                        <p class="text-sm text-content-dimmed">{{ __('Tes programmes actifs') }}</p>
-                    </div>
-                    <button type="button" class="button button-sm button-outline" @click="startOnboarding()">
-                        <i class="ti ti-plus"></i>
-                        <span>{{ p__('button', 'Ajouter') }}</span>
-                    </button>
-                </div>
+				<div class="flex flex-wrap gap-1 items-center">
+					<span class="badge" x-text="sourceSummaryText()"></span>
+					<template x-for="source in sourceTypeBadges()" :key="source.type">
+						<span class="badge">
+							<span x-text="source.label"></span>
+							<span class="font-semibold" x-text="source.count"></span>
+						</span>
+					</template>
+				</div>
+			</div>
+		</div>
 
-                <div class="grid gap-3">
-                    <template x-for="entry in programs" :key="entry.program.id">
-                        <article
-                            class="box group grid w-full gap-2 text-left transition-colors"
-                            :class="entry.program.id === selectedProgramId ? 'box-selected' : ''"
-                        >
-                            <div class="flex items-start justify-between gap-3">
-                                <button
-                                    type="button"
-                                    class="min-w-0 flex-1 rounded-lg text-left focus:outline focus:outline-1 focus:outline-offset-2 focus:outline-line"
-                                    @click="selectProgram(entry.program.id)"
-                                >
-                                    <p class="truncate text-sm font-semibold text-content" x-text="entry.program.title"></p>
-                                    <p class="mt-0.5 text-xs text-content-dimmed" x-text="vocab.goalTypeLabel[entry.program.goal_type] || entry.program.coach_label"></p>
-                                </button>
-                                <div class="flex shrink-0 items-center gap-2">
-                                    <div
-                                        class="relative z-20 opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-within:opacity-100"
-                                        x-data
-                                        @click.outside="$refs.programMenu.removeAttribute('data-open')"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="relative z-10 text-content-dimmed hover:text-content"
-                                            :aria-label="'{{ __('Actions') }} ' + entry.program.title"
-                                            @click.stop="$refs.programMenu.toggleAttribute('data-open')"
-                                        >
-                                            <i class="text-2xl ti ti-dots-vertical"></i>
-                                        </button>
+		<section x-show="sessionAvailable && todaySession" class="flex flex-col gap-4 box" data-density="comfortable">
+			<div class="flex gap-4 justify-between items-start">
+				<div class="min-w-0">
+					<span class="text-xs text-content-dimmed">{{ p__('label', 'Today’s session') }}</span>
+					<h2 x-text="todaySession?.title"></h2>
+				</div>
+				<span class="badge shrink-0">~8 min</span>
+			</div>
 
-                                        <div class="menu" x-ref="programMenu">
-                                            <ul>
-                                                <li>
-                                                    <button type="button" class="menu-item" @click="openProgramSettings(entry.program.id); $refs.programMenu.removeAttribute('data-open')">
-                                                        <i class="text-base ti ti-pencil"></i>
-                                                        {{ p__('button', 'Modifier') }}
-                                                    </button>
-                                                </li>
-                                                <li>
-                                                    <button type="button" class="menu-item text-failure" @click="deleteProgram(entry.program.id); $refs.programMenu.removeAttribute('data-open')" :disabled="isProcessing">
-                                                        <i class="text-base ti ti-trash"></i>
-                                                        {{ p__('button', 'Supprimer') }}
-                                                    </button>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        class="avatar avatar-outline"
-                                        :aria-label="'{{ __('Ouvrir') }} ' + entry.program.title"
-                                        @click="selectProgram(entry.program.id)"
-                                    >
-                                        <i class="ti" :class="vocab.goalTypeIcon[entry.program.goal_type] || 'ti-target-arrow'"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                class="flex flex-wrap items-center gap-2 rounded-lg text-left focus:outline focus:outline-1 focus:outline-offset-2 focus:outline-line"
-                                @click="selectProgram(entry.program.id)"
-                            >
-                                <span x-show="entry.session_state === 'ready'" class="badge badge-success">
-                                    <i class="ti ti-circle-check"></i>{{ __('Prêt') }}
-                                </span>
-                                <span x-show="entry.session_state !== 'ready'" class="badge badge-outline">
-                                    <i class="ti ti-clock-hour-4"></i>{{ __('Préparation') }}
-                                </span>
-                                <span x-show="entry.reflexes?.length" class="badge badge-outline" x-text="reflexCountLabel(entry)"></span>
-                            </button>
-                        </article>
-                    </template>
-                </div>
-            </aside>
-        </template>
+			<button type="button" class="button button-accent w-fit" @click="startSession()" :processing="isProcessing">
+				{% include "/snippets/spinner.twig" %}
+				<i class="ti ti-player-play-filled" x-show="!isProcessing"></i>
+				{{ p__('button', 'Start') }}
+			</button>
+		</section>
 
-        <main class="min-w-0" :class="['onboarding', 'error'].includes(screen) ? 'lg:col-span-2' : 'lg:ps-1'">
-            <div x-show="!isLoading && screen === 'error'" x-cloak class="mx-auto grid w-full max-w-2xl gap-4">
-                <section class="box text-center" data-density="comfortable">
-                    <span class="avatar avatar-outline mx-auto mb-4">
-                        <i class="ti ti-alert-circle"></i>
-                    </span>
-                    <h2 class="text-lg font-semibold text-content">{{ __('Coach indisponible') }}</h2>
-                    <p class="mx-auto mt-2 max-w-md text-sm text-content-dimmed" x-text="loadError || '{{ __('Le Coach n’a pas pu charger tes programmes.') }}'"></p>
-                    <button type="button" class="button button-accent mx-auto mt-5" @click="fetchToday()" :disabled="isLoading">
-                        <i class="ti ti-refresh"></i>
-                        <span>{{ p__('button', 'Réessayer') }}</span>
-                    </button>
-                </section>
-            </div>
+		<section x-show="!sessionAvailable && program" class="flex flex-col gap-4 box">
+			<div class="flex gap-3 items-start min-w-0">
+				<span class="avatar shrink-0"><i class="text-xl" :class="sessionPreparationButtonIcon()"></i></span>
+				<div class="min-w-0 grow">
+					<h3 :class="isSessionPreparationRunning() ? 'shimmer' : null" x-text="sessionPreparationTitle()"></h3>
+					<p class="mt-1 text-sm text-content-dimmed" x-text="sessionPreparationMessage()"></p>
+				</div>
+			</div>
 
-            <div x-show="!isLoading && screen === 'today'" x-cloak class="grid gap-6">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div class="min-w-0">
-                        <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Programme') }}</p>
-                        <h2 class="mt-1 text-2xl font-semibold text-content" x-text="program?.title"></h2>
-                        <p class="mt-2 max-w-2xl text-sm text-content-dimmed" x-text="continuityMessage"></p>
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <span class="badge badge-outline" x-text="sourceSummaryText()"></span>
-                            <template x-for="source in sourceTypeBadges()" :key="source.type">
-                                <span class="badge badge-outline h-auto min-h-6 py-1">
-                                    <span x-text="source.label"></span>
-                                    <span class="font-semibold" x-text="source.count"></span>
-                                </span>
-                            </template>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button
-                            type="button"
-                            class="button button-sm button-outline"
-                            :title="notificationsEnabled ? '{{ __('Notifications activées') }}' : '{{ __('Notifications désactivées') }}'"
-                            @click="toggleNotifications()"
-                        >
-                            <i :class="notificationsEnabled ? 'ti ti-bell' : 'ti ti-bell-off'"></i>
-                            <span class="hidden sm:inline" x-text="notificationsEnabled ? '{{ __('Notifications') }}' : '{{ __('Notifications') }}'"></span>
-                        </button>
-                        <button type="button" class="button button-sm button-outline" @click="openProgramSettings()">
-                            <i class="ti ti-pencil"></i>
-                            <span class="hidden sm:inline">{{ p__('button', 'Modifier') }}</span>
-                        </button>
-                        <button type="button" class="button button-sm button-outline text-failure" @click="deleteProgram()" :disabled="isProcessing">
-                            <i class="ti ti-trash"></i>
-                            <span class="hidden sm:inline">{{ p__('button', 'Supprimer') }}</span>
-                        </button>
-                    </div>
-                </div>
+			<div class="flex flex-wrap gap-2 sm:ps-13">
+				<button type="button" class="button button-sm button-outline" @click="fetchToday()" :disabled="isLoading">
+					<i class="ti ti-refresh"></i>{{ p__('button', 'Refresh now') }}
+				</button>
+				<button type="button" class="button button-sm" :class="canPrepareSession() ? 'button-outline' : 'button-accent'" x-show="isSessionPreparationNeedsSources()" @click="window.location.href = sourceActionHref()">
+					<i class="ti ti-folder-plus"></i>
+					<span x-text="sourceActionLabel()"></span>
+				</button>
+				<button type="button" class="button button-sm button-accent" x-show="canPrepareSession()" @click="generateSession()" :processing="isSessionPreparationRunning()" :disabled="isProcessing || isSessionPreparationLocked()">
+					{% include "/snippets/spinner.twig" %}
+					<i x-show="!isSessionPreparationRunning()" :class="sessionPreparationButtonIcon()"></i>
+					<span x-text="sessionPreparationButtonLabel()"></span>
+				</button>
+			</div>
+		</section>
 
-                <section x-show="sessionAvailable && todaySession" class="box grid gap-4" data-density="comfortable">
-                    <div class="mb-4 flex items-start justify-between gap-4">
-                        <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Séance du jour') }}</p>
-                            <h3 class="mt-1 text-lg font-semibold text-content" x-text="todaySession?.title"></h3>
-                        </div>
-                        <span class="badge badge-outline shrink-0">~8 min</span>
-                    </div>
-                    <button type="button" class="button button-accent w-fit" @click="startSession()" :disabled="isProcessing">
-                        <i class="ti ti-player-play"></i>
-                        <span x-show="!isProcessing">{{ p__('button', 'Commencer') }}</span>
-                        <span x-show="isProcessing">{{ __('Chargement') }}</span>
-                    </button>
-                </section>
+		<section x-show="dueReflexes.length > 0" class="flex flex-col gap-4">
+			<div>
+				<h2 x-text="reflexSectionTitle"></h2>
+				<p class="text-sm text-content-dimmed" x-text="reflexSectionMessage"></p>
+			</div>
 
-                <section x-show="!sessionAvailable && program" class="box">
-                    <div class="flex flex-col gap-4">
-                        <div class="flex min-w-0 flex-1 items-start gap-3">
-                            <span class="avatar avatar-outline shrink-0">
-                                <i :class="sessionPreparationButtonIcon()"></i>
-                            </span>
-                            <div class="min-w-0 flex-1 max-w-2xl">
-                                <h3 class="text-sm font-semibold text-content" x-text="sessionPreparationTitle()"></h3>
-                                <p class="mt-1 text-sm text-content-dimmed" x-text="sessionPreparationMessage()"></p>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-2 sm:ps-12">
-                            <button type="button" class="button button-sm button-outline" @click="fetchToday()" :disabled="isLoading">
-                                <i class="ti ti-refresh"></i>{{ p__('button', 'Rafraîchir') }}
-                            </button>
-                            <button
-                                type="button"
-                                class="button button-sm"
-                                :class="canPrepareSession() ? 'button-outline' : 'button-accent'"
-                                x-show="isSessionPreparationNeedsSources()"
-                                @click="window.location.href = sourceActionHref()"
-                            >
-                                <i class="ti ti-folder-plus"></i>
-                                <span x-text="sourceActionLabel()"></span>
-                            </button>
-                            <button
-                                type="button"
-                                class="button button-sm button-accent"
-                                x-show="canPrepareSession()"
-                                @click="generateSession()"
-                                :disabled="isProcessing || isSessionPreparationLocked()"
-                            >
-                                <i :class="sessionPreparationButtonIcon()"></i>
-                                <span x-text="sessionPreparationButtonLabel()"></span>
-                            </button>
-                        </div>
-                    </div>
-                </section>
+			<ul class="flex flex-col gap-1 text-sm">
+				<template x-for="card in dueReflexes" :key="card.id">
+					<li class="p-3 box">
+						<p x-text="card.front"></p>
+						<p x-show="card.back" class="mt-1 text-content-dimmed" x-text="card.back"></p>
+					</li>
+				</template>
+			</ul>
+		</section>
 
-                <section x-show="dueReflexes.length > 0" class="box grid gap-3">
-                    <div class="grid gap-1">
-                        <h3 class="flex items-center gap-2 text-sm font-semibold text-content">
-                            <i class="ti ti-flame text-amber-500"></i>
-                            <span x-text="reflexSectionTitle"></span>
-                        </h3>
-                        <p class="text-sm text-content-dimmed" x-text="reflexSectionMessage"></p>
-                    </div>
-                    <div class="grid gap-2">
-                        <template x-for="card in dueReflexes" :key="card.id">
-                            <div class="rounded-lg border border-line p-4">
-                                <p class="text-sm font-medium text-content" x-text="card.front"></p>
-                                <p x-show="card.back" class="mt-2 text-sm leading-relaxed text-content-dimmed" x-text="card.back"></p>
-                            </div>
-                        </template>
-                    </div>
-                </section>
+		<section x-show="snapshots.length > 0" class="flex flex-col gap-4">
+			<h2>{{ __('Mastered') }}</h2>
 
-                <section x-show="snapshots.length > 0" class="box grid gap-3">
-                    <h3 class="text-xs font-semibold uppercase text-content-dimmed">{{ __('Acquis') }}</h3>
-                    <div class="flex flex-wrap gap-2">
-                        <template x-for="s in snapshots" :key="s.id">
-                            <span class="badge badge-outline h-auto min-h-6 py-1">
-                                <span x-text="s.target_label"></span>
-                                <span class="font-semibold" :class="{
-                                    'text-success': s.mastery_score >= 80,
-                                    'text-amber-500': s.mastery_score >= 60 && s.mastery_score < 80,
-                                    'text-content-dimmed': s.mastery_score < 60
-                                }" x-text="masteryLabel(s.mastery_score)"></span>
-                            </span>
-                        </template>
-                    </div>
-                </section>
+			<div class="flex flex-wrap gap-1">
+				<template x-for="s in snapshots" :key="s.id">
+					<span class="badge">
+						<span x-text="s.target_label"></span>
+						<span class="font-semibold" :class="{
+							'text-success': s.mastery_score >= 80,
+							'text-alert': s.mastery_score >= 60 && s.mastery_score < 80,
+							'text-content-dimmed': s.mastery_score < 60
+						}" x-text="masteryLabel(s.mastery_score)"></span>
+					</span>
+				</template>
+			</div>
+		</section>
+	</div>
 
-                <div class="pt-2">
-                    <button type="button" class="button button-sm button-outline" @click="goToJournal()">
-                        <i class="ti ti-notebook"></i>{{ p__('button', 'Journal') }}
-                    </button>
-                </div>
-            </div>
 
-            <div x-show="screen === 'settings'" x-cloak class="mx-auto grid w-full max-w-5xl gap-5">
-                <section class="box grid gap-6" data-density="comfortable">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Programme') }}</p>
-                            <h2 class="mt-1 text-2xl font-semibold text-content">{{ __('Modifier le coaching') }}</h2>
-                            <p class="mt-2 text-sm text-content-dimmed">{{ __('Ajuste le domaine, le rythme et le niveau d’effort.') }}</p>
-                        </div>
-                        <button type="button" class="button button-sm button-outline w-fit" @click="screen = 'today'">
-                            <i class="ti ti-arrow-left"></i>{{ __('Retour') }}
-                        </button>
-                    </div>
+	{# Settings of the selected programme: a V5 settings form #}
+	<div x-show="screen === 'settings'" x-cloak class="flex flex-col gap-8">
+		<div class="flex flex-col items-start gap-2">
+			<button type="button" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center" @click="screen = 'today'">
+				<span x-text="program?.title"></span>
+				<i class="ti ti-chevron-right"></i>
+			</button>
 
-                    <div class="grid gap-5 xl:grid-cols-2">
-                        <div class="grid gap-2">
-                            <label class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Nom') }}</label>
-                            <input type="text" class="input w-full" x-model="editTitle" maxlength="255" />
-                        </div>
+			<h1>{{ __('Edit coaching') }}</h1>
+			<p class="text-sm text-content-dimmed">{{ __('Adjust the topic, pace, and level of effort.') }}</p>
+		</div>
 
-                        <div class="grid gap-2">
-                            <label class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Domaine') }}</label>
-                            <select class="input w-full" x-model="editGoalType">
-                                <template x-for="type in allGoalTypes" :key="type">
-                                    <option :value="type" x-text="vocab.goalTypeLabel[type]"></option>
-                                </template>
-                            </select>
-                        </div>
-                    </div>
+		<section class="flex flex-col gap-6 box" data-density="comfortable">
+			<div class="grid gap-6 md:grid-cols-2">
+				<div class="flex flex-col gap-2">
+					<label for="coach-edit-title">{{ p__('label', 'Name') }}</label>
+					<input id="coach-edit-title" type="text" class="input" x-model="editTitle" maxlength="255" />
+				</div>
 
-                    <div class="grid gap-5 xl:grid-cols-2">
-                        <div class="grid gap-2">
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Fréquence') }}</p>
-                            <div class="grid gap-2 sm:grid-cols-2">
-                                <template x-for="[key, label] in Object.entries(vocab.frequencyLabel)" :key="key">
-                                    <button type="button" class="box flex min-h-12 items-center justify-between gap-3 py-3 text-left text-sm" :class="editFrequency === key ? 'box-selected' : ''" @click="editFrequency = key">
-                                        <span x-text="label"></span>
-                                        <i x-show="editFrequency === key" class="ti ti-square-rounded-check-filled shrink-0 text-2xl text-success"></i>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
+				<div class="flex flex-col gap-2">
+					<label for="coach-edit-goal">{{ p__('label', 'Field') }}</label>
+					<select id="coach-edit-goal" class="input" x-model="editGoalType">
+						<template x-for="type in allGoalTypes" :key="type">
+							<option :value="type" x-text="vocab.goalTypeLabel[type]"></option>
+						</template>
+					</select>
+				</div>
+			</div>
 
-                        <div class="grid gap-2">
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Intensité') }}</p>
-                            <div class="grid gap-2">
-                                <template x-for="[key, label] in Object.entries(vocab.intensityLabel)" :key="key">
-                                    <button type="button" class="box flex min-h-12 items-center justify-between gap-3 py-3 text-left" :class="editIntensity === key ? 'box-selected' : ''" @click="editIntensity = key">
-                                        <span class="text-sm font-medium text-content" x-text="label"></span>
-                                        <i x-show="editIntensity === key" class="ti ti-square-rounded-check-filled shrink-0 text-2xl text-success"></i>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
+			<div class="flex flex-col gap-2">
+				<span class="label">{{ p__('label', 'Frequency') }}</span>
+				<div class="grid gap-1 sm:grid-cols-2">
+					<template x-for="[key, label] in Object.entries(vocab.frequencyLabel)" :key="key">
+						<button type="button" class="flex gap-3 justify-between items-center text-sm text-start box" :class="editFrequency === key ? 'box-selected' : ''" @click="editFrequency = key">
+							<span x-text="label"></span>
+							<i class="text-xl ti shrink-0" :class="editFrequency === key ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'"></i>
+						</button>
+					</template>
+				</div>
+			</div>
 
-                    <div class="grid gap-5 xl:grid-cols-2">
-                        <div x-show="editFrequency !== 'manual'" class="grid gap-2">
-                            <label class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Heure') }}</label>
-                            <div class="w-full max-w-xs">
-                                {% include "/snippets/coach/time-picker.twig" with { model: 'editScheduleTime', ref: 'editTimeMenu' } only %}
-                            </div>
-                        </div>
+			<div class="flex flex-col gap-2">
+				<span class="label">{{ p__('label', 'Intensity') }}</span>
+				<div class="grid gap-1 sm:grid-cols-3">
+					<template x-for="[key, label] in Object.entries(vocab.intensityLabel)" :key="key">
+						<button type="button" class="flex gap-3 justify-between items-center text-sm text-start box" :class="editIntensity === key ? 'box-selected' : ''" @click="editIntensity = key">
+							<span x-text="label"></span>
+							<i class="text-xl ti shrink-0" :class="editIntensity === key ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'"></i>
+						</button>
+					</template>
+				</div>
+			</div>
 
-                        <div x-show="editFrequency === 'selected_days'" class="grid gap-2">
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Jours') }}</p>
-                            <div class="flex flex-wrap gap-2">
-                                <template x-for="day in allWeekdays" :key="day">
-                                    <button type="button" class="button button-sm px-3" :class="editScheduleDays.includes(day) ? 'button-dimmed' : 'button-outline'" @click="editToggleDay(day)" x-text="vocab.weekdayLabel[day]"></button>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
+			<div class="grid gap-6 md:grid-cols-2">
+				<div x-show="editFrequency !== 'manual'" class="flex flex-col gap-2">
+					<span class="label">{{ p__('label', 'Time') }}</span>
+					{% include "/snippets/coach/time-picker.twig" with { model: 'editScheduleTime', ref: 'editTimeMenu' } only %}
+				</div>
 
-                    <div class="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        <button type="button" class="button button-outline text-failure w-fit" @click="deleteProgram()" :disabled="isProcessing">
-                            <i class="ti ti-trash"></i>{{ p__('button', 'Supprimer') }}
-                        </button>
-                        <button type="button" class="button button-accent w-fit" @click="saveProgram()" :disabled="isProcessing">
-                            <i class="ti ti-device-floppy"></i>
-                            <span x-show="!isProcessing">{{ p__('button', 'Enregistrer') }}</span>
-                            <span x-show="isProcessing">{{ __('Enregistrement') }}</span>
-                        </button>
-                    </div>
-                </section>
-            </div>
+				<div x-show="editFrequency === 'selected_days'" class="flex flex-col gap-2">
+					<span class="label">{{ p__('label', 'Days') }}</span>
+					<div class="flex">
+						<div class="tabs" role="group" aria-label="{{ p__('label', 'Days') }}">
+							<template x-for="day in allWeekdays" :key="day">
+								<button type="button" :class="editScheduleDays.includes(day) ? 'active' : null" :aria-pressed="editScheduleDays.includes(day)" @click="editToggleDay(day)" x-text="vocab.weekdayLabel[day]"></button>
+							</template>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
 
-            <div x-show="screen === 'session'" x-cloak class="mx-auto grid max-w-3xl gap-5">
-                <div class="mb-6">
+		<div class="flex gap-2 justify-between items-center">
+			<button type="button" class="button button-outline text-failure" @click="askDeleteProgram()" :disabled="isProcessing">
+				<i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}
+			</button>
+
+			<div class="flex gap-2 items-center">
+				<button type="button" class="button button-outline" @click="screen = 'today'">
+					{{ p__('button', 'Cancel') }}
+				</button>
+				<button type="button" class="button button-accent" @click="saveProgram()" :processing="isProcessing" :disabled="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Save') }}
+				</button>
+			</div>
+		</div>
+	</div>
+
+            <div x-show="screen === 'session'" x-cloak class="flex flex-col gap-6">
+                <div>
                     <div class="mb-2 flex items-center justify-between text-xs text-content-dimmed">
                         <span x-text="activityLabel"></span>
                         <span class="flex items-center gap-3">
                             <button
                                 type="button"
                                 class="text-content-dimmed transition-colors hover:text-content"
-                                :title="soundsEnabled ? '{{ __('Désactiver les sons') }}' : '{{ __('Activer les sons') }}'"
-                                :aria-label="soundsEnabled ? '{{ __('Désactiver les sons') }}' : '{{ __('Activer les sons') }}'"
+                                :aria-label="soundsEnabled ? '{{ __('Turn off sounds') }}' : '{{ __('Turn on sounds') }}'"
                                 @click="toggleSounds()"
                             >
                                 <i :class="soundsEnabled ? 'ti ti-volume' : 'ti ti-volume-off'"></i>
@@ -368,14 +298,14 @@
                         </span>
                     </div>
                     <div class="h-1.5 w-full overflow-hidden rounded-full bg-line">
-                        <div class="h-full rounded-full bg-accent transition-all duration-300" :style="'width:' + progressPercent + '%'"></div>
+                        <div class="h-full rounded-full bg-content transition-all" :style="'width:' + progressPercent + '%'"></div>
                     </div>
                 </div>
 
                 <div x-show="currentActivity" class="grid gap-5">
                     <div>
-                        <h2 class="text-xl font-semibold text-content" x-text="currentActivity?.title"></h2>
-                        <p class="box mt-3 text-base leading-relaxed text-content" x-text="currentActivity?.instruction"></p>
+                        <h1 x-text="currentActivity?.title"></h1>
+                        <p class="mt-3 box" x-text="currentActivity?.instruction"></p>
                     </div>
 
                     <div x-show="!showCorrection" class="grid gap-4">
@@ -384,16 +314,17 @@
                         <div class="flex flex-col gap-2 border-t border-line-dimmed pt-4 sm:flex-row sm:items-center sm:justify-between">
                             <div class="flex gap-2">
                                 <button type="button" class="button button-outline button-sm" @click="exitSession()" :disabled="isProcessing">
-                                    <i class="ti ti-arrow-left"></i>{{ p__('button', 'Retour au Coach') }}
+                                    <i class="ti ti-arrow-left"></i>{{ p__('button', 'Back to Coach') }}
                                 </button>
                                 <button type="button" class="button button-outline button-sm" @click="skipActivity()" :disabled="isProcessing">
-                                    {{ p__('button', 'Passer') }}
+                                    {{ p__('button', 'Skip') }}
                                 </button>
                             </div>
-                            <button type="button" class="button button-accent" @click="submitActivity()" :disabled="isProcessing || !canSubmitInteraction">
-                                <i :class="isProcessing ? 'ti ti-loader-2 animate-spin' : 'ti ti-send'"></i>
-                                <span x-show="!isProcessing">{{ p__('button', 'Valider') }}</span>
-                                <span x-show="isProcessing">{{ __('Évaluation') }}</span>
+                            <button type="button" class="button button-accent" @click="submitActivity()" :processing="isProcessing" :disabled="!canSubmitInteraction">
+                                {% include "/snippets/spinner.twig" %}
+                                <i class="ti ti-send" x-show="!isProcessing"></i>
+                                <span x-show="!isProcessing">{{ p__('button', 'Send answer') }}</span>
+                                <span x-show="isProcessing">{{ __('Evaluating') }}</span>
                             </button>
                         </div>
                     </div>
@@ -402,11 +333,11 @@
                         <template x-if="evaluationPending">
                             <div class="box grid gap-4">
                                 <div>
-                                    <p class="font-semibold text-content">{{ __('La correction n’est pas encore prête.') }}</p>
-                                    <p class="mt-1 text-sm text-content-dimmed">{{ __('Ta réponse est enregistrée. Je ne veux pas te donner une correction approximative.') }}</p>
+                                    <h3>{{ __('The correction isn’t ready yet.') }}</h3>
+                                    <p class="mt-1 text-sm text-content-dimmed">{{ __('Your answer is saved. I’d rather not give you a rough correction.') }}</p>
                                 </div>
                                 <div x-show="currentAttempt?.answer_text" class="border-t border-line pt-4">
-                                    <p class="mb-2 text-xs font-semibold uppercase text-content-dimmed">{{ __('Ta réponse') }}</p>
+                                    <p class="mb-2 text-xs text-content-dimmed">{{ __('Your answer') }}</p>
                                     <p class="whitespace-pre-wrap text-sm leading-relaxed text-content" x-text="currentAttempt?.answer_text"></p>
                                 </div>
                             </div>
@@ -422,7 +353,7 @@
                                 </div>
 
                                 <div x-show="currentAttempt?.evaluation?.strengths?.length" class="box grid gap-2">
-                                    <p class="badge badge-success w-fit">{{ __('Ce qui tient') }}</p>
+                                    <p class="badge badge-success w-fit">{{ __('What works') }}</p>
                                     <ul class="grid gap-1">
                                         <template x-for="s in currentAttempt?.evaluation?.strengths || []" :key="s">
                                             <li class="text-sm text-content" x-text="s"></li>
@@ -431,20 +362,20 @@
                                 </div>
 
                                 <div x-show="currentAttempt?.evaluation?.issues?.length" class="box grid gap-2">
-                                    <p class="badge badge-failure w-fit">{{ __('À retravailler') }}</p>
+                                    <p class="badge badge-failure w-fit">{{ __('Needs work') }}</p>
                                     <ul class="grid gap-2">
                                         <template x-for="(issue, idx) in currentAttempt?.evaluation?.issues || []" :key="idx">
                                             <li class="text-sm text-content">
                                                 <span x-text="issue.explanation"></span>
-                                                <span x-show="issue.evidence" class="mt-0.5 block text-xs italic text-content-dimmed" x-text="'« ' + issue.evidence + ' »'"></span>
+                                                <span x-show="issue.evidence" class="mt-0.5 block text-xs italic text-content-dimmed" x-text="'{{ __('“:text”')|e('js') }}'.replace(':text', () => issue.evidence)"></span>
                                             </li>
                                         </template>
                                     </ul>
                                 </div>
 
                                 <div x-show="currentAttempt?.evaluation?.corrected_answer" class="box">
-                                    <p class="mb-2 text-xs font-semibold uppercase text-content-dimmed">{{ __('Ma version') }}</p>
-                                    <blockquote class="font-serif text-base italic leading-relaxed text-content" x-text="currentAttempt?.evaluation?.corrected_answer"></blockquote>
+                                    <p class="mb-2 text-xs text-content-dimmed">{{ __('My version') }}</p>
+                                    <blockquote class="text-base italic leading-relaxed font-editor-heading" x-text="currentAttempt?.evaluation?.corrected_answer"></blockquote>
                                     <p x-show="currentAttempt?.evaluation?.why_it_is_better" class="mt-3 text-xs text-content-dimmed" x-text="currentAttempt?.evaluation?.why_it_is_better"></p>
                                 </div>
                             </div>
@@ -452,22 +383,23 @@
 
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <button type="button" class="button button-outline button-sm w-fit" @click="copyToWork(currentAttempt?.evaluation?.corrected_answer)" x-show="currentAttempt?.evaluation?.corrected_answer && !evaluationPending">
-                                <i class="ti ti-clipboard-copy"></i>{{ p__('button', 'Reprendre') }}
+                                <i class="ti ti-copy"></i>{{ p__('button', 'Resume') }}
                             </button>
                             <div class="flex flex-col gap-2 sm:ms-auto sm:flex-row sm:flex-wrap sm:justify-end">
                                 <button type="button" class="button button-outline button-sm" x-show="evaluationPending" @click="editPendingAnswer()" :disabled="isProcessing">
-                                    <i class="ti ti-edit"></i>{{ p__('button', 'Modifier ma réponse') }}
+                                    <i class="ti ti-pencil"></i>{{ p__('button', 'Edit my answer') }}
                                 </button>
-                                <button type="button" class="button button-accent button-sm" x-show="evaluationPending" @click="retryActivityEvaluation()" :disabled="isProcessing">
-                                    <i :class="isProcessing ? 'ti ti-loader-2 animate-spin' : 'ti ti-refresh'"></i>
-                                    <span x-show="!isProcessing">{{ p__('button', 'Réessayer la correction') }}</span>
-                                    <span x-show="isProcessing">{{ __('Vérification') }}</span>
+                                <button type="button" class="button button-accent button-sm" x-show="evaluationPending" @click="retryActivityEvaluation()" :processing="isProcessing">
+                                    {% include "/snippets/spinner.twig" %}
+                                    <i class="ti ti-refresh" x-show="!isProcessing"></i>
+                                    <span x-show="!isProcessing">{{ p__('button', 'Retry correction') }}</span>
+                                    <span x-show="isProcessing">{{ __('Checking') }}</span>
                                 </button>
                                 <button type="button" class="button button-outline button-sm" x-show="evaluationPending" @click="nextActivity()" :disabled="isProcessing">
-                                    {{ p__('button', 'Retour au Coach') }}
+                                    {{ p__('button', 'Back to Coach') }}
                                 </button>
                                 <button type="button" class="button button-accent" x-show="!evaluationPending" @click="nextActivity()" :disabled="isProcessing">
-                                    {{ p__('button', 'Continuer') }}
+                                    {{ p__('button', 'Continue') }}
                                 </button>
                             </div>
                         </div>
@@ -475,207 +407,200 @@
                 </div>
             </div>
 
-            <div x-show="screen === 'debrief' && recap" x-cloak class="mx-auto grid max-w-3xl gap-6">
-                <div class="box text-center" data-density="comfortable">
-                    <i class="ti ti-circle-check-filled mb-3 text-5xl text-success"></i>
-                    <h2 class="text-xl font-semibold text-content">{{ __('Séance terminée') }}</h2>
+            <div x-show="screen === 'debrief' && recap" x-cloak class="flex flex-col gap-6">
+                <div class="flex flex-col items-center gap-2 text-center box" data-density="comfortable">
+                    <i class="text-5xl ti ti-square-rounded-check-filled text-success"></i>
+                    <h1>{{ __('Session complete') }}</h1>
                     <p class="mt-1 text-sm text-content-dimmed" x-text="recap?.session?.title"></p>
                 </div>
 
-                <section x-show="recap?.snapshots?.length" class="box grid gap-2">
-                    <h3 class="text-xs font-semibold uppercase text-content-dimmed">{{ __('Acquis') }}</h3>
-                    <template x-for="s in recap?.snapshots || []" :key="s.id">
-                        <div class="box flex items-center justify-between gap-3">
-                            <span class="text-sm text-content" x-text="s.target_label"></span>
-                            <span class="text-sm font-semibold" x-text="masteryLabel(s.mastery_score)"></span>
-                        </div>
-                    </template>
-                </section>
-
-                <section class="box">
-                    <p class="mb-3 text-center text-sm font-medium text-content">{{ __('Comment était cette séance ?') }}</p>
-                    <div class="flex flex-wrap justify-center gap-3">
-                        <button type="button" class="button button-sm button-outline" @click="submitFeedback('easy')">{{ __('Trop facile') }}</button>
-                        <button type="button" class="button button-sm button-accent" @click="submitFeedback('good')">{{ __('Bien dosé') }}</button>
-                        <button type="button" class="button button-sm button-outline" @click="submitFeedback('hard')">{{ __('Trop dur') }}</button>
-                    </div>
-                </section>
-            </div>
-
-            <div x-show="screen === 'journal'" x-cloak class="mx-auto max-w-3xl">
-                <div class="mb-6 flex items-center gap-3">
-                    <button type="button" class="button button-sm button-outline" @click="screen = 'today'">
-                        <i class="ti ti-arrow-left"></i>
-                        <span>{{ p__('button', 'Retour') }}</span>
-                    </button>
-                    <div>
-                        <h2 class="text-lg font-semibold text-content">{{ p__('heading', 'Journal') }}</h2>
-                        <p class="text-sm text-content-dimmed" x-text="program?.title"></p>
-                    </div>
-                </div>
-
-                <div x-show="journalLoadedFor !== program?.id" class="grid gap-2">
-                    <div class="h-12 animate-pulse rounded-lg bg-line"></div>
-                    <div class="h-12 animate-pulse rounded-lg bg-line"></div>
-                </div>
-
-                <div x-show="journalLoadedFor === program?.id && pastSessions.length === 0" class="py-8 text-center text-sm text-content-dimmed">
-                    {{ __('Aucune séance terminée pour l’instant.') }}
-                </div>
-
-                <ul class="grid gap-2">
-                    <template x-for="session in pastSessions" :key="session.id">
-                        <li class="box flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-content" x-text="session.title"></p>
-                                <x-time x-show="session.completed_at" :datetime="session.completed_at" data-type="date" class="text-xs text-content-dimmed"></x-time>
-                            </div>
-                            <i class="ti ti-circle-check-filled text-base text-success"></i>
-                        </li>
-                    </template>
-                </ul>
-            </div>
-
-            <div x-show="screen === 'onboarding'" x-cloak class="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <section class="box grid gap-7" data-density="comfortable">
-                    <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                        <div class="max-w-2xl">
-                            <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Nouveau programme') }}</p>
-                            <h2 class="mt-1 text-2xl font-semibold text-content">
-                                <span x-show="obStep === 1">{{ __('Qu’est-ce que tu veux progresser ?') }}</span>
-                                <span x-show="obStep === 2">{{ __('Quand veux-tu travailler ?') }}</span>
-                                <span x-show="obStep === 3">{{ __('Ton programme') }}</span>
-                            </h2>
-                            <p class="mt-2 text-sm text-content-dimmed">
-                                <span x-show="obStep === 1">{{ __('Choisis un domaine. Tu pourras ajouter d’autres programmes ensuite.') }}</span>
-                                <span x-show="obStep === 2">{{ __('Ton Coach préparera les séances selon ce rythme.') }}</span>
-                                <span x-show="obStep === 3">{{ __('Donne-lui un nom, puis lance-toi.') }}</span>
-                            </p>
-                        </div>
-
-                        <div class="tabs tabs-sm shrink-0">
-                            <button type="button" :class="obStep === 1 ? 'active' : ''" @click="obStep = 1">1</button>
-                            <button type="button" :class="obStep === 2 ? 'active' : ''" @click="obStep = obGoalType ? 2 : 1">2</button>
-                            <button type="button" :class="obStep === 3 ? 'active' : ''" @click="obStep = obGoalType ? 3 : 1">3</button>
-                        </div>
-                    </div>
-
-                    <div x-show="obStep === 1" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        <template x-for="type in allGoalTypes" :key="type">
-                            <button type="button" class="box flex min-h-24 items-center gap-4 text-left transition-colors" @click="selectGoalType(type)">
-                                <span class="avatar avatar-outline">
-                                    <i class="ti" :class="vocab.goalTypeIcon[type]"></i>
-                                </span>
-                                <span class="min-w-0">
-                                    <span class="block text-sm font-semibold leading-snug text-content" x-text="vocab.goalTypeLabel[type]"></span>
-                                    <span class="mt-1 block text-xs text-content-dimmed">{{ __('Programme personnalisé') }}</span>
-                                </span>
-                            </button>
+                <section x-show="recap?.snapshots?.length" class="flex flex-col gap-4">
+                    <h2>{{ __('Mastered') }}</h2>
+                    <ul class="flex flex-col gap-1 text-sm">
+                        <template x-for="s in recap?.snapshots || []" :key="s.id">
+                            <li class="flex gap-3 justify-between items-center p-3 box">
+                                <span x-text="s.target_label"></span>
+                                <span class="font-semibold" x-text="masteryLabel(s.mastery_score)"></span>
+                            </li>
                         </template>
-                    </div>
-
-                    <div x-show="obStep === 2" class="grid gap-6">
-                        <button type="button" class="button button-sm button-outline w-fit" @click="obStep = 1">
-                            <i class="ti ti-arrow-left"></i>{{ __('Retour') }}
-                        </button>
-
-                        <div class="grid gap-5 xl:grid-cols-2">
-                            <div class="grid gap-2">
-                                <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Fréquence') }}</p>
-                                <div class="grid gap-2 sm:grid-cols-2">
-                                    <template x-for="[key, label] in Object.entries(vocab.frequencyLabel)" :key="key">
-                                        <button type="button" class="box flex min-h-12 items-center justify-between gap-3 py-3 text-left text-sm" :class="obFrequency === key ? 'box-selected' : ''" @click="obFrequency = key">
-                                            <span x-text="label"></span>
-                                            <i x-show="obFrequency === key" class="ti ti-square-rounded-check-filled shrink-0 text-2xl text-success"></i>
-                                        </button>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <div class="grid gap-2">
-                                <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Intensité') }}</p>
-                                <div class="grid gap-2">
-                                    <template x-for="[key, label] in Object.entries(vocab.intensityLabel)" :key="key">
-                                        <button type="button" class="box flex min-h-12 items-center justify-between gap-3 py-3 text-left" :class="obIntensity === key ? 'box-selected' : ''" @click="obIntensity = key">
-                                            <span class="text-sm font-medium text-content" x-text="label"></span>
-                                            <i x-show="obIntensity === key" class="ti ti-square-rounded-check-filled shrink-0 text-2xl text-success"></i>
-                                        </button>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid gap-5 xl:grid-cols-2">
-                            <div x-show="obFrequency !== 'manual'" class="grid gap-2">
-                                <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Heure') }}</p>
-                                <div class="w-full max-w-xs">
-                                    {% include "/snippets/coach/time-picker.twig" with { model: 'obScheduleTime', ref: 'obTimeMenu' } only %}
-                                </div>
-                            </div>
-
-                            <div x-show="obFrequency === 'selected_days'" class="grid gap-2">
-                                <p class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Jours') }}</p>
-                                <div class="flex flex-wrap gap-2">
-                                    <template x-for="day in allWeekdays" :key="day">
-                                        <button type="button" class="button button-sm px-3" :class="obScheduleDays.includes(day) ? 'button-dimmed' : 'button-outline'" @click="obToggleDay(day)" x-text="vocab.weekdayLabel[day]"></button>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-
-                        <button type="button" class="button button-accent w-fit" @click="obStep = 3">{{ p__('button', 'Continuer') }}</button>
-                    </div>
-
-                    <div x-show="obStep === 3" class="grid gap-6">
-                        <button type="button" class="button button-sm button-outline w-fit" @click="obStep = 2">
-                            <i class="ti ti-arrow-left"></i>{{ __('Retour') }}
-                        </button>
-
-                        <div class="grid max-w-2xl gap-2">
-                            <label class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Nom du programme') }}</label>
-                            <input type="text" x-model="obTitle" :placeholder="vocab.goalTypeDefault[obGoalType]" class="input w-full" maxlength="255" />
-                        </div>
-
-                        <button type="button" class="button button-accent w-fit" @click="createProgram()" :disabled="isProcessing">
-                            <i class="ti ti-sparkles"></i>
-                            <span x-show="!isProcessing">{{ p__('button', 'Créer mon programme') }}</span>
-                            <span x-show="isProcessing">{{ __('Création') }}</span>
-                        </button>
-                    </div>
+                    </ul>
                 </section>
 
-                <aside class="box hidden content-start gap-5 lg:grid">
-                    <div class="flex items-center gap-3">
-                        <span class="avatar avatar-outline">
-                            <i class="ti" :class="vocab.goalTypeIcon[obGoalType] || 'ti-target-arrow'"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="truncate text-sm font-semibold text-content" x-text="vocab.goalTypeLabel[obGoalType]"></p>
-                            <p class="text-xs text-content-dimmed">{{ __('Programme Coach') }}</p>
-                        </div>
+                <section class="flex flex-col items-center gap-4 box">
+                    <h3>{{ __('How was this session?') }}</h3>
+                    <div class="flex flex-wrap gap-2 justify-center">
+                        <button type="button" class="button button-sm button-outline" @click="submitFeedback('easy')">{{ __('Too easy') }}</button>
+                        <button type="button" class="button button-sm button-accent" @click="submitFeedback('good')">{{ __('Just right') }}</button>
+                        <button type="button" class="button button-sm button-outline" @click="submitFeedback('hard')">{{ __('Too hard') }}</button>
                     </div>
-
-                    <div class="grid gap-2 text-sm">
-                        <div class="box flex items-center justify-between gap-3 py-3">
-                            <span class="text-content-dimmed">{{ p__('label', 'Rythme') }}</span>
-                            <span class="font-medium text-content" x-text="vocab.frequencyLabel[obFrequency]"></span>
-                        </div>
-                        <div class="box flex items-center justify-between gap-3 py-3">
-                            <span class="text-content-dimmed">{{ p__('label', 'Intensité') }}</span>
-                            <span class="font-medium text-content" x-text="vocab.intensityLabel[obIntensity]"></span>
-                        </div>
-                        <div class="box flex items-center justify-between gap-3 py-3" x-show="obFrequency !== 'manual'">
-                            <span class="text-content-dimmed">{{ p__('label', 'Heure') }}</span>
-                            <span class="font-medium text-content" x-text="obScheduleTime"></span>
-                        </div>
-                    </div>
-
-                    <p class="text-sm leading-relaxed text-content-dimmed">
-                        {{ __('La première séance sera préparée juste après la création du programme.') }}
-                    </p>
-                </aside>
+                </section>
             </div>
-        </main>
-    </div>
-</div>
+
+	{# Journal of the selected programme: a library list of finished sessions #}
+	<div x-show="screen === 'journal'" x-cloak class="flex flex-col gap-6">
+		<div class="flex flex-col items-start gap-2">
+			<button type="button" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center" @click="screen = 'today'">
+				<span x-text="program?.title"></span>
+				<i class="ti ti-chevron-right"></i>
+			</button>
+
+			<h1>{{ p__('heading', 'Log') }}</h1>
+		</div>
+
+		<template x-if="journalLoadedFor === program?.id && pastSessions.length === 0">
+			{% include "sections/empty.twig" with {
+				title: p__('heading', 'Empty log'),
+				message: __('No completed sessions yet.')
+			} %}
+		</template>
+
+		<ul class="flex flex-col gap-1 text-sm">
+			<template x-if="journalLoadedFor !== program?.id">
+				<li class="h-14 box loading"></li>
+			</template>
+
+			<template x-for="session in pastSessions" :key="session.id">
+				<li class="flex gap-3 items-center p-3 box">
+					<span class="avatar"><i class="text-xl ti ti-square-rounded-check text-success"></i></span>
+
+					<div class="min-w-0">
+						<div class="line-clamp-1" x-text="session.title"></div>
+						<x-time x-show="session.completed_at" :datetime="session.completed_at" data-type="date" class="mt-1 text-xs text-content-dimmed"></x-time>
+					</div>
+				</li>
+			</template>
+		</ul>
+	</div>
+	{# New programme: one question per screen, as V5's writer wizard #}
+	<div x-show="screen === 'onboarding'" x-cloak class="flex flex-col gap-6">
+		<div class="flex flex-col items-start gap-2">
+			{% set step_index %}<span x-text="obStep"></span>{% endset %}
+			<span class="font-semibold text-xs text-content-dimmed">
+				{{ p__('label', 'New program') }} &middot; {{ __('Step %s of %s', step_index, 3)|raw }}
+			</span>
+
+			<h1>
+				<span x-show="obStep === 1">{{ __('What do you want to get better at?') }}</span>
+				<span x-show="obStep === 2">{{ __('When do you want to practice?') }}</span>
+				<span x-show="obStep === 3">{{ __('Your program') }}</span>
+			</h1>
+
+			<p class="text-sm text-content-dimmed">
+				<span x-show="obStep === 1">{{ __('Pick a topic. You can add more programs later.') }}</span>
+				<span x-show="obStep === 2">{{ __('Your Coach will prepare sessions at this pace.') }}</span>
+				<span x-show="obStep === 3">{{ __('Give it a name, then get started.') }}</span>
+			</p>
+		</div>
+
+		{# Step 1: the domain, as V5 library cards #}
+		<div x-show="obStep === 1" class="grid grid-cols-2 gap-1 md:grid-cols-3">
+			<template x-for="type in allGoalTypes" :key="type">
+				<button type="button" class="flex flex-col gap-4 text-start box hover:border-line" :class="obGoalType === type ? 'box-selected' : ''" @click="selectGoalType(type)">
+					<span class="avatar"><i class="text-xl ti" :class="vocab.goalTypeIcon[type]"></i></span>
+
+					<span>
+						<h3 x-text="vocab.goalTypeLabel[type]"></h3>
+						<span class="block text-sm text-content-dimmed">{{ __('Custom program') }}</span>
+					</span>
+				</button>
+			</template>
+		</div>
+
+		{# Step 2: the rhythm #}
+		<section x-show="obStep === 2" class="flex flex-col gap-6 box" data-density="comfortable">
+			<div class="flex flex-col gap-2">
+				<span class="label">{{ p__('label', 'Frequency') }}</span>
+				<div class="grid gap-1 sm:grid-cols-2">
+					<template x-for="[key, label] in Object.entries(vocab.frequencyLabel)" :key="key">
+						<button type="button" class="flex gap-3 justify-between items-center text-sm text-start box" :class="obFrequency === key ? 'box-selected' : ''" @click="obFrequency = key">
+							<span x-text="label"></span>
+							<i class="text-xl ti shrink-0" :class="obFrequency === key ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'"></i>
+						</button>
+					</template>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<span class="label">{{ p__('label', 'Intensity') }}</span>
+				<div class="grid gap-1 sm:grid-cols-3">
+					<template x-for="[key, label] in Object.entries(vocab.intensityLabel)" :key="key">
+						<button type="button" class="flex gap-3 justify-between items-center text-sm text-start box" :class="obIntensity === key ? 'box-selected' : ''" @click="obIntensity = key">
+							<span x-text="label"></span>
+							<i class="text-xl ti shrink-0" :class="obIntensity === key ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'"></i>
+						</button>
+					</template>
+				</div>
+			</div>
+
+			<div class="grid gap-6 md:grid-cols-2">
+				<div x-show="obFrequency !== 'manual'" class="flex flex-col gap-2">
+					<span class="label">{{ p__('label', 'Time') }}</span>
+					{% include "/snippets/coach/time-picker.twig" with { model: 'obScheduleTime', ref: 'obTimeMenu' } only %}
+				</div>
+
+				<div x-show="obFrequency === 'selected_days'" class="flex flex-col gap-2">
+					<span class="label">{{ p__('label', 'Days') }}</span>
+					<div class="flex">
+						<div class="tabs" role="group" aria-label="{{ p__('label', 'Days') }}">
+							<template x-for="day in allWeekdays" :key="day">
+								<button type="button" :class="obScheduleDays.includes(day) ? 'active' : null" :aria-pressed="obScheduleDays.includes(day)" @click="obToggleDay(day)" x-text="vocab.weekdayLabel[day]"></button>
+							</template>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		{# Step 3: the name, over a summary of the choices #}
+		<section x-show="obStep === 3" class="flex flex-col gap-6 box" data-density="comfortable">
+			<div class="flex gap-3 items-center">
+				<span class="avatar"><i class="text-xl ti" :class="vocab.goalTypeIcon[obGoalType] || 'ti-target-arrow'"></i></span>
+				<div class="min-w-0">
+					<h3 class="truncate" x-text="vocab.goalTypeLabel[obGoalType]"></h3>
+					<p class="text-sm text-content-dimmed" x-text="[vocab.frequencyLabel[obFrequency], vocab.intensityLabel[obIntensity], obFrequency !== 'manual' ? obScheduleTime : null].filter(Boolean).join(' · ')"></p>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				<label for="coach-ob-title">{{ p__('label', 'Program name') }}</label>
+				<input id="coach-ob-title" type="text" x-model="obTitle" :placeholder="vocab.goalTypeDefault[obGoalType]" class="input" maxlength="255" />
+				<ul class="info">
+					<li>{{ __('The first session will be prepared right after the program is created.') }}</li>
+				</ul>
+			</div>
+		</section>
+
+		<div class="flex gap-2 justify-between items-center">
+			<div>
+				<button type="button" class="button button-outline" x-show="obStep > 1" @click="obStep = obStep - 1">
+					<i class="ti ti-arrow-left"></i>{{ __('Back') }}
+				</button>
+				<button type="button" class="button button-outline" x-show="obStep === 1 && programs.length > 0" @click="screen = 'today'">
+					{{ p__('button', 'Cancel') }}
+				</button>
+			</div>
+
+			<button type="button" class="button button-accent" x-show="obStep === 2" @click="obStep = 3">
+				{{ p__('button', 'Continue') }}
+				<i class="ti ti-arrow-right"></i>
+			</button>
+
+			<button type="button" class="button button-accent" x-show="obStep === 3" @click="createProgram()" :processing="isProcessing" :disabled="isProcessing">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'Create my program') }}
+			</button>
+		</div>
+	</div>
+
+	{% include "sections/delete-modal.twig" with {
+		name: 'coach-delete-modal',
+		resource: 'pendingDeleteProgram',
+		action: 'deleteProgram(pendingDeleteProgram)',
+		processing: 'isProcessing',
+		title: 'pendingDeleteProgram.title',
+		heading: p__('heading', 'Delete program'),
+		message: __('Delete this program and its sessions?'),
+		cancel_label: p__('button', 'Cancel'),
+		confirm_label: p__('button', 'Delete')
+	} %}
 {% endblock %}

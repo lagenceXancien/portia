@@ -1,0 +1,489 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Application;
+use AgentWork\Infrastructure\Persistence\MissionStore;
+
+use AgentWork\Domain\MissionException;
+use Ai\Application\Services\Tools\ToolExecutionContext;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Infrastructure\Services\CostCalculator;
+use Composio\Application\ComposioUsageRecorder;
+use Composio\Infrastructure\Http\ComposioCatalog;
+use Composio\Infrastructure\Tools\ComposioTool;
+use Composio\Application\ComposioActionKind;
+use Composio\Application\ComposioToolkits;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Application\Services\WorkFolderContextRetrievalService;
+
+/** Registry entries are published by an operator; user arguments never select PHP classes. */
+final class MissionTools implements MissionToolRegistryInterface
+{
+    public function __construct(private MissionAccess $access, private ConnectionGrants $connections,
+        private WorkFolderContextRetrievalService $folders, private ComposioCatalog $catalog,
+        private CostCalculator $calculator, private ComposioUsageRecorder $usage,
+        private ComposioToolkits $toolkits, private ComposioActionKind $kind,
+        private \AgentWork\Infrastructure\Persistence\MissionStore $records,
+        private \WorkFolder\Application\WorkSystems\WorkSystemApplyService $workSystems,
+        private \Shared\Infrastructure\Documents\Templates\OutputTemplateRenderService $renderer,
+        private MissionArtifacts $artifacts, private MissionKnowledge $knowledge, private MissionSharePoint $sharepoint,
+        private \File\Infrastructure\FileService $files, private MissionExcerpts $excerpts, private ?MissionMedia $media = null,
+        private ?\Ai\Infrastructure\Services\Tools\EditorDocumentEdit $pageEdit = null,
+        private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
+        private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null) {}
+
+    public function definitions(array $mission): array
+    {
+        $result = [];
+        $names = [...$mission['payload']['configuration']['tools'], self::DELIVERABLE];
+        if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
+        if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
+        $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
+        foreach ($names as $name) {
+            $tool = $this->definition($mission, $name);
+            // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
+            // plan de dossier sans dossier, pas de livrable depuis un modèle sans preset.
+            if (($tool['handler'] ?? '') === 'work_system' && !in_array('work_folder', $types, true)) { continue; }
+            if (($tool['handler'] ?? '') === 'render_template' && !in_array('preset', $types, true)) { continue; }
+            // La lecture ouvre un document ou une pièce de base ; un dossier seul se
+            // refusait à chaque essai, et l'agent réessayait (17/09).
+            if (($tool['handler'] ?? '') === 'source' && array_intersect($types, ['library_item', 'data_unit']) === []) { continue; }
+            $result[] = ['name' => $name, 'description' => $tool['description'], 'inputSchema' => $tool['parameters']];
+        }
+        return $result;
+    }
+    /** Poser une question à la personne plutôt que deviner. */
+    public const ELICITATION = 'ask_user';
+
+    /**
+     * La page qu'une Routine tient à jour (e18) : la lire, puis y écrire bloc par bloc,
+     * avec les droits de la personne qui a signé la Routine.
+     */
+    public const PAGE_READ = 'read_page';
+    public const PAGE_WRITE = 'write_page';
+    /** How the page tools read in the work's steps, not « Claude · read_page » (02/10). */
+    public const PAGE_LABELS = [self::PAGE_READ => 'Lire la page', self::PAGE_WRITE => 'Écrire dans la page'];
+
+    /** La page cible du travail, ou null. */
+    public static function pageOf(array $mission): ?string
+    {
+        $id = $mission['payload']['document_id'] ?? null;
+        return is_string($id) && preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $id) ? $id : null;
+    }
+
+    private function pagesAvailable(array $mission): bool
+    {
+        return self::pageOf($mission) !== null && $this->pageEdit && $this->pageContext && $this->libraryItems;
+    }
+
+    /** The Routine that keeps the page up to date, or null for a work asked from the page's chat (e24). */
+    public static function routineOf(array $mission): ?string
+    {
+        $label = trim((string) ($mission['payload']['routine_label'] ?? ''));
+        return $label !== '' ? $label : null;
+    }
+
+    /** @return array<string,mixed> */
+    private function pageTool(string $name, bool $routine): array
+    {
+        if ($name === self::PAGE_READ) {
+            return [
+                'handler' => 'page', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+                'label' => self::PAGE_LABELS[self::PAGE_READ],
+                'description' => ($routine ? 'Lit la page que ce travail tient à jour' : 'Lit la page d’où la personne a demandé ce travail')
+                    . ', bloc par bloc, avec l’identifiant et le Markdown de chacun, et ses consignes. À appeler avant write_page.',
+                'parameters' => ['type' => 'object', 'properties' => ['reason' => ['type' => 'string', 'maxLength' => 200]], 'additionalProperties' => false],
+            ];
+        }
+        $schema = $this->pageEdit->getDefinitions();
+        return [
+            'handler' => 'page', 'read_only' => false, 'preauthorized' => true, 'credits' => 0,
+            'label' => self::PAGE_LABELS[self::PAGE_WRITE],
+            'description' => $routine
+                ? 'Écrit dans la page que ce travail tient à jour, bloc par bloc, en désignant les blocs par les identifiants de read_page : '
+                    . 'ajoute la nouvelle section (datée) là où elle va, sans remplacer ce qui est déjà écrit ni les consignes et actions de la page. '
+                    . 'S’il n’y a rien de nouveau à signaler, n’écris rien.'
+                : 'Écrit dans la page d’où la personne a demandé ce travail, bloc par bloc, en désignant les blocs par les identifiants de read_page : '
+                    . 'pose ce que la demande dit d’y mettre (un film, une image, un son par son take_id dans media ; un texte), là où elle le dit, '
+                    . 'sans remplacer ce qui est déjà écrit ni les consignes et actions de la page. C’est la seule façon de mettre quelque chose dans la page.',
+            'parameters' => $schema + ['additionalProperties' => false],
+        ];
+    }
+
+    /**
+     * Déposer un livrable dans Avatawork, tout de suite.
+     *
+     * Le fournisseur ne publie /workspace/outputs qu'à la clôture du tour, et
+     * le 22/09 son bac à sable hébergé n'en clôturait aucun : le rapport écrit
+     * était perdu. Déposé par cette action, le livrable ne dépend plus de lui.
+     */
+    public const DELIVERABLE = 'deposit_deliverable';
+
+    /**
+     * Claude's web search hands its sources back wrapped in citation tags, which the Agent copied into its
+     * report (t08, 29/09: 55 « (cite index="7-3">…</cite> » in one market study). The quoted text stays.
+     */
+    public static function withoutCitationMarkup(string $content): string
+    {
+        return (string) preg_replace(['/[(<]cite(?:\s+index="[^"]*")?>/u', '/<\/cite>/u'], '', $content);
+    }
+    private const DELIVERABLE_TYPES = ['md', 'txt', 'html', 'csv', 'json'];
+    private const MAX_DELIVERABLE = 1048576;
+
+    /** @return array<string,mixed> */
+    public static function deliverable(): array
+    {
+        return [
+            'handler' => 'deliverable', 'read_only' => false, 'preauthorized' => true, 'credits' => 0,
+            'label' => 'Déposer un livrable',
+            'description' => 'Remet un livrable terminé (rapport, synthèse, fiche, tableau…) à la personne, dans sa bibliothèque. '
+                . 'C\'est le seul moyen de lui livrer un fichier : un fichier écrit ailleurs ne lui parvient pas. '
+                . 'Formats texte : ' . implode(', ', self::DELIVERABLE_TYPES) . ' (Markdown de préférence). '
+                . 'Appelle-la une fois par livrable, avec le contenu complet, avant ta réponse finale. '
+                // The chat turns a file name into a tag that opens it; a tool name means nothing to the person.
+                . 'Dans ta réponse, désigne le livrable par son nom de fichier exact, sans jamais nommer cette action ni aucun outil. '
+                . 'Pour une image, une vidéo, une voix off ou une musique produite dans ce travail, donne son take_id au lieu du contenu.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'filename' => ['type' => 'string', 'maxLength' => 120, 'description' => 'Nom du fichier avec son extension, ex. rapport-tendances-ia.md'],
+                'content' => ['type' => 'string', 'description' => 'Contenu complet du livrable.'],
+                'take_id' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Une image, une vidéo, une voix ou une musique terminée de ce travail, à remettre telle quelle.'],
+            ], 'required' => ['filename'], 'additionalProperties' => false],
+        ];
+    }
+    public const MAX_QUESTION = 300;
+    public const MAX_OPTION = 80;
+    public const MAX_OPTIONS = 6;
+    /** Up to three questions in one call, answered from one card (recette 26/09: one by one cost a round trip each). */
+    public const MAX_MORE_QUESTIONS = 2;
+    public const MAX_PLAN_STEPS = 12;
+
+    /**
+     * L'élicitation n'est offerte qu'aux demandes que quelqu'un suit, et qu'aux
+     * modes qui acceptent d'être interrompus.
+     *
+     * Un automatisme part sans personne devant l'écran : une question y
+     * resterait sans réponse jusqu'à l'expiration. Et « Ignorer les
+     * permissions » veut dire ne jamais s'arrêter : demander, c'est s'arrêter.
+     */
+    public static function canAsk(array $mission): bool
+    {
+        return in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)
+            && \AgentWork\Domain\AuthorizationMode::allowsElicitation(
+                $mission['payload']['authorization_mode'] ?? \AgentWork\Domain\AuthorizationMode::DEFAULT
+            );
+    }
+
+    /** @return array<string,mixed> */
+    public static function elicitation(): array
+    {
+        return [
+            'handler' => 'ask_user', 'elicitation' => true, 'read_only' => true, 'credits' => 0,
+            'label' => 'Poser une question',
+            'description' => 'Demander une précision à la personne au lieu de deviner. '
+                . 'La question fait au plus ' . self::MAX_QUESTION . ' caractères, avec 2 à ' . self::MAX_OPTIONS
+                . ' réponses possibles de ' . self::MAX_OPTION . ' caractères au plus. '
+                . 'Pour poser plusieurs questions, pose-les toutes dans cet appel : la première dans question et options, '
+                . 'jusqu\'à ' . self::MAX_MORE_QUESTIONS . ' autres dans more_questions ; la personne y répond en une fois. '
+                . 'Écris la question et chaque réponse en français soigné, avec tous les accents (é, è, à, ç…) : elles s’affichent telles quelles. '
+                . 'Avant de produire, joins ton plan dans plan (idée de Fal Agent, 29/09) : ses étapes, chacune avec le nom du modèle tel que la liste le donne (sans fournisseur), '
+                . 'le nombre de générations et leur coût estimé en crédits ; la personne le voit en tableau avec son total au-dessus de tes questions. '
+                . 'Ne jamais demander un mot de passe, un jeton, une clé ou un moyen de paiement.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'question' => ['type' => 'string', 'maxLength' => 2000],
+                'options' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 500]],
+                'multiple' => ['type' => 'boolean'],
+                'more_questions' => ['type' => 'array', 'maxItems' => 10, 'items' => ['type' => 'object', 'properties' => [
+                    'question' => ['type' => 'string', 'maxLength' => 2000],
+                    'options' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 500]],
+                    'multiple' => ['type' => 'boolean'],
+                ], 'required' => ['question', 'options'], 'additionalProperties' => false]],
+                'plan' => ['type' => 'object', 'properties' => [
+                    'steps' => ['type' => 'array', 'maxItems' => self::MAX_PLAN_STEPS, 'items' => ['type' => 'object', 'properties' => [
+                        'title' => ['type' => 'string', 'maxLength' => 120],
+                        'model' => ['type' => 'string', 'maxLength' => 80],
+                        'count' => ['type' => 'integer', 'minimum' => 1],
+                        'credits' => ['type' => 'number', 'minimum' => 0],
+                    ], 'required' => ['title', 'credits'], 'additionalProperties' => false]],
+                ], 'required' => ['steps'], 'additionalProperties' => false],
+            ], 'required' => ['question', 'options'], 'additionalProperties' => false],
+        ];
+    }
+
+    /**
+     * Pourquoi cette question ne peut pas être posée, ou null.
+     *
+     * Les bornes sont vérifiées ici plutôt que dans le schéma : un refus
+     * revient au modèle comme résultat d'outil et il reformule, là où une
+     * erreur de schéma arrêterait la demande et attendrait un opérateur.
+     */
+    public static function elicitationRefusal(array $arguments): ?string
+    {
+        $more = $arguments['more_questions'] ?? [];
+        if (!is_array($more) || count($more) > self::MAX_MORE_QUESTIONS) { return 'elicitation_too_many_questions'; }
+        if (isset($arguments['plan'])) {
+            $steps = $arguments['plan']['steps'] ?? null;
+            if (!is_array($steps) || $steps === [] || count($steps) > self::MAX_PLAN_STEPS) { return 'elicitation_plan_invalid'; }
+            foreach ($steps as $step) {
+                $title = is_array($step) && is_string($step['title'] ?? null) ? trim($step['title']) : '';
+                if ($title === '' || mb_strlen($title) > 120 || !is_numeric($step['credits'] ?? null) || $step['credits'] < 0
+                    || (isset($step['model']) && (!is_string($step['model']) || mb_strlen($step['model']) > 80))
+                    || (isset($step['count']) && (!is_int($step['count']) || $step['count'] < 1))) { return 'elicitation_plan_invalid'; }
+            }
+        }
+        foreach ([$arguments, ...array_values($more)] as $asked) {
+            if (!is_array($asked)) { return 'elicitation_question_invalid'; }
+            $question = is_string($asked['question'] ?? null) ? trim($asked['question']) : '';
+            $options = is_array($asked['options'] ?? null) ? array_values($asked['options']) : [];
+            if ($question === '' || mb_strlen($question) > self::MAX_QUESTION) { return 'elicitation_question_invalid'; }
+            if (count($options) < 2 || count($options) > self::MAX_OPTIONS) { return 'elicitation_options_invalid'; }
+            foreach ($options as $option) {
+                if (!is_string($option) || trim($option) === '' || mb_strlen($option) > self::MAX_OPTION) { return 'elicitation_options_invalid'; }
+            }
+            // Un secret ne se demande pas dans une conversation, et la bonne
+            // volonté du modèle n'est pas une garantie.
+            $haystack = $question . ' ' . implode(' ', $options);
+            if (preg_match('/(mot de passe|password|passphrase|jeton|token|api[ _-]?key|cl[ée] (?:api|secr[èe]te|priv[ée]e)|secret|identifiants?|credentials?|carte bancaire|num[ée]ro de carte|iban|cvv|cvc)/iu', $haystack)) {
+                return 'elicitation_secret_forbidden';
+            }
+        }
+        return null;
+    }
+
+    public function definition(array $mission, string $name): array
+    {
+        if ($name === self::ELICITATION) {
+            if (!self::canAsk($mission)) { throw new MissionException('tool_not_allowed', 403); }
+            return self::elicitation();
+        }
+        if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === self::PAGE_READ || $name === self::PAGE_WRITE) {
+            if (!$this->pagesAvailable($mission)) { throw new MissionException('tool_not_allowed', 403); }
+            return $this->pageTool($name, self::routineOf($mission) !== null);
+        }
+        $config = $mission['payload']['configuration'];
+        if (!in_array($name, $config['tools'], true)) { throw new MissionException('tool_not_allowed', 403); }
+        $tool = $config['profile']['tools'][$name] ?? [];
+        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'work_system', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
+        if (in_array($tool['handler'], MissionMedia::HANDLERS, true) && !$this->media) { throw new MissionException('tool_handler_not_available', 422); }
+        if (!isset($tool['description'], $tool['parameters'], $tool['credits']) || !is_numeric($tool['credits']) || $tool['credits'] < 0) { throw new MissionException('tool_configuration_incomplete', 422); }
+        if (in_array($tool['handler'], ['work_system', 'render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
+        return $tool;
+    }
+    /** Ce que l'action coûtera : son tarif publié, ou celui de la génération demandée. */
+    public function estimate(array $mission, string $name, array $arguments): float
+    {
+        $tool = $this->definition($mission, $name);
+        return in_array($tool['handler'] ?? '', MissionMedia::HANDLERS, true) && $this->media
+            ? $this->media->estimate($mission, $tool['handler'], $arguments)
+            : (float) ($tool['credits'] ?? 0);
+    }
+    public function validate(array $mission, string $name, array $arguments): void
+    {
+        $tool = $this->definition($mission, $name);
+        if (strlen(json_encode($arguments, JSON_THROW_ON_ERROR)) > 100000) { throw new MissionException('tool_arguments_too_large', 422); }
+        ToolArguments::validate($arguments, $tool['parameters']);
+        foreach ($tool['parameters']['required'] ?? [] as $key) { if (!array_key_exists($key, $arguments)) { throw new MissionException('tool_argument_required:' . $key, 422); } }
+        if (($tool['parameters']['additionalProperties'] ?? true) === false && array_diff(array_keys($arguments), array_keys($tool['parameters']['properties'] ?? []))) { throw new MissionException('unexpected_tool_argument', 422); }
+        // Le plan d'un dossier ne s'applique qu'à un dossier client : le savoir ici
+        // évite de demander un accord pour une écriture vouée à l'échec (17/09).
+        if ($tool['handler'] === 'work_system') {
+            $source = $mission['payload']['sources'][$arguments['source_index'] ?? -1] ?? null;
+            if (($source['type'] ?? '') !== 'work_folder') { throw new MissionException('selected_source_required', 422, 'source_index doit désigner un dossier de travail de la liste des sources.'); }
+            [$workspace, $user] = $this->access->identities($mission);
+            $folder = $this->access->sources([$source], $workspace, $user)[0] ?? null;
+            if (!$folder instanceof WorkFolderEntity || $folder->getType() !== \WorkFolder\Domain\ValueObjects\WorkFolderType::CLIENT) {
+                throw new MissionException('work_system_requires_client_folder', 422, 'Cette action ne s’applique qu’à un dossier client ; le dossier choisi n’en est pas un. Dis-le à la personne au lieu de réessayer.');
+            }
+        }
+    }
+    public function execute(array $mission, string $name, array $arguments, string $operationId = ''): array
+    {
+        // La réponse vient de la personne, jamais d'ici : la passerelle met
+        // l'appel en attente et le termine quand elle a répondu.
+        if ($name === self::ELICITATION) { throw new MissionException('elicitation_answer_required'); }
+        $this->access->audience($mission);
+        [$workspace, $user] = $this->access->identities($mission);
+        $tool = $this->definition($mission, $name);
+        $this->validate($mission, $name, $arguments);
+        if ($tool['handler'] === 'deliverable' && trim((string) ($arguments['take_id'] ?? '')) !== '') {
+            if (!$this->media) { throw new MissionException('deliverable_take_unavailable', 422); }
+            $artifact = $this->media->deposit($mission, trim((string) $arguments['take_id']), trim((string) $arguments['filename']));
+            return ['output' => json_encode(['deposited' => $artifact['payload']['path'], 'take_id' => $artifact['payload']['library_item_id']], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if ($tool['handler'] === 'deliverable') {
+            $filename = trim((string) $arguments['filename']);
+            $content = self::withoutCitationMarkup((string) ($arguments['content'] ?? ''));
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+            // Un refus revient à l'agent comme résultat : il corrige et redépose.
+            if (!in_array($extension, self::DELIVERABLE_TYPES, true)) { throw new MissionException('deliverable_type_unsupported', 422, 'Formats acceptés : ' . implode(', ', self::DELIVERABLE_TYPES) . '.'); }
+            if (trim($content) === '' || strlen($content) > self::MAX_DELIVERABLE) { throw new MissionException('deliverable_content_invalid', 422, 'Le contenu doit être non vide et faire au plus 1 Mo.'); }
+            $artifact = $this->artifacts->rendered($mission, MissionStore::fingerprint([$name, $filename, hash('sha256', $content)]), $filename, $content);
+            // Le chat relit ce passage pour que la conversation continue sur le livrable lui-même.
+            if (!isset($artifact['payload']['excerpt'])) { $artifact['payload']['excerpt'] = mb_substr($content, 0, 6000); $artifact = $this->records->save($artifact); }
+            return ['output' => json_encode(['deposited' => $artifact['payload']['path'] ?? $filename, 'document_id' => $artifact['payload']['document_id'] ?? null], JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if (in_array($tool['handler'], MissionMedia::HANDLERS, true)) {
+            return $this->media->execute($mission, $tool['handler'], $arguments, $operationId);
+        }
+        if ($tool['handler'] === 'page') {
+            // Relue à chaque appel avec les droits d'aujourd'hui de la personne qui a signé.
+            try { $page = $this->libraryItems->ofId(new \Shared\Domain\ValueObjects\Id((string) self::pageOf($mission))); }
+            catch (\Throwable) { throw new MissionException('page_not_found', 404, 'La page n’existe plus : dis-le sans rien écrire ailleurs.'); }
+            if (!$page instanceof \Ai\Domain\Entities\DocumentEntity || $page->isTrashed() || !$page->getWorkspace()->getId()->equals($workspace->getId())) {
+                throw new MissionException('page_not_found', 404, 'La page n’existe plus : dis-le sans rien écrire ailleurs.');
+            }
+            if ($name === self::PAGE_READ) {
+                return ['output' => json_encode($this->pageContext->contextFor($page, $workspace, $user), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+            }
+            try {
+                // Signed by the Routine, or as the Agent's writing when the page's chat asked for it.
+                $result = $this->pageEdit->edit($page, $workspace, $user, $arguments, self::routineOf($mission));
+            } catch (\Ai\Infrastructure\Services\Tools\CallException $error) {
+                throw new MissionException('page_edit_refused', 422, $error->getMessage());
+            }
+            return ['output' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if (in_array($tool['handler'], ['sharepoint_folder', 'sharepoint_upload'], true)) {
+            $fileSource = $mission['payload']['sources'][$arguments['file_source_index'] ?? -1] ?? null;
+            if ($tool['handler'] === 'sharepoint_upload' && is_array($fileSource) && (isset($fileSource['excerpt']) || isset($fileSource['excerpts']))) {
+                throw new MissionException('excerpt_file_requires_materialization', 422);
+            }
+            return ['output' => json_encode($this->sharepoint->execute($mission, $tool['handler'], $arguments, $operationId), JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+        }
+        if ($tool['handler'] === 'composio') {
+            $connection = $this->connections->resolve($mission, $name, $workspace);
+            $plan = $workspace->getSubscription()?->getPlan()->getConfig();
+            $toolkit = $connection->getToolkit();
+            if (($plan?->tools['composio'] ?? false) !== true || !$this->toolkits->isAvailable($toolkit) || !$this->usage->allows($workspace)) { throw new MissionException('composio_not_available', 403); }
+            $action = null;
+            foreach ($this->catalog->actions($toolkit) as $candidate) { if ($candidate['slug'] === ($tool['slug'] ?? '')) { $action = $candidate; break; } }
+            if (!$action) { throw new MissionException('composio_action_unavailable', 403); }
+            $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+            if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
+            if (!$readOnly && ($tool['read_only'] ?? false) === true) { throw new MissionException('tool_policy_changed'); }
+            $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $name, $action['slug'], $toolkit,
+                $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly);
+            $response = $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments);
+            return ['output' => $response->content, 'credits' => (float) $tool['credits']];
+        }
+        $index = filter_var($arguments['source_index'] ?? null, FILTER_VALIDATE_INT);
+        if ($index === false || !isset($mission['payload']['sources'][$index])) { throw new MissionException('selected_source_required', 422); }
+        $entity = $this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0];
+        if ($tool['handler'] === 'knowledge' && $entity instanceof WorkFolderEntity) {
+            if ($this->excerpts->hasSelections($mission)) {
+                return ['output' => json_encode(['blocks' => $this->excerpts->selectedContext($mission), 'scope' => 'confirmed_excerpts_only'], JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+            }
+            return ['output' => json_encode($this->knowledge->search($mission, (string) ($arguments['query'] ?? ''), $entity->getId()), JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+        }
+        if ($tool['handler'] === 'work_system' && $entity instanceof WorkFolderEntity) {
+            $this->access->canEdit($entity, $user);
+            $result = $this->records->transaction(fn () => $this->workSystems->apply($workspace, $user, $arguments['blueprint'] ?? [], $entity));
+            return ['output' => json_encode($result, JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+        }
+        if ($tool['handler'] === 'render_template' && $entity instanceof \Preset\Domain\Entities\PresetEntity) {
+            $template = null;
+            foreach ($entity->getOutputTemplates() as $candidate) { if ((string) $candidate->getId() === ($arguments['template_id'] ?? '')) { $template = $candidate; break; } }
+            $template ??= $entity->getDefaultOutputTemplate();
+            if (!$template) { throw new MissionException('template_not_found', 422); }
+            $rendered = $this->renderer->render($template, $arguments['data'] ?? [], (string) ($arguments['title'] ?? 'Livrable'));
+            $artifact = $this->artifacts->rendered($mission, \AgentWork\Infrastructure\Persistence\MissionStore::fingerprint([$name, $arguments]), $rendered->getFilename(), $rendered->getContent());
+            return ['output' => json_encode($artifact['payload'], JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+        }
+        if ($tool['handler'] === 'folder_context' && $entity instanceof WorkFolderEntity) {
+            if ($this->excerpts->hasSelections($mission)) {
+                return ['output' => json_encode($this->excerpts->selectedContext($mission), JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+            }
+            $r = $this->folders->retrieve($entity, (string) ($arguments['query'] ?? ''));
+            // The folder index can contain linked objects and parent context. Track
+            // their actual ACLs before allowing these passages into a shared session.
+            $fresh = $this->records->get($mission['id']);
+            $sources = $fresh['payload']['sources'];
+            foreach ($r->blocks as $block) {
+                $meta = $block['metadata'] ?? [];
+                foreach (['folder_id', 'client_folder_id', 'linked_folder_id'] as $field) {
+                    if (!empty($meta[$field])) { $sources[] = ['type' => 'work_folder', 'id' => $meta[$field]]; }
+                }
+                if (!empty($meta['document_id'])) { $sources[] = ['type' => 'library_item', 'id' => $meta['document_id']]; }
+                if (!empty($meta['resource_id'])) {
+                    $type = $meta['resource_type'] ?? $meta['link_type'] ?? '';
+                    if ($type === 'conversation') { $type = 'library_item'; }
+                    if (!in_array($type, ['library_item', 'assistant', 'preset'], true)) { throw new MissionException('linked_source_requires_access_adapter'); }
+                    $sources[] = ['type' => $type, 'id' => $meta['resource_id']];
+                }
+            }
+            $fresh['payload']['sources'] = array_values(array_reduce($sources, function ($carry, $source) { $carry[MissionStore::fingerprint($source)] = $source; return $carry; }, []));
+            $this->access->audience($fresh);
+            $this->records->save($fresh, 'mission.sources_expanded');
+            return ['output' => json_encode($r->blocks, JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits'] + (float) $r->cost->value];
+        }
+        if ($entity instanceof DocumentEntity) {
+            $selected = $this->excerpts->sourceContent($entity, $mission['payload']['sources'][$index]);
+            if ($selected === null) {
+                // Un fichier joint à la demande est un document dont le texte est
+                // dans la pièce jointe : son contenu, lui, est vide. La lecture
+                // renvoyait donc du vide, et l'agent travaillait à l'aveugle.
+                try { $selected = $this->excerpts->plainText($entity, 60000); }
+                catch (MissionException) { $selected = mb_substr((string) $entity->getContent()->value, 0, 60000); }
+            }
+            if (trim($selected) === '') { throw new MissionException('source_has_no_readable_text', 422); }
+            return ['output' => $selected, 'credits' => (float) $tool['credits']];
+        }
+        // Une pièce de la base de connaissances d'un assistant se lit comme un
+        // document : c'est un fichier, et le lecteur du produit sait l'ouvrir.
+        if ($entity instanceof \Dataset\Domain\Entities\FileUnitEntity) {
+            $selected = $this->excerpts->sourceContent($entity, $mission['payload']['sources'][$index]);
+            return ['output' => $selected ?? $this->excerpts->plainText($entity, 60000), 'credits' => (float) $tool['credits']];
+        }
+        // Un lien n'est pas lu ici : aller le chercher serait une sortie réseau
+        // que personne n'a autorisée pour cette mission.
+        if ($entity instanceof \Dataset\Domain\Entities\LinkUnitEntity) {
+            throw new MissionException('linked_source_requires_access_adapter', 422);
+        }
+        throw new MissionException('source_requires_specialized_reader', 422);
+    }
+    public function approvalContext(array $mission, string $name, array $arguments): array
+    {
+        $tool = $this->definition($mission, $name); [$workspace, $user] = $this->access->identities($mission);
+        $context = ['handler' => $tool['handler']];
+        if ($tool['handler'] === 'composio') {
+            $connection = $this->connections->resolve($mission, $name, $workspace);
+            $context += ['connection_id' => (string) $connection->getId(), 'account_id' => $connection->getConnectedAccountId(),
+                'account_label' => $connection->getToolkit() . ' — ' . $connection->getUser()->getEmail()->value,
+                'owner_id' => (string) $connection->getUser()->getId(), 'action' => $tool['slug']];
+        }
+        if (str_starts_with($tool['handler'], 'sharepoint_')) { $context += $this->sharepoint->account($mission, $arguments); }
+        foreach (['source_index', 'file_source_index'] as $key) {
+            $source = $mission['payload']['sources'][$arguments[$key] ?? -1] ?? null;
+            if (!$source) { continue; }
+            $entity = $this->access->sources([$source], $workspace, $user)[0];
+            // La personne autorise une écriture dans « Dossier Dupont », pas dans « source index 0 ».
+            $label = match (true) {
+                $entity instanceof WorkFolderEntity => $entity->getName(),
+                $entity instanceof DocumentEntity => (string) $entity->getTitle()->value,
+                $entity instanceof \Preset\Domain\Entities\PresetEntity => (string) $entity->getTitle()->value,
+                default => null,
+            };
+            if ($label !== null && $label !== '') { $context[$key . '_label'] = $label; }
+            $selected = $this->excerpts->sourceContent($entity, $source);
+            if ($selected !== null) {
+                $context[$key . '_sha256'] = hash('sha256', $selected);
+                $context[$key . '_scope'] = 'confirmed_excerpts_only';
+                continue;
+            }
+            $file = $entity instanceof \Dataset\Domain\Entities\FileUnitEntity ? $entity->getFile() : null;
+            if ($entity instanceof \Preset\Domain\Entities\PresetEntity) {
+                $template = $entity->getDefaultOutputTemplate();
+                foreach ($entity->getOutputTemplates() as $candidate) { if ((string) $candidate->getId() === ($arguments['template_id'] ?? '')) { $template = $candidate; break; } }
+                $file = $template?->getFile();
+            }
+            if ($file) {
+                $context['file_name'] = basename($file->getObjectKey()->value);
+                $stream = $this->files->getFileStream($file);
+                try { $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $context[$key . '_sha256'] = hash_final($hash); }
+                finally { fclose($stream); }
+            }
+        }
+        return $context;
+    }
+}

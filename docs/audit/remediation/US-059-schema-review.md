@@ -1,7 +1,7 @@
 # US-059 — Note de vérification du schéma MySQL et migration de données SQLite
 
 Date : 2026-09-29. Schéma analysé : celui que produisent les 91 migrations
-MySQL sur une base vide (MySQL 8.0.46). Mesures de requêtes : recette
+MySQL sur une base vide (MySQL 8.0.46 (exécuté sur 8.0 ; à rejouer sur 8.4)). Mesures de requêtes : recette
 Docker, par `performance_schema`, pendant 120 appels authentifiés couvrant
 28 routes d'API et 12 pages.
 

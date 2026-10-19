@@ -67,4 +67,21 @@ final class FileRemovalPathResolverTest extends TestCase
         self::assertInstanceOf(FileRemovalTarget::class, $target);
         self::assertSame(FileRemovalOutcome::REFUSED_OUTSIDE_ROOT, $resolver->resolve('/etc/hostname'));
     }
+
+    /** Relecture du 15/10 : un dossier créé après le démarrage restait refusé jusqu'au redémarrage. */
+    public function testARootThatAppearsAfterStartupIsAcceptedOnceItExists(): void
+    {
+        $root = sys_get_temp_dir() . '/avatawork-late-root-' . bin2hex(random_bytes(4));
+        $resolver = new FileRemovalPathResolver();
+        $resolver->addRoot('artifacts', $root);
+
+        mkdir($root);
+        file_put_contents($root . '/plugin.zip', 'zip');
+        try {
+            self::assertInstanceOf(FileRemovalTarget::class, $resolver->resolve($root . '/plugin.zip'));
+        } finally {
+            @unlink($root . '/plugin.zip');
+            @rmdir($root);
+        }
+    }
 }

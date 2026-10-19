@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\VisualStudio;
 
 use Easy\Container\Attributes\Inject;
-use Easy\Http\Message\StatusCode;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\HttpException;
 use Option\Infrastructure\OptionResolver;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\VideoResource;
@@ -18,7 +16,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
-use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -30,13 +27,10 @@ class CreateVisualStudioQaVideoRequestHandler extends VisualStudioQaApi implemen
         private VisualStudioQaMediaFactory $mediaFactory,
         ModelRegistry $registry,
         OptionResolver $resolver,
-
         #[Inject('option.features.imagine.is_enabled')]
         bool $isImagineEnabled = false,
-
         #[Inject('option.features.video.is_enabled')]
         bool $isVideoEnabled = false,
-
         #[Inject('option.features.voiceover.is_enabled')]
         bool $isVoiceoverEnabled = false
     ) {
@@ -68,19 +62,12 @@ class CreateVisualStudioQaVideoRequestHandler extends VisualStudioQaApi implemen
             throw new UnprocessableEntityException('QA dry run forced video failure.');
         }
 
-        try {
-            $video = $this->mediaFactory->createVideo(
-                $workspace,
-                $user,
-                (string) $payload->model,
-                $this->payloadToArray($payload)
-            );
-        } catch (Throwable $e) {
-            throw new HttpException(
-                'QA dry run video fixture failed: ' . $e->getMessage(),
-                StatusCode::INTERNAL_SERVER_ERROR
-            );
-        }
+        $video = $this->mediaFactory->createVideo(
+            $workspace,
+            $user,
+            (string) $payload->model,
+            $this->payloadToArray($payload)
+        );
 
         return new JsonResponse(new VideoResource($video));
     }

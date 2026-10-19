@@ -3,7 +3,11 @@
 {% set active_menu = '/admin/users' %}
 
 {% set strings = {
-  delete_success: __("User has been deleted successfully.")
+  delete_success: __("User has been deleted successfully."),
+  delete_pending: __("Account deletion is in progress."),
+  delete_blocked: __("Immediate deletion couldn’t be run on this installation."),
+  delete_held: __("Deletion wasn’t carried out: this account is subject to a retention obligation."),
+  delete_failed: __("Deletion ran into a temporary problem. Try again after checking the erasure process.")
 } %}
 
 {% set xdata %}
@@ -43,8 +47,9 @@ list("users",
 				{{ p__('button', 'Export') }}
 			</button>
 
-			<a href="admin/users/new" class="button button-accent button-sm">
+			<a data-shortcut="create" href="admin/users/new" class="button button-accent button-sm">
 				{{ p__('button', 'Add user') }}
+				{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 			</a>
 		</div>
 	</div>
@@ -168,8 +173,10 @@ list("users",
 		</div>
 	</div>
 
-	{% include "sections/delete-modal.twig" with { 
-    message: __('Do you really want to delete :title?'),
+	{% include "sections/delete-modal.twig" with {
+    heading: p__('heading', 'Delete user'),
+    message: __('Are you sure you want to delete this user account?'),
+    details: __(":title's account and all associated data will be permanently deleted. This action cannot be reverted once confirmed."),
     title: '`${currentResource.first_name} ${currentResource.last_name}`'
   } %}
 {% endblock %}

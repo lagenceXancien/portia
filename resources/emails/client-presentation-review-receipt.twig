@@ -2,19 +2,19 @@
 
 {% block subject %}
 {% if status == 'approved' %}
-Validation reçue : {{ presentation.title }}
+{{ __('Approval received: :title')|replace({':title': presentation.title}) }}
 {% else %}
-Demande de modifications reçue : {{ presentation.title }}
+{{ __('Change request received: :title')|replace({':title': presentation.title}) }}
 {% endif %}
 {% endblock %}
 
 {% block content %}
-  <p>Bonjour {{ actor_name }},</p>
+  <p>{{ __('Hi :name,')|replace({':name': actor_name}) }}</p>
 
   {% if status == 'approved' %}
-    <p>Votre approbation de la présentation <strong>{{ presentation.title }}</strong> a bien été reçue.</p>
+    <p>{{ __('We’ve received your approval of the presentation <strong>:title</strong>.')|replace({':title': presentation.title|e})|raw }}</p>
   {% else %}
-    <p>Votre demande de modifications sur la présentation <strong>{{ presentation.title }}</strong> a bien été reçue.</p>
+    <p>{{ __('We’ve received your change request for the presentation <strong>:title</strong>.')|replace({':title': presentation.title|e})|raw }}</p>
   {% endif %}
 
   {% if message is not empty %}
@@ -22,6 +22,6 @@ Demande de modifications reçue : {{ presentation.title }}
   {% endif %}
 
   <p>
-    <a href="{{ public_url }}" class="button">Revoir la présentation</a>
+    <a href="{{ public_url }}" class="button">{{ __('View the presentation again') }}</a>
   </p>
 {% endblock %}

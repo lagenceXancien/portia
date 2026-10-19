@@ -52,9 +52,9 @@
 
 				<div class="menu" x-ref="context">
 					<ul>
-						<li><a href="/app/account/profile" class="menu-item"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit profile') }}</a></li>
-						<li><a href="/app/account/email" class="menu-item"><i class="ti ti-mail"></i>{{ p__('button', 'Change email') }}</a></li>
-						<li><a href="/app/account/password" class="menu-item"><i class="ti ti-lock"></i>{{ p__('button', 'Update password') }}</a></li>
+						<li><a href="/app/settings/account" class="menu-item"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit profile') }}</a></li>
+						<li><a href="/app/settings/security/email" class="menu-item"><i class="ti ti-mail"></i>{{ p__('button', 'Change email') }}</a></li>
+						<li><a href="/app/settings/security/password" class="menu-item"><i class="ti ti-lock"></i>{{ p__('button', 'Update password') }}</a></li>
 						{% if coach_enabled %}
 							<li><a href="/app/coach" class="menu-item"><i class="ti ti-target-arrow"></i>{{ p__('button', 'Coach') }}</a></li>
 						{% endif %}

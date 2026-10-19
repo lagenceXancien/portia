@@ -47,12 +47,12 @@
 						{% set divider = false %}
 						{% if service.rates|default([])|length > 0 %}
 							{% for rate in service.rates %}
-								<div x-data="{ val: `{{ option.credit_rate[rate.key] ?? 'null' }}` }">
+								<div x-data="{ val: `{{ option.credit_rate[rate.key] ?? rate.default ?? 'null' }}` }">
 									<label class="uppercase" for="{{ rate.key }}">
 										{{ service.name }}
 
 										{% if rate.type %}
-											<span class="text-content-dimmed">({{ rate.type }})</span>
+											<span class="text-content-dimmed">({{ rate.label ?? rate.type }})</span>
 										{% endif %}
 									</label>
 
@@ -65,7 +65,7 @@
 										<div class="flex items-center ps-3 border-l grow bg-main border-line">
 											<span class="shrink-0">{{ p__('label', 'Credit') }}</span>
 
-											<input type="text" id="{{ rate.key }}" min="0" name="credit_rate[{{ rate.key }}]" class="text-end border-none input bg-main focus:ring-0 text-content" autocomplete="off" placeholder="{{ option.credit_rate[rate.key] ?? '' }}" value="{{ option.credit_rate[rate.key] ?? '' }}" x-mask:dynamic="$money($input, '.', '', 9)" required x-model="val"/>
+											<input type="text" id="{{ rate.key }}" min="0" name="credit_rate[{{ rate.key }}]" class="text-end border-none input bg-main focus:ring-0 text-content" autocomplete="off" placeholder="{{ option.credit_rate[rate.key] ?? rate.default ?? '' }}" value="{{ option.credit_rate[rate.key] ?? rate.default ?? '' }}" x-mask:dynamic="$money($input, '.', '', 9)" required x-model="val"/>
 										</div>
 									</div>
 
@@ -86,12 +86,12 @@
 
 						{% for model in service.models|filter(model => model.rates|default([])|length > 0) %}
 							{% for rate in model.rates %}
-								<div x-data="{ val: `{{ option.credit_rate[rate.key] ?? 'null' }}` }">
+								<div x-data="{ val: `{{ option.credit_rate[rate.key] ?? rate.default ?? 'null' }}` }">
 									<label class="uppercase" for="{{ rate.key }}">
 										{{ model.name }}
 
 										{% if rate.type %}
-											<span class="text-content-dimmed">({{ rate.type }})</span>
+											<span class="text-content-dimmed">({{ rate.label ?? rate.type }})</span>
 										{% endif %}
 									</label>
 
@@ -104,7 +104,7 @@
 										<div class="flex items-center ps-3 border-l grow bg-main border-line">
 											<span class="shrink-0">{{ p__('label', 'Credit') }}</span>
 
-											<input type="text" id="{{ rate.key }}" min="0" name="credit_rate[{{ rate.key }}]" class="text-end border-none input bg-main focus:ring-0 text-content" autocomplete="off" placeholder="{{ option.credit_rate[rate.key] ?? '0' }}" value="{{ option.credit_rate[rate.key] ?? '' }}" x-mask:dynamic="$money($input, '.', '', 9)" required x-model="val"/>
+											<input type="text" id="{{ rate.key }}" min="0" name="credit_rate[{{ rate.key }}]" class="text-end border-none input bg-main focus:ring-0 text-content" autocomplete="off" placeholder="{{ option.credit_rate[rate.key] ?? rate.default ?? '0' }}" value="{{ option.credit_rate[rate.key] ?? rate.default ?? '' }}" x-mask:dynamic="$money($input, '.', '', 9)" required x-model="val"/>
 										</div>
 									</div>
 

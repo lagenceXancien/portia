@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\xAi;
 
 use Ai\Domain\Completion\CompletionServiceInterface;
+use Ai\Domain\Completion\TextCompletionResponse;
+use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\AbstractBaseService;
@@ -15,7 +17,8 @@ use Override;
 use Shared\Infrastructure\Services\ModelRegistry;
 
 class CompletionService extends AbstractBaseService implements
-    CompletionServiceInterface
+    CompletionServiceInterface,
+    TextCompletionServiceInterface
 {
     public function __construct(
         private Client $client,
@@ -88,5 +91,56 @@ class CompletionService extends AbstractBaseService implements
         $cost = new CreditCount($inputCost->value + $outputCost->value);
 
         return $cost;
+    }
+
+    #[Override]
+    public function complete(
+        Model $model,
+        string $instructions,
+        string $input,
+        int $maxTokens = 512,
+    ): TextCompletionResponse {
+        $resp = $this->client->sendRequest('POST', '/v1/responses', [
+            'model' => $model->value,
+            'instructions' => $instructions,
+            'input' => [
+                [
+                    'type' => 'message',
+                    'role' => 'user',
+                    'content' => [
+                        [
+                            'type' => 'input_text',
+                            'text' => $input,
+                        ],
+                    ],
+                ],
+            ]
+        ]);
+
+        $data = json_decode($resp->getBody()->getContents());
+
+        $inputCost = $this->calc->calculate(
+            $data->usage->input_tokens ?? 0,
+            $model,
+            CostCalculator::INPUT
+        );
+
+        $outputCost = $this->calc->calculate(
+            $data->usage->output_tokens ?? 0,
+            $model,
+            CostCalculator::OUTPUT
+        );
+
+        $cost = new CreditCount($inputCost->value + $outputCost->value);
+
+        $text = '';
+        foreach ($data->output ?? [] as $item) {
+            if ($item->type === 'message' && $item->role === 'assistant') {
+                $text = $item->content[0]->text;
+                break;
+            }
+        }
+
+        return new TextCompletionResponse(trim((string) $text), $cost);
     }
 }

@@ -9,6 +9,30 @@ use PHPUnit\Framework\TestCase;
 
 final class WorkFolderMigrationTest extends TestCase
 {
+    public function testClientProfileMigrationUsesMysqlCompatibleColumnGuards(): void
+    {
+        $migration = file_get_contents(
+            dirname(__DIR__, 3) . '/migrations/mysql/Version41400.php'
+        ) ?: '';
+
+        self::assertStringNotContainsString(
+            'ADD COLUMN IF NOT EXISTS',
+            $migration
+        );
+        self::assertStringContainsString(
+            "hasColumn('client_website')",
+            $migration
+        );
+        self::assertStringContainsString(
+            "hasColumn('client_industry')",
+            $migration
+        );
+        self::assertStringContainsString(
+            "hasColumn('client_primary_need')",
+            $migration
+        );
+    }
+
     public function testSystemFoldersMigrationSqlIsPresentForMysqlAndSqlite(): void
     {
         $root = dirname(__DIR__, 3);

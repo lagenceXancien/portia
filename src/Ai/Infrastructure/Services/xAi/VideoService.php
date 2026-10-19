@@ -64,7 +64,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         }
 
         if (!$params || !array_key_exists('prompt', $params)) {
-            throw new DomainException('Missing parameter: prompt');
+            throw new DomainException('A prompt is required.');
         }
 
         $entity = new VideoEntity(
@@ -96,7 +96,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
             $body['aspect_ratio'] = $params['aspect_ratio'];
         }
 
-        $allowedResolutions = ['720p', '480p'];
+        $allowedResolutions = ['1080p', '720p', '480p'];
         if (
             isset($params['resolution'])
             && in_array($params['resolution'], $allowedResolutions)
@@ -122,6 +122,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
             ];
         }
 
+        // VideoUploadProcessor reads this to decide how to treat the result.
         $entity->addMeta('input_image_count', isset($body['image']) ? 1 : 0);
 
         $safeParams = [
@@ -132,7 +133,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         ];
         $entity->setRequestParams(RequestParams::fromArray($safeParams));
 
-        $estimate = $this->calc->estimate($model);
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         try {
             $this->em->flush();

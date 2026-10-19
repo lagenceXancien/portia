@@ -12,6 +12,7 @@ use Shared\Infrastructure\FileSystem\SafeFileRemover;
 class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
 {
     public function __construct(
+        private OutputTemplateFilters $filters = new OutputTemplateFilters(),
         private ?SafeFileRemover $files = null,
     ) {
     }
@@ -26,6 +27,7 @@ class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
         string $downloadName,
         array $scalars,
         array $collections = [],
+        string $locale = OutputTemplateFilters::DEFAULT_LOCALE,
     ): TemplateRenderResult {
         $path = $this->createTempPath('pptx');
         $zip = new ZipArchive();
@@ -52,12 +54,17 @@ class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
                     continue;
                 }
 
-                $contents = preg_replace('/\$\{([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\}/', '', $contents) ?? $contents;
+                $contents = $this->repairSplitTokens($contents);
+                $contents = preg_replace(OutputTemplateSyntax::COLLECTION, '', $contents) ?? $contents;
                 $contents = preg_replace_callback(
-                    '/\$\{([a-zA-Z0-9_]+)\}/',
-                    static function (array $matches) use ($scalars): string {
+                    OutputTemplateSyntax::SCALAR,
+                    function (array $matches) use ($scalars, $locale): string {
                         return htmlspecialchars(
-                            $scalars[$matches[1]] ?? '',
+                            $this->filters->apply(
+                                $scalars[$matches[1]] ?? '',
+                                $matches[2] ?? '',
+                                $locale
+                            ),
                             ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE,
                             'UTF-8'
                         );
@@ -86,6 +93,25 @@ class PptxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
             $this->files()->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
+    }
+
+    /**
+     * Rejoins a token PowerPoint split across text runs.
+     *
+     * Typing `${client_name}` into a slide often leaves the XML holding it in
+     * several fragments — a spell-check pass or a language tag is enough. The
+     * token was then never recognised, and the documentation asked authors not
+     * to split something they cannot see. PhpWord repairs Word documents the
+     * same way: drop the markup sitting inside the token, keeping the run that
+     * opens it, so the placeholder reads as one string again.
+     */
+    private function repairSplitTokens(string $xml): string
+    {
+        return preg_replace_callback(
+            '/\$(?:\{|[^{$]*>\{)[^}$]*\}/U',
+            static fn(array $match): string => strip_tags($match[0]),
+            $xml
+        ) ?? $xml;
     }
 
     private function createTempPath(string $extension): string

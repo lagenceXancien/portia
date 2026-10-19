@@ -127,17 +127,34 @@ class OptionResolver implements ResolverInterface
             );
         }
 
+        $map = new Dot();
+
         foreach ($options as $option) {
             if (!$option instanceof OptionEntity) {
                 throw new OptionStorageException(
                     'The option storage record is invalid.',
                 );
             }
-            $this->storageCodec->decode(
+            $plainValue = $this->storageCodec->decode(
                 $option->getKey(),
                 $option->getValue(),
+            )->value;
+            $value = json_decode((string) $plainValue, true);
+
+            $map->set(
+                $this->prefix . $option->getKey()->value,
+                is_array($value) ? $value : $plainValue
             );
         }
+
+        // This pass already read and decrypted every option; throwing the
+        // result away made the next resolver call repeat the whole query and
+        // decryption, on every production request. Publishing happens only
+        // here, once the loop has completed, so a partial or failed pass still
+        // leaves the resolver untouched and the boot still fails closed.
+        $this->options = $options;
+        $this->map = $map;
+        $this->isRetrieved = true;
     }
 
     /**

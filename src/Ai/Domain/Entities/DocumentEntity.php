@@ -22,6 +22,35 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 class DocumentEntity extends AbstractLibraryItemEntity
 {
+    #[ORM\ManyToOne(targetEntity: \File\Domain\Entities\FileEntity::class)]
+    #[ORM\JoinColumn(name: 'document_file_id', nullable: true, onDelete: 'SET NULL')]
+    private ?\File\Domain\Entities\FileEntity $attachment = null;
+
+    public function attachFile(\File\Domain\Entities\FileEntity $file): void { $this->invalidateMissionShare(); $this->attachment = $file; }
+    private function invalidateMissionShare(): void
+    {
+        if ($this->hasMeta('agent_privacy_decision')) {
+            $this->addMeta('agent_privacy_review', ['required' => true, 'reason' => 'reviewed_version_changed', 'subject_digests' => $this->getMeta('agent_privacy_decision')['subject_digests'] ?? []]);
+            $this->removeMeta('agent_privacy_decision'); parent::setVisibility(Visibility::PRIVATE);
+        }
+        if ($this->hasMeta('agent_share_validation')) { $this->removeMeta('agent_share_validation'); parent::setVisibility(Visibility::PRIVATE); }
+    }
+    public function setTitle(Title $title): self { $this->invalidateMissionShare(); parent::setTitle($title); return $this; }
+    public function getAttachment(): ?\File\Domain\Entities\FileEntity { return $this->attachment; }
+    public function getFiles(): \Traversable { if ($this->attachment !== null) { yield $this->attachment; } }
+    public function missionShareFingerprint(): string
+    {
+        return hash('sha256', json_encode([(string) $this->getTitle()->value, $this->content->value, $this->editorValue, (string) ($this->attachment?->getId() ?? '')], JSON_THROW_ON_ERROR));
+    }
+    public function setVisibility(Visibility $visibility): void
+    {
+        if ($visibility !== Visibility::PRIVATE && $this->hasMeta('agent_mission_id')
+            && ($this->hasMeta('agent_privacy_review') || ($this->getMeta('agent_share_validation')['fingerprint'] ?? '') !== $this->missionShareFingerprint())) {
+            throw new \DomainException('deliverable_review_required');
+        }
+        parent::setVisibility($visibility);
+    }
+
     #[ORM\Embedded(class: Content::class, columnPrefix: false)]
     private Content $content;
 
@@ -42,10 +71,6 @@ class DocumentEntity extends AbstractLibraryItemEntity
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'editor_review_updated_at', nullable: true)]
     private ?DateTimeInterface $editorReviewUpdatedAt = null;
-
-    #[ORM\ManyToOne(targetEntity: PresetEntity::class)]
-    #[ORM\JoinColumn(onDelete: 'SET NULL')]
-    private ?PresetEntity $preset = null;
 
     public function __construct(
         WorkspaceEntity $workspace,
@@ -70,7 +95,7 @@ class DocumentEntity extends AbstractLibraryItemEntity
         );
 
         $this->content = new Content();
-        $this->preset = $preset;
+        $this->setPreset($preset);
         $this->state = State::COMPLETED;
     }
 
@@ -81,6 +106,7 @@ class DocumentEntity extends AbstractLibraryItemEntity
 
     public function setContent(Content $content): self
     {
+        $this->invalidateMissionShare();
         $this->content = $content;
         return $this;
     }
@@ -92,6 +118,7 @@ class DocumentEntity extends AbstractLibraryItemEntity
 
     public function setEditorValue(?array $editorValue, ?int $version = null): self
     {
+        $this->invalidateMissionShare();
         $this->editorValue = $editorValue;
         $this->editorVersion = $version === null
             ? $this->editorVersion + 1
@@ -137,10 +164,5 @@ class DocumentEntity extends AbstractLibraryItemEntity
     public function getEditorReviewUpdatedAt(): ?DateTimeInterface
     {
         return $this->editorReviewUpdatedAt;
-    }
-
-    public function getPreset(): ?PresetEntity
-    {
-        return $this->preset;
     }
 }

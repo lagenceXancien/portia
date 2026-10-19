@@ -9,9 +9,10 @@
 		</span>
 
 		<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
-			<button class="relative z-10" @click="$refs.context.toggleAttribute('data-open')">
-				<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-			</button>
+			{% include "snippets/context-menu-trigger.twig" with {
+				menu_ref: 'context',
+				label: __('Actions')
+			} only %}
 
 			<div class="menu" x-ref="context">
 				<ul>

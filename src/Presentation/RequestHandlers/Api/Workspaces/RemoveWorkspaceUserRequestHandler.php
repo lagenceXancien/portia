@@ -57,7 +57,7 @@ class RemoveWorkspaceUserRequestHandler extends WorkspaceApi implements
         $user = $request->getAttribute(UserEntity::class);
         $isSelf = $user->getId()->getValue()->toString()
             === $request->getAttribute('uid');
-        $this->audit?->record(
+        $this->audit?->recordBestEffort(
             'workspace.membership_remove',
             'success',
             'user',

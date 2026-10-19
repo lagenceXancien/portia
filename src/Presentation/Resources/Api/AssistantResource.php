@@ -15,6 +15,7 @@ use Presentation\Resources\DateTimeResource;
 class AssistantResource implements JsonSerializable
 {
     use Traits\TwigResource;
+    use Traits\SerializesResourceAccess;
 
     public function __construct(
         private AssistantEntity $assistant,
@@ -48,6 +49,9 @@ class AssistantResource implements JsonSerializable
             'description' => $res->getDescription(),
             'avatar' => $res->getAvatar(),
             'model' => $res->getModel(),
+            'category' => $res->getCategory()
+                ? new CategoryResource($res->getCategory())
+                : null,
             'dataset' => $dataset,
             'created_at' => new DateTimeResource($res->getCreatedAt()),
             'updated_at' => new DateTimeResource($res->getUpdatedAt()),
@@ -56,6 +60,8 @@ class AssistantResource implements JsonSerializable
                 ? new AuthorResource($res->getUser())
                 : null,
             'granted' => false,
+            // The chat says « Knowledge available » only when this assistant may search it (audit AX Brain 02/10).
+            'reads_workspace_knowledge' => self::readsWorkspaceKnowledge($res->getAllowedTools()),
         ];
 
         if (in_array('instructions', $this->extend)) {
@@ -80,6 +86,19 @@ class AssistantResource implements JsonSerializable
                 );
         }
 
+        $data += $this->resourceAccessEnvelope($res);
+
         return $data;
+    }
+
+    /** @param null|array<int,string> $allowed the assistant's tools or capabilities; null is « all ». */
+    public static function readsWorkspaceKnowledge(?array $allowed): bool
+    {
+        if ($allowed === null) {
+            return true;
+        }
+        $keys = (new \Ai\Infrastructure\Services\Tools\CapabilityRegistry())->toolKeysFor($allowed) ?? [];
+
+        return in_array('search_workspace_knowledge', [...array_values($keys), ...$allowed], true);
     }
 }

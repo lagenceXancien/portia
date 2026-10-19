@@ -39,7 +39,7 @@
 							</div>
 
 							<a href="admin/plugins/avatawork/loops/keys" class="md:ms-auto button button-outline button-sm">
-								<i class="ti ti-edit"></i>
+								<i class="ti ti-pencil"></i>
 								{{ p__('button', 'Edit') }}
 							</a>
 						</div>
@@ -140,7 +140,7 @@
 									</button>
 
 									<button type="button" class="button button-sm button-failure" @click="modal.open('stop-confirmation-modal')">
-										<i class="ti ti-cancel"></i>
+										<i class="ti ti-x"></i>
 										{{ p__('button', 'Stop contact sync') }}
 									</button>
 								{% elseif option.loops.sync.status|default(null) == 'paused' %}
@@ -152,7 +152,7 @@
 									</button>
 
 									<button type="button" class="button button-sm button-failure" @click="modal.open('stop-confirmation-modal')">
-										<i class="ti ti-cancel"></i>
+										<i class="ti ti-x"></i>
 										{{ p__('button', 'Stop contact sync') }}
 									</button>
 								{% elseif option.loops.sync.status|default(null) == 'completed' %}
@@ -201,7 +201,7 @@
 
 			<div>
 				<div class="flex items-center gap-1 text-sm font-bold">
-					<i class="text-lg ti ti-info-square-rounded "></i>
+					<i class="text-lg ti ti-info-circle "></i>
 					{{ __('Important') }}
 				</div>
 

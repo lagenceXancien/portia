@@ -48,7 +48,20 @@ class ImageWebhookProcessor
         ImageEntity $entity,
         stdClass $data
     ): void {
-        $user = $entity->getUser();
+        // Commandée par un Agent : son travail la paie, dans son plafond ; l'espace
+        // n'est ni débité ni libéré ici (22/09, phase 1).
+        if ($entity->hasMeta('paid_by_mission') && $this->billing !== null) {
+            $this->billing->paidElsewhere(fn () => $this->process($entity, $data));
+            return;
+        }
+
+        $this->process($entity, $data);
+    }
+
+    private function process(
+        ImageEntity $entity,
+        stdClass $data
+    ): void {
         $ws = $entity->getWorkspace();
 
         $incomingState = strtoupper((string) ($data->status ?? ''));
@@ -56,7 +69,7 @@ class ImageWebhookProcessor
             $entity->getMeta('generation_stopped')
             || $entity->getState() === State::FAILED
             || (
-                $entity->getState() === State::COMPLETED
+                $entity->getState()->isSuccess()
                 && !in_array($incomingState, ['COMPLETED', 'OK'], true)
             )
         ) {
@@ -68,8 +81,8 @@ class ImageWebhookProcessor
         match ($state) {
             'IN_QUEUE' => $entity->setState(State::QUEUED),
             'IN_PROGRESS' => $entity->setState(State::PROCESSING),
-            'COMPLETED' => $entity->setState(State::COMPLETED),
-            'OK' => $entity->setState(State::COMPLETED),
+            'COMPLETED' => $entity->markCompleted(),
+            'OK' => $entity->markCompleted(),
             'ERROR' => $entity->setState(State::FAILED),
             'FAILED' => $entity->setState(State::FAILED),
             'CANCELLED' => $entity->setState(State::FAILED),
@@ -82,7 +95,7 @@ class ImageWebhookProcessor
                 'failure_reason',
                 $this->client->normalizeProviderError(
                     $detail ?? $data->error ?? null,
-                    'La génération d’image a échoué chez le fournisseur.',
+                    'Image generation failed at the provider.',
                 ),
             );
 
@@ -112,95 +125,81 @@ class ImageWebhookProcessor
         }
 
         if (
-            $entity->getState() == State::COMPLETED
+            $entity->getState()->isSuccess()
             && !$entity->getOutputFile()
         ) {
-            $image = $this->extractImageOutput($data->payload ?? null);
-
-            if (!isset($image->url)) {
+            $images = $this->extractImageOutputs($data->payload ?? null);
+            if (!$images) {
                 $entity->setState(State::FAILED);
                 $entity->addMeta('failure_reason', 'Provider completed without image output.');
-
-                $reserved = new CreditCount(
-                    (float) ($entity->getMeta('reserved_credit') ?: 0)
-                );
-                $ws->unallocate($reserved);
-
+                $reserved = new CreditCount((float) ($entity->getMeta('reserved_credit') ?: 0));
+                if ($this->billing !== null) {
+                    $this->billing->release($ws, $reserved, $entity->getModel());
+                } else {
+                    $ws->unallocate($reserved);
+                }
                 return;
             }
 
-            $type = isset($image->content_type) ? $image->content_type : 'image/png';
-            $url = $image->url;
-
-            if (str_starts_with($url, 'data:')) {
-                [$content, $type] = $this->decodeInlineImage($url);
-            } elseif (filter_var($url, FILTER_VALIDATE_URL)) {
-                $resp = $this->mediaFetcher->fetchFalImage($url);
-                $content = $resp->body;
-                $type = $resp->contentType;
-            } else {
-                throw new ApiException(
-                    'Provider returned an invalid image output.'
-                );
-            }
-
-            $type = strtolower(trim(explode(';', $type)[0]));
-            if ($type === 'image/svg+xml') {
-                $svg = ProviderSvgSanitizer::sanitize($content);
-                $content = $svg->contents;
-                $width = $svg->width;
-                $height = $svg->height;
-                $blurHash = new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj');
-            } else {
-                $img = imagecreatefromstring($content);
-
-                if (!$img) {
-                    $entity->setState(State::FAILED);
-                    $entity->addMeta('failure_reason', 'Provider returned an unsupported image output.');
-
-                    $reserved = new CreditCount(
-                        (float) ($entity->getMeta('reserved_credit') ?: 0)
-                    );
-                    $ws->unallocate($reserved);
-
-                    return;
+            $files = [];
+            try {
+                foreach ($images as $index => $image) {
+                    $file = $this->storeImageOutput($entity, $image);
+                    $file->addMeta('output_index', $index);
+                    $files[] = $file;
                 }
-
-                $width = imagesx($img);
-                $height = imagesy($img);
-                $blurHash = BlurhashGenerator::generateBlurHash($img, $width, $height);
-                imagedestroy($img);
+            } catch (\Throwable $error) {
+                foreach ($files as $file) {
+                    try {
+                        $this->cdn->delete($file->getObjectKey()->value);
+                    } catch (\Throwable) {
+                        // Preserve the original provider/storage error.
+                    }
+                }
+                throw $error;
             }
 
-            // Only validated media reaches public storage.
-            $name = $this->cdn->generatePath($this->extensionForContentType($type), $ws, $user);
-            $this->cdn->write($name, $content);
-
-            $file = new ImageFileEntity(
-                new Storage($this->cdn->getAdapterLookupKey()),
-                new ObjectKey($name),
-                new Url($this->cdn->getUrl($name)),
-                new Size(strlen($content)),
-                new Width($width),
-                new Height($height),
-                $blurHash,
-            );
-
-            $entity->setOutputFile($file);
+            $entity->setOutputFile($files[0]);
+            foreach (array_slice($files, 1) as $file) {
+                $entity->addOutputFile($file);
+            }
         }
 
         if (
-            $entity->getState() == State::COMPLETED
+            $entity->getState()->isSuccess()
             && $entity->hasMeta('falai_response_url')
             && !$entity->hasMeta('falai_cost_calculated')
         ) {
-            $url = $entity->getMeta('falai_response_url');
-            $resp = $this->client->sendQueueRequest('GET', $url);
-            $count = (int) $resp->getHeaderLine('x-fal-billable-units');
+            $count = $this->billableUnits($data);
+
+            // Polling already fetched the result response. Reuse its billing
+            // header so a redundant provider request cannot roll back a
+            // successfully downloaded image. Webhooks still use the fallback.
+            if ($count === null) {
+                $url = $entity->getMeta('falai_response_url');
+                $resp = $this->client->sendQueueRequest('GET', $url);
+                $header = trim(
+                    $resp->getHeaderLine('x-fal-billable-units')
+                );
+                $count = is_numeric($header) ? (float) $header : 0.0;
+            }
+            // fal counts in its own unit -- an image, a megapixel, a cent
+            // (Ideogram, 0.75 for a Turbo image), a dollar (GPT Image) or a
+            // tenth of a cent (Krea) -- and a rate per image multiplied by it
+            // billed Ideogram's Quality as two images and would bill a Krea
+            // image sixty times (01/10). Its units are kept only where the
+            // rate counts the same thing (megapixels); otherwise, and when a
+            // queue endpoint omits the header, the images made are the
+            // consumption evidence, priced by the tier asked.
+            $unit = $this->calc->unitOf($entity->getModel());
+            if ($count <= 0 || $unit === null || in_array($unit, ['image', 'images', 'generation', 'generations'], true)) {
+                $count = count($this->extractImageOutputs($data->payload ?? null));
+            }
 
             $cost = $this->calc->calculate(
                 $count,
-                $entity->getModel()
+                $entity->getModel(),
+                params: (array) $entity->getRequestParams()
             );
 
             $entity->addCost($cost);
@@ -221,11 +220,82 @@ class ImageWebhookProcessor
         }
     }
 
-    private function extractImageOutput(mixed $payload): ?stdClass
+    private function billableUnits(stdClass $data): ?float
     {
-        $image = $payload->images[0] ?? $payload->image ?? null;
+        $value = $data->billable_units ?? null;
 
-        return $image instanceof stdClass ? $image : null;
+        return is_numeric($value) ? (float) $value : null;
+    }
+
+    /** @return list<stdClass> */
+    private function extractImageOutputs(mixed $payload): array
+    {
+        $images = $payload->images ?? (isset($payload->image) ? [$payload->image] : []);
+        if (!is_array($images)) {
+            throw new ApiException('Provider returned an invalid image output list.');
+        }
+        foreach ($images as $image) {
+            if (!$image instanceof stdClass || !is_string($image->url ?? null) || $image->url === '') {
+                throw new ApiException('Provider returned an invalid image output.');
+            }
+        }
+        return array_values($images);
+    }
+
+    private function storeImageOutput(ImageEntity $entity, stdClass $image): ImageFileEntity
+    {
+        $ws = $entity->getWorkspace();
+        $user = $entity->getUser();
+        $type = isset($image->content_type) ? $image->content_type : 'image/png';
+        $url = $image->url;
+
+        if (str_starts_with($url, 'data:')) {
+            [$content, $type] = $this->decodeInlineImage($url);
+        } elseif (filter_var($url, FILTER_VALIDATE_URL)) {
+            $resp = $this->mediaFetcher->fetchFalImage($url);
+            $content = $resp->body;
+            $type = $resp->contentType;
+        } else {
+            throw new ApiException(
+                'Provider returned an invalid image output.'
+            );
+        }
+
+        $type = strtolower(trim(explode(';', $type)[0]));
+        if ($type === 'image/svg+xml') {
+            $svg = ProviderSvgSanitizer::sanitize($content);
+            $content = $svg->contents;
+            $width = $svg->width;
+            $height = $svg->height;
+            $blurHash = new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj');
+        } else {
+            $img = imagecreatefromstring($content);
+
+            if (!$img) {
+                throw new ApiException('Provider returned an unsupported image output.');
+            }
+
+            $width = imagesx($img);
+            $height = imagesy($img);
+            $blurHash = BlurhashGenerator::generateBlurHash($img, $width, $height);
+            imagedestroy($img);
+        }
+
+        // Only validated media reaches public storage.
+        $name = $this->cdn->generatePath($this->extensionForContentType($type), $ws, $user);
+        $this->cdn->write($name, $content);
+
+        $file = new ImageFileEntity(
+            new Storage($this->cdn->getAdapterLookupKey()),
+            new ObjectKey($name),
+            new Url($this->cdn->getUrl($name)),
+            new Size(strlen($content)),
+            new Width($width),
+            new Height($height),
+            $blurHash,
+        );
+
+        return $file;
     }
 
     private function extensionForContentType(string $type): string

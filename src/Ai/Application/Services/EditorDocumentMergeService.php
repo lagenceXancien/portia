@@ -22,55 +22,11 @@ final class EditorDocumentMergeService
         $incomingBlocks = $this->indexBlocks($incoming['blocks'] ?? []);
         $currentBlocks = $this->indexBlocks($current['blocks'] ?? []);
 
-        $merged = $currentBlocks['map'];
-        $conflicts = [];
-        $localKeys = array_values(array_unique(array_merge(
-            $incomingBlocks['keys'],
-            $baseBlocks['keys']
-        )));
-
-        foreach ($localKeys as $key) {
-            $baseBlock = $baseBlocks['map'][$key] ?? null;
-            $incomingBlock = $incomingBlocks['map'][$key] ?? null;
-            $currentBlock = $currentBlocks['map'][$key] ?? null;
-
-            $localChanged = !$this->sameBlock($baseBlock, $incomingBlock);
-            if (!$localChanged) {
-                continue;
-            }
-
-            $remoteChanged = !$this->sameBlock($baseBlock, $currentBlock);
-
-            if ($incomingBlock === null) {
-                if ($remoteChanged) {
-                    $conflicts[] = $this->conflict($key, $baseBlock, null, $currentBlock);
-                    continue;
-                }
-
-                unset($merged[$key]);
-                continue;
-            }
-
-            if (
-                $baseBlock !== null
-                && $remoteChanged
-                && !$this->sameBlock($incomingBlock, $currentBlock)
-            ) {
-                $conflicts[] = $this->conflict($key, $baseBlock, $incomingBlock, $currentBlock);
-                continue;
-            }
-
-            if (
-                $baseBlock === null
-                && $currentBlock !== null
-                && !$this->sameBlock($incomingBlock, $currentBlock)
-            ) {
-                $conflicts[] = $this->conflict($key, $baseBlock, $incomingBlock, $currentBlock);
-                continue;
-            }
-
-            $merged[$key] = $incomingBlock;
-        }
+        [$merged, $conflicts] = $this->reconcileBlocks(
+            $baseBlocks,
+            $incomingBlocks,
+            $currentBlocks,
+        );
 
         if ($conflicts !== []) {
             return [
@@ -80,30 +36,7 @@ final class EditorDocumentMergeService
             ];
         }
 
-        $ordered = [];
-        $seen = [];
-
-        foreach ($incomingBlocks['keys'] as $key) {
-            if (isset($merged[$key])) {
-                $ordered[] = $merged[$key];
-                $seen[$key] = true;
-            }
-        }
-
-        foreach ($currentBlocks['keys'] as $key) {
-            if (isset($seen[$key]) || !isset($merged[$key])) {
-                continue;
-            }
-
-            $ordered[] = $merged[$key];
-            $seen[$key] = true;
-        }
-
-        foreach ($merged as $key => $block) {
-            if (!isset($seen[$key])) {
-                $ordered[] = $block;
-            }
-        }
+        $ordered = $this->orderMergedBlocks($merged, $incomingBlocks, $currentBlocks);
 
         return [
             'status' => 'merged',
@@ -114,6 +47,132 @@ final class EditorDocumentMergeService
             ],
             'conflicts' => [],
         ];
+    }
+
+    /**
+     * @return array{0:array<string,array<string,mixed>>,1:array<int,array<string,mixed>>}
+     */
+    private function reconcileBlocks(
+        array $baseBlocks,
+        array $incomingBlocks,
+        array $currentBlocks,
+    ): array {
+        $merged = $currentBlocks['map'];
+        $conflicts = [];
+        $localKeys = array_values(array_unique(array_merge(
+            $incomingBlocks['keys'],
+            $baseBlocks['keys']
+        )));
+
+        foreach ($localKeys as $key) {
+            $this->applyLocalChange(
+                $key,
+                $baseBlocks['map'][$key] ?? null,
+                $incomingBlocks['map'][$key] ?? null,
+                $currentBlocks['map'][$key] ?? null,
+                $merged,
+                $conflicts,
+            );
+        }
+
+        return [$merged, $conflicts];
+    }
+
+    private function applyLocalChange(
+        string $key,
+        ?array $baseBlock,
+        ?array $incomingBlock,
+        ?array $currentBlock,
+        array &$merged,
+        array &$conflicts,
+    ): void {
+        if ($this->sameBlock($baseBlock, $incomingBlock)) {
+            return;
+        }
+
+        if ($incomingBlock === null) {
+            $this->applyDeletion(
+                $key,
+                $baseBlock,
+                $currentBlock,
+                $merged,
+                $conflicts,
+            );
+            return;
+        }
+
+        if ($this->hasMergeConflict($baseBlock, $incomingBlock, $currentBlock)) {
+            $conflicts[] = $this->conflict($key, $baseBlock, $incomingBlock, $currentBlock);
+            return;
+        }
+
+        $merged[$key] = $incomingBlock;
+    }
+
+    private function applyDeletion(
+        string $key,
+        ?array $baseBlock,
+        ?array $currentBlock,
+        array &$merged,
+        array &$conflicts,
+    ): void {
+        if (!$this->sameBlock($baseBlock, $currentBlock)) {
+            $conflicts[] = $this->conflict($key, $baseBlock, null, $currentBlock);
+            return;
+        }
+
+        unset($merged[$key]);
+    }
+
+    private function hasMergeConflict(
+        ?array $baseBlock,
+        array $incomingBlock,
+        ?array $currentBlock,
+    ): bool {
+        if ($baseBlock !== null) {
+            return !$this->sameBlock($baseBlock, $currentBlock)
+                && !$this->sameBlock($incomingBlock, $currentBlock);
+        }
+
+        return $currentBlock !== null && !$this->sameBlock($incomingBlock, $currentBlock);
+    }
+
+    /**
+     * @return array<int,array<string,mixed>>
+     */
+    private function orderMergedBlocks(
+        array $merged,
+        array $incomingBlocks,
+        array $currentBlocks,
+    ): array {
+        $ordered = [];
+        $seen = [];
+        $this->appendKnownBlocks($incomingBlocks['keys'], $merged, $seen, $ordered);
+        $this->appendKnownBlocks($currentBlocks['keys'], $merged, $seen, $ordered);
+
+        foreach ($merged as $key => $block) {
+            if (!isset($seen[$key])) {
+                $ordered[] = $block;
+            }
+        }
+
+        return $ordered;
+    }
+
+    private function appendKnownBlocks(
+        array $keys,
+        array $merged,
+        array &$seen,
+        array &$ordered,
+    ): void {
+        foreach ($keys as $key) {
+            if (isset($seen[$key]) || !isset($merged[$key])) {
+                continue;
+            }
+
+            $ordered[] = $merged[$key];
+            $seen[$key] = true;
+        }
     }
 
     private function indexBlocks(array $blocks): array
@@ -139,9 +198,9 @@ final class EditorDocumentMergeService
 
     private function blockKey(array $block, int|string $index): string
     {
-        $id = $block['id'] ?? null;
-        if (is_string($id) && trim($id) !== '') {
-            return 'id:' . trim($id);
+        $blockId = $block['id'] ?? null;
+        if (is_string($blockId) && trim($blockId) !== '') {
+            return 'id:' . trim($blockId);
         }
 
         return 'index:' . $index;
@@ -200,15 +259,11 @@ final class EditorDocumentMergeService
         $text = match ((string) ($block['type'] ?? '')) {
             'code' => (string) ($data['code'] ?? ''),
             'list' => implode(' ', array_map(
-                fn(mixed $item): string => is_array($item)
-                    ? (string) ($item['content'] ?? $item['text'] ?? '')
-                    : (string) $item,
+                fn(mixed $item): string => $this->listItemText($item),
                 is_array($data['items'] ?? null) ? $data['items'] : []
             )),
             'checklist' => implode(' ', array_map(
-                fn(mixed $item): string => is_array($item)
-                    ? (string) ($item['text'] ?? '')
-                    : (string) $item,
+                fn(mixed $item): string => $this->checklistItemText($item),
                 is_array($data['items'] ?? null) ? $data['items'] : []
             )),
             default => (string) ($data['text'] ?? $data['caption'] ?? ''),
@@ -217,5 +272,21 @@ final class EditorDocumentMergeService
         $text = trim(preg_replace('/\s+/u', ' ', strip_tags($text)) ?? '');
 
         return substr($text, 0, 180);
+    }
+
+    private function listItemText(mixed $item): string
+    {
+        if (!is_array($item)) {
+            return (string) $item;
+        }
+
+        return (string) ($item['content'] ?? ($item['text'] ?? ''));
+    }
+
+    private function checklistItemText(mixed $item): string
+    {
+        return is_array($item)
+            ? (string) ($item['text'] ?? '')
+            : (string) $item;
     }
 }

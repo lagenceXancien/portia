@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Shared\Infrastructure\Documents\Templates;
 
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\ReferenceHelper;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use RuntimeException;
 use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
@@ -16,6 +17,7 @@ use Shared\Infrastructure\FileSystem\SafeFileRemover;
 class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 {
     public function __construct(
+        private OutputTemplateFilters $filters = new OutputTemplateFilters(),
         private ?SafeFileRemover $files = null,
     ) {
     }
@@ -30,6 +32,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
         string $downloadName,
         array $scalars,
         array $collections = [],
+        string $locale = OutputTemplateFilters::DEFAULT_LOCALE,
     ): TemplateRenderResult {
         $inputPath = $this->createTempPath('xlsx');
         $outputPath = $this->createTempPath('xlsx');
@@ -41,7 +44,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
             $spreadsheet = IOFactory::load($inputPath);
             foreach ($spreadsheet->getWorksheetIterator() as $sheet) {
-                $this->renderSheet($sheet, $scalars, $collections);
+                $this->renderSheet($sheet, $scalars, $collections, $locale);
             }
 
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
@@ -63,7 +66,12 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
      * @param array<string,string> $scalars
      * @param array<string,array<int,array<string,string>>> $collections
      */
-    private function renderSheet(Worksheet $sheet, array $scalars, array $collections): void
+    private function renderSheet(
+        Worksheet $sheet,
+        array $scalars,
+        array $collections,
+        string $locale,
+    ): void
     {
         $highestColumnIndex = Coordinate::columnIndexFromString($sheet->getHighestColumn());
 
@@ -71,7 +79,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
             $collectionName = $this->detectCollectionRow($sheet, $row, $highestColumnIndex);
 
             if (!$collectionName || !array_key_exists($collectionName, $collections)) {
-                $this->replaceScalarTokensInRow($sheet, $row, $highestColumnIndex, $scalars);
+                $this->replaceScalarTokensInRow($sheet, $row, $highestColumnIndex, $scalars, $locale);
                 continue;
             }
 
@@ -93,14 +101,16 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
 
                 foreach ($templateValues as $columnIndex => $value) {
                     $coordinate = Coordinate::stringFromColumnIndex($columnIndex) . $targetRow;
-                    $this->writeRendered(
+                    $filled = $this->replaceCollectionTokens(
+                        $this->replaceScalarTokens($value, $scalars, $locale),
+                        $collectionName,
+                        $rowData,
+                        $locale
+                    );
+                    $this->write(
                         $sheet->getCell($coordinate),
                         $value,
-                        $this->replaceCollectionTokens(
-                            $this->replaceScalarTokens($value, $scalars),
-                            $collectionName,
-                            $rowData
-                        )
+                        $filled === $value ? $this->shiftFormula($value, $sheet, $row, $offset) : $filled
                     );
                 }
             }
@@ -137,7 +147,7 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
                 continue;
             }
 
-            if (preg_match_all('/\$\{([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\}/', (string) $value, $matches, PREG_SET_ORDER)) {
+            if (preg_match_all(OutputTemplateSyntax::COLLECTION, (string) $value, $matches, PREG_SET_ORDER)) {
                 foreach ($matches as $match) {
                     $collections[$match[1]] = true;
                 }
@@ -154,7 +164,13 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
     /**
      * @param array<string,string> $scalars
      */
-    private function replaceScalarTokensInRow(Worksheet $sheet, int $row, int $highestColumnIndex, array $scalars): void
+    private function replaceScalarTokensInRow(
+        Worksheet $sheet,
+        int $row,
+        int $highestColumnIndex,
+        array $scalars,
+        string $locale,
+    ): void
     {
         for ($column = 1; $column <= $highestColumnIndex; $column++) {
             $coordinate = Coordinate::stringFromColumnIndex($column) . $row;
@@ -165,21 +181,26 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
                 continue;
             }
 
-            $this->writeRendered($cell, (string) $value, $this->replaceScalarTokens((string) $value, $scalars));
+            $this->write($cell, (string) $value, $this->replaceScalarTokens((string) $value, $scalars, $locale));
         }
     }
 
     /**
-     * A cell that received data through a token is written as text: data
-     * that starts with "=" would otherwise become a formula evaluated by
-     * the reader's spreadsheet (C2-22). A cell without token is written as
-     * the template author wrote it, formulas included.
+     * Une cellule qui a reçu des données ne devient jamais une formule : un
+     * texte commençant par « = » (=HYPERLINK…) aurait été évalué par le
+     * tableur du destinataire (audit C2-22). Les nombres restent des nombres ;
+     * une cellule sans jeton garde ce que l'auteur du modèle a écrit, formules
+     * comprises.
      */
-    private function writeRendered(Cell $cell, string $template, string $rendered): void
+    private function write(Cell $cell, string $template, string $rendered): void
     {
-        if ($rendered === $template) {
+        if ($rendered === $template || !str_contains($template, '${')) {
             $cell->setValue($rendered);
+            return;
+        }
 
+        if (is_numeric($rendered) && !preg_match('/^\s|\s$|^0\d/', $rendered)) {
+            $cell->setValueExplicit($rendered, DataType::TYPE_NUMERIC);
             return;
         }
 
@@ -189,11 +210,15 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
     /**
      * @param array<string,string> $scalars
      */
-    private function replaceScalarTokens(string $value, array $scalars): string
+    private function replaceScalarTokens(string $value, array $scalars, string $locale): string
     {
         return preg_replace_callback(
-            '/\$\{([a-zA-Z0-9_]+)\}/',
-            static fn(array $matches): string => $scalars[$matches[1]] ?? '',
+            OutputTemplateSyntax::SCALAR,
+            fn(array $matches): string => $this->filters->apply(
+                $scalars[$matches[1]] ?? '',
+                $matches[2] ?? '',
+                $locale
+            ),
             $value
         ) ?? $value;
     }
@@ -201,15 +226,48 @@ class XlsxOutputTemplateRenderer implements OutputTemplateRendererInterface
     /**
      * @param array<string,string> $row
      */
-    private function replaceCollectionTokens(string $value, string $collectionName, array $row): string
-    {
-        $pattern = sprintf('/\$\{%s\.([a-zA-Z0-9_]+)\}/', preg_quote($collectionName, '/'));
-
+    private function replaceCollectionTokens(
+        string $value,
+        string $collectionName,
+        array $row,
+        string $locale,
+    ): string {
         return preg_replace_callback(
-            $pattern,
-            static fn(array $matches): string => $row[$matches[1]] ?? '',
+            OutputTemplateSyntax::columnsOf($collectionName),
+            fn(array $matches): string => $this->filters->apply(
+                $row[$matches[1]] ?? '',
+                $matches[2] ?? '',
+                $locale
+            ),
             $value
         ) ?? $value;
+    }
+
+    /**
+     * Moves a copied formula down with its row.
+     *
+     * The template row is captured before the clones are written, so a
+     * `=B5*C5` used to land verbatim on every line below it and every invoice
+     * line showed the first line's total. Relative references follow the row;
+     * absolute ones, written `$5`, stay where the author pinned them.
+     */
+    private function shiftFormula(
+        string $value,
+        Worksheet $sheet,
+        int $sourceRow,
+        int $offset,
+    ): string {
+        if ($offset === 0 || !str_starts_with($value, '=')) {
+            return $value;
+        }
+
+        return ReferenceHelper::getInstance()->updateFormulaReferences(
+            $value,
+            'A' . $sourceRow,
+            0,
+            $offset,
+            $sheet->getTitle()
+        );
     }
 
     private function copyRowFormatting(Worksheet $sheet, int $sourceRow, int $targetRow, int $highestColumnIndex): void

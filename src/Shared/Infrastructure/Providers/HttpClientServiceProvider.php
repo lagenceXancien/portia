@@ -6,6 +6,8 @@ namespace Shared\Infrastructure\Providers;
 
 use Application;
 use Psr\Http\Client\ClientInterface;
+use Shared\Infrastructure\Http\GuardedClientInterface;
+use Shared\Infrastructure\Http\GuardedHttpClient;
 use Shared\Infrastructure\ServiceProviderInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
@@ -30,12 +32,20 @@ class HttpClientServiceProvider implements ServiceProviderInterface
         $app
             ->set(HttpClientInterface::class, $nativeClient)
             ->set(ClientInterface::class, $psrClient->withOptions($this->clientOptions()));
+
+        // For URLs a user supplied. Refuses private and reserved addresses
+        // and re-checks every redirect.
+        $app->set(GuardedClientInterface::class, GuardedHttpClient::class);
     }
 
     /**
      * The options of every outbound call to a provider. A silent provider
      * used to hold a process for 600 seconds; the idle timeout is now two
-     * minutes, and only the total duration keeps the long generations.
+     * minutes. The total wall-clock ceiling stays: without it a server that
+     * trickles a byte every few minutes holds the request open forever, and
+     * provider synchronization runs inside library reads
+     * (ReadItemRequestHandler), so that hang lands on a user waiting for a
+     * page, not on a background job.
      *
      * @return array<string, mixed>
      */

@@ -21,7 +21,9 @@ use Twig\Loader\FilesystemLoader;
 /**
  * C2-37: a transport failure is retried, then reported to the caller and
  * to the operators. Before this correction sendTemplate() swallowed every
- * error: the caller believed the e-mail was sent.
+ * error: the caller believed the e-mail was sent. sendTemplateOrFail() is
+ * the call whose caller depends on the outcome; sendTemplate() stays best
+ * effort and only raises the alert (EmailDeliveryAlertTest).
  */
 final class EmailServiceDeliveryTest extends TestCase
 {
@@ -35,7 +37,7 @@ final class EmailServiceDeliveryTest extends TestCase
         );
         $logger->expects(self::never())->method('critical');
 
-        $this->service($transport, $logger)->sendTemplate('client@example.test');
+        $this->service($transport, $logger)->sendTemplateOrFail('client@example.test');
 
         self::assertSame(2, $transport->attempts);
         self::assertSame(1, $transport->sent);
@@ -53,7 +55,7 @@ final class EmailServiceDeliveryTest extends TestCase
         );
 
         try {
-            $this->service($transport, $logger)->sendTemplate('client@example.test');
+            $this->service($transport, $logger)->sendTemplateOrFail('client@example.test');
             self::fail('The delivery failure was swallowed.');
         } catch (EmailDeliveryException $exception) {
             self::assertSame(EmailService::DELIVERY_ATTEMPTS, $exception->attempts);
@@ -71,7 +73,7 @@ final class EmailServiceDeliveryTest extends TestCase
         $logger->expects(self::once())->method('critical');
 
         try {
-            $this->service($transport, $logger)->sendTemplate('not an address');
+            $this->service($transport, $logger)->sendTemplateOrFail('not an address');
             self::fail('An invalid address was accepted.');
         } catch (EmailDeliveryException $exception) {
             self::assertSame(1, $exception->attempts);
@@ -86,14 +88,14 @@ final class EmailServiceDeliveryTest extends TestCase
 
         $this->expectException(EmailDeliveryException::class);
 
-        $this->service($transport, null)->sendTemplate('client@example.test', '@emails/does-not-exist.twig');
+        $this->service($transport, null)->sendTemplateOrFail('client@example.test', '@emails/does-not-exist.twig');
     }
 
     public function testWithoutALoggerTheFailureIsStillReportedToTheCaller(): void
     {
         $this->expectException(EmailDeliveryException::class);
 
-        $this->service($this->transport(failures: 10), null)->sendTemplate('client@example.test');
+        $this->service($this->transport(failures: 10), null)->sendTemplateOrFail('client@example.test');
     }
 
     private function service(TransportInterface $transport, ?LoggerInterface $logger): EmailService

@@ -606,3 +606,42 @@ vulnerabilities:
       esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
     approver: "Ben-infosoluce (propriétaire du dépôt), approbation attendue dans la revue de la PR #11"
     expired_at: 2027-01-04
+
+  - id: CVE-2026-78667
+    # HIGH: net/http: golang: Denial of Service via crafted HTTP (published after the merge)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves (L'Agence X), accord donné le 16/10/2026 pour la branche fusion/v51 ; à confirmer dans la revue de la PR de fusion"
+    expired_at: 2027-01-04
+
+  - id: CVE-2026-78669
+    # HIGH: net/http: net/http/internal/http2: golang.org/x/net/http2 (published after the merge)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves (L'Agence X), accord donné le 16/10/2026 pour la branche fusion/v51 ; à confirmer dans la revue de la PR de fusion"
+    expired_at: 2027-01-04
+
+  - id: CVE-2026-97031
+    # HIGH: crypto/tls: golang: crypto/tls: Denial of Service (published after the merge)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves (L'Agence X), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild jusqu'à la mise à jour de Vite ; à confirmer dans la revue de la PR de fusion"
+    expired_at: 2027-01-04

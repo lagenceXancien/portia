@@ -25,6 +25,8 @@ class CategoryResource implements JsonSerializable
         return [
             'id' => $category->getId(),
             'title' => $category->getTitle(),
+            'is_for_promptkit' => $category->isForPromptKit(),
+            'is_for_assistants' => $category->isForAssistants(),
             'created_at' => new DateTimeResource($category->getCreatedAt()),
             'updated_at' => new DateTimeResource($category->getUpdatedAt()),
         ];

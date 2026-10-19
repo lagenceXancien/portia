@@ -173,9 +173,7 @@ payout({{ payout|json_encode|raw }})
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Approve payout') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>
@@ -210,9 +208,7 @@ payout({{ payout|json_encode|raw }})
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Reject payout') }}</h2>
 
-					<button class="flex justify-center items-center w-8 h-8 rounded-full border border-transparent bg-line-dimmed hover:border-line" @click="modal.close()" type="button">
-						<i class="text-xl ti ti-x"></i>
-					</button>
+					{% include "/snippets/modal-close.twig" %}
 				</div>
 
 				<div>

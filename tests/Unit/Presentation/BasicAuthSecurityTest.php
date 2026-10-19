@@ -166,7 +166,7 @@ final class BasicAuthSecurityTest extends TestCase
                 throw new UserNotFoundException($email);
             },
         );
-        $commandHandler = new BasicAuthCommandHandler($users);
+        $commandHandler = new BasicAuthCommandHandler($users, new PasswordVerificationDecoy($this->cache));
 
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->method('dispatch')->willReturnCallback(

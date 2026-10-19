@@ -353,12 +353,15 @@ class Stripe implements CardPaymentGatewayInterface
     ): Customer {
         $ws = $order->getWorkspace();
         $user = $ws->getOwner();
+        $contactEmail = $user->requireContactEmail()->value;
 
         $customer = null;
 
         try {
             $customers = $this->client->customers->search([
-                'query' => 'email:"' . $user->getEmail()->value . '" AND metadata["user_id"]:"' . (string) $user->getId()->getValue() . '"',
+                'query' => 'email:"' . $contactEmail
+                    . '" AND metadata["user_id"]:"'
+                    . (string) $user->getId()->getValue() . '"',
             ]);
 
             $customer = $customers->data[0] ?? null;
@@ -382,7 +385,7 @@ class Stripe implements CardPaymentGatewayInterface
 
                 foreach ($customers->data as $c) {
                     if (
-                        $c->email == $user->getEmail()->value
+                        $c->email == $contactEmail
                         && isset($c->metadata->user_id)
                         && $c->metadata->user_id == (string) $user->getId()->getValue()
                         && !$c->isDeleted()
@@ -400,7 +403,7 @@ class Stripe implements CardPaymentGatewayInterface
         }
 
         $params = [
-            'email' => $user->getEmail()->value,
+            'email' => $contactEmail,
             'name' => $user->getFirstName()->value . ' ' . $user->getLastName()->value,
             'metadata' => [
                 'user_id' => (string) $user->getId()->getValue(),

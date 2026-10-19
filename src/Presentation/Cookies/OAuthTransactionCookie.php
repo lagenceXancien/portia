@@ -16,6 +16,7 @@ final class OAuthTransactionCookie extends Cookie
         string $browserBinding,
         DateTimeImmutable $expiresAt,
         string $provider,
+        ?string $path = null,
     ) {
         $secure = (new CookieSecurityPolicy())->isSecure();
         $prefix = (string) env('COOKIE_PREFIX', '');
@@ -24,7 +25,7 @@ final class OAuthTransactionCookie extends Cookie
             $prefix . self::nameForState($state),
             $browserBinding,
             $expiresAt,
-            '/auth/' . rawurlencode($provider),
+            $path ?? '/auth/' . rawurlencode($provider),
             '',
             secure: $secure,
             httpOnly: true,

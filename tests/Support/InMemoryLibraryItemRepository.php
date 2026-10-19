@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ExternalId;
@@ -72,6 +73,28 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         return $this;
     }
 
+    public function filterPublic(): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool => $item->getVisibility() === Visibility::PUBLIC,
+        );
+        return $clone;
+    }
+
+    public function filterById(Id|array $ids): static
+    {
+        $ids = $ids instanceof Id ? [$ids] : $ids;
+        $allowed = array_fill_keys(array_map(static fn(Id $id): string => (string) $id, $ids), true);
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool => isset($allowed[(string) $item->getId()]),
+        );
+        return $clone;
+    }
+
     public function filterByState(State ...$states): static
     {
         return $this;
@@ -82,6 +105,22 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         return $this;
     }
 
+    public function filterByCommunity(): static
+    {
+        return $this;
+    }
+
+    public function filterByPinned(): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool => $item->isPinned()
+        );
+
+        return $clone;
+    }
+
     public function filterByModel(Model $model): static
     {
         return $this;
@@ -90,6 +129,34 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
     public function excludeMetaKey(string $key): static
     {
         return $this;
+    }
+
+    public function filterTrashed(): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter($clone->items, static fn (AbstractLibraryItemEntity $item): bool => $item->isTrashed());
+
+        return $clone;
+    }
+
+    public function withMetaKey(string $key): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter($clone->items, static fn (AbstractLibraryItemEntity $item): bool => $item->getMeta($key) !== null);
+
+        return $clone;
+    }
+
+    public function filterByMetaValue(string $key, string $value): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool
+                => (string) $item->getMeta($key) === $value
+        );
+
+        return $clone;
     }
 
     public function createdAfter(DateTimeInterface $date): static
@@ -107,11 +174,60 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         return $this;
     }
 
+    public function filterByMemoryHash(string $hash): static
+    {
+        // Clone, comme filterById() et comme le depot Doctrine : un filtre ne
+        // doit pas amputer le jeu de donnees pour les appels suivants.
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool => $item instanceof MemoryEntity
+                && $item->getMemoryHash() === $hash
+        );
+
+        return $clone;
+    }
+
+    public function searchMemoryContent(string $terms): static
+    {
+        // Contrairement a search(), ce double filtre reellement : sinon un
+        // test sur la recherche de souvenirs ne prouverait rien.
+        $needle = mb_strtolower($terms);
+
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static function (AbstractLibraryItemEntity $item) use ($needle): bool {
+                if (!$item instanceof MemoryEntity) {
+                    return false;
+                }
+
+                return str_contains(
+                    mb_strtolower((string) $item->getContent()->value),
+                    $needle
+                );
+            }
+        );
+
+        return $clone;
+    }
+
     public function excludeTemporary(): static
     {
         $this->items = array_filter(
             $this->items,
             static fn(AbstractLibraryItemEntity $item): bool => !$item->isTemporary()
+        );
+
+        return $this;
+    }
+
+    public function filterByPrivateSession(\Ai\Domain\ValueObjects\PrivateSessionId $session): static
+    {
+        $this->items = array_filter(
+            $this->items,
+            static fn(AbstractLibraryItemEntity $item): bool => $session->value !== null
+                && $item->getPrivateSession()->equals($session)
         );
 
         return $this;

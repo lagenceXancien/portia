@@ -27,9 +27,9 @@
 					<i class="text-xl ti ti-chevron-down"></i>
 				</button>
 
-				<div class="w-60 menu" @click="$el.removeAttribute('data-open')" x-ref="usermenu">
+				<div class="min-w-60 menu" @click="$el.removeAttribute('data-open')" x-ref="usermenu">
 					<div class="flex flex-col gap-1">
-						<a href="app/account" class="menu-item">
+						<a href="app/settings/account" class="menu-item">
 							<x-avatar class="bg-accent text-accent-content" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 
 							<div class="max-w-[156px]">
@@ -48,14 +48,14 @@
 							<ul>
 								{% if view_namespace == 'admin' %}
 									<li>
-										<a href="app" class="menu-item">
+										<a href="app" class="menu-item" data-shortcut="switch_area">
 											<i class="text-2xl ti ti-sparkles"></i>
 											{{ p__('button', 'Switch to app') }}
 										</a>
 									</li>
 								{% else %}
 									<li>
-										<a href="admin/presets" class="menu-item">
+										<a href="admin" class="menu-item" data-shortcut="switch_area">
 											<i class="text-2xl ti ti-lock-cog"></i>
 											{{ p__('button', 'Switch to admin') }}
 										</a>
@@ -68,7 +68,7 @@
 							<hr class="border-t border-line-dimmed">
 
 							<ul>
-								<li><a href="app/documents" class="menu-item"><i class="text-2xl ti ti-files"></i>{{ p__('button', 'Documents') }}</a></li>
+								<li><a href="app/library/documents" class="menu-item"><i class="text-2xl ti ti-files"></i>{{ p__('button', 'Documents') }}</a></li>
 
 								<li><a href="app/billing" class="menu-item"><i class="text-2xl ti ti-credit-card"></i>{{ p__('button', 'Billing') }}</a></li>
 							</ul>
@@ -77,7 +77,9 @@
 						<hr class="border-t border-line-dimmed">
 
 						<ul>
-							<li><a href="app/account" class="menu-item"><i class="text-2xl ti ti-user-circle"></i>{{ p__('button', 'Account') }}</a></li>
+							<li><a href="app/settings/account" class="menu-item"><i class="text-2xl ti ti-user-circle"></i>{{ p__('button', 'Account') }}</a></li>
+
+							<li><a href="app/settings" class="menu-item"><i class="text-2xl ti ti-settings"></i>{{ p__('button', 'Settings') }}</a></li>
 
 							<li><a href="logout" class="menu-item"><i class="text-2xl ti ti-logout"></i>{{ p__('button', 'Logout') }}</a></li>
 						</ul>

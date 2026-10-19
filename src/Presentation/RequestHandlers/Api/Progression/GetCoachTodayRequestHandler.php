@@ -206,37 +206,37 @@ class GetCoachTodayRequestHandler extends CoachEndpointApi implements RequestHan
 
             if ($sourceCount > 0) {
                 return sprintf(
-                    'Ta séance d’aujourd’hui s’appuie sur %d source%s récente%s.',
-                    $sourceCount,
-                    $sourceCount > 1 ? 's' : '',
-                    $sourceCount > 1 ? 's' : ''
+                    $sourceCount > 1
+                        ? __('Today’s session draws on %d recent sources.')
+                        : __('Today’s session draws on %d recent source.'),
+                    $sourceCount
                 );
             }
 
-            return sprintf('Prêt pour une nouvelle séance : %s.', $session->getTitle());
+            return sprintf(__('Ready for a new session: %s.'), $session->getTitle());
         }
 
         if ($generation?->getReason() === CoachGenerationReason::INSUFFICIENT_SOURCES) {
-            return 'Je ne trouve pas encore de source exploitable pour ce programme.';
+            return __('I can’t find a usable source for this program yet.');
         }
 
         if ($generation?->getReason() === CoachGenerationReason::QUALITY_REJECTED) {
             if ($context->sourceCount() >= 5 || in_array($context->status(), ['usable', 'strong'], true)) {
-                return 'J’ai trouvé des sources, mais je dois renforcer la séance. Réessayer.';
+                return __('I found sources, but I need to strengthen the session. Try again.');
             }
 
-            return 'J’ai trouvé des sources, mais la séance n’est pas encore assez fiable.';
+            return __('I found sources, but the session isn’t reliable enough yet.');
         }
 
         if ($state === 'no_session' && $context->sourceCount() === 0) {
-            return 'Je ne trouve pas encore de source exploitable pour ce programme.';
+            return __('I can’t find a usable source for this program yet.');
         }
 
         return match ($state) {
-            'preparing' => 'Je prépare une séance fiable à partir de ton travail récent.',
-            'blocked' => 'La séance n’est pas encore prête. Je ne veux pas te donner une réponse approximative.',
-            'failed' => 'La séance n’a pas pu être préparée maintenant. Tu peux réessayer.',
-            default => 'Prépare une première séance fiable à partir de ton travail récent.',
+            'preparing' => __('I’m preparing a reliable session from your recent work.'),
+            'blocked' => __('The session isn’t ready yet. I’d rather not give you a rough answer.'),
+            'failed' => __('The session couldn’t be prepared right now. You can try again.'),
+            default => __('Prepare a first reliable session from your recent work.'),
         };
     }
 
