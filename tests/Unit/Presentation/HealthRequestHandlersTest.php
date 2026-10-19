@@ -14,6 +14,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use RuntimeException;
 use Psr\SimpleCache\CacheInterface;
 use Presentation\RequestHandlers\Health\ConfigurationProbe;
+use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 use Presentation\RequestHandlers\Health\HealthRequestHandler;
 use Presentation\RequestHandlers\Health\LivenessRequestHandler;
 use Presentation\RequestHandlers\Health\ReadinessRequestHandler;
@@ -167,24 +168,33 @@ final class HealthRequestHandlersTest extends TestCase
         self::assertStringNotContainsString(str_repeat('k', 32), (string) $response->getBody());
     }
 
+    /** The recette keeps its BYOK keyring in a protected file, not in the environment. */
+    public function testAKeyringKeptInItsProtectedFileIsConfigured(): void
+    {
+        $file = $this->writableDirectory . '/byok-kek-keyring.json';
+        file_put_contents($file, self::KEYRING);
+
+        self::assertTrue((new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider('{}', 1, $file)))->isConfigured());
+    }
+
     /**
      * @return iterable<string, array{callable(): ConfigurationProbe}>
      */
     public static function incompleteConfigurations(): iterable
     {
         yield 'no BYOK keyring version' => [
-            static fn (): ConfigurationProbe => new ConfigurationProbe(0, self::KEYRING)
+            static fn (): ConfigurationProbe => new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 0))
         ];
-        yield 'empty BYOK keyring' => [static fn (): ConfigurationProbe => new ConfigurationProbe(1, '{}')];
+        yield 'empty BYOK keyring' => [static fn (): ConfigurationProbe => new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider('{}', 1))];
         yield 'no audit keyring' => [static function (): ConfigurationProbe {
             $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION'] = '0';
 
-            return new ConfigurationProbe(1, self::KEYRING);
+            return new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1));
         }];
         yield 'no session key' => [static function (): ConfigurationProbe {
             $_ENV['JWT_TOKEN'] = '';
 
-            return new ConfigurationProbe(1, self::KEYRING);
+            return new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1));
         }];
     }
 
@@ -194,7 +204,7 @@ final class HealthRequestHandlersTest extends TestCase
         $handler = new ReadinessRequestHandler(
             $this->entityManager(true),
             $this->storage(),
-            new ConfigurationProbe(1, self::KEYRING),
+            new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1)),
             $heartbeat,
             true,
             true,
@@ -226,7 +236,7 @@ final class HealthRequestHandlersTest extends TestCase
         $handler = new ReadinessRequestHandler(
             $entityManager,
             $this->storage(),
-            new ConfigurationProbe(1, self::KEYRING),
+            new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1)),
             cache: $cache,
         );
 
@@ -249,7 +259,7 @@ final class HealthRequestHandlersTest extends TestCase
         $response = (new ReadinessRequestHandler(
             $this->entityManager(true),
             $this->storage(),
-            new ConfigurationProbe(1, self::KEYRING),
+            new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1)),
             cache: $cache,
         ))->handle(ServerRequestFactory::fromGlobals());
 
@@ -301,7 +311,7 @@ final class HealthRequestHandlersTest extends TestCase
         return new ReadinessRequestHandler(
             $entityManager,
             $storage ?? $this->storage(),
-            $configuration ?? new ConfigurationProbe(1, self::KEYRING),
+            $configuration ?? new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1)),
         );
     }
 
