@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Health;
 
-use Easy\Container\Attributes\Inject;
+use Throwable;
+use Workspace\Infrastructure\Security\KeyEncryptionKeyProviderInterface;
 
 /**
  * Whether the secrets the application cannot work without are present:
@@ -14,10 +15,7 @@ use Easy\Container\Attributes\Inject;
 final class ConfigurationProbe
 {
     public function __construct(
-        #[Inject('config.security.byok_kek_current_version')]
-        private int $byokKeyVersion = 0,
-        #[Inject('config.security.byok_kek_keyring')]
-        private string $byokKeyring = '{}',
+        private KeyEncryptionKeyProviderInterface $byokKeys,
     ) {
     }
 
@@ -26,7 +24,23 @@ final class ConfigurationProbe
         return trim((string) env('JWT_TOKEN', '')) !== ''
             && (int) env('AUDIT_LOG_HMAC_CURRENT_VERSION', 0) >= 1
             && trim((string) env('AUDIT_LOG_HMAC_KEYS', '{}')) !== '{}'
-            && $this->byokKeyVersion >= 1
-            && trim($this->byokKeyring) !== '{}';
+            && $this->byokKeyringIsReady();
+    }
+
+    /**
+     * The provider in use answers: the keyring may come from BYOK_KEK_KEYRING,
+     * from the protected file BYOK_KEK_KEYRING_FILE (the recette) or from a
+     * KMS adapter; reading the environment variable alone took a working
+     * server out of service.
+     */
+    private function byokKeyringIsReady(): bool
+    {
+        try {
+            $this->byokKeys->assertReady();
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }
