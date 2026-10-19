@@ -128,7 +128,13 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
 
         try {
             // The image comes back in one block, once it is drawn.
-            $resp = $this->client->sendRequest('POST', $endpoint, $data, headers: $headers, timeout: Client::BLOCK_ANSWER_TIMEOUT);
+            $resp = $this->client->sendRequest(
+                'POST',
+                $endpoint,
+                $data,
+                headers: $headers,
+                timeout: Client::BLOCK_ANSWER_TIMEOUT,
+            );
         } finally {
             $this->billing->release($workspace, $estimate, $model);
         }

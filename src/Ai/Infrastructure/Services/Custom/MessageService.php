@@ -139,7 +139,13 @@ class MessageService extends AbstractBaseService implements
             // Several models answer, then one merges them: nothing arrives before
             // the end, so the call may stay silent beyond the two-minute idle limit
             // of streamed calls; the ten-minute ceiling of every call still holds (C2-23).
-            $resp = $this->client->sendRequest($model, 'POST', '/chat/completions', $body, timeout: self::FUSION_TIMEOUT);
+            $resp = $this->client->sendRequest(
+                $model,
+                'POST',
+                '/chat/completions',
+                $body,
+                timeout: self::FUSION_TIMEOUT,
+            );
             $data = json_decode(
                 $resp->getBody()->getContents(),
                 flags: JSON_THROW_ON_ERROR
