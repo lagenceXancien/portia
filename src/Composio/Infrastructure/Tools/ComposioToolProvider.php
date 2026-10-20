@@ -131,10 +131,14 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         $words = array_filter(preg_split('/\W+/u', mb_strtolower($query)) ?: []);
         $lines = [];
         foreach ($this->memoOffer as $key => $entry) {
-            if ($entry['toolkit'] !== $toolkit) { continue; }
+            if ($entry['toolkit'] !== $toolkit) {
+                continue;
+            }
             $text = mb_strtolower($key . ' ' . $entry['summary']);
             $score = 0;
-            foreach ($words as $word) { $score += str_contains($text, $word) ? 1 : 0; }
+            foreach ($words as $word) {
+                $score += str_contains($text, $word) ? 1 : 0;
+            }
             $lines[] = [$score, $key . ' — ' . $entry['summary'] . ($entry['asks'] ? ' (asks the person first)' : '')];
         }
         usort($lines, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
@@ -169,7 +173,12 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         if ($this->memoOffer === null) {
             $this->memoOffer = [];
             foreach ($this->actions($message) as $key => [$toolkit, $tool, $description, $asks]) {
-                $this->memoOffer[$key] = ['toolkit' => $toolkit, 'tool' => $tool, 'summary' => self::summary($description), 'asks' => $asks];
+                $this->memoOffer[$key] = [
+                    'toolkit' => $toolkit,
+                    'tool' => $tool,
+                    'summary' => self::summary($description),
+                    'asks' => $asks,
+                ];
             }
         }
 

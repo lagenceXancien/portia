@@ -91,8 +91,11 @@ class Helper
         // on every message of a conversation).
         if (str_starts_with($body['model'], 'anthropic/')) {
             foreach ($body['messages'] ?? [] as $i => $entry) {
-                if (($entry['role'] ?? null) === 'system' && is_string($entry['content'] ?? null) && $entry['content'] !== '') {
-                    $body['messages'][$i]['content'] = [['type' => 'text', 'text' => $entry['content'], 'cache_control' => ['type' => 'ephemeral']]];
+                $content = $entry['content'] ?? null;
+                if (($entry['role'] ?? null) === 'system' && is_string($content) && $content !== '') {
+                    $body['messages'][$i]['content'] = [
+                        ['type' => 'text', 'text' => $content, 'cache_control' => ['type' => 'ephemeral']],
+                    ];
                     break;
                 }
             }

@@ -55,9 +55,20 @@ final class ComposioLoadActionsTool implements ToolListChangingInterface
         return [
             'type' => 'object',
             'properties' => [
-                'toolkit' => ['type' => 'string', 'enum' => array_keys($this->toolkits), 'description' => 'The connected app.'],
-                'query' => ['type' => 'string', 'description' => 'Optional words to narrow the list, e.g. "send email".'],
-                'actions' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Action names from the list to load as tools.'],
+                'toolkit' => [
+                    'type' => 'string',
+                    'enum' => array_keys($this->toolkits),
+                    'description' => 'The connected app.',
+                ],
+                'query' => [
+                    'type' => 'string',
+                    'description' => 'Optional words to narrow the list, e.g. "send email".',
+                ],
+                'actions' => [
+                    'type' => 'array',
+                    'items' => ['type' => 'string'],
+                    'description' => 'Action names from the list to load as tools.',
+                ],
             ],
             'required' => ['toolkit'],
         ];
@@ -80,7 +91,10 @@ final class ComposioLoadActionsTool implements ToolListChangingInterface
         $free = new CreditCount(0);
         $toolkit = (string) ($params['toolkit'] ?? '');
         if (!isset($this->toolkits[$toolkit])) {
-            return new CallResponse('Unknown app. Connected apps: ' . implode(', ', array_keys($this->toolkits)) . '.', $free);
+            return new CallResponse(
+                'Unknown app. Connected apps: ' . implode(', ', array_keys($this->toolkits)) . '.',
+                $free
+            );
         }
 
         $wanted = array_values(array_filter(array_map('strval', (array) ($params['actions'] ?? []))));
