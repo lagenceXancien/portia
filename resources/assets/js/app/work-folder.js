@@ -26,6 +26,141 @@ export const folderPath = (folder) => [
   folder?.name,
 ].filter(Boolean).join(' / ');
 
+/**
+ * Every folder of the workspace with its path, for the "Inside folder" and
+ * "Move to" pickers, sorted by path.
+ */
+export async function fetchFolderPaths() {
+  const folders = [];
+  let cursor = null;
+  // ponytail: stops at 10 pages (500 folders); a searchable picker
+  // backed by ?query= is the upgrade if a workspace grows past that.
+  for (let page = 0; page < 10; page += 1) {
+    const response = await api.get('/work-folders', {
+      view: 'all', limit: 50, sort: 'name:asc', ...(cursor ? { cursor } : {}),
+    });
+    folders.push(...(response.data.data || []));
+    cursor = response.data.next_cursor;
+    if (!response.data.has_more || !cursor) {
+      break;
+    }
+  }
+
+  return folders
+    .map((folder) => ({ ...folder, path: folderPath(folder) }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * "Move…": pick where a project goes, see who gains or loses access, confirm.
+ * Spread into an Alpine component; `afterMove(folder)` reloads what it shows.
+ */
+export const folderMover = () => ({
+  moveTarget: null,
+  moveDestination: '',
+  moveCandidates: [],
+  movePreview: null,
+  moveLoading: false,
+  moveProcessing: false,
+  moveError: '',
+
+  canMove(folder) {
+    // A client stays at the top: only projects and subfolders move, by
+    // someone allowed to, and not from the trash.
+    return Boolean(folder)
+      && folder.type !== 'client'
+      && !folder.trash?.deleted_at
+      && folder.access?.capabilities?.move !== false;
+  },
+
+  async openMove(folder) {
+    if (!this.canMove(folder)) {
+      return;
+    }
+    this.moveTarget = folder;
+    this.moveDestination = folder.parent?.id || '';
+    this.movePreview = null;
+    this.moveError = '';
+    this.moveLoading = true;
+    window.modal.open('work-folder-move');
+    try {
+      const id = String(folder.id);
+      // Not into itself nor into one of its own subfolders.
+      this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
+        && !(candidate.ancestors || []).some((ancestor) => String(ancestor.id) === id));
+    } finally {
+      this.moveLoading = false;
+    }
+  },
+
+  moveDestinationPath() {
+    if (!this.moveDestination) {
+      return __('Top level, unfiled');
+    }
+    return this.moveCandidates.find((candidate) => String(candidate.id) === String(this.moveDestination))?.path || '';
+  },
+
+  moveIsNoop() {
+    return String(this.moveDestination || '') === String(this.moveTarget?.parent?.id || '');
+  },
+
+  previewMove() {
+    this.movePreview = null;
+    this.moveError = '';
+    if (!this.moveTarget || this.moveIsNoop()) {
+      return Promise.resolve();
+    }
+    const destination = this.moveDestination;
+    return api.post(`/access/work_folder/${this.moveTarget.id}/move-preview`, { folder_id: destination || null }, { errorHandler: false })
+      .then((response) => {
+        if (destination === this.moveDestination) {
+          this.movePreview = response.data;
+        }
+      })
+      .catch(() => {
+        this.moveError = __('This folder cannot be moved there.');
+      });
+  },
+
+  moveAccessSummary() {
+    const preview = this.movePreview;
+    if (!preview) {
+      return '';
+    }
+    const gained = (preview.gained || []).length;
+    const lost = (preview.lost || []).length;
+    const changed = (preview.changed || []).length;
+    if (!gained && !lost && !changed) {
+      return __('Access stays the same.');
+    }
+    const say = (count, one, many) => (count === 1 ? one : many.replace(':count', count));
+    return [
+      gained ? say(gained, __('1 person gains access'), __(':count people gain access')) : null,
+      lost ? say(lost, __('1 person loses access'), __(':count people lose access')) : null,
+      changed ? say(changed, __('1 person changes role'), __(':count people change role')) : null,
+    ].filter(Boolean).join(' · ');
+  },
+
+  confirmMove() {
+    if (!this.movePreview || this.moveProcessing) {
+      return;
+    }
+    this.moveProcessing = true;
+    api.post(`/access/work_folder/${this.moveTarget.id}/move`, {
+      folder_id: this.moveDestination || null,
+      fingerprint: this.movePreview.fingerprint,
+    })
+      .then(() => {
+        window.modal.close('work-folder-move');
+        toast.success(__('Folder moved.'));
+        this.afterMove?.(this.moveTarget);
+      })
+      .finally(() => {
+        this.moveProcessing = false;
+      });
+  },
+});
+
 const blankWorkSystemDraft = () => ({
   root_name: '',
   profile: '',
@@ -200,11 +335,13 @@ const blankInspector = () => ({
 
 export function workFolderView() {
   Alpine.data('workFolders', () => ({
+    ...folderMover(),
     folders: [],
     rootFolders: [],
     selectedFolderId: null,
     selectedFolder: null,
-    view: 'recent',
+    view: 'tree',
+    expanded: {},
     sort: 'recent',
     isLoading: true,
     isLoadingMore: false,
@@ -274,7 +411,10 @@ export function workFolderView() {
             return null;
           }
 
-          const folders = (response.data.data || []).map(withTitle);
+          const folders = (response.data.data || []).map(withTitle).map((folder) => ({ ...folder, _depth: 0 }));
+          if (reset) {
+            this.expanded = {};
+          }
           this.folders = reset ? folders : [...this.folders, ...folders];
           this.hasMore = Boolean(response.data.has_more);
           this.nextCursor = response.data.next_cursor || '';
@@ -305,29 +445,22 @@ export function workFolderView() {
 
     /** Every folder a new one can go into: clients and projects, by path. */
     async fetchRootFolders() {
-      const folders = [];
-      let cursor = null;
-      // ponytail: stops at 10 pages (500 folders); a searchable picker
-      // backed by ?query= is the upgrade if a workspace grows past that.
-      for (let page = 0; page < 10; page += 1) {
-        const response = await api.get('/work-folders', {
-          view: 'all', limit: 50, sort: 'name:asc', ...(cursor ? { cursor } : {}),
-        });
-        folders.push(...(response.data.data || []));
-        cursor = response.data.next_cursor;
-        if (!response.data.has_more || !cursor) {
-          break;
-        }
-      }
+      this.rootFolders = await fetchFolderPaths();
+    },
 
-      this.rootFolders = folders
-        .map((folder) => ({ ...folder, path: folderPath(folder) }))
-        .sort((a, b) => a.path.localeCompare(b.path));
+    afterMove() {
+      this.fetch({ reset: true });
+      this.fetchRootFolders();
     },
 
     /** The parent picked in the creation form, to say what the new folder becomes. */
     selectedParent() {
       return this.rootFolders.find((folder) => folder.id === this.model.parent_id) || null;
+    },
+
+    /** The tree shows the top level and opens on demand; a search lists matches with their path. */
+    isTree() {
+      return this.view === 'tree' && !this.query.trim();
     },
 
     params({ reset = true } = {}) {
@@ -337,6 +470,14 @@ export function workFolderView() {
         sort: this.sort,
         view: this.view,
       };
+
+      if (this.view === 'tree') {
+        params.view = 'all';
+        params.sort = 'name:asc';
+        if (!this.query.trim()) {
+          params.root = 1;
+        }
+      }
 
       if (this.query.trim()) {
         params.query = this.query.trim();
@@ -352,6 +493,12 @@ export function workFolderView() {
     views() {
       return [
         {
+          id: 'tree',
+          label: __('Tree'),
+          icon: 'ti ti-binary-tree-2',
+          description: __('Clients, their projects and subfolders. Open a line to see what it holds.'),
+        },
+        {
           id: 'actionable',
           label: __('To handle'),
           icon: 'ti ti-list-check',
@@ -364,45 +511,28 @@ export function workFolderView() {
           description: __('Most recently active folders, newest first.'),
         },
         {
-          id: 'clients',
-          label: __('Clients'),
-          icon: 'ti ti-building',
-          description: __('Root client folders and their working context.'),
-        },
-        {
-          id: 'projects',
-          label: __('All projects'),
-          icon: 'ti ti-folder',
-          description: __('All project folders, filed or not.'),
-        },
-        {
-          id: 'unfiled',
-          label: __('Unfiled'),
-          icon: 'ti ti-inbox',
-          description: __('Projects with no parent client, to file later.'),
-        },
-        {
           id: 'shared_with_me',
           label: __('Shared with me'),
           icon: 'ti ti-user-share',
           description: __('Folders you can access through direct or workspace sharing, even if their parent stays hidden.'),
         },
-        {
-          id: 'trash',
-          label: __('Trash'),
-          icon: 'ti ti-trash',
-          description: __('Deleted folders, kept for 30 days before they’re automatically purged.'),
-        },
-        {
-          id: 'all',
-          label: __('All'),
-          icon: 'ti ti-layout-list',
-          description: __('All folders, paginated to keep the page fast.'),
-        },
       ];
     },
 
+    /** Reached from the link under the list, not from the tabs. */
+    trashView() {
+      return {
+        id: 'trash',
+        label: __('Trash'),
+        icon: 'ti ti-trash',
+        description: __('Deleted folders, kept for 30 days before they’re automatically purged.'),
+      };
+    },
+
     currentView() {
+      if (this.view === 'trash') {
+        return this.trashView();
+      }
       return this.views().find((view) => view.id === this.view) || this.views()[0];
     },
 
@@ -426,27 +556,76 @@ export function workFolderView() {
     },
 
     normalizeView(view) {
-      if (view === 'systems') {
-        return 'clients';
+      // The old cuts by type all live in the tree now.
+      if (['systems', 'clients', 'projects', 'unfiled', 'all'].includes(view)) {
+        return 'tree';
       }
 
-      const views = ['actionable', 'recent', 'clients', 'projects', 'unfiled', 'shared_with_me', 'trash', 'all'];
-      return views.includes(view) ? view : 'actionable';
+      const views = ['tree', 'actionable', 'recent', 'shared_with_me', 'trash'];
+      return views.includes(view) ? view : 'tree';
     },
 
     viewFromLegacyType(type) {
-      return {
-        client: 'clients',
-        project: 'projects',
-        system: 'clients',
-      }[type] || null;
+      return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
+    },
+
+    hasChildren(folder) {
+      return this.stat(folder, 'children_count') > 0;
+    },
+
+    isExpanded(folder) {
+      return Boolean(this.expanded[folder.id]);
+    },
+
+    /** Opens a line of the tree in place, or folds it with everything under it. */
+    toggleFolder(folder) {
+      const index = this.folders.findIndex((item) => item.id === folder.id);
+      if (index < 0) {
+        return Promise.resolve();
+      }
+
+      if (this.isExpanded(folder)) {
+        let end = index + 1;
+        while (end < this.folders.length && this.folders[end]._depth > folder._depth) {
+          delete this.expanded[this.folders[end].id];
+          end += 1;
+        }
+        this.folders.splice(index + 1, end - index - 1);
+        delete this.expanded[folder.id];
+        return Promise.resolve();
+      }
+
+      this.expanded[folder.id] = 'loading';
+      // ponytail: first 50 children of a folder; paginate here if one holds more.
+      return api.get('/work-folders', {
+        view: 'all', parent_id: folder.id, include_stats: 1, sort: 'name:asc', limit: 50,
+      })
+        .then((response) => {
+          const at = this.folders.findIndex((item) => item.id === folder.id);
+          if (at < 0 || this.expanded[folder.id] !== 'loading') {
+            return;
+          }
+          const children = (response.data.data || [])
+            .map(withTitle)
+            .map((child) => ({ ...child, _depth: (folder._depth || 0) + 1 }));
+          this.folders.splice(at + 1, 0, ...children);
+          this.expanded[folder.id] = true;
+        })
+        .catch(() => {
+          delete this.expanded[folder.id];
+        });
+    },
+
+    rowIndent(folder) {
+      // The whole line steps in, so each level reads as sitting inside the one above.
+      return this.isTree() && folder._depth ? `margin-inline-start: ${folder._depth * 1.75}rem` : '';
     },
 
     replaceUrl() {
       const params = new URLSearchParams(window.location.search);
       params.delete('type');
 
-      if (this.view && this.view !== 'recent') {
+      if (this.view && this.view !== 'tree') {
         params.set('view', this.view);
       } else {
         params.delete('view');
@@ -811,10 +990,15 @@ export function workFolderView() {
     rowMeta(folder) {
       return [
         folder.type_label || folder.type,
-        (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null,
+        // In the tree the indentation already says where a folder sits.
+        this.isTree() ? null : ((folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null),
         this.stat(folder, 'open_tasks_count') > 0 ? this.statLabel(folder, 'open_tasks_count', __('task'), __('tasks')) : null,
         this.stat(folder, 'links_count') > 0 ? this.statLabel(folder, 'links_count', __('item'), __('items')) : null,
-        this.stat(folder, 'children_count') > 0 ? this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders')) : null,
+        this.stat(folder, 'children_count') > 0
+          ? (folder.type === 'client'
+            ? this.statLabel(folder, 'children_count', __('project'), __('projects'))
+            : this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders')))
+          : null,
       ].filter(Boolean).join(' · ');
     },
 
@@ -944,7 +1128,7 @@ export function workFolderView() {
 
     workSystemTypeLabel(type) {
       const labels = {
-        phase: __('Phase'),
+        phase: __('Project'),
         task: __('Task'),
         checklist: __('Checklist'),
         note: __('Note'),
@@ -963,6 +1147,10 @@ export function workFolderView() {
     workSystemPhases() {
       const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
       return blocks.filter((block) => block?.type === 'phase');
+    },
+
+    workSystemItemsLabel(count) {
+      return count === 1 ? __('1 item') : __(':count items').replace(':count', count);
     },
 
     /** 0 for a phase under the client, 1 for a sub-phase, and so on. */
@@ -1080,6 +1268,27 @@ export function workFolderView() {
   }));
 
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
+    ...folderMover(),
+    childrenLimit: 6,
+    showAllChildren: false,
+
+    visibleChildren() {
+      return this.showAllChildren ? this.children : this.children.slice(0, this.childrenLimit);
+    },
+
+    childMeta(child) {
+      const count = Number(this.childTaskCounts[child?.id] || child?.open_tasks_count || 0);
+      return [
+        count > 0 ? this.childTaskCountLabel(child) : null,
+        child.status !== 'active' ? (child.status_label || child.status) : null,
+        child.summary || null,
+      ].filter(Boolean).join(' · ');
+    },
+
+    afterMove() {
+      window.location.reload();
+    },
+
     folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
     watchEnabled: Boolean(options.watchEnabled),
@@ -1112,8 +1321,8 @@ export function workFolderView() {
     },
     taskComposerOpen: false,
     taskFilter: 'open',
-    // A client holds projects, a project holds tasks: each opens on its own.
-    activePanel: initialFolder?.type === 'client' ? 'children' : 'tasks',
+    // Projects and subfolders show above the tabs; the tabs hold the work.
+    activePanel: initialFolder?.type === 'client' ? 'documents' : 'tasks',
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,

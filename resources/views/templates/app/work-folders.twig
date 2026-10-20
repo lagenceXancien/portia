@@ -42,7 +42,7 @@
 		</div>
 	</div>
 
-	{# Views: one list, cut eight ways. #}
+	{# Views: the tree first, then what needs attention, what moved lately and what others shared. #}
 	<div class="flex flex-col gap-3">
 		<div class="overflow-x-auto scrollbar-hairline">
 			<div class="tabs w-max">
@@ -52,7 +52,12 @@
 			</div>
 		</div>
 
-		<p class="px-3 text-xs text-content-dimmed" x-text="currentViewDescription()"></p>
+		<div class="flex gap-3 justify-between items-center px-3">
+			<p class="text-xs text-content-dimmed" x-text="currentViewDescription()"></p>
+			<template x-if="view === 'trash'">
+				<button type="button" class="text-xs font-semibold hover:underline shrink-0" @click="setView('tree')">{{ p__('button', 'Back to folders') }}</button>
+			</template>
+		</div>
 	</div>
 
 	{# Filters: the library search bar. #}
@@ -99,12 +104,18 @@
 			{% endfor %}
 
 			<template x-for="folder in folders" :key="folder.id">
-				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-show="!isLoading" x-data>
+				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" :style="rowIndent(folder)" x-show="!isLoading" x-data>
 					<template x-if="view !== 'trash'">
 						<a :href="folder.href" class="absolute top-0 left-0 w-full h-full cursor-pointer" :aria-label="folder.name"></a>
 					</template>
 
 					<div class="flex gap-3 items-center min-w-0 md:col-span-8">
+						{# Tree: open or fold the line in place; a leaf keeps the same gutter. #}
+						<template x-if="isTree()">
+							<button type="button" class="relative z-10 flex justify-center items-center size-6 shrink-0 rounded-md text-content-dimmed hover:text-content disabled:invisible" :disabled="!hasChildren(folder)" :aria-expanded="isExpanded(folder) ? 'true' : 'false'" :aria-label="isExpanded(folder) ? `{{ p__('button', 'Fold')|e('js') }}` : `{{ p__('button', 'Open in the tree')|e('js') }}`" @click.stop="toggleFolder(folder)">
+								<i class="ti text-lg" :class="expanded[folder.id] === 'loading' ? 'ti-loader-2 animate-spin' : (isExpanded(folder) ? 'ti-chevron-down' : 'ti-chevron-right')" aria-hidden="true"></i>
+							</button>
+						</template>
 						<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
 
 						<div class="min-w-0">
@@ -141,6 +152,15 @@
 											{{ p__('button', 'Details') }}
 										</button>
 									</li>
+
+									<template x-if="view !== 'trash' && canMove(folder)">
+										<li>
+											<button type="button" class="menu-item" @click="openMove(folder)">
+												<i class="ti ti-folder-symlink"></i>
+												{{ p__('button', 'Move…') }}
+											</button>
+										</li>
+									</template>
 
 									<template x-if="view !== 'trash'">
 										<li>
@@ -183,7 +203,18 @@
 				</button>
 			</div>
 		</template>
+
+		<template x-if="view !== 'trash'">
+			<div class="flex justify-center pt-2">
+				<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="setView('trash')">
+					<i class="ti ti-trash" aria-hidden="true"></i>
+					{{ p__('button', 'Trash') }}
+				</button>
+			</div>
+		</template>
 	</div>
+
+	{% include "snippets/work-folder-move-modal.twig" %}
 
 		<modal-element name="create-work-folder">
 			<x-form>
@@ -381,7 +412,7 @@
 												<h4 class="mt-2" x-text="phase.title"></h4>
 												<p class="mt-0.5 text-xs text-content-dimmed" x-show="workSystemPhaseParentTitle(phase)" x-text="`{{ __('Inside :name')|e('js') }}`.replace(':name', workSystemPhaseParentTitle(phase))"></p>
 											</div>
-											<span class="text-xs text-content-dimmed" x-text="'{{ __(':count items')|e('js') }}'.replace(':count', workSystemBlocksForPhase(phase.key).length)"></span>
+											<span class="text-xs text-content-dimmed" x-text="workSystemItemsLabel(workSystemBlocksForPhase(phase.key).length)"></span>
 										</div>
 										<p class="mt-2 text-sm text-content-dimmed" x-show="phase.description" x-text="phase.description"></p>
 

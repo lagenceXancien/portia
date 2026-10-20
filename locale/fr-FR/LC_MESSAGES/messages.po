@@ -3485,7 +3485,7 @@ msgstr ""
 
 msgctxt "heading"
 msgid "Work folders"
-msgstr "Dossiers de travail"
+msgstr "Dossiers"
 
 #: /resources/views/sections/dashboard/quick-access.twig:55
 msgid "Retrouvez vos clients et projets récents, ou créez un nouveau dossier pour démarrer."
@@ -19615,7 +19615,7 @@ msgstr ""
 
 msgctxt "title"
 msgid "Work folders"
-msgstr "Dossiers de travail"
+msgstr "Dossiers"
 
 #: /resources/views/templates/app/work-folders.twig:15
 msgid "Organize your clients, projects, notes, linked items and AI outputs in context-aware folders."
@@ -46848,3 +46848,108 @@ msgstr "Décochez-la quand chaque sous-dossier a son propre dossier ici."
 
 msgid "Inside :name"
 msgstr "Dans :name"
+
+msgid "Tree"
+msgstr "Arborescence"
+
+msgid "Clients, their projects and subfolders. Open a line to see what it holds."
+msgstr "Les clients, leurs projets et leurs sous-dossiers. Dépliez une ligne pour voir ce qu’elle contient."
+
+msgctxt "button"
+msgid "Fold"
+msgstr "Replier"
+
+msgctxt "button"
+msgid "Open in the tree"
+msgstr "Déplier"
+
+msgctxt "button"
+msgid "Move…"
+msgstr "Déplacer…"
+
+msgctxt "button"
+msgid "Back to folders"
+msgstr "Retour aux dossiers"
+
+msgctxt "button"
+msgid "Trash"
+msgstr "Corbeille"
+
+msgctxt "heading"
+msgid "Move folder"
+msgstr "Déplacer le dossier"
+
+msgctxt "label"
+msgid "Move to"
+msgstr "Vers"
+
+msgctxt "input-value"
+msgid "Top level, unfiled"
+msgstr "Tout en haut, non classé"
+
+msgid "Top level, unfiled"
+msgstr "Tout en haut, non classé"
+
+msgid "Its subfolders, tasks and documents move with it."
+msgstr "Ses sous-dossiers, tâches et documents le suivent."
+
+msgid "The folder is already there."
+msgstr "Le dossier est déjà à cet endroit."
+
+msgid "Access shared directly with this folder is kept."
+msgstr "Les accès partagés directement avec ce dossier sont conservés."
+
+msgctxt "button"
+msgid "Move"
+msgstr "Déplacer"
+
+msgid "This folder cannot be moved there."
+msgstr "Ce dossier ne peut pas être déplacé à cet endroit."
+
+msgid "Access stays the same."
+msgstr "Les accès ne changent pas."
+
+msgid "Folder moved."
+msgstr "Dossier déplacé."
+
+msgctxt "heading"
+msgid "Projects"
+msgstr "Projets"
+
+msgctxt "button"
+msgid "Show fewer"
+msgstr "Afficher moins"
+
+msgid "Show all :count"
+msgstr "Tout afficher (:count)"
+
+msgctxt "button"
+msgid "New subfolder"
+msgstr "Nouveau sous-dossier"
+
+msgid "project"
+msgstr "projet"
+
+msgid "projects"
+msgstr "projets"
+
+msgid "Project"
+msgstr "Projet"
+
+msgid "1 person gains access"
+msgstr "1 personne gagne l’accès"
+
+msgid ":count people gain access"
+msgstr ":count personnes gagnent l’accès"
+
+msgid "1 person loses access"
+msgstr "1 personne perd l’accès"
+
+msgid ":count people lose access"
+msgstr ":count personnes perdent l’accès"
+
+msgid "1 person changes role"
+msgstr "1 personne change de rôle"
+
+msgid ":count people change role"
+msgstr ":count personnes changent de rôle"
