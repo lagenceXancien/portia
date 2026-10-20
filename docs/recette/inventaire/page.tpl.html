@@ -1,0 +1,142 @@
+<title>Portia en détail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Public+Sans:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : sommaire collant à gauche, modules en colonne de lecture à droite ; puces de modules en haut sur téléphone. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#191c22; --muted:#5a616e; --line:#e1e4e9; --accent:#2a46c9; --accent-soft:#e8ecfb; --warn:#9a5b00; --warn-soft:#fbf1e1;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Public Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101217;--surface:#171a21;--fg:#e7e9ee;--muted:#9ba2ae;--line:#2a2f3a;--accent:#8da2ff;--accent-soft:#1d2440;--warn:#f0b25a;--warn-soft:#2b2214;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101217;--surface:#171a21;--fg:#e7e9ee;--muted:#9ba2ae;--line:#2a2f3a;--accent:#8da2ff;--accent-soft:#1d2440;--warn:#f0b25a;--warn-soft:#2b2214;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);padding-inline:16px;padding-block:0 64px}
+a{color:var(--accent)}
+code{font:0.86em var(--mono);background:var(--accent-soft);padding:0.05em 0.35em;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1180px;margin:0 auto}
+.top{padding-block:48px 28px;display:grid;gap:14px;max-width:760px}
+.kicker{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font:700 clamp(34px,6vw,56px)/1.02 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.top p.sum{font-size:17px;color:var(--muted);margin:0;max-width:62ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px 20px;font:13px var(--mono);color:var(--muted);margin:0;padding:0;list-style:none}
+.stats b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--muted);align-items:center}
+.legend span{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--fg)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:40px;align-items:start}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:grid;gap:2px;max-height:calc(100vh - 32px);overflow:auto;padding-bottom:8px}
+.search{display:grid;gap:6px;margin-bottom:14px}
+.search label{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.search input{font:inherit;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search output{font:12px var(--mono);color:var(--muted);min-height:1.2em}
+nav.toc a{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:6px;text-decoration:none;color:var(--fg);font-size:14px}
+nav.toc a small{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--accent-soft);outline:none}
+nav.toc a.on{background:var(--accent-soft);color:var(--accent)}
+main{display:grid;gap:56px;min-width:0}
+.mod{display:grid;gap:22px;min-width:0}
+.modhead{display:grid;gap:8px;padding-bottom:18px;border-bottom:2px solid var(--fg)}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0}
+h2{font:700 clamp(26px,4vw,36px)/1.1 var(--display);letter-spacing:-.015em;margin:0;text-wrap:balance}
+.lede{font-size:16px;margin:0;max-width:68ch}
+.access{margin:0;font-size:14px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.access span{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
+.sub{display:grid;gap:4px;min-width:0}
+h3{font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.feat{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:4px 24px;padding-block:14px;border-top:1px solid var(--line)}
+.feat h4{font:600 15px/1.4 var(--body);margin:0}
+.feat h4 small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.feat > p{grid-column:2;margin:0}
+.feat dl{grid-column:2;margin:0;display:grid;gap:6px}
+.kv{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:10px}
+.kv dt{font:500 11px/1.9 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.kv-pourquoi dd{font-weight:600}
+.kv-qui dt,.kv-cout dt{color:var(--accent)}
+.feat h4 + dl,.feat h4 + p{grid-row:1 / span 2}
+ul.plain{margin:6px 0 0;padding-left:1.1em;display:grid;gap:6px;max-width:72ch}
+.sub > p{margin:6px 0;max-width:72ch}
+.limits{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.limits ul.plain{margin:0}
+.tbl{overflow-x:auto;margin-block:6px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface)}
+details.gaps{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;background:var(--warn-soft)}
+details.gaps summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style-position:inside}
+details.gaps summary small{font:12px var(--mono);color:var(--muted);font-weight:400;margin-left:6px}
+details.gaps summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gapbody{padding:0 16px 14px}
+.gapbody ul.plain{font-size:14px}
+.gapbody .feat{grid-template-columns:1fr}
+.gapbody .feat > p,.gapbody .feat dl{grid-column:1}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);max-width:72ch}
+.hit{background:var(--accent-soft);border-radius:2px}
+@media (max-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:20px}
+  nav.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;display:flex;overflow-x:auto;gap:6px;max-height:none;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+  nav.toc .search{display:none}
+  nav.toc a{white-space:nowrap;border:1px solid var(--line);background:var(--surface)}
+  .msearch{display:grid}
+  .feat{grid-template-columns:minmax(0,1fr)}
+  .feat > p,.feat dl{grid-column:1}
+  .feat h4 + dl,.feat h4 + p{grid-row:auto}
+}
+@media (min-width:861px){.msearch{display:none}}
+@media (max-width:420px){.kv{grid-template-columns:minmax(0,1fr);gap:0}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <p class="kicker">Recette Portia · inventaire du 12 octobre 2026</p>
+    <h1>Portia en détail</h1>
+    <p class="sum">Chaque fonction de Portia, module par module : à quoi elle sert, comment s'en servir et qui y a accès. Relevé dans le code de la version en recette.</p>
+    <ul class="stats"><li><b>{{MODULES}}</b> modules</li><li><b>{{TOTAL}}</b> fonctionnalités</li><li>version <b>5.1</b></li></ul>
+    <div class="legend">Chaque fiche répond à <span>Pourquoi</span><span>Comment</span><span>Qui</span></div>
+    <div class="search msearch"><label for="q2">Chercher une fonction</label><input id="q2" type="search" placeholder="ex. sous-titres, crédits, partager…" autocomplete="off"><output></output></div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Modules">
+      <div class="search"><label for="q">Chercher une fonction</label><input id="q" type="search" placeholder="ex. sous-titres, crédits…" autocomplete="off"><output></output></div>
+      {{NAV}}
+    </nav>
+    <main>{{SECTIONS}}</main>
+  </div>
+
+  <footer>
+    Inventaire établi à partir du code de Portia (écrans, textes affichés et réglages), vérifié module par module. Les modèles d'IA réellement ouverts et leurs prix sont réglés par l'administration : ils peuvent différer de ce qui est décrit ici. Les mentions « à vérifier à l'écran » signalent les points que le code seul ne tranche pas. Les encadrés « Écarts relevés » listent, pour l'équipe produit, les défauts repérés en chemin.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const mods = [...document.querySelectorAll('.mod')];
+  const links = [...document.querySelectorAll('nav.toc a')];
+  links.forEach(a => { const m = document.querySelector(a.getAttribute('href')); if (m) a.insertAdjacentHTML('beforeend', `<small>${m.dataset.n}</small>`); });
+  const feats = [...document.querySelectorAll('main .feat, main ul.plain > li')];
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  feats.forEach(f => f._t = norm(f.textContent));
+  const inputs = [document.getElementById('q'), document.getElementById('q2')];
+  function run(v) {
+    const q = norm(v.trim());
+    let n = 0;
+    feats.forEach(f => { const ok = !q || f._t.includes(q); f.hidden = !ok; if (ok && q && f.classList.contains('feat')) n++; });
+    document.querySelectorAll('main .sub, main details.gaps').forEach(s => { const any = [...s.querySelectorAll('.feat, ul.plain > li')].some(x => !x.hidden); s.hidden = !!q && !any; if (q && any && s.tagName === 'DETAILS') s.open = true; });
+    mods.forEach(m => { const any = [...m.querySelectorAll('.feat, ul.plain > li')].some(x => !x.hidden); m.hidden = !!q && !any; });
+    links.forEach(a => { const m = document.querySelector(a.getAttribute('href')); a.hidden = !!(m && m.hidden); });
+    inputs.forEach(i => { i.value = v; i.nextElementSibling.textContent = q ? (n ? n + ' fonction' + (n > 1 ? 's' : '') + ' trouvée' + (n > 1 ? 's' : '') : 'Aucune fonction ne correspond. Essayez un autre mot.') : ''; });
+  }
+  let t; inputs.forEach(i => i.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => run(i.value), 120); }));
+  inputs.forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Escape') run(''); }));
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-20% 0px -70% 0px' });
+    mods.forEach(m => io.observe(m));
+  }
+})();
+</script>
