@@ -111,8 +111,7 @@ final class SharePointConnectionService
         string $folderItemId,
         string $displayPath,
         bool $includeSubfolders = true,
-    ): SharePointBindingEntity
-    {
+    ): SharePointBindingEntity {
         $existing = $this->bindings->findForWorkspaceWorkFolder($folder->getWorkspace()->getId(), $folder);
         if ($existing !== null && $existing->includesSubfolders() !== $includeSubfolders) {
             throw new SharePointWorkFolderAlreadyBoundException();

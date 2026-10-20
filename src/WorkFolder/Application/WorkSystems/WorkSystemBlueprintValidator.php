@@ -156,22 +156,18 @@ final class WorkSystemBlueprintValidator
         }
 
         $blocks = array_map(function (array $block) use ($phaseKeys): array {
+            $known = isset($phaseKeys[$block['parent_key']]);
+            // A phase under another phase becomes a subfolder of it.
             if ($block['type'] === BlockRegistry::PHASE) {
-                // A phase under another phase becomes a subfolder of it.
-                $block['parent_key'] = isset($phaseKeys[$block['parent_key']]) && $block['parent_key'] !== $block['key']
-                    ? $block['parent_key']
-                    : '';
-            } elseif (in_array($block['type'], $this->registry->taskBackedTypes(), true)) {
-                $block['parent_key'] = isset($phaseKeys[$block['parent_key']])
-                    ? $block['parent_key']
-                    : self::DEFAULT_PHASE_KEY;
-            } elseif (in_array($block['type'], $this->registry->itemBackedTypes(), true)) {
-                $block['parent_key'] = isset($phaseKeys[$block['parent_key']])
-                    ? $block['parent_key']
-                    : '';
-            } else {
-                $block['parent_key'] = '';
+                $block['parent_key'] = $known && $block['parent_key'] !== $block['key'] ? $block['parent_key'] : '';
+                return $block;
             }
+            if (in_array($block['type'], $this->registry->taskBackedTypes(), true)) {
+                $block['parent_key'] = $known ? $block['parent_key'] : self::DEFAULT_PHASE_KEY;
+                return $block;
+            }
+            $itemBacked = in_array($block['type'], $this->registry->itemBackedTypes(), true);
+            $block['parent_key'] = $itemBacked && $known ? $block['parent_key'] : '';
 
             return $block;
         }, $blocks);
@@ -195,9 +191,9 @@ final class WorkSystemBlueprintValidator
         foreach ($blocks as $block) {
             if ($block['type'] === BlockRegistry::PHASE) {
                 $phases[$block['key']] = $block;
-            } else {
-                $others[] = $block;
+                continue;
             }
+            $others[] = $block;
         }
 
         // Ancestors of each phase, nearest first; a cycle ends the chain.
