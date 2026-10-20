@@ -31,11 +31,31 @@ class WorkFolderResource implements JsonSerializable
             $parent = null;
         }
 
+        // The readable end of the path, root first. A folder the viewer
+        // cannot read hides itself and everything above it, as `parent` does.
+        // ponytail: walks parents one by one (Doctrine's identity map shares
+        // them across a list); load from work_folder_closure if trees get deep.
+        $ancestors = [];
+        foreach (array_reverse($folder->getAncestors()) as $ancestor) {
+            if (!$this->canSerializeResource($ancestor)) {
+                break;
+            }
+            array_unshift($ancestors, [
+                'id' => (string) $ancestor->getId(),
+                'type' => $ancestor->getType()->value,
+                'name' => $ancestor->getName(),
+            ]);
+        }
+        $rootClient = $folder->getRootClient();
+        if ($rootClient !== null && $rootClient !== $folder && ($ancestors[0]['id'] ?? null) !== (string) $rootClient->getId()) {
+            $rootClient = null;
+        }
+
         $data = [
             'object' => 'work_folder',
             'id' => $folder->getId(),
             'type' => $folder->getType()->value,
-            'type_label' => $this->typeLabel($folder->getType()),
+            'type_label' => $this->typeLabel($folder),
             'status' => $folder->getStatus()->value,
             'status_label' => $this->statusLabel($folder->getStatus()),
             'name' => $folder->getName(),
@@ -44,6 +64,12 @@ class WorkFolderResource implements JsonSerializable
                 'id' => (string) $parent->getId(),
                 'type' => $parent->getType()->value,
                 'name' => $parent->getName(),
+            ] : null,
+            'ancestors' => $ancestors,
+            'depth' => count($folder->getAncestors()),
+            'root_client' => $rootClient ? [
+                'id' => (string) $rootClient->getId(),
+                'name' => $rootClient->getName(),
             ] : null,
             'client_profile' => $folder->getType() === WorkFolderType::CLIENT ? [
                 'id' => (string) $folder->getId(),
@@ -80,9 +106,13 @@ class WorkFolderResource implements JsonSerializable
         return $data;
     }
 
-    private function typeLabel(WorkFolderType $type): string
+    private function typeLabel(WorkFolderEntity $folder): string
     {
-        return match ($type) {
+        if ($folder->getParent()?->getType() === WorkFolderType::PROJECT) {
+            return p__('input-value', 'Subfolder');
+        }
+
+        return match ($folder->getType()) {
             WorkFolderType::CLIENT => p__('input-value', 'Client folder'),
             WorkFolderType::PROJECT => p__('input-value', 'Project folder'),
         };

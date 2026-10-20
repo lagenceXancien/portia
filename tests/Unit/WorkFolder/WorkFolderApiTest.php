@@ -320,6 +320,7 @@ final class WorkFolderApiTest extends TestCase
         $project->setParent($clientFolder);
 
         $children = $this->createMock(WorkFolderRepositoryInterface::class);
+        $children->expects(self::once())->method('filterNotTrashed')->willReturnSelf();
         $children->expects(self::once())->method('sortByCreated')->with(SortDirection::DESC)->willReturnSelf();
         $children->expects(self::once())->method('setMaxResults')->willReturnSelf();
         $children->expects(self::once())->method('getIterator')->willReturn(new ArrayIterator([$project]));

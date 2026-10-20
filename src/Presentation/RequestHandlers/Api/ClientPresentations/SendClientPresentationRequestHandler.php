@@ -124,8 +124,8 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
 
         $folder = $presentation->getFolder();
         $allowedFolderIds = [(string) $folder->getId()];
-        if ($folder->getParent()) {
-            $allowedFolderIds[] = (string) $folder->getParent()->getId();
+        foreach ($folder->getAncestors() as $ancestor) {
+            $allowedFolderIds[] = (string) $ancestor->getId();
         }
 
         if (!in_array((string) $contact->getFolder()->getId(), $allowedFolderIds, true)) {

@@ -116,7 +116,7 @@ final class ClientPresentationAssetProvider
             }
         }
 
-        $contactFolder = $folder->getParent() ?: $folder;
+        $contactFolder = $folder->getRootClient() ?? ($folder->getParent() ?: $folder);
         foreach ($this->contacts->filterByFolder($contactFolder) as $contact) {
             $email = trim((string) $contact->getEmail());
             $assets[] = [

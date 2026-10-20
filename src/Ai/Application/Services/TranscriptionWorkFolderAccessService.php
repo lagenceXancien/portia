@@ -47,20 +47,21 @@ final class TranscriptionWorkFolderAccessService
 
     public function parentName(WorkFolderEntity $folder, UserEntity $user): string
     {
-        $parent = $folder->getParent();
-        if ($parent === null) {
-            return 'None';
+        // The readable end of the path, e.g. "Client / Project": a folder the
+        // user cannot read hides itself and everything above it.
+        $names = [];
+        foreach (array_reverse($folder->getAncestors()) as $ancestor) {
+            if (
+                $this->enforceAccess
+                && ($this->access === null
+                    || !$this->access->isGranted(AccessCapability::READ, $user, $ancestor))
+            ) {
+                break;
+            }
+            array_unshift($names, $ancestor->getName());
         }
 
-        if (
-            $this->enforceAccess
-            && ($this->access === null
-                || !$this->access->isGranted(AccessCapability::READ, $user, $parent))
-        ) {
-            return 'None';
-        }
-
-        return $parent->getName();
+        return $names === [] ? 'None' : implode(' / ', $names);
     }
 
     private function canReadTranscriptionAndCreateChild(

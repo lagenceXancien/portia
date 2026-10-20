@@ -37,6 +37,9 @@ class SharePointBindingEntity
     #[ORM\Column(name: 'ctag', type: Types::STRING, length: 255, nullable: true)] private ?string $ctag;
     #[ORM\Column(type: Types::STRING, enumType: SharePointResourceState::class, length: 16)]
     private SharePointResourceState $state = SharePointResourceState::ACTIVE;
+    /** False: only the files placed directly in the folder are imported. */
+    #[ORM\Column(name: 'include_subfolders', type: Types::BOOLEAN, options: ['default' => true])]
+    private bool $includeSubfolders = true;
     #[ORM\Column(name: 'last_access_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $lastAccessAt = null;
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)] private DateTimeImmutable $createdAt;
@@ -50,6 +53,7 @@ class SharePointBindingEntity
         string $displayPath,
         ?string $etag = null,
         ?string $ctag = null,
+        bool $includeSubfolders = true,
     ) {
         $workspace = $workFolder->getWorkspace();
         if (
@@ -71,6 +75,7 @@ class SharePointBindingEntity
         $this->displayPath = mb_substr($displayPath, 0, 1024);
         $this->etag = $etag;
         $this->ctag = $ctag;
+        $this->includeSubfolders = $includeSubfolders;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
     }
@@ -102,6 +107,10 @@ class SharePointBindingEntity
     public function getDisplayPath(): string
     {
         return $this->displayPath;
+    }
+    public function includesSubfolders(): bool
+    {
+        return $this->includeSubfolders;
     }
     public function getState(): SharePointResourceState
     {

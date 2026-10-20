@@ -35,7 +35,7 @@ use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $this->validator->validateRequest($request, ['work_folder_id' => 'required|uuid','folder_item_id' => 'nullable|string|max:255','display_path' => 'required|string|max:1024']);
+        $this->validator->validateRequest($request, ['work_folder_id' => 'required|uuid','folder_item_id' => 'nullable|string|max:255','display_path' => 'required|string|max:1024','include_subfolders' => 'sometimes|boolean']);
     /** @var UserEntity $user */$user = $request->getAttribute(UserEntity::class);
         $workspaceId = new Id((string)$request->getAttribute('workspace_id'));
         $this->knowledge->denyUnlessGranted(Permission::WORKSPACE_OWNER, $user, (string) $workspaceId);
@@ -55,10 +55,10 @@ use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
         }
         $context = new GraphSecurityContext($workspaceId, $drive->getSite()->getConnection()->getId(), $drive->getSite()->getConnection()->getTenantId(), $drive->getSite()->getConnection()->getDelegatedClientId(), GraphAccessMode::DELEGATED, 'binding', $identity->getObjectId());
         try {
-            $binding = $this->service->bind($user, $folder, $drive, $context, $body->folder_item_id ?? '', $body->display_path);
+            $binding = $this->service->bind($user, $folder, $drive, $context, $body->folder_item_id ?? '', $body->display_path, (bool) ($body->include_subfolders ?? true));
         } catch (SharePointWorkFolderAlreadyBoundException $exception) {
             throw new HttpException(
-                'This Avatawork folder already uses another SharePoint source.',
+                'This folder, or a folder above or below it, already imports these SharePoint files.',
                 StatusCode::CONFLICT,
                 'work_folder_id',
                 $exception,

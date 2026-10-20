@@ -78,14 +78,13 @@ final class WorkFolderOverviewQuery
         if ($workFolderIds !== null) {
             $childFolders = $childFolders->filterById($workFolderIds);
         }
-        $childPage = $folder->getType() === WorkFolderType::CLIENT
-            ? $this->page(
-                $childFolders
-                    ->sortByCreated(SortDirection::DESC)
-                    ->setMaxResults(new MaxResults($limit + 1)),
-                $limit,
-            )
-            : $empty();
+        $childPage = $this->page(
+            $childFolders
+                ->filterNotTrashed()
+                ->sortByCreated(SortDirection::DESC)
+                ->setMaxResults(new MaxResults($limit + 1)),
+            $limit,
+        );
 
         /** @var list<WorkFolderEntity> $children */
         $children = $childPage->data;
@@ -118,8 +117,8 @@ final class WorkFolderOverviewQuery
             )
             : $empty();
 
-        $contactFolder = $folder->getType() === WorkFolderType::CLIENT ? $folder : $parent;
-        $contactPage = $contactFolder !== null && $contactFolder->getType() === WorkFolderType::CLIENT
+        $contactFolder = $folder->getRootClient();
+        $contactPage = $contactFolder !== null
             ? $this->page(
                 $this->contacts
                     ->filterByFolder($contactFolder)
