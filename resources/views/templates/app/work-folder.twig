@@ -326,9 +326,11 @@
 				</template>
 
 				<template x-if="!loading.tasks && filteredTasks().length === 0 && !taskComposerOpen">
+					{# A captured block is markup, so the empty state renders the span instead of printing it. #}
+					{% set task_empty_message %}<span x-text="taskEmptyMessage()"></span>{% endset %}
 					{% include "sections/empty.twig" with {
 						title: p__('heading', 'No tasks'),
-						message: '<span x-text="taskEmptyMessage()"></span>'
+						message: task_empty_message
 					} %}
 				</template>
 
