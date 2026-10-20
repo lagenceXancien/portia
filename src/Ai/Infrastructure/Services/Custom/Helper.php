@@ -44,6 +44,25 @@ class Helper
         return null;
     }
 
+    /**
+     * The input tokens to bill, counting cached ones at their price: a cache read costs a
+     * tenth of an input token at Anthropic, OpenAI and Google, a quarter at xAI; a cache
+     * write, a quarter more at Anthropic.
+     * ponytail: ratios per provider family, not per model; read OpenRouter's per-model
+     * cache prices if a model strays from its family.
+     */
+    public function billableInputTokens(object $usage, string $providerModel): float
+    {
+        $prompt = (float) ($usage->prompt_tokens ?? 0);
+        $details = $usage->prompt_tokens_details ?? null;
+        $cached = (float) ($details->cached_tokens ?? 0);
+        $written = (float) ($details->cache_write_tokens ?? 0);
+        $readRatio = str_starts_with($providerModel, 'x-ai/') ? 0.25 : 0.1;
+        $writeRatio = str_starts_with($providerModel, 'anthropic/') ? 1.25 : 1.0;
+
+        return max(0.0, $prompt - $cached - $written) + $cached * $readRatio + $written * $writeRatio;
+    }
+
     public function resolveModelName(Model $model, ?array $config = null): string
     {
         $providerModel = $config['config']['openrouter_model'] ?? null;
@@ -66,6 +85,18 @@ class Helper
         ?array $config = null
     ): array {
         $body['model'] = $this->resolveModelName($model, $config);
+
+        // Claude keeps a prompt cached only where asked (OpenAI and Gemini cache on their own). One breakpoint on the
+        // system prompt caches it with the tools sent before it; a re-read costs a tenth (15/10: 111 000 tokens re-paid
+        // on every message of a conversation).
+        if (str_starts_with($body['model'], 'anthropic/')) {
+            foreach ($body['messages'] ?? [] as $i => $entry) {
+                if (($entry['role'] ?? null) === 'system' && is_string($entry['content'] ?? null) && $entry['content'] !== '') {
+                    $body['messages'][$i]['content'] = [['type' => 'text', 'text' => $entry['content'], 'cache_control' => ['type' => 'ephemeral']]];
+                    break;
+                }
+            }
+        }
 
         // The provider the admin named goes first, others stay as fallbacks (15/10: the admin saved it, nothing sent it).
         $provider = $this->optionalString($config['config']['provider'] ?? null);

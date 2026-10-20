@@ -976,6 +976,27 @@ final class OpenRouterFusionTest extends TestCase
         ));
     }
 
+    public function testClaudeCachesTheSystemPromptAndCachedTokensAreBilledAtTheirPrice(): void
+    {
+        $helper = new Helper();
+        $body = $helper->prepareChatCompletionsBody(new Model('openrouter/anthropic/claude-sonnet-5.5'), ['messages' => [
+            ['role' => 'system', 'content' => 'Rules'],
+            ['role' => 'user', 'content' => 'Hi'],
+        ]], []);
+        self::assertSame([['type' => 'text', 'text' => 'Rules', 'cache_control' => ['type' => 'ephemeral']]], $body['messages'][0]['content']);
+        self::assertSame('Hi', $body['messages'][1]['content']);
+
+        // GPT caches on its own: its system prompt stays a plain string.
+        $gpt = $helper->prepareChatCompletionsBody(new Model('openrouter/openai/gpt-6-luna'), ['messages' => [['role' => 'system', 'content' => 'Rules']]], []);
+        self::assertSame('Rules', $gpt['messages'][0]['content']);
+
+        // 100 000 tokens of which 90 000 read from the cache and 5 000 written to it.
+        $usage = json_decode('{"prompt_tokens":100000,"prompt_tokens_details":{"cached_tokens":90000,"cache_write_tokens":5000}}');
+        self::assertEqualsWithDelta(5000 + 9000 + 6250, $helper->billableInputTokens($usage, 'anthropic/claude-sonnet-5.5'), 0.01);
+        self::assertEqualsWithDelta(5000 + 22500 + 5000, $helper->billableInputTokens($usage, 'x-ai/grok-4.7'), 0.01);
+        self::assertEqualsWithDelta(1200, $helper->billableInputTokens(json_decode('{"prompt_tokens":1200}'), 'openai/gpt-6-luna'), 0.01);
+    }
+
     public function testTheProviderTheAdminNamedLeadsOpenRoutersRouting(): void
     {
         $helper = new Helper();

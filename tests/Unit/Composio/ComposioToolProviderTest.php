@@ -58,6 +58,29 @@ final class ComposioToolProviderTest extends TestCase
         self::assertSame(['composio__gmail_list_labels'], array_keys($readTools));
     }
 
+    public function testAMessageCarriesOnlyTheLoaderUntilTheModelLoadsWhatItNeeds(): void
+    {
+        // 15/10: 80 actions' schemas were 87 % of every chat request.
+        $actions = [['slug' => 'GMAIL_LIST_LABELS', 'description' => 'List labels. More text.'], ['slug' => 'GMAIL_SEND_EMAIL', 'description' => 'Send mail.']];
+        $provider = $this->provider(toolkits: ['gmail' => ['mode' => 'write']], planTools: ['composio' => true, 'composio_write' => true], actions: $actions);
+        $message = $this->message(['composio' => true, 'composio_write' => true]);
+
+        self::assertSame([ComposioToolProvider::LOADER_KEY], array_keys(iterator_to_array($provider->getToolsForMessage($message))));
+        self::assertSame(['composio__gmail_send_email — Send mail. (asks the person first)', 'composio__gmail_list_labels — List labels.'], $provider->describe('gmail', 'send'));
+        self::assertSame(['composio__gmail_list_labels'], $provider->load('gmail', ['GMAIL_LIST_LABELS', 'NOT_AN_ACTION']));
+        self::assertSame([ComposioToolProvider::LOADER_KEY, 'composio__gmail_list_labels'], array_keys(iterator_to_array($provider->getToolsForMessage($message))));
+
+        // A turn resumed after the approval card: the call it carries brings its tool back.
+        $resumed = $this->message(['composio' => true, 'composio_write' => true]);
+        $resumedParts = $this->createMock(MessageEntity::class);
+        $resumedParts->method('getConversation')->willReturn($resumed->getConversation());
+        $resumedParts->method('getUser')->willReturn($resumed->getUser());
+        $resumedParts->method('getParts')->willReturn(new \Ai\Domain\ValueObjects\Parts\PartCollection([
+            new \Ai\Domain\ValueObjects\Parts\ToolPart('call_1', 'composio__gmail_send_email', ['to' => 'a@b.c'], 'pending'),
+        ]));
+        self::assertArrayHasKey('composio__gmail_send_email', iterator_to_array($provider->getToolsForMessage($resumedParts)));
+    }
+
     public function testAWritingActionWaitsForTheApprovalCardByDefault(): void
     {
         $tools = $this->tools(toolkits: ['gmail' => ['mode' => 'write']], planTools: ['composio' => true, 'composio_write' => true]);
@@ -364,10 +387,18 @@ final class ComposioToolProviderTest extends TestCase
             $dailyLimit,
         );
 
-        $tools = [];
-        foreach ($provider->getToolsForMessage($this->message($planTools)) as $key => $tool) {
-            $tools[$key] = $tool;
+        // 15/10: the message carries the loader; load every listed action to see all that is offered.
+        $message = $this->message($planTools);
+        $first = iterator_to_array($provider->getToolsForMessage($message));
+        if (!isset($first[ComposioToolProvider::LOADER_KEY])) {
+            return $first;
         }
+        foreach (array_keys($toolkits) as $toolkit) {
+            $names = array_map(static fn(string $line): string => explode(' — ', $line)[0], $provider->describe((string) $toolkit, ''));
+            $provider->load((string) $toolkit, $names);
+        }
+        $tools = iterator_to_array($provider->getToolsForMessage($message));
+        unset($tools[ComposioToolProvider::LOADER_KEY]);
 
         return $tools;
     }
@@ -481,6 +512,7 @@ final class ComposioToolProviderTest extends TestCase
         $message = $this->createMock(MessageEntity::class);
         $message->method('getConversation')->willReturn($conversation);
         $message->method('getUser')->willReturn($user);
+        $message->method('getParts')->willReturn(new \Ai\Domain\ValueObjects\Parts\PartCollection());
 
         return $message;
     }
