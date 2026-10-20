@@ -46785,3 +46785,63 @@ msgstr "L’e-mail n’a pas pu partir. Réessayez dans un instant."
 
 msgid "This file cannot be used as a template: upload a Word, Excel, PowerPoint or HTML file of 25 MB at most."
 msgstr "Ce fichier ne peut pas servir de modèle : déposez un fichier Word, Excel, PowerPoint ou HTML de 25 Mo au plus."
+
+msgctxt "input-value"
+msgid "Subfolder"
+msgstr "Sous-dossier"
+
+msgctxt "label"
+msgid "Path"
+msgstr "Chemin"
+
+msgctxt "button"
+msgid "Subfolders"
+msgstr "Sous-dossiers"
+
+msgid "Subfolders filed in this folder."
+msgstr "Sous-dossiers rangés dans ce dossier."
+
+msgctxt "button"
+msgid "Subfolder"
+msgstr "Sous-dossier"
+
+msgctxt "heading"
+msgid "No subfolders"
+msgstr "Aucun sous-dossier"
+
+msgid "Add a subfolder to split this work into smaller parts."
+msgstr "Ajoutez un sous-dossier pour découper ce travail en parties plus petites."
+
+msgctxt "heading"
+msgid "New subfolder"
+msgstr "Nouveau sous-dossier"
+
+msgctxt "label"
+msgid "In folder"
+msgstr "Dans le dossier"
+
+msgctxt "heading"
+msgid "In the same folder"
+msgstr "Dans le même dossier"
+
+msgctxt "label"
+msgid "Inside folder"
+msgstr "Dans le dossier"
+
+msgid "It will be a subfolder of this project."
+msgstr "Il sera un sous-dossier de ce projet."
+
+msgid "Subfolder created."
+msgstr "Sous-dossier créé."
+
+msgid "This folder, or a folder above or below it, already imports these SharePoint files."
+msgstr "Ce dossier, ou un dossier au-dessus ou en dessous, importe déjà ces fichiers SharePoint."
+
+msgid "This folder, or a folder above or below it, already imports these SharePoint files. Choose another folder."
+msgstr "Ce dossier, ou un dossier au-dessus ou en dessous, importe déjà ces fichiers SharePoint. Choisissez un autre dossier."
+
+msgid "Also import the SharePoint subfolders"
+msgstr "Importer aussi les sous-dossiers SharePoint"
+
+msgid "Untick it when each subfolder has its own folder here."
+msgstr "Décochez-la quand chaque sous-dossier a son propre dossier ici."

@@ -235,13 +235,14 @@
 						</div>
 
 						<div x-show="model.type === 'project'">
-							<label for="work-folder-parent">{{ p__('label', 'Parent client') }}</label>
+							<label for="work-folder-parent">{{ p__('label', 'Inside folder') }}</label>
 							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="creationMode !== 'manual' || model.type !== 'project'">
 								<option value="">{{ p__('input-value', 'No parent — unfiled') }}</option>
 								<template x-for="root in rootFolders" :key="root.id">
-									<option :value="root.id" x-text="`${root.name} - ${root.type_label || root.type}`"></option>
+									<option :value="root.id" x-text="root.path"></option>
 								</template>
 							</select>
+							<p class="mt-1 text-xs text-content-dimmed" x-show="selectedParent()?.type === 'project'">{{ __('It will be a subfolder of this project.') }}</p>
 						</div>
 
 						<div class="grid gap-4 pt-6 border-t border-line-dimmed">

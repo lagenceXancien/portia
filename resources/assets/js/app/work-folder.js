@@ -20,6 +20,12 @@ const blankFolder = () => ({
   primary_need: '',
 });
 
+/** "Client / Project / Subfolder": the folder's readable path, itself last. */
+export const folderPath = (folder) => [
+  ...(folder?.ancestors || []).map((ancestor) => ancestor.name),
+  folder?.name,
+].filter(Boolean).join(' / ');
+
 const blankWorkSystemDraft = () => ({
   root_name: '',
   profile: '',
@@ -297,12 +303,31 @@ export function workFolderView() {
       return this.fetch({ reset: false });
     },
 
-    fetchRootFolders() {
-      api.get('/work-folders', { type: 'client', limit: 50, sort: 'name:asc' })
-        .then((response) => {
-          this.rootFolders = (response.data.data || [])
-            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    /** Every folder a new one can go into: clients and projects, by path. */
+    async fetchRootFolders() {
+      const folders = [];
+      let cursor = null;
+      // ponytail: stops at 10 pages (500 folders); a searchable picker
+      // backed by ?query= is the upgrade if a workspace grows past that.
+      for (let page = 0; page < 10; page += 1) {
+        const response = await api.get('/work-folders', {
+          view: 'all', limit: 50, sort: 'name:asc', ...(cursor ? { cursor } : {}),
         });
+        folders.push(...(response.data.data || []));
+        cursor = response.data.next_cursor;
+        if (!response.data.has_more || !cursor) {
+          break;
+        }
+      }
+
+      this.rootFolders = folders
+        .map((folder) => ({ ...folder, path: folderPath(folder) }))
+        .sort((a, b) => a.path.localeCompare(b.path));
+    },
+
+    /** The parent picked in the creation form, to say what the new folder becomes. */
+    selectedParent() {
+      return this.rootFolders.find((folder) => folder.id === this.model.parent_id) || null;
     },
 
     params({ reset = true } = {}) {
@@ -528,8 +553,10 @@ export function workFolderView() {
         return folder.id;
       }
 
-      return folder?.parent?.type === 'client' ? folder.parent.id : null;
+      return folder?.root_client?.id || null;
     },
+
+    folderPath,
 
     activityAt(folder) {
       return folder?.stats?.last_activity_at || folder?.updated_at || folder?.created_at || null;
@@ -784,7 +811,7 @@ export function workFolderView() {
     rowMeta(folder) {
       return [
         folder.type_label || folder.type,
-        folder.parent?.name,
+        (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null,
         this.stat(folder, 'open_tasks_count') > 0 ? this.statLabel(folder, 'open_tasks_count', __('task'), __('tasks')) : null,
         this.stat(folder, 'links_count') > 0 ? this.statLabel(folder, 'links_count', __('item'), __('items')) : null,
         this.stat(folder, 'children_count') > 0 ? this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders')) : null,
@@ -1327,9 +1354,12 @@ export function workFolderView() {
         return this.folder.id;
       }
 
-      return this.folder.parent?.type === 'client'
-        ? this.folder.parent.id
-        : null;
+      return this.folder.root_client?.id || null;
+    },
+
+    /** Root first, for the breadcrumb: the readable folders above this one. */
+    ancestors() {
+      return this.folder.ancestors || [];
     },
 
     folderContextText() {
@@ -2134,15 +2164,6 @@ export function workFolderView() {
     },
 
     fetchChildren() {
-      if (this.folder.type !== 'client') {
-        this.children = [];
-        this.childTaskCounts = {};
-        this.childOpenTasks = [];
-        this.loading.children = false;
-        this.loading.childTasks = false;
-        return;
-      }
-
       this.loading.children = true;
       api.get(`/work-folders/${this.folder.id}/children`, { limit: 50 })
         .then((response) => {
@@ -2782,10 +2803,6 @@ export function workFolderView() {
     },
 
     openCreateChildProject() {
-      if (this.folder.type !== 'client') {
-        return;
-      }
-
       this.childProjectModel = {
         name: '',
         summary: '',
@@ -2794,7 +2811,7 @@ export function workFolderView() {
     },
 
     createChildProject() {
-      if (this.isProcessing || this.folder.type !== 'client') {
+      if (this.isProcessing) {
         return;
       }
 
@@ -2808,7 +2825,9 @@ export function workFolderView() {
         .then((response) => {
           this.children.unshift(response.data);
           window.modal.close('work-folder-child-project');
-          toast.success(__('Project created in this client folder.'));
+          toast.success(this.folder.type === 'client'
+            ? __('Project created in this client folder.')
+            : __('Subfolder created.'));
           window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
         })
         .finally(() => {

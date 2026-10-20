@@ -38,9 +38,7 @@ export function libraryWorkFolderLinkBindings() {
                 return '';
             }
 
-            return folder.parent
-                ? `${folder.parent.name} / ${folder.name}`
-                : folder.name;
+            return [...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ');
         },
 
         filteredWorkFoldersForLink() {

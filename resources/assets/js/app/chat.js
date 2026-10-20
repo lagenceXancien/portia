@@ -2700,8 +2700,9 @@ export function chat() {
                 return '';
             }
 
-            if (folder.parent?.name) {
-                return folder.parent.name;
+            const path = (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ');
+            if (path || folder.parent?.name) {
+                return path || folder.parent.name;
             }
 
             return folder.summary || folder.client_profile?.industry || '';
