@@ -141,7 +141,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
             }
             $lines[] = [$score, $key . ' — ' . $entry['summary'] . ($entry['asks'] ? ' (asks the person first)' : '')];
         }
-        usort($lines, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
+        usort($lines, static fn(array $first, array $second): int => $second[0] <=> $first[0]);
 
         return array_column($lines, 1);
     }

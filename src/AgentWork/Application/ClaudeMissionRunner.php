@@ -215,8 +215,8 @@ final class ClaudeMissionRunner
                         if (!in_array($op['status'], ['approved', 'rejected', 'done'], true)) { $blocked = true; continue; }
                         if ($op['status'] !== 'done') {
                             if (!$this->slot($mission)) {
-                            return $this->schedule($run);
-                        }
+                                return $this->schedule($run);
+                            }
                             $this->outbox->send($mission, ['type' => 'user.tool_confirmation', 'tool_use_id' => $id,
                                 'result' => $op['status'] === 'approved' ? 'allow' : 'deny'] + ($op['status'] === 'rejected' && !empty($op['payload']['refusal_reason']) ? ['deny_message' => $op['payload']['refusal_reason']] : []), 'confirmation:' . $id); $sent = true;
                             $op['status'] = 'done'; $op['payload']['result'] = ['credits' => 0, 'confirmation_sent' => true]; $this->store->save($op);
