@@ -375,7 +375,7 @@
 								<p class="mt-1 text-sm text-content-dimmed" x-show="systemBlueprintJson">
 									<span x-text="systemDraft?.title || systemDraft?.root?.name || ''"></span>
 									<span x-show="systemDraft?.blocks"> - </span>
-									<span x-show="systemDraft?.blocks" x-text="`${systemDraft?.blocks?.length || 0} briques`"></span>
+									<span x-show="systemDraft?.blocks" x-text="workSystemItemsLabel(systemDraft?.blocks?.length || 0)"></span>
 								</p>
 							</div>
 
@@ -383,7 +383,7 @@
 								<div class="grow">
 									<h4>{{ p__('heading', 'AI draft') }}</h4>
 									<p class="text-sm text-content-dimmed" x-show="!isGeneratingSystem">
-										{{ __('The folder can still be edited before it’s created.') }}
+										{{ __('Rename, move up or remove a folder before it’s created.') }}
 									</p>
 									<p class="text-sm shimmer" x-show="isGeneratingSystem" x-text="workSystemGenerationMessage()"></p>
 								</div>
@@ -407,12 +407,29 @@
 								<template x-for="phase in workSystemPhases()" :key="phase.key">
 									<section class="box" :style="`margin-inline-start: ${workSystemPhaseDepth(phase) * 1.25}rem`">
 										<div class="flex items-start justify-between gap-3">
-											<div>
+											<div class="min-w-0 grow">
 												<span class="badge w-fit" x-text="workSystemPhaseDepth(phase) > 0 ? `{{ p__('input-value', 'Subfolder') }}` : workSystemTypeLabel(phase.type)"></span>
-												<h4 class="mt-2" x-text="phase.title"></h4>
+												<template x-if="editingPhaseKey !== phase.key">
+													<h4 class="mt-2 break-words" x-text="phase.title"></h4>
+												</template>
+												<template x-if="editingPhaseKey === phase.key">
+													<input :id="`draft-phase-${phase.key}`" type="text" class="mt-2 input" maxlength="255" x-model="editingPhaseTitle" aria-label="{{ p__('label', 'Folder name') }}" @keydown.enter.prevent="saveRenameDraftPhase(phase)" @keydown.escape.prevent.stop="editingPhaseKey = null" @blur="saveRenameDraftPhase(phase)">
+												</template>
 												<p class="mt-0.5 text-xs text-content-dimmed" x-show="workSystemPhaseParentTitle(phase)" x-text="`{{ __('Inside :name')|e('js') }}`.replace(':name', workSystemPhaseParentTitle(phase))"></p>
+												<p class="mt-0.5 text-xs text-content-dimmed" x-text="workSystemItemsLabel(workSystemBlocksForPhase(phase.key).length)"></p>
 											</div>
-											<span class="text-xs text-content-dimmed" x-text="workSystemItemsLabel(workSystemBlocksForPhase(phase.key).length)"></span>
+											{# Retouch before creating: rename, one level up, remove. #}
+											<div class="flex gap-0.5 items-center shrink-0">
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" @click="startRenameDraftPhase(phase)" aria-label="{{ p__('button', 'Rename') }}" title="{{ p__('button', 'Rename') }}">
+													<i class="text-lg ti ti-pencil" aria-hidden="true"></i>
+												</button>
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" x-show="workSystemPhaseDepth(phase) > 0" @click="outdentDraftPhase(phase)" aria-label="{{ p__('button', 'Move up a level') }}" title="{{ p__('button', 'Move up a level') }}">
+													<i class="text-lg ti ti-arrow-bar-to-left" aria-hidden="true"></i>
+												</button>
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-failure hover:bg-line-dimmed" @click="removeDraftPhase(phase)" aria-label="{{ p__('button', 'Remove from the draft') }}" title="{{ p__('button', 'Remove from the draft') }}">
+													<i class="text-lg ti ti-trash" aria-hidden="true"></i>
+												</button>
+											</div>
 										</div>
 										<p class="mt-2 text-sm text-content-dimmed" x-show="phase.description" x-text="phase.description"></p>
 

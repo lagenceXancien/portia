@@ -367,6 +367,8 @@ export function workFolderView() {
     systemDraft: null,
     systemDraftCatalog: [],
     systemBlueprintJson: '',
+    editingPhaseKey: null,
+    editingPhaseTitle: '',
 
     init() {
       const params = new URLSearchParams(window.location.search);
@@ -1149,8 +1151,80 @@ export function workFolderView() {
       return blocks.filter((block) => block?.type === 'phase');
     },
 
+    /** The draft's phases and the keys of one phase and all its sub-phases. */
+    draftSubtreeKeys(phase) {
+      const keys = new Set([phase.key]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        this.workSystemPhases().forEach((item) => {
+          if (!keys.has(item.key) && keys.has(item.parent_key)) {
+            keys.add(item.key);
+            grew = true;
+          }
+        });
+      }
+      return keys;
+    },
+
+    /** Keeps phases parent first, depth first, as the server orders them. */
+    reorderDraftPhases() {
+      const blocks = this.systemDraft?.blocks || [];
+      const phases = blocks.filter((block) => block.type === 'phase');
+      const keys = new Set(phases.map((phase) => phase.key));
+      const ordered = [];
+      const visit = (parentKey) => phases
+        .filter((phase) => (keys.has(phase.parent_key) ? phase.parent_key : '') === parentKey)
+        .forEach((phase) => {
+          ordered.push(phase);
+          visit(phase.key);
+        });
+      visit('');
+      this.systemDraft.blocks = [...ordered, ...blocks.filter((block) => block.type !== 'phase')];
+    },
+
+    syncDraftJson() {
+      this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
+    },
+
+    startRenameDraftPhase(phase) {
+      this.editingPhaseKey = phase.key;
+      this.editingPhaseTitle = phase.title;
+      this.$nextTick(() => document.getElementById(`draft-phase-${phase.key}`)?.focus());
+    },
+
+    saveRenameDraftPhase(phase) {
+      const title = this.editingPhaseTitle.trim();
+      if (this.editingPhaseKey === phase.key && title) {
+        phase.title = title.slice(0, 255);
+        this.syncDraftJson();
+      }
+      this.editingPhaseKey = null;
+    },
+
+    /** Takes the folder out of the draft, with its subfolders and what they hold. */
+    removeDraftPhase(phase) {
+      const keys = this.draftSubtreeKeys(phase);
+      this.systemDraft.blocks = (this.systemDraft.blocks || []).filter((block) => !keys.has(block.key)
+        && !(block.type !== 'phase' && keys.has(block.parent_key)));
+      this.syncDraftJson();
+    },
+
+    /** One level up: the subfolder joins its parent's level, its own subfolders with it. */
+    outdentDraftPhase(phase) {
+      const parent = this.workSystemPhases().find((item) => item.key === phase.parent_key);
+      if (!parent) {
+        return;
+      }
+      phase.parent_key = parent.parent_key || '';
+      this.reorderDraftPhases();
+      this.syncDraftJson();
+    },
+
     workSystemItemsLabel(count) {
-      return count === 1 ? __('1 item') : __(':count items').replace(':count', count);
+      return count <= 1
+        ? __(':count element').replace(':count', count)
+        : __(':count elements').replace(':count', count);
     },
 
     /** 0 for a phase under the client, 1 for a sub-phase, and so on. */

@@ -46953,3 +46953,20 @@ msgstr "1 personne change de rôle"
 
 msgid ":count people change role"
 msgstr ":count personnes changent de rôle"
+
+msgctxt "button"
+msgid "Move up a level"
+msgstr "Remonter d’un niveau"
+
+msgctxt "button"
+msgid "Remove from the draft"
+msgstr "Retirer du brouillon"
+
+msgid "Rename, move up or remove a folder before it’s created."
+msgstr "Renommez, remontez ou retirez un dossier avant sa création."
+
+msgid ":count element"
+msgstr ":count élément"
+
+msgid ":count elements"
+msgstr ":count éléments"
