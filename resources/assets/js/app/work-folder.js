@@ -965,6 +965,20 @@ export function workFolderView() {
       return blocks.filter((block) => block?.type === 'phase');
     },
 
+    /** 0 for a phase under the client, 1 for a sub-phase, and so on. */
+    workSystemPhaseDepth(phase) {
+      const byKey = Object.fromEntries(this.workSystemPhases().map((item) => [item.key, item]));
+      let depth = 0;
+      for (let parent = byKey[phase?.parent_key]; parent && depth < 5; parent = byKey[parent.parent_key]) {
+        depth += 1;
+      }
+      return depth;
+    },
+
+    workSystemPhaseParentTitle(phase) {
+      return this.workSystemPhases().find((item) => item.key === phase?.parent_key)?.title || '';
+    },
+
     workSystemBlocksForPhase(phaseKey) {
       const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
       return blocks.filter((block) => block?.type !== 'phase' && block?.parent_key === phaseKey);

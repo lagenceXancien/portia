@@ -46845,3 +46845,6 @@ msgstr "Importer aussi les sous-dossiers SharePoint"
 
 msgid "Untick it when each subfolder has its own folder here."
 msgstr "Décochez-la quand chaque sous-dossier a son propre dossier ici."
+
+msgid "Inside :name"
+msgstr "Dans :name"

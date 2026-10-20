@@ -12,6 +12,8 @@ final class WorkSystemBlueprintValidator
     private const MAX_BLOCKS = 80;
     private const MAX_TEXT = 3000;
     private const DEFAULT_PHASE_KEY = 'general_phase';
+    /** Levels of phases below the root: phase, sub-phase, sub-sub-phase. */
+    public const MAX_PHASE_DEPTH = 3;
 
     public function __construct(
         private BlockRegistry $registry
@@ -153,8 +155,13 @@ final class WorkSystemBlueprintValidator
             $phaseKeys[self::DEFAULT_PHASE_KEY] = true;
         }
 
-        return array_map(function (array $block) use ($phaseKeys): array {
-            if (in_array($block['type'], $this->registry->taskBackedTypes(), true)) {
+        $blocks = array_map(function (array $block) use ($phaseKeys): array {
+            if ($block['type'] === BlockRegistry::PHASE) {
+                // A phase under another phase becomes a subfolder of it.
+                $block['parent_key'] = isset($phaseKeys[$block['parent_key']]) && $block['parent_key'] !== $block['key']
+                    ? $block['parent_key']
+                    : '';
+            } elseif (in_array($block['type'], $this->registry->taskBackedTypes(), true)) {
                 $block['parent_key'] = isset($phaseKeys[$block['parent_key']])
                     ? $block['parent_key']
                     : self::DEFAULT_PHASE_KEY;
@@ -168,6 +175,70 @@ final class WorkSystemBlueprintValidator
 
             return $block;
         }, $blocks);
+
+        return $this->orderPhaseTree($blocks);
+    }
+
+    /**
+     * Puts each phase right after its parent, depth first, so that folders
+     * are created parents first and the draft reads as a tree. A cycle or a
+     * phase deeper than MAX_PHASE_DEPTH is attached to the deepest allowed
+     * ancestor instead. Other blocks keep their order, after the phases.
+     *
+     * @param array<int,array<string,mixed>> $blocks
+     * @return array<int,array<string,mixed>>
+     */
+    private function orderPhaseTree(array $blocks): array
+    {
+        $phases = [];
+        $others = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === BlockRegistry::PHASE) {
+                $phases[$block['key']] = $block;
+            } else {
+                $others[] = $block;
+            }
+        }
+
+        // Ancestors of each phase, nearest first; a cycle ends the chain.
+        $chains = [];
+        foreach ($phases as $key => $phase) {
+            $chain = [];
+            for ($parent = $phase['parent_key']; $parent !== '' && isset($phases[$parent]); $parent = $phases[$parent]['parent_key']) {
+                if ($parent === $key || in_array($parent, $chain, true)) {
+                    $chain = [];
+                    break;
+                }
+                $chain[] = $parent;
+            }
+            $chains[$key] = $chain;
+        }
+
+        foreach ($phases as $key => $phase) {
+            $chain = $chains[$key];
+            if ($chain === []) {
+                $phases[$key]['parent_key'] = '';
+            } elseif (count($chain) >= self::MAX_PHASE_DEPTH) {
+                // Too deep: hang it under the ancestor at the last allowed level.
+                $phases[$key]['parent_key'] = $chain[count($chain) - self::MAX_PHASE_DEPTH + 1];
+            }
+        }
+
+        $children = [];
+        foreach ($phases as $key => $phase) {
+            $children[$phase['parent_key']][] = $key;
+        }
+
+        $ordered = [];
+        $visit = function (string $parent) use (&$visit, &$ordered, $children, $phases): void {
+            foreach ($children[$parent] ?? [] as $key) {
+                $ordered[] = $phases[$key];
+                $visit($key);
+            }
+        };
+        $visit('');
+
+        return [...$ordered, ...$others];
     }
 
     /**
