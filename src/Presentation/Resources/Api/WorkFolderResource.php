@@ -47,7 +47,8 @@ class WorkFolderResource implements JsonSerializable
             ]);
         }
         $rootClient = $folder->getRootClient();
-        if ($rootClient !== null && $rootClient !== $folder && ($ancestors[0]['id'] ?? null) !== (string) $rootClient->getId()) {
+        $readableRoot = $ancestors[0]['id'] ?? null;
+        if ($rootClient !== null && $rootClient !== $folder && $readableRoot !== (string) $rootClient->getId()) {
             $rootClient = null;
         }
 

@@ -204,7 +204,8 @@ final class WorkSystemBlueprintValidator
         $chains = [];
         foreach ($phases as $key => $phase) {
             $chain = [];
-            for ($parent = $phase['parent_key']; $parent !== '' && isset($phases[$parent]); $parent = $phases[$parent]['parent_key']) {
+            $parent = $phase['parent_key'];
+            for (; $parent !== '' && isset($phases[$parent]); $parent = $phases[$parent]['parent_key']) {
                 if ($parent === $key || in_array($parent, $chain, true)) {
                     $chain = [];
                     break;

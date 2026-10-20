@@ -147,7 +147,8 @@ final class ResourceMoveService
             if ($resource->getType() === WorkFolderType::CLIENT && $newFolder !== null) {
                 throw new DomainException('A client folder must remain at the workspace root.');
             }
-            if ($newFolder !== null && !$newFolder->getWorkspace()->getId()->equals($resource->getWorkspace()->getId())) {
+            $sameWorkspace = $newFolder?->getWorkspace()->getId()->equals($resource->getWorkspace()->getId());
+            if ($newFolder !== null && !$sameWorkspace) {
                 throw new DomainException('A work folder cannot be moved to another workspace.');
             }
             return;

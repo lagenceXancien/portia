@@ -168,8 +168,11 @@ Rules:
 - Use only block types from the catalog.
 - Build a practical system for the user request, not a generic template.
 - Prefer 3 to 7 top-level phases when the request needs structured workstreams.
-- Each phase becomes a folder. A phase may sit inside another phase (set its parent_key to that phase's key) when a workstream really splits into distinct parts people will open separately, e.g. "Production" > "Shoot" > "Day 1". At most 3 levels of phases below the root.
-- Do not nest for its own sake: a phase with a single sub-phase, or sub-phases that only hold one task, should stay flat.
+- Each phase becomes a folder. A phase may sit inside another phase (set its parent_key to
+  that phase's key) when a workstream really splits into distinct parts people will open
+  separately, e.g. "Production" > "Shoot" > "Day 1". At most 3 levels of phases below the root.
+- Do not nest for its own sake: a phase with a single sub-phase, or sub-phases that only
+  hold one task, should stay flat.
 - Put each task in the most specific phase it belongs to.
 - Every task-like block must be concrete and actionable.
 - Use contact_role for roles to identify, not for fictional personal data.

@@ -103,7 +103,15 @@ final class SharePointConnectionService
         $this->audit('microsoft.sharepoint.drive_selected', $operator, (string)$selection->getId(), (string)$site->getWorkspace()->getId());
         return $selection;
     }
-    public function bind(UserEntity $operator, WorkFolderEntity $folder, SharePointDriveSelectionEntity $drive, GraphSecurityContext $context, string $folderItemId, string $displayPath, bool $includeSubfolders = true): SharePointBindingEntity
+    public function bind(
+        UserEntity $operator,
+        WorkFolderEntity $folder,
+        SharePointDriveSelectionEntity $drive,
+        GraphSecurityContext $context,
+        string $folderItemId,
+        string $displayPath,
+        bool $includeSubfolders = true,
+    ): SharePointBindingEntity
     {
         $existing = $this->bindings->findForWorkspaceWorkFolder($folder->getWorkspace()->getId(), $folder);
         if ($existing !== null && $existing->includesSubfolders() !== $includeSubfolders) {
@@ -136,7 +144,16 @@ final class SharePointConnectionService
         if (!$item->folder) {
             throw new DomainException('Only a SharePoint folder can be bound.');
         }
-        $binding = new SharePointBindingEntity($folder, $drive->getSite(), $drive, $folderItemId, $displayPath, $item->etag, $item->ctag, $includeSubfolders);
+        $binding = new SharePointBindingEntity(
+            $folder,
+            $drive->getSite(),
+            $drive,
+            $folderItemId,
+            $displayPath,
+            $item->etag,
+            $item->ctag,
+            $includeSubfolders,
+        );
         $this->bindings->add($binding);
         $this->em->flush();
         $this->audit('microsoft.sharepoint.binding_created', $operator, (string)$binding->getId(), (string)$folder->getWorkspace()->getId());
@@ -147,9 +164,16 @@ final class SharePointConnectionService
      * it, so a binding above or below it on the same site would import the
      * same files twice. Bindings that leave out subfolders nest freely.
      */
-    private function assertNoNestedImport(WorkFolderEntity $folder, SharePointDriveSelectionEntity $drive, bool $includeSubfolders): void
-    {
-        foreach ($this->bindings->listForWorkspaceSite($folder->getWorkspace()->getId(), $drive->getSite()->getId()) as $other) {
+    private function assertNoNestedImport(
+        WorkFolderEntity $folder,
+        SharePointDriveSelectionEntity $drive,
+        bool $includeSubfolders,
+    ): void {
+        $siteBindings = $this->bindings->listForWorkspaceSite(
+            $folder->getWorkspace()->getId(),
+            $drive->getSite()->getId(),
+        );
+        foreach ($siteBindings as $other) {
             if ($other->getState()->value !== 'active') {
                 continue;
             }
