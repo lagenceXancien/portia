@@ -6,13 +6,14 @@ namespace Tests\Unit\Ai;
 
 use PHPUnit\Framework\TestCase;
 
-/** k08 and 12/10: a mistyped key would leave the model unpriced, so refused by ModelGate. */
+/** k08, 12/10 and 21/10: a mistyped key would leave the model unpriced, so refused by ModelGate. */
 final class NewModelRatesMigrationTest extends TestCase
 {
     public function testEveryPriceNamesARateTheCatalogueDeclares(): void
     {
         require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46740.php';
         require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46760.php';
+        require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46780.php';
 
         $declared = [];
         foreach (['import.json', 'base.json'] as $file) {
@@ -22,7 +23,7 @@ final class NewModelRatesMigrationTest extends TestCase
             });
         }
 
-        foreach (array_keys(\Migrations\MySql\Version46740::RATES + \Migrations\MySql\Version46760::RATES) as $rate) {
+        foreach (array_keys(\Migrations\MySql\Version46740::RATES + \Migrations\MySql\Version46760::RATES + \Migrations\MySql\Version46780::RATES) as $rate) {
             self::assertArrayHasKey($rate, $declared, $rate);
         }
     }

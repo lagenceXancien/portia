@@ -280,6 +280,8 @@ final class FalAiPayloadBuilderTest extends TestCase
             'fal-ai/recraft/v4.1/utility/text-to-image',
             'fal-ai/topaz/upscale/image',
             'fal-ai/topaz/upscale/video',
+            'kling/v4',
+            'kling/v4/video-to-video/edit',
             'fal-ai/kling-video/v3/standard',
             'fal-ai/kling-video/v3/pro',
             'fal-ai/kling-video/v3/4k',
@@ -1506,6 +1508,44 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame([
             ['image_url' => 'https://cdn.test/ref-a.png', 'text' => 'hero product'],
         ], $payload['elements']);
+    }
+
+    public function testRoutesKling4ToTheEndpointItsInputsNeed(): void
+    {
+        // 21/10 : Kling 4.0, quatre points d'accès chez fal, la durée en nombre entier.
+        $card = $this->falAiCard('kling/v4');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A lighthouse at dusk', 'duration' => '12', 'resolution' => '720p', 'aspect_ratio' => '21:9']);
+        self::assertSame('/kling/v4/text-to-video', $endpoint);
+        self::assertSame(['prompt' => 'A lighthouse at dusk', 'aspect_ratio' => '21:9', 'resolution' => '720p', 'duration' => 12], $payload);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Day to night', 'frame_urls' => ['https://cdn.test/start.png', 'https://cdn.test/end.png']]);
+        self::assertSame('/kling/v4/image-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['start_image_url']);
+        self::assertSame('https://cdn.test/end.png', $payload['end_image_url']);
+
+        $frames = ['https://cdn.test/a.png', 'https://cdn.test/b.png', 'https://cdn.test/c.png'];
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => '#image1 meets @image2 in @image3', 'frame_urls' => $frames]);
+        self::assertSame('/kling/v4/reference-to-video', $endpoint);
+        self::assertSame('@Image1 meets @Image2 in @Image3', $payload['prompt']);
+        self::assertSame($frames, $payload['image_urls']);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Dance like @Video1', 'reference_videos' => ['https://cdn.test/dance.mp4']]);
+        self::assertSame('/kling/v4/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['multi_prompt' => '[{"prompt":"Wide shot","duration":4},{"prompt":"Close-up","duration":3}]']);
+        self::assertSame('/kling/v4/text-to-video', $endpoint);
+        self::assertSame([['prompt' => 'Wide shot', 'duration' => 4], ['prompt' => 'Close-up', 'duration' => 3]], $payload['multi_prompt']);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($this->falAiCard('kling/v4/video-to-video/edit'), [
+            'prompt' => 'Turn @Video1 into winter',
+            'video' => 'https://cdn.test/source.mp4',
+            'references' => ['https://cdn.test/snow.png'],
+        ]);
+        self::assertSame('/kling/v4/video-to-video/edit', $endpoint);
+        self::assertSame('https://cdn.test/source.mp4', $payload['video_url']);
+        self::assertSame(['https://cdn.test/snow.png'], $payload['image_urls']);
     }
 
     public function testBuildsKlingMotionControlPayload(): void

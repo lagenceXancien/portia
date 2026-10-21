@@ -10926,6 +10926,427 @@
                 },
                 {
                     "type": "video",
+                    "key": "kling/v4",
+                    "name": "Kling 4.0",
+                    "description": "Kling's latest video model: 3 to 30-second clips in 720p or 1080p, multi-shot, from text, start/end frames, or up to 10 image and 5 video references.",
+                    "provider": {
+                        "name": "Kuaishou AI Team",
+                        "icon": "/assets/icons/monochrome/kling.svg"
+                    },
+                    "multiplier": 5,
+                    "fal_units_per_second": {
+                        "720p": 1,
+                        "1080p": 1.5
+                    },
+                    "rates": [
+                        {
+                            "key": "kling/v4",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ],
+                    "config": {
+                        "endpoint": "/kling/v4/text-to-video",
+                        "prompt_length": null,
+                        "negative_prompt": false,
+                        "params": [
+                            {
+                                "key": "aspect_ratio",
+                                "label": "Aspect Ratio",
+                                "default": "16:9",
+                                "options": [
+                                    {
+                                        "value": "16:9",
+                                        "label": "16:9"
+                                    },
+                                    {
+                                        "value": "9:16",
+                                        "label": "9:16"
+                                    },
+                                    {
+                                        "value": "1:1",
+                                        "label": "1:1"
+                                    },
+                                    {
+                                        "value": "21:9",
+                                        "label": "21:9"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "resolution",
+                                "label": "Resolution",
+                                "default": "1080p",
+                                "options": [
+                                    {
+                                        "value": "720p",
+                                        "label": "720p"
+                                    },
+                                    {
+                                        "value": "1080p",
+                                        "label": "1080p"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "duration",
+                                "label": "Duration",
+                                "type": "integer",
+                                "default": 5,
+                                "min": 3,
+                                "max": 30,
+                                "options": [
+                                    {
+                                        "value": 3,
+                                        "label": "3s"
+                                    },
+                                    {
+                                        "value": 4,
+                                        "label": "4s"
+                                    },
+                                    {
+                                        "value": 5,
+                                        "label": "5s"
+                                    },
+                                    {
+                                        "value": 6,
+                                        "label": "6s"
+                                    },
+                                    {
+                                        "value": 7,
+                                        "label": "7s"
+                                    },
+                                    {
+                                        "value": 8,
+                                        "label": "8s"
+                                    },
+                                    {
+                                        "value": 9,
+                                        "label": "9s"
+                                    },
+                                    {
+                                        "value": 10,
+                                        "label": "10s"
+                                    },
+                                    {
+                                        "value": 11,
+                                        "label": "11s"
+                                    },
+                                    {
+                                        "value": 12,
+                                        "label": "12s"
+                                    },
+                                    {
+                                        "value": 13,
+                                        "label": "13s"
+                                    },
+                                    {
+                                        "value": 14,
+                                        "label": "14s"
+                                    },
+                                    {
+                                        "value": 15,
+                                        "label": "15s"
+                                    },
+                                    {
+                                        "value": 16,
+                                        "label": "16s"
+                                    },
+                                    {
+                                        "value": 17,
+                                        "label": "17s"
+                                    },
+                                    {
+                                        "value": 18,
+                                        "label": "18s"
+                                    },
+                                    {
+                                        "value": 19,
+                                        "label": "19s"
+                                    },
+                                    {
+                                        "value": 20,
+                                        "label": "20s"
+                                    },
+                                    {
+                                        "value": 21,
+                                        "label": "21s"
+                                    },
+                                    {
+                                        "value": 22,
+                                        "label": "22s"
+                                    },
+                                    {
+                                        "value": 23,
+                                        "label": "23s"
+                                    },
+                                    {
+                                        "value": 24,
+                                        "label": "24s"
+                                    },
+                                    {
+                                        "value": 25,
+                                        "label": "25s"
+                                    },
+                                    {
+                                        "value": 26,
+                                        "label": "26s"
+                                    },
+                                    {
+                                        "value": 27,
+                                        "label": "27s"
+                                    },
+                                    {
+                                        "value": 28,
+                                        "label": "28s"
+                                    },
+                                    {
+                                        "value": 29,
+                                        "label": "29s"
+                                    },
+                                    {
+                                        "value": 30,
+                                        "label": "30s"
+                                    }
+                                ]
+                            }
+                        ],
+                        "json_params": [
+                            {
+                                "key": "multi_prompt",
+                                "label": "Multi Prompt",
+                                "type": "json",
+                                "placeholder": "[{\"prompt\":\"Opening wide shot\",\"duration\":4},{\"prompt\":\"Close-up on her face\",\"duration\":3}]",
+                                "description": "One prompt per shot; the video lasts the sum of the shot durations."
+                            },
+                            {
+                                "key": "elements",
+                                "label": "Elements",
+                                "type": "json",
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/front.png\",\"reference_image_urls\":[\"https://example.com/side.png\"]}]",
+                                "description": "Up to 7 characters or objects, referenced as @Element1, @Element2… in the prompt (15 references in all)."
+                            }
+                        ],
+                        "frames": {
+                            "endpoint": "/kling/v4/image-to-video",
+                            "required": false,
+                            "limit": 10,
+                            "field": "start_image_url",
+                            "first_field": "start_image_url",
+                            "last_field": "end_image_url",
+                            "image_field": "start_image_url",
+                            "end_image_field": "end_image_url",
+                            "endpoint_reference": "/kling/v4/reference-to-video",
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "elements_also": true,
+                            "elements_reference_urls": true,
+                            "size": 31457280,
+                            "mime": [
+                                "image/png",
+                                "image/jpeg",
+                                "image/webp"
+                            ],
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
+                        },
+                        "media_inputs": [
+                            {
+                                "key": "references",
+                                "label": "Images de référence",
+                                "short_label": "Références",
+                                "field": "image_urls",
+                                "multiple": true,
+                                "limit": 10,
+                                "endpoint": "/kling/v4/reference-to-video",
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            },
+                            {
+                                "key": "reference_videos",
+                                "label": "Vidéos de référence",
+                                "short_label": "Vidéos",
+                                "field": "video_urls",
+                                "multiple": true,
+                                "limit": 5,
+                                "endpoint": "/kling/v4/reference-to-video",
+                                "mime": [
+                                    "video/mp4",
+                                    "video/quicktime",
+                                    "video/webm",
+                                    "video/x-m4v"
+                                ],
+                                "workflows": [
+                                    "video.reference"
+                                ]
+                            }
+                        ],
+                        "product": {
+                            "family": "Kling 4.0",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video",
+                                "start-end-frame",
+                                "reference-to-video",
+                                "video-reference",
+                                "elements",
+                                "multi-shot"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image",
+                                "references",
+                                "reference_images",
+                                "reference_videos",
+                                "elements"
+                            ],
+                            "badges": [
+                                "4.0"
+                            ],
+                            "rank": 28,
+                            "variant_label": "4.0"
+                        }
+                    }
+                },
+                {
+                    "type": "video",
+                    "key": "kling/v4/video-to-video/edit",
+                    "name": "Kling 4.0 Edit",
+                    "description": "Edits an existing 3 to 30-second video with a plain instruction, keeping its motion, with optional image references and elements.",
+                    "provider": {
+                        "name": "Kuaishou AI Team",
+                        "icon": "/assets/icons/monochrome/kling.svg"
+                    },
+                    "multiplier": 6,
+                    "modalities": {
+                        "input": [
+                            "text",
+                            "video",
+                            "image"
+                        ],
+                        "output": [
+                            "video"
+                        ]
+                    },
+                    "fal_units_per_second": {
+                        "720p": 1.2,
+                        "1080p": 1.8
+                    },
+                    "rates": [
+                        {
+                            "key": "kling/v4/video-to-video/edit",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ],
+                    "config": {
+                        "endpoint": "/kling/v4/video-to-video/edit",
+                        "prompt_length": null,
+                        "negative_prompt": false,
+                        "params": [
+                            {
+                                "key": "resolution",
+                                "label": "Resolution",
+                                "default": "1080p",
+                                "options": [
+                                    {
+                                        "value": "720p",
+                                        "label": "720p"
+                                    },
+                                    {
+                                        "value": "1080p",
+                                        "label": "1080p"
+                                    }
+                                ]
+                            }
+                        ],
+                        "json_params": [
+                            {
+                                "key": "elements",
+                                "label": "Elements",
+                                "type": "json",
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/front.png\",\"reference_image_urls\":[\"https://example.com/side.png\"]}]",
+                                "description": "Up to 7 characters or objects, referenced as @Element1, @Element2… in the prompt (15 references in all)."
+                            }
+                        ],
+                        "media_inputs": [
+                            {
+                                "key": "video",
+                                "label": "Vidéo",
+                                "short_label": "Vidéo",
+                                "field": "video_url",
+                                "required": true,
+                                "limit": 1,
+                                "mime": [
+                                    "video/mp4",
+                                    "video/quicktime",
+                                    "video/webm",
+                                    "video/x-m4v"
+                                ]
+                            },
+                            {
+                                "key": "references",
+                                "label": "Images de référence",
+                                "short_label": "Références",
+                                "field": "image_urls",
+                                "multiple": true,
+                                "limit": 10,
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            }
+                        ],
+                        "product": {
+                            "family": "Kling 4.0",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.edit"
+                            ],
+                            "features": [
+                                "video-to-video",
+                                "edit-video",
+                                "references",
+                                "elements"
+                            ],
+                            "required_inputs": [
+                                "prompt",
+                                "video"
+                            ],
+                            "optional_inputs": [
+                                "references",
+                                "elements"
+                            ],
+                            "badges": [
+                                "4.0",
+                                "Edit"
+                            ],
+                            "rank": 29,
+                            "variant_label": "Retouche vidéo"
+                        }
+                    }
+                },
+                {
+                    "type": "video",
                     "key": "fal-ai/kling-video/v3/standard",
                     "name": "Kling 3 Standard",
                     "description": "Bon choix vidéo standard pour créer depuis texte ou image avec contrôle des frames de départ et d’arrivée.",
