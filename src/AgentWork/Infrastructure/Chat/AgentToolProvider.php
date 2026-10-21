@@ -48,8 +48,12 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     {
         if (!$this->folders) { return null; }
         try { $folder = $this->folders->ofId(new \Shared\Domain\ValueObjects\Id($folderId)); } catch (\Throwable) { return null; }
-        if ($folder === null || $folder->getType() !== \WorkFolder\Domain\ValueObjects\WorkFolderType::CLIENT
-            || (string) $folder->getWorkspace()->getId() !== (string) $workspace->getId()) { return null; }
+        $sameWorkspace = $folder !== null && (string) $folder->getWorkspace()->getId() === (string) $workspace->getId();
+        // A project or subfolder works under its client's brand.
+        $folder = $sameWorkspace ? $folder->getRootClient() : null;
+        if ($folder === null) {
+            return null;
+        }
         $kit = $folder->getBrandKit();
         if (\WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::isEmpty($kit)) { return null; }
         $linked = [];

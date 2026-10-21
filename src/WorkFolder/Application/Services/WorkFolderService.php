@@ -84,15 +84,10 @@ class WorkFolderService
         }
 
         if ($type === WorkFolderType::CLIENT && $parent !== null) {
-            throw new InvalidArgumentException('A root work folder cannot have a parent in V1.');
+            throw new InvalidArgumentException('A client folder cannot have a parent.');
         }
 
-        if (
-            $type === WorkFolderType::PROJECT
-            && $parent
-            && $parent->getType() !== WorkFolderType::CLIENT
-        ) {
-            throw new InvalidArgumentException('A project can only be attached to a client folder in V1.');
-        }
+        // A project sits under a client or under another project, at any
+        // depth; a project under a project is shown as a subfolder.
     }
 }

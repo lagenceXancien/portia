@@ -155,8 +155,20 @@ describe('SharePoint folder scope selection', () => {
         sourceSite.bindings = [{id:'wrong',work_folder_id:'avatawork-folder',drive_id:'drive-a',root_item_id:'root-a',display_path:'/'}];
         await view.addSource(sourceSite);
         expect(post).toHaveBeenCalledTimes(2);
-        expect(post.mock.calls[0][1]).toEqual({work_folder_id:'avatawork-folder',folder_item_id:'child',display_path:'/Equipe/Contrats'});
+        expect(post.mock.calls[0][1]).toEqual({work_folder_id:'avatawork-folder',folder_item_id:'child',display_path:'/Equipe/Contrats',include_subfolders:true});
         expect(post.mock.calls[1][1]).toEqual({binding_id:'new-binding',name:'Contrats'});
+    });
+
+    it('can bind a folder without its SharePoint subfolders', async () => {
+        const post = vi.fn().mockResolvedValueOnce({data:{id:'new-binding'}}).mockResolvedValueOnce({data:{}});
+        vi.stubGlobal('api', {post});
+        vi.stubGlobal('window',{toast:{success:vi.fn()},location:{href:''}});
+        const view = picker();
+        view.folderChoices['site-a'] = 'avatawork-folder';
+        view.scopeChoices['site-a'] = {id:'child',name:'Contrats',path:'/Equipe/Contrats',drive_id:'drive-a'};
+        view.subfolderChoices['site-a'] = false;
+        await view.addSource(site());
+        expect(post.mock.calls[0][1]).toMatchObject({work_folder_id:'avatawork-folder',include_subfolders:false});
     });
 
     it('retains a newly created binding when source creation must be retried', async () => {

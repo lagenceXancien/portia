@@ -105,6 +105,45 @@ final class WorkSystemBlueprintValidatorTest extends TestCase
         ]);
     }
 
+    public function testNestedPhasesComeParentFirstAndStopAtThreeLevels(): void
+    {
+        $blueprint = $this->validator()->validate([
+            'title' => 'Film',
+            'blocks' => [
+                ['key' => 'rushes', 'type' => 'phase', 'title' => 'Rushes', 'parent_key' => 'shoot'],
+                ['key' => 'cam', 'type' => 'phase', 'title' => 'Camera A', 'parent_key' => 'rushes'],
+                ['key' => 'shoot', 'type' => 'phase', 'title' => 'Shoot', 'parent_key' => 'production'],
+                ['key' => 'production', 'type' => 'phase', 'title' => 'Production'],
+                ['key' => 'edit', 'type' => 'phase', 'title' => 'Edit', 'parent_key' => 'Production'],
+                ['key' => 'loop_a', 'type' => 'phase', 'title' => 'Loop A', 'parent_key' => 'loop_b'],
+                ['key' => 'loop_b', 'type' => 'phase', 'title' => 'Loop B', 'parent_key' => 'loop_a'],
+                ['key' => 'self', 'type' => 'phase', 'title' => 'Self', 'parent_key' => 'self'],
+                ['key' => 'check', 'type' => 'task', 'title' => 'Check focus', 'parent_key' => 'cam'],
+            ],
+        ]);
+
+        $parents = [];
+        foreach ($blueprint['blocks'] as $block) {
+            $parents[$block['key']] = $block['parent_key'];
+        }
+        $order = array_keys($parents);
+
+        // Parents first, children right after them.
+        self::assertSame(['production', 'shoot', 'rushes'], array_slice($order, 0, 3));
+        self::assertLessThan(array_search('cam', $order, true), array_search('rushes', $order, true));
+        // A parent named by its title still nests the phase.
+        self::assertSame('production', $parents['edit']);
+        // Production > Shoot > Rushes is the deepest; Camera A hangs under Shoot.
+        self::assertSame('shoot', $parents['rushes']);
+        self::assertSame('shoot', $parents['cam']);
+        // Cycles and self-parents end up under the client.
+        self::assertSame('', $parents['loop_a']);
+        self::assertSame('', $parents['loop_b']);
+        self::assertSame('', $parents['self']);
+        // A task keeps its most specific phase.
+        self::assertSame('cam', $parents['check']);
+    }
+
     private function validator(): WorkSystemBlueprintValidator
     {
         return new WorkSystemBlueprintValidator(new BlockRegistry());

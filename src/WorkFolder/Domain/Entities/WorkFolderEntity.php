@@ -160,6 +160,43 @@ class WorkFolderEntity
         return $this;
     }
 
+    /**
+     * The folders above this one, from the workspace root down to the
+     * direct parent. A cycle stops the walk instead of looping.
+     *
+     * @return list<self>
+     */
+    public function getAncestors(): array
+    {
+        $ancestors = [];
+        $seen = [(string) $this->id => true];
+        for ($folder = $this->parent; $folder !== null; $folder = $folder->parent) {
+            $key = (string) $folder->id;
+            if (isset($seen[$key])) {
+                break;
+            }
+            $seen[$key] = true;
+            $ancestors[] = $folder;
+        }
+
+        return array_reverse($ancestors);
+    }
+
+    /**
+     * The client folder at the top of this folder's branch, or the folder
+     * itself when it is a client. Null for a branch with no client above.
+     */
+    public function getRootClient(): ?self
+    {
+        if ($this->type === WorkFolderType::CLIENT) {
+            return $this;
+        }
+
+        $root = $this->getAncestors()[0] ?? null;
+
+        return $root?->type === WorkFolderType::CLIENT ? $root : null;
+    }
+
     public function getType(): WorkFolderType
     {
         return $this->type;

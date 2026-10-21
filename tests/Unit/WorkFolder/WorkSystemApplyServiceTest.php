@@ -78,6 +78,36 @@ final class WorkSystemApplyServiceTest extends TestCase
         self::assertSame([], $again['created']['tasks']);
     }
 
+    public function testSubPhasesBecomeSubfolders(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        [$service, $folders, $tasks] = $this->service();
+        $plan = ['title' => 'Film', 'blocks' => [
+            ['key' => 'production', 'type' => 'phase', 'title' => 'Production'],
+            ['key' => 'shoot', 'type' => 'phase', 'title' => 'Shoot', 'parent_key' => 'production'],
+            ['key' => 'day1', 'type' => 'phase', 'title' => 'Day 1', 'parent_key' => 'shoot'],
+            ['key' => 't', 'type' => 'task', 'title' => 'Check focus', 'parent_key' => 'day1'],
+        ]];
+
+        $result = $service->apply($workspace, $user, $plan);
+        $byName = [];
+        foreach ($folders as $folder) {
+            $byName[$folder->getName()] = $folder;
+        }
+        $task = iterator_to_array($tasks->getIterator())[0];
+
+        self::assertSame($byName['Film'], $byName['Production']->getParent());
+        self::assertSame($byName['Production'], $byName['Shoot']->getParent());
+        self::assertSame($byName['Shoot'], $byName['Day 1']->getParent());
+        self::assertSame($byName['Day 1'], $task->getFolder());
+        self::assertSame($byName['Film'], $byName['Day 1']->getRootClient());
+        self::assertCount(4, $result['created']['folders']);
+
+        // Applied again to the client, the same branch is reused, not doubled.
+        $service->apply($workspace, $user, $plan, $byName['Film']);
+        self::assertCount(3, iterator_to_array($folders->filterByType(WorkFolderType::PROJECT)->getIterator()));
+    }
+
     public function testApplyRejectsProjectAsRootFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

@@ -132,6 +132,7 @@ final class ReadMicrosoftWorkspaceRequestHandler extends MicrosoftWorkspaceApi i
                         'drive_id' => (string) $binding->getDrive()->getId(),
                         'root_item_id' => $binding->getFolderItemId(),
                         'display_path' => $binding->getDisplayPath(),
+                        'include_subfolders' => $binding->includesSubfolders(),
                         'state' => $binding->getState()->value,
                     ];
                 }

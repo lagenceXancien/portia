@@ -42,7 +42,7 @@
 		</div>
 	</div>
 
-	{# Views: one list, cut eight ways. #}
+	{# Views: the tree first, then what needs attention, what moved lately and what others shared. #}
 	<div class="flex flex-col gap-3">
 		<div class="overflow-x-auto scrollbar-hairline">
 			<div class="tabs w-max">
@@ -52,7 +52,12 @@
 			</div>
 		</div>
 
-		<p class="px-3 text-xs text-content-dimmed" x-text="currentViewDescription()"></p>
+		<div class="flex gap-3 justify-between items-center px-3">
+			<p class="text-xs text-content-dimmed" x-text="currentViewDescription()"></p>
+			<template x-if="view === 'trash'">
+				<button type="button" class="text-xs font-semibold hover:underline shrink-0" @click="setView('tree')">{{ p__('button', 'Back to folders') }}</button>
+			</template>
+		</div>
 	</div>
 
 	{# Filters: the library search bar. #}
@@ -99,12 +104,18 @@
 			{% endfor %}
 
 			<template x-for="folder in folders" :key="folder.id">
-				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-show="!isLoading" x-data>
+				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" :style="rowIndent(folder)" x-show="!isLoading" x-data>
 					<template x-if="view !== 'trash'">
 						<a :href="folder.href" class="absolute top-0 left-0 w-full h-full cursor-pointer" :aria-label="folder.name"></a>
 					</template>
 
 					<div class="flex gap-3 items-center min-w-0 md:col-span-8">
+						{# Tree: open or fold the line in place; a leaf keeps the same gutter. #}
+						<template x-if="isTree()">
+							<button type="button" class="relative z-10 flex justify-center items-center size-6 shrink-0 rounded-md text-content-dimmed hover:text-content disabled:invisible" :disabled="!hasChildren(folder)" :aria-expanded="isExpanded(folder) ? 'true' : 'false'" :aria-label="isExpanded(folder) ? `{{ p__('button', 'Fold')|e('js') }}` : `{{ p__('button', 'Open in the tree')|e('js') }}`" @click.stop="toggleFolder(folder)">
+								<i class="ti text-lg" :class="expanded[folder.id] === 'loading' ? 'ti-loader-2 animate-spin' : (isExpanded(folder) ? 'ti-chevron-down' : 'ti-chevron-right')" aria-hidden="true"></i>
+							</button>
+						</template>
 						<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
 
 						<div class="min-w-0">
@@ -141,6 +152,15 @@
 											{{ p__('button', 'Details') }}
 										</button>
 									</li>
+
+									<template x-if="view !== 'trash' && canMove(folder)">
+										<li>
+											<button type="button" class="menu-item" @click="openMove(folder)">
+												<i class="ti ti-folder-symlink"></i>
+												{{ p__('button', 'Move…') }}
+											</button>
+										</li>
+									</template>
 
 									<template x-if="view !== 'trash'">
 										<li>
@@ -183,7 +203,18 @@
 				</button>
 			</div>
 		</template>
+
+		<template x-if="view !== 'trash'">
+			<div class="flex justify-center pt-2">
+				<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="setView('trash')">
+					<i class="ti ti-trash" aria-hidden="true"></i>
+					{{ p__('button', 'Trash') }}
+				</button>
+			</div>
+		</template>
 	</div>
+
+	{% include "snippets/work-folder-move-modal.twig" %}
 
 		<modal-element name="create-work-folder">
 			<x-form>
@@ -235,13 +266,14 @@
 						</div>
 
 						<div x-show="model.type === 'project'">
-							<label for="work-folder-parent">{{ p__('label', 'Parent client') }}</label>
+							<label for="work-folder-parent">{{ p__('label', 'Inside folder') }}</label>
 							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="creationMode !== 'manual' || model.type !== 'project'">
 								<option value="">{{ p__('input-value', 'No parent — unfiled') }}</option>
 								<template x-for="root in rootFolders" :key="root.id">
-									<option :value="root.id" x-text="`${root.name} - ${root.type_label || root.type}`"></option>
+									<option :value="root.id" x-text="root.path"></option>
 								</template>
 							</select>
+							<p class="mt-1 text-xs text-content-dimmed" x-show="selectedParent()?.type === 'project'">{{ __('It will be a subfolder of this project.') }}</p>
 						</div>
 
 						<div class="grid gap-4 pt-6 border-t border-line-dimmed">
@@ -343,7 +375,7 @@
 								<p class="mt-1 text-sm text-content-dimmed" x-show="systemBlueprintJson">
 									<span x-text="systemDraft?.title || systemDraft?.root?.name || ''"></span>
 									<span x-show="systemDraft?.blocks"> - </span>
-									<span x-show="systemDraft?.blocks" x-text="`${systemDraft?.blocks?.length || 0} briques`"></span>
+									<span x-show="systemDraft?.blocks" x-text="workSystemItemsLabel(systemDraft?.blocks?.length || 0)"></span>
 								</p>
 							</div>
 
@@ -351,7 +383,7 @@
 								<div class="grow">
 									<h4>{{ p__('heading', 'AI draft') }}</h4>
 									<p class="text-sm text-content-dimmed" x-show="!isGeneratingSystem">
-										{{ __('The folder can still be edited before it’s created.') }}
+										{{ __('Rename, move up or remove a folder before it’s created.') }}
 									</p>
 									<p class="text-sm shimmer" x-show="isGeneratingSystem" x-text="workSystemGenerationMessage()"></p>
 								</div>
@@ -373,13 +405,31 @@
 								</div>
 
 								<template x-for="phase in workSystemPhases()" :key="phase.key">
-									<section class="box">
+									<section class="box" :style="`margin-inline-start: ${workSystemPhaseDepth(phase) * 1.25}rem`">
 										<div class="flex items-start justify-between gap-3">
-											<div>
-												<span class="badge w-fit" x-text="workSystemTypeLabel(phase.type)"></span>
-												<h4 class="mt-2" x-text="phase.title"></h4>
+											<div class="min-w-0 grow">
+												<span class="badge w-fit" x-text="workSystemPhaseDepth(phase) > 0 ? `{{ p__('input-value', 'Subfolder') }}` : workSystemTypeLabel(phase.type)"></span>
+												<template x-if="editingPhaseKey !== phase.key">
+													<h4 class="mt-2 break-words" x-text="phase.title"></h4>
+												</template>
+												<template x-if="editingPhaseKey === phase.key">
+													<input :id="`draft-phase-${phase.key}`" type="text" class="mt-2 input" maxlength="255" x-model="editingPhaseTitle" aria-label="{{ p__('label', 'Folder name') }}" @keydown.enter.prevent="saveRenameDraftPhase(phase)" @keydown.escape.prevent.stop="editingPhaseKey = null" @blur="saveRenameDraftPhase(phase)">
+												</template>
+												<p class="mt-0.5 text-xs text-content-dimmed" x-show="workSystemPhaseParentTitle(phase)" x-text="`{{ __('Inside :name')|e('js') }}`.replace(':name', workSystemPhaseParentTitle(phase))"></p>
+												<p class="mt-0.5 text-xs text-content-dimmed" x-text="workSystemItemsLabel(workSystemBlocksForPhase(phase.key).length)"></p>
 											</div>
-											<span class="text-xs text-content-dimmed" x-text="'{{ __(':count items')|e('js') }}'.replace(':count', workSystemBlocksForPhase(phase.key).length)"></span>
+											{# Retouch before creating: rename, one level up, remove. #}
+											<div class="flex gap-0.5 items-center shrink-0">
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" @click="startRenameDraftPhase(phase)" aria-label="{{ p__('button', 'Rename') }}" title="{{ p__('button', 'Rename') }}">
+													<i class="text-lg ti ti-pencil" aria-hidden="true"></i>
+												</button>
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" x-show="workSystemPhaseDepth(phase) > 0" @click="outdentDraftPhase(phase)" aria-label="{{ p__('button', 'Move up a level') }}" title="{{ p__('button', 'Move up a level') }}">
+													<i class="text-lg ti ti-arrow-bar-to-left" aria-hidden="true"></i>
+												</button>
+												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-failure hover:bg-line-dimmed" @click="removeDraftPhase(phase)" aria-label="{{ p__('button', 'Remove from the draft') }}" title="{{ p__('button', 'Remove from the draft') }}">
+													<i class="text-lg ti ti-trash" aria-hidden="true"></i>
+												</button>
+											</div>
 										</div>
 										<p class="mt-2 text-sm text-content-dimmed" x-show="phase.description" x-text="phase.description"></p>
 

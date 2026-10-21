@@ -82,10 +82,17 @@ final class WorkSystemApplyService
                 continue;
             }
 
+            // The validator lists a parent phase before its sub-phases, so the
+            // parent folder already exists here.
+            $parentKey = $block['parent_key'] ?? '';
+            $parent = $parentKey !== '' ? ($phaseFolders[$parentKey] ?? $root) : $root;
+
             // Dans un dossier existant, une phase du même nom est la même phase :
             // « ajoute une tâche à la phase Recette » ne crée pas un second
-            // sous-dossier « Recette » (vu le 17/09 avec l'agent).
-            $existing = $rootFolder === null ? null : $this->existingPhase($root, $block['title']);
+            // sous-dossier « Recette » (vu le 17/09 avec l'agent). Under a phase
+            // created just now there is nothing to find yet.
+            $canReuse = $rootFolder !== null && ($parent === $root || isset($reused[$parentKey]));
+            $existing = $canReuse ? $this->existingPhase($parent, $block['title']) : null;
             if ($existing !== null) {
                 $phaseFolders[$block['key']] = $existing;
                 $reused[$block['key']] = true;
@@ -99,7 +106,7 @@ final class WorkSystemApplyService
                 $user,
                 $block['description'] ?: null,
                 WorkFolderStatus::ACTIVE,
-                $root,
+                $parent,
                 false
             );
 
@@ -109,6 +116,7 @@ final class WorkSystemApplyService
                 'type' => $folder->getType()->value,
                 'name' => $folder->getName(),
                 'block_key' => $block['key'],
+                'parent_id' => (string) $parent->getId(),
             ];
         }
 

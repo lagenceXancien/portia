@@ -43,7 +43,7 @@
 
 								<span class="min-w-0">
 									<span class="block truncate" x-text="folder.name"></span>
-									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="[folder.type_label, folder.parent?.name].filter(Boolean).join(' · ')"></span>
+									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="[folder.type_label, (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')].filter(Boolean).join(' · ')"></span>
 								</span>
 							</button>
 						</template>

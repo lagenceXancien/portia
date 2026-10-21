@@ -314,7 +314,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
-									<option :value="folder.id" x-text="folder.parent ? `${folder.parent.name} / ${folder.name}` : folder.name"></option>
+									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>
 								</template>
 							</select>
 						</div>
@@ -367,7 +367,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
-									<option :value="folder.id" x-text="folder.parent ? `${folder.parent.name} / ${folder.name}` : folder.name"></option>
+									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>
 								</template>
 							</select>
 						</div>

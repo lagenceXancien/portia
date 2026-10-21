@@ -254,7 +254,7 @@ export function sharePointSourcePicker() {
 	return {
 		open: false, loading: true, busy: false, status: 'loading',
 		connection: null, sites: [], workFolders: [], driveChoices: {}, folderChoices: {}, siteUrl: '', notice: null, authorization: null, guide: false,
-		scopeModes: {}, scopeChoices: {}, folderBrowsers: {},
+		scopeModes: {}, scopeChoices: {}, folderBrowsers: {}, subfolderChoices: {},
 		destroyed: false, requestId: 0, controller: null,
 		// One decision per screen: the site, then the documents, then the Avatawork folder.
 		step: 'site', siteId: null, addingSite: false,
@@ -360,7 +360,9 @@ export function sharePointSourcePicker() {
 				let workFolders = [];
 				if (options.status === 'connected') {
 					const folders = await api.get('/work-folders', {limit:100, sort:'name:asc', status:'active'}, {errorHandler:false, signal:controller.signal});
-					workFolders = folders.data.data || [];
+					workFolders = (folders.data.data || [])
+						.map(folder => ({...folder, path:[...(folder.ancestors || []).map(ancestor => ancestor.name), folder.name].join(' / ')}))
+						.sort((a, b) => a.path.localeCompare(b.path));
 				}
 				if (this.destroyed || requestId !== this.requestId || workspaceId !== this.$store.workspace.id) return;
 				this.connection = options.connection || null;
@@ -563,6 +565,7 @@ export function sharePointSourcePicker() {
 					? {data: {id: existingBinding.id}}
 					: await api.post('/workspaces/' + this.$store.workspace.id + '/microsoft/drives/' + site.drive.id + '/bindings', {
 						work_folder_id:selectedFolderId, folder_item_id:scope.id, display_path:scope.path,
+						include_subfolders:this.subfolderChoices[site.id] !== false,
 					}, {errorHandler:false});
 				if (!existingBinding) {
 					site.bindings = [...(site.bindings || []), {id:binding.data.id, work_folder_id:selectedFolderId,
@@ -574,7 +577,7 @@ export function sharePointSourcePicker() {
 			} catch (error) {
 				const payload = error?.response?.data || {};
 				if (payload.code === 'WORK_FOLDER_ALREADY_BOUND_TO_SHAREPOINT') {
-					window.toast?.error(__('This folder already uses another SharePoint source. Choose another folder.'));
+					window.toast?.error(__('This folder, or a folder above or below it, already imports these SharePoint files. Choose another folder.'));
 				} else {
 					window.toast?.error(payload.message || __('The SharePoint source couldn’t be added.'));
 				}

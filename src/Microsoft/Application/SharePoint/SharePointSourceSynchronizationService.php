@@ -140,8 +140,10 @@ final readonly class SharePointSourceSynchronizationService
                     }
                     if ($item->folder) {
                         $processed++;
-                        $cursor['progress']['discovered']++;
-                        $cursor['pending'][] = ['parent' => $item->id, 'continuation' => null];
+                        if ($binding->includesSubfolders()) {
+                            $cursor['progress']['discovered']++;
+                            $cursor['pending'][] = ['parent' => $item->id, 'continuation' => null];
+                        }
                         $current['offset'] = $index + 1;
                         continue;
                     }

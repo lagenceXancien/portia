@@ -53,6 +53,15 @@ class WorkFolderContextBlockExtractor
             $blocks[] = $this->folderBlock($folder->getParent(), 'parent_folder_profile', 0.95, $folder);
         }
 
+        // Deeper than a project: the client's profile still frames the work.
+        if (
+            $clientFolder !== null
+            && $clientFolder !== $folder
+            && $clientFolder !== $folder->getParent()
+        ) {
+            $blocks[] = $this->folderBlock($clientFolder, 'parent_folder_profile', 0.9, $folder);
+        }
+
         foreach ($this->folders->filterByParent($folder) as $child) {
             if ($child instanceof WorkFolderEntity) {
                 $blocks[] = $this->folderBlock($child, 'child_folder', 0.58, $folder);
@@ -113,14 +122,7 @@ class WorkFolderContextBlockExtractor
 
     private function clientFolderFor(WorkFolderEntity $folder): ?WorkFolderEntity
     {
-        if ($folder->getType() === WorkFolderType::CLIENT) {
-            return $folder;
-        }
-
-        $parent = $folder->getParent();
-        return $parent && $parent->getType() === WorkFolderType::CLIENT
-            ? $parent
-            : null;
+        return $folder->getRootClient();
     }
 
     private function folderBlock(

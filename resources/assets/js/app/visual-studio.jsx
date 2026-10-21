@@ -16497,7 +16497,9 @@ function normalizeWorkFolder(folder) {
         id: String(folder.id),
         name: String(folder.name || __('Untitled folder')),
         parentId: folder.parent?.id ? String(folder.parent.id) : '',
-        parentName: folder.parent?.name ? String(folder.parent.name) : '',
+        // The whole readable path above the folder, e.g. "Client / Project".
+        parentName: (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')
+            || (folder.parent?.name ? String(folder.parent.name) : ''),
         summary: folder.summary || '',
         type: folder.type || 'project',
         typeLabel: folder.type_label || 'Project folder',

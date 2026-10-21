@@ -347,7 +347,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
     {
         return $this->connection->executeQuery(
             'SELECT parent_id AS folder_id, COUNT(*) AS total FROM work_folder'
-            . ' WHERE parent_id IN (:ids) GROUP BY parent_id',
+            . ' WHERE parent_id IN (:ids) AND deleted_at IS NULL GROUP BY parent_id',
             ['ids' => $ids],
             ['ids' => ArrayParameterType::BINARY],
         )->fetchAllAssociative();
@@ -402,7 +402,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
     {
         return $this->connection->executeQuery(
             'SELECT parent_id AS folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
-            . ' FROM work_folder WHERE parent_id IN (:ids) GROUP BY parent_id',
+            . ' FROM work_folder WHERE parent_id IN (:ids) AND deleted_at IS NULL GROUP BY parent_id',
             ['ids' => $ids],
             ['ids' => ArrayParameterType::BINARY],
         )->fetchAllAssociative();

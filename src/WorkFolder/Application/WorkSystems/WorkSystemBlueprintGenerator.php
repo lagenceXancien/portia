@@ -8,7 +8,10 @@ use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\ModelNotAccessibleException;
 use Ai\Domain\Services\AiServiceFactoryInterface;
+use Ai\Domain\ValueObjects\Chunk;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
+use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Domain\ValueObjects\Token;
 use Billing\Domain\Events\CreditUsageEvent;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -56,14 +59,21 @@ final class WorkSystemBlueprintGenerator
             'temperature' => 0.2,
         ]);
 
+        // Services now stream text parts and a usage part; older ones still
+        // yield chunks of tokens.
         $text = '';
+        $streamed = null;
         foreach ($generator as $chunk) {
-            if ($chunk->data instanceof Token) {
+            if ($chunk instanceof TextDeltaPart) {
+                $text .= $chunk->delta;
+            } elseif ($chunk instanceof UsagePart) {
+                $streamed = $chunk->cost;
+            } elseif ($chunk instanceof Chunk && $chunk->data instanceof Token) {
                 $text .= (string) $chunk->data;
             }
         }
 
-        $cost = $generator->getReturn();
+        $cost = $streamed ?? $generator->getReturn();
         if (!$cost instanceof CreditCount) {
             $cost = new CreditCount(0);
         }
@@ -147,7 +157,7 @@ Required JSON shape:
       "type": "phase|task|checklist|note|document|deliverable|contact_role|deadline|decision|risk|resource",
       "title": "Human readable title",
       "description": "Actionable detail",
-      "parent_key": "phase key when useful",
+      "parent_key": "key of the phase this block belongs to; for a phase, the key of its parent phase or empty",
       "due_at": "Optional date or empty string",
       "items": ["Optional checklist items"]
     }
@@ -157,7 +167,13 @@ Required JSON shape:
 Rules:
 - Use only block types from the catalog.
 - Build a practical system for the user request, not a generic template.
-- Prefer 3 to 7 phases when the request needs structured workstreams.
+- Prefer 3 to 7 top-level phases when the request needs structured workstreams.
+- Each phase becomes a folder. A phase may sit inside another phase (set its parent_key to
+  that phase's key) when a workstream really splits into distinct parts people will open
+  separately, e.g. "Production" > "Shoot" > "Day 1". At most 3 levels of phases below the root.
+- Do not nest for its own sake: a phase with a single sub-phase, or sub-phases that only
+  hold one task, should stay flat.
+- Put each task in the most specific phase it belongs to.
 - Every task-like block must be concrete and actionable.
 - Use contact_role for roles to identify, not for fictional personal data.
 - Use decision and risk blocks for governance context.

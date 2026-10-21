@@ -64,19 +64,16 @@ class WorkFolderContextBuilder
         if ($parent !== null && !$this->canRead($parent, $viewer)) {
             $parent = null;
         }
-        $clientFolder = $folder->getType() === WorkFolderType::CLIENT
-            ? $folder
-            : (
-                $parent && $parent->getType() === WorkFolderType::CLIENT
-                    ? $parent
-                    : null
-            );
+        // The client is the top of the branch, however deep the folder sits.
+        $clientFolder = $folder->getRootClient();
 
         return [
             'folder' => $this->folderPayload($folder),
             'parent' => $parent ? $this->folderPayload($parent) : null,
-            'parent_folder_context' => $parent && $parent->getType() === WorkFolderType::CLIENT
-                ? $this->folderKnowledgePayload($parent, $viewer)
+            'parent_folder_context' => $clientFolder !== null
+                && $clientFolder !== $folder
+                && $this->canRead($clientFolder, $viewer)
+                ? $this->folderKnowledgePayload($clientFolder, $viewer)
                 : null,
             'children' => $this->childrenPayload($folder, $viewer),
             'items' => $folder->getType() === WorkFolderType::PROJECT
@@ -485,7 +482,10 @@ class WorkFolderContextBuilder
         $signals = ['Work folder context is available'];
 
         if ($folder->getParent()) {
-            $signals[] = 'This project is attached to a parent work folder';
+            $signals[] = sprintf(
+                'This folder sits %d level(s) below the workspace root',
+                count($folder->getAncestors())
+            );
         }
 
         if ($hasClientFolderContext) {

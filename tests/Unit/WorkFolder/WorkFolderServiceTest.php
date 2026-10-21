@@ -91,23 +91,50 @@ final class WorkFolderServiceTest extends TestCase
         );
     }
 
-    public function testProjectCannotBeAttachedToProjectInV1(): void
+    public function testSubfoldersNestWithoutLimitAndKeepTheirClient(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Internal launch', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+
+        $repo = $this->createMock(WorkFolderRepositoryInterface::class);
+        $repo->method('add')->willReturnSelf();
+        $service = new WorkFolderService($repo);
+
+        $folder = $client;
+        $path = [];
+        foreach (['Campaign', 'Shoot', 'Rushes', 'Day 1', 'Camera A'] as $name) {
+            $path[] = $folder;
+            $folder = $service->create($workspace, WorkFolderType::PROJECT, $name, $user, parent: $folder);
+        }
+
+        self::assertSame($path, $folder->getAncestors());
+        self::assertSame($client, $folder->getRootClient());
+        self::assertSame($client, $client->getRootClient());
+        self::assertSame([], $client->getAncestors());
+    }
+
+    public function testFolderInAnotherWorkspaceCannotBeTheParent(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        [, $otherWorkspace] = Fixtures::userAndWorkspace();
+        $foreign = new WorkFolderEntity($otherWorkspace, WorkFolderType::PROJECT, 'Elsewhere', $user);
 
         $repo = $this->createMock(WorkFolderRepositoryInterface::class);
         $repo->expects(self::never())->method('add');
 
         $this->expectException(InvalidArgumentException::class);
 
-        (new WorkFolderService($repo))->create(
-            $workspace,
-            WorkFolderType::PROJECT,
-            'Nested phase',
-            $user,
-            parent: $project
-        );
+        (new WorkFolderService($repo))->create($workspace, WorkFolderType::PROJECT, 'Nested', $user, parent: $foreign);
+    }
+
+    public function testUnfiledBranchHasNoClient(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $unfiled = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Internal launch', $user);
+        $child = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Drafts', $user))->setParent($unfiled);
+
+        self::assertNull($child->getRootClient());
+        self::assertSame([$unfiled], $child->getAncestors());
     }
 
 }

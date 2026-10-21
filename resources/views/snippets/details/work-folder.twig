@@ -24,8 +24,12 @@
 		{{ stats.row(p__('label', 'Website'), 'item.client_profile.website', null, 'item.client_profile.website') }}
 	</template>
 
-	<template x-if="item.parent">
-		{{ stats.row(p__('label', 'Client'), 'item.parent.name', null, 'parentFolderHref()') }}
+	<template x-if="item.root_client">
+		{{ stats.row(p__('label', 'Client'), 'item.root_client.name', null, '`/app/work-folders/${item.root_client.id}`') }}
+	</template>
+
+	<template x-if="item.parent && item.parent.id !== item.root_client?.id">
+		{{ stats.row(p__('label', 'In folder'), 'item.parent.name', null, 'parentFolderHref()') }}
 	</template>
 
 	{{ stats.row(p__('label', 'Status'), 'item.status_label || item.status') }}
@@ -37,7 +41,7 @@
 	<h4>{{ p__('heading', 'Insights') }}</h4>
 
 	<div class="grid grid-cols-2 gap-1">
-		<template x-if="item.type === 'client'">
+		<template x-if="item.type === 'client' || children.length > 0">
 			{{ stats.tile(p__('heading', 'Subfolders'), 'children.length') }}
 		</template>
 
@@ -102,7 +106,7 @@
 
 <template x-if="item.type === 'project' && projectSiblings().length > 1">
 	<div class="flex flex-col gap-2">
-		<h4>{{ p__('heading', 'Folders for the same client') }}</h4>
+		<h4 x-text="item.parent?.type === 'project' ? `{{ p__('heading', 'In the same folder') }}` : `{{ p__('heading', 'Folders for the same client') }}`">{{ p__('heading', 'Folders for the same client') }}</h4>
 
 		<div class="flex flex-col gap-1">
 			<template x-for="sibling in compactProjectSiblings(5)" :key="sibling.id">

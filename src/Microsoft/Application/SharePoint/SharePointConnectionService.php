@@ -103,9 +103,22 @@ final class SharePointConnectionService
         $this->audit('microsoft.sharepoint.drive_selected', $operator, (string)$selection->getId(), (string)$site->getWorkspace()->getId());
         return $selection;
     }
-    public function bind(UserEntity $operator, WorkFolderEntity $folder, SharePointDriveSelectionEntity $drive, GraphSecurityContext $context, string $folderItemId, string $displayPath): SharePointBindingEntity
-    {
+    public function bind(
+        UserEntity $operator,
+        WorkFolderEntity $folder,
+        SharePointDriveSelectionEntity $drive,
+        GraphSecurityContext $context,
+        string $folderItemId,
+        string $displayPath,
+        bool $includeSubfolders = true,
+    ): SharePointBindingEntity {
         $existing = $this->bindings->findForWorkspaceWorkFolder($folder->getWorkspace()->getId(), $folder);
+        if ($existing !== null && $existing->includesSubfolders() !== $includeSubfolders) {
+            throw new SharePointWorkFolderAlreadyBoundException();
+        }
+        if ($existing === null) {
+            $this->assertNoNestedImport($folder, $drive, $includeSubfolders);
+        }
         if ($existing !== null) {
             $requestedRootId = $folderItemId !== '' ? $folderItemId : $drive->getRootItemId();
             $sameRoot = $requestedRootId !== null
@@ -130,11 +143,50 @@ final class SharePointConnectionService
         if (!$item->folder) {
             throw new DomainException('Only a SharePoint folder can be bound.');
         }
-        $binding = new SharePointBindingEntity($folder, $drive->getSite(), $drive, $folderItemId, $displayPath, $item->etag, $item->ctag);
+        $binding = new SharePointBindingEntity(
+            $folder,
+            $drive->getSite(),
+            $drive,
+            $folderItemId,
+            $displayPath,
+            $item->etag,
+            $item->ctag,
+            $includeSubfolders,
+        );
         $this->bindings->add($binding);
         $this->em->flush();
         $this->audit('microsoft.sharepoint.binding_created', $operator, (string)$binding->getId(), (string)$folder->getWorkspace()->getId());
         return $binding;
+    }
+    /**
+     * A folder whose binding takes its subfolders imports everything below
+     * it, so a binding above or below it on the same site would import the
+     * same files twice. Bindings that leave out subfolders nest freely.
+     */
+    private function assertNoNestedImport(
+        WorkFolderEntity $folder,
+        SharePointDriveSelectionEntity $drive,
+        bool $includeSubfolders,
+    ): void {
+        $siteBindings = $this->bindings->listForWorkspaceSite(
+            $folder->getWorkspace()->getId(),
+            $drive->getSite()->getId(),
+        );
+        foreach ($siteBindings as $other) {
+            if ($other->getState()->value !== 'active') {
+                continue;
+            }
+            if (!$includeSubfolders && !$other->includesSubfolders()) {
+                continue;
+            }
+            $otherFolder = $other->getWorkFolder();
+            if (
+                in_array($otherFolder, $folder->getAncestors(), true)
+                || in_array($folder, $otherFolder->getAncestors(), true)
+            ) {
+                throw new SharePointWorkFolderAlreadyBoundException();
+            }
+        }
     }
     public function disconnectSite(UserEntity $operator, SharePointSiteConnectionEntity $site): void
     {
