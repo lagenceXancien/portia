@@ -610,7 +610,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | update-browserslist-db | 1.3.4 | développement | MIT |
 | use-sync-external-store | 1.6.0 | production | MIT |
 | util-deprecate | 1.0.2 | développement | MIT |
-| vite | 6.4.3 | développement | MIT |
+| vite | 6.4.5 | développement | MIT |
 | vite-plugin-full-reload | 1.2.0 | développement | MIT |
 | vitest | 4.1.11 | développement | MIT |
 | w3c-keyname | 2.2.8 | production | MIT |
