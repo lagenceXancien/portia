@@ -20,9 +20,4 @@ enum AccessPolicyMode: string
 
         return self::tryFrom($value) ?? self::ENFORCE;
     }
-
-    public static function enforced(): bool
-    {
-        return self::current() === self::ENFORCE;
-    }
 }

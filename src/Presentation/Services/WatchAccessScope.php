@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
-use Access\Domain\ValueObjects\AccessPolicyMode;
 use Access\Domain\ValueObjects\ResourceType;
 use Access\Infrastructure\AccessQueryScope;
 use Shared\Domain\ValueObjects\Id;
@@ -21,7 +20,8 @@ final class WatchAccessScope
     ) {
         $this->enforceAccess = $enforceAccess !== null
             ? (bool) $enforceAccess
-            : AccessPolicyMode::enforced();
+            // Same rule as AccessPolicyMode::current(): only an explicit « shadow » ignores sharing.
+            : strtolower(trim((string) env('ACCESS_POLICY_MODE', 'enforce'))) !== 'shadow';
     }
 
     /** @return null|list<string> */

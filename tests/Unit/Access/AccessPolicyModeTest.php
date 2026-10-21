@@ -33,7 +33,6 @@ final class AccessPolicyModeTest extends TestCase
         putenv('ACCESS_POLICY_MODE');
 
         self::assertSame(AccessPolicyMode::ENFORCE, AccessPolicyMode::current());
-        self::assertTrue(AccessPolicyMode::enforced());
     }
 
     /** @dataProvider unreadableValues */
@@ -57,7 +56,6 @@ final class AccessPolicyModeTest extends TestCase
         $_ENV['ACCESS_POLICY_MODE'] = ' Shadow ';
 
         self::assertSame(AccessPolicyMode::SHADOW, AccessPolicyMode::current());
-        self::assertFalse(AccessPolicyMode::enforced());
     }
 
     public function testTheProcessEnvironmentIsReadWhenDotenvLeftNothing(): void

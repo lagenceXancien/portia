@@ -6,7 +6,6 @@ namespace Ai\Application\Services;
 
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\ValueObjects\AccessCapability;
-use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Services\LibraryItemReadPolicy;
@@ -23,7 +22,9 @@ final class TranscriptionWorkFolderAccessService
         private ?AccessDecisionService $access = null,
         ?bool $enforceAccess = null,
     ) {
-        $this->enforceAccess = $enforceAccess ?? AccessPolicyMode::enforced();
+        // Same rule as AccessPolicyMode::current(): only an explicit « shadow » ignores sharing.
+        $this->enforceAccess = $enforceAccess
+            ?? strtolower(trim((string) env('ACCESS_POLICY_MODE', 'enforce'))) !== 'shadow';
     }
 
     public function assertCanCreate(
