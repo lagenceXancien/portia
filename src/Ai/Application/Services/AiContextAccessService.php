@@ -6,6 +6,7 @@ namespace Ai\Application\Services;
 
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Access\Domain\ValueObjects\ResourceType;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ConversationEntity;
@@ -30,8 +31,7 @@ final class AiContextAccessService
         private ?AccessDecisionService $access = null,
         ?bool $enforceAccess = null,
     ) {
-        $this->enforceAccess = $enforceAccess
-            ?? strtolower(trim((string) env('ACCESS_POLICY_MODE', 'shadow'))) === 'enforce';
+        $this->enforceAccess = $enforceAccess ?? AccessPolicyMode::enforced();
     }
 
     public function canReadConversation(
