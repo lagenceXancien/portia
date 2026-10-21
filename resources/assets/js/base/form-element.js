@@ -17,7 +17,12 @@ export class FormElement extends HTMLElement {
      * form element.
      */
     connectedCallback() {
-        this.addEventListener('input', () => this.callback());
+        // A keystroke is checked at once: typing a name then pressing Enter or
+        // clicking straight away found the button still disabled (200 ms).
+        this.addEventListener('input', () => {
+            clearTimeout(this.timer);
+            this.checkSubmitable();
+        });
 
         this.observer = new MutationObserver((mutationsList) => {
             for (const mutation of mutationsList) {
