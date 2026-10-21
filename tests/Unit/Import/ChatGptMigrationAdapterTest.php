@@ -34,6 +34,7 @@ use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\Collections\ServiceCollection;
 use Shared\Infrastructure\FileSystem\PrivateStorage;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryImportJobRepository;
 use Tests\Support\InMemoryLibraryItemRepository;
@@ -177,9 +178,9 @@ final class ChatGptMigrationAdapterTest extends TestCase
     {
         $reader = new ChatGptExportReader();
         $library = new InMemoryLibraryItemRepository();
-        $planner = new ChatGptImportPlanner($reader, new ChatGptExportFiles($reader), $library);
+        $planner = new ChatGptImportPlanner($reader, $this->files(), $library);
         $plan = $planner->plan(self::FIXTURES, $this->workspace, $this->user);
-        $archive = (new ChatGptExportArchive($this->storage))->write($plan);
+        $archive = (new ChatGptExportArchive($this->storage, $this->remover()))->write($plan);
         $key = 'imports/chatgpt/test/' . bin2hex(random_bytes(4)) . '.zip';
         $this->storage->write($key, (string) file_get_contents($archive));
         $size = (int) filesize($archive);
@@ -200,15 +201,23 @@ final class ChatGptMigrationAdapterTest extends TestCase
 
     private function adapter(): ChatGptMigrationAdapter
     {
-        $reader = new ChatGptExportReader();
-
         return new ChatGptMigrationAdapter(
             $this->storage,
-            $reader,
-            new ChatGptExportFiles($reader),
+            new ChatGptExportReader(),
+            $this->files(),
             new ChatGptConversationBuilder(new ChatGptAttachmentStore($this->storage), 'test-default-model'),
-            $this->root . '/work',
         );
+    }
+
+    /** Removals are confined to a temporary directory of this test. */
+    private function remover(): SafeFileRemover
+    {
+        return new SafeFileRemover(temporaryDir: $this->root . '/work');
+    }
+
+    private function files(): ChatGptExportFiles
+    {
+        return new ChatGptExportFiles(new ChatGptExportReader(), $this->remover());
     }
 
     private function listener(

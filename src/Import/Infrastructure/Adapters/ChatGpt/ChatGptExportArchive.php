@@ -10,7 +10,9 @@ use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use ZipArchive;
 
 /**
@@ -21,7 +23,7 @@ use ZipArchive;
  */
 final class ChatGptExportArchive
 {
-    public function __construct(private PrivateStorageInterface $storage)
+    public function __construct(private PrivateStorageInterface $storage, private SafeFileRemover $files)
     {
     }
 
@@ -42,7 +44,7 @@ final class ChatGptExportArchive
             $this->storage->writeStream($key, $stream);
             $size = (int) filesize($archivePath);
         } finally {
-            unlink($archivePath);
+            $this->files->removeFile($archivePath, FileRemovalPurpose::TEMPORARY);
         }
 
         return new FileEntity(
@@ -53,10 +55,10 @@ final class ChatGptExportArchive
         );
     }
 
-    /** @return string Path of the archive written in the temporary directory; the caller removes it. */
+    /** @return string Path of the archive written in the application temporary directory; the caller removes it. */
     public function write(ChatGptImportPlan $plan): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'avatawork-chatgpt-');
+        $path = $this->files->temporaryFile('chatgpt-');
         if ($path === false) {
             throw new RuntimeException('The import archive cannot be created.');
         }

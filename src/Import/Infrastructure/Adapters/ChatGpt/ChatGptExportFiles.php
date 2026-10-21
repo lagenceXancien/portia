@@ -7,13 +7,21 @@ namespace Import\Infrastructure\Adapters\ChatGpt;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use SplFileInfo;
 
 /** The conversation files of an export, found under a directory in a stable order. */
 final class ChatGptExportFiles
 {
-    public function __construct(private ChatGptExportReader $reader)
+    public function __construct(private ChatGptExportReader $reader, private SafeFileRemover $files)
     {
+    }
+
+    /** The directory the import works in: under the application temporary directory, so that removals are allowed. */
+    public function workDirectory(): string
+    {
+        return $this->files->temporaryDirectory() . '/chatgpt-import';
     }
 
     /** @return list<string> Paths of the conversation files; a file path is returned as is when it is one. */
@@ -64,20 +72,19 @@ final class ChatGptExportFiles
         return $files;
     }
 
-    /** Removes a directory and everything under it. */
+    /** Removes a work directory and everything under it, through the audited remover. */
     public function removeDirectory(string $directory): void
     {
-        if (!is_dir($directory)) {
-            return;
+        if (is_dir($directory)) {
+            $this->files->removeDirectory($directory, FileRemovalPurpose::TEMPORARY);
         }
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        /** @var SplFileInfo $entry */
-        foreach ($iterator as $entry) {
-            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+    }
+
+    /** Removes a file of the work directory through the audited remover. */
+    public function removeFile(string $path): void
+    {
+        if (is_file($path)) {
+            $this->files->removeFile($path, FileRemovalPurpose::TEMPORARY);
         }
-        rmdir($directory);
     }
 }

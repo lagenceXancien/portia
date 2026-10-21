@@ -18,6 +18,7 @@ use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 use Presentation\Commands\ImportConversationsCommand;
 use Shared\Infrastructure\FileSystem\PrivateStorage;
+use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryImportJobRepository;
@@ -164,11 +165,12 @@ final class ImportConversationsCommandTest extends TestCase
             $this->persisted[] = $entity;
         });
         $reader = new ChatGptExportReader();
+        $remover = new SafeFileRemover(temporaryDir: $this->root . '/work');
         $command = new ImportConversationsCommand(
             $users,
-            new ChatGptImportPlanner($reader, new ChatGptExportFiles($reader), $this->library),
+            new ChatGptImportPlanner($reader, new ChatGptExportFiles($reader, $remover), $this->library),
             new ChatGptImportPackager(
-                new ChatGptExportArchive($this->storage),
+                new ChatGptExportArchive($this->storage, $remover),
                 new InMemoryImportJobRepository($this->jobs),
                 $entities,
             ),

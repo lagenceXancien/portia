@@ -25,16 +25,12 @@ final class ChatGptMigrationAdapter implements MigrationAdapterInterface
 {
     public const KEY = ChatGptExportReader::SOURCE;
 
-    private string $workDirectory;
-
     public function __construct(
         private PrivateStorageInterface $storage,
         private ChatGptExportReader $reader,
         private ChatGptExportFiles $files,
         private ChatGptConversationBuilder $builder,
-        ?string $workDirectory = null,
     ) {
-        $this->workDirectory = $workDirectory ?? sys_get_temp_dir() . '/avatawork-import-' . getmyuid();
     }
 
     #[Override]
@@ -93,7 +89,7 @@ final class ChatGptMigrationAdapter implements MigrationAdapterInterface
     #[Override]
     public function count(FileEntity $file): int
     {
-        $directory = $this->workDirectory . '/count-' . $file->getId()->getValue()->toString();
+        $directory = $this->files->workDirectory() . '/count-' . $file->getId()->getValue()->toString();
         try {
             $this->extract($file, $directory);
 
@@ -105,7 +101,7 @@ final class ChatGptMigrationAdapter implements MigrationAdapterInterface
 
     private function directory(ImportJobEntity $job): string
     {
-        return $this->workDirectory . '/' . $job->getId()->getValue()->toString();
+        return $this->files->workDirectory() . '/' . $job->getId()->getValue()->toString();
     }
 
     /** Unpacks the archive of the private storage into the directory, refusing entries that escape it. */
@@ -130,7 +126,7 @@ final class ChatGptMigrationAdapter implements MigrationAdapterInterface
             $archive->extractTo($directory);
             $archive->close();
         } finally {
-            unlink($archivePath);
+            $this->files->removeFile($archivePath);
         }
     }
 
