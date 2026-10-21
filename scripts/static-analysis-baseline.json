@@ -19,8 +19,8 @@
         "--memory-limit=2G",
         "--error-format=json"
       ],
-      "baselineFindingCount": 228,
-      "baselineFingerprintCount": 196,
+      "baselineFindingCount": 227,
+      "baselineFingerprintCount": 195,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -1472,14 +1472,6 @@
           "maxCount": 1
         },
         {
-          "id": "f42cef032b3cdce4c410d0d76ca58274a9b8fffb2e29cc6923d9d48fcd6b4b8f",
-          "category": "violation",
-          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
-          "rule": "identical.alwaysFalse",
-          "message": "Strict comparison using === between WorkFolder/Domain/Entities/WorkFolderEntity and null will always evaluate to false.",
-          "maxCount": 1
-        },
-        {
           "id": "f4e2a96415d503359088653f294f879f338257258db77a1a96c78f4f8501ed81",
           "category": "violation",
           "file": "src/AgentWork/Application/AgentManagedResources.php",
@@ -1603,8 +1595,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 15138,
-      "baselineFingerprintCount": 5636,
+      "baselineFindingCount": 14566,
+      "baselineFingerprintCount": 5597,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -3344,14 +3336,6 @@
           "maxCount": 1
         },
         {
-          "id": "0887651fb4675752d04b94d7b0ff9cab56eb8c168591cfa4d6756e7f0a671eb4",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 134 characters",
-          "maxCount": 69
-        },
-        {
           "id": "088959105022bc655dd456455fa9e501ecb34ca19b5d00769f90f6678b7dc97f",
           "category": "violation:error",
           "file": "src/Billing/Application/Commands/CountPlansCommand.php",
@@ -4102,14 +4086,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 137 characters",
           "maxCount": 2
-        },
-        {
-          "id": "0c44c9f40aa1a1e75bcca5a3703d960ee01dcba39b5a27f34c0d4cba9b63e9cc",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 161 characters",
-          "maxCount": 1
         },
         {
           "id": "0c4c678c73a201025d00a035485d52893e87b23ee8fb062bacb7d2d351a268b4",
@@ -4984,14 +4960,6 @@
           "maxCount": 1
         },
         {
-          "id": "1194681c1f74f5dd099e51ff84d2a487f2bbebe539d367750caf90d0f6c7c935",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 165 characters",
-          "maxCount": 4
-        },
-        {
           "id": "11a4ac7d6a4cbcefbcd8e8be9996a05c7479ca5ba69131311a47e4af97679f87",
           "category": "violation:error",
           "file": "src/Microsoft/Infrastructure/Repositories/DoctrineOrm/SharePointSourceScopeRepository.php",
@@ -5277,14 +5245,6 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/ListMontageDraftsRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 162 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "136696f79196e68e49ee4e83bcdab007f480102d9b18b170cc772f29e2c693c9",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 149 characters",
           "maxCount": 1
         },
         {
@@ -7736,14 +7696,6 @@
           "maxCount": 1
         },
         {
-          "id": "20edb0c55584fdbccfa181a97dac96bfec2effd9d00efa10d92488cd1931c7a7",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 166 characters",
-          "maxCount": 6
-        },
-        {
           "id": "20f5776ac1657a8be698c115f5bbe5fd7889c75b00ad63979b0c12d992e68b3f",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionInputs.php",
@@ -8414,14 +8366,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 239 characters",
           "maxCount": 1
-        },
-        {
-          "id": "2504f1b309f621ba7c56a46078c611da0e0ecabc35b4f305800a8bf215fc7bb8",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 164 characters",
-          "maxCount": 8
         },
         {
           "id": "2522774e1e5b28160c75b0701d81750303aae6ad95346d3e4c28f940635833f1",
@@ -10096,14 +10040,6 @@
           "maxCount": 2
         },
         {
-          "id": "2f9b42b783853ca1ef6be6a71bd843535654eb28156f9e530c564983429c1673",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 156 characters",
-          "maxCount": 2
-        },
-        {
           "id": "2f9cba75fd1cd54dff48473ba2548ba441bdcdffee13021737d3dd2c6fbc3d2d",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionService.php",
@@ -10864,14 +10800,6 @@
           "maxCount": 1
         },
         {
-          "id": "3401d58c66e99ac908106b3b30dc01734f983b45bd62cd6156126a7f8dbd3e76",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 152 characters",
-          "maxCount": 1
-        },
-        {
           "id": "34056fbf292e1955212a57b7be5dbe58ae714bf8fb043603eccb71bd86df1ca7",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/OpenAi/SessionConfiguration.php",
@@ -11278,14 +11206,6 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 1
-        },
-        {
-          "id": "36782f3122fdf1bfdad09156b969f6a2070b2aed93b9ff4559d6fddbd726181f",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 162 characters",
-          "maxCount": 11
         },
         {
           "id": "36923b19e7963129aff0ab8b91b0dc5ab1497b4ba59f1ca42fdff20779945cbb",
@@ -14120,14 +14040,6 @@
           "maxCount": 1
         },
         {
-          "id": "46da416b5bf92c0f801a5d43f6d8008fe2927a979a9e19271a7b86c9dee383e1",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 143 characters",
-          "maxCount": 1
-        },
-        {
           "id": "46e33c3c034a161129550a5cab6f7d76d91f085ba2452d3cc89cd3d176b6b1d1",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Models/ModelsApi.php",
@@ -14229,7 +14141,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
-          "maxCount": 43
+          "maxCount": 42
         },
         {
           "id": "47c100a9e4ff6db2c0dfdc17613f746f6bc3ce45478bddf00a8789dceb486f24",
@@ -14832,14 +14744,6 @@
           "maxCount": 1
         },
         {
-          "id": "4b32e36bcd286c93cc788410e5916e08eef09a5d9b684d40a65e297f6f3ad444",
-          "category": "violation:warning",
-          "file": "src/Microsoft/Application/SharePoint/SharePointConnectionService.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 210 characters",
-          "maxCount": 1
-        },
-        {
           "id": "4b3a6aec6fcd05ace20132f196228947b75fa468004f5b143d8a1bf6c44e9c64",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/AgentSchedules.php",
@@ -15104,14 +15008,6 @@
           "maxCount": 1
         },
         {
-          "id": "4cb540fbd404f91b4ddc09cc1715099ec03c4622777a7b163d0d95e8ed6709ec",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 170 characters",
-          "maxCount": 2
-        },
-        {
           "id": "4cb976490b47d0f3581fe7f329a34217f7908f4220a0c5f751d39c19f7fb327f",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/OpenAi/AgentsClient.php",
@@ -15158,14 +15054,6 @@
           "rule": "Squiz.Functions.MultiLineFunctionDeclaration.EmptyLine",
           "message": "Blank lines are not allowed in a multi-line function declaration",
           "maxCount": 1
-        },
-        {
-          "id": "4d0d749d5a420606d3cf659a98deaa6e9358ac03fdd06b490320b99f92326b3f",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 169 characters",
-          "maxCount": 2
         },
         {
           "id": "4d171e20d35c7ae4674aa8dfaf656dc347eaa5702599a33c09c21c883499f8f4",
@@ -15254,14 +15142,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 125 characters",
           "maxCount": 1
-        },
-        {
-          "id": "4dc95dc7d5fc9874e2167c67d23fc2bee891472551084bdf33c0a4ccdd53a655",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 163 characters",
-          "maxCount": 3
         },
         {
           "id": "4ddfa092875a695ff5007da72042accd42bbbc2593bce1f3bafe2aa871c88140",
@@ -15406,14 +15286,6 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 1
-        },
-        {
-          "id": "4e847bda46bb3162a794559bc545d11382ae649c3dfed4c0f7021a8d16446e22",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 146 characters",
-          "maxCount": 23
         },
         {
           "id": "4e84c2ca9e0f0d2ea3299a38e35ec919df597bc45f8bac6885d5e36dd68f013b",
@@ -16357,14 +16229,6 @@
           "file": "src/User/Infrastructure/SSO/OAuthTransactionStore.php",
           "rule": "PSR12.ControlStructures.ControlStructureSpacing.LineIndent",
           "message": "Each line in a multi-line control structure must be indented at least once; expected at least 12 spaces, but found 8",
-          "maxCount": 1
-        },
-        {
-          "id": "53ca248427ccab96d4feaf8c83e9ca39e240255db83760b0a61d89a14d898f88",
-          "category": "violation:error",
-          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
-          "rule": "PSR12.ControlStructures.ControlStructureSpacing.FirstExpressionLine",
-          "message": "The first expression of a multi-line control structure must be on the line after the opening parenthesis",
           "maxCount": 1
         },
         {
@@ -17376,14 +17240,6 @@
           "maxCount": 14
         },
         {
-          "id": "599065026b3e67222daae052de016cd878f392607f4d120e23b09e00cb25b73b",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 154 characters",
-          "maxCount": 1
-        },
-        {
           "id": "599481c61277e754dec648840a76c9eb96bd530c338fb6f9f028130aee94e998",
           "category": "violation:warning",
           "file": "src/Microsoft/Domain/Entities/SharePointWriteOperationEntity.php",
@@ -18214,14 +18070,6 @@
           "rule": "PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext",
           "message": "\"$this\" can no longer be used in a plain function or method since PHP 7.1.",
           "maxCount": 1
-        },
-        {
-          "id": "5ee4b83850714b8b10e33923fd8b3d8867b7e4af556322e6f1c7ca19b4593bd7",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 148 characters",
-          "maxCount": 11
         },
         {
           "id": "5ef540d4d9eb90fd3684950488d4cacee15d0b9dd2244bf6f3c76b45e4841e20",
@@ -19584,14 +19432,6 @@
           "maxCount": 1
         },
         {
-          "id": "663a84737a2152eb4ce9758979c81e668da62f4bd0b563990eb7653e643e61ba",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 142 characters",
-          "maxCount": 42
-        },
-        {
           "id": "663c8b92a23f975b8317ef40b8422e6fb0c371db236a755f23ca00f6cd3dd65b",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/AgentMemories.php",
@@ -20238,14 +20078,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 222 characters",
           "maxCount": 1
-        },
-        {
-          "id": "6a0d66e2102b0d4698d1ff6812c048ecbb471ce60fcee419559f4d1556e67517",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 160 characters",
-          "maxCount": 8
         },
         {
           "id": "6a15574fb0fd4d0721a9d536107ec8fbce19669a096fbb7ff70bb8934b5fe948",
@@ -21408,14 +21240,6 @@
           "maxCount": 2
         },
         {
-          "id": "6ffe8a0e883afead21033818cd06c957f98faf1de13a80715aad29e44628af81",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 145 characters",
-          "maxCount": 1
-        },
-        {
           "id": "701245ba01834092aa519e9e24d17b523bcb038e9b5247b4eb24c0b9b2180510",
           "category": "violation:error",
           "file": "src/Cron/Application/Services/SchedulerHealthProbe.php",
@@ -22077,7 +21901,7 @@
           "file": "src/Presentation/RequestHandlers/Api/Microsoft/CreateSharePointBindingRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 128 characters",
-          "maxCount": 2
+          "maxCount": 1
         },
         {
           "id": "73d24ca9e87f8b0f97e9f7b5e214a42dd97f4e6d3aa110a6a165a257837ed3d0",
@@ -23552,14 +23376,6 @@
           "maxCount": 1
         },
         {
-          "id": "7cf0fb35e08d471492e5f4bce01f0878069df1e42743a755863fa3d1b1b47703",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 158 characters",
-          "maxCount": 7
-        },
-        {
           "id": "7d000d58350ccfc11c37576c1a8d1746fe9d27abf786b04348b6a90ccf987de9",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/SetToolPermissionRequestHandler.php",
@@ -24029,7 +23845,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace",
           "message": "Newline required after opening brace",
-          "maxCount": 42
+          "maxCount": 41
         },
         {
           "id": "7fe4919bcbd516b2612e2b526ee631daf3a82cb87525aaf6c24c28925226e212",
@@ -28496,14 +28312,6 @@
           "maxCount": 3
         },
         {
-          "id": "984df8909df233adf67dbf455818979f8211dc171a40a71282e93103938e992d",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 173 characters",
-          "maxCount": 1
-        },
-        {
           "id": "9851d50146f4f5ac67fdf7f10c87f09cfbf2913971057c7b41e775378280eac7",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Api/Microsoft/PreviewSharePointFolderRequestHandler.php",
@@ -28742,14 +28550,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 251 characters",
           "maxCount": 1
-        },
-        {
-          "id": "99a73a87a3a48d64059ce5870d361d0ff6e7b80fc286e98698a7bca867e7f86d",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 138 characters",
-          "maxCount": 113
         },
         {
           "id": "99bdbfaf812cc59745314986eeb324c6dfc565b9a5342f1f383fad8e2deb5c37",
@@ -29480,14 +29280,6 @@
           "maxCount": 1
         },
         {
-          "id": "9ddcda9eb31a5addb2ba78a35d5ae7a5413c0318763639e46e70ae1603810a28",
-          "category": "violation:warning",
-          "file": "src/Presentation/RequestHandlers/Api/Microsoft/CreateSharePointBindingRequestHandler.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 182 characters",
-          "maxCount": 1
-        },
-        {
           "id": "9de598670b845e83b24f5c143b74aa143a18a7e580411e85455cdf8cc323e4fb",
           "category": "violation:warning",
           "file": "src/Microsoft/Infrastructure/Repositories/DoctrineOrm/SharePointSourceScopeRepository.php",
@@ -29502,14 +29294,6 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 4
-        },
-        {
-          "id": "9de9eb52d6e5cc8bc49309685807749aaf3174dc5e7f53df9ca3f7bd9469b952",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 167 characters",
-          "maxCount": 2
         },
         {
           "id": "9e017d6ad9a4f7aec707892611350068059214218e7bbe603174143fa3bba37f",
@@ -29669,14 +29453,6 @@
           "file": "src/Presentation/RequestHandlers/Api/SharePointSources/SyncSharePointSourceRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 141 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "9f15c293f4158fe1ef7a8faa38d04f234efd6f499ca8234432cbdab863bf736e",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 139 characters",
           "maxCount": 1
         },
         {
@@ -30525,14 +30301,6 @@
           "file": "src/AgentWork/Application/AgentMemories.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 200 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "a3b21b9286a2de763d01fda98aed0d7590a8151c11be411b1a133fcb4be15fc9",
-          "category": "violation:warning",
-          "file": "src/Presentation/RequestHandlers/App/DocView.php",
-          "rule": "Internal.NoCodeFound",
-          "message": "No PHP code was found in this file and short open tags are not allowed by this install of PHP. This file may be using short open tags but PHP does not allow them.",
           "maxCount": 1
         },
         {
@@ -31552,14 +31320,6 @@
           "maxCount": 3
         },
         {
-          "id": "a900f4fdcd0bded562f6c98bca0aa0869f893b9286cc44d45da52307d922162b",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 168 characters",
-          "maxCount": 4
-        },
-        {
           "id": "a9085b608cb4c63d000cc3109c8ee7e9a29449c82b148c7f4b665e0a1274465e",
           "category": "violation:error",
           "file": "src/Ai/Infrastructure/Services/StudioBrief.php",
@@ -31814,14 +31574,6 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 1
-        },
-        {
-          "id": "aa1e057504f8600da2090c8008a176ff369a2176b1dce4ca7aa42740d5a72338",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 140 characters",
-          "maxCount": 63
         },
         {
           "id": "aa214288067f4e8cb86840974545bb685bbdccf3bde63c81d595c3355aec30ac",
@@ -32869,14 +32621,6 @@
           "file": "src/Presentation/RequestHandlers/Api/Microsoft/SetMicrosoftCapabilityRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 134 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "b00a489c073e8c9b24d00640a78c4126eedfd8d633acce664e763ccbf81af6a4",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 171 characters",
           "maxCount": 1
         },
         {
@@ -34808,14 +34552,6 @@
           "maxCount": 1
         },
         {
-          "id": "baab25b8adfb5f9243bf2ccafed8dab03e7a2e70827f314d070722687e1bcf31",
-          "category": "violation:error",
-          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
-          "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
-          "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
-          "maxCount": 1
-        },
-        {
           "id": "baae7ac8f2663bc758eb1b30d8c0056ef90c4bc31b59f12a023e74fc3e1dd5ae",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Admin/Api/AgentDefinitionsRequestHandler.php",
@@ -35150,14 +34886,6 @@
           "rule": "PSR2.Methods.FunctionCallSignature.ContentAfterOpenBracket",
           "message": "Opening parenthesis of a multi-line function call must be the last content on the line",
           "maxCount": 1
-        },
-        {
-          "id": "bc9fcb27392a2d668a27d0dde25575602d7dcb27f65bee9b9de5f04ce6bbbac1",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 144 characters",
-          "maxCount": 24
         },
         {
           "id": "bca72e8dbf99e98ea518903604d6534fe010acd6780715ae063a7917d9ddd110",
@@ -35654,14 +35382,6 @@
           "rule": "PSR12.Files.FileHeader.SpacingAfterBlock",
           "message": "Header blocks must be separated by a single blank line",
           "maxCount": 4
-        },
-        {
-          "id": "bff615668a9da31cb2f068903b0108fa1745acc513e9afa4cffcbac47c81469b",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 147 characters",
-          "maxCount": 2
         },
         {
           "id": "c010ba22161c43ac00fcace1e7bd8a7ec2f85dc6c60f2214abc42ff4d5b80de8",
@@ -39336,14 +39056,6 @@
           "maxCount": 1
         },
         {
-          "id": "d636b6b731175873e30e0bc240a068c731b54882f8150c31b9b451a22dc7a4a3",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 174 characters",
-          "maxCount": 1
-        },
-        {
           "id": "d661d125fedb06ec976b23e75bba854596d96b7cd3ad07d8814c194a07867b54",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/RuntimeProfile.php",
@@ -41848,14 +41560,6 @@
           "maxCount": 1
         },
         {
-          "id": "e3a1ea1afcc7394c0f218b3e9e56302888764443dbc51092a301543f1c29e2f2",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 132 characters",
-          "maxCount": 22
-        },
-        {
           "id": "e3a8753a908d19969939314a91f4734c6ab9170e26168da3b00c8ee0dbfeb3ec",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Backup/MissionBackupBundle.php",
@@ -42006,14 +41710,6 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 132 characters",
           "maxCount": 1
-        },
-        {
-          "id": "e49f6597cc2b3536237155ac3cc53a62fe5b4f96ab7e8b1c440e2d5d0bd3ed06",
-          "category": "violation:error",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.PHP.LowerCaseConstant.Found",
-          "message": "TRUE, FALSE and NULL must be lowercase; expected \"null\" but found \"NULL\"",
-          "maxCount": 12
         },
         {
           "id": "e49f659aa108dfeb4e298119a8bc055c83512519c70db9097dc03e3f5769b1bb",
@@ -42677,14 +42373,6 @@
           "file": "src/Billing/Infrastructure/Payments/Helper.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
-          "maxCount": 1
-        },
-        {
-          "id": "e8133059dc088ec0d923631ee0c31b79081a7c38b89493d593cf9447cdf846d4",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 172 characters",
           "maxCount": 1
         },
         {
@@ -43637,7 +43325,7 @@
           "file": "src/Microsoft/Application/SharePoint/SharePointConnectionService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 138 characters",
-          "maxCount": 2
+          "maxCount": 1
         },
         {
           "id": "ecab55af4f4bac70f4da756eb0772325a158a79c1c92aff5a63936f24ae61747",
@@ -45856,14 +45544,6 @@
           "maxCount": 11
         },
         {
-          "id": "f9ff39331c95c40404c1eef29d4c3f26133da13da51ae6131b841b6fabe7b280",
-          "category": "violation:warning",
-          "file": "src/Ai/Infrastructure/Services/Azure/samples.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 136 characters",
-          "maxCount": 111
-        },
-        {
           "id": "fa0a9c649f27a9b0d55894ab0a90d9c07fcfce65487cf3c2d3092b1704cb3050",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MicrosoftDelegations.php",
@@ -46597,7 +46277,7 @@
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
           "rule": "Generic.Formatting.DisallowMultipleStatements.SameLine",
           "message": "Each PHP statement must be on a line by itself",
-          "maxCount": 64
+          "maxCount": 63
         },
         {
           "id": "ff1f4d2b68090e6dbc54f392c47070bcf820236015c33c9e1f9e8d5534d67397",
@@ -46708,8 +46388,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 6955,
-      "baselineFingerprintCount": 5957,
+      "baselineFindingCount": 6962,
+      "baselineFingerprintCount": 5964,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -49081,6 +48761,14 @@
           "maxCount": 3
         },
         {
+          "id": "0c2f1ab8f5671443fd7357833e60045882eb96701f7344033e38873ba82744d3",
+          "category": "violation",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ComposioToolProvider has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "0c312081f46d0f98407ba30dc80782763d3571c0c8f30dda4f42881d2d6f77b9",
           "category": "violation",
           "file": "src/Ai/Application/Services/PrivateModeContext.php",
@@ -50057,6 +49745,14 @@
           "maxCount": 1
         },
         {
+          "id": "11329296e33865395c0cb2c8e91e78a82d03e8b520f44c96a2321a0d56d49061",
+          "category": "violation",
+          "file": "src/Microsoft/Application/SharePoint/SharePointConnectionService.php",
+          "rule": "Clean Code Rules/BooleanArgumentFlag",
+          "message": "The method bind has a boolean flag argument $includeSubfolders, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
           "id": "11395c2a0f83a93b8172c0948653338e6035f57f671686634846c979dc685142",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionDeliverableSharing.php",
@@ -50926,14 +50622,6 @@
           "file": "src/Chatbot/Infrastructure/Repositories/DoctrineOrm/ContactRepository.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "160992e9c18d572045c0b9168ef2a85dabefcb56f53fdfc1f55c430f1c4ecf60",
-          "category": "violation",
-          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
-          "rule": "Code Size Rules/CyclomaticComplexity",
-          "message": "The method getToolsForMessage() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -52286,6 +51974,14 @@
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Tasks/CreateWorkFolderTaskRequestHandler.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class CreateWorkFolderTaskRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "1d66391ce452a0737d1d8cd43b1dccff20e4be50f59956c7f7553437c0262d82",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/ListWorkFolderChildrenRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Access/Domain/ValueObjects/AccessPolicyMode' in method 'handle'.",
           "maxCount": 1
         },
         {
@@ -57537,6 +57233,14 @@
           "maxCount": 1
         },
         {
+          "id": "39b7fcaaab7f41b981fb86a966d4b6d9e0274c6f9274d1d2441ee001352af9f1",
+          "category": "violation",
+          "file": "src/Microsoft/Application/SharePoint/SharePointConnectionService.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method bind() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "39b87421058a01887cc464f003cefb8c601e18d37751cc8a6529b5ef60c2d0a5",
           "category": "violation",
           "file": "src/Workspace/Infrastructure/Security/EnvironmentKeyEncryptionKeyProvider.php",
@@ -57670,14 +57374,6 @@
           "file": "src/Presentation/Resources/Api/WorkspaceResource.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Symfony/Component/Intl/Currencies' in method 'jsonSerialize'.",
-          "maxCount": 1
-        },
-        {
-          "id": "3a6ad3bda748186a65705c76192f837df17f0eb8d266d16ae101139e822aaad8",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/OAuthTransactionCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
           "maxCount": 1
         },
         {
@@ -58881,6 +58577,14 @@
           "maxCount": 1
         },
         {
+          "id": "40732195c00a669b565a43af1fb481c45f7a578631ba00b8703f98a0fa190416",
+          "category": "violation",
+          "file": "src/Presentation/Resources/Api/WorkFolderResource.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method jsonSerialize() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "40791aabf77a42d0d3e25d5f56c3830c5ff07ab1d24f098e1124146d8185c0c1",
           "category": "violation",
           "file": "src/Ai/Domain/Services/RetiredModelPolicy.php",
@@ -58918,6 +58622,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/RemoveWorkspaceUserRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ac. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "409dbecdfffe5328d105881dc3fbef68385794a585e3197b6e6825cd6a7b78cd",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Custom/Helper.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method prepareChatCompletionsBody() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -59017,6 +58729,14 @@
           "maxCount": 1
         },
         {
+          "id": "413509c81f09f30af8a1d3b5bcc5a708999b74489f13a3fbb816b503ffab868f",
+          "category": "violation",
+          "file": "src/Presentation/Resources/Api/WorkFolderResource.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method jsonSerialize() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "41367d78898f7106924b9b5db5699fba2afa178b3c05c9e711058b79136a24a4",
           "category": "violation",
           "file": "src/Progression/Application/Services/ActivityEvaluationQualityGate.php",
@@ -59030,14 +58750,6 @@
           "file": "src/Dataset/Application/CommandHandlers/CreateDataUnitCommandHandler.php",
           "rule": "Code Size Rules/ExcessiveParameterList",
           "message": "The method __construct has <number> parameters. Consider reducing the number of parameters to less than <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "414348a0377d7a14388624943f42cc4692662964ce4400da0e95d258d136985e",
-          "category": "violation",
-          "file": "src/WorkFolder/Application/WorkSystems/WorkSystemBlueprintValidator.php",
-          "rule": "Clean Code Rules/ElseExpression",
-          "message": "The method normalizeParentage uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 1
         },
         {
@@ -60617,6 +60329,14 @@
           "maxCount": 1
         },
         {
+          "id": "499ac28ece5482ff30f535f81a3d7b62d87a98e5ea36b3f18fac13a2cee8d6c6",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/ListWorkFolderChildrenRequestHandler.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ListWorkFolderChildrenRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "49a75abca94c034589bea9b1da7ccc468ebe68e93d0a21aa7e1078698872ac55",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Account/StartMicrosoftLoginMethodLinkRequestHandler.php",
@@ -61985,6 +61705,14 @@
           "maxCount": 1
         },
         {
+          "id": "51858127e22f0714b18625bd9c606ab798397bfe149b46e224435388981c3682",
+          "category": "violation",
+          "file": "src/WorkFolder/Application/WorkSystems/WorkSystemApplyService.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class WorkSystemApplyService has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "51b5bbbfdda1db8a5597afc4d6521fbcbd43522357a757f10610e6011d51b60b",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Microsoft/SetMicrosoftCapabilityRequestHandler.php",
@@ -62486,6 +62214,14 @@
           "file": "src/Presentation/Resources/Api/EditorDocumentResource.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Application' in method 'jsonSerialize'.",
+          "maxCount": 1
+        },
+        {
+          "id": "543a6d5098da4bdc06f7c646ff30640828607fdc99b6d2a14663cdae96ed9c47",
+          "category": "violation",
+          "file": "src/WorkFolder/Application/WorkSystems/WorkSystemBlueprintValidator.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method orderPhaseTree() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -66657,14 +66393,6 @@
           "maxCount": 1
         },
         {
-          "id": "6adde6ddc8b255ef5ca5ba8708323582d1f960a441aea9422e3235b2a2800a50",
-          "category": "violation",
-          "file": "src/WorkFolder/Application/Services/WorkFolderContextBuilder.php",
-          "rule": "Code Size Rules/NPathComplexity",
-          "message": "The method build() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "6ae0fe7769b1f0be01a871a48a6fafccf20392970a0dcf83880674158b2af145",
           "category": "violation",
           "file": "src/Billing/Domain/Repositories/PlanRepositoryInterface.php",
@@ -67286,14 +67014,6 @@
           "file": "src/Presentation/RequestHandlers/Api/Connectors/UpdateConnectorRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "6e3124cb7ef6d9987a7588e215ddcfcc7cc7ebed61a438c575e2a7e94e332507",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/UserCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
           "maxCount": 1
         },
         {
@@ -72353,14 +72073,6 @@
           "maxCount": 1
         },
         {
-          "id": "89acb75f30fcc750bf78a5e90a4135124e2779bad8637d2c8495a15cf6bf56ec",
-          "category": "violation",
-          "file": "src/Ai/Infrastructure/Services/OpenAi/Client.php",
-          "rule": "Design Rules/CouplingBetweenObjects",
-          "message": "The class Client has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "89b65a8f47ef43e07df03c24ed989a2d56e5a3994b628fe0a09ec85c62394614",
           "category": "violation",
           "file": "src/AgentWork/Application/AgentComposition.php",
@@ -73078,6 +72790,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Options/SaveOptionsRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "8d670b322d5947e98066cf32616fd971cc8bc1c5ef33bde9842a1b2d032f1769",
+          "category": "violation",
+          "file": "src/WorkFolder/Application/WorkSystems/WorkSystemBlueprintValidator.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method orderPhaseTree() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -74494,14 +74214,6 @@
           "file": "src/Presentation/RequestHandlers/Api/SharePointSources/ListSharePointSourceFilesRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Microsoft/Application/SharePoint/SharePointSourceSynchronizationService' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
-          "id": "956b483193a8faa1c08cb8a3d72fad25f0d5cfc21d5bdb740141b9c127ae6332",
-          "category": "violation",
-          "file": "src/Presentation/Cookies/CsrfCookie.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/Application' in method '__construct'.",
           "maxCount": 1
         },
         {
@@ -79041,6 +78753,14 @@
           "maxCount": 2
         },
         {
+          "id": "abe6b489b8d94bccc07ccc868d34d65c635f33761caf6ce794cf794270e7926c",
+          "category": "violation",
+          "file": "src/WorkFolder/Application/WorkSystems/WorkSystemBlueprintValidator.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class WorkSystemBlueprintValidator has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "abe98049b8f6f2725097db6468fc8853e1778960d31ec48a8eb20df983a14a7d",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Missions/TimelinesRequestHandler.php",
@@ -79230,6 +78950,14 @@
           "file": "src/Billing/Domain/Entities/SubscriptionEntity.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method getNextBillingAt() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "acdf7825579c7e1f74141898eaf4e7cc9bdd79327c1b7e556b0e6d56fd61b513",
+          "category": "violation",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method actions() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -85633,14 +85361,6 @@
           "maxCount": 1
         },
         {
-          "id": "cf8593dda14d261d187d96eb839a7aeec8e844e1a028d53ddaa206a48239bf14",
-          "category": "violation",
-          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
-          "rule": "Code Size Rules/NPathComplexity",
-          "message": "The method getToolsForMessage() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "cfa0689bb949d284d4045c85eac148fef18afd706ec4ede25ee4ab26ab688746",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Custom/Client.php",
@@ -89729,6 +89449,14 @@
           "maxCount": 2
         },
         {
+          "id": "e70ef24f5eecffc0b0c5096085e6f5537facaa4c1493058700b95ba6c0f5d245",
+          "category": "violation",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method actions() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "e71839f9d0b5a7c49925b7bee3046606734d92a7bad47abf4d50d1c4f5dd129a",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/FalAi/ImageGeneratorService.php",
@@ -93383,6 +93111,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "f9e2b9328bfbf85cc4c4c34c6661e414690510f704a3b06b9fc0929068b81292",
+          "category": "violation",
+          "file": "src/Microsoft/Domain/Entities/SharePointBindingEntity.php",
+          "rule": "Clean Code Rules/BooleanArgumentFlag",
+          "message": "The method __construct has a boolean flag argument $includeSubfolders, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
         },
         {
           "id": "f9e3311a9e343f4c14e9dc6e1d0a90dbe83b59c949d4878ff56c2f94fb9820ab",

@@ -414,6 +414,58 @@ final class FalWebhookSecurityTest extends TestCase
         }
     }
 
+    public function testHandlerReadsBodyFromStreamThatReportsEofAfterEmptyRead(): void
+    {
+        [$verifier] = $this->verifier();
+        $handler = new WebhookRequestHandler(
+            $this->createMock(Dispatcher::class),
+            $this->createMock(ContainerInterface::class),
+            $this->createMock(EntityManagerInterface::class),
+            $verifier,
+            new Psr16Cache(new ArrayAdapter()),
+            true,
+        );
+        // Like php://input: feof() stays false until a read returns ''.
+        $body = new class ('{"request_id":"request-1"}') extends \Laminas\Diactoros\Stream {
+            private int $offset = 0;
+
+            public function __construct(private string $data)
+            {
+                parent::__construct('php://memory', 'r');
+            }
+
+            public function eof(): bool
+            {
+                return $this->offset > strlen($this->data);
+            }
+
+            public function read(int $length): string
+            {
+                $chunk = substr($this->data, $this->offset, $length);
+                $this->offset += $chunk === '' ? 1 : strlen($chunk);
+
+                return $chunk;
+            }
+        };
+        $itemId = '11111111-1111-4111-8111-111111111111';
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('POST', '/webhooks/falai/' . $itemId)
+            ->withHeader('X-Fal-Webhook-Request-Id', 'request-1')
+            ->withHeader('X-Fal-Webhook-User-Id', 'user-1')
+            ->withHeader('X-Fal-Webhook-Timestamp', (string) time())
+            ->withHeader('X-Fal-Webhook-Signature', str_repeat('0', 128))
+            ->withAttribute('id', $itemId)
+            ->withBody($body);
+
+        try {
+            $handler->handle($request);
+            self::fail('A forged signature must be rejected.');
+        } catch (HttpException $error) {
+            // Reaching the signature check proves the body was read whole.
+            self::assertSame(StatusCode::FORBIDDEN, $error->statusCode);
+        }
+    }
+
     /** @return array{WebhookSignatureVerifier,string} */
     private function verifier(): array
     {

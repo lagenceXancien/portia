@@ -202,6 +202,9 @@ final class ClaudeMissionRunner
                     if (($event['type'] ?? '') === 'agent.custom_tool_use') {
                         $result = $this->operations->call($this->store->get($mission['id']), $event['name'], $event['input'], 'claude:' . $sid . ':' . $id);
                         if (!in_array($result['status'], ['done', 'failed', 'rejected'], true)) { $blocked = true; continue; }
+                        if (!$this->slot($mission)) {
+                            return $this->schedule($run);
+                        }
                         $this->outbox->send($mission, ['type' => 'user.custom_tool_result', 'custom_tool_use_id' => $id,
                             'content' => [['type' => 'text', 'text' => MissionStore::json($result)]]], 'result:' . $id); $sent = true;
                     } elseif (in_array($event['type'] ?? '', ['agent.tool_use', 'agent.mcp_tool_use'], true) && ($event['evaluated_permission'] ?? '') === 'ask') {
@@ -211,6 +214,9 @@ final class ClaudeMissionRunner
                                 'native_provider' => Provider::ANTHROPIC, 'event_id' => $id, 'attempt_id' => $mission['payload']['attempt_id'], 'result' => null], $mission['id'], 'waiting_approval');
                         if (!in_array($op['status'], ['approved', 'rejected', 'done'], true)) { $blocked = true; continue; }
                         if ($op['status'] !== 'done') {
+                            if (!$this->slot($mission)) {
+                                return $this->schedule($run);
+                            }
                             $this->outbox->send($mission, ['type' => 'user.tool_confirmation', 'tool_use_id' => $id,
                                 'result' => $op['status'] === 'approved' ? 'allow' : 'deny'] + ($op['status'] === 'rejected' && !empty($op['payload']['refusal_reason']) ? ['deny_message' => $op['payload']['refusal_reason']] : []), 'confirmation:' . $id); $sent = true;
                             $op['status'] = 'done'; $op['payload']['result'] = ['credits' => 0, 'confirmation_sent' => true]; $this->store->save($op);
@@ -266,6 +272,9 @@ final class ClaudeMissionRunner
                     $consumed = $usage['list_cost']['amount'] ?? null;
                     if ($consumed !== null && $limit > (int) $consumed && $limit > (int) ($session['budget']['max_list_cost']['amount'] ?? PHP_INT_MAX)) {
                         // Setting an absolute budget is reconciled against GET before retrying a lost response.
+                        if (!$this->slot($mission)) {
+                            return $this->schedule($run);
+                        }
                         $this->client->request('POST', '/sessions/' . $sid, ['budget' => $budget]);
                         return $this->waiting($mission, $run, 'running');
                     }
@@ -281,6 +290,9 @@ final class ClaudeMissionRunner
                     // Contact sheets of the takes that just came back (t14) ride along as images.
                     $images = array_map(fn ($image) => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $image['media_type'], 'data' => $image['data']]],
                         array_values(array_filter((array) ($command['payload']['images'] ?? []), fn ($image) => is_array($image) && isset($image['media_type'], $image['data']))));
+                    if (!$this->slot($mission)) {
+                        return $this->schedule($run);
+                    }
                     $this->outbox->send($mission, ['type' => 'user.message', 'content' => [['type' => 'text', 'text' => $command['payload']['text']], ...$images]], $command['id']);
                     $command['status'] = 'done'; $this->store->save($command);
                     return $this->waiting($mission, $run, 'running');
@@ -474,6 +486,11 @@ final class ClaudeMissionRunner
         }
         return $otherwise;
     }
+    /** Une place parmi les sessions simultanées, prise avant d'ouvrir ou de relancer la session. */
+    private function slot(array $mission): bool
+    {
+        return $this->store->sessionSlot($mission, ...$this->runtime->slots());
+    }
     private function schedule(array $run): bool
     {
         $run['next_at'] = time() + (int) $this->runtime->get('poll_seconds', 5); $this->store->save($run); return false;
@@ -481,9 +498,15 @@ final class ClaudeMissionRunner
     private function waiting(array $mission, array $run, string $state): bool
     {
         $mission = $this->store->get($mission['id']); $mission['status'] = $state; $mission['payload']['execution_status'] = $state;
+        // Une attente de quelqu'un rend la place : le 25/09, un travail « en attente de
+        // budget » depuis 7 h bloquait tout autre travail. Elle se reprend avant la relance.
         if (in_array($state, ['waiting_approval', 'waiting_user', 'waiting_budget'], true)) { $mission['payload']['waiting_since'] ??= time(); }
         elseif (isset($mission['payload']['waiting_since'])) { $mission['payload']['waited_seconds'] = ($mission['payload']['waited_seconds'] ?? 0) + time() - $mission['payload']['waiting_since']; unset($mission['payload']['waiting_since']); }
-        $this->store->save($mission, 'mission.updated'); return $this->schedule($run);
+        $this->store->save($mission, 'mission.updated');
+        if (isset($mission['payload']['waiting_since'])) {
+            $this->store->releaseSessionSlot($mission);
+        }
+        return $this->schedule($run);
     }
     private function finish(array $mission, array $run, string $status, float $cost): bool
     {

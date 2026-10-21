@@ -92,7 +92,7 @@ class CompletionService extends AbstractBaseService implements
         foreach ($stream as $item) {
             $usage = $this->helper->findUsageObject($item);
             if ($usage) {
-                $inputTokensCount += $usage->prompt_tokens ?? 0;
+                $inputTokensCount += $this->helper->billableInputTokens($usage, $body['model'] ?? '');
                 $outputTokensCount += $usage->completion_tokens ?? 0;
             }
 

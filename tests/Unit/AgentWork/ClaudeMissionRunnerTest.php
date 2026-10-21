@@ -53,7 +53,7 @@ final class ClaudeMissionRunnerTest extends TestCase
         $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class); $grants->method('ofResource')->willReturn([]);
         $access = new MissionAccess($em, new AccessDecisionService($grants, new AccessResourceDescriptorFactory()), $membership, new ConnectionGrants($this->store, $em, $membership));
         $profile = new RuntimeProfile(['enabled' => true, 'workspace_ids' => [(string) $workspace->getId()], 'stage' => 'recette',
-            'max_concurrent_missions' => 1, 'worker_concurrency' => 1, 'poll_seconds' => 5, 'max_mission_seconds' => 300, 'trace_retention_days' => 1]);
+            'max_concurrent_missions' => 1, 'max_concurrent_workspace_missions' => 1, 'worker_concurrency' => 1, 'poll_seconds' => 5, 'max_mission_seconds' => 300, 'trace_retention_days' => 1]);
         $tools = $this->createMock(MissionToolRegistryInterface::class); $tools->method('definitions')->willReturn([]);
         $tools->method('definition')->willReturnCallback(fn (...$args) => in_array('ask_user', $args, true)
             ? ['elicitation' => true, 'read_only' => true, 'credits' => 0] : ['read_only' => true, 'credits' => 4]);
@@ -265,6 +265,28 @@ final class ClaudeMissionRunnerTest extends TestCase
         $m = $this->store->get($this->mission['id']);
         self::assertGreaterThanOrEqual(50.0, $m['payload']['credit_cap']);
         self::assertSame('running', $m['status']);
+    }
+    public function testAWorkWaitingForBudgetGivesItsPlaceBackAndTakesItAgainToResume(): void
+    {
+        // 25/09 : « en attente de budget » depuis 06:59, la seule place prise, un autre travail restait en file.
+        $this->stopReason = 'budget_reached'; $this->sessionBudget = 1000;
+        self::assertTrue($this->store->sessionSlot($this->mission, 1));
+        $this->runner->tick($this->run['id']);
+        self::assertSame('waiting_budget', $this->store->get($this->mission['id'])['status']);
+        $other = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'other', [], status: 'queued');
+        self::assertTrue($this->store->sessionSlot($other, 1));
+        // Du budget ajouté pendant que l'autre travaille : la session attend sa place.
+        $m = $this->store->get($this->mission['id']); $m['payload']['credit_cap'] = 200; $this->store->save($m);
+        // Only a relaunch counts here: the earlier tick may have narrowed the remote ceiling.
+        $this->budgetPosts = [];
+        $this->runner->tick($this->run['id']);
+        self::assertSame([], $this->budgetPosts);
+        $this->store->releaseSessionSlot($other);
+        $this->runner->tick($this->run['id']);
+        // Relaunched above the old ceiling once the place is free.
+        self::assertGreaterThan(1000, max(array_map(fn ($post) => (int) ($post['budget']['max_list_cost']['amount'] ?? 0), $this->budgetPosts)));
+        self::assertSame('running', $this->store->get($this->mission['id'])['status']);
+        self::assertFalse($this->store->sessionSlot($other, 1));
     }
     public function testMissingUsageNeverSettlesAtZero(): void
     {

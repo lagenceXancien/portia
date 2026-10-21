@@ -374,7 +374,7 @@ final class MissionStore
             if ($existing && $existing['status'] === 'active') { return true; }
             // Un travail en pause (budget, accord, réponse attendue) ne travaille pas : il ne garde
             // pas la place. Le 25/09, un travail « waiting_budget » depuis 6 h bloquait tous les autres.
-            // ponytail: à la reprise il repart sans repasser ici, la limite peut être dépassée d'autant.
+            // À la reprise, ClaudeMissionRunner::slot() repasse ici avant de relancer la session.
             if ($workspaceLimit !== null && ($workspaceLimit < 1 || count($this->slotHolders($mission['workspace_id'])) >= $workspaceLimit)) { return false; }
             if ($limit !== null && ($limit < 1 || count($this->slotHolders()) >= $limit)) { return false; }
             $slot = $this->create('session_slot', $mission['workspace_id'], $mission['owner_id'], $mission['id'], [], $mission['id'], 'active');

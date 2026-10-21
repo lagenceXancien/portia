@@ -233,6 +233,12 @@ class WebhookRequestHandler implements RequestHandlerInterface
 
             $chunk = $stream->read(min(8192, $remaining));
             if ($chunk === '') {
+                // php://input only reports EOF after an empty read: the read
+                // above can reach the end the loop condition had not seen yet.
+                // @phpstan-ignore if.alwaysFalse
+                if ($stream->eof()) {
+                    break;
+                }
                 $this->logRejection($request, 'body_read');
                 throw new HttpException(
                     'Invalid request',

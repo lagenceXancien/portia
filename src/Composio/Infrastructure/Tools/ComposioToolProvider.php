@@ -9,6 +9,7 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolInstructionsProviderInterface;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use Composio\Application\ComposioUsageRecorder;
@@ -70,6 +71,14 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
     /** @var list<ComposioConnectionEntity> */
     private array $memoConnections = [];
 
+    /** @var null|array<string,array{toolkit:string,tool:\Ai\Infrastructure\Services\Tools\ToolInterface,summary:string,asks:bool}> */
+    private ?array $memoOffer = null;
+
+    /** @var array<string,true> actions the model loaded for this message */
+    private array $memoLoaded = [];
+
+    public const LOADER_KEY = 'composio__load_actions';
+
     public function __construct(
         private ComposioCatalog $catalog,
         private ComposioConnectionRepositoryInterface $connections,
@@ -82,7 +91,111 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
     ) {
     }
 
+    /**
+     * The loader, then the actions loaded for this message: those the model asked
+     * for through the loader, and those this message already called (a turn resumed
+     * after the approval card lists its tools again in a fresh request).
+     */
     public function getToolsForMessage(MessageEntity $message): iterable
+    {
+        $offer = $this->offer($message);
+
+        if ($offer === []) {
+            return;
+        }
+
+        $toolkits = [];
+        foreach ($offer as $entry) {
+            $toolkits[$entry['toolkit']] = $this->toolkits->label($entry['toolkit']);
+        }
+
+        yield self::LOADER_KEY => new ComposioLoadActionsTool($this, $toolkits);
+
+        $called = [];
+        foreach ($message->getParts()->all() as $part) {
+            if ($part instanceof ToolPart && isset($offer[$part->name])) {
+                $called[$part->name] = true;
+            }
+        }
+
+        foreach ($offer as $key => $entry) {
+            if (isset($this->memoLoaded[$key]) || isset($called[$key])) {
+                yield $key => $entry['tool'];
+            }
+        }
+    }
+
+    /** @return list<string> one line per action of this app open to the person, best matches first */
+    public function describe(string $toolkit, string $query): array
+    {
+        $words = array_filter(preg_split('/\W+/u', mb_strtolower($query)) ?: []);
+        $lines = [];
+        foreach ($this->memoOffer as $key => $entry) {
+            if ($entry['toolkit'] !== $toolkit) {
+                continue;
+            }
+            $text = mb_strtolower($key . ' ' . $entry['summary']);
+            $score = 0;
+            foreach ($words as $word) {
+                $score += str_contains($text, $word) ? 1 : 0;
+            }
+            $lines[] = [$score, $key . ' — ' . $entry['summary'] . ($entry['asks'] ? ' (asks the person first)' : '')];
+        }
+        usort($lines, static fn(array $first, array $second): int => $second[0] <=> $first[0]);
+
+        return array_column($lines, 1);
+    }
+
+    /** @param list<string> $names @return list<string> the tool names now loaded */
+    public function load(string $toolkit, array $names): array
+    {
+        $loaded = [];
+        foreach ($names as $name) {
+            $key = str_starts_with($name, self::KEY_PREFIX) ? $name : $this->key($name);
+            if (($this->memoOffer[$key]['toolkit'] ?? null) === $toolkit) {
+                $this->memoLoaded[$key] = true;
+                $loaded[] = $key;
+            }
+        }
+
+        return $loaded;
+    }
+
+    /**
+     * Every action this person may be offered for this message, built once.
+     *
+     * @return array<string,array{toolkit:string,tool:\Ai\Infrastructure\Services\Tools\ToolInterface,summary:string,asks:bool}>
+     */
+    private function offer(MessageEntity $message): array
+    {
+        $this->memoize($message);
+
+        if ($this->memoOffer === null) {
+            $this->memoOffer = [];
+            foreach ($this->actions($message) as $key => [$toolkit, $tool, $description, $asks]) {
+                $this->memoOffer[$key] = [
+                    'toolkit' => $toolkit,
+                    'tool' => $tool,
+                    'summary' => self::summary($description),
+                    'asks' => $asks,
+                ];
+            }
+        }
+
+        return $this->memoOffer;
+    }
+
+    /** The first sentence of an action's description, kept short for the list. */
+    private static function summary(string $description): string
+    {
+        $text = trim((string) preg_replace('/\s+/', ' ', strip_tags($description)));
+        $first = preg_split('/(?<=[.!?])\s/', $text, 2)[0] ?? $text;
+
+        return mb_strlen($first) > 160 ? mb_substr($first, 0, 157) . '…' : $first;
+    }
+
+    /** @return iterable<string,array{0:string,1:\Ai\Infrastructure\Services\Tools\ToolInterface,2:string,3:bool}> */
+    private function actions(MessageEntity $message): iterable
     {
         $context = $this->context($message);
 
@@ -162,9 +275,13 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
                     $readOnly,
                 );
 
-                yield $key => $permission === ComposioConnectionEntity::ASK
-                    ? new ComposioApprovalTool($tool, $connection, $this->credits)
-                    : $tool;
+                $asks = $permission === ComposioConnectionEntity::ASK;
+                yield $key => [
+                    $toolkit,
+                    $asks ? new ComposioApprovalTool($tool, $connection, $this->credits) : $tool,
+                    $action['description'],
+                    $asks,
+                ];
             }
         }
     }
@@ -286,6 +403,8 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         }
 
         $this->memoFor = $id;
+        $this->memoOffer = null;
+        $this->memoLoaded = [];
         $this->memoContext = $this->resolveContext($message);
         $this->memoConnections = $this->memoContext === null
             ? []

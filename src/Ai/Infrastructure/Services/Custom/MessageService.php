@@ -22,6 +22,7 @@ use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\ToolListChangingInterface;
 use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
 use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
@@ -153,7 +154,7 @@ class MessageService extends AbstractBaseService implements
 
             $usage = $this->helper->findUsageObject($data);
             if ($usage) {
-                $inputTokensCount += $usage->prompt_tokens ?? 0;
+                $inputTokensCount += $this->helper->billableInputTokens($usage, $body['model'] ?? '');
                 $outputTokensCount += $usage->completion_tokens ?? 0;
             }
 
@@ -209,7 +210,7 @@ class MessageService extends AbstractBaseService implements
                         $usage = $this->helper->findUsageObject($data);
 
                         if ($usage) {
-                            $inputTokensCount += $usage->prompt_tokens ?? 0;
+                            $inputTokensCount += $this->helper->billableInputTokens($usage, $body['model'] ?? '');
                             $outputTokensCount += $usage->completion_tokens ?? 0;
                         }
 
@@ -389,6 +390,7 @@ class MessageService extends AbstractBaseService implements
             $continue = false;
             $executedCalls = 0;
             $interactive = [];
+            $listChanged = false;
 
             // Two passes. Order within a batch is the model's, not ours, so an
             // interactive call sitting first must not cost the model the tools
@@ -507,7 +509,14 @@ class MessageService extends AbstractBaseService implements
                     break;
                 }
 
+                $listChanged = $listChanged || $tool instanceof ToolListChangingInterface;
                 $continue = true;
+            }
+
+            // A connected app's actions were just loaded: the next round offers them.
+            if ($listChanged && isset($body['tools'])) {
+                $body['tools'] = $this->getTools($message, $model);
+                $listChanged = false;
             }
 
             if ($interactive) {
