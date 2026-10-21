@@ -61,7 +61,7 @@
 	</div>
 
 	{# Filters: the library search bar. #}
-	<div @lc.filtered.window.debounce.300ms="query = $event.detail.query || ''">
+	<div @lc-filtered.dot.window.debounce.300ms="query = $event.detail.query || ''">
 		{% include "/snippets/filters.twig" %}
 	</div>
 
