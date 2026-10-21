@@ -47,6 +47,7 @@ export const REVIEWED = {
     'composer:avatawork/loops': 'paquet interne du dépôt (packages/)',
     'composer:avatawork/paystack': 'paquet interne du dépôt (packages/)',
     'npm:caniuse-lite': 'CC-BY-4.0 : données, outil de construction, absent de la production',
+    'npm:argparse': 'Python-2.0 (licence PSF, permissive) : sert à la seule ligne de commande de remarkable, absent des écrans construits',
 };
 
 /** MPL-2.0 is file-level copyleft: fine unmodified, reviewed as a family. */
