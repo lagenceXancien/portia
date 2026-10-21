@@ -29,7 +29,7 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
     use AuthorizesWorkFolderAccess;
 
     public function __construct(
-        private EntityManagerInterface $em,
+        private EntityManagerInterface $entityManager,
         private ?AccessQueryScope $accessScope = null,
     ) {
     }
@@ -43,7 +43,7 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         $folders = $this->folders($workspace);
         $readable = $this->readable($request, $workspace);
         $data = [];
-        foreach ($folders as $folderId => $folder) {
+        foreach (array_keys($folders) as $folderId) {
             if ($readable === null || isset($readable[$folderId])) {
                 $data[] = $this->entry($folderId, $folders, $readable);
             }
@@ -56,7 +56,7 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
     /** @return array<string,array{parent:?string,name:string,type:string}> */
     private function folders(WorkspaceEntity $workspace): array
     {
-        $rows = $this->em->getConnection()->fetchAllAssociative(
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
             'SELECT id, parent_id, name, type FROM work_folder'
             . ' WHERE workspace_id = :workspace AND deleted_at IS NULL',
             ['workspace' => $workspace->getId()->getValue()->getBytes()],
@@ -73,7 +73,12 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         return $folders;
     }
 
-    /** @return ?array<string,int> The folders the viewer may read, or null when access is not enforced. */
+    /**
+     * The folders the viewer may read, or null when access is not enforced.
+     *
+     * @return ?array<string,int>
+     * @SuppressWarnings(PHPMD.StaticAccess) the access mode is read the way every folder list reads it
+     */
     private function readable(ServerRequestInterface $request, WorkspaceEntity $workspace): ?array
     {
         $user = $request->getAttribute(UserEntity::class);
@@ -102,8 +107,7 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         $ancestorIds = [];
         $seen = [$folderId => true];
         $above = $folders[$folderId]['parent'];
-        while ($above !== null && isset($folders[$above]) && !isset($seen[$above])
-            && ($readable === null || isset($readable[$above]))) {
+        while ($this->climbs($above, $folders, $seen, $readable)) {
             $seen[$above] = true;
             array_unshift($names, $folders[$above]['name']);
             array_unshift($ancestorIds, $above);
@@ -117,6 +121,19 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
             'path' => implode(' / ', [...$names, $folders[$folderId]['name']]),
             'ancestor_ids' => $ancestorIds,
         ];
+    }
+
+    /**
+     * @param array<string,array{parent:?string,name:string,type:string}> $folders
+     * @param array<string,bool> $seen
+     * @param ?array<string,int> $readable
+     */
+    private function climbs(?string $above, array $folders, array $seen, ?array $readable): bool
+    {
+        return $above !== null
+            && isset($folders[$above])
+            && !isset($seen[$above])
+            && ($readable === null || isset($readable[$above]));
     }
 
     private static function uuid(string $bytes): string
