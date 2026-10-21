@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Import\Infrastructure\Adapters\ChatGpt;
+
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+
+/** The conversation files of an export, found under a directory in a stable order. */
+final class ChatGptExportFiles
+{
+    public function __construct(private ChatGptExportReader $reader)
+    {
+    }
+
+    /** @return list<string> Paths of the conversation files; a file path is returned as is when it is one. */
+    public function under(string $path): array
+    {
+        if (is_file($path)) {
+            return $this->reader->supports($path) ? [$path] : [];
+        }
+        if (!is_dir($path)) {
+            return [];
+        }
+        $files = [];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+        );
+        /** @var SplFileInfo $entry */
+        foreach ($iterator as $entry) {
+            if ($entry->isFile() && $this->reader->supports($entry->getPathname())) {
+                $files[] = $entry->getPathname();
+            }
+        }
+        sort($files, SORT_STRING);
+
+        return $files;
+    }
+
+    /** @return list<string> Every JSON file under the path, conversations or not, so that the plan can name the others. */
+    public function jsonUnder(string $path): array
+    {
+        if (is_file($path)) {
+            return [$path];
+        }
+        if (!is_dir($path)) {
+            return [];
+        }
+        $files = [];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+        );
+        /** @var SplFileInfo $entry */
+        foreach ($iterator as $entry) {
+            if ($entry->isFile() && str_ends_with(strtolower($entry->getFilename()), '.json')) {
+                $files[] = $entry->getPathname();
+            }
+        }
+        sort($files, SORT_STRING);
+
+        return $files;
+    }
+
+    /** Removes a directory and everything under it. */
+    public function removeDirectory(string $directory): void
+    {
+        if (!is_dir($directory)) {
+            return;
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        /** @var SplFileInfo $entry */
+        foreach ($iterator as $entry) {
+            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+        rmdir($directory);
+    }
+}

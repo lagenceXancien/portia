@@ -57,6 +57,7 @@ return [
     'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
     'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,
     'app:access:reconcile-links' => Commands\ReconcileAccessLinksCommand::class,
+    'app:import:conversations' => Commands\ImportConversationsCommand::class,
     'app:import:seeds' => Commands\ImportSeedsCommand::class,
     // Kept: the installer and existing deployment scripts call this name.
     'app:import:presets' => Commands\ImportSeedsCommand::class,

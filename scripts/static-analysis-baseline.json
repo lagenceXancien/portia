@@ -1595,8 +1595,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 14566,
-      "baselineFingerprintCount": 5597,
+      "baselineFindingCount": 14567,
+      "baselineFingerprintCount": 5598,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -30304,6 +30304,14 @@
           "maxCount": 1
         },
         {
+          "id": "a3b21b9286a2de763d01fda98aed0d7590a8151c11be411b1a133fcb4be15fc9",
+          "category": "violation:warning",
+          "file": "src/Presentation/RequestHandlers/App/DocView.php",
+          "rule": "Internal.NoCodeFound",
+          "message": "No PHP code was found in this file and short open tags are not allowed by this install of PHP. This file may be using short open tags but PHP does not allow them.",
+          "maxCount": 1
+        },
+        {
           "id": "a3bde10757a3adb671f88bde244874f8ac6fa0f3bfc63745f42189ad42bd989d",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Plans/CreatePlanRequestHandler.php",
@@ -46388,8 +46396,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 6962,
-      "baselineFingerprintCount": 5964,
+      "baselineFindingCount": 6965,
+      "baselineFingerprintCount": 5966,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -70921,6 +70929,14 @@
           "maxCount": 1
         },
         {
+          "id": "83e4f36e04ef88ba200d7e5f5b366b679492ff3d0cda0c0b67d795ff0b2296f7",
+          "category": "violation",
+          "file": "src/Import/Infrastructure/Adapters/ChatGpt/ChatGptImageFile.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/File/Infrastructure/BlurhashGenerator' in method 'describe'.",
+          "maxCount": 1
+        },
+        {
           "id": "83f57fcedd2fbd6623ba91217d98f7e57c2257cbdf3e40ac0a417b83cdc7b8f5",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionRunner.php",
@@ -90055,6 +90071,14 @@
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "e9becbc75a2c968dc490f0e29d43faee741ceeaad426566dd052b93c0786fe92",
+          "category": "violation",
+          "file": "src/Import/Infrastructure/Adapters/ChatGpt/ChatGptConversationBuilder.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Domain/Entities/MessageEntity' in method 'append'.",
+          "maxCount": 2
         },
         {
           "id": "e9cb2e4d0b836853762e67474a3e8100580e5766c6cfbbadabc36bfec4dd641c",
