@@ -14,7 +14,7 @@ require_once __DIR__ . '/../mysql/Version46780.php';
 /** Same prices as the MySQL migration (21/10); json_insert keeps a price already set. */
 final class Version46780 extends AbstractMigration
 {
-    public function getDescription(): string { return 'Price Kling 4.0.'; }
+    public function getDescription(): string { return 'Price Kling 4.0 and FLUX 3 Max.'; }
 
     public function up(Schema $schema): void
     {

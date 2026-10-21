@@ -10682,6 +10682,212 @@
                 },
                 {
                     "type": "video",
+                    "key": "blackforestlabs/flux-3-max",
+                    "name": "FLUX 3 Max",
+                    "description": "FLUX 3 Video tuned for closer prompt adherence and sharper images, faster: 5 to 20-second clips in 720p or 1080p with native audio, from text or start/end frames.",
+                    "provider": {
+                        "name": "Black Forest Labs",
+                        "icon": "/assets/icons/monochrome/bfl.svg"
+                    },
+                    "multiplier": 10,
+                    "fal_units_per_second": {
+                        "720p": 2,
+                        "1080p": 3.4118
+                    },
+                    "rates": [
+                        {
+                            "key": "blackforestlabs/flux-3-max",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ],
+                    "config": {
+                        "endpoint": "/blackforestlabs/flux-3-max/text-to-video",
+                        "prompt_length": null,
+                        "negative_prompt": false,
+                        "frames": {
+                            "endpoint": "/blackforestlabs/flux-3-max/image-to-video",
+                            "required": false,
+                            "limit": 2,
+                            "mime": [
+                                "image/png",
+                                "image/jpeg",
+                                "image/webp"
+                            ],
+                            "image_field": "image_url",
+                            "end_image_field": "end_image_url",
+                            "label": "Images clés",
+                            "short_label": "Images clés",
+                            "labels": [
+                                {
+                                    "label": "Image de départ",
+                                    "short": "Départ"
+                                },
+                                {
+                                    "label": "Image de fin",
+                                    "short": "Fin"
+                                }
+                            ]
+                        },
+                        "params": [
+                            {
+                                "key": "aspect_ratio",
+                                "label": "Aspect Ratio",
+                                "options": [
+                                    {
+                                        "value": "auto",
+                                        "label": "Auto"
+                                    },
+                                    {
+                                        "value": "21:9",
+                                        "label": "21:9"
+                                    },
+                                    {
+                                        "value": "2:1",
+                                        "label": "2:1"
+                                    },
+                                    {
+                                        "value": "16:9",
+                                        "label": "16:9"
+                                    },
+                                    {
+                                        "value": "4:3",
+                                        "label": "4:3"
+                                    },
+                                    {
+                                        "value": "1:1",
+                                        "label": "1:1"
+                                    },
+                                    {
+                                        "value": "3:4",
+                                        "label": "3:4"
+                                    },
+                                    {
+                                        "value": "9:16",
+                                        "label": "9:16"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "resolution",
+                                "label": "Resolution",
+                                "options": [
+                                    {
+                                        "value": "720p",
+                                        "label": "720p"
+                                    },
+                                    {
+                                        "value": "1080p",
+                                        "label": "1080p"
+                                    }
+                                ],
+                                "default": "720p"
+                            },
+                            {
+                                "key": "duration",
+                                "label": "Duration",
+                                "options": [
+                                    {
+                                        "value": 5,
+                                        "label": "5s"
+                                    },
+                                    {
+                                        "value": 6,
+                                        "label": "6s"
+                                    },
+                                    {
+                                        "value": 7,
+                                        "label": "7s"
+                                    },
+                                    {
+                                        "value": 8,
+                                        "label": "8s"
+                                    },
+                                    {
+                                        "value": 9,
+                                        "label": "9s"
+                                    },
+                                    {
+                                        "value": 10,
+                                        "label": "10s"
+                                    },
+                                    {
+                                        "value": 11,
+                                        "label": "11s"
+                                    },
+                                    {
+                                        "value": 12,
+                                        "label": "12s"
+                                    },
+                                    {
+                                        "value": 13,
+                                        "label": "13s"
+                                    },
+                                    {
+                                        "value": 14,
+                                        "label": "14s"
+                                    },
+                                    {
+                                        "value": 15,
+                                        "label": "15s"
+                                    },
+                                    {
+                                        "value": 16,
+                                        "label": "16s"
+                                    },
+                                    {
+                                        "value": 17,
+                                        "label": "17s"
+                                    },
+                                    {
+                                        "value": 18,
+                                        "label": "18s"
+                                    },
+                                    {
+                                        "value": 19,
+                                        "label": "19s"
+                                    },
+                                    {
+                                        "value": 20,
+                                        "label": "20s"
+                                    }
+                                ],
+                                "default": 5
+                            },
+                            {
+                                "key": "generate_audio",
+                                "label": "With audio",
+                                "options": [
+                                    {
+                                        "value": 1,
+                                        "label": "True"
+                                    },
+                                    {
+                                        "value": 0,
+                                        "label": "False"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "reasoning_level",
+                                "label": "Reasoning",
+                                "default": "high",
+                                "options": [
+                                    {
+                                        "value": "low",
+                                        "label": "Low"
+                                    },
+                                    {
+                                        "value": "high",
+                                        "label": "High"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "type": "video",
                     "key": "fal-ai/kling-video/v3/turbo/pro",
                     "name": "Kling 3.0 Turbo Pro",
                     "description": "Faster, lower-cost Kling 3.0 generation from text or a start image, with multi-shot prompts.",
