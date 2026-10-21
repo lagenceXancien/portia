@@ -236,18 +236,18 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         self::assertCount($count, $this->requests);
     }
 
-    public function testARoutineInFullAccessGetsNoToolThatWaitsForAnAnswer(): void
+    public function testARoutineInFullAccessStopsForItsOwnerBeforeAnAskingTool(): void
     {
         $c = $this->connection();
         $chat = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS));
         $routine = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS, unattended: true));
 
-        $state = fn (array $mcp) => array_column(array_map(fn ($t) => ['n' => $t['name'], 'on' => $t['enabled']], $mcp['tools'][0]['configs']), 'on', 'n');
+        $policy = fn (array $mcp) => array_column(array_map(fn ($t) => ['n' => $t['name'], 'p' => $t['enabled'] ? $t['permission_policy']['type'] : 'off'], $mcp['tools'][0]['configs']), 'p', 'n');
         // Full access chosen by a person in the chat: « ask » runs in their name.
-        self::assertTrue($state($chat)['ecrire']);
-        // The same tool in a routine: nobody chose anything, it is left out.
-        self::assertFalse($state($routine)['ecrire']);
-        self::assertTrue($state($routine)['lire']);
+        self::assertSame('always_allow', $policy($chat)['ecrire']);
+        // The same tool in a routine: Claude stops and the owner is asked.
+        self::assertSame('always_ask', $policy($routine)['ecrire']);
+        self::assertSame('always_allow', $policy($routine)['lire']);
     }
 
     public function testOpenAiInARoutineGetsNoToolThatWaitsForAnAnswer(): void
