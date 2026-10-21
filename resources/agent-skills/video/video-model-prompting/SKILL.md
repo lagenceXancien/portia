@@ -43,7 +43,7 @@ Estimate the cost of the whole shot list before launching (price × duration × 
 
 Read the file for the model family you use before writing its prompts:
 
-- `references/kling.md`: Kling O1, O3 (Omni), v3 and turbo tiers.
+- `references/kling.md`: Kling 4.0, O1, O3 (Omni), v3 and turbo tiers.
 - `references/veo.md`: Veo 3.1, fast and lite.
 - `references/seedance.md`: Seedance 2.0 and 2.5.
 - `references/wan.md`: Wan 3.0.

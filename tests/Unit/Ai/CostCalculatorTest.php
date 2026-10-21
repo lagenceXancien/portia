@@ -85,6 +85,28 @@ final class CostCalculatorTest extends TestCase
         $this->assertEqualsWithDelta(20 * 55, $calc->estimate('wan', params: ['duration' => '5'])->value, 0.01);
     }
 
+    public function testKling4IsPricedPerFalSecondAtTheChosenResolution(): void
+    {
+        // 21/10 : fal compte une seconde en 720p (0,157 $) ; 1080p, 0,235 $, rendu par défaut ; la retouche
+        // paie la source et la sortie, 0,094 $ ou 0,141 $ la seconde. Les fiches du catalogue, pas une copie.
+        $catalogue = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/config/registry/base.json'), true);
+        $falai = array_values(array_filter($catalogue['directory'], fn ($service) => $service['key'] === 'falai'))[0];
+        $cards = array_values(array_filter($falai['models'], fn ($model) => str_starts_with($model['key'], 'kling/v4') || $model['key'] === 'blackforestlabs/flux-3-max'));
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([['key' => 'falai', 'models' => $cards]]);
+        require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46780.php';
+        $calc = new CostCalculator($registry, \Migrations\MySql\Version46780::RATES);
+
+        $this->assertEqualsWithDelta(1.5 * 172.7 * 5, $calc->estimate('kling/v4', params: ['duration' => '5'])->value, 0.01, '1,5 unité la seconde : 0,2355 $');
+        $this->assertEqualsWithDelta(0.157 * 1100 * 10, $calc->estimate('kling/v4', params: ['duration' => 10, 'resolution' => '720p'])->value, 0.01);
+        $this->assertEqualsWithDelta(1.2 * 172.7 * 10, $calc->estimate('kling/v4/video-to-video/edit', params: ['input_seconds' => 10, 'resolution' => '720p'])->value, 0.01, '10 s de source, 10 de sortie : 1,88 $');
+        $this->assertEqualsWithDelta(1.8 * 172.7 * 10, $calc->estimate('kling/v4/video-to-video/edit', params: ['input_seconds' => 10])->value, 0.01, '1080p par défaut : 2,82 $');
+        $this->assertEqualsWithDelta(3 * 172.7, $calc->calculate(3, 'kling/v4/video-to-video/edit')->value, 0.01, 'la facture : unités fal × tarif');
+        // FLUX 3 Max, mesuré le 21/10 : 10 unités pour 5 s en 720p (défaut), 17,06 en 1080p.
+        $this->assertEqualsWithDelta(10 * 93.5, $calc->estimate('blackforestlabs/flux-3-max', params: ['duration' => 5])->value, 0.01);
+        $this->assertEqualsWithDelta(17.059 * 93.5, $calc->estimate('blackforestlabs/flux-3-max', params: ['duration' => 5, 'resolution' => '1080p'])->value, 1);
+    }
+
     public function testIdeogramIsPricedByItsSpeedAndUnsetIsWhatFalRendersByDefault(): void
     {
         // 01/10 : mesuré chez fal, Turbo 0,75 unité à 0,01 $, Balanced 1,5, Quality 2,5 ; Balanced par défaut.

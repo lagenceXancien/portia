@@ -358,8 +358,9 @@ class CostCalculator
             // facturé, le prix moyen d'un appel chez fal (app:sync:fal-pricing).
             $input = self::seconds($params['input_seconds'] ?? null);
             $perSecond = $input === null ? null : $this->billedPerInputSecond($model->value);
+            // 21/10, Kling 4.0 Edit: fal bills the source plus the output, so a source second counts more than one unit.
             $amount = max((float) $amount, ($perSecond === null ? null : $perSecond * $input)
-                ?? ($input === null ? null : self::unitsFor($found, $input))
+                ?? ($input === null ? null : (isset($found['model']['fal_units_per_second']) ? self::falUnits($found, $input, $params) : self::unitsFor($found, $input)))
                 ?? $this->billedPerGeneration($model->value)
                 ?? (float) ($found['model']['fal_pricing']['call_units'] ?? 0));
         }
