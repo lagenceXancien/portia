@@ -117,11 +117,12 @@ final class SessionConfiguration implements \AgentWork\Application\MissionGatewa
         if (empty($mission['payload']['configuration']['mcp_connections'])) { return [[], []]; }
         if (!$this->mcp) { throw new MissionException('connection_service_unavailable'); }
         $mode = $mission['payload']['authorization_mode'] ?? \AgentWork\Domain\AuthorizationMode::DEFAULT;
+        $unattended = ($mission['payload']['configuration']['unattended'] ?? false) === true;
         $servers = []; $labels = [];
         try { $connections = $this->mcp->forSession($mission); }
         catch (\AgentWork\Domain\AgentMcpException $e) { throw new MissionException($e->reason . ':' . ($e->details['connection_id'] ?? ''), $e->status); }
         foreach ($connections as $i => $c) {
-            $allowed = self::allowedTools($c['policies'], $c['read_only'], $mode);
+            $allowed = self::allowedTools($c['policies'], $c['read_only'], $mode, $unattended);
             if ($allowed === []) { continue; }
             $vault = null;
             if ($c['credential']['type'] !== 'none') {
@@ -140,9 +141,10 @@ final class SessionConfiguration implements \AgentWork\Application\MissionGatewa
      * @param list<string> $readOnly
      * @return list<string>
      */
-    public static function allowedTools(array $policies, array $readOnly, string $mode): array
+    public static function allowedTools(array $policies, array $readOnly, string $mode, bool $unattended = false): array
     {
-        $full = in_array($mode, [\AgentWork\Domain\AuthorizationMode::BYPASS, \AgentWork\Domain\AuthorizationMode::ACCEPT_EDITS], true);
+        // A routine runs in bypass too, but nobody chose it for this run: « ask » stays out.
+        $full = \AgentWork\Domain\AuthorizationMode::letsAskedToolsRun($mode, $unattended);
         return array_values(array_map('strval', array_keys(array_filter($policies, fn ($policy, $tool) => $policy !== 'block'
             && ($mode !== \AgentWork\Domain\AuthorizationMode::PLAN || in_array((string) $tool, $readOnly, true))
             && ($policy === 'allow' || $full), ARRAY_FILTER_USE_BOTH))));

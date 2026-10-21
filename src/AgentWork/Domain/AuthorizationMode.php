@@ -85,6 +85,17 @@ final class AuthorizationMode
         return $value;
     }
 
+    /**
+     * Whether a connector tool set to « ask » may run without its card.
+     * Only when a person chose to let everything through: a routine runs
+     * in bypass too, but nobody chose anything for this run, so the tool
+     * is left out instead of being allowed in their name.
+     */
+    public static function letsAskedToolsRun(string $mode, bool $unattended): bool
+    {
+        return !$unattended && in_array($mode, [self::BYPASS, self::ACCEPT_EDITS], true);
+    }
+
     /** @throws MissionException */
     public static function acceptUnattended(mixed $value): string
     {

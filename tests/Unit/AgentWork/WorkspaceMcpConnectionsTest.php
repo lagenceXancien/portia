@@ -85,11 +85,11 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         $this->fixture->permission($c, $tool, $p);
     }
 
-    private function mission(array $chosen, string $mode = AuthorizationMode::MANUAL, array $collaborators = [], ?string $workspace = null): array
+    private function mission(array $chosen, string $mode = AuthorizationMode::MANUAL, array $collaborators = [], ?string $workspace = null, bool $unattended = false): array
     {
         return $this->store->create('mission', $workspace ?? (string) $this->workspace->getId()->getValue(), (string) $this->owner->getId()->getValue(),
             'mission-' . count($this->requests) . microtime(), ['collaborators' => $collaborators, 'attempt_id' => 'attempt_1', 'authorization_mode' => $mode,
-                'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => $chosen, 'profile' => ['provider' => Provider::ANTHROPIC]]], status: 'queued');
+                'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => $chosen, 'profile' => ['provider' => Provider::ANTHROPIC], 'unattended' => $unattended]], status: 'queued');
     }
 
     private function claude(): Connections
@@ -236,6 +236,20 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         self::assertCount($count, $this->requests);
     }
 
+    public function testARoutineInFullAccessGetsNoToolThatWaitsForAnAnswer(): void
+    {
+        $c = $this->connection();
+        $chat = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS));
+        $routine = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS, unattended: true));
+
+        $state = fn (array $mcp) => array_column(array_map(fn ($t) => ['n' => $t['name'], 'on' => $t['enabled']], $mcp['tools'][0]['configs']), 'on', 'n');
+        // Full access chosen by a person in the chat: « ask » runs in their name.
+        self::assertTrue($state($chat)['ecrire']);
+        // The same tool in a routine: nobody chose anything, it is left out.
+        self::assertFalse($state($routine)['ecrire']);
+        self::assertTrue($state($routine)['lire']);
+    }
+
     public function testOpenAiGetsTheServerAVaultAndOnlyTheToolsItMayRunWithoutAsking(): void
     {
         $c = $this->connection();
@@ -278,6 +292,35 @@ final class WorkspaceMcpConnectionsTest extends TestCase
             'bypass' => [AuthorizationMode::BYPASS, ['lire', 'ecrire', 'chercher']],
             'accept edits' => [AuthorizationMode::ACCEPT_EDITS, ['lire', 'ecrire', 'chercher']],
         ];
+    }
+
+    /**
+     * A routine runs in bypass, but nobody chose it for this run: a tool set
+     * to « ask » is not offered, on either engine; « allow » still runs and
+     * « block » stays off.
+     *
+     * @dataProvider unattendedModes
+     */
+    public function testARunWithoutWitnessLeavesAskingToolsOut(string $mode): void
+    {
+        $policies = ['lire' => 'allow', 'ecrire' => 'ask', 'purger' => 'block', 'chercher' => 'ask'];
+        $configs = Connections::toolConfigs($policies, ['lire', 'chercher'], $mode, true);
+
+        self::assertSame(['lire' => 'always_allow', 'ecrire' => 'off', 'purger' => 'off', 'chercher' => 'off'], array_combine(array_column($configs, 'name'),
+            array_map(fn ($c) => $c['enabled'] ? $c['permission_policy']['type'] : 'off', $configs)));
+        self::assertSame(['lire'], \AgentWork\Infrastructure\OpenAi\SessionConfiguration::allowedTools($policies, ['lire', 'chercher'], $mode, true));
+    }
+
+    public static function unattendedModes(): array
+    {
+        return ['bypass' => [AuthorizationMode::BYPASS], 'accept edits' => [AuthorizationMode::ACCEPT_EDITS]];
+    }
+
+    public function testOnlyAPersonsChoiceLetsAskingToolsRun(): void
+    {
+        self::assertTrue(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::BYPASS, false));
+        self::assertFalse(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::BYPASS, true));
+        self::assertFalse(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::MANUAL, false));
     }
 
     /** @dataProvider modes */
