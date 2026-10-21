@@ -6,7 +6,7 @@
 {% block title p__('title', 'Agents')|title %}
 
 {% block template %}
-	<div class="flex justify-between items-center" @lc.filtered.window="applyFilters($event.detail)">
+	<div class="flex justify-between items-center" @lc-filtered.dot.window="applyFilters($event.detail)">
 		<div>
 			<h1>{{ p__('heading', 'Agents') }}</h1>
 			<p class="text-content-dimmed">{{ __('Set up agents that carry out tasks with tools and skills.') }}</p>

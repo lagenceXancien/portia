@@ -17,7 +17,7 @@
 	}[resource_kind] ?? __('Prepare the skills, collaborators and environments agents will be able to use.') %}
 	{% set resource_new = {skill: __('New skill'), collaborator: __('New collaborator'), environment: __('New environment')}[resource_kind] ?? p__('button', 'Add resource') %}
 
-	<div class="flex gap-4 justify-between items-start" @lc.filtered.window="applyFilters($event.detail)">
+	<div class="flex gap-4 justify-between items-start" @lc-filtered.dot.window="applyFilters($event.detail)">
 		<div class="flex flex-col gap-1">
 			<a href="/admin/agents" class="flex gap-1 items-center text-xs font-semibold text-content-dimmed hover:text-content">
 				<span>{{ p__('button', 'Agents') }}</span><i class="ti ti-chevron-right"></i>
