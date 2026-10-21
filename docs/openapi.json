@@ -24488,6 +24488,34 @@
                     }
                 }
             }
+        },
+        "/work-folders/paths": {
+            "get": {
+                "summary": "List Work Folder Paths",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ae1fc61a9c211b96",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListWorkFolderPathsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29060,8 +29088,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 454,
-        "generated_operation_count": 415,
+        "operation_count": 455,
+        "generated_operation_count": 416,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

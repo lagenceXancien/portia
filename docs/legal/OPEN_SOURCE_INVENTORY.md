@@ -12,7 +12,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | --- | --- | --- |
 | composer | production | 160 |
 | composer | développement | 35 |
-| npm | production | 123 |
+| npm | production | 122 |
 | npm | développement | 225 |
 
 | Licence déclarée | Production | Développement |
@@ -20,7 +20,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | 0BSD | 1 | 1 |
 | Apache-2.0 | 12 | 7 |
 | BSD-2-Clause | 0 | 2 |
-| BSD-3-Clause | 16 | 30 |
+| BSD-3-Clause | 15 | 30 |
 | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | 3 | 0 |
 | BlueOak-1.0.0 | 0 | 1 |
 | CC-BY-4.0 | 0 | 1 |
@@ -29,9 +29,10 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | LGPL-3.0 | 1 | 0 |
 | LGPL-3.0-only | 1 | 0 |
 | LGPL-3.0-or-later | 0 | 1 |
-| MIT | 235 | 194 |
+| MIT | 234 | 194 |
 | MIT-0 | 0 | 2 |
 | MPL-2.0 | 0 | 12 |
+| Python-2.0 | 1 | 0 |
 | proprietary | 5 | 0 |
 
 ## Licences à surveiller
@@ -52,6 +53,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | phpcompatibility/php-compatibility | 9.3.5 | composer | développement | LGPL-3.0-or-later | LGPL : outil de développement, absent de la production |
 | phpoffice/phpword | 1.4.0 | composer | production | LGPL-3.0-only | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
 | smalot/pdfparser | v2.12.0 | composer | production | LGPL-3.0 | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
+| argparse | 2.0.1 | npm | production | Python-2.0 | Python-2.0 (licence PSF, permissive) : sert à la seule ligne de commande de remarkable, absent des écrans construits |
 | caniuse-lite | 1.0.30001815 | npm | développement | CC-BY-4.0 | CC-BY-4.0 : données, outil de construction, absent de la production |
 | lightningcss | 1.32.0 | npm | développement | MPL-2.0 | copyleft par fichier : paquets de construction non modifiés, absents de la production |
 | lightningcss-android-arm64 | 1.32.0 | npm | développement | MPL-2.0 | copyleft par fichier : paquets de construction non modifiés, absents de la production |
@@ -468,7 +470,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @yr/monotone-cubic-spline | 1.0.3 | production | MIT |
 | alpinejs | 3.15.12 | production | MIT |
 | apexcharts | 4.7.0 | production | MIT |
-| argparse | 1.0.10 | production | MIT |
+| argparse | 2.0.1 | production | Python-2.0 |
 | assertion-error | 2.0.1 | développement | MIT |
 | autolinker | 3.16.2 | production | MIT |
 | baseline-browser-mapping | 2.11.27 | développement | Apache-2.0 |
@@ -478,7 +480,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | card-validator | 10.0.4 | production | MIT |
 | chai | 6.3.0 | développement | MIT |
 | classcat | 5.0.5 | production | MIT |
-| commander | 8.3.0 | production | MIT |
+| commander | 15.0.0 | production | MIT |
 | convert-source-map | 2.0.0 | développement | MIT |
 | credit-card-type | 10.3.0 | production | MIT |
 | css-tree | 3.2.1 | développement | MIT |
@@ -522,7 +524,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | jsesc | 3.1.0 | développement | MIT |
 | json5 | 2.2.3 | développement | MIT |
 | jwt-decode | 4.0.0 | production | MIT |
-| katex | 0.16.47 | production | MIT |
+| katex | 0.18.11 | production | MIT |
 | lexical | 0.50.0 | production | MIT |
 | libphonenumber-js | 1.13.8 | production | MIT |
 | lightningcss | 1.32.0 | développement | MPL-2.0 |
@@ -558,7 +560,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | playwright | 1.61.1 | développement | Apache-2.0 |
 | playwright-core | 1.61.1 | développement | Apache-2.0 |
 | postcss | 8.5.25 | développement | MIT |
-| postcss-selector-parser | 6.0.10 | développement | MIT |
+| postcss-selector-parser | 7.1.7 | développement | MIT |
 | prosemirror-changeset | 2.4.4 | production | MIT |
 | prosemirror-commands | 1.7.2 | production | MIT |
 | prosemirror-dropcursor | 1.8.4 | production | MIT |
@@ -587,7 +589,6 @@ multi-licences, licences de données, paquets internes, licence absente.
 | siginfo | 2.0.0 | développement | ISC |
 | sortablejs | 1.15.7 | production | MIT |
 | source-map-js | 1.2.2 | développement | BSD-3-Clause |
-| sprintf-js | 1.0.3 | production | BSD-3-Clause |
 | stackback | 0.0.2 | développement | MIT |
 | std-env | 4.3.0 | développement | MIT |
 | symbol-tree | 3.2.4 | développement | MIT |

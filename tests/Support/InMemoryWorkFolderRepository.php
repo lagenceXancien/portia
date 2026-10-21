@@ -136,6 +136,10 @@ final class InMemoryWorkFolderRepository implements WorkFolderRepositoryInterfac
         return $this->withFilter(
             fn(WorkFolderEntity $folder): bool => str_contains(mb_strtolower($folder->getName()), $query)
                 || str_contains(mb_strtolower((string) $folder->getSummary()), $query)
+                || array_filter(
+                    $folder->getAncestors(),
+                    fn(WorkFolderEntity $above): bool => str_contains(mb_strtolower($above->getName()), $query),
+                ) !== []
         );
     }
 
