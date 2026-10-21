@@ -126,12 +126,29 @@ final class McpForAgents
                 'name' => (string) $connection->getConnector()->getName()->value,
                 'url' => (string) $connection->getConnector()->getServerUrl()->value,
                 'credential' => $credential,
-                'policies' => $this->policies($connection),
+                'policies' => self::withoutWitness($mission, $this->policies($connection)),
                 'read_only' => $readOnly,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * A run nobody watches (a routine, the admin's automated test) runs in
+     * bypass, where both engines let « ask » tools through: nobody chose that
+     * for this run, so a tool that waits for an approval is blocked instead.
+     *
+     * @param array<string,string> $policies
+     * @return array<string,string>
+     */
+    private static function withoutWitness(array $mission, array $policies): array
+    {
+        if (($mission['payload']['configuration']['unattended'] ?? false) !== true) {
+            return $policies;
+        }
+
+        return array_map(static fn (string $policy): string => $policy === 'ask' ? 'block' : $policy, $policies);
     }
 
     /**

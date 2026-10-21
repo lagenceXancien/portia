@@ -250,6 +250,28 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         self::assertTrue($state($routine)['lire']);
     }
 
+    public function testOpenAiInARoutineGetsNoToolThatWaitsForAnAnswer(): void
+    {
+        $c = $this->connection();
+        $http = new MockHttpClient(fn ($method, $url) => new MockResponse(str_ends_with((string) parse_url($url, PHP_URL_PATH), '/vaults') ? '{"id":"vault_openai"}' : '{"id":"cred_1"}'));
+        $tools = $this->createMock(\AgentWork\Application\MissionToolRegistryInterface::class);
+        $tools->method('definitions')->willReturn([]);
+        $config = new \AgentWork\Infrastructure\OpenAi\SessionConfiguration(new RuntimeProfile([]), $tools, null,
+            new \AgentWork\Application\MissionVault($this->store, new \AgentWork\Infrastructure\OpenAi\AgentsClient($http, 'test')), $this->agents);
+        $allowed = function (bool $unattended) use ($config, $c): array {
+            $mission = $this->store->create('mission', (string) $this->workspace->getId()->getValue(), (string) $this->owner->getId()->getValue(), 'openai-' . (int) $unattended, ['collaborators' => [], 'attempt_id' => 'attempt_1',
+                'authorization_mode' => AuthorizationMode::BYPASS, 'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => [['id' => $this->id($c), 'name' => "L'Agence X"]], 'unattended' => $unattended,
+                    'model' => 'gpt', 'instructions' => 'Travaille.', 'sources' => [], 'profile' => ['provider' => Provider::OPENAI, 'capabilities' => ['vaults' => true], 'environment' => ['type' => 'none']]]], status: 'queued');
+            return $config->build($mission)['agent']['tools'][0]['allowed_tools'];
+        };
+
+        // Full access chosen by a person: the « ask » tool runs in their name.
+        self::assertContains('ecrire', $allowed(false));
+        // The same in a routine: left out, the others stay.
+        self::assertNotContains('ecrire', $allowed(true));
+        self::assertContains('lire', $allowed(true));
+    }
+
     public function testOpenAiGetsTheServerAVaultAndOnlyTheToolsItMayRunWithoutAsking(): void
     {
         $c = $this->connection();
@@ -292,35 +314,6 @@ final class WorkspaceMcpConnectionsTest extends TestCase
             'bypass' => [AuthorizationMode::BYPASS, ['lire', 'ecrire', 'chercher']],
             'accept edits' => [AuthorizationMode::ACCEPT_EDITS, ['lire', 'ecrire', 'chercher']],
         ];
-    }
-
-    /**
-     * A routine runs in bypass, but nobody chose it for this run: a tool set
-     * to « ask » is not offered, on either engine; « allow » still runs and
-     * « block » stays off.
-     *
-     * @dataProvider unattendedModes
-     */
-    public function testARunWithoutWitnessLeavesAskingToolsOut(string $mode): void
-    {
-        $policies = ['lire' => 'allow', 'ecrire' => 'ask', 'purger' => 'block', 'chercher' => 'ask'];
-        $configs = Connections::toolConfigs($policies, ['lire', 'chercher'], $mode, true);
-
-        self::assertSame(['lire' => 'always_allow', 'ecrire' => 'off', 'purger' => 'off', 'chercher' => 'off'], array_combine(array_column($configs, 'name'),
-            array_map(fn ($c) => $c['enabled'] ? $c['permission_policy']['type'] : 'off', $configs)));
-        self::assertSame(['lire'], \AgentWork\Infrastructure\OpenAi\SessionConfiguration::allowedTools($policies, ['lire', 'chercher'], $mode, true));
-    }
-
-    public static function unattendedModes(): array
-    {
-        return ['bypass' => [AuthorizationMode::BYPASS], 'accept edits' => [AuthorizationMode::ACCEPT_EDITS]];
-    }
-
-    public function testOnlyAPersonsChoiceLetsAskingToolsRun(): void
-    {
-        self::assertTrue(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::BYPASS, false));
-        self::assertFalse(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::BYPASS, true));
-        self::assertFalse(AuthorizationMode::letsAskedToolsRun(AuthorizationMode::MANUAL, false));
     }
 
     /** @dataProvider modes */

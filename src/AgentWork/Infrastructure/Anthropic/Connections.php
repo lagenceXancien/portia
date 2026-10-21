@@ -17,9 +17,8 @@ final class Connections
     {
         $result = ['servers' => [], 'tools' => [], 'vaults' => [], 'labels' => []];
         $mode = $mission['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
-        $unattended = ($mission['payload']['configuration']['unattended'] ?? false) === true;
         foreach ($this->workspaceConnections($mission) as $i => $c) {
-            $configs = self::toolConfigs($c['policies'], $c['read_only'], $mode, $unattended);
+            $configs = self::toolConfigs($c['policies'], $c['read_only'], $mode);
             // A server whose every tool is blocked is not offered at all.
             if (!array_filter($configs, fn ($config) => $config['enabled'])) { continue; }
             $name = 'mcp_' . $i;
@@ -39,20 +38,18 @@ final class Connections
      * A tool's policy set by the workspace, crossed with the mission's mode.
      * Blocked (or awaiting review) never runs, not even in bypass; plan keeps
      * read-only tools only; « ask » waits for a person unless the person chose
-     * to let everything through. Without a witness (a routine), « ask » is
-     * left out: nobody would answer, and bypass is not anyone's choice there.
+     * to let everything through.
      *
      * @param array<string,string> $policies name => allow|ask|block
      * @param list<string> $readOnly
      * @return list<array{name:string,enabled:bool,permission_policy?:array{type:string}}>
      */
-    public static function toolConfigs(array $policies, array $readOnly, string $mode, bool $unattended = false): array
+    public static function toolConfigs(array $policies, array $readOnly, string $mode): array
     {
         $configs = [];
         foreach ($policies as $tool => $policy) {
-            $enabled = $policy !== 'block' && !($unattended && $policy === 'ask')
-                && ($mode !== AuthorizationMode::PLAN || in_array($tool, $readOnly, true));
-            $type = $policy === 'allow' || AuthorizationMode::letsAskedToolsRun($mode, $unattended) ? 'always_allow' : 'always_ask';
+            $enabled = $policy !== 'block' && ($mode !== AuthorizationMode::PLAN || in_array($tool, $readOnly, true));
+            $type = $policy === 'allow' || in_array($mode, [AuthorizationMode::BYPASS, AuthorizationMode::ACCEPT_EDITS], true) ? 'always_allow' : 'always_ask';
             $configs[] = ['name' => (string) $tool, 'enabled' => $enabled] + ($enabled ? ['permission_policy' => ['type' => $type]] : []);
         }
         return $configs;
