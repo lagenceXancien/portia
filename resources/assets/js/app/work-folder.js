@@ -31,24 +31,9 @@ export const folderPath = (folder) => [
  * "Move to" pickers, sorted by path.
  */
 export async function fetchFolderPaths() {
-  const folders = [];
-  let cursor = null;
-  // ponytail: stops at 10 pages (500 folders); a searchable picker
-  // backed by ?query= is the upgrade if a workspace grows past that.
-  for (let page = 0; page < 10; page += 1) {
-    const response = await api.get('/work-folders', {
-      view: 'all', limit: 50, sort: 'name:asc', ...(cursor ? { cursor } : {}),
-    });
-    folders.push(...(response.data.data || []));
-    cursor = response.data.next_cursor;
-    if (!response.data.has_more || !cursor) {
-      break;
-    }
-  }
-
-  return folders
-    .map((folder) => ({ ...folder, path: folderPath(folder) }))
-    .sort((a, b) => a.path.localeCompare(b.path));
+  // One answer with every readable folder and its path, however many.
+  const response = await api.get('/work-folders/paths');
+  return response.data.data || [];
 }
 
 /**
@@ -87,7 +72,7 @@ export const folderMover = () => ({
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestors || []).some((ancestor) => String(ancestor.id) === id));
+        && !(candidate.ancestor_ids || []).includes(id));
     } finally {
       this.moveLoading = false;
     }

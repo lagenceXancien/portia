@@ -208,13 +208,27 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     #[Override]
     public function search(string $query): static
     {
-        return $this->filter(static function (QueryBuilder $qb) use ($query) {
-            $qb->andWhere(
-                $qb->expr()->orX(
-                    self::ALIAS . '.name LIKE :search',
-                    self::ALIAS . '.summary LIKE :search'
-                )
-            )->setParameter(':search', '%' . $query . '%');
+        // A folder is also found by the name of a folder above it: searching
+        // the client's name lists its projects and subfolders too.
+        // ponytail: the first 2000 descendants of matching folders; a join on
+        // work_folder_closure in DQL (mapped entity) if a tree grows past that.
+        $below = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT DISTINCT c.descendant_folder_id FROM work_folder_closure c'
+            . ' JOIN work_folder a ON a.id = c.ancestor_folder_id'
+            . ' WHERE c.depth > 0 AND a.name LIKE :search LIMIT 2000',
+            ['search' => '%' . $query . '%'],
+        );
+
+        return $this->filter(static function (QueryBuilder $qb) use ($query, $below) {
+            $match = $qb->expr()->orX(
+                self::ALIAS . '.name LIKE :search',
+                self::ALIAS . '.summary LIKE :search'
+            );
+            if ($below !== []) {
+                $match->add(self::ALIAS . '.id.value IN (:searchBelow)');
+                $qb->setParameter('searchBelow', $below, \Doctrine\DBAL\ArrayParameterType::BINARY);
+            }
+            $qb->andWhere($match)->setParameter(':search', '%' . $query . '%');
         });
     }
 
