@@ -86,7 +86,7 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
                 'email' => (string) $member->getEmail()?->value,
                 'name' => trim($member->getFirstName()->value . ' ' . $member->getLastName()->value),
                 'owner' => $member->getId()->equals($owner->getId()),
-            ] + $this->roles->of($workspace, $member);
+            ] + $this->roles->roleOf($workspace, $member);
         }
 
         return array_values($members);

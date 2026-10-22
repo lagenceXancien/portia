@@ -27,7 +27,7 @@ final class WorkspaceRoles
     }
 
     /** @return array{role:string,from_microsoft:bool} */
-    public function of(WorkspaceEntity $workspace, UserEntity $member): array
+    public function roleOf(WorkspaceEntity $workspace, UserEntity $member): array
     {
         $membership = $this->memberships->findForWorkspaceAndUser($workspace->getId(), $member->getId());
 
@@ -42,7 +42,12 @@ final class WorkspaceRoles
         if (!$workspace->getOwner()->getId()->equals($owner->getId())) {
             throw new MissionException('workspace_owner_required', 403);
         }
-        $value = WorkspaceMembershipRole::tryFrom($role);
+        $value = match ($role) {
+            'viewer' => WorkspaceMembershipRole::VIEWER,
+            'editor' => WorkspaceMembershipRole::EDITOR,
+            'manager' => WorkspaceMembershipRole::MANAGER,
+            default => null,
+        };
         $member = null;
         foreach ($workspace->getUsers() as $user) {
             if ((string) $user->getId() === $userId) {

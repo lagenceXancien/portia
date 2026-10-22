@@ -36,6 +36,8 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   const memberRow = page.locator('li', { hasText: 'member Validation' });
   const roleMenu = memberRow.getByLabel('Rôle');
   await expect(roleMenu).toHaveValue('editor');
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/1-equipe-editeur.png' });
   const roled = page.waitForResponse((r) => r.url().endsWith('/api/missions/agent-access/role'));
   await roleMenu.selectOption({ label: 'Lecteur' });
   const roleBody = await (await roled).json();
@@ -47,6 +49,8 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   const body = await (await assigned).json();
   expect(Object.values(body.members)).toEqual([body.positions[0].id]);
   await expect(positions.getByText('1 membre(s)')).toBeVisible();
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/2-equipe-lecteur-poste.png' });
 
   const agents = page.locator('section', { has: page.getByRole('heading', { name: 'Agents', exact: true }) });
   await expect(agents).toBeVisible();
@@ -64,6 +68,12 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   await expect(positions.getByText('Média planneur')).toBeVisible();
   await expect(memberRow.getByLabel('Poste')).toHaveValue(body.positions[0].id);
   await expect(memberRow.getByLabel('Rôle')).toHaveValue('viewer');
+  // The same page on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/3-telephone-equipe.png' });
+  await positions.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/4-telephone-postes.png' });
   expect(errors).toEqual([]);
 });
 

@@ -106,7 +106,7 @@ final class AccessDecisionService
                 $state['workspaceRole'],
                 $folderState['workspaceRole'],
             );
-            $state['owned'] = AccessRole::highest($state['owned'], $folderState['owned']);
+            $state['owned'] = $this->higher($state['owned'], $folderState['owned']);
             $state['hasUserGrant'] = $state['hasUserGrant'] || $folderState['hasUserGrant'];
             $state['hasWorkspaceGrant'] = $state['hasWorkspaceGrant'] || $folderState['hasWorkspaceGrant'];
             $folder = $folder->getParent();
@@ -124,7 +124,7 @@ final class AccessDecisionService
         // stays theirs in full. A member without a role counts as an editor (trou n°5).
         $isWorkspaceOwner = $descriptor->workspace?->getOwner()->getId()->equals($user->getId()) ?? false;
         if ($member && !$isWorkspaceOwner) {
-            $naturalRole = AccessRole::highest(
+            $naturalRole = $this->higher(
                 $this->capByMembership($naturalRole, $membership?->getRole() ?? WorkspaceMembershipRole::EDITOR),
                 $this->normalizeRole($state['owned'], $descriptor),
             );
@@ -324,6 +324,15 @@ final class AccessDecisionService
         }
 
         return $role;
+    }
+
+    private function higher(?AccessRole $first, ?AccessRole $second): ?AccessRole
+    {
+        if ($first === null || $second === null) {
+            return $first ?? $second;
+        }
+
+        return $first->level() >= $second->level() ? $first : $second;
     }
 
     private function capByMembership(

@@ -33,10 +33,10 @@ final class WorkspaceRolesTest extends TestCase
     public function testAMemberWithoutARoleIsAnEditorUntilTheOwnerChangesIt(): void
     {
         $roles = $this->roles();
-        self::assertSame('editor', $roles->of($this->workspace, $this->member)['role']);
+        self::assertSame('editor', $roles->roleOf($this->workspace, $this->member)['role']);
 
         $roles->set($this->workspace, $this->owner, (string) $this->member->getId(), 'viewer');
-        self::assertSame('viewer', $roles->of($this->workspace, $this->member)['role']);
+        self::assertSame('viewer', $roles->roleOf($this->workspace, $this->member)['role']);
 
         $roles->set($this->workspace, $this->owner, (string) $this->member->getId(), 'manager');
         self::assertSame(WorkspaceMembershipRole::MANAGER, $this->stored?->getRole());
