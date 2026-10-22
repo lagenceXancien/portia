@@ -9,6 +9,17 @@
 # fields are checked by TrivyExceptionPolicyTest in the CI.
 
 vulnerabilities:
+  - id: CVE-2026-111943
+    # HIGH: crypto/x509: man-in-the-middle attacks via untrusted intermediate certificates (Go stdlib)
+    paths:
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      Same Go 1.23.12 standard library of the esbuild 0.25.x binary pinned by Vite 6 (see CVE-2025-47912 above): esbuild is a development/build tool only, runs as a local subprocess over stdio, makes no TLS connection and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI, relecteur de la PR feat/import-arborescence"
+    expired_at: 2027-01-04
   - id: CVE-2025-47912
     # MEDIUM: net/url: Insufficient validation of bracketed IPv6 hostnames in net/ur
     paths:

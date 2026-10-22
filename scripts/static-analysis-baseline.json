@@ -1595,8 +1595,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 14566,
-      "baselineFingerprintCount": 5597,
+      "baselineFindingCount": 14569,
+      "baselineFingerprintCount": 5600,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -30304,6 +30304,14 @@
           "maxCount": 1
         },
         {
+          "id": "a3b21b9286a2de763d01fda98aed0d7590a8151c11be411b1a133fcb4be15fc9",
+          "category": "violation:warning",
+          "file": "src/Presentation/RequestHandlers/App/DocView.php",
+          "rule": "Internal.NoCodeFound",
+          "message": "No PHP code was found in this file and short open tags are not allowed by this install of PHP. This file may be using short open tags but PHP does not allow them.",
+          "maxCount": 1
+        },
+        {
           "id": "a3bde10757a3adb671f88bde244874f8ac6fa0f3bfc63745f42189ad42bd989d",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Plans/CreatePlanRequestHandler.php",
@@ -32374,6 +32382,14 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 17
+        },
+        {
+          "id": "aed9419a56de2e51463c54119744da5448a7fffb023e8f6e1696b5647a162e90",
+          "category": "violation:warning",
+          "file": "src/Ai/Infrastructure/Services/CostCalculator.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 169 characters",
+          "maxCount": 1
         },
         {
           "id": "aee670ca2480dc393d6f7880f3b97e6d791911fbfd7197fe0c0b303989f62e52",
@@ -42517,6 +42533,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/TimelinesRequestHandler.php",
           "rule": "PSR2.Methods.FunctionCallSignature.Indent",
           "message": "Multi-line function call not indented correctly; expected 8 spaces but found 12",
+          "maxCount": 1
+        },
+        {
+          "id": "e8e84435d6579e6895425b6f9d98c2b166e28e1fe99b6e08e229dba70896929e",
+          "category": "violation:warning",
+          "file": "src/Ai/Infrastructure/Services/CostCalculator.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 121 characters",
           "maxCount": 1
         },
         {
