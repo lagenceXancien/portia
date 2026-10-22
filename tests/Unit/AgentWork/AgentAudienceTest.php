@@ -61,6 +61,13 @@ final class AgentAudienceTest extends TestCase
         self::assertNull($this->audience->positionOf($this->workspace, $this->member));
     }
 
+    public function testAnAgentOpenedToAllMembersReachesEvenSomeoneWithoutAPosition(): void
+    {
+        $this->save(['all' => true], members: []);
+
+        self::assertTrue($this->audience->allows($this->workspace, $this->member, self::AGENT));
+    }
+
     public function testAnAgentOpenedToAnotherPositionStaysHidden(): void
     {
         $this->save(['positions' => []]);
@@ -80,7 +87,7 @@ final class AgentAudienceTest extends TestCase
         $this->audience->save($this->workspace, $this->owner, ['agents' => ['other' => ['positions' => []]]], [self::AGENT]);
     }
 
-    /** @param array<string,list<string>> $audience */
+    /** @param array<string,mixed> $audience */
     private function save(array $audience, ?array $members = null): void
     {
         $this->audience->save($this->workspace, $this->owner, [

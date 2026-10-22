@@ -125,5 +125,13 @@ test('The owner opens an Agent to a position and to a person', async ({ page, ba
 
   await media.getByLabel('member Validation').uncheck();
   await expect(media.getByText('Ouvert à : Chargé de compte')).toBeVisible();
+
+  // « Tous les membres » opens the Agent to everyone, even people who join later.
+  await budget.getByRole('button', { name: 'Choisir qui' }).click();
+  await budget.getByLabel('Tous les membres').check();
+  await expect(budget.getByText('Ouvert à : Tous les membres')).toBeVisible();
+  await expect(budget.getByLabel('member Validation')).toBeHidden();
+  await budget.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/5-tous-les-membres.png' });
   await page.unrouteAll({ behavior: 'wait' });
 });
