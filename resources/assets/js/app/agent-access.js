@@ -18,6 +18,7 @@ export function agentAccess() {
         draft: null,
         open: null,
         saving: Promise.resolve(),
+        turn: 0,
 
         async load() {
             try {
@@ -38,9 +39,12 @@ export function agentAccess() {
         },
 
         save() {
-            const body = { positions: this.positions, members: this.members, agents: this.agents };
-            this.saving = this.saving.then(() => api.post('/missions/agent-access', body)).then(
-                (response) => this.apply(response.data),
+            // A later change is already on screen: an earlier answer must not undo it.
+            const turn = ++this.turn;
+            this.saving = this.saving.then(() => api.post('/missions/agent-access', {
+                positions: this.positions, members: this.members, agents: this.agents,
+            })).then(
+                (response) => { if (turn === this.turn) this.apply(response.data); },
                 () => {
                     window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
                     return this.load();
@@ -83,6 +87,20 @@ export function agentAccess() {
             if (positionId) this.members[userId] = positionId;
             else delete this.members[userId];
             this.save();
+        },
+
+        member(userId) {
+            return this.memberList.find((m) => m.id === userId) || {};
+        },
+
+        /** Trou n°5 : the owner changes a member's role; it saves at once. */
+        async setRole(userId, role) {
+            try {
+                this.apply((await api.post('/missions/agent-access/role', { user_id: userId, role })).data);
+            } catch (_) {
+                window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
+                await this.load();
+            }
         },
 
         has(agentId, kind, id) {

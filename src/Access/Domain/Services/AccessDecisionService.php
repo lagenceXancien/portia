@@ -106,6 +106,7 @@ final class AccessDecisionService
                 $state['workspaceRole'],
                 $folderState['workspaceRole'],
             );
+            $state['owned'] = AccessRole::highest($state['owned'], $folderState['owned']);
             $state['hasUserGrant'] = $state['hasUserGrant'] || $folderState['hasUserGrant'];
             $state['hasWorkspaceGrant'] = $state['hasWorkspaceGrant'] || $folderState['hasWorkspaceGrant'];
             $folder = $folder->getParent();
@@ -119,10 +120,13 @@ final class AccessDecisionService
         // bypasses under hundreds of entries.
         $naturalRole = $this->normalizeRole($state['role'], $descriptor);
         if (method_exists($resource, 'hasMeta') && $resource->hasMeta('agent_privacy_review')) { $naturalRole = null; }
-        if ($membership !== null && $membership->isActive()) {
-            $naturalRole = $this->capByMembership(
-                $naturalRole,
-                $membership->getRole(),
+        // The workspace role caps only what others shared: what a member created
+        // stays theirs in full. A member without a role counts as an editor (trou n°5).
+        $isWorkspaceOwner = $descriptor->workspace?->getOwner()->getId()->equals($user->getId()) ?? false;
+        if ($member && !$isWorkspaceOwner) {
+            $naturalRole = AccessRole::highest(
+                $this->capByMembership($naturalRole, $membership?->getRole() ?? WorkspaceMembershipRole::EDITOR),
+                $this->normalizeRole($state['owned'], $descriptor),
             );
         }
         if (
@@ -216,6 +220,7 @@ final class AccessDecisionService
      * @return array{
      *   role:?AccessRole,
      *   workspaceRole:?AccessRole,
+     *   owned:?AccessRole,
      *   hasUserGrant:bool,
      *   hasWorkspaceGrant:bool
      * }
@@ -234,6 +239,7 @@ final class AccessDecisionService
         if ($member && $descriptor->owner?->getId()->equals($user->getId())) {
             $role = $inherited ? AccessRole::MANAGER : AccessRole::OWNER;
         }
+        $owned = $role;
 
         // External publication is deliberately independent from internal
         // access. Only SYSTEM resources retain their product-wide read role;
@@ -285,7 +291,7 @@ final class AccessDecisionService
             $role = AccessRole::MANAGER;
         }
 
-        return compact('role', 'workspaceRole', 'hasUserGrant', 'hasWorkspaceGrant');
+        return compact('role', 'workspaceRole', 'owned', 'hasUserGrant', 'hasWorkspaceGrant');
     }
 
     /** @return list<ResourceAccessGrantEntity> */
@@ -328,10 +334,11 @@ final class AccessDecisionService
             return null;
         }
 
+        // A reader reads what is shared with them. An editor keeps a « manager »
+        // share chosen for them on one resource; the manager role adds the workspace settings.
         $cap = match ($membershipRole) {
             WorkspaceMembershipRole::VIEWER => AccessRole::VIEWER,
-            WorkspaceMembershipRole::EDITOR => AccessRole::EDITOR,
-            WorkspaceMembershipRole::MANAGER => AccessRole::MANAGER,
+            WorkspaceMembershipRole::EDITOR, WorkspaceMembershipRole::MANAGER => AccessRole::MANAGER,
         };
 
         return $role->level() > $cap->level() ? $cap : $role;

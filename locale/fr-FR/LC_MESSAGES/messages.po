@@ -47042,3 +47042,18 @@ msgstr "Aucun poste"
 
 msgid "The change couldn’t be saved. Reload the page and try again."
 msgstr "Le changement n’a pas pu être enregistré. Rechargez la page et réessayez."
+
+msgctxt "input-value"
+msgid "Reader"
+msgstr "Lecteur"
+
+msgctxt "input-value"
+msgid "Editor"
+msgstr "Éditeur"
+
+msgctxt "input-value"
+msgid "Manager"
+msgstr "Gestionnaire"
+
+msgid "This role comes from a Microsoft group."
+msgstr "Ce rôle vient d’un groupe Microsoft."
