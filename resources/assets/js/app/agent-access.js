@@ -143,3 +143,51 @@ export function agentAccess() {
         },
     };
 }
+
+/**
+ * « Accès des administrateurs » (trou n°6): what platform administrators opened
+ * in this workspace without their own access, read from the sealed journal.
+ */
+export function adminAccessLog() {
+    return {
+        loaded: false,
+        failed: false,
+        entries: [],
+        folders: [],
+        folder: '',
+
+        async load() {
+            const query = this.folder ? `?folder=${encodeURIComponent(this.folder)}` : '';
+            try {
+                const response = await fetch(`/api/missions/admin-access${query}`, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store',
+                });
+                if (!response.ok) throw new Error('unavailable');
+                this.entries = (await response.json()).data || [];
+                if (!this.folder) {
+                    const seen = new Map();
+                    this.entries.forEach((e) => { if (e.folder_id && e.folder) seen.set(e.folder_id, e.folder); });
+                    this.folders = [...seen].map(([id, name]) => ({ id, name }));
+                }
+                this.failed = false;
+            } catch (_) {
+                this.failed = true;
+            }
+            this.loaded = true;
+        },
+
+        csvHref() {
+            return '/api/missions/admin-access?format=csv' + (this.folder ? `&folder=${encodeURIComponent(this.folder)}` : '');
+        },
+
+        kind(entry) {
+            return { work_folder: __('Folder'), library_item: __('Document') }[entry.kind] || entry.kind;
+        },
+
+        when(entry) {
+            const date = new Date(entry.at);
+            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined);
+        },
+    };
+}

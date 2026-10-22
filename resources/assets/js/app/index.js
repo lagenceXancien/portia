@@ -15,7 +15,7 @@ import { initPerformanceMonitoring } from './performance.js';
 import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
-import { agentAccess } from './agent-access.js';
+import { agentAccess, adminAccessLog } from './agent-access.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
@@ -38,6 +38,7 @@ window.writerUrl = function writerUrl(path = '/app/writer') {
 
 window.missionPrivacyReviews = missionPrivacyReviews;
 window.workspaceKnowledgeCard = workspaceKnowledgeCard;
+window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
 window.sharePointSources = sharePointSources;

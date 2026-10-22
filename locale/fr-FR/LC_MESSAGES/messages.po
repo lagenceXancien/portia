@@ -47060,3 +47060,22 @@ msgstr "Ce rôle vient d’un groupe Microsoft."
 
 msgid "All members"
 msgstr "Tous les membres"
+
+msgctxt "heading"
+msgid "Administrator access"
+msgstr "Accès des administrateurs"
+
+msgid "What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered."
+msgstr "Ce que les administrateurs de la plateforme ont ouvert dans cet espace sans y avoir accès eux-mêmes. Le journal est scellé et ne peut pas être modifié."
+
+msgid "All folders"
+msgstr "Tous les dossiers"
+
+msgid "The journal couldn’t be read. Reload the page."
+msgstr "Le journal n’a pas pu être lu. Rechargez la page."
+
+msgid "No administrator access recorded."
+msgstr "Aucun accès d’administrateur enregistré."
+
+msgid "Administrator"
+msgstr "Administrateur"

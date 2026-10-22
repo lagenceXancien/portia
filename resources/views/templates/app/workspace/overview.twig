@@ -505,6 +505,54 @@
 			</div>
 		</template>
 
+		{# What platform administrators opened here without their own access (trou n°6): the owner's alone. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-data="adminAccessLog()" x-init="load()">
+				<div class="flex flex-wrap gap-4 justify-between items-start">
+					<div>
+						<h2>{{ p__('heading', 'Administrator access') }}</h2>
+						<div class="text-sm text-content-dimmed">{{ __('What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered.') }}</div>
+					</div>
+					<a class="button button-sm button-outline" :href="csvHref()" download>
+						<i class="ti ti-download"></i>
+						<span>{{ p__('button', 'Export as CSV') }}</span>
+					</a>
+				</div>
+
+				<div class="md:w-80" x-show="folders.length">
+					<label for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
+					<select class="mt-2 input" id="admin-access-folder" x-model="folder" @change="load()">
+						<option value="">{{ __('All folders') }}</option>
+						<template x-for="f in folders" :key="f.id">
+							<option :value="f.id" x-text="f.name"></option>
+						</template>
+					</select>
+				</div>
+
+				<div x-show="!loaded" class="h-12 loading" aria-hidden="true"></div>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && failed">{{ __('The journal couldn’t be read. Reload the page.') }}</p>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && !failed && !entries.length">{{ __('No administrator access recorded.') }}</p>
+
+				<ul class="flex flex-col gap-1" x-cloak x-show="entries.length">
+					<template x-for="(e, i) in entries" :key="i">
+						<li class="flex flex-wrap gap-x-3 gap-y-1 justify-between items-center p-3 box">
+							<div class="min-w-0">
+								<div class="flex gap-2 items-center">
+									<span class="badge" x-text="kind(e)"></span>
+									<span class="font-bold truncate" x-text="e.item || '—'"></span>
+								</div>
+								<div class="text-xs text-content-dimmed" x-show="e.folder" x-text="e.folder"></div>
+							</div>
+							<div class="text-xs text-right text-content-dimmed">
+								<div x-text="e.admin || '—'"></div>
+								<div x-text="when(e)"></div>
+							</div>
+						</li>
+					</template>
+				</ul>
+			</section>
+		</template>
+
 		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
