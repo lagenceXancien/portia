@@ -127,6 +127,15 @@ final class WorkspaceMembershipEntity
         }
     }
 
+    /** The role now comes from Microsoft groups; the owner no longer sets it by hand (trou n°4). */
+    public function followMicrosoft(MicrosoftTenantConnectionEntity $connection, WorkspaceMembershipRole $role): void
+    {
+        $this->origin = WorkspaceMembershipOrigin::MICROSOFT;
+        $this->tenantConnection = $connection;
+        $this->synchronizeRole($role);
+        $this->bumpAuthorization();
+    }
+
     public function suspend(): void
     {
         if ($this->status === WorkspaceMembershipStatus::ACTIVE) {

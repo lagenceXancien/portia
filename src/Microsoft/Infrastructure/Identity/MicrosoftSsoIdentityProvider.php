@@ -30,6 +30,7 @@ final class MicrosoftSsoIdentityProvider implements IdentityProviderInterface
         private ?LoggerInterface $logger = null,
         #[Inject('option.microsoft.sso.client_id')]
         private ?string $clientId = null,
+        private ?\Microsoft\Application\Identity\MicrosoftGroupRoles $groupRoles = null,
     ) {
     }
 
@@ -122,6 +123,8 @@ final class MicrosoftSsoIdentityProvider implements IdentityProviderInterface
             $params,
         );
         $this->metric('accepted', 'success', $transaction);
+        // The member's Microsoft groups set their role in the workspaces that bound groups (trou n°4).
+        $this->groupRoles?->atSignIn($user, $claims->tenantId->value, $claims->objectId->value);
 
         return $user;
     }
