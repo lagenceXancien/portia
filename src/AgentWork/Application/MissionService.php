@@ -102,7 +102,8 @@ final class MissionService
             // The Agent knows the position of whoever launched it (trou n°3).
             $position = $this->agentDefinitions->audience()->positionOf($workspace, $user);
             if ($position !== null) {
-                $input['instructions'] .= "\n\nThe person who launched this work holds the position « " . $position['name'] . ' »'
+                $input['instructions'] .= "\n\nThe person who launched this work holds the position « "
+                    . $position['name'] . ' »'
                     . ($position['description'] !== '' ? ': ' . $position['description'] : '.');
             }
             // Le banc d'essai de l'admin essaie une exécution sans témoin AVANT de rendre l'Agent automatisable.

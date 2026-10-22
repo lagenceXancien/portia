@@ -9,7 +9,6 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** Administrative agent definitions. Provider secrets stay in the existing integrations settings. */
@@ -84,7 +83,9 @@ final class AgentDefinitions
         foreach ($this->available() as $agent) {
             if (!self::opensTo($agent, $workspace)) { continue; }
             // Without a person, the workspace's own list (connectors); with one, only what the owner opened to them.
-            if ($user !== null && !$this->audience()->allows($workspace, $user, (string) $agent['id'])) { continue; }
+            if ($user !== null && !$this->audience()->allows($workspace, $user, (string) $agent['id'])) {
+                continue;
+            }
             if ($this->models !== null && !$this->models->isAccessible($workspace, $agent['model'], offStillRuns: true)) { continue; }
             unset($agent['workspace_ids']);
             $agents[] = $agent;
@@ -289,7 +290,9 @@ final class AgentDefinitions
         if ($row['kind'] !== self::KIND || $row['status'] !== 'active') { throw new MissionException('agent_not_available', 404); }
         $definition = $row['payload'];
         if ($workspace !== null && !self::opensTo($definition, $workspace)) { throw new MissionException('agent_not_available', 404); }
-        if ($workspace !== null && $user !== null && !$this->audience()->allows($workspace, $user, $id)) { throw new MissionException('agent_not_open_to_you', 403); }
+        if ($workspace !== null && $user !== null && !$this->audience()->allows($workspace, $user, $id)) {
+            throw new MissionException('agent_not_open_to_you', 403);
+        }
         $snapshot = $definition['execution_profile'] ?? null;
         if (!is_array($snapshot) || !is_array($snapshot['profile'] ?? null)
             || ($snapshot['model'] ?? null) !== ($definition['model'] ?? null)
@@ -501,7 +504,7 @@ final class AgentDefinitions
 
     private function administrator(UserEntity $user): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$this->audience()->administrator($user)) { throw new MissionException('platform_administrator_required', 403); }
     }
 
 }

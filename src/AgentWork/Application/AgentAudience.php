@@ -6,7 +6,6 @@ namespace AgentWork\Application;
 
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
-use Ramsey\Uuid\Uuid;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -23,9 +22,17 @@ final class AgentAudience
     private const KEY = 'settings';
     private const EMPTY = ['positions' => [], 'members' => [], 'agents' => []];
 
-    public function __construct(private MissionStore $store) {}
+    public function __construct(private MissionStore $store)
+    {
+    }
 
-    /** @return array{positions:list<array{id:string,name:string,description:string}>,members:array<string,string>,agents:array<string,array{positions:list<string>,users:list<string>}>} */
+    /**
+     * @return array{
+     *     positions: list<array{id:string,name:string,description:string}>,
+     *     members: array<string,string>,
+     *     agents: array<string,array{positions:list<string>,users:list<string>}>
+     * }
+     */
     public function settings(WorkspaceEntity $workspace): array
     {
         $row = $this->store->byKey(self::KIND, (string) $workspace->getId(), self::KEY);
@@ -33,16 +40,25 @@ final class AgentAudience
         return array_replace(self::EMPTY, $row['payload'] ?? []);
     }
 
+    public function administrator(UserEntity $user): bool
+    {
+        return $user->getRole() === Role::ADMIN;
+    }
+
     public function allows(WorkspaceEntity $workspace, UserEntity $user, string $agentId): bool
     {
-        if (self::seesAll($workspace, $user)) { return true; }
+        if ($this->administrator($user) || $this->owns($workspace, $user)) {
+            return true;
+        }
         $settings = $this->settings($workspace);
         $audience = $settings['agents'][$agentId] ?? null;
-        if ($audience === null) { return false; }
-        $id = (string) $user->getId();
-        $position = $settings['members'][$id] ?? null;
+        if ($audience === null) {
+            return false;
+        }
+        $userId = (string) $user->getId();
+        $position = $settings['members'][$userId] ?? null;
 
-        return in_array($id, $audience['users'], true)
+        return in_array($userId, $audience['users'], true)
             || ($position !== null && in_array($position, $audience['positions'], true));
     }
 
@@ -50,9 +66,11 @@ final class AgentAudience
     public function positionOf(WorkspaceEntity $workspace, UserEntity $user): ?array
     {
         $settings = $this->settings($workspace);
-        $id = $settings['members'][(string) $user->getId()] ?? null;
+        $positionId = $settings['members'][(string) $user->getId()] ?? null;
         foreach ($settings['positions'] as $position) {
-            if ($position['id'] === $id) { return ['name' => $position['name'], 'description' => $position['description']]; }
+            if ($position['id'] === $positionId) {
+                return ['name' => $position['name'], 'description' => $position['description']];
+            }
         }
 
         return null;
@@ -67,58 +85,101 @@ final class AgentAudience
      */
     public function save(WorkspaceEntity $workspace, UserEntity $user, array $input, array $agentIds): array
     {
-        if (!$workspace->getOwner()->getId()->equals($user->getId())) { throw new MissionException('workspace_owner_required', 403); }
-        $members = [];
-        foreach ($workspace->getUsers() as $member) { $members[(string) $member->getId()] = true; }
-        $members[(string) $workspace->getOwner()->getId()] = true;
-
-        $positions = [];
-        foreach (self::list($input['positions'] ?? []) as $position) {
-            $name = trim((string) ($position['name'] ?? ''));
-            $description = trim((string) ($position['description'] ?? ''));
-            if ($name === '' || mb_strlen($name) > 80 || mb_strlen($description) > 1000) { throw new MissionException('invalid_position', 422); }
-            $id = (string) ($position['id'] ?? '');
-            $positions[Uuid::isValid($id) ? $id : Uuid::uuid4()->toString()] = ['name' => $name, 'description' => $description];
+        if (!$this->owns($workspace, $user)) {
+            throw new MissionException('workspace_owner_required', 403);
         }
-        $known = static fn (array $ids, array $allowed): array => array_values(array_unique(array_filter(
-            array_map('strval', $ids), static fn (string $id): bool => isset($allowed[$id]))));
-
-        $assigned = [];
-        foreach (self::list($input['members'] ?? []) as $userId => $positionId) {
-            if (!isset($members[(string) $userId]) || !isset($positions[(string) $positionId])) { throw new MissionException('invalid_position', 422); }
-            $assigned[(string) $userId] = (string) $positionId;
+        $members = [(string) $workspace->getOwner()->getId() => true];
+        foreach ($workspace->getUsers() as $member) {
+            $members[(string) $member->getId()] = true;
         }
-        $agents = [];
-        foreach (self::list($input['agents'] ?? []) as $agentId => $audience) {
-            if (!in_array((string) $agentId, $agentIds, true)) { throw new MissionException('agent_not_available', 404); }
-            $agents[(string) $agentId] = [
-                'positions' => $known(self::list($audience['positions'] ?? []), $positions),
-                'users' => $known(self::list($audience['users'] ?? []), $members),
-            ];
-        }
+        $positions = self::positions(self::list($input['positions'] ?? []));
         $payload = [
-            'positions' => array_map(static fn (string $id, array $p): array => ['id' => $id] + $p, array_keys($positions), $positions),
-            'members' => $assigned,
-            'agents' => $agents,
+            'positions' => array_values($positions),
+            'members' => self::assignments(self::list($input['members'] ?? []), $members, $positions),
+            'agents' => self::audiences(self::list($input['agents'] ?? []), $agentIds, $members, $positions),
         ];
 
-        $ws = (string) $workspace->getId();
-        $row = $this->store->byKey(self::KIND, $ws, self::KEY)
-            ?? $this->store->create(self::KIND, $ws, (string) $user->getId(), self::KEY, self::EMPTY, status: 'active');
+        $workspaceId = (string) $workspace->getId();
+        $owner = (string) $user->getId();
+        $row = $this->store->byKey(self::KIND, $workspaceId, self::KEY)
+            ?? $this->store->create(self::KIND, $workspaceId, $owner, self::KEY, self::EMPTY, status: 'active');
         $row['payload'] = $payload;
 
         return $this->store->save($row)['payload'];
     }
 
-    private static function seesAll(WorkspaceEntity $workspace, UserEntity $user): bool
+    private function owns(WorkspaceEntity $workspace, UserEntity $user): bool
     {
-        return $user->getRole() === Role::ADMIN || $workspace->getOwner()->getId()->equals($user->getId());
+        return $workspace->getOwner()->getId()->equals($user->getId());
+    }
+
+    /** @return array<string,array{id:string,name:string,description:string}> */
+    private static function positions(array $input): array
+    {
+        $positions = [];
+        foreach ($input as $position) {
+            $name = trim((string) ($position['name'] ?? ''));
+            $description = trim((string) ($position['description'] ?? ''));
+            if ($name === '' || mb_strlen($name) > 80 || mb_strlen($description) > 1000) {
+                throw new MissionException('invalid_position', 422);
+            }
+            // The screen names a new position itself, so that a member can be given it in the same save.
+            $positionId = (string) ($position['id'] ?? '');
+            if (!preg_match('/^[a-z0-9-]{8,64}$/D', $positionId)) {
+                $positionId = bin2hex(random_bytes(16));
+            }
+            $positions[$positionId] = ['id' => $positionId, 'name' => $name, 'description' => $description];
+        }
+
+        return $positions;
+    }
+
+    /** @return array<string,string> one position per member */
+    private static function assignments(array $input, array $members, array $positions): array
+    {
+        $assigned = [];
+        foreach ($input as $userId => $positionId) {
+            if (!isset($members[(string) $userId]) || !isset($positions[(string) $positionId])) {
+                throw new MissionException('invalid_position', 422);
+            }
+            $assigned[(string) $userId] = (string) $positionId;
+        }
+
+        return $assigned;
+    }
+
+    /** @return array<string,array{positions:list<string>,users:list<string>}> */
+    private static function audiences(array $input, array $agentIds, array $members, array $positions): array
+    {
+        $agents = [];
+        foreach ($input as $agentId => $audience) {
+            if (!in_array((string) $agentId, $agentIds, true)) {
+                throw new MissionException('agent_not_available', 404);
+            }
+            $agents[(string) $agentId] = [
+                'positions' => self::known(self::list($audience['positions'] ?? []), $positions),
+                'users' => self::known(self::list($audience['users'] ?? []), $members),
+            ];
+        }
+
+        return $agents;
+    }
+
+    /** @return list<string> the ids of $allowed found in $ids */
+    private static function known(array $ids, array $allowed): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('strval', $ids),
+            static fn (string $known): bool => isset($allowed[$known]),
+        )));
     }
 
     /** @return array<array-key,mixed> */
     private static function list(mixed $value): array
     {
-        if (!is_array($value)) { throw new MissionException('invalid_position', 422); }
+        if (!is_array($value)) {
+            throw new MissionException('invalid_position', 422);
+        }
 
         return $value;
     }
