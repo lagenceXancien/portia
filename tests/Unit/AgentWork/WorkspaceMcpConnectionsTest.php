@@ -85,11 +85,11 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         $this->fixture->permission($c, $tool, $p);
     }
 
-    private function mission(array $chosen, string $mode = AuthorizationMode::MANUAL, array $collaborators = [], ?string $workspace = null): array
+    private function mission(array $chosen, string $mode = AuthorizationMode::MANUAL, array $collaborators = [], ?string $workspace = null, bool $unattended = false): array
     {
         return $this->store->create('mission', $workspace ?? (string) $this->workspace->getId()->getValue(), (string) $this->owner->getId()->getValue(),
             'mission-' . count($this->requests) . microtime(), ['collaborators' => $collaborators, 'attempt_id' => 'attempt_1', 'authorization_mode' => $mode,
-                'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => $chosen, 'profile' => ['provider' => Provider::ANTHROPIC]]], status: 'queued');
+                'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => $chosen, 'profile' => ['provider' => Provider::ANTHROPIC], 'unattended' => $unattended]], status: 'queued');
     }
 
     private function claude(): Connections
@@ -234,6 +234,42 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         $count = count($this->requests);
         $this->claude()->mcp($mission);
         self::assertCount($count, $this->requests);
+    }
+
+    public function testARoutineInFullAccessStopsForItsOwnerBeforeAnAskingTool(): void
+    {
+        $c = $this->connection();
+        $chat = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS));
+        $routine = $this->claude()->mcp($this->mission([['id' => $this->id($c), 'name' => "L'Agence X"]], AuthorizationMode::BYPASS, unattended: true));
+
+        $policy = fn (array $mcp) => array_column(array_map(fn ($t) => ['n' => $t['name'], 'p' => $t['enabled'] ? $t['permission_policy']['type'] : 'off'], $mcp['tools'][0]['configs']), 'p', 'n');
+        // Full access chosen by a person in the chat: « ask » runs in their name.
+        self::assertSame('always_allow', $policy($chat)['ecrire']);
+        // The same tool in a routine: Claude stops and the owner is asked.
+        self::assertSame('always_ask', $policy($routine)['ecrire']);
+        self::assertSame('always_allow', $policy($routine)['lire']);
+    }
+
+    public function testOpenAiInARoutineGetsNoToolThatWaitsForAnAnswer(): void
+    {
+        $c = $this->connection();
+        $http = new MockHttpClient(fn ($method, $url) => new MockResponse(str_ends_with((string) parse_url($url, PHP_URL_PATH), '/vaults') ? '{"id":"vault_openai"}' : '{"id":"cred_1"}'));
+        $tools = $this->createMock(\AgentWork\Application\MissionToolRegistryInterface::class);
+        $tools->method('definitions')->willReturn([]);
+        $config = new \AgentWork\Infrastructure\OpenAi\SessionConfiguration(new RuntimeProfile([]), $tools, null,
+            new \AgentWork\Application\MissionVault($this->store, new \AgentWork\Infrastructure\OpenAi\AgentsClient($http, 'test')), $this->agents);
+        $allowed = function (bool $unattended) use ($config, $c): array {
+            $mission = $this->store->create('mission', (string) $this->workspace->getId()->getValue(), (string) $this->owner->getId()->getValue(), 'openai-' . (int) $unattended, ['collaborators' => [], 'attempt_id' => 'attempt_1',
+                'authorization_mode' => AuthorizationMode::BYPASS, 'configuration' => ['agent_definition_id' => self::AGENT, 'mcp_connections' => [['id' => $this->id($c), 'name' => "L'Agence X"]], 'unattended' => $unattended,
+                    'model' => 'gpt', 'instructions' => 'Travaille.', 'sources' => [], 'profile' => ['provider' => Provider::OPENAI, 'capabilities' => ['vaults' => true], 'environment' => ['type' => 'none']]]], status: 'queued');
+            return $config->build($mission)['agent']['tools'][0]['allowed_tools'];
+        };
+
+        // Full access chosen by a person: the « ask » tool runs in their name.
+        self::assertContains('ecrire', $allowed(false));
+        // The same in a routine: left out, the others stay.
+        self::assertNotContains('ecrire', $allowed(true));
+        self::assertContains('lire', $allowed(true));
     }
 
     public function testOpenAiGetsTheServerAVaultAndOnlyTheToolsItMayRunWithoutAsking(): void

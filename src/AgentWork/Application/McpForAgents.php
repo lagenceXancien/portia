@@ -126,7 +126,7 @@ final class McpForAgents
                 'name' => (string) $connection->getConnector()->getName()->value,
                 'url' => (string) $connection->getConnector()->getServerUrl()->value,
                 'credential' => $credential,
-                'policies' => $this->policies($connection),
+                'policies' => (new WitnessRule())->apply($mission, $this->policies($connection)),
                 'read_only' => $readOnly,
             ];
         }

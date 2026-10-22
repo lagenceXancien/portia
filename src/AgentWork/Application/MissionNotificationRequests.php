@@ -9,8 +9,8 @@ final class MissionNotificationRequests
     public static function current(array $mission, iterable $operations): array
     {
         $p = $mission['payload'];
-        if (($p['notify_email'] ?? false) !== true || ($p['context_revoked'] ?? false)) { return []; }
         $status = $p['execution_status'] ?? $mission['status'];
+        if (!self::wanted($p, $status) || ($p['context_revoked'] ?? false)) { return []; }
         if (!in_array($status, ['waiting_user', 'waiting_approval', 'waiting_budget', 'succeeded', 'failed', 'cancelled'], true)) { return []; }
         $contexts = [[]];
         if ($status === 'waiting_approval') {
@@ -34,5 +34,15 @@ final class MissionNotificationRequests
             $requests[$key] = ['status' => $status, 'request_key' => $key];
         }
         return $requests;
+    }
+
+    /**
+     * The person asked for e-mails, or a run nobody watches (a routine) waits
+     * for an approval: only its owner can unblock it, so they always hear of it.
+     */
+    private static function wanted(array $payload, string $status): bool
+    {
+        return ($payload['notify_email'] ?? false) === true
+            || (($payload['configuration']['unattended'] ?? false) === true && $status === 'waiting_approval');
     }
 }

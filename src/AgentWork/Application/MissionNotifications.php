@@ -24,7 +24,6 @@ final class MissionNotifications
                 if (!isset($current[$job['payload']['request_key'] ?? ''])) { $job['status'] = 'cancelled'; $this->store->save($job); continue; }
                 [$workspace, $user] = $this->access->identities($mission);
                 $this->access->assert($mission, $workspace, $user);
-                if (($mission['payload']['notify_email'] ?? false) !== true) { $job['status'] = 'cancelled'; $this->store->save($job); continue; }
                 $job['status'] = 'sending';
                 $job['payload']['message_id'] = 'mission-' . $job['id'] . '@avatawork.local';
                 $job['payload']['send_started_at'] = time();

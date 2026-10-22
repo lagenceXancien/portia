@@ -49,7 +49,9 @@ final class Connections
         $configs = [];
         foreach ($policies as $tool => $policy) {
             $enabled = $policy !== 'block' && ($mode !== AuthorizationMode::PLAN || in_array($tool, $readOnly, true));
-            $type = $policy === 'allow' || in_array($mode, [AuthorizationMode::BYPASS, AuthorizationMode::ACCEPT_EDITS], true) ? 'always_allow' : 'always_ask';
+            // « confirm » (WitnessRule, a routine) asks even in bypass: the run waits for its owner.
+            $full = in_array($mode, [AuthorizationMode::BYPASS, AuthorizationMode::ACCEPT_EDITS], true);
+            $type = $policy === 'allow' || ($policy === 'ask' && $full) ? 'always_allow' : 'always_ask';
             $configs[] = ['name' => (string) $tool, 'enabled' => $enabled] + ($enabled ? ['permission_policy' => ['type' => $type]] : []);
         }
         return $configs;
