@@ -60,6 +60,8 @@ use Microsoft\Infrastructure\Repositories\DoctrineOrm\MicrosoftTokenSecretReposi
 use Microsoft\Infrastructure\Security\EnvelopeTokenVault;
 use Microsoft\Infrastructure\Security\EnvironmentMasterKeyProvider;
 use Microsoft\Application\SharePoint\SharePointBrowserInterface;
+use Microsoft\Application\TreeImport\SharePointTreeGatewayFactory;
+use Microsoft\Application\TreeImport\SharePointTreeGatewayFactoryInterface;
 use Microsoft\Application\SharePoint\SharePointSiteResolverInterface;
 use Microsoft\Domain\Repositories\SharePointBindingRepositoryInterface;
 use Microsoft\Domain\Repositories\SharePointDriveSelectionRepositoryInterface;
@@ -178,6 +180,10 @@ final class MicrosoftModuleBootstrapper implements BootstrapperInterface
         $this->app->set(SharePointSourceScopeRepositoryInterface::class, SharePointSourceScopeRepository::class);
         $this->app->set(SharePointSiteResolverInterface::class, GraphSharePointSiteResolver::class);
         $this->app->set(SharePointBrowserInterface::class, GraphSharePointBrowser::class);
+        $this->app->set(
+            SharePointTreeGatewayFactoryInterface::class,
+            SharePointTreeGatewayFactory::class,
+        );
         $this->app->set(
             SharePointImportJobRepositoryInterface::class,
             SharePointImportJobRepository::class,

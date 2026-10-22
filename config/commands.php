@@ -56,6 +56,8 @@ return [
     'app:access:audit' => Commands\AuditAccessCommand::class,
     'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
     'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,
+    'app:work-folder:import-tree' => Commands\ImportWorkFolderTreeCommand::class,
+    'app:work-folder:export-tree' => Commands\ExportWorkFolderTreeCommand::class,
     'app:access:reconcile-links' => Commands\ReconcileAccessLinksCommand::class,
     'app:import:seeds' => Commands\ImportSeedsCommand::class,
     // Kept: the installer and existing deployment scripts call this name.

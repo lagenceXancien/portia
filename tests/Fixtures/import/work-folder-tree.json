@@ -1,0 +1,28 @@
+{
+  "site": "https://tenant.sharepoint.com/sites/team",
+  "drive": "drive-id",
+  "folders": [
+    {
+      "name": "Orange Côte d'Ivoire",
+      "type": "client",
+      "sharepoint_path": "/Clients/Orange",
+      "children": [
+        {
+          "name": "Campagne Tabaski 2026",
+          "sharepoint_path": "/Clients/Orange/Tabaski 2026",
+          "children": [
+            { "name": "Tournage", "type": "project", "sharepoint_path": "/Clients/Orange/Tabaski 2026/Tournage" }
+          ]
+        },
+        { "name": "Identité visuelle", "sharepoint_path": "/Clients/Orange/Identite visuelle" }
+      ]
+    },
+    {
+      "name": "Ecobank",
+      "sharepoint_path": "/Clients/Ecobank",
+      "children": [
+        { "name": "40 ans", "sharepoint_path": "/Clients/Ecobank/40 ans" }
+      ]
+    }
+  ]
+}
