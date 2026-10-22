@@ -827,6 +827,16 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         self::assertStringContainsString('« Media buyer »: Achète les espaces.', $mission['payload']['configuration']['instructions']);
     }
 
+    public function testAJobKnowsWhetherSomeoneIsWatchingIt(): void
+    {
+        // Connector tools set to « ask » are left out of a run nobody watches (n°2, 21/10).
+        $chat = $this->missions()->create($this->workspace, $this->owner, ['agent_id' => $this->agentId, 'prompt' => 'Une note.'], 'watched', 'chat');
+        $bench = $this->missions()->create($this->workspace, $this->owner, ['agent_id' => $this->agentId, 'prompt' => 'Une note.'], 'unwatched', 'agent_test');
+
+        self::assertFalse($chat['payload']['configuration']['unattended']);
+        self::assertTrue($bench['payload']['configuration']['unattended']);
+    }
+
     public function testDeletingAnAgentRemovesItsRoutinesAndCanEraseItsJobs(): void
     {
         // 26/09 : l'administration supprime un Agent sans passer par un développeur.

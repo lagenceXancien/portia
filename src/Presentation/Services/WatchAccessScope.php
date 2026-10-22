@@ -20,10 +20,8 @@ final class WatchAccessScope
     ) {
         $this->enforceAccess = $enforceAccess !== null
             ? (bool) $enforceAccess
-            : strtolower(trim((string) env(
-                'ACCESS_POLICY_MODE',
-                'shadow',
-            ))) === 'enforce';
+            // Same rule as AccessPolicyMode::current(): only an explicit « shadow » ignores sharing.
+            : strtolower(trim((string) env('ACCESS_POLICY_MODE', 'enforce'))) !== 'shadow';
     }
 
     /** @return null|list<string> */
