@@ -504,7 +504,9 @@ final class AgentDefinitions
 
     private function administrator(UserEntity $user): void
     {
-        if (!$this->audience()->administrator($user)) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$this->audience()->administrator($user)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
     }
 
 }
