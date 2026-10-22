@@ -37,6 +37,7 @@ final class AgentChatToolTest extends TestCase
     private WorkspaceEntity $workspace;
     private ConversationEntity $conversation;
     private ?AbstractLibraryItemEntity $page = null;
+    private ?UserEntity $member = null;
     private string $agentId;
 
     protected function setUp(): void
@@ -805,6 +806,27 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
             new MissionConfigurations($this->store, $access, $runtime), agentDefinitions: $this->definitions($models), mcp: $mcp);
     }
 
+    public function testAMemberLaunchesOnlyTheAgentsOpenedToTheirPositionAndTheAgentKnowsIt(): void
+    {
+        // Trou n°3 : un Agent que le propriétaire n'a pas réglé est refusé aux membres.
+        $member = $this->member = new UserEntity(new Email('media@example.test'), new FirstName('Bob'), new LastName('Media'));
+        $this->workspace->addUser($member);
+        $input = ['agent_id' => $this->agentId, 'prompt' => 'Une note.', 'authorization_mode' => AuthorizationMode::MANUAL];
+        self::assertSame([], $this->definitions()->availableFor($this->workspace, $member));
+        try { $this->missions()->create($this->workspace, $member, $input, 'refused'); self::fail(); }
+        catch (MissionException $error) { self::assertSame('agent_not_open_to_you', $error->reason); }
+
+        $position = '0b7e2a4c-6c1f-4d7e-9a51-2f3c8d9e1a10';
+        $this->definitions()->audience()->save($this->workspace, $this->owner, [
+            'positions' => [['id' => $position, 'name' => 'Media buyer', 'description' => 'Achète les espaces.']],
+            'members' => [(string) $member->getId() => $position],
+            'agents' => [$this->agentId => ['positions' => [$position]]],
+        ], [$this->agentId]);
+
+        $mission = $this->missions()->create($this->workspace, $member, $input, 'allowed');
+        self::assertStringContainsString('« Media buyer »: Achète les espaces.', $mission['payload']['configuration']['instructions']);
+    }
+
     public function testAJobKnowsWhetherSomeoneIsWatchingIt(): void
     {
         // Connector tools set to « ask » are left out of a run nobody watches (n°2, 21/10).
@@ -952,6 +974,7 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('find')->willReturnCallback(fn (string $class, mixed $id) => match (true) {
             $class === UserEntity::class && (string) $id === (string) $owner->getId() => $owner,
+            $class === UserEntity::class && (string) $id === (string) $this->member?->getId() => $this->member,
             $class === WorkspaceEntity::class && (string) $id === (string) $workspace->getId() => $workspace,
             $class === AbstractLibraryItemEntity::class && (string) $id === (string) $conversation->getId() => $conversation,
             $class === AbstractLibraryItemEntity::class && $page !== null && (string) $id === (string) $page->getId() => $page,

@@ -477,7 +477,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $user = $message->getUser() ?? $conversation->getUser();
         if (!$user instanceof UserEntity || !$this->profile->enabled((string) $workspace->getId())) { return null; }
 
-        $agents = $this->agents->availableFor($workspace);
+        $agents = $this->agents->availableFor($workspace, $user);
 
         return $agents === [] ? null : [$user, $workspace, $agents];
     }

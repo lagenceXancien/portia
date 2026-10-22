@@ -9,7 +9,6 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** Administrative agent definitions. Provider secrets stay in the existing integrations settings. */
@@ -17,6 +16,7 @@ final class AgentDefinitions
 {
     private const KIND = 'agent_definition';
     private const SCOPE = 'platform';
+    private ?AgentAudience $audience = null;
 
     public function __construct(private MissionStore $store, private AgentComposition $composition,
         private ?WorkspaceModelAccessService $models = null, private ?MissionAdministration $engines = null) {}
@@ -77,11 +77,15 @@ final class AgentDefinitions
      *
      * @return list<array{id:string,name:string,usage:string,description:string,provider:string,model:string,modes:list<string>,default_mode:string}>
      */
-    public function availableFor(WorkspaceEntity $workspace): array
+    public function availableFor(WorkspaceEntity $workspace, ?UserEntity $user = null): array
     {
         $agents = [];
         foreach ($this->available() as $agent) {
             if (!self::opensTo($agent, $workspace)) { continue; }
+            // Without a person, the workspace's own list (connectors); with one, only what the owner opened to them.
+            if ($user !== null && !$this->audience()->allows($workspace, $user, (string) $agent['id'])) {
+                continue;
+            }
             if ($this->models !== null && !$this->models->isAccessible($workspace, $agent['model'], offStillRuns: true)) { continue; }
             unset($agent['workspace_ids']);
             $agents[] = $agent;
@@ -280,12 +284,15 @@ final class AgentDefinitions
     }
 
     /** A mission reads this immutable snapshot, never the mutable agent form. */
-    public function resolveForMission(string $id, ?WorkspaceEntity $workspace = null): array
+    public function resolveForMission(string $id, ?WorkspaceEntity $workspace = null, ?UserEntity $user = null): array
     {
         $row = $this->store->get($id, self::SCOPE);
         if ($row['kind'] !== self::KIND || $row['status'] !== 'active') { throw new MissionException('agent_not_available', 404); }
         $definition = $row['payload'];
         if ($workspace !== null && !self::opensTo($definition, $workspace)) { throw new MissionException('agent_not_available', 404); }
+        if ($workspace !== null && $user !== null && !$this->audience()->allows($workspace, $user, $id)) {
+            throw new MissionException('agent_not_open_to_you', 403);
+        }
         $snapshot = $definition['execution_profile'] ?? null;
         if (!is_array($snapshot) || !is_array($snapshot['profile'] ?? null)
             || ($snapshot['model'] ?? null) !== ($definition['model'] ?? null)
@@ -490,9 +497,16 @@ final class AgentDefinitions
         ], $row['payload'], ['status' => $row['status'] === 'active' ? 1 : 0]);
     }
 
+    public function audience(): AgentAudience
+    {
+        return $this->audience ??= new AgentAudience($this->store);
+    }
+
     private function administrator(UserEntity $user): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$this->audience()->administrator($user)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
     }
 
 }

@@ -37,6 +37,7 @@ Object.assign(errors, {
     anthropic_http_401: 'The Anthropic account refuses authentication. Contact your admin.',
     anthropic_http_403: 'This feature isn’t available to the configured Anthropic account.',
     agent_not_available: 'This agent is no longer active. Choose another agent or ask for it to be reactivated.',
+    agent_not_open_to_you: 'This Agent isn’t open to you. Ask the workspace owner for access.',
     agent_republication_required: 'This agent’s published configuration must be republished before it can start.',
     agent_configuration_required: 'This agent can’t be started with a different configuration.',
     anthropic_http_409: 'The memory has changed. Reload its content before trying again.',

@@ -24516,6 +24516,60 @@
                     }
                 }
             }
+        },
+        "/missions/agent-access": {
+            "get": {
+                "summary": "Agent Access",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-26e3550e3f1e12ee",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\AgentAccessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Agent Access",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9873c4204c624544",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\AgentAccessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29088,8 +29142,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 455,
-        "generated_operation_count": 416,
+        "operation_count": 457,
+        "generated_operation_count": 418,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

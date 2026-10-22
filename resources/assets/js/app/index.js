@@ -15,6 +15,7 @@ import { initPerformanceMonitoring } from './performance.js';
 import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
+import { agentAccess } from './agent-access.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
@@ -299,6 +300,8 @@ async function bootstrap() {
     Alpine.magic('__', () => (value) => __(value || ''));
     // Le fil d'agent courant, lu par le panneau « Activité » du chat.
     Alpine.store('agentThreads', { threads: {} });
+    // Positions and who sees which Agent, read by the workspace page (trou n°3).
+    Alpine.store('agentAccess', agentAccess());
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;

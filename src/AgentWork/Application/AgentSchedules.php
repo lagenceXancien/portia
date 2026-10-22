@@ -55,7 +55,7 @@ final class AgentSchedules
         $end = $until === '' ? $start->modify('+' . self::DEFAULT_DAYS . ' days') : \DateTimeImmutable::createFromFormat('!Y-m-d', $until);
         if ($end === false || $end < $start || $end > $start->modify('+' . self::MAX_DAYS . ' days')) { throw new MissionException('invalid_schedule_end', 422); }
 
-        $definition = $this->agents->resolveForMission((string) ($input['agent_id'] ?? ''), $workspace);
+        $definition = $this->agents->resolveForMission((string) ($input['agent_id'] ?? ''), $workspace, $user);
         // Personne ne regardera : l'Agent doit autoriser un travail sans témoin.
         AgentDefinitions::authorizationMode($definition['definition'], null, true);
 
@@ -266,7 +266,7 @@ final class AgentSchedules
         if ($task === '' || mb_strlen($task) > 20000) { throw new MissionException('task_required', 422); }
         try { $zone = new \DateTimeZone($timezone); } catch (\Throwable) { throw new MissionException('invalid_timezone', 422); }
 
-        $definition = $this->agents->resolveForMission((string) ($input['agent_id'] ?? ''), $workspace);
+        $definition = $this->agents->resolveForMission((string) ($input['agent_id'] ?? ''), $workspace, $user);
         // Personne ne regardera : l'Agent doit être « Automatisable ».
         AgentDefinitions::authorizationMode($definition['definition'], null, true);
         $automation = AgentDefinitions::automation($definition['definition']);

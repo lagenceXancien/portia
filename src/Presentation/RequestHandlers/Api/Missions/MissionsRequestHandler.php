@@ -177,7 +177,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                         // « Utilise : … » là où l'on choisit un Agent (28/09, t22) : ses connexions MCP pour cette personne.
                         fn ($agent) => $agent + ['mcp_connections' => ($agent['mcp']['accepts'] ?? false) === true && $this->mcp
                             ? $this->mcp->namesForAgent($ws, (string) $user->getId(), $agent['id']) : []],
-                        $this->agentDefinitions?->availableFor($workspace) ?? []) : [],
+                        $this->agentDefinitions?->availableFor($workspace, $user) ?? []) : [],
                     'can_publish_platform' => $user->getRole() === \User\Domain\ValueObjects\Role::ADMIN,
                     'can_review_privacy' => $workspace->getOwner()->getId()->equals($user->getId()),
                 ]);

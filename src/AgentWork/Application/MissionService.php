@@ -48,7 +48,7 @@ final class MissionService
         $this->access->assert($source, $workspace, $user);
         // La suite part d'un Agent Claude de /admin/agents ouvert à cet espace.
         if (!$this->agentDefinitions || !is_string($input['agent_id'] ?? null)) { throw new MissionException('claude_agent_required', 422); }
-        $agent = $this->agentDefinitions->resolveForMission($input['agent_id'], $workspace);
+        $agent = $this->agentDefinitions->resolveForMission($input['agent_id'], $workspace, $user);
         if (\AgentWork\Domain\Provider::profile($agent['execution_profile']['profile']) !== \AgentWork\Domain\Provider::ANTHROPIC) { throw new MissionException('claude_agent_required', 422); }
         $sources = [];
         foreach ($input['artifact_ids'] ?? [] as $id) {
@@ -89,7 +89,7 @@ final class MissionService
             // Les documents sont propres à ce lancement. La définition de
             // l'agent ne peut donc ni les ajouter ni les effacer.
             $confirmedSources = $input['sources'] ?? [];
-            $agent = $this->agentDefinitions->resolveForMission((string) $input['agent_id'], $workspace);
+            $agent = $this->agentDefinitions->resolveForMission((string) $input['agent_id'], $workspace, $user);
             $published = array_keys($agent['execution_profile']['profile']['tools'] ?? []);
             $version = ['id' => 'agent:' . $agent['id'], 'payload' => ['definition' => [
                 'model' => $agent['definition']['model'], 'instructions' => $agent['definition']['instructions'], 'sources' => [],
@@ -99,6 +99,13 @@ final class MissionService
             $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors'] : [];
             $input = array_replace($input, $version['payload']['definition']);
             $input['sources'] = $confirmedSources;
+            // The Agent knows the position of whoever launched it (trou n°3).
+            $position = $this->agentDefinitions->audience()->positionOf($workspace, $user);
+            if ($position !== null) {
+                $input['instructions'] .= "\n\nThe person who launched this work holds the position « "
+                    . $position['name'] . ' »'
+                    . ($position['description'] !== '' ? ': ' . $position['description'] : '.');
+            }
             // Le banc d'essai de l'admin essaie une exécution sans témoin AVANT de rendre l'Agent automatisable.
             $input['authorization_mode'] = $triggerId === 'agent_test'
                 ? AuthorizationMode::acceptUnattended($input['authorization_mode'] ?? null)
