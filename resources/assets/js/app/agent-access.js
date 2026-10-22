@@ -18,6 +18,7 @@ export function agentAccess() {
         draft: null,
         open: null,
         saving: Promise.resolve(),
+        turn: 0,
 
         async load() {
             try {
@@ -38,9 +39,12 @@ export function agentAccess() {
         },
 
         save() {
-            const body = { positions: this.positions, members: this.members, agents: this.agents };
-            this.saving = this.saving.then(() => api.post('/missions/agent-access', body)).then(
-                (response) => this.apply(response.data),
+            // A later change is already on screen: an earlier answer must not undo it.
+            const turn = ++this.turn;
+            this.saving = this.saving.then(() => api.post('/missions/agent-access', {
+                positions: this.positions, members: this.members, agents: this.agents,
+            })).then(
+                (response) => { if (turn === this.turn) this.apply(response.data); },
                 () => {
                     window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
                     return this.load();

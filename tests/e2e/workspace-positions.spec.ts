@@ -57,3 +57,54 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   await expect(memberRow.locator('select')).toHaveValue(body.positions[0].id);
   expect(errors).toEqual([]);
 });
+
+// The bench has no agent engine: two sample Agents join the server's real answer, to see the block on screen.
+test('The owner opens an Agent to a position and to a person', async ({ page, baseURL }) => {
+  const samples = [
+    { id: 'sample-media', name: 'Agent Média', usage: 'Plans média et bilans de campagne' },
+    { id: 'sample-budget', name: 'Agent Budget', usage: 'Suivi des budgets clients' },
+  ];
+  await page.route('**/api/missions/agent-access', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, agent_list: samples } });
+  });
+  // Saving needs Agents the server knows: the sample audience is kept on the screen only.
+  await page.route('**/api/missions/agent-access', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const sent = route.request().postDataJSON();
+    const response = await route.fetch({ postData: JSON.stringify({ ...sent, agents: {} }) });
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, agents: sent.agents, agent_list: samples } });
+  });
+
+  await page.goto('/app/workspace');
+  await setLanguage(page, baseURL, 'fr-FR');
+  await page.reload();
+
+  const positions = page.locator('section', { has: page.getByRole('heading', { name: 'Postes', exact: true }) });
+  if (!(await positions.getByText('Chargé de compte').count())) {
+    await positions.getByRole('button', { name: 'Ajouter un poste' }).click();
+    await positions.getByLabel('Nom du poste').fill('Chargé de compte');
+    await positions.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(positions.getByText('Chargé de compte')).toBeVisible();
+  }
+
+  const agents = page.locator('section', { has: page.getByRole('heading', { name: 'Agents', exact: true }) });
+  const media = agents.locator('li', { hasText: 'Agent Média' });
+  const budget = agents.locator('li', { hasText: 'Agent Budget' });
+  await expect(media.getByText('Caché pour tous les membres')).toBeVisible();
+  await expect(budget.getByText('Caché pour tous les membres')).toBeVisible();
+
+  await media.getByRole('button', { name: 'Choisir qui' }).click();
+  await media.getByLabel('Chargé de compte').check();
+  await media.getByLabel('member Validation').check();
+  await expect(media.getByText('Ouvert à : Chargé de compte, member Validation')).toBeVisible();
+  await expect(budget.getByText('Caché pour tous les membres')).toBeVisible();
+  await agents.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/agents.png' });
+
+  await media.getByLabel('member Validation').uncheck();
+  await expect(media.getByText('Ouvert à : Chargé de compte')).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
+});
