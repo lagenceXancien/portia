@@ -30,7 +30,7 @@ final class AgentAudience
      * @return array{
      *     positions: list<array{id:string,name:string,description:string}>,
      *     members: array<string,string>,
-     *     agents: array<string,array{positions:list<string>,users:list<string>}>
+     *     agents: array<string,array{all?:bool,positions:list<string>,users:list<string>}>
      * }
      */
     public function settings(WorkspaceEntity $workspace): array
@@ -54,6 +54,9 @@ final class AgentAudience
         $audience = $settings['agents'][$agentId] ?? null;
         if ($audience === null) {
             return false;
+        }
+        if (($audience['all'] ?? false) === true) {
+            return true;
         }
         $userId = (string) $user->getId();
         $position = $settings['members'][$userId] ?? null;
@@ -148,7 +151,7 @@ final class AgentAudience
         return $assigned;
     }
 
-    /** @return array<string,array{positions:list<string>,users:list<string>}> */
+    /** @return array<string,array{all:bool,positions:list<string>,users:list<string>}> */
     private static function audiences(array $input, array $agentIds, array $members, array $positions): array
     {
         $agents = [];
@@ -157,6 +160,8 @@ final class AgentAudience
                 throw new MissionException('agent_not_available', 404);
             }
             $agents[(string) $agentId] = [
+                // « Tous les membres », present and future (22/10).
+                'all' => ($audience['all'] ?? false) === true,
                 'positions' => self::known(self::list($audience['positions'] ?? []), $positions),
                 'users' => self::known(self::list($audience['users'] ?? []), $members),
             ];

@@ -147,8 +147,8 @@
 			</div>
 
 			<ul class="flex flex-col gap-1">
-				<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
-					<div class="flex col-span-3 gap-3 items-start md:col-span-2">
+				<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+					<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 						<x-avatar :title="`${$store.workspace.owner.first_name} ${$store.workspace.owner.last_name}`" :src="$store.workspace.owner.avatar"></x-avatar>
 
 						<div>
@@ -184,8 +184,8 @@
 				</li>
 
 				<template x-for="u in $store.workspace.users" :key="u.id">
-					<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
-						<div class="flex col-span-3 gap-3 items-start md:col-span-2">
+					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+						<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 							<x-avatar :title="`${u.first_name} ${u.last_name}`" :src="u.avatar"></x-avatar>
 
 							<div>
@@ -204,7 +204,7 @@
 										<span class="badge badge-success">{{ __('You') }}</span>
 									</template>
 
-									<span class="badge">
+									<span class="badge" x-show="$store.user.id != $store.workspace.owner.id">
 										{{ p__('input-value', 'Member') }}
 									</span>
 								</div>
@@ -219,7 +219,7 @@
 
 						{# The owner gives each member one position (trou n°3). #}
 						<template x-if="$store.user.id == $store.workspace.owner.id">
-							<div class="flex flex-col order-last col-span-4 gap-2 md:order-none md:col-span-1">
+							<div class="grid grid-cols-2 order-last col-span-4 gap-2 md:order-none md:col-span-1 md:w-80">
 								<select class="input" aria-label="{{ p__('label', 'Role')|e('html_attr') }}"
 									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed || $store.agentAccess.member(u.id).from_microsoft"
 									:title="$store.agentAccess.member(u.id).from_microsoft ? '{{ __('This role comes from a Microsoft group.')|e('js') }}' : ''"
@@ -287,8 +287,8 @@
 				</template>
 
 				<template x-for="u in $store.workspace.invitations" :key="u.id">
-					<li class="grid relative grid-cols-4 gap-3 items-center p-3 box" x-data>
-						<div class="flex col-span-3 gap-3 items-start md:col-span-2">
+					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+						<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 							<x-avatar :title="u.email"></x-avatar>
 
 							<div>
@@ -468,7 +468,11 @@
 
 								<template x-if="$store.agentAccess.open === a.id">
 									<div class="grid grid-cols-1 gap-4 p-4 rounded-2xl md:grid-cols-2 bg-intermediate">
-										<div class="flex flex-col gap-2">
+										<label class="text-sm font-semibold md:col-span-2">
+											<input type="checkbox" class="checkbox" :checked="$store.agentAccess.isAll(a.id)" @change="$store.agentAccess.toggleAll(a.id)">
+											<span>{{ __('All members') }}</span>
+										</label>
+										<div class="flex flex-col gap-2" x-show="!$store.agentAccess.isAll(a.id)">
 											<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'Positions') }}</div>
 											<template x-if="!$store.agentAccess.positions.length">
 												<p class="text-sm text-content-dimmed">{{ __('Add a position above first.') }}</p>
@@ -480,7 +484,7 @@
 												</label>
 											</template>
 										</div>
-										<div class="flex flex-col gap-2">
+										<div class="flex flex-col gap-2" x-show="!$store.agentAccess.isAll(a.id)">
 											<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'People') }}</div>
 											<template x-for="m in $store.agentAccess.memberList.filter((m) => !m.owner)" :key="m.id">
 												<label class="text-sm">

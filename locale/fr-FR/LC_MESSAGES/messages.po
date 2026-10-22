@@ -47057,3 +47057,6 @@ msgstr "Gestionnaire"
 
 msgid "This role comes from a Microsoft group."
 msgstr "Ce rôle vient d’un groupe Microsoft."
+
+msgid "All members"
+msgstr "Tous les membres"

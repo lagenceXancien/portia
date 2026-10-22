@@ -112,13 +112,25 @@ export function agentAccess() {
             audience[kind] = this.has(agentId, kind, id)
                 ? audience[kind].filter((item) => item !== id)
                 : [...(audience[kind] || []), id];
-            this.agents[agentId] = { positions: audience.positions || [], users: audience.users || [] };
+            this.agents[agentId] = { all: audience.all === true, positions: audience.positions || [], users: audience.users || [] };
+            this.save();
+        },
+
+        /** Open to every member, present and future. */
+        isAll(agentId) {
+            return this.agents[agentId]?.all === true;
+        },
+
+        toggleAll(agentId) {
+            const audience = this.agents[agentId] || { positions: [], users: [] };
+            this.agents[agentId] = { ...audience, all: !this.isAll(agentId) };
             this.save();
         },
 
         /** « Media buyer, Bob Martin » or null when the Agent is hidden from every member. */
         audienceOf(agentId) {
             const audience = this.agents[agentId] || {};
+            if (audience.all === true) return __('All members');
             const names = [
                 ...this.positions.filter((p) => (audience.positions || []).includes(p.id)).map((p) => p.name),
                 ...this.memberList.filter((m) => (audience.users || []).includes(m.id)).map((m) => m.name || m.email),
