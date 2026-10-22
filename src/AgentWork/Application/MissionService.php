@@ -197,6 +197,8 @@ final class MissionService
         $configuration['agent_definition_id'] = isset($agent) ? $agent['id'] : null;
         $configuration['agent_label'] = isset($agent) ? $agent['definition']['name'] : null;
         if ($mcpConnections !== []) { $configuration['mcp_connections'] = $mcpConnections; }
+        // A run nobody watches (routine, admin's automated test): connector tools set to « ask » are left out.
+        $configuration['unattended'] = $unattended;
         // L'échange précédent du même fil : gardé dans la configuration, une reprise le conserve.
         $configuration['conversation_context'] = mb_substr(trim((string) ($input['conversation_context'] ?? '')), -12000);
         if (\AgentWork\Domain\Provider::profile($modelProfile) === \AgentWork\Domain\Provider::ANTHROPIC) { $configuration['provider_account'] = 'anthropic_application'; }

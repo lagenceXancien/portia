@@ -24,6 +24,34 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 final class MissionNotificationsTest extends TestCase
 {
+    public function testARoutineWaitingForItsOwnersApprovalSendsTheEmail(): void
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema(); AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
+        $store = new MissionStore($db); [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('find')->willReturnCallback(fn ($class) => match ($class) { UserEntity::class => $owner, WorkspaceEntity::class => $workspace, default => null });
+        $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class); $grants->method('ofResource')->willReturn([]);
+        $access = new MissionAccess($em, new AccessDecisionService($grants, new AccessResourceDescriptorFactory()), $membership,
+            new ConnectionGrants($store, $em, $membership));
+        // A routine run: no e-mail asked for, nobody watching, a connector tool waiting for an approval.
+        $mission = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'routine-run',
+            ['prompt' => 'Routine', 'sources' => [], 'collaborators' => [], 'connections' => [], 'notify_email' => false, 'configuration' => ['unattended' => true],
+                'context_revoked' => false, 'execution_status' => 'waiting_approval', 'attempt_id' => 'attempt'], status: 'waiting_approval');
+        $store->create('operation', $mission['workspace_id'], $mission['owner_id'], 'native:op', ['name' => 'ecrire', 'fingerprint' => 'v1'], $mission['id'], 'waiting_approval');
+        $sent = [];
+        $email = $this->createMock(EmailService::class);
+        $email->method('sendTemplateOrFail')->willReturnCallback(function ($to, $template, $data) use (&$sent): void { $sent[] = $data; });
+
+        (new MissionNotifications($store, new RuntimeProfile(['workspace_ids' => [$mission['workspace_id']]]), $access, $email, new CanonicalPublicUrl('example.test')))->dispatch();
+
+        self::assertCount(1, $sent);
+        self::assertTrue($sent[0]['needs_action']);
+    }
+
+
     public function testLostTransportResponseRequiresEvidenceBeforeOneAuthorizedRetry(): void
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
