@@ -348,6 +348,23 @@ final class SecurityAuditTrail
         }
     }
 
+    /**
+     * The pseudonym of an identifier under every key of the keyring, so that a
+     * reader holding the keys can find its entries (trou n°6).
+     *
+     * @return array<int,string> key version => reference
+     */
+    public function pseudonyms(string $domain, string $type, string $identifier): array
+    {
+        $this->loadKeyring();
+        $references = [];
+        foreach ($this->keyring ?? [] as $version => $key) {
+            $references[$version] = (string) $this->reference($key, $domain, $type, $identifier);
+        }
+
+        return $references;
+    }
+
     private function reference(
         string $key,
         string $domain,
