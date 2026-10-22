@@ -76,11 +76,16 @@
 			{# Keyed by model too: the sound effects' « 5 » kept the music's labels (02/10). #}
 			<template x-for="f in quickParamsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 				<div class="relative shrink-0" @click.outside="openParam === f.key && (openParam = null)">
-					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" :data-open="openParam === f.key" @click="openParam = null">
+					{# Formats add up (a batch, studio-batch.js): their menu stays open. #}
+					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" :data-open="openParam === f.key" @click="isFormatField(f) || (openParam = null)">
 						<ul>
+							<template x-if="isFormatField(f)">
+								<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('One or more formats') }}</li>
+							</template>
+
 							{# The model's own « auto » option already says it: no second Auto row (02/10). #}
 							<li x-show="!paramOptions(f).some((option) => option.value === 'auto')">
-								<button type="button" class="menu-item" @click="delete params[f.key]">
+								<button type="button" class="menu-item" @click="delete params[f.key]; openParam = null">
 									<span>{{ p__('option', 'Auto') }}</span>
 									<i class="ti ti-check ms-auto text-success" x-show="params[f.key] === undefined"></i>
 								</button>
@@ -88,9 +93,9 @@
 
 							<template x-for="option in paramOptions(f)" :key="option.value">
 								<li>
-									<button type="button" class="menu-item" @click="params[f.key] = option.value">
+									<button type="button" class="menu-item" @click="pickParamOption(f, option.value)">
 										<span x-text="option.label"></span>
-										<i class="ti ti-check ms-auto text-success" x-show="params[f.key] == option.value"></i>
+										<i class="ti ti-check ms-auto text-success" x-show="isParamOptionActive(f, option.value)"></i>
 									</button>
 								</li>
 							</template>
@@ -104,6 +109,29 @@
 					</button>
 				</div>
 			</template>
+
+			{# How many times the prompt runs: each run is its own creation (studio-batch.js). #}
+			<div class="relative shrink-0" x-show="batchOffered" @click.outside="openParam === 'batch' && (openParam = null)">
+				<div class="w-max menu menu-tl peer" :data-open="openParam === 'batch'" @click="openParam = null">
+					<ul>
+						<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('Run this prompt') }}</li>
+						<template x-for="times in [1, 2, 4, 8]" :key="times">
+							<li>
+								<button type="button" class="menu-item" @click="batchTimes = times" :disabled="!batchTimesAllowed(times)" :class="batchTimesAllowed(times) ? '' : 'opacity-50 pointer-events-none'">
+									<span x-text="times === 1 ? '{{ __('Once')|e('js') }}' : '{{ __(':count times')|e('js') }}'.replace(':count', times)"></span>
+									<i class="ti ti-check ms-auto text-success" x-show="batchTimes === times"></i>
+								</button>
+							</li>
+						</template>
+					</ul>
+				</div>
+
+				<button type="button" class="{{ chip_class }}" :class="batchTimes > 1 ? 'text-content' : 'text-content-dimmed'" @click="openParam = openParam === 'batch' ? null : 'batch'" aria-label="{{ __('Number of times') }}">
+					<i class="text-xl ti ti-stack-2"></i>
+					<span x-text="batchTimes + '×'"></span>
+					<i class="text-xs ti ti-chevron-down"></i>
+				</button>
+			</div>
 
 			{% if styles|default(false) %}
 				{# A style: a rendering added to the prompt at send time. #}

@@ -47060,3 +47060,30 @@ msgstr "Ce rôle vient d’un groupe Microsoft."
 
 msgid "All members"
 msgstr "Tous les membres"
+
+msgid "One or more formats"
+msgstr "Un ou plusieurs formats"
+
+msgid "Run this prompt"
+msgstr "Lancer ce prompt"
+
+msgid ":count times"
+msgstr ":count fois"
+
+msgid "Number of times"
+msgstr "Nombre de fois"
+
+msgid "At most :count creations at a time."
+msgstr ":count créations au maximum à la fois."
+
+msgid "Not enough credits: :total needed, :left left."
+msgstr "Pas assez de crédits : il en faut :total, il en reste :left."
+
+msgid ":done of :count creations started."
+msgstr ":done créations lancées sur :count."
+
+msgid ":times times × :formats formats, each priced in its own format"
+msgstr ":times fois × :formats formats, chacun au prix de son format"
+
+msgid ":count creations started."
+msgstr ":count créations lancées."

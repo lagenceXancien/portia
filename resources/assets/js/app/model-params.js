@@ -1,7 +1,7 @@
 'use strict';
 
 import api from './api';
-import { imageOutputCount } from './image-outputs';
+import { IMAGE_COUNT_KEYS, imageOutputCount } from './image-outputs';
 
 /**
  * The price of the length (and quality) chosen, from the table the server sends for a video model
@@ -1112,8 +1112,16 @@ export function modelParamBindings() {
             animationFrame: null,
         },
 
+        /** The whole batch (studio-batch.js): each run priced in its own format. */
         generationEstimate() {
-            return Number(chosenPrice(this.adapter?.model, this.params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig(), this.params);
+            const runs = typeof this.batchRuns === 'function' ? this.batchRuns() : [{}];
+
+            return runs.reduce((sum, run) => sum + this.runEstimate({ ...this.params, ...run }), 0);
+        },
+
+        /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
+        runEstimate(params) {
+            return Number(chosenPrice(this.adapter?.model, params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig());
         },
 
         modelConfig() {
@@ -1166,6 +1174,10 @@ export function modelParamBindings() {
          * unset means the provider decides (V5).
          */
         paramLabel(field) {
+            if (this.isFormatField?.(field) && this.chosenFormats().length > 1) {
+                return this.formatsLabel(field);
+            }
+
             const value = this.params?.[field.key];
 
             if (value === undefined || value === null || value === '') {
@@ -1317,6 +1329,11 @@ export function modelParamBindings() {
                 return false;
             }
 
+            // The studio's « Number of times » replaces it (studio-batch.js).
+            if (this.batchOffered && IMAGE_COUNT_KEYS.includes(field.key)) {
+                return false;
+            }
+
             // A param a locked template pinned is not the user's to change
             // (templates.js, V5). Its value stays on the server.
             if (typeof this.isParamPinned === 'function' && this.isParamPinned(field.key)) {
@@ -1359,7 +1376,31 @@ export function modelParamBindings() {
             return getVoiceModeLabel(option);
         },
 
+        /** A chip or option button is lit: one of the formats chosen, or the value held. */
+        isParamOptionActive(field, value) {
+            if (this.isFormatField?.(field)) {
+                return this.chosenFormats().some(item => item == value);
+            }
+
+            return this.params[field.key] !== undefined && this.params[field.key] == value;
+        },
+
+        /** A chip's menu entry: formats add up, any other setting is replaced. */
+        pickParamOption(field, value) {
+            if (this.isFormatField?.(field)) {
+                this.toggleFormat(field, value);
+                return;
+            }
+
+            this.params[field.key] = value;
+        },
+
         toggleEnumParam(field, value) {
+            if (this.isFormatField?.(field)) {
+                this.toggleFormat(field, value);
+                return;
+            }
+
             if (this.params[field.key] == value) {
                 delete this.params[field.key];
             } else {
