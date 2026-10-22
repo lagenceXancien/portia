@@ -373,7 +373,7 @@ describe('one dropdown behaviour, not two', () => {
 
     it('treats Auto as "no value sent"', () => {
         // An unset key is what makes the provider apply its own default.
-        expect(snippet()).toContain('@click="delete params[f.key]"');
+        expect(snippet()).toContain('@click="delete params[f.key]; openParam = null"');
     });
 });
 
@@ -398,7 +398,7 @@ describe('the studios explain themselves', () => {
                 .toContain("return this.canSubmit() ? '' : (this.submitBlockers()[0] || '');");
         }
 
-        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="submitHint()"');
+        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint()"');
     });
 });
 
