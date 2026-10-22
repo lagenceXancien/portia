@@ -38,13 +38,14 @@ test.describe.serial('studio batch', () => {
         await page.route('**/api/ai/images', async route => {
             const body = route.request().postData() || '';
             const ratio = body.match(/name="aspect_ratio"\r\n\r\n([^\r]+)/)?.[1] ?? null;
+            const batch = body.match(/name="batch"\r\n\r\n([^\r]+)/)?.[1] ?? null;
             sent.push(ratio);
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',
                 body: JSON.stringify({
                     id: `00000000-0000-4000-8000-${String(sent.length).padStart(12, '0')}`,
-                    object: 'image', state: 1, params: { aspect_ratio: ratio, prompt: 'bottle' },
+                    object: 'image', state: 1, params: { aspect_ratio: ratio, prompt: 'bottle', batch },
                     output_file: null, output_files: [], created_at: new Date().toISOString(),
                 }),
             });
@@ -91,6 +92,10 @@ test.describe.serial('studio batch', () => {
         await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(8);
         expect(sent).toEqual([...options, ...options, ...options, ...options]);
         await expect(page.getByText('8 creations started.')).toBeVisible();
+        // The page stays put: the Créations tab shows the batch on one row.
+        const row = page.locator('article').filter({ hasText: '8 creations' });
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('[class*="aspect-square"]')).toHaveCount(8);
         await page.screenshot({ path: path.join(outputDir, '03-launched-desktop.png') });
 
         // On a phone the same choices sit in the settings.

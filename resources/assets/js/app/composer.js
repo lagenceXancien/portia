@@ -339,6 +339,13 @@ export function composerView() {
                 .then(batches => {
                     const compositions = batches.flat();
 
+                    // A batch stays on this page, on one row of Créations (studio-batch.js).
+                    if (batches.length > 1) {
+                        this.showBatch(compositions);
+                        this.prompt = null;
+                        return;
+                    }
+
                     compositions.forEach(item => this.$store.recents?.add(item));
 
                     // A page hosting the box (a document, e08) takes every take, in order.

@@ -91,6 +91,9 @@ describe('a batch of creations', () => {
         const results = await s.postBatch('/ai/images', body);
 
         expect(results.map(item => item.id)).toEqual(['1:1', '16:9']);
+        const marks = api.post.mock.calls.map(call => call[1].get('batch'));
+        expect(marks[0]).toBeTruthy();
+        expect(marks[1]).toBe(marks[0]);
         expect(api.post.mock.calls[1][1].get('prompt')).toBe('a bottle');
         expect(api.post.mock.calls[1][1].has('num_images')).toBe(false);
         expect(s.$store.workspace.total_credit_count).toBe(970);
