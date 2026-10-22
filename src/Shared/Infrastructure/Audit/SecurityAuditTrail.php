@@ -354,12 +354,12 @@ final class SecurityAuditTrail
      *
      * @return array<int,string> key version => reference
      */
-    public function pseudonyms(string $domain, string $type, string $id): array
+    public function pseudonyms(string $domain, string $type, string $identifier): array
     {
         $this->loadKeyring();
         $references = [];
         foreach ($this->keyring ?? [] as $version => $key) {
-            $references[$version] = (string) $this->reference($key, $domain, $type, $id);
+            $references[$version] = (string) $this->reference($key, $domain, $type, $identifier);
         }
 
         return $references;

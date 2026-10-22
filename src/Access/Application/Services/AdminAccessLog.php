@@ -109,9 +109,9 @@ final class AdminAccessLog
     }
 
     /** @param array<int,array<string,array{name:string,folder:string}>> $subjects */
-    private function index(array &$subjects, string $type, string $id, string $name, string $folder): void
+    private function index(array &$subjects, string $type, string $subjectId, string $name, string $folder): void
     {
-        foreach ($this->audit->pseudonyms('subject', $type, $id) as $version => $ref) {
+        foreach ($this->audit->pseudonyms('subject', $type, $subjectId) as $version => $ref) {
             $subjects[$version][$ref] = ['name' => $name, 'folder' => $folder];
         }
     }
