@@ -52,7 +52,7 @@ final class MissionPreparations
         $agent = null;
         if (isset($input['agent_id'])) {
             if (!$this->agents || !is_string($input['agent_id']) || $input['agent_id'] === '') { throw new MissionException('agent_not_available', 422); }
-            $definition = $this->agents->resolveForMission($input['agent_id'], $workspace);
+            $definition = $this->agents->resolveForMission($input['agent_id'], $workspace, $user);
             $agent = [
                 'id' => $definition['id'], 'revision' => $definition['revision'],
                 'name' => $definition['definition']['name'], 'provider' => $definition['definition']['provider'],

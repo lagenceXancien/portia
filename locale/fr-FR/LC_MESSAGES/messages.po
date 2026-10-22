@@ -46970,3 +46970,9 @@ msgstr ":count élément"
 
 msgid ":count elements"
 msgstr ":count éléments"
+
+msgid "This Agent isn’t open to you. Ask the workspace owner for access."
+msgstr "Cet Agent ne vous est pas ouvert. Demandez l’accès au propriétaire de l’espace."
+
+msgid "you no longer have access to its Agent"
+msgstr "vous n’avez plus accès à son Agent"

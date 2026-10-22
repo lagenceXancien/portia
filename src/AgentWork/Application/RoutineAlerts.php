@@ -79,6 +79,7 @@ final class RoutineAlerts
                     'credit_cap_exceeds_balance' => __('the workspace balance no longer covers a run'),
                     'mandate_requires_renewal' => __('its authorization has expired'),
                     'agent_not_available' => __('its Agent is no longer available'),
+                    'agent_not_open_to_you' => __('you no longer have access to its Agent'),
                     'agent_republication_required' => __('its Agent must be republished by your administrator'),
                     'model_not_in_plan' => __('its Agent’s model is no longer in your plan'),
                     'agent_unattended_not_allowed' => __('its Agent can no longer run on its own'),
