@@ -638,7 +638,7 @@
 	{% endif %}
 {% endset %}
 <template x-if="$data.studioMode === 'image' && $data.studioServices?.image">
-	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })">
+	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
 		<template x-teleport="#{{ composer_testid }}-studio-slot">
 			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
 		</template>
@@ -648,7 +648,7 @@
 	</div>
 </template>
 <template x-if="$data.studioMode === 'video' && $data.studioServices?.video">
-	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })">
+	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
 		<template x-teleport="#{{ composer_testid }}-studio-slot">
 			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
 		</template>

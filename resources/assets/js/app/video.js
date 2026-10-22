@@ -19,6 +19,7 @@ import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import { modelParamBindings, releaseReferencePreviewUrl } from './model-params';
+import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
     applyAliasGrants,
@@ -49,6 +50,7 @@ export function videoView() {
         promptTool: 'video',
 
         ...modelParamBindings(),
+        ...studioBatchBindings(),
         ...generationFeedbackBindings('video'),
         ...studioStylesBindings(),
         ...cinemaBindings(api, templates.color_palettes || []),
@@ -1240,9 +1242,9 @@ export function videoView() {
                 'video',
             );
 
-            api.post(`/ai/videos`, body)
-                .then(response => response.json())
-                .then(video => {
+            this.postBatch(`/ai/videos`, body)
+                .then(([video, ...extras]) => {
+                    this.showBatchExtras(extras.reverse());
                     this.$store.recents?.add(video);
                     this.showGenerated(video);
                     this.prompt = null;
