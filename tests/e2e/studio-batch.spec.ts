@@ -12,7 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
  * and each request is the one the studio has always sent, already covered by
  * the server's own tests.
  */
-const outputDir = process.env.AVATAWORK_BATCH_SHOTS ?? path.join('test-results', 'studio-batch');
+const outputDir = path.join('test-results', 'studio-batch');
 
 async function studio(page: Page) {
     await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
