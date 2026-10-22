@@ -46976,3 +46976,69 @@ msgstr "Cet Agent ne vous est pas ouvert. Demandez l’accès au propriétaire d
 
 msgid "you no longer have access to its Agent"
 msgstr "vous n’avez plus accès à son Agent"
+
+msgctxt "heading"
+msgid "Positions"
+msgstr "Postes"
+
+msgid "Give each member one position. Agents open to a position, or to a person."
+msgstr "Donnez un poste à chaque membre. Un Agent s’ouvre à un poste, ou à une personne."
+
+msgctxt "button"
+msgid "Add position"
+msgstr "Ajouter un poste"
+
+msgid "Positions couldn’t be loaded. Reload the page."
+msgstr "Les postes n’ont pas pu être chargés. Rechargez la page."
+
+msgctxt "label"
+msgid "Position name"
+msgstr "Nom du poste"
+
+msgid "E.g. Media buyer"
+msgstr "Ex. : Média planneur"
+
+msgid "What this person does. The Agents they launch read it."
+msgstr "Ce que fait cette personne. Les Agents qu’elle lance le lisent."
+
+msgid "No position yet."
+msgstr "Aucun poste pour l’instant."
+
+msgid ":count member(s)"
+msgstr ":count membre(s)"
+
+msgid "An Agent stays hidden from members until you open it. You always see every Agent."
+msgstr "Un Agent reste caché aux membres tant que vous ne l’ouvrez pas. Vous voyez toujours tous les Agents."
+
+msgid "No Agent is open to this workspace yet."
+msgstr "Aucun Agent n’est encore ouvert à cet espace."
+
+msgid "Open to:"
+msgstr "Ouvert à :"
+
+msgid "Hidden from all members"
+msgstr "Caché pour tous les membres"
+
+msgctxt "button"
+msgid "Choose who"
+msgstr "Choisir qui"
+
+msgctxt "heading"
+msgid "People"
+msgstr "Personnes"
+
+msgid "Add a position above first."
+msgstr "Ajoutez d’abord un poste plus haut."
+
+msgid "No member yet."
+msgstr "Aucun membre pour l’instant."
+
+msgctxt "label"
+msgid "Position"
+msgstr "Poste"
+
+msgid "No position"
+msgstr "Aucun poste"
+
+msgid "The change couldn’t be saved. Reload the page and try again."
+msgstr "Le changement n’a pas pu être enregistré. Rechargez la page et réessayez."

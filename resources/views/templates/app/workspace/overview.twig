@@ -211,11 +211,25 @@
 							</div>
 						</div>
 
-						<div class="hidden justify-self-start md:block">
+						<div class="hidden justify-self-start md:block" x-show="$store.user.id != $store.workspace.owner.id">
 							<div class="badge">
 								{{ p__('input-value', 'Member') }}
 							</div>
 						</div>
+
+						{# The owner gives each member one position (trou n°3). #}
+						<template x-if="$store.user.id == $store.workspace.owner.id">
+							<div class="order-last col-span-4 md:order-none md:col-span-1">
+								<select class="input" aria-label="{{ p__('label', 'Position')|e('html_attr') }}"
+									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
+									@change="$store.agentAccess.setPosition(u.id, $event.target.value)">
+									<option value="" :selected="!$store.agentAccess.positionOf(u.id)">{{ __('No position') }}</option>
+									<template x-for="p in $store.agentAccess.positions" :key="p.id">
+										<option :value="p.id" x-text="p.name" :selected="$store.agentAccess.positionOf(u.id) === p.id"></option>
+									</template>
+								</select>
+							</div>
+						</template>
 
 						<div class="justify-self-end">
 							<template x-if="$store.user.id == $store.workspace.owner.id || u.id == $store.user.id">
@@ -336,6 +350,148 @@
 				</template>
 			</ul>
 		</section>
+
+		{# Positions and who sees which Agent (trou n°3): the owner's alone. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id">
+			<div class="contents" x-init="$store.agentAccess.load()">
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+					<div class="flex justify-between items-center gap-4">
+						<div>
+							<h2>{{ p__('heading', 'Positions') }}</h2>
+							<div class="text-sm text-content-dimmed">{{ __('Give each member one position. Agents open to a position, or to a person.') }}</div>
+						</div>
+
+						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
+							<i class="ti ti-plus"></i>
+							<span class="hidden md:inline">{{ p__('button', 'Add position') }}</span>
+						</button>
+					</div>
+
+					<div x-show="!$store.agentAccess.loaded" class="h-12 loading" aria-hidden="true"></div>
+					<p class="text-sm text-content-dimmed" x-cloak x-show="$store.agentAccess.failed">{{ __('Positions couldn’t be loaded. Reload the page.') }}</p>
+
+					<template x-if="$store.agentAccess.draft">
+						<form class="flex flex-col gap-4 p-4 rounded-2xl bg-intermediate" @submit.prevent="$store.agentAccess.submitDraft()">
+							<div>
+								<label for="position-name">{{ p__('label', 'Position name') }}</label>
+								<input type="text" class="mt-2 input" id="position-name" required maxlength="80" x-model="$store.agentAccess.draft.name" x-init="$nextTick(() => $el.focus())" placeholder="{{ __('E.g. Media buyer')|e('html_attr') }}">
+							</div>
+							<div>
+								<label for="position-description">{{ p__('label', 'Description') }}</label>
+								<textarea class="mt-2 input" id="position-description" rows="3" maxlength="1000" x-model="$store.agentAccess.draft.description" placeholder="{{ __('What this person does. The Agents they launch read it.')|e('html_attr') }}"></textarea>
+							</div>
+							<div class="flex gap-2 justify-end">
+								<button type="button" class="button button-sm button-outline" @click="$store.agentAccess.draft = null">{{ p__('button', 'Cancel') }}</button>
+								<button type="submit" class="button button-sm button-accent" x-text="$store.agentAccess.draft.isNew ? '{{ p__('button', 'Add')|e('js') }}' : '{{ p__('button', 'Save changes')|e('js') }}'"></button>
+							</div>
+						</form>
+					</template>
+
+					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.failed && !$store.agentAccess.positions.length && !$store.agentAccess.draft">
+						<p class="text-sm text-content-dimmed">{{ __('No position yet.') }}</p>
+					</template>
+
+					<ul class="flex flex-col gap-1" x-show="$store.agentAccess.positions.length">
+						<template x-for="p in $store.agentAccess.positions" :key="p.id">
+							<li class="flex gap-3 justify-between items-start p-3 box">
+								<div class="min-w-0">
+									<div class="flex gap-2 items-center">
+										<div class="font-bold" x-text="p.name"></div>
+										<span class="badge" x-text="'{{ __(':count member(s)')|e('js') }}'.replace(':count', $store.agentAccess.countIn(p.id))"></span>
+									</div>
+									<div class="text-xs text-content-dimmed" x-show="p.description" x-text="p.description"></div>
+								</div>
+
+								<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
+									{% include "snippets/context-menu-trigger.twig" with {
+										menu_ref: 'context',
+										label: __('Actions')
+									} only %}
+
+									<div class="menu" x-ref="context">
+										<ul>
+											<li>
+												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.edit(p)">
+													<i class="ti ti-pencil"></i>
+													{{ p__('button', 'Edit') }}
+												</button>
+											</li>
+											<li>
+												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.remove(p)">
+													<i class="ti ti-x"></i>
+													{{ p__('button', 'Delete') }}
+												</button>
+											</li>
+										</ul>
+									</div>
+								</div>
+							</li>
+						</template>
+					</ul>
+				</section>
+
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-show="$store.agentAccess.loaded && !$store.agentAccess.failed">
+					<div>
+						<h2>{{ p__('heading', 'Agents') }}</h2>
+						<div class="text-sm text-content-dimmed">{{ __('An Agent stays hidden from members until you open it. You always see every Agent.') }}</div>
+					</div>
+
+					<template x-if="!$store.agentAccess.agentList.length">
+						<p class="text-sm text-content-dimmed">{{ __('No Agent is open to this workspace yet.') }}</p>
+					</template>
+
+					<ul class="flex flex-col gap-1">
+						<template x-for="a in $store.agentAccess.agentList" :key="a.id">
+							<li class="flex flex-col gap-3 p-3 box">
+								<div class="flex gap-3 justify-between items-center">
+									<div class="min-w-0">
+										<div class="font-bold" x-text="a.name"></div>
+										<div class="text-xs text-content-dimmed" x-show="$store.agentAccess.audienceOf(a.id)">
+											{{ __('Open to:') }} <span x-text="$store.agentAccess.audienceOf(a.id)"></span>
+										</div>
+										<div class="mt-1 badge w-fit" x-show="!$store.agentAccess.audienceOf(a.id)">{{ __('Hidden from all members') }}</div>
+									</div>
+
+									<button type="button" class="shrink-0 button button-sm button-outline" @click="$store.agentAccess.open = $store.agentAccess.open === a.id ? null : a.id" :aria-expanded="$store.agentAccess.open === a.id">
+										<i class="ti ti-users"></i>
+										<span class="hidden md:inline">{{ p__('button', 'Choose who') }}</span>
+									</button>
+								</div>
+
+								<template x-if="$store.agentAccess.open === a.id">
+									<div class="grid grid-cols-1 gap-4 p-4 rounded-2xl md:grid-cols-2 bg-intermediate">
+										<div class="flex flex-col gap-2">
+											<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'Positions') }}</div>
+											<template x-if="!$store.agentAccess.positions.length">
+												<p class="text-sm text-content-dimmed">{{ __('Add a position above first.') }}</p>
+											</template>
+											<template x-for="p in $store.agentAccess.positions" :key="p.id">
+												<label class="text-sm">
+													<input type="checkbox" class="checkbox" :checked="$store.agentAccess.has(a.id, 'positions', p.id)" @change="$store.agentAccess.toggle(a.id, 'positions', p.id)">
+													<span x-text="p.name"></span>
+												</label>
+											</template>
+										</div>
+										<div class="flex flex-col gap-2">
+											<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'People') }}</div>
+											<template x-for="m in $store.agentAccess.memberList.filter((m) => !m.owner)" :key="m.id">
+												<label class="text-sm">
+													<input type="checkbox" class="checkbox" :checked="$store.agentAccess.has(a.id, 'users', m.id)" @change="$store.agentAccess.toggle(a.id, 'users', m.id)">
+													<span x-text="m.name || m.email"></span>
+												</label>
+											</template>
+											<template x-if="!$store.agentAccess.memberList.some((m) => !m.owner)">
+												<p class="text-sm text-content-dimmed">{{ __('No member yet.') }}</p>
+											</template>
+										</div>
+									</div>
+								</template>
+							</li>
+						</template>
+					</ul>
+				</section>
+			</div>
+		</template>
 
 		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
