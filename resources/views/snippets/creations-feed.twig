@@ -59,99 +59,108 @@
 		</div>
 	</template>
 
-	<template x-for="item in creations" :key="item.id">
+	{# One row per creation, one per batch (studio-batch.js): its creations side by side. #}
+	<template x-for="row in creationRows()" :key="row.key">
 		<article class="flex flex-col gap-2">
 			<div class="flex gap-4 items-center">
 				<button type="button" class="min-w-0 text-sm truncate text-start text-content-dimmed hover:text-content"
-					@click="openCreation(item)"
-					x-text="item.params?.prompt || item.title || '{{ __('Untitled resource')|e('js') }}'"></button>
+					@click="openCreation(row.head)"
+					x-text="row.head.params?.prompt || row.head.title || '{{ __('Untitled resource')|e('js') }}'"></button>
 
 				<div class="flex gap-1 items-center ms-auto shrink-0">
-					<template x-if="creationModelLabel(item)">
-						<span class="badge" x-text="creationModelLabel(item)"></span>
+					<template x-if="creationModelLabel(row.head)">
+						<span class="badge" x-text="creationModelLabel(row.head)"></span>
 					</template>
 
-					<template x-if="item.params?.aspect_ratio">
-						<span class="badge" x-text="item.params.aspect_ratio"></span>
+					<template x-if="row.ratios">
+						<span class="badge" x-text="row.ratios"></span>
 					</template>
 
-					<template x-if="$itemState.inFlight(item.state)">
+					<template x-if="row.items.length > 1">
+						<span class="badge" x-text="'{{ __(':count creations')|e('js') }}'.replace(':count', row.items.length)"></span>
+					</template>
+
+					<template x-if="row.items.some(item => $itemState.inFlight(item.state))">
 						<span class="text-xs text-content-dimmed shimmer">{{ __('Generating...') }}</span>
 					</template>
 
-					<x-time class="text-xs text-content-dimmed" :datetime="item.created_at" data-type="date"></x-time>
+					<x-time class="text-xs text-content-dimmed" :datetime="row.head.created_at" data-type="date"></x-time>
 				</div>
 			</div>
 
-			<div class="flex gap-2" :class="item.object === 'composition' ? 'items-center' : 'items-end'">
-				<div class="relative max-w-full group">
-					<button type="button" class="block overflow-hidden relative max-w-full rounded-2xl bg-line-dimmed"
-						@click="$store.montagePick.ids.length && ['image', 'video'].includes(item.object) && item.output_file ? $store.montagePick.toggle(item.id) : openCreation(item)"
-						@mouseenter="$el.querySelector('video')?.play()" @mouseleave="$el.querySelector('video')?.pause()">
-						<template x-if="item.object === 'video' && item.output_file">
-							<video :src="item.output_file.url" class="block w-auto max-w-full h-64" muted playsinline loop :poster="item.cover_image?.url"></video>
-						</template>
-
-						{# A composition is audio: its cover stands in, or the music icon. #}
-						<template x-if="item.object === 'composition'">
-							<div class="flex justify-center items-center size-24">
-								<template x-if="item.cover_image">
-									<img :src="item.cover_image.url" :alt="item.title || ''" loading="lazy" class="object-cover size-full">
+			<div class="flex flex-wrap gap-2">
+				<template x-for="item in row.items" :key="item.id">
+					<div class="flex gap-2" :class="item.object === 'composition' ? 'items-center' : 'items-end'">
+						<div class="relative max-w-full group">
+							<button type="button" class="block overflow-hidden relative max-w-full rounded-2xl bg-line-dimmed"
+								@click="$store.montagePick.ids.length && ['image', 'video'].includes(item.object) && item.output_file ? $store.montagePick.toggle(item.id) : openCreation(item)"
+								@mouseenter="$el.querySelector('video')?.play()" @mouseleave="$el.querySelector('video')?.pause()">
+								<template x-if="item.object === 'video' && item.output_file">
+									<video :src="item.output_file.url" class="block w-auto max-w-full" :class="row.items.length > 1 ? 'h-48' : 'h-64'" muted playsinline loop :poster="item.cover_image?.url"></video>
 								</template>
 
-								<template x-if="!item.cover_image">
-									<i class="text-3xl ti ti-music text-content-dimmed"></i>
-								</template>
-							</div>
-						</template>
+								{# A composition is audio: its cover stands in, or the music icon. #}
+								<template x-if="item.object === 'composition'">
+									<div class="flex justify-center items-center size-24">
+										<template x-if="item.cover_image">
+											<img :src="item.cover_image.url" :alt="item.title || ''" loading="lazy" class="object-cover size-full">
+										</template>
 
-						<template x-if="item.object === 'image' && item.output_file">
-							<img :src="item.output_file.url" :alt="item.params?.prompt || item.title || ''" loading="lazy" class="block w-auto max-w-full h-64" :width="item.output_file.width" :height="item.output_file.height">
-						</template>
-
-						{# In flight: the chat's own waiting card (media-progress.twig),
-						   in a box of the shape the result will take. #}
-						<template x-if="item.object !== 'composition' && !item.output_file">
-							<div class="relative flex justify-center items-center w-80 max-w-full" :class="item.object === 'video' ? 'aspect-video' : 'aspect-square'">
-								<template x-if="$itemState.inFlight(item.state)">
-									{% include "/snippets/media-progress.twig" with {note: 'true'} %}
-								</template>
-
-								<template x-if="$itemState.failed(item.state)">
-									<div class="flex flex-col gap-2 items-center text-content-dimmed">
-										<i class="text-3xl ti ti-alert-circle"></i>
-										<div class="text-sm">{{ __("This generation didn't finish") }}</div>
+										<template x-if="!item.cover_image">
+											<i class="text-3xl ti ti-music text-content-dimmed"></i>
+										</template>
 									</div>
 								</template>
+
+								<template x-if="item.object === 'image' && item.output_file">
+									<img :src="item.output_file.url" :alt="item.params?.prompt || item.title || ''" loading="lazy" class="block w-auto max-w-full" :class="row.items.length > 1 ? 'h-48' : 'h-64'" :width="item.output_file.width" :height="item.output_file.height">
+								</template>
+
+								{# In flight: the chat's own waiting card (media-progress.twig),
+								   in a box of the shape the result will take. #}
+								<template x-if="item.object !== 'composition' && !item.output_file">
+									<div class="relative flex justify-center items-center max-w-full" :class="[item.object === 'video' ? 'aspect-video' : 'aspect-square', row.items.length > 1 ? 'w-48' : 'w-80']">
+										<template x-if="$itemState.inFlight(item.state)">
+											{% include "/snippets/media-progress.twig" with {note: 'true'} %}
+										</template>
+
+										<template x-if="$itemState.failed(item.state)">
+											<div class="flex flex-col gap-2 items-center text-content-dimmed">
+												<i class="text-3xl ti ti-alert-circle"></i>
+												<div class="text-sm">{{ __("This generation didn't finish") }}</div>
+											</div>
+										</template>
+									</div>
+								</template>
+
+								<div class="absolute inset-0 bg-linear-to-bl from-[rgba(63,66,70,1)] to-[rgba(63,66,70,0)] invisible group-hover:visible"></div>
+							</button>
+
+							{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
+
+							{# The library tiles' own hover control (V5). #}
+							<template x-if="!$itemState.inFlight(item.state)">
+								<button type="button" class="hidden absolute top-2 end-2 z-10 group-hover:block" :class="menu && menu.id === item.id ? '!block' : null" aria-label="{{ p__('label', 'Options') }}" @click.stop="toggleMenu(item, $event, 'end')">
+									<i class="text-2xl text-white ti ti-dots-vertical"></i>
+								</button>
+							</template>
+						</div>
+
+						{# A composition plays where it is, with the player of the open one. #}
+						<template x-if="item.object === 'composition' && item.output_file?.url">
+							<div class="min-w-0 grow max-w-md">
+								{% include "snippets/audio.twig" with {src: 'item.output_file.url'} %}
 							</div>
 						</template>
 
-						<div class="absolute inset-0 bg-linear-to-bl from-[rgba(63,66,70,1)] to-[rgba(63,66,70,0)] invisible group-hover:visible"></div>
-					</button>
-
-					{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
-
-					{# The library tiles' own hover control (V5). #}
-					<template x-if="!$itemState.inFlight(item.state)">
-						<button type="button" class="hidden absolute top-2 end-2 z-10 group-hover:block" :class="menu && menu.id === item.id ? '!block' : null" aria-label="{{ p__('label', 'Options') }}" @click.stop="toggleMenu(item, $event, 'end')">
-							<i class="text-2xl text-white ti ti-dots-vertical"></i>
-						</button>
-					</template>
-				</div>
-
-				{# A composition plays where it is, with the player of the open one. #}
-				<template x-if="item.object === 'composition' && item.output_file?.url">
-					<div class="min-w-0 grow max-w-md">
-						{% include "snippets/audio.twig" with {src: 'item.output_file.url'} %}
+						{# The video studio's way in from an image: the first frame. #}
+						<template x-if="_itemType === 'videos' && item.object === 'image' && item.output_file">
+							<button type="button" class="button button-outline button-sm" @click="closeTab(); attachHandoffImage(item.id)">
+								<i class="ti ti-movie"></i>
+								{{ p__('button', 'Use as starting point') }}
+							</button>
+						</template>
 					</div>
-				</template>
-
-				{# The video studio's way in from an image: the first frame. #}
-				<template x-if="_itemType === 'videos' && item.object === 'image' && item.output_file">
-					<button type="button" class="button button-outline button-sm" @click="closeTab(); attachHandoffImage(item.id)">
-						<i class="ti ti-movie"></i>
-						{{ p__('button', 'Use as starting point') }}
-					</button>
 				</template>
 			</div>
 		</article>

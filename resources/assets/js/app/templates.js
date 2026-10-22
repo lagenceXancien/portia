@@ -261,6 +261,34 @@ export const toolTemplates = {
         this.followCreations();
     },
 
+    /**
+     * The feed's rows: one per creation, and one per batch (studio-batch.js),
+     * whose creations sit side by side in launch order.
+     */
+    creationRows() {
+        const rows = [];
+
+        for (const item of this.creations) {
+            const mark = item.params?.batch;
+            const last = rows[rows.length - 1];
+
+            if (mark && last?.mark === mark) {
+                last.items.push(item);
+                continue;
+            }
+
+            rows.push({ key: mark || item.id, mark, items: [item] });
+        }
+
+        for (const row of rows) {
+            row.items.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+            row.head = row.items[0];
+            row.ratios = [...new Set(row.items.map(item => item.params?.aspect_ratio).filter(Boolean))].join(', ');
+        }
+
+        return rows;
+    },
+
     upsertCreation(item) {
         if (!item?.id || this.creationKindOf(item) !== this.creationsKind) {
             return;
@@ -399,7 +427,9 @@ export const toolTemplates = {
 
                 const rows = list.data || [];
 
-                this[name] = this[name].concat(rows);
+                // A batch upserted while this page was on its way is already there.
+                const known = new Set(this[name].map(row => row.id));
+                this[name] = this[name].concat(rows.filter(row => !known.has(row.id)));
                 this[`${name}Loaded`] = true;
 
                 // A short page is the end of the set. A full one only means

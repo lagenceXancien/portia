@@ -150,7 +150,11 @@ export function studioBatchBindings() {
          * meanwhile) stops the rest instead of failing them all at once.
          */
         async postBatch(url, body, options = {}) {
-            const runs = this.batchRuns();
+            // One mark shared by the batch's creations, kept with their settings:
+            // the Créations tab shows them on one row (creationRows()). Never sent
+            // to a provider, which only reads the model's own settings.
+            const mark = this.batchSize() > 1 ? batchMark() : null;
+            const runs = this.batchRuns().map(run => (mark ? { ...run, batch: mark } : run));
             const results = [];
 
             // Enter skips the send button: the same refusal, before anything starts.
@@ -189,19 +193,32 @@ export function studioBatchBindings() {
             return results;
         },
 
-        /** Every result after the first, where the studio shows its creations. */
-        showBatchExtras(items) {
-            for (const item of items) {
-                this.$store?.recents?.add(item);
+        /**
+         * A batch's results, in launch order. The page stays where it is: the
+         * Créations tab opens with the batch on one row, rather than the first
+         * result alone. A page hosting the box takes each one, as it asks.
+         */
+        showBatch(items) {
+            items.forEach(item => this.$store?.recents?.add(item));
 
-                if (typeof this.onGenerated === 'function') {
-                    this.onGenerated(item);
-                } else {
-                    this.upsertCreation?.(item);
-                }
+            if (typeof this.onGenerated === 'function') {
+                items.forEach(item => this.onGenerated(item));
+                return;
             }
+
+            if (this.activeTab !== 'creations') {
+                this.selectTab('creations');
+            }
+
+            [...items].reverse().forEach(item => this.upsertCreation(item));
+            this.followCreations();
         },
     };
+}
+
+/** A batch's mark: random, short, unique enough within one person's feed. */
+function batchMark() {
+    return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 /**

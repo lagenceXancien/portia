@@ -1244,9 +1244,12 @@ export function videoView() {
 
             this.postBatch(`/ai/videos`, body)
                 .then(([video, ...extras]) => {
-                    this.showBatchExtras(extras.reverse());
-                    this.$store.recents?.add(video);
-                    this.showGenerated(video);
+                    if (extras.length) {
+                        this.showBatch([video, ...extras]);
+                    } else {
+                        this.$store.recents?.add(video);
+                        this.showGenerated(video);
+                    }
                     this.prompt = null;
                     this.isProcessing = false;
                 })

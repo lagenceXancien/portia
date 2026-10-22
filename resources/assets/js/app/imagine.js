@@ -1109,9 +1109,12 @@ export function imagineView() {
                 .then(([image, ...extras]) => {
                     this.closeTargetEdit();
                     this.resetTargetEditMask();
-                    this.showBatchExtras(extras.reverse());
-                    this.$store.recents?.add(image);
-                    this.showGenerated(image);
+                    if (extras.length) {
+                        this.showBatch([image, ...extras]);
+                    } else {
+                        this.$store.recents?.add(image);
+                        this.showGenerated(image);
+                    }
                     this.prompt = null;
                 })
                 .catch(error => {
