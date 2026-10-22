@@ -78,6 +78,21 @@ describe('a batch in the Créations tab', () => {
         expect(rows[0].ratios).toBe('1:1, 9:16');
     });
 
+    it('lays a batch of pictures in lines of four, each as wide as its format asks', () => {
+        const s = studio('creations');
+        const formats = ['1:1', '16:9', '1:1', '16:9', '1:1', '16:9'];
+        s.creations = formats.map((ratio, i) => ({ id: `b${i}`, object: 'image', created_at: `2026-10-22T10:00:0${i}Z`, params: { batch: 'x', aspect_ratio: ratio } }));
+        s.creations[0].output_file = { width: 1024, height: 1024 };
+
+        const [row] = s.creationRows();
+
+        expect(row.justify).toBe(true);
+        expect(row.lines.map(line => line.items.length)).toEqual([4, 2]);
+        expect(row.lines[0].spacer).toBe(0);
+        expect(row.lines[1].spacer).toBeCloseTo(2 * (3 + 3 * 16 / 9) / 6);
+        expect(s.creationRatio(s.creations[1])).toBeCloseTo(16 / 9);
+    });
+
     it('opens the tab on the batch instead of the first result alone', () => {
         const s = studio(null);
         s.selectTab = vi.fn(tab => { s.activeTab = tab; });

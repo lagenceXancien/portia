@@ -95,7 +95,10 @@ test.describe.serial('studio batch', () => {
         // The page stays put: the Créations tab shows the batch on one row.
         const row = page.locator('article').filter({ hasText: '8 creations' });
         await expect(row).toHaveCount(1);
-        await expect(row.locator('[class*="aspect-square"]')).toHaveCount(8);
+        await expect(row.locator('button.rounded-2xl')).toHaveCount(8);
+        // Two lines of four, each picture on the same line at the same height.
+        const tops = await row.locator('button.rounded-2xl').evaluateAll(tiles => tiles.map(tile => Math.round(tile.getBoundingClientRect().top)));
+        expect(new Set(tops).size).toBe(2);
         await page.screenshot({ path: path.join(outputDir, '03-launched-desktop.png') });
 
         // On a phone the same choices sit in the settings.
