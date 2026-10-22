@@ -15,14 +15,16 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use Workspace\Application\WorkspaceRoles;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** The workspace owner's positions and who sees which Agent (trou n°3). */
+/** The workspace owner's positions, members' roles and who sees which Agent (trous n°3 et 5). */
 #[Route('/missions/agent-access', RequestMethod::GET)]
 #[Route('/missions/agent-access', RequestMethod::POST)]
+#[Route('/missions/agent-access/role', RequestMethod::POST)]
 final class AgentAccessRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private AgentDefinitions $agents)
+    public function __construct(private AgentDefinitions $agents, private WorkspaceRoles $roles)
     {
     }
 
@@ -43,12 +45,21 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
                 'usage' => (string) ($agent['usage'] ?? ''),
             ], $this->agents->availableFor($workspace));
             $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
-            $settings = $request->getMethod() === 'GET'
+            $role = str_ends_with($request->getUri()->getPath(), '/role');
+            if ($role) {
+                $this->roles->set(
+                    $workspace,
+                    $user,
+                    (string) ($input['user_id'] ?? ''),
+                    (string) ($input['role'] ?? ''),
+                );
+            }
+            $settings = $request->getMethod() === 'GET' || $role
                 ? $this->agents->audience()->settings($workspace)
                 : $this->agents->audience()->save($workspace, $user, $input, array_column($agents, 'id'));
 
             return new JsonResponse(
-                $settings + ['agent_list' => $agents, 'member_list' => self::members($workspace)],
+                $settings + ['agent_list' => $agents, 'member_list' => $this->members($workspace)],
                 headers: ['Cache-Control' => 'private, no-store'],
             );
         } catch (MissionException $error) {
@@ -56,6 +67,7 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
                 401 => StatusCode::UNAUTHORIZED,
                 403 => StatusCode::FORBIDDEN,
                 404 => StatusCode::NOT_FOUND,
+                409 => StatusCode::CONFLICT,
                 default => StatusCode::UNPROCESSABLE_ENTITY,
             };
 
@@ -63,8 +75,8 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
         }
     }
 
-    /** @return list<array{id:string,email:string,name:string,owner:bool}> */
-    private static function members(WorkspaceEntity $workspace): array
+    /** @return list<array{id:string,email:string,name:string,owner:bool,role:string,from_microsoft:bool}> */
+    private function members(WorkspaceEntity $workspace): array
     {
         $owner = $workspace->getOwner();
         $members = [];
@@ -74,7 +86,7 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
                 'email' => (string) $member->getEmail()?->value,
                 'name' => trim($member->getFirstName()->value . ' ' . $member->getLastName()->value),
                 'owner' => $member->getId()->equals($owner->getId()),
-            ];
+            ] + $this->roles->roleOf($workspace, $member);
         }
 
         return array_values($members);

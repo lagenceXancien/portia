@@ -24570,6 +24570,34 @@
                     }
                 }
             }
+        },
+        "/missions/agent-access/role": {
+            "post": {
+                "summary": "Agent Access",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9a0b6686a24e3e47",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\AgentAccessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29142,8 +29170,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 457,
-        "generated_operation_count": 418,
+        "operation_count": 458,
+        "generated_operation_count": 419,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

@@ -89,6 +89,20 @@ export function agentAccess() {
             this.save();
         },
 
+        member(userId) {
+            return this.memberList.find((m) => m.id === userId) || {};
+        },
+
+        /** Trou n°5 : the owner changes a member's role; it saves at once. */
+        async setRole(userId, role) {
+            try {
+                this.apply((await api.post('/missions/agent-access/role', { user_id: userId, role })).data);
+            } catch (_) {
+                window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
+                await this.load();
+            }
+        },
+
         has(agentId, kind, id) {
             return (this.agents[agentId]?.[kind] || []).includes(id);
         },

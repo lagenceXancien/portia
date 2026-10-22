@@ -32,13 +32,25 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   await expect(positions.getByText('Média planneur')).toBeVisible();
   await expect(positions.getByText('Achète les espaces publicitaires des clients.')).toBeVisible();
 
-  // The member's position, chosen in the team list.
+  // Trou n°5 : the member is an editor until the owner chooses another role.
   const memberRow = page.locator('li', { hasText: 'member Validation' });
+  const roleMenu = memberRow.getByLabel('Rôle');
+  await expect(roleMenu).toHaveValue('editor');
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/1-equipe-editeur.png' });
+  const roled = page.waitForResponse((r) => r.url().endsWith('/api/missions/agent-access/role'));
+  await roleMenu.selectOption({ label: 'Lecteur' });
+  const roleBody = await (await roled).json();
+  expect(roleBody.member_list.find((m: { name: string }) => m.name === 'member Validation').role).toBe('viewer');
+
+  // The member's position, chosen in the team list.
   const assigned = page.waitForResponse((r) => r.url().endsWith('/api/missions/agent-access') && r.request().method() === 'POST');
-  await memberRow.locator('select').selectOption({ label: 'Média planneur' });
+  await memberRow.getByLabel('Poste').selectOption({ label: 'Média planneur' });
   const body = await (await assigned).json();
   expect(Object.values(body.members)).toEqual([body.positions[0].id]);
   await expect(positions.getByText('1 membre(s)')).toBeVisible();
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/2-equipe-lecteur-poste.png' });
 
   const agents = page.locator('section', { has: page.getByRole('heading', { name: 'Agents', exact: true }) });
   await expect(agents).toBeVisible();
@@ -54,7 +66,14 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   // Reloaded, the page shows what was saved.
   await page.reload();
   await expect(positions.getByText('Média planneur')).toBeVisible();
-  await expect(memberRow.locator('select')).toHaveValue(body.positions[0].id);
+  await expect(memberRow.getByLabel('Poste')).toHaveValue(body.positions[0].id);
+  await expect(memberRow.getByLabel('Rôle')).toHaveValue('viewer');
+  // The same page on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await memberRow.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/3-telephone-equipe.png' });
+  await positions.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/4-telephone-postes.png' });
   expect(errors).toEqual([]);
 });
 
