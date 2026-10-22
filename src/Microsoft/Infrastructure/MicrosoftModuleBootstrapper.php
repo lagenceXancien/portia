@@ -52,6 +52,7 @@ use Microsoft\Infrastructure\Import\CommandMalwareScanner;
 use Microsoft\Infrastructure\Import\GraphSharePointContentReader;
 use Microsoft\Infrastructure\Listeners\ProcessSharePointImports;
 use Microsoft\Infrastructure\Listeners\SynchronizeSharePointSources;
+use Microsoft\Infrastructure\Listeners\RemoveMicrosoftDepartures;
 use Microsoft\Infrastructure\Temporal\SharePointImportActivity;
 use Microsoft\Infrastructure\Repositories\DoctrineOrm\DelegatedCredentialRepository;
 use Microsoft\Infrastructure\Repositories\DoctrineOrm\MicrosoftCapabilityControlRepository;
@@ -195,6 +196,7 @@ final class MicrosoftModuleBootstrapper implements BootstrapperInterface
         $this->app->set(SharePointWriteAdapterInterface::class, GraphSharePointWriteAdapter::class);
         $this->events->addEventListener(CronEvent::class, ProcessSharePointImports::class);
         $this->events->addEventListener(CronEvent::class, SynchronizeSharePointSources::class);
+        $this->events->addEventListener(CronEvent::class, RemoveMicrosoftDepartures::class);
 
         if ($this->ssoEnabled) {
             $this->identityProviders->register('microsoft', MicrosoftSsoIdentityProvider::class);

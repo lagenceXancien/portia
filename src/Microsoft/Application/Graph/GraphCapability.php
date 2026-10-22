@@ -10,4 +10,6 @@ enum GraphCapability: string
     case IMPORT = 'import';
     case WRITE = 'write';
     case HEALTH = 'health';
+    /** Read-only: a member's groups and whether their account still exists (trou n°4). */
+    case DIRECTORY = 'directory';
 }
