@@ -12,6 +12,8 @@ use Microsoft\Application\Graph\GraphClientInterface;
 use Microsoft\Application\Graph\GraphRequest;
 use Microsoft\Application\Graph\GraphResponse;
 use Microsoft\Application\Graph\GraphSecurityContext;
+use Microsoft\Application\Identity\MicrosoftDepartures;
+use Microsoft\Application\Identity\MicrosoftDirectory;
 use Microsoft\Application\Identity\MicrosoftGroupRoles;
 use Microsoft\Domain\Entities\MicrosoftGroupRoleBindingEntity;
 use Microsoft\Domain\Entities\MicrosoftTenantConnectionEntity;
@@ -103,21 +105,31 @@ final class MicrosoftGroupRolesTest extends TestCase
     public function testADeletedOrDisabledAccountLosesTheWorkspaceButAnOutageRemovesNobody(): void
     {
         $this->graphError = new GraphClientException('GRAPH_UNAVAILABLE', 'down', 503);
-        self::assertSame(0, $this->roles()->removeDepartures());
+        self::assertSame(0, $this->departures()->remove());
         self::assertTrue($this->workspace->hasUser($this->member));
 
         $this->graphError = null;
         $this->account = ['id' => self::MEMBER, 'accountEnabled' => false];
-        self::assertSame(1, $this->roles()->removeDepartures());
+        self::assertSame(1, $this->departures()->remove());
         self::assertFalse($this->workspace->hasUser($this->member));
 
         $this->workspace->addUser($this->member);
         $this->graphError = new GraphClientException('GRAPH_NOT_FOUND', 'gone', 404);
-        self::assertSame(1, $this->roles()->removeDepartures());
+        self::assertSame(1, $this->departures()->remove());
         self::assertFalse($this->workspace->hasUser($this->member));
     }
 
     private function roles(): MicrosoftGroupRoles
+    {
+        return new MicrosoftGroupRoles($this->em(), $this->directory(), $this->memberships());
+    }
+
+    private function departures(): MicrosoftDepartures
+    {
+        return new MicrosoftDepartures($this->em(), $this->directory(), $this->memberships());
+    }
+
+    private function em(): EntityManagerInterface
     {
         $identities = $this->createMock(EntityRepository::class);
         $identities->method('findBy')->willReturn([
@@ -126,6 +138,11 @@ final class MicrosoftGroupRolesTest extends TestCase
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('getRepository')->willReturn($identities);
 
+        return $em;
+    }
+
+    private function directory(): MicrosoftDirectory
+    {
         $connections = $this->createMock(MicrosoftTenantConnectionRepositoryInterface::class);
         $connections->method('listActive')->willReturn([$this->connection]);
         $bindings = $this->createMock(MicrosoftGroupRoleBindingRepositoryInterface::class);
@@ -133,7 +150,7 @@ final class MicrosoftGroupRolesTest extends TestCase
             $this->workspace, $this->connection, new MicrosoftObjectId(self::MANAGERS), WorkspaceMembershipRole::MANAGER,
         )] : []);
 
-        return new MicrosoftGroupRoles($em, $this->graph(), $connections, $bindings, $this->memberships());
+        return new MicrosoftDirectory($this->graph(), $connections, $bindings);
     }
 
     private function graph(): GraphClientInterface
