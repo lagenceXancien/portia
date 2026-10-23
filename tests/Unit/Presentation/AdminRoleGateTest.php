@@ -6,7 +6,7 @@ namespace Tests\Unit\Presentation;
 
 use Laminas\Diactoros\Response\EmptyResponse;
 use Laminas\Diactoros\ServerRequest;
-use Migrations\MySql\Version46790 as Catalogue;
+use Migrations\MySql\Version46810 as Catalogue;
 use PHPUnit\Framework\TestCase;
 use Presentation\Exceptions\ForbiddenException;
 use Presentation\Exceptions\UnauthorizedException;
@@ -21,7 +21,7 @@ use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
 
-require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46790.php';
+require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46810.php';
 
 /**
  * Admin roles, lot 1, the third gate: the role must hold the right of the

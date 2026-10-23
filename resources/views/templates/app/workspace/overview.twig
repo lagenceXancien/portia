@@ -359,6 +359,31 @@
 			</ul>
 		</section>
 
+		{# What this workspace calls its teams, e.g. « BU » (trou n°7): the owner's alone. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable"
+				x-data="{ singular: $store.workspace.team_labels?.custom ? $store.workspace.team_labels.singular : '', plural: $store.workspace.team_labels?.custom ? $store.workspace.team_labels.plural : '' }">
+				<div>
+					<h2>{{ p__('heading', 'Team name') }}</h2>
+					<div class="text-sm text-content-dimmed">{{ __('What your organization calls a group of people and its clients: team, business unit, department… It appears in Folders.') }}</div>
+				</div>
+				<form class="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end" @submit.prevent="saveTeamLabels($store.workspace.id, singular.trim(), plural.trim())">
+					<div>
+						<label for="team-label-singular">{{ p__('label', 'Singular') }}</label>
+						<input id="team-label-singular" type="text" class="mt-2 input" maxlength="40" x-model="singular" placeholder="{{ p__('input-value', 'Team')|e('html_attr') }}">
+					</div>
+					<div>
+						<label for="team-label-plural">{{ p__('label', 'Plural') }}</label>
+						<input id="team-label-plural" type="text" class="mt-2 input" maxlength="40" x-model="plural" placeholder="{{ p__('input-value', 'Teams')|e('html_attr') }}">
+					</div>
+					<button type="submit" class="button button-sm button-accent" :processing="isProcessing">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</form>
+			</section>
+		</template>
+
 		{# Positions and who sees which Agent (trou n°3): the owner's alone. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<div class="contents" x-init="$store.agentAccess.load()">

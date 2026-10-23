@@ -85,9 +85,9 @@ class WorkFolderService
         }
 
         if (!(new WorkFolderPlacement())->allows($type, $parent?->getType())) {
-            throw new InvalidArgumentException($type === WorkFolderType::BUSINESS_UNIT
-                ? 'A business unit stays at the top of the workspace.'
-                : 'A client folder sits at the top of the workspace or in a business unit.');
+            throw new InvalidArgumentException($type === WorkFolderType::TEAM
+                ? 'A team stays at the top of the workspace.'
+                : 'A client folder sits at the top of the workspace or in a team.');
         }
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\User;
 
-use Migrations\MySql\Version46790 as Catalogue;
+use Migrations\MySql\Version46810 as Catalogue;
 use PHPUnit\Framework\TestCase;
 use Shared\Domain\Exceptions\InvalidValueException;
 use User\Domain\Entities\AdminRoleEntity;
@@ -17,7 +17,7 @@ use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
 use User\Domain\ValueObjects\Role;
 
-require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46790.php';
+require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46810.php';
 
 /** Admin roles, lot 1: the model. A right is a key, a role a list of keys, the system role has them all. */
 final class AdminRoleEntityTest extends TestCase

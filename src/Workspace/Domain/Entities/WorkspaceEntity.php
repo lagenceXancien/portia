@@ -69,6 +69,13 @@ class WorkspaceEntity
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
+    /** What this workspace calls its teams, e.g. « BU » (trou n°7). Null = « Team ». */
+    #[ORM\Column(name: 'team_label_singular', type: Types::STRING, length: 40, nullable: true)]
+    private ?string $teamLabelSingular = null;
+
+    #[ORM\Column(name: 'team_label_plural', type: Types::STRING, length: 40, nullable: true)]
+    private ?string $teamLabelPlural = null;
+
     #[ORM\Embedded(class: ApiKey::class, columnPrefix: 'openai_')]
     private ApiKey $openaiApiKey;
 
@@ -402,6 +409,20 @@ class WorkspaceEntity
     public function setAddress(Address $address): self
     {
         $this->address = $address;
+        return $this;
+    }
+
+    /** @return array{singular:?string,plural:?string} */
+    public function getTeamLabels(): array
+    {
+        return ['singular' => $this->teamLabelSingular, 'plural' => $this->teamLabelPlural];
+    }
+
+    /** Blank names fall back to « Team » and « Teams ». */
+    public function setTeamLabels(?string $singular, ?string $plural): self
+    {
+        $this->teamLabelSingular = trim((string) $singular) === '' ? null : mb_substr(trim((string) $singular), 0, 40);
+        $this->teamLabelPlural = trim((string) $plural) === '' ? null : mb_substr(trim((string) $plural), 0, 40);
         return $this;
     }
 
