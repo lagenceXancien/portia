@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Progression\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -62,7 +63,7 @@ class CoachSessionRepository extends AbstractRepository implements CoachSessionR
     {
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -71,7 +72,7 @@ class CoachSessionRepository extends AbstractRepository implements CoachSessionR
     {
         return $this->filter(static function (QueryBuilder $qb) use ($user) {
             $qb->andWhere(self::ALIAS . '.user = :user')
-                ->setParameter(':user', $user->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $user->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -80,7 +81,7 @@ class CoachSessionRepository extends AbstractRepository implements CoachSessionR
     {
         return $this->filter(static function (QueryBuilder $qb) use ($goal) {
             $qb->andWhere(self::ALIAS . '.goal = :goal')
-                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Publication\Infrastructure\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -51,7 +52,7 @@ class PublicationSubscriberRepository extends AbstractRepository implements Publ
 
         if ($site) {
             $qb->andWhere(self::ALIAS . '.site = :siteId')
-                ->setParameter('siteId', $site->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter('siteId', $site->getId()->getValue()->getBytes(), ParameterType::BINARY);
         }
 
         $result = $qb->setMaxResults(1)->getQuery()->getResult();
@@ -89,7 +90,7 @@ class PublicationSubscriberRepository extends AbstractRepository implements Publ
 
         return $this->filter(static function ($qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.site = :siteId')
-                ->setParameter('siteId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter('siteId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

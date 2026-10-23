@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -71,7 +72,7 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
 
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspace')
-                ->setParameter(':workspace', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -98,7 +99,7 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     {
         return $this->filter(static function (QueryBuilder $qb) use ($user) {
             $qb->andWhere(self::ALIAS . '.owner IS NULL OR ' . self::ALIAS . '.owner != :excludedOwner')
-                ->setParameter('excludedOwner', $user->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter('excludedOwner', $user->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -107,7 +108,7 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     {
         return $this->filter(static function (QueryBuilder $qb) use ($parent) {
             $qb->andWhere(self::ALIAS . '.parent = :parent')
-                ->setParameter(':parent', $parent->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':parent', $parent->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

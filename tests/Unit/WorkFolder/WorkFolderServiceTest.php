@@ -91,6 +91,45 @@ final class WorkFolderServiceTest extends TestCase
         );
     }
 
+    public function testAClientSitsInABusinessUnitAndItsFoldersKeepTheirClient(): void
+    {
+        // Trou n°7 : espace → BU → client → dossiers.
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $repo = $this->createMock(WorkFolderRepositoryInterface::class);
+        $repo->method('add')->willReturnSelf();
+        $service = new WorkFolderService($repo);
+
+        $unit = $service->create($workspace, WorkFolderType::BUSINESS_UNIT, 'BU Enosis', $user);
+        $client = $service->create($workspace, WorkFolderType::CLIENT, 'Acme', $user, parent: $unit);
+        $shoot = $service->create($workspace, WorkFolderType::PROJECT, 'Shoot', $user, parent: $client);
+
+        self::assertSame([$unit, $client], $shoot->getAncestors());
+        self::assertSame($client, $shoot->getRootClient());
+        self::assertNull($unit->getRootClient());
+    }
+
+    /** @dataProvider misplacedFolders */
+    public function testABusinessUnitStaysAtTheTopAndAClientNeverSitsInAFolder(
+        WorkFolderType $type,
+        WorkFolderType $parentType,
+    ): void {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $parent = new WorkFolderEntity($workspace, $parentType, 'Parent', $user);
+        $repo = $this->createMock(WorkFolderRepositoryInterface::class);
+        $repo->expects(self::never())->method('add');
+
+        $this->expectException(InvalidArgumentException::class);
+        (new WorkFolderService($repo))->create($workspace, $type, 'Misplaced', $user, parent: $parent);
+    }
+
+    /** @return iterable<string,array{WorkFolderType,WorkFolderType}> */
+    public static function misplacedFolders(): iterable
+    {
+        yield 'BU in a BU' => [WorkFolderType::BUSINESS_UNIT, WorkFolderType::BUSINESS_UNIT];
+        yield 'BU in a client' => [WorkFolderType::BUSINESS_UNIT, WorkFolderType::CLIENT];
+        yield 'client in a project' => [WorkFolderType::CLIENT, WorkFolderType::PROJECT];
+    }
+
     public function testSubfoldersNestWithoutLimitAndKeepTheirClient(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

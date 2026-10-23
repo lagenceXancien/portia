@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClientPresentation\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use ClientPresentation\Domain\Exceptions\ClientPresentationNotFoundException;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
@@ -69,7 +70,7 @@ class ClientPresentationRepository extends AbstractRepository implements ClientP
     {
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -78,7 +79,7 @@ class ClientPresentationRepository extends AbstractRepository implements ClientP
     {
         return $this->filter(static function (QueryBuilder $qb) use ($user) {
             $qb->andWhere(self::ALIAS . '.user = :user')
-                ->setParameter(':user', $user->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $user->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -87,7 +88,7 @@ class ClientPresentationRepository extends AbstractRepository implements ClientP
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

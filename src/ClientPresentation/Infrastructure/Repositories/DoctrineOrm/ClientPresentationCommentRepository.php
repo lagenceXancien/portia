@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClientPresentation\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use ClientPresentation\Domain\Entities\ClientPresentationCommentEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use ClientPresentation\Domain\Exceptions\ClientPresentationCommentNotFoundException;
@@ -56,7 +57,7 @@ class ClientPresentationCommentRepository extends AbstractRepository implements 
     {
         return $this->filter(static function (QueryBuilder $qb) use ($presentation) {
             $qb->andWhere(self::ALIAS . '.presentation = :presentation')
-                ->setParameter(':presentation', $presentation->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':presentation', $presentation->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

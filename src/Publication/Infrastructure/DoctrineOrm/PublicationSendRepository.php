@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Publication\Infrastructure\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,7 +50,7 @@ class PublicationSendRepository extends AbstractRepository implements Publicatio
 
         return $this->filter(static function ($qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.post = :postId')
-                ->setParameter('postId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter('postId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

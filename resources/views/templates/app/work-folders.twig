@@ -116,7 +116,7 @@
 								<i class="ti text-lg" :class="expanded[folder.id] === 'loading' ? 'ti-loader-2 animate-spin' : (isExpanded(folder) ? 'ti-chevron-down' : 'ti-chevron-right')" aria-hidden="true"></i>
 							</button>
 						</template>
-						<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
+						<x-avatar :icon="{ client: 'building', business_unit: 'building-community' }[folder.type] || 'folder'"></x-avatar>
 
 						<div class="min-w-0">
 							<div class="line-clamp-1" x-text="folder.name"></div>
@@ -243,9 +243,10 @@
 
 					{# Manual: what it is, what it is called, then what frames it -- the essential first, the rest marked optional. #}
 					<div class="grid gap-6" x-show="creationMode === 'manual'">
-						<fieldset>
+						{# Another type, another place: the parent picked for the previous type no longer applies. #}
+						<fieldset @change="model.parent_id = ''">
 							<legend class="mb-1 label">{{ p__('label', 'Type') }}</legend>
-							<div class="grid gap-2 sm:grid-cols-2">
+							<div class="grid gap-2" :class="canCreateUnit ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
 								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
 									<input type="radio" class="sr-only" name="work-folder-type" value="client" x-model="model.type" :disabled="creationMode !== 'manual'">
 									<i class="mt-0.5 text-lg ti ti-building" aria-hidden="true"></i>
@@ -257,12 +258,31 @@
 									<i class="mt-0.5 text-lg ti ti-folder" aria-hidden="true"></i>
 									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Project folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A job, usually under a client.') }}</span></span>
 								</label>
+
+								{# A business unit (trou n°7): offered to the workspace owner and managers only. #}
+								<template x-if="canCreateUnit">
+									<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
+										<input type="radio" class="sr-only" name="work-folder-type" value="business_unit" x-model="model.type" :disabled="creationMode !== 'manual'">
+										<i class="mt-0.5 text-lg ti ti-building-community" aria-hidden="true"></i>
+										<span><span class="block text-sm font-medium">{{ p__('input-value', 'Business unit') }}</span><span class="block text-xs text-content-dimmed">{{ __('An activity of the agency. Only its members see it.') }}</span></span>
+									</label>
+								</template>
 							</div>
 						</fieldset>
 
 						<div>
 							<label for="work-folder-name">{{ p__('label', 'Name') }}</label>
 							<input id="work-folder-name" type="text" class="mt-2 input" :required="creationMode === 'manual'" :disabled="creationMode !== 'manual'" x-model="model.name" placeholder="{{ __('e.g. Acme client') }}" autocomplete="off">
+						</div>
+
+						<div x-show="model.type === 'client' && businessUnits().length">
+							<label for="work-folder-unit">{{ p__('label', 'In the business unit') }}</label>
+							<select id="work-folder-unit" class="mt-2 input" x-model="model.parent_id" :disabled="creationMode !== 'manual' || model.type !== 'client'">
+								<option value="">{{ p__('input-value', 'None — at the top') }}</option>
+								<template x-for="unit in businessUnits()" :key="unit.id">
+									<option :value="unit.id" x-text="unit.name || unit.path"></option>
+								</template>
+							</select>
 						</div>
 
 						<div x-show="model.type === 'project'">
