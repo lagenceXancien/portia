@@ -12,6 +12,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderTaskNotFoundException;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
@@ -33,6 +34,9 @@ interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
     public function filterByWorkspace(WorkspaceEntity $workspace): static;
 
     public function filterByStatus(WorkFolderTaskStatus $status): static;
+
+    /** The tasks someone must do (trou n°8). */
+    public function filterByAssignee(UserEntity $user): static;
 
     public function withOverviewRelations(): static;
 

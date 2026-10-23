@@ -23,6 +23,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 #[ORM\Index(columns: ['folder_id'], name: 'IDX_WORK_FOLDER_TASK_FOLDER')]
 #[ORM\Index(columns: ['document_id'], name: 'IDX_WORK_FOLDER_TASK_DOCUMENT')]
 #[ORM\Index(columns: ['user_id'], name: 'IDX_WORK_FOLDER_TASK_USER')]
+#[ORM\Index(columns: ['assignee_id', 'status'], name: 'IDX_WORK_FOLDER_TASK_ASSIGNEE')]
 #[ORM\HasLifecycleCallbacks]
 class WorkFolderTaskEntity
 {
@@ -74,6 +75,15 @@ class WorkFolderTaskEntity
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $user = null;
 
+    /** Who must do the task (trou n°8); the creator until someone else is chosen. */
+    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\JoinColumn(name: 'assignee_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?UserEntity $assignee = null;
+
+    /** When the assignee was last reminded; cleared when the due date, reminder or assignee changes. */
+    #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'reminder_sent_at', nullable: true)]
+    private ?DateTimeInterface $reminderSentAt = null;
+
     public function __construct(
         WorkFolderEntity $folder,
         string $title,
@@ -85,6 +95,7 @@ class WorkFolderTaskEntity
         $this->title = trim($title);
         $this->document = $document;
         $this->user = $user;
+        $this->assignee = $user;
         $this->status = WorkFolderTaskStatus::TODO;
         $this->priority = WorkFolderTaskPriority::NORMAL;
         $this->createdAt = new DateTimeImmutable();
@@ -114,6 +125,31 @@ class WorkFolderTaskEntity
     public function getUser(): ?UserEntity
     {
         return $this->user;
+    }
+
+    public function getAssignee(): ?UserEntity
+    {
+        return $this->assignee;
+    }
+
+    public function setAssignee(?UserEntity $assignee): self
+    {
+        if ($assignee?->getId()->getValue()->toString() !== $this->assignee?->getId()->getValue()->toString()) {
+            $this->reminderSentAt = null;
+        }
+        $this->assignee = $assignee;
+        return $this;
+    }
+
+    public function getReminderSentAt(): ?DateTimeInterface
+    {
+        return $this->reminderSentAt;
+    }
+
+    public function markReminderSent(DateTimeInterface $at): self
+    {
+        $this->reminderSentAt = $at;
+        return $this;
     }
 
     public function getTitle(): string
@@ -171,6 +207,9 @@ class WorkFolderTaskEntity
 
     public function setDueAt(?DateTimeInterface $dueAt): self
     {
+        if ($dueAt?->getTimestamp() !== $this->dueAt?->getTimestamp()) {
+            $this->reminderSentAt = null;
+        }
         $this->dueAt = $dueAt;
         return $this;
     }
@@ -182,6 +221,9 @@ class WorkFolderTaskEntity
 
     public function setRemindAt(?DateTimeInterface $remindAt): self
     {
+        if ($remindAt?->getTimestamp() !== $this->remindAt?->getTimestamp()) {
+            $this->reminderSentAt = null;
+        }
         $this->remindAt = $remindAt;
         return $this;
     }

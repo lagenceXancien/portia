@@ -249,6 +249,7 @@
 					<div class="overflow-x-auto scrollbar-hairline">
 						<div class="tabs tabs-sm w-max">
 							<button type="button" :class="{ 'active': taskFilter === 'open' }" @click="taskFilter = 'open'">{{ p__('button', 'Still open') }}</button>
+							<button type="button" :class="{ 'active': taskFilter === 'mine' }" @click="taskFilter = 'mine'">{{ p__('button', 'My tasks') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'today' }" @click="taskFilter = 'today'">{{ p__('button', 'Today') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'upcoming' }" @click="taskFilter = 'upcoming'">{{ p__('button', 'Upcoming') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'waiting' }" @click="taskFilter = 'waiting'">{{ p__('button', 'Pending') }}</button>
@@ -268,7 +269,14 @@
 					<input x-ref="taskTitle" type="text" class="input" placeholder="{{ p__('placeholder', 'Follow up with Yves tomorrow p1') }}" aria-label="{{ p__('label', 'Title') }}" x-model="taskModel.title" @keydown.enter.prevent="createTask()">
 					<textarea x-ref="taskDescription" class="input" rows="2" placeholder="{{ p__('placeholder', 'Description') }}" aria-label="{{ p__('label', 'Description') }}" x-model="taskModel.description"></textarea>
 
-					<div class="grid gap-2 sm:grid-cols-3">
+					<div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+						{# Who must do it (trou n°8): a member who sees the folder, yourself by default. #}
+						<select class="input" aria-label="{{ p__('label', 'Assignee') }}" x-model="taskModel.assignee_id">
+							<template x-for="person in taskAssignees" :key="person.id">
+								<option :value="person.id" :selected="person.id === taskModel.assignee_id" x-text="person.name || person.email" :data-avatar="''" :data-description="person.name && person.email ? person.email : ''"></option>
+							</template>
+						</select>
+
 						<x-datepicker id="work-folder-task-due" placeholder="{{ __('Due date') }}" :data-value="taskModel.due_at || null" @change="taskDueTouched = true; taskModel.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 
 						<x-datepicker id="work-folder-task-remind" placeholder="{{ __('Reminder') }}" with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}" :data-value="taskModel.remind_at || null" @change="taskModel.remind_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
@@ -336,7 +344,12 @@
 
 								<span class="whitespace-pre-line break-words text-content-dimmed line-clamp-2" x-show="task.description" x-text="task.description"></span>
 
-								<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed" x-show="task.due_at || task.remind_at || task.document_id || taskAttachedLinks(task).length > 0">
+								<span class="flex flex-wrap gap-x-3 gap-y-1 items-center text-xs text-content-dimmed" x-show="task.assignee || task.due_at || task.remind_at || task.document_id || taskAttachedLinks(task).length > 0">
+									<span class="flex gap-1.5 items-center" x-show="task.assignee">
+										{# No picture: the member's initials (the Gravatar from an id is transparent, see #55). #}
+										<x-avatar class="avatar-xs" :title="task.assignee?.name || ''"></x-avatar>
+										<span x-text="task.assignee?.name"></span>
+									</span>
 									<span x-show="task.due_at"><i class="ti ti-calendar"></i> <span x-text="formatDate(task.due_at)"></span></span>
 									<span x-show="task.remind_at"><i class="ti ti-bell"></i> <span x-text="formatDateTime(task.remind_at)"></span></span>
 									<span x-show="task.document_id"><i class="ti ti-file-text"></i> {{ p__('label', 'Document') }}</span>
@@ -750,6 +763,15 @@
 						<div>
 							<label for="work-folder-task-edit-title">{{ p__('label', 'Title') }}</label>
 							<input id="work-folder-task-edit-title" type="text" class="mt-2 input" required x-model="taskEditModel.title" placeholder="{{ __('e.g. Approve the first mockup') }}">
+						</div>
+
+						<div>
+							<label for="work-folder-task-edit-assignee">{{ p__('label', 'Assignee') }}</label>
+							<select id="work-folder-task-edit-assignee" class="mt-2 input" x-model="taskEditModel.assignee_id">
+								<template x-for="person in taskAssignees" :key="person.id">
+									<option :value="person.id" :selected="person.id === taskEditModel.assignee_id" x-text="person.name || person.email" :data-avatar="''" :data-description="person.name && person.email ? person.email : ''"></option>
+								</template>
+							</select>
 						</div>
 
 						<div>
