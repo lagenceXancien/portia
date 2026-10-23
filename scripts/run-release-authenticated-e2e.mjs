@@ -45,6 +45,12 @@ try {
   const registryPath = join(scratch, 'config/registry/base.json');
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
+  // Showcase: one image model to draw the Image studio with; its key is a dummy and no test lets it call out.
+  if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
+    const fal = registry.directory.find(service => service.key === 'falai');
+    const image = fal?.models.find(model => model.key === 'fal-ai/nano-banana-pro');
+    if (image) image.enabled = true;
+  }
   await writeFile(registryPath, JSON.stringify(registry));
   await rm(storageState, { force: true });
 

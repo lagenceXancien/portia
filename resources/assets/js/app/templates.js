@@ -261,6 +261,74 @@ export const toolTemplates = {
         this.followCreations();
     },
 
+    /**
+     * The feed's rows: one per creation, and one per batch (studio-batch.js),
+     * whose creations sit side by side in launch order.
+     */
+    creationRows() {
+        const rows = [];
+
+        for (const item of this.creations) {
+            const mark = item.params?.batch;
+            const last = rows[rows.length - 1];
+
+            if (mark && last?.mark === mark) {
+                last.items.push(item);
+                continue;
+            }
+
+            rows.push({ key: mark || item.id, mark, items: [item] });
+        }
+
+        for (const row of rows) {
+            row.items.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+            row.head = row.items[0];
+            row.ratios = [...new Set(row.items.map(item => item.params?.aspect_ratio).filter(Boolean))].join(', ');
+            this.layoutCreationRow(row);
+        }
+
+        return rows;
+    },
+
+    /**
+     * A batch of pictures reads as justified lines of four, all one height:
+     * each takes the width its format asks for. A short line keeps the size of
+     * a full one (the spacer stands for the missing pictures). A single
+     * creation, or music, keeps the feed's own layout.
+     */
+    layoutCreationRow(row, perLine = 4) {
+        row.justify = row.items.length > 1 && row.head.object !== 'composition';
+
+        if (!row.justify) {
+            row.lines = [{ key: 0, items: row.items, spacer: 0 }];
+            return;
+        }
+
+        const ratios = row.items.map(item => this.creationRatio(item));
+        const average = ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length;
+
+        row.lines = [];
+        for (let start = 0; start < row.items.length; start += perLine) {
+            const items = row.items.slice(start, start + perLine);
+            row.lines.push({ key: start, items, spacer: (perLine - items.length) * average });
+        }
+    },
+
+    /** Width over height: the file's own, else the format asked for. */
+    creationRatio(item) {
+        const file = item.output_file;
+        if (file?.width && file?.height) {
+            return file.width / file.height;
+        }
+
+        const format = String(item.params?.aspect_ratio || '').match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
+        if (format && Number(format[2]) > 0) {
+            return Number(format[1]) / Number(format[2]);
+        }
+
+        return item.object === 'video' ? 16 / 9 : 1;
+    },
+
     upsertCreation(item) {
         if (!item?.id || this.creationKindOf(item) !== this.creationsKind) {
             return;
@@ -399,7 +467,9 @@ export const toolTemplates = {
 
                 const rows = list.data || [];
 
-                this[name] = this[name].concat(rows);
+                // A batch upserted while this page was on its way is already there.
+                const known = new Set(this[name].map(row => row.id));
+                this[name] = this[name].concat(rows.filter(row => !known.has(row.id)));
                 this[`${name}Loaded`] = true;
 
                 // A short page is the end of the set. A full one only means

@@ -165,13 +165,17 @@ if ($showcase) {
         'hubspot' => $toolkit('HubSpot', 'hubspot', 'CRM, marketing and sales.'),
     ]]);
 }
+if ($showcase) {
+    // The Image studio's model (run-release-authenticated-e2e.mjs): a dummy key, never sent anywhere.
+    $saveOption('falai', ['api_key' => 'showcase-no-provider']);
+}
 $saveOption('billing', [
     'charge_for_data_units' => true,
 ]);
 $saveOption('credit_rate', [
     'web_research' => 1,
     'text-embedding-3-small-input' => 1,
-]);
+] + ($showcase ? ['fal-ai/nano-banana-pro' => 55] : []));
 $saveOption('web_research', [
     'provider' => 'firecrawl',
     'firecrawl' => [

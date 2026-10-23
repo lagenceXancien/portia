@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Import\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -99,7 +100,7 @@ class ImportJobRepository extends AbstractRepository implements ImportJobReposit
 
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.user = :user')
-                ->setParameter(':user', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

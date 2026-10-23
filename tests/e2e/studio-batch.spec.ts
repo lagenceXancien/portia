@@ -1,0 +1,130 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * A batch in the Image studio (22/10): « 4× » and two formats show the total
+ * cost, a batch dearer than the credits left does not start, and one that fits
+ * sends eight ordinary requests, one per creation, each in its format.
+ *
+ * The generation endpoint answers from here: the bench has no image provider,
+ * and each request is the one the studio has always sent, already covered by
+ * the server's own tests.
+ */
+const outputDir = path.join('test-results', 'studio-batch');
+
+async function studio(page: Page) {
+    await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(800);
+}
+
+/** The Alpine data of the Image studio. */
+const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
+
+test.describe.serial('studio batch', () => {
+    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
+
+    test.beforeAll(async () => {
+        await mkdir(outputDir, { recursive: true });
+    });
+
+    test('4 times in two formats: total cost, refusal, then eight creations', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+
+        const sent: Array<string | null> = [];
+        await page.route('**/api/ai/images', async route => {
+            const body = route.request().postData() || '';
+            const ratio = body.match(/name="aspect_ratio"\r\n\r\n([^\r]+)/)?.[1] ?? null;
+            const batch = body.match(/name="batch"\r\n\r\n([^\r]+)/)?.[1] ?? null;
+            sent.push(ratio);
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    id: `00000000-0000-4000-8000-${String(sent.length).padStart(12, '0')}`,
+                    object: 'image', state: 1, params: { aspect_ratio: ratio, prompt: 'bottle', batch },
+                    output_file: null, output_files: [], created_at: new Date().toISOString(),
+                }),
+            });
+        });
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await studio(page);
+
+        const field = await page.evaluate(`${data}.formatField()?.key || null`);
+        expect(field, 'the default model offers a format').toBeTruthy();
+        const options = await page.evaluate(`${data}.paramOptions(${data}.formatField()).map(o => o.value).slice(0, 2)`) as string[];
+
+        await page.locator('form [contenteditable]').first().click();
+        await page.keyboard.type('A perfume bottle on black sand');
+
+        // Two formats from the format chip, whose menu stays open.
+        const chip = page.locator(`form button[aria-label="${await page.evaluate(`${data}.paramName(${data}.formatField())`)}"]`);
+        await chip.click();
+        const menu = page.locator('.menu[data-open="true"]');
+        for (const value of options) {
+            const label = await page.evaluate(`${data}.paramOptions(${data}.formatField()).find(o => o.value == ${JSON.stringify(value)}).label`) as string;
+            await menu.getByRole('button', { name: label, exact: true }).click();
+        }
+        await expect(menu).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '01-formats-desktop.png') });
+        await page.keyboard.press('Escape');
+        await page.mouse.click(10, 10);
+
+        // Four times.
+        await page.getByRole('button', { name: 'Number of times' }).click();
+        await page.locator('.menu[data-open="true"]').getByRole('button', { name: '4 times' }).click();
+        await expect(page.getByText('· 8 creations')).toBeVisible();
+        expect(await page.evaluate(`${data}.batchSize()`)).toBe(8);
+
+        // The bench workspace holds one credit: the batch does not start.
+        await page.evaluate(`Alpine.store('workspace').total_credit_count = 1`);
+        await expect(page.locator('form button[type="submit"].size-8')).toBeDisabled();
+        await page.screenshot({ path: path.join(outputDir, '02-refused-desktop.png') });
+        expect(sent).toEqual([]);
+
+        // With enough credits it sends eight requests, each in its format.
+        await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+        await page.locator('form button[type="submit"].size-8').click();
+        await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(8);
+        expect(sent).toEqual([...options, ...options, ...options, ...options]);
+        await expect(page.getByText('8 creations started.')).toBeVisible();
+        // The page stays put: the Créations tab shows the batch on one row.
+        const row = page.locator('article').filter({ hasText: '8 creations' });
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('button.rounded-2xl')).toHaveCount(8);
+        // Two lines of four, each picture on the same line at the same height.
+        const tops = await row.locator('button.rounded-2xl').evaluateAll(tiles => tiles.map(tile => Math.round(tile.getBoundingClientRect().top)));
+        expect(new Set(tops).size).toBe(2);
+        await page.screenshot({ path: path.join(outputDir, '03-launched-desktop.png') });
+
+        // Once done, two of them picked for a montage: V5's rounded square, numbered.
+        await page.evaluate(`${data}.creations.forEach((item, i) => {
+            item.state = 3;
+            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 160, height: 90 };
+        })`);
+        const picks = row.locator('button[role="checkbox"]');
+        await row.locator('button.rounded-2xl').first().hover();
+        await expect(picks.first()).toBeVisible();
+        await picks.nth(0).click();
+        await picks.nth(2).click();
+        await expect(picks.nth(0).locator('i')).toHaveClass(/ti-square-rounded-number-1-filled/);
+        await expect(picks.nth(2).locator('i')).toHaveClass(/ti-square-rounded-number-2-filled/);
+        await expect(picks.nth(1).locator('i')).toHaveClass(/ti-square-rounded(?!-)/);
+        await page.mouse.move(5, 5);
+        await page.screenshot({ path: path.join(outputDir, '05-montage-pick-desktop.png') });
+
+        // On a phone the same choices sit in the settings.
+        await page.setViewportSize({ width: 412, height: 915 });
+        await studio(page);
+        await page.locator('form button i.ti-settings').first().click();
+        await expect(page.getByText('Number of times').first()).toBeVisible();
+        await expect(page.getByText('One or more formats').first()).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '04-settings-phone.png') });
+
+        expect(errors).toEqual([]);
+    });
+});

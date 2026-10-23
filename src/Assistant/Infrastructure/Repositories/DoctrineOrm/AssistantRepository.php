@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Assistant\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Ai\Domain\ValueObjects\Visibility;
 use Assistant\Domain\Entities\AssistantEntity;
 use Assistant\Domain\Exceptions\AssistantNotFoundException;
@@ -185,8 +186,8 @@ class AssistantRepository extends AbstractRepository implements
                     ->andWhere(self::ALIAS . '.workspace != :workspace')
                     ->andWhere(self::ALIAS . '.workspace IS NOT NULL')
                     ->andWhere(self::ALIAS . '.visibility = :public_visibility')
-                    ->setParameter(':user', $uid->getValue()->getBytes(), Types::STRING)
-                    ->setParameter(':workspace', $wid->getValue()->getBytes(), Types::STRING)
+                    ->setParameter(':user', $uid->getValue()->getBytes(), ParameterType::BINARY)
+                    ->setParameter(':workspace', $wid->getValue()->getBytes(), ParameterType::BINARY)
                     ->setParameter(':public_visibility', Visibility::PUBLIC->value, Types::STRING);
             });
         }
@@ -227,8 +228,8 @@ class AssistantRepository extends AbstractRepository implements
                 $conditions->add(self::ALIAS . '.visibility = :public_visibility');
                 $qb->setParameter(':public_visibility', Visibility::PUBLIC->value, Types::STRING);
 
-                $qb->setParameter(':user', $uid->getValue()->getBytes(), Types::STRING)
-                    ->setParameter(':workspace', $wid->getValue()->getBytes(), Types::STRING);
+                $qb->setParameter(':user', $uid->getValue()->getBytes(), ParameterType::BINARY)
+                    ->setParameter(':workspace', $wid->getValue()->getBytes(), ParameterType::BINARY);
 
                 $qb->andWhere($conditions);
             });

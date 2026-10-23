@@ -61,7 +61,7 @@ class WorkFolderLinkRepository extends AbstractRepository implements WorkFolderL
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 
@@ -86,7 +86,7 @@ class WorkFolderLinkRepository extends AbstractRepository implements WorkFolderL
     {
         return $this->filter(static function (QueryBuilder $qb) use ($task) {
             $qb->andWhere(self::ALIAS . '.task = :task')
-                ->setParameter(':task', $task->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':task', $task->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 
@@ -127,7 +127,7 @@ class WorkFolderLinkRepository extends AbstractRepository implements WorkFolderL
             $qb->andWhere(self::ALIAS . '.type = :type')
                 ->andWhere(self::ALIAS . '.resourceId = :resource_id')
                 ->setParameter(':type', $type->value, Types::STRING)
-                ->setParameter(':resource_id', $resourceId->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':resource_id', $resourceId->getValue()->getBytes(), Types::BINARY);
         });
     }
 

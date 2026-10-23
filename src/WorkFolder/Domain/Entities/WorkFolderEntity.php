@@ -183,18 +183,19 @@ class WorkFolderEntity
     }
 
     /**
-     * The client folder at the top of this folder's branch, or the folder
-     * itself when it is a client. Null for a branch with no client above.
+     * The client this folder belongs to: the folder itself when it is a client,
+     * else the client above it. A client may sit in a business unit (trou n°7),
+     * so it is not always at the top. Null for a branch with no client above.
      */
     public function getRootClient(): ?self
     {
-        if ($this->type === WorkFolderType::CLIENT) {
-            return $this;
+        foreach ([$this, ...array_reverse($this->getAncestors())] as $folder) {
+            if ($folder->type === WorkFolderType::CLIENT) {
+                return $folder;
+            }
         }
 
-        $root = $this->getAncestors()[0] ?? null;
-
-        return $root?->type === WorkFolderType::CLIENT ? $root : null;
+        return null;
     }
 
     public function getType(): WorkFolderType

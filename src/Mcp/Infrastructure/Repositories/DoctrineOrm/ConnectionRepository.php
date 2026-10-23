@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mcp\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTime;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -75,9 +76,9 @@ class ConnectionRepository extends AbstractRepository implements
             ->andWhere(self::ALIAS . '.connector = :connector')
             ->andWhere(self::ALIAS . '.workspace = :workspace')
             ->andWhere(self::ALIAS . '.user = :user')
-            ->setParameter(':connector', $connector->getId()->getValue()->getBytes(), Types::STRING)
-            ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING)
-            ->setParameter(':user', $user->getId()->getValue()->getBytes(), Types::STRING)
+            ->setParameter(':connector', $connector->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter(':user', $user->getId()->getValue()->getBytes(), ParameterType::BINARY)
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();

@@ -116,6 +116,7 @@ class WorkFolderResource implements JsonSerializable
         return match ($folder->getType()) {
             WorkFolderType::CLIENT => p__('input-value', 'Client folder'),
             WorkFolderType::PROJECT => p__('input-value', 'Project folder'),
+            WorkFolderType::BUSINESS_UNIT => p__('input-value', 'Business unit'),
         };
     }
 

@@ -5,6 +5,7 @@ import { applyStudioAnnotations, takeStudioAnnotations, takeStudioPrompt } from 
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
+import { studioBatchBindings } from './studio-batch';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
@@ -95,6 +96,7 @@ export function imagineView() {
         ...toolTemplates,
         ...promptTools,
         ...modelParamBindings(),
+        ...studioBatchBindings(),
         ...generationFeedbackBindings('imagine'),
         ...studioStylesBindings(),
         ...libraryWorkFolderLinkBindings(),
@@ -1103,13 +1105,16 @@ export function imagineView() {
                 'imagine',
             );
 
-            api.post(`/ai/images`, body)
-                .then(response => response.json())
-                .then(image => {
+            this.postBatch(`/ai/images`, body)
+                .then(([image, ...extras]) => {
                     this.closeTargetEdit();
                     this.resetTargetEditMask();
-                    this.$store.recents?.add(image);
-                    this.showGenerated(image);
+                    if (extras.length) {
+                        this.showBatch([image, ...extras]);
+                    } else {
+                        this.$store.recents?.add(image);
+                        this.showGenerated(image);
+                    }
                     this.prompt = null;
                 })
                 .catch(error => {

@@ -10,6 +10,8 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use ValueError;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Resources\Api\WorkFolderResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
@@ -33,7 +35,8 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     public function __construct(
         private Validator $validator,
         private WorkFolderRepositoryInterface $folders,
-        private WorkFolderService $service
+        private WorkFolderService $service,
+        private ?WorkspaceAccessControl $workspaces = null,
     ) {
     }
 
@@ -41,7 +44,7 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     {
         $this->validator->validateRequest($request, [
             'name' => 'required|string',
-            'type' => 'required|string|in:client,project',
+            'type' => 'required|string|in:client,project,business_unit',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
             'parent_id' => 'sometimes|nullable|uuid',
@@ -65,6 +68,10 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
                 : WorkFolderStatus::ACTIVE;
         } catch (ValueError $th) {
             throw new ValidationException('Invalid work folder type.', 'type', previous: $th);
+        }
+        // A business unit is created by the workspace owner or a manager (trou n°7, Yves 23/10).
+        if ($type === WorkFolderType::BUSINESS_UNIT && !$this->workspaces?->canManageWorkspace($user, $workspace)) {
+            throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $summary = property_exists($payload, 'summary') ? ($payload->summary ?: null) : null;
         $parent = $this->parentFromPayload($payload, $workspace);

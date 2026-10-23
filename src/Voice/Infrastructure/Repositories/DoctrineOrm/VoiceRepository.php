@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Voice\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Visibility;
 use Shared\Domain\ValueObjects\Id;
@@ -77,7 +78,7 @@ class VoiceRepository extends AbstractRepository implements
 
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.user = :user')
-                ->setParameter(':user', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -146,8 +147,8 @@ class VoiceRepository extends AbstractRepository implements
             $conditions->add(self::ALIAS . '.visibility = :public_visibility');
             $qb->setParameter(':public_visibility', Visibility::PUBLIC->value, Types::STRING);
 
-            $qb->setParameter(':user', $userId->getValue()->getBytes(), Types::STRING)
-                ->setParameter(':workspace', $wsId->getValue()->getBytes(), Types::STRING);
+            $qb->setParameter(':user', $userId->getValue()->getBytes(), ParameterType::BINARY)
+                ->setParameter(':workspace', $wsId->getValue()->getBytes(), ParameterType::BINARY);
 
             $qb->andWhere($conditions);
         });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -58,7 +59,7 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -67,7 +68,7 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
     {
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -86,7 +87,7 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
         $rows = $this->query()
             ->select(self::ALIAS . '.sourceKey', self::ALIAS . '.contentHash')
             ->andWhere(self::ALIAS . '.folder = :folder')
-            ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING)
+            ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY)
             ->getQuery()
             ->getArrayResult();
 
@@ -105,7 +106,7 @@ class WorkFolderContextBlockRepository extends AbstractRepository implements Wor
             ->andWhere(self::ALIAS . '.folder = :folder')
             ->andWhere(self::ALIAS . '.sourceType <> :managedExternalSource')
             ->setParameter(':managedExternalSource', 'sharepoint_import', Types::STRING)
-            ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+            ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
 
         if ($sourceKeys !== []) {
             $qb->andWhere(self::ALIAS . '.sourceKey NOT IN (:sourceKeys)')

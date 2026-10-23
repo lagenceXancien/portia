@@ -10,6 +10,7 @@ import { __ } from '../base/translate';
 import { onBrainstormApply } from './brainstorm';
 import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
+import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
     adapterDisplayName as workflowAdapterDisplayName,
@@ -30,6 +31,7 @@ export function composerView() {
     // `embedded` (t24): the box inside another page (the edit editor), which takes no hand-over.
     Alpine.data('composer', (model, services = [], composition = null, { embedded = false } = {}) => ({
         ...modelParamBindings(),
+        ...studioBatchBindings(),
 
         // Avatawork: the tab strip and the Créations feed. Music has no
         // templates, so the members below keep saying "no template".
@@ -333,9 +335,17 @@ export function composerView() {
 
             this.rememberModel();
 
-            api.post('/ai/compositions', data, { errorHandler: false })
-                .then(response => response.json())
-                .then(compositions => {
+            this.postBatch('/ai/compositions', data, { errorHandler: false })
+                .then(batches => {
+                    const compositions = batches.flat();
+
+                    // A batch stays on this page, on one row of Créations (studio-batch.js).
+                    if (batches.length > 1) {
+                        this.showBatch(compositions);
+                        this.prompt = null;
+                        return;
+                    }
+
                     compositions.forEach(item => this.$store.recents?.add(item));
 
                     // A page hosting the box (a document, e08) takes every take, in order.

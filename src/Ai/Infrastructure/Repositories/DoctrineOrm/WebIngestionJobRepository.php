@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Ai\Domain\Entities\WebIngestionJobEntity;
 use Ai\Domain\Exceptions\WebIngestionJobNotFoundException;
 use Ai\Domain\Repositories\WebIngestionJobRepositoryInterface;
@@ -68,7 +69,7 @@ final class WebIngestionJobRepository extends AbstractRepository implements WebI
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 }

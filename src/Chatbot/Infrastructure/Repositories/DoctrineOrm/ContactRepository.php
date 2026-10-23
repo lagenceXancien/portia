@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Chatbot\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Chatbot\Domain\Entities\ChatbotEntity;
 use Chatbot\Domain\Entities\ContactEntity;
 use Chatbot\Domain\Exceptions\ContactNotFoundException;
@@ -139,7 +140,7 @@ class ContactRepository extends AbstractRepository implements
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->leftJoin(self::ALIAS . '.chatbot', self::BOT_ALIAS)
                 ->andWhere(self::BOT_ALIAS . '.user = :user')
-                ->setParameter(':user', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

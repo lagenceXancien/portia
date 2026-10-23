@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }));
+vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { show: vi.fn(), error: vi.fn() } }));
 
 const { toolTemplates } = await import('../../resources/assets/js/app/templates.js');
+const studioBatch = (await import('../../resources/assets/js/app/studio-batch.js')).studioBatchBindings();
 
 /** The mixin as a studio holds it, with the tool's own select() stubbed. */
 function studio(activeTab) {
@@ -56,5 +58,53 @@ describe('a model the studio does not know', () => {
 
         expect(s.creationModelLabel({ model: 'fal-ai/ideogram/v4' })).toBe('Ideogram V4');
         expect(s.creationModelLabel({ model: 'nano-banana-pro' })).toBe('Nano Banana Pro');
+    });
+});
+
+// 22/10: a batch of the studios (studio-batch.js) reads as one row, in launch order.
+describe('a batch in the Créations tab', () => {
+    it('puts the creations of one batch side by side, and leaves the others alone', () => {
+        const s = studio('creations');
+        s.creations = [
+            { id: 'b2', created_at: '2026-10-22T10:00:02Z', params: { batch: 'x', aspect_ratio: '9:16' } },
+            { id: 'b1', created_at: '2026-10-22T10:00:01Z', params: { batch: 'x', aspect_ratio: '1:1' } },
+            { id: 'solo', created_at: '2026-10-22T09:00:00Z', params: { aspect_ratio: '1:1' } },
+        ];
+
+        const rows = s.creationRows();
+
+        expect(rows.map(row => row.items.map(item => item.id))).toEqual([['b1', 'b2'], ['solo']]);
+        expect(rows[0].head.id).toBe('b1');
+        expect(rows[0].ratios).toBe('1:1, 9:16');
+    });
+
+    it('lays a batch of pictures in lines of four, each as wide as its format asks', () => {
+        const s = studio('creations');
+        const formats = ['1:1', '16:9', '1:1', '16:9', '1:1', '16:9'];
+        s.creations = formats.map((ratio, i) => ({ id: `b${i}`, object: 'image', created_at: `2026-10-22T10:00:0${i}Z`, params: { batch: 'x', aspect_ratio: ratio } }));
+        s.creations[0].output_file = { width: 1024, height: 1024 };
+
+        const [row] = s.creationRows();
+
+        expect(row.justify).toBe(true);
+        expect(row.lines.map(line => line.items.length)).toEqual([4, 2]);
+        expect(row.lines[0].spacer).toBe(0);
+        expect(row.lines[1].spacer).toBeCloseTo(2 * (3 + 3 * 16 / 9) / 6);
+        expect(s.creationRatio(s.creations[1])).toBeCloseTo(16 / 9);
+    });
+
+    it('opens the tab on the batch instead of the first result alone', () => {
+        const s = studio(null);
+        s.selectTab = vi.fn(tab => { s.activeTab = tab; });
+        s.$store = { recents: { add: vi.fn() } };
+        Object.assign(s, { showBatch: studioBatch.showBatch });
+
+        s.showBatch([{ id: 'r1', object: 'image', state: 2 }, { id: 'r2', object: 'image', state: 2 }]);
+
+        expect(s.select).not.toHaveBeenCalled();
+        expect(s.selectTab).toHaveBeenCalledWith('creations');
+        expect(s.creations.map(i => i.id)).toEqual(['r1', 'r2', 'old']);
+        expect(s.$store.recents.add).toHaveBeenCalledTimes(2);
+        s.stopFollowingCreations();
     });
 });

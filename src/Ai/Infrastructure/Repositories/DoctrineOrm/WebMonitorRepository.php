@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Ai\Domain\Entities\WebMonitorEntity;
 use Ai\Domain\Exceptions\WebMonitorNotFoundException;
 use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
@@ -58,7 +59,7 @@ final class WebMonitorRepository extends AbstractRepository implements WebMonito
     {
         return $this->filter(static function ($qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

@@ -62,7 +62,7 @@ class PayoutRepository extends AbstractRepository implements
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb
                 ->andWhere(self::ALIAS . '.affiliate = :affiliate')
-                ->setParameter(':affiliate', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':affiliate', $id->getValue()->getBytes(), Types::BINARY);
         });
     }
 

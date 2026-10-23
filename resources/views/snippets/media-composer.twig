@@ -21,6 +21,8 @@
 	  cost_shown  Alpine expression: when they are shown (default: the model has a price)
 #}
 {% set busy = busy|default('isProcessing') %}
+{# A batch dearer than the credits left does not start (studio-batch.js); a session plan counts no credits. #}
+{% set shortfall = option.billing.usage_mode|default('unpaced') != 'session' ? 'creditShortfall()' : "''" %}
 {% set cost_shown = cost_shown|default('adapter.model.estimation && adapter.model.estimation > 0') %}
 {% set plan_enabled = workspace.subscription.plan.config[plan].is_enabled|default(false) %}
 
@@ -109,9 +111,12 @@
 				<div class="flex gap-2 items-center ms-auto">
 					{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
 						<template x-if="{{ cost_shown }}">
-							<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
+							<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
 								<i class="text-base ti ti-coins"></i>
 								<x-credit data-empty-label="—" :data-value="{{ cost|default('generationEstimate()') }}" format="{{ __(":count") }}"></x-credit>
+								<template x-if="batchSize() > 1">
+									<span class="font-normal" x-text="'· {{ __(':count creations')|e('js') }}'.replace(':count', batchSize())"></span>
+								</template>
 							</span>
 						</template>
 					{% endif %}
@@ -120,8 +125,8 @@
 						{# Wrapped, because a disabled button receives no pointer
 						   events and so can never show why it is disabled. #}
 						<template x-if="adapter.model.granted">
-							<span class="inline-flex" x-tooltip="submitHint()">
-								<button type="submit" class="p-0 rounded-xl size-8 button" :disabled="!({{ ready|default('canSubmit()') }}) || {{ busy }}" :processing="{{ busy }}">
+							<span class="inline-flex" x-tooltip="{{ shortfall }} || submitHint()">
+								<button type="submit" class="p-0 rounded-xl size-8 button" :disabled="!({{ ready|default('canSubmit()') }}) || {{ busy }} || !!{{ shortfall }}" :processing="{{ busy }}">
 									{% include "/snippets/spinner.twig" %}
 
 									<template x-if="!({{ busy }})">

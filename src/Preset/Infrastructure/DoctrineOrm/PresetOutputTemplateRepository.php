@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Preset\Infrastructure\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -60,7 +61,7 @@ class PresetOutputTemplateRepository extends AbstractRepository implements Prese
 
         return $this->filter(static function ($qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.preset = :presetId')
-                ->setParameter(':presetId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':presetId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

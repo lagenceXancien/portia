@@ -11,6 +11,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -31,6 +32,7 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ?AccessQueryScope $accessScope = null,
+        private ?WorkspaceAccessControl $workspaces = null,
     ) {
     }
 
@@ -50,7 +52,12 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         }
         usort($data, static fn(array $left, array $right): int => strcasecmp($left['path'], $right['path']));
 
-        return new JsonResponse(['object' => 'list', 'data' => $data]);
+        $user = $request->getAttribute(UserEntity::class);
+        // The creation form offers a business unit to the owner and managers only (trou n°7).
+        $canCreateUnit = $user instanceof UserEntity
+            && ($this->workspaces?->canManageWorkspace($user, $workspace) ?? false);
+
+        return new JsonResponse(['object' => 'list', 'data' => $data, 'can_create_business_unit' => $canCreateUnit]);
     }
 
     /** @return array<string,array{parent:?string,name:string,type:string}> */
@@ -60,6 +67,8 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
             'SELECT id, parent_id, name, type FROM work_folder'
             . ' WHERE workspace_id = :workspace AND deleted_at IS NULL',
             ['workspace' => $workspace->getId()->getValue()->getBytes()],
+            // Typed as binary: SQLite never matches a binary id sent as text.
+            ['workspace' => \Doctrine\DBAL\ParameterType::BINARY],
         );
         $folders = [];
         foreach ($rows as $row) {

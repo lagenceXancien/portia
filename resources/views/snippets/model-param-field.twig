@@ -16,6 +16,7 @@
 		<label>
 			<i class="text-xl ti" :class="meta.icon"></i>
 			<span x-text="meta.label"></span>
+			<span class="text-xs font-normal text-content-dimmed" x-show="isFormatField(f)">{{ __('One or more formats') }}</span>
 		</label>
 	</template>
 
@@ -23,7 +24,7 @@
 	<template x-if="meta.control !== 'voice' && options.length > 0">
 		<div class="flex flex-wrap gap-1 items-center">
 			<template x-for="option in options" :key="option.value">
-				<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg" @click="toggleEnumParam(f, option.value)" :class="params[f.key] !== undefined && params[f.key] == option.value ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+				<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg" @click="toggleEnumParam(f, option.value)" :class="isParamOptionActive(f, option.value) ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
 					<span x-text="option.label"></span>
 				</button>
 			</template>

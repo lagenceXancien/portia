@@ -135,3 +135,23 @@ test('The owner opens an Agent to a position and to a person', async ({ page, ba
   await page.screenshot({ path: 'test-results/workspace-positions/5-tous-les-membres.png' });
   await page.unrouteAll({ behavior: 'wait' });
 });
+
+// Trou n°6 : le propriétaire relit ce que les administrateurs ont ouvert, et l'exporte.
+test('The owner reads the administrator access journal and exports it', async ({ page, baseURL }) => {
+  await page.goto('/app/workspace');
+  await setLanguage(page, baseURL, 'fr-FR');
+  const answer = page.waitForResponse((r) => r.url().includes('/api/missions/admin-access'));
+  await page.reload();
+  expect((await answer).status()).toBe(200);
+
+  const block = page.locator('section', { has: page.getByRole('heading', { name: 'Accès des administrateurs', exact: true }) });
+  await expect(block).toBeVisible();
+  await expect(block.getByText('Aucun accès d’administrateur enregistré.')).toBeVisible();
+  await block.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/workspace-positions/6-acces-admins.png' });
+
+  const csv = await page.request.get('/api/missions/admin-access?format=csv');
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()['content-type']).toContain('text/csv');
+  expect(await csv.text()).toContain('Administrateur');
+});
