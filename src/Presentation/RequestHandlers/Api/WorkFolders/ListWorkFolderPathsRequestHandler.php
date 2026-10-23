@@ -53,11 +53,11 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         usort($data, static fn(array $left, array $right): int => strcasecmp($left['path'], $right['path']));
 
         $user = $request->getAttribute(UserEntity::class);
-        // The creation form offers a business unit to the owner and managers only (trou n°7).
-        $canCreateUnit = $user instanceof UserEntity
+        // The creation form offers a team to the owner and managers only (trou n°7).
+        $canCreateTeam = $user instanceof UserEntity
             && ($this->workspaces?->canManageWorkspace($user, $workspace) ?? false);
 
-        return new JsonResponse(['object' => 'list', 'data' => $data, 'can_create_business_unit' => $canCreateUnit]);
+        return new JsonResponse(['object' => 'list', 'data' => $data, 'can_create_team' => $canCreateTeam]);
     }
 
     /** @return array<string,array{parent:?string,name:string,type:string}> */

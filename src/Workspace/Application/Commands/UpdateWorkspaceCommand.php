@@ -25,6 +25,8 @@ class UpdateWorkspaceCommand
     public ?ApiKeyChange $anthropicApiKeyChange = null;
     public ?CreditCount $creditCount = null;
     public ?WorkspaceKind $kind = null;
+    /** @var null|array{singular:?string,plural:?string} what the workspace calls its teams */
+    public ?array $teamLabels = null;
 
     public function __construct(string $id)
     {
@@ -69,6 +71,11 @@ class UpdateWorkspaceCommand
     public function setCreditCount(null|int|float $count): void
     {
         $this->creditCount = new CreditCount($count);
+    }
+
+    public function setTeamLabels(?string $singular, ?string $plural): void
+    {
+        $this->teamLabels = ['singular' => $singular, 'plural' => $plural];
     }
 
     public function setKind(string $kind): void

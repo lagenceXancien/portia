@@ -39,6 +39,22 @@ export function workspace() {
             });
         },
 
+        /** What this workspace calls its teams, e.g. « BU » (trou n°7); blank goes back to « Team ». */
+        saveTeamLabels(id, singular, plural) {
+            if (this.isProcessing) {
+                return;
+            }
+
+            this.isProcessing = true;
+            api.patch(`/workspaces/${id}`, { team_label_singular: singular || null, team_label_plural: plural || null })
+                .then(response => response.json())
+                .then(ws => {
+                    this.$store.workspace = ws;
+                    this.isProcessing = false;
+                    toast.success(__('Changes saved.'));
+                }).catch(() => this.isProcessing = false);
+        },
+
         rename(id, name) {
             if (this.isProcessing) {
                 return;
