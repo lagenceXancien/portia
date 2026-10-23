@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Migrations\Sqlite;
+namespace Migrations\MySql;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /** What a workspace calls its teams, e.g. « BU » at L'Agence X (trou n°7, 23/10). Empty = « Team ». */
-final class Version46790 extends AbstractMigration
+final class Version46800 extends AbstractMigration
 {
     public function getDescription(): string
     {
