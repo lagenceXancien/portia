@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mcp\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Ai\Domain\Entities\ConversationEntity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,7 +54,7 @@ class ViewRepository extends AbstractRepository implements
             ->from(self::ENTITY_CLASS, self::ALIAS)
             ->where(self::ALIAS . '.conversation = :conversation')
             ->andWhere(self::ALIAS . '.contextUpdatedAt IS NOT NULL')
-            ->setParameter(':conversation', $conversation->getId()->getValue()->getBytes(), Types::STRING)
+            ->setParameter(':conversation', $conversation->getId()->getValue()->getBytes(), ParameterType::BINARY)
             ->orderBy(self::ALIAS . '.contextUpdatedAt', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()

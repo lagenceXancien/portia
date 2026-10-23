@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WorkFolder\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
@@ -61,7 +62,7 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -92,7 +93,7 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->join(self::ALIAS . '.folder', 'folder')
                 ->andWhere('folder.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

@@ -67,6 +67,8 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
             'SELECT id, parent_id, name, type FROM work_folder'
             . ' WHERE workspace_id = :workspace AND deleted_at IS NULL',
             ['workspace' => $workspace->getId()->getValue()->getBytes()],
+            // Typed as binary: SQLite never matches a binary id sent as text.
+            ['workspace' => \Doctrine\DBAL\ParameterType::BINARY],
         );
         $folders = [];
         foreach ($rows as $row) {

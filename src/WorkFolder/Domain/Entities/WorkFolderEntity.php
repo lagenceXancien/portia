@@ -189,12 +189,9 @@ class WorkFolderEntity
      */
     public function getRootClient(): ?self
     {
-        if ($this->type === WorkFolderType::CLIENT) {
-            return $this;
-        }
-        foreach (array_reverse($this->getAncestors()) as $ancestor) {
-            if ($ancestor->type === WorkFolderType::CLIENT) {
-                return $ancestor;
+        foreach ([$this, ...array_reverse($this->getAncestors())] as $folder) {
+            if ($folder->type === WorkFolderType::CLIENT) {
+                return $folder;
             }
         }
 

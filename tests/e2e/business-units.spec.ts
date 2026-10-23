@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const setLanguage = async (page: Page, baseURL: string | undefined, language: string) => {
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
@@ -9,35 +9,10 @@ const setLanguage = async (page: Page, baseURL: string | undefined, language: st
   expect(response.ok()).toBe(true);
 };
 
-type Folder = { id: string; name: string; type: string; parent?: { id: string } | null; stats?: Record<string, number> };
-
 // Trou n°7 : espace → BU → clients → dossiers ; une BU n'est vue que de ses membres.
-// The bench's SQLite lists come back empty for every folder (a bench limit, clients included):
-// the folders created here are read back one by one from the real server and added to the lists.
 test('The owner creates a business unit, files a client in it and moves another one there', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const known = new Map<string, Folder>();
-  const refresh = async (id: string) => {
-    known.set(id, await (await page.request.get(`/api/work-folders/${id}`)).json());
-  };
-  const childrenOf = (id: string | null) => [...known.values()].filter((f) => (f.parent?.id ?? null) === id)
-    .map((f) => ({ ...f, stats: { ...(f.stats || {}), children_count: [...known.values()].filter((c) => c.parent?.id === f.id).length } }));
-  await page.route('**/api/work-folders?*', async (route: Route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const url = new URL(route.request().url());
-    const parent = url.searchParams.get('parent_id');
-    if (!parent && url.searchParams.get('root') !== '1') return route.fallback();
-    await route.fulfill({ json: { object: 'list', data: childrenOf(parent) } });
-  });
-  await page.route('**/api/work-folders/paths', async (route: Route) => {
-    const body = await (await route.fetch()).json();
-    const path = (f: Folder): string => (f.parent ? `${path(known.get(f.parent.id)!)} / ` : '') + f.name;
-    const ancestors = (f: Folder): string[] => (f.parent ? [...ancestors(known.get(f.parent.id)!), f.parent.id] : []);
-    body.data = [...known.values()].map((f) => ({ id: f.id, name: f.name, type: f.type, path: path(f), ancestor_ids: ancestors(f) }));
-    await route.fulfill({ json: body });
-  });
-
   await page.goto('/app/work-folders');
   await setLanguage(page, baseURL, 'fr-FR');
   await page.reload();
@@ -58,8 +33,7 @@ test('The owner creates a business unit, files a client in it and moves another 
     const id = type === 'business_unit'
       ? (await response.json()).id
       : (await page.waitForURL(/\/app\/work-folders\/[0-9a-f-]{36}/), page.url().match(/[0-9a-f-]{36}/)![0]);
-    await refresh(id);
-    return known.get(id)!;
+    return (await page.request.get(`/api/work-folders/${id}`)).json();
   };
 
   // The « BU » choice, then its members are chosen right away in « Qui a accès ».
@@ -90,8 +64,7 @@ test('The owner creates a business unit, files a client in it and moves another 
   const moved = page.waitForResponse((r) => r.url().endsWith(`/api/access/work_folder/${beta.id}/move`));
   await page.getByRole('button', { name: 'Déplacer', exact: true }).click();
   expect((await moved).ok()).toBe(true);
-  await refresh(beta.id);
-  expect(known.get(beta.id)?.parent?.id).toBe(unit.id);
+  expect((await (await page.request.get(`/api/work-folders/${beta.id}`)).json()).parent?.id).toBe(unit.id);
 
   // The tree: the business unit on top with its own icon, its two clients inside.
   await page.goto('/app/work-folders');

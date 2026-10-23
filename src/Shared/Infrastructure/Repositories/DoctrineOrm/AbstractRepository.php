@@ -10,6 +10,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\ORM\Query;
 use InvalidArgumentException;
 use Iterator;
 use LogicException;
@@ -70,7 +73,7 @@ abstract class AbstractRepository implements RepositoryInterface
      */
     public function getIterator(): Iterator
     {
-        yield from new Paginator($this->qb->getQuery());
+        yield from $this->paginate($this->qb->getQuery());
     }
 
     /**
@@ -86,11 +89,22 @@ abstract class AbstractRepository implements RepositoryInterface
     }
 
     /**
+     * The rows of a query, a page at a time. On SQLite the paginator's second
+     * query, « id IN (…) », sends binary ids as text and finds nothing: one
+     * LIMIT query is used there instead. MySQL keeps the two-step paginator.
+     */
+    private function paginate(Query $query): Paginator
+    {
+        // ponytail: on SQLite a to-many fetch join would need the two-step paginator; none exists today.
+        return new Paginator($query, !$this->em->getConnection()->getDatabasePlatform() instanceof SQLitePlatform);
+    }
+
+    /**
      * @inheritDoc
      */
     public function count(): int
     {
-        $paginator = new Paginator($this->qb->getQuery());
+        $paginator = $this->paginate($this->qb->getQuery());
         return $paginator->count();
     }
 
@@ -203,11 +217,11 @@ abstract class AbstractRepository implements RepositoryInterface
                     );
                 }
 
-                $qb->setParameter('id', $cursorId->getValue()->getBytes());
+                $qb->setParameter('id', $cursorId->getValue()->getBytes(), ParameterType::BINARY);
             }
         );
 
-        yield from new Paginator($cloned->qb->getQuery());
+        yield from $this->paginate($cloned->qb->getQuery());
     }
 
     /**
@@ -270,11 +284,11 @@ abstract class AbstractRepository implements RepositoryInterface
                     );
                 }
 
-                $qb->setParameter('id', $cursorId->getValue()->getBytes());
+                $qb->setParameter('id', $cursorId->getValue()->getBytes(), ParameterType::BINARY);
             }
         );
 
-        $iterator = new Paginator($cloned->qb->getQuery());
+        $iterator = $this->paginate($cloned->qb->getQuery());
         $iterator = new ArrayIterator(
             array_reverse(iterator_to_array($iterator))
         );

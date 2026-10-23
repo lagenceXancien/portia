@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Billing\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Billing\Domain\Entities\CouponEntity;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\PlanEntity;
@@ -167,7 +168,7 @@ class OrderRepository extends AbstractRepository implements
                         self::ALIAS . '.externalId.value = :search_external'
                     )
                 )
-                    ->setParameter('search_id', $id->getBytes(), Types::STRING)
+                    ->setParameter('search_id', $id->getBytes(), ParameterType::BINARY)
                     ->setParameter('search_external', $terms, Types::STRING);
             } catch (Throwable) {
                 $qb->andWhere(self::ALIAS . '.externalId.value LIKE :search')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Progression\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -44,7 +45,7 @@ class CoachGenerationAttemptRepository extends AbstractRepository implements Coa
     {
         return $this->filter(static function (QueryBuilder $qb) use ($goal) {
             $qb->andWhere(self::ALIAS . '.goal = :goal')
-                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

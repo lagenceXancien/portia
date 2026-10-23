@@ -20,6 +20,7 @@ use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
 use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\ValueObjects\WorkFolderPlacement;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
 
 final class ResourceMoveService
@@ -144,7 +145,7 @@ final class ResourceMoveService
                     throw new DomainException('A work folder cannot be moved below one of its descendants.');
                 }
             }
-            if (!$resource->getType()->canSitUnder($newFolder?->getType())) {
+            if (!(new WorkFolderPlacement())->allows($resource->getType(), $newFolder?->getType())) {
                 throw new DomainException($resource->getType() === WorkFolderType::BUSINESS_UNIT
                     ? 'A business unit stays at the top of the workspace.'
                     : 'A client folder sits at the top of the workspace or in a business unit.');
