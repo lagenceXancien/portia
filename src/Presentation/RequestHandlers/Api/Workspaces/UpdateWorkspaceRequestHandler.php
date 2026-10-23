@@ -60,12 +60,7 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $cmd->setOwnerId($payload->owner_id);
         }
 
-        // What the workspace calls its teams (« BU »…): the owner alone names them (trou n°7, 23/10).
-        if (property_exists($payload, 'team_label_singular') || property_exists($payload, 'team_label_plural')) {
-            $this->ac->denyUnlessGranted(Permission::WORKSPACE_OWNER, $request->getAttribute(UserEntity::class), $id);
-            $cmd->setTeamLabels($payload->team_label_singular ?? null, $payload->team_label_plural ?? null);
-        }
-
+        $this->applyTeamLabels($cmd, $payload, $request);
         $this->applyOpenAiKeyChange($cmd, $payload);
         $this->applyAnthropicKeyChange($cmd, $payload);
 
@@ -146,6 +141,24 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
             $user,
             $req->getAttribute("id")
         );
+    }
+
+    /** What the workspace calls its teams (« BU »…): the owner alone names them (trou n°7, 23/10). */
+    private function applyTeamLabels(
+        UpdateWorkspaceCommand $command,
+        object $payload,
+        ServerRequestInterface $request,
+    ): void {
+        if (!property_exists($payload, 'team_label_singular') && !property_exists($payload, 'team_label_plural')) {
+            return;
+        }
+
+        $this->ac->denyUnlessGranted(
+            Permission::WORKSPACE_OWNER,
+            $request->getAttribute(UserEntity::class),
+            $request->getAttribute('id')
+        );
+        $command->setTeamLabels($payload->team_label_singular ?? null, $payload->team_label_plural ?? null);
     }
 
     private function applyOpenAiKeyChange(
