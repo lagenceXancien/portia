@@ -107,6 +107,22 @@ final class CostCalculatorTest extends TestCase
         $this->assertEqualsWithDelta(17.059 * 93.5, $calc->estimate('blackforestlabs/flux-3-max', params: ['duration' => 5, 'resolution' => '1080p'])->value, 1);
     }
 
+    public function testFluxVideoUpscaleReservesItsDearestSecondAndBillsWhatFalCounts(): void
+    {
+        // 23/10 : 0,045 $ l'unité ; la seconde de sortie vaut 1,9 à 10,5 unités selon la définition
+        // rendue, inconnue avant le rendu : la réservation prend la plus chère (4K créatif, 0,474 $).
+        $catalogue = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/config/registry/base.json'), true);
+        $falai = array_values(array_filter($catalogue['directory'], fn ($service) => $service['key'] === 'falai'))[0];
+        $cards = array_values(array_filter($falai['models'], fn ($model) => $model['key'] === 'blackforestlabs/flux-video-upscale'));
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([['key' => 'falai', 'models' => $cards]]);
+        require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46790.php';
+        $calc = new CostCalculator($registry, \Migrations\MySql\Version46790::RATES);
+
+        $this->assertEqualsWithDelta(0.474 * 1100 * 10, $calc->estimate('blackforestlabs/flux-video-upscale', params: ['input_seconds' => 10])->value, 1);
+        $this->assertEqualsWithDelta(18.67 * 49.5, $calc->calculate(18.67, 'blackforestlabs/flux-video-upscale')->value, 0.01, 'la facture : 10 s en 1080p fidèle, 0,84 $');
+    }
+
     public function testIdeogramIsPricedByItsSpeedAndUnsetIsWhatFalRendersByDefault(): void
     {
         // 01/10 : mesuré chez fal, Turbo 0,75 unité à 0,01 $, Balanced 1,5, Quality 2,5 ; Balanced par défaut.

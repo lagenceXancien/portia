@@ -9862,6 +9862,111 @@
                 },
                 {
                     "type": "video",
+                    "key": "blackforestlabs/flux-video-upscale",
+                    "name": "FLUX Video Upscale",
+                    "description": "FLUX 3 super-resolution: takes a video of up to 20 seconds to 1080p, 2K or 4K, faithful to the source or with creative detail enhancement.",
+                    "multiplier": 10,
+                    "fal_units_per_second": {
+                        "1080p": 2.6667,
+                        "2k": 4.6667,
+                        "4k": 10.5334
+                    },
+                    "provider": {
+                        "name": "Black Forest Labs",
+                        "icon": "/assets/icons/monochrome/bfl.svg"
+                    },
+                    "modalities": {
+                        "input": [
+                            "video"
+                        ],
+                        "output": [
+                            "video"
+                        ]
+                    },
+                    "rates": [
+                        {
+                            "key": "blackforestlabs/flux-video-upscale",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ],
+                    "config": {
+                        "endpoint": "/blackforestlabs/flux-video-upscale",
+                        "prompt": false,
+                        "negative_prompt": false,
+                        "media_inputs": [
+                            {
+                                "key": "video",
+                                "label": "Vidéo",
+                                "short_label": "Vidéo",
+                                "field": "video_url",
+                                "required": true,
+                                "limit": 1,
+                                "mime": [
+                                    "video/mp4",
+                                    "video/quicktime",
+                                    "video/webm",
+                                    "video/x-m4v",
+                                    "image/gif"
+                                ]
+                            }
+                        ],
+                        "params": [
+                            {
+                                "key": "creativity",
+                                "label": "Creativity",
+                                "default": 0,
+                                "options": [
+                                    {
+                                        "value": 0,
+                                        "label": "Faithful"
+                                    },
+                                    {
+                                        "value": 1,
+                                        "label": "Creative"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "upscale_factor",
+                                "label": "Upscale Factor",
+                                "type": "number",
+                                "min": 1.5,
+                                "max": 3,
+                                "step": "0.1",
+                                "placeholder": "2"
+                            }
+                        ],
+                        "product": {
+                            "family": "FLUX",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.upscale"
+                            ],
+                            "features": [
+                                "video-upscale",
+                                "enhance",
+                                "promptless"
+                            ],
+                            "required_inputs": [
+                                "video"
+                            ],
+                            "optional_inputs": [
+                                "upscale_factor"
+                            ],
+                            "badges": [
+                                "Upscale"
+                            ],
+                            "rank": 91,
+                            "variant_label": "Vidéo"
+                        }
+                    }
+                },
+                {
+                    "type": "video",
                     "key": "bria/video/background-removal/v3",
                     "name": "Bria détourage vidéo",
                     "description": "Détoure le sujet d'une vidéo sans fond vert au tournage : le sujet reste, le fond devient vert uni, pour le poser au montage sur un nouveau fond.",
