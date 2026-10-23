@@ -27,9 +27,11 @@
 		</div>
 
 		<div class="flex gap-2 items-center md:hidden">
+			{% if admin_can_write() %}
 			<a href="admin/connectors/new" class="w-8 h-8 rounded-full button button-accent button-sm">
 				<i class="text-lg ti ti-plus"></i>
 			</a>
+			{% endif %}
 		</div>
 
 		<div class="hidden gap-2 items-center md:flex">
@@ -39,10 +41,12 @@
 				</a>
 			{% endif %}
 
+			{% if admin_can_write() %}
 			<a data-shortcut="create" href="admin/connectors/new" class="flex button button-accent button-sm">
 				{{ p__('button', 'Add connector') }}
 				{% include "/snippets/kbd.twig" with {id: 'create'} only %}
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
@@ -172,7 +176,7 @@
 
 					<div class="hidden md:block md:col-span-1">
 						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
-							<input type="checkbox" name="status" class="hidden peer" :checked="connector.status == 1" @click="toggleStatus(connector)">
+							<input {% if not admin_can_write() %}disabled {% endif %}type="checkbox" name="status" class="hidden peer" :checked="connector.status == 1" @click="toggleStatus(connector)">
 
 							<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
@@ -202,10 +206,12 @@
 									</li>
 
 									<li>
+										{% if admin_can_write() %}
 										<button class="menu-item" @click.prevent="currentResource = connector; modal.open('delete-modal')">
 											<i class="ti ti-trash"></i>
 											{{ p__('button', 'Delete') }}
 										</button>
+										{% endif %}
 									</li>
 								</ul>
 							</div>

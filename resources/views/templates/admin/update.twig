@@ -72,12 +72,14 @@
 					<button type="button" class="ms-auto button button-outline button-sm" @click="$refs.file.click()" :disabled="isProcessing" x-text="file ? `{{ p__('button', 'Change file') }}` : `{{ p__('button', 'Choose file') }}`"></button>
 
 					<template x-if="file">
+						{% if admin_can('admin.system.update') %}
 						<button type="button" class="button button-sm button-accent" :processing="isProcessing" :disabled="isProcessing" @click="modal.open('confirm-modal')">
 
 							{% include "/snippets/spinner.twig" %}
 							<span x-text="isProcessing ? `{{ p__('button', 'Installing...') }}` : `{{ p__('button', 'Install') }}`"></span>
 
 						</button>
+						{% endif %}
 					</template>
 
 					<input type="file" @change="file = $refs.file.files[0]; error = null;" class="hidden" accept="application/zip, application/x-zip-compressed, multipart/x-zip" x-ref="file">
@@ -87,7 +89,7 @@
 	</div>
 
 	<modal-element name="confirm-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="submit">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can('admin.system.update') %}submit{% endif %}">
 			<div class="flex items-center justify-between">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 
@@ -113,11 +115,13 @@
 			</div>
 
 			<div class="flex items-center">
+				{% if admin_can('admin.system.update') %}
 				<button class="w-full button" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'I took a backup, proceed to update') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</modal-element>

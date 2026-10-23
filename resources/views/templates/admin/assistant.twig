@@ -12,7 +12,8 @@ assistant(
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col items-start gap-2">
 				<a href="admin/assistants" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center gap-1">
 					<span>{{ p__('button', 'Assistants') }}</span>
@@ -299,9 +300,11 @@ assistant(
 													</li>
 
 													<li>
+														{% if admin_can_write() %}
 														<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
 															{{ p__('button', 'Delete') }}
 														</button>
+														{% endif %}
 													</li>
 												</ul>
 											</div>
@@ -453,9 +456,11 @@ assistant(
 												<div class="menu" x-ref="context">
 													<ul>
 														<li>
+															{% if admin_can_write() %}
 															<button class="menu-item" @click.prevent="currentResource = unit; modal.open('delete-modal')">
 																{{ p__('button', 'Delete') }}
 															</button>
+															{% endif %}
 														</li>
 													</ul>
 												</div>
@@ -523,20 +528,24 @@ assistant(
 						{{ p__('button', 'Cancel') }}
 					</button>
 
+					{% if admin_can_write() %}
 					<button type="submit" class="button" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save changes') }}
 					</button>
+					{% endif %}
 				</div>
 			</template>
 
 			<template x-if="!assistant">
 				<div>
+					{% if admin_can_write() %}
 					<button type="submit" class="button w-full" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Create the assistant') }}
 					</button>
+					{% endif %}
 				</div>
 			</template>
 		</form>
@@ -544,7 +553,7 @@ assistant(
 
 	<modal-element name="new-page">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="addPage($refs.url.value)">
+			<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can_write() %}addPage($refs.url.value){% endif %}">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'New page') }}</h2>
 
@@ -557,11 +566,13 @@ assistant(
 				</div>
 
 				<div class="flex">
+					{% if admin_can_write() %}
 					<button type="submit" class="w-full button" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Add the page') }}
 					</button>
+					{% endif %}
 				</div>
 			</form>
 		</x-form>

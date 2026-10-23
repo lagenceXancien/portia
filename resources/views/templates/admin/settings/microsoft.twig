@@ -51,7 +51,8 @@
 	</section>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-reload="true">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-reload="true">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2">
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div class="flex items-start gap-3">
@@ -166,7 +167,9 @@
 			<div class="flex flex-col gap-2 items-end">
 				<div class="flex gap-4 justify-end">
 					<a href="/app/workspace/microsoft" class="button button-outline"><i class="ti ti-arrow-up-right"></i> {{ __('Open the cockpit') }}</a>
+					{% if admin_can_write() %}
 					<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save and enable') }}</button>
+					{% endif %}
 				</div>
 				<p class="text-xs text-content-dimmed">{{ __('Workspace Microsoft connections will be enabled in the next step.') }}</p>
 			</div>
@@ -174,7 +177,8 @@
 	</x-form>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-reload="true">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-reload="true">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div>
 					<h2>{{ __('SharePoint imports') }}</h2>
@@ -198,7 +202,9 @@
 				</div>
 			</section>
 			<div class="flex gap-4 justify-end">
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

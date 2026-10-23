@@ -83,7 +83,8 @@
 	<x-form>
 		{# Point d'entree dedie : le generique fusionne, donc retirer une ligne
 		   n'y a aucun effet. Voir SaveComposioOptionsRequestHandler. #}
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-path="/composio">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-path="/composio">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			{# Enregistrer remplace l'option « composio » en entier. L'URL de
 			   base n'a pas de champ — elle ne sert qu'aux tests, sur une
 			   adresse locale — donc elle est reportee telle quelle, sans quoi
@@ -426,11 +427,13 @@
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button class="button button-accent" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

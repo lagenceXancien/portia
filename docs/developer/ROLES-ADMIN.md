@@ -95,6 +95,50 @@ vérifie qu'elle suit la spécification.
 `admin.settings.secrets` dès qu'un groupe de `AdminPermission::SECRET_OPTION_GROUPS`
 est présent.
 
+## L'affichage (lot 2)
+
+L'affichage suit le rôle, par confort : le serveur refuse de toute façon ce
+que l'écran cacherait mal.
+
+| Objet | Où |
+| --- | --- |
+| Accès du compte pour les vues : `can(clé)`, `canOpen(url)`, `canWrite(url)` | `Presentation/Authorization/AdminAccess`, posé par `ViewMiddleware` dans `admin_access`, avec `admin_path` |
+| Fonctions Twig `admin_can('admin.users.manage')`, `admin_can_open(url)`, `admin_can_write(url = page courante)` | `Presentation/Authorization/AdminAccessExtension`, enregistrée par `ViewEngineProvider` |
+| Page 403 dans la mise en page de l'admin, menu compris | `Presentation/Authorization/AdminForbiddenPage`, gabarit `templates/admin/forbidden.twig` |
+| Bandeau « lecture seule » | `snippets/admin/read-only.twig` |
+
+- **Menu.** `snippets/navigation.twig` remplit `hidden_urls` avec les entrées
+  que le rôle ne peut pas ouvrir ; une section vide disparaît. Le menu mobile
+  réutilise le même gabarit.
+- **Boutons.** Dans `templates/admin/**`, chaque lien « nouveau », bouton
+  d'envoi, entrée « supprimer » et interrupteur d'état est derrière
+  `admin_can_write()`, qui demande le droit d'écriture de la page courante
+  (le `POST` de son URL dans la table). Les formulaires n'envoient plus rien
+  sans ce droit et affichent le bandeau de lecture seule. Les actions
+  sensibles demandent leur droit propre : supprimer un compte
+  (`admin.users.delete`), valider un paiement d'affiliation
+  (`admin.payouts.approve`), installer une mise à jour
+  (`admin.system.update`), créer un abonnement depuis un espace
+  (`admin.orders.manage`), les interrupteurs de la page État
+  (`admin.settings.manage`, car ils écrivent les réglages).
+- **Tableau de bord.** Seules les cartes des modules visibles sont rendues,
+  et le script ne demande que leurs données.
+- **Réglages.** Les cartes que le rôle ne peut pas ouvrir sont retirées, les
+  cartes à secrets comprises ; une section sans carte disparaît.
+- **Page refusée.** Une page que le rôle n'ouvre pas répond 403 avec la page
+  « Accès refusé » et le droit manquant, sans que la page demandée ne
+  s'exécute. L'API garde son 403 JSON.
+
+`AdminRoleDisplayTest` vérifie le critère de fin du lot 2 avec le vrai menu :
+un compte Facturation ne voit que Dashboard, Analytics, Billing, Affiliates
+et Accounts, et aucun bouton Enregistrer sur un utilisateur. Le même test
+parcourt tous les gabarits de l'admin et échoue si un bouton d'écriture y
+apparaît sans contrôle de rôle.
+
+L'extension Twig ne reçoit aucun service : elle lit `admin_access` dans le
+contexte de la page. Un service dans son constructeur casserait
+`bin/console migrations` au déploiement.
+
 ## L'API des utilisateurs
 
 `POST /admin/api/users` et `PATCH /admin/api/users/{id}` acceptent
@@ -126,7 +170,7 @@ rien.
 | Lot | Contenu | État |
 | --- | --- | --- |
 | 1. Socle | enum, entité, migration, `canAdmin()`, table des routes dans le middleware, provisioner, API utilisateurs | livré |
-| 2. Affichage | `hidden_urls` rempli depuis la table, fonction Twig `admin_can`, boutons d'écriture masqués, page 403, cartes du tableau de bord | à faire |
+| 2. Affichage | `hidden_urls` rempli depuis la table, fonction Twig `admin_can`, boutons d'écriture masqués, page 403, cartes du tableau de bord | livré |
 | 3. Écran Rôles | pages et API `/admin/roles`, champ « Accès au back-office » sur la fiche utilisateur, six garde-fous, journal | à faire |
 | 4. Hors `/admin` | remplacement des tests `Role::ADMIN` de l'application par `canAdmin()`, alertes | à faire |
 | 5. Journal (option) | page `/admin/audit` | à décider |

@@ -143,15 +143,19 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 
 					<template x-if="['pending'].includes(order.status)">
 						<div class="flex gap-2 items-center">
+							{% if admin_can_write() %}
 							<button type="button" class="button button-sm" @click="action = 'approve'; modal.open('confirm-modal')">
 								<i class="ti ti-check"></i>
 								{{ p__('button', 'Approve')}}
 							</button>
+							{% endif %}
 
+							{% if admin_can_write() %}
 							<button type="button" class="button button-outline button-sm" @click="action = 'reject'; modal.open('confirm-modal')">
 								<i class="ti ti-x"></i>
 								{{ p__('button', 'Reject')}}
 							</button>
+							{% endif %}
 						</div>
 					</template>
 				</div>
@@ -297,7 +301,7 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 	</div>
 
 	<modal-element name="confirm-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="submit">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 
@@ -334,11 +338,13 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 			</template>
 
 			<div class="flex items-center">
+				{% if admin_can_write() %}
 				<button class="w-full button" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					<span x-text="action == 'approve' ? `{{ p__('button', 'Approve order') }}` : `{{ p__('button', 'Reject order') }}`"></span>
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</modal-element>

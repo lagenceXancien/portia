@@ -10,7 +10,8 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col items-start gap-2">
 				<a href="admin/users" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
 					<span>{{ p__('button', 'Users') }}</span>
@@ -366,6 +367,7 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 
 					{% include "/snippets/spinner.twig" %}
@@ -373,6 +375,7 @@ user({{ (current_user is defined ? current_user : {})|json_encode|raw }})
 					<span x-show="!user.id">{{ p__('button', 'Create user') }}</span>
 					<span x-show="user.id">{{ p__('button', 'Update user') }}</span>
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

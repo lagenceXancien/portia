@@ -77,6 +77,8 @@
 								</a>
 							</li>
 
+							{# Deleting an account is its own right (admin roles, lot 2). #}
+							{% if admin_can('admin.users.delete') %}
 							<template x-if="{{u}}.id != '{{ user.id }}'">
 								<li>
 									<button class="flex gap-2 items-center px-4 py-2 w-full hover:no-underline hover:bg-intermediate" @click.prevent="currentResource = {{u}}; modal.open('delete-modal')">
@@ -86,6 +88,7 @@
 									</button>
 								</li>
 							</template>
+							{% endif %}
 						</ul>
 					</div>
 				</div>

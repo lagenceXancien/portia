@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Presentation\Authorization\AdminForbiddenPage;
 use Presentation\Authorization\AdminRoutePermissions;
 use Presentation\Exceptions\ForbiddenException;
 use Presentation\Exceptions\HttpException;
@@ -17,8 +18,14 @@ use User\Domain\ValueObjects\Status;
 
 class AuthorizationMiddleware implements MiddlewareInterface
 {
-    public function __construct(private AdminRoutePermissions $routes = new AdminRoutePermissions())
-    {
+    /**
+     * @param AdminForbiddenPage|null $forbiddenPage The 403 page of the admin; without it a refused
+     *     page throws like an API call (the unit tests build the middleware bare).
+     */
+    public function __construct(
+        private AdminRoutePermissions $routes = new AdminRoutePermissions(),
+        private ?AdminForbiddenPage $forbiddenPage = null,
+    ) {
     }
 
     /**
@@ -49,7 +56,7 @@ class AuthorizationMiddleware implements MiddlewareInterface
         }
 
         if (self::under($path, '/admin')) {
-            $refusal = $this->adminGates($user, $path, $request->getMethod());
+            $refusal = $this->adminGates($user, $request);
             if ($refusal !== null) {
                 return $refusal;
             }
@@ -64,25 +71,30 @@ class AuthorizationMiddleware implements MiddlewareInterface
      *
      * @throws HttpException
      */
-    private function adminGates(UserEntity $user, string $path, string $method): ?ResponseInterface
+    private function adminGates(UserEntity $user, ServerRequestInterface $request): ?ResponseInterface
     {
+        $path = $request->getUri()->getPath();
+        $isApi = self::under($path, '/admin/api');
         // Connecté mais pas admin : une page d'admin renvoie vers l'app. Le 401
         // envoyait vers la connexion en effaçant le cookie, donc déconnectait (24/09).
         $role = $user->isAdmin() ? $user->getAdminRole() : null;
         if ($role === null) {
-            if (!str_starts_with($path, '/admin/api')) {
+            if (!$isApi) {
                 return new \Laminas\Diactoros\Response\RedirectResponse('/app');
             }
             throw new UnauthorizedException();
         }
 
         // An URL the table does not know is closed to everyone but the system role.
-        $required = $this->routes->required($path, $method);
-        if ($required === null ? !$role->isSystem() : !$user->canAdmin($required)) {
-            throw new ForbiddenException($required);
+        $required = $this->routes->required($path, $request->getMethod());
+        if ($required === null ? $role->isSystem() : $user->canAdmin($required)) {
+            return null;
         }
-
-        return null;
+        // A page shows the 403 page in the admin layout (lot 2); the API answers in JSON.
+        if (!$isApi && $this->forbiddenPage !== null) {
+            return $this->forbiddenPage->render($request, $required);
+        }
+        throw new ForbiddenException($required);
     }
 
     private static function under(string $path, string $prefix): bool

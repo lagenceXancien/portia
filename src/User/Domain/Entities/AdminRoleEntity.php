@@ -108,12 +108,18 @@ class AdminRoleEntity
     /** True when the role opens the right, « manage » standing for « view » of the same module. */
     public function allows(AdminPermission $permission): bool
     {
-        if ($this->isSystem || in_array($permission->value, $this->permissions, true)) {
+        return $this->allowsKey($permission->value);
+    }
+
+    /** The same, by the key of the right, as the templates name it: admin_can('admin.users.manage'). */
+    public function allowsKey(string $key): bool
+    {
+        if ($this->isSystem || in_array($key, $this->permissions, true)) {
             return true;
         }
         // A sensitive action is never implied: only a plain « view » has a « manage » above it.
-        return str_ends_with($permission->value, '.view')
-            && in_array(substr($permission->value, 0, -5) . '.manage', $this->permissions, true);
+        return str_ends_with($key, '.view')
+            && in_array(substr($key, 0, -5) . '.manage', $this->permissions, true);
     }
 
     /** @return list<string> The keys, as stored; empty for the system role. */

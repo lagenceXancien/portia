@@ -75,7 +75,9 @@ workspace({{ current_workspace|json_encode|raw }},
 						</select>
 						<small class="mt-2 block text-content-dimmed">{{ __('Only a shared workspace can use Microsoft 365 and SharePoint knowledge.') }}</small>
 					</label>
+					{% if admin_can_write() %}
 					<button class="button button-sm button-dimmed" @click="updateKind()" :disabled="isProcessing || (kindSelection === workspace.kind && !workspace.kind_review_required)" x-text="workspace.kind_review_required ? '{{ __('Confirm the classification')|e('js') }}' : '{{ __('Save type')|e('js') }}'">{{ __('Save type') }}</button>
+					{% endif %}
 					<p x-cloak x-show="workspace.kind_review_required" class="text-sm text-alert sm:col-span-2">{{ __('Legacy classification to be reviewed by an administrator.') }}</p>
 				</div>
 
@@ -202,12 +204,16 @@ workspace({{ current_workspace|json_encode|raw }},
 					</template>
 
 					<div class="flex flex-wrap gap-2 justify-end">
+						{% if admin_can_write() %}
 						<button type="button" class="button button-sm button-outline" x-show="knowledge.workspace_enabled && knowledgeState !== 'operational'" :disabled="knowledgeVerifying" :processing="knowledgeVerifying" @click="verifyKnowledge()">
 							{% include "/snippets/spinner.twig" %}
 							<i class="ti ti-refresh" x-show="!knowledgeVerifying"></i>
 							{{ __('Verify now') }}
 						</button>
+						{% endif %}
+						{% if admin_can_write() %}
 						<button class="button button-sm" :class="knowledge.effective_access_approved ? 'button-failure' : 'button-accent'" :disabled="knowledgeProcessing" @click="updateKnowledgeApproval(!knowledge.effective_access_approved)" x-text="knowledge.effective_access_approved ? '{{ __('Withdraw pilot approval')|e('js') }}' : '{{ __('Approve secure check V2')|e('js') }}'"></button>
+						{% endif %}
 					</div>
 				</div>
 			</template>
@@ -362,11 +368,13 @@ workspace({{ current_workspace|json_encode|raw }},
 					</template>
 
 					<div class="flex gap-1 items-center">
+						{% if admin_can('admin.orders.manage') %}
 						<button type="button" class="button button-accent button-sm" @click="modal.open('workspace-subscription')">
 							<i class="ti ti-click"></i>
 
 							{{ p__('button', 'Change plan') }}
 						</button>
+						{% endif %}
 
 						<a :href="`admin/subscriptions/${workspace.subscription.id}`" class="button button-outline button-sm">
 							{{ p__('button', 'View details')}}
@@ -377,11 +385,13 @@ workspace({{ current_workspace|json_encode|raw }},
 
 			<template x-if="!workspace.subscription">
 				<div class="flex gap-1 items-center">
+					{% if admin_can('admin.orders.manage') %}
 					<button type="button" class="button button-accent button-sm" @click="modal.open('workspace-subscription')">
 						<i class="ti ti-click"></i>
 
 						{{ p__('button', 'Create subscription') }}
 					</button>
+					{% endif %}
 				</div>
 			</template>
 
@@ -749,7 +759,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-name">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="rename($refs.name.value)">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can_write() %}rename($refs.name.value){% endif %}">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
@@ -766,11 +776,13 @@ workspace({{ current_workspace|json_encode|raw }},
 					{{ p__('button', 'Cancel') }}
 				</button>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing" :disabled="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>
@@ -778,7 +790,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-subscription">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="subscribe($refs.plan.value)">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can('admin.orders.manage') %}subscribe($refs.plan.value){% endif %}">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'New subscription') }}</h2>
 
@@ -814,12 +826,14 @@ workspace({{ current_workspace|json_encode|raw }},
           {{ p__('button', 'Cancel') }}
         </button>
 
+        {% if admin_can('admin.orders.manage') %}
         <button type="submit" class="button button-accent"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 
           {{ p__('button', 'Create subscription') }}
         </button>
+        {% endif %}
       </div>
     </form>
   </x-form>
@@ -898,12 +912,14 @@ workspace({{ current_workspace|json_encode|raw }},
           {{ p__('button', 'Cancel') }}
         </button>
 
+        {% if admin_can_write() %}
         <button type="submit" class="button button-accent"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 
           <span x-text="total ? `{{ p__('button', 'Set total') }}` : `{{ p__('button', 'Adjust credits') }}`"></span>
         </button>
+        {% endif %}
       </div>
     </form>
   </x-form>
@@ -921,7 +937,7 @@ workspace({{ current_workspace|json_encode|raw }},
 } %}
 
 <modal-element name="workspace-knowledge-approval-modal">
-	<form class="flex flex-col gap-8 modal" @submit.prevent="saveKnowledgeApproval(true)">
+	<form class="flex flex-col gap-8 modal" @submit.prevent="{% if admin_can_write() %}saveKnowledgeApproval(true){% endif %}">
 		<div class="flex flex-col gap-2">
 			<h2 class="text-xl">{{ __('Approve secure check V2') }}</h2>
 			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
@@ -929,7 +945,9 @@ workspace({{ current_workspace|json_encode|raw }},
 
 		<div class="flex gap-2 items-center">
 			<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			{% if admin_can_write() %}
 			<button class="grow button" type="submit" :processing="knowledgeProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Approve') }}</button>
+			{% endif %}
 		</div>
 	</form>
 </modal-element>

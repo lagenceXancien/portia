@@ -34,7 +34,8 @@
 	{% endif %}
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2">
 				<template x-if="connector.workspace">
 					<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -199,7 +200,9 @@
 								<ul class="info mt-2">
 									<li>
 										{{ __('Groups the connector on the members\' Discover page.') }}
+										{% if admin_can_write() %}
 										<a href="admin/categories/new" class="underline">{{ p__('button', 'New category') }}</a>
+										{% endif %}
 									</li>
 								</ul>
 							</div>
@@ -555,10 +558,12 @@
 						{{ p__('button', 'Cancel') }}
 					</a>
 
+					{% if admin_can_write() %}
 					<button class="button button-accent" type="submit" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 						<span x-text="connector.id ? `{{ p__('button', 'Save changes') }}` : `{{ p__('button', 'Add connector') }}`"></span>
 					</button>
+					{% endif %}
 				</div>
 			</template>
 		</form>

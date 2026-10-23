@@ -31,15 +31,19 @@ list("assistants",
 				<i class="text-lg ti ti-adjustments-horizontal"></i>
 			</button>
 
+			{% if admin_can_write() %}
 			<a href="admin/assistants/new" class="w-8 h-8 rounded-full button button-accent button-sm">
 				<i class="text-lg ti ti-plus"></i>
 			</a>
+			{% endif %}
 		</div>
 
+		{% if admin_can_write() %}
 		<a data-shortcut="create" href="admin/assistants/new" class="button button-accent button-sm">
 			{{ p__('button', 'Add assistant') }}
 			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
+		{% endif %}
 	</div>
 
 	{# Filters #}
@@ -156,7 +160,7 @@ list("assistants",
 
 					<div class="hidden md:block md:col-span-1">
 						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
-							<input type="checkbox" name="status" class="hidden peer" :checked="assistant.status == 1" @click="toggleStatus(assistant)">
+							<input {% if not admin_can_write() %}disabled {% endif %}type="checkbox" name="status" class="hidden peer" :checked="assistant.status == 1" @click="toggleStatus(assistant)">
 
 							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
@@ -187,10 +191,12 @@ list("assistants",
 									</li>
 
 									<li x-show="!assistant.is_locked">
+										{% if admin_can_write() %}
 										<button class="menu-item" @click.prevent="currentResource = assistant; modal.open('delete-modal')">
 											<i class="ti ti-trash"></i>
 											{{ p__('button', 'Delete') }}
 										</button>
+										{% endif %}
 									</li>
 								</ul>
 							</div>

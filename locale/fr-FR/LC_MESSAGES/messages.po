@@ -47234,3 +47234,25 @@ msgstr "Vous n’avez pas accès à cette page."
 
 msgid "The system admin role cannot be modified."
 msgstr "Le rôle système ne peut pas être modifié."
+
+# Rôles admin personnalisés (lot 2) : page 403 et bandeau de lecture seule.
+msgctxt "title"
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgctxt "heading"
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgid "Your admin role does not include this right:"
+msgstr "Votre rôle admin ne comprend pas ce droit :"
+
+msgid "Ask a super administrator to change your role if you need it."
+msgstr "Demandez à un super administrateur de modifier votre rôle si vous en avez besoin."
+
+msgctxt "button"
+msgid "Back to the dashboard"
+msgstr "Retour au tableau de bord"
+
+msgid "Your admin role lets you see this page, not change it."
+msgstr "Votre rôle admin vous permet de voir cette page, pas de la modifier."
