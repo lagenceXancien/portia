@@ -47193,3 +47193,89 @@ msgstr "Quand on vous confie une tâche, elle apparaît ici."
 
 msgid "Task completed."
 msgstr "Tâche terminée."
+
+msgid "The routine “:name”: :outcome."
+msgstr "La routine « :name » : :outcome."
+
+msgid "The routine “:name” skipped a run: :reason."
+msgstr "La routine « :name » a sauté une exécution : :reason."
+
+msgid "The routine “:name” no longer runs: :reason."
+msgstr "La routine « :name » ne tourne plus : :reason."
+
+msgid "to see its work. Sign-in required."
+msgstr "pour voir son travail. Connexion requise."
+
+msgid "Only its creator can resume or edit it. Sign-in required."
+msgstr "Seule la personne qui l’a créée peut la relancer ou la modifier. Connexion requise."
+
+msgid "You receive this alert because its creator added you."
+msgstr "Vous recevez cette alerte parce que la personne qui l’a créée vous a ajouté."
+
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgctxt "title"
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgctxt "heading"
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgid "New signal from the watch “:name”"
+msgstr "Nouveau signal de la veille « :name »"
+
+msgid "The digest of the watch “:name” is ready"
+msgstr "Le résumé de la veille « :name » est prêt"
+
+msgid "You will no longer be told when it runs. Its creator keeps receiving them and sees that you left."
+msgstr "Vous ne serez plus prévenu de ses résultats. La personne qui l’a créée continue de les recevoir et voit que vous vous êtes retiré."
+
+msgctxt "button"
+msgid "Stop receiving them"
+msgstr "Ne plus les recevoir"
+
+msgid "You will no longer receive the alerts of “:name”."
+msgstr "Vous ne recevrez plus les alertes de « :name »."
+
+msgid "You will no longer receive these alerts."
+msgstr "Vous ne recevrez plus ces alertes."
+
+msgid "Everyone in this team"
+msgstr "Toutes les personnes de cette équipe"
+
+msgid "No longer sees the folder"
+msgstr "N’a plus accès au dossier"
+
+msgid "Also tell"
+msgstr "Prévenir aussi"
+
+msgctxt "label"
+msgid "Also tell"
+msgstr "Prévenir aussi"
+
+msgid "Choose a folder first: only the people who can see it can be told."
+msgstr "Choisissez d’abord un dossier : seules les personnes qui y ont accès peuvent être prévenues."
+
+msgctxt "input-value"
+msgid "Add a person or a team"
+msgstr "Ajouter une personne ou une équipe"
+
+msgid "Asked to stop receiving them:"
+msgstr "Se sont retirés :"
+
+msgid "They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation."
+msgstr "Ils reçoivent le même message dans leur cloche et par e-mail, avec un lien vers le dossier, jamais vers votre conversation."
+
+msgid "They receive the critical alerts and the daily summary too, in their bell and by e-mail."
+msgstr "Ils reçoivent aussi les alertes critiques et le résumé du jour, dans leur cloche et par e-mail."
+
+msgid "Choose a folder to tell other people: only those who can see it are told."
+msgstr "Choisissez un dossier pour prévenir d’autres personnes : seules celles qui y ont accès sont prévenues."
+
+msgid "Some of the people to tell could not be read. Remove them and add them again."
+msgstr "Certaines personnes à prévenir n’ont pas pu être lues. Retirez-les puis ajoutez-les de nouveau."
+
+msgid "Invalid alert recipients."
+msgstr "Destinataires des alertes non valides."

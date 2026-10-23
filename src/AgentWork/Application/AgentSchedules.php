@@ -291,6 +291,10 @@ final class AgentSchedules
         $events = array_values(array_unique($events));
         if ($events !== [] && $folder === '') { throw new MissionException('event_folder_must_be_selected', 422); }
         if ($schedule['every'] === 'none' && $events === [] && ($input['api'] ?? false) !== true) { throw new MissionException('routine_trigger_required', 422); }
+        // Who else is told (trou n°9): only with a folder, whose readers they must be when it is sent.
+        $recipients = \Presentation\Services\AlertRecipients::entries($input['recipients'] ?? null);
+        if ($recipients === null) { throw new MissionException('invalid_alert_recipients', 422); }
+        if ($recipients !== [] && $folder === '') { throw new MissionException('alert_recipients_need_folder', 422); }
 
         // Les connecteurs choisis : seulement parmi ceux que l'admin permet à cet Agent.
         $connectors = $input['connectors'] ?? [];
@@ -312,6 +316,7 @@ final class AgentSchedules
             'schedule' => $schedule, 'days' => $days, 'once' => $once, 'events' => $events, 'notify' => ($input['notify'] ?? true) !== false,
             // Pour une routine qui surveille une condition : rien à signaler, pas d'avis.
             'notify_only_when' => ($input['notify_only_when'] ?? false) === true,
+            'recipients' => $recipients,
         ]];
     }
 

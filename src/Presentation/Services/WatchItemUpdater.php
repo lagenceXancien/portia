@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Presentation\Validation\WatchRequestBody;
 use Presentation\Validation\WatchRequestValues;
@@ -42,8 +43,13 @@ final readonly class WatchItemUpdater
             'digest_time' => 'sometimes|string',
             'status' => 'sometimes|string|in:active,paused,archived',
             'config' => 'sometimes|array',
+            'alert_recipients' => 'sometimes|array',
         ]);
         $body = $this->requestBody->decode($request);
+        if (array_key_exists('alert_recipients', $body)) {
+            $body['alert_recipients'] = AlertRecipients::entries($body['alert_recipients'])
+                ?? throw new ValidationException('Invalid alert recipients.', 'alert_recipients');
+        }
 
         return $this->commands->execute(
             fn (): WatchEntity => $this->update->handle(new UpdateWatchCommand(

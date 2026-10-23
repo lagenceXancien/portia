@@ -22,6 +22,8 @@ final readonly class UpdateWatchOptions
     /** @var array<string,mixed>|null */
     public ?array $config;
     public ?string $objective;
+    /** @var list<string>|null who else is told, already checked (trou n°9) */
+    public ?array $alertRecipients;
 
     /** @param array<string,mixed> $values */
     public function __construct(array $values = [])
@@ -39,6 +41,7 @@ final readonly class UpdateWatchOptions
         $this->status = self::string($values, 'status');
         $this->config = self::config($values);
         $this->objective = self::string($values, 'objective');
+        $this->alertRecipients = is_array($values['alert_recipients'] ?? null) ? $values['alert_recipients'] : null;
     }
 
     /** @param array<string,mixed> $values */

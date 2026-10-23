@@ -24692,6 +24692,62 @@
                     }
                 }
             }
+        },
+        "/alert-recipients": {
+            "get": {
+                "summary": "List Alert Recipient Candidates",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ef310fa781238207",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\AlertRecipients\\ListAlertRecipientCandidatesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/alert-recipients/stop": {
+            "post": {
+                "summary": "Stop Alerts",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-2e87ed945e10d5d0",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\AlertRecipients\\StopAlertsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29264,8 +29320,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 461,
-        "generated_operation_count": 422,
+        "operation_count": 463,
+        "generated_operation_count": 424,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

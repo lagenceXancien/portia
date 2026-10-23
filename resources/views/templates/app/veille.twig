@@ -457,6 +457,10 @@
             <input type="checkbox" class="checkbox mt-0.5" x-model="routineForm.notify_only_when">
             <span><span class="block text-sm">{{ __('Only when there’s something to report') }}</span><span class="block text-sm text-content-dimmed">{{ __('For a routine that monitors something: no message when the Agent found nothing new.') }}</span></span>
           </label>
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'routineForm.recipients', folder: 'routineForm.folder_id', muted: 'routineForm.muted', owner: '$store.user.id',
+            hint: __('They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation.'),
+          } only %}
         </div>
       </div>
 
@@ -868,6 +872,11 @@
             <input type="checkbox" class="sr-only peer" x-model="selectedWatch.digest_enabled">
             <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
           </label>
+
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'selectedWatch.alert_recipients', folder: 'selectedWatch.folder_id', muted: 'selectedWatch.muted_recipients', owner: 'selectedWatch.owner_user_id',
+            hint: __('They receive the critical alerts and the daily summary too, in their bell and by e-mail.'),
+          } only %}
 
           <div class="grid gap-4 sm:grid-cols-2" x-show="selectedWatch.digest_enabled" x-cloak>
             <div>
