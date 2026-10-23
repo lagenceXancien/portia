@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Affiliate\Infrastructure\Repositories\DoctrineOrm;
 
-use Doctrine\DBAL\ParameterType;
 use Affiliate\Domain\Entities\PayoutEntity;
 use Affiliate\Domain\Exceptions\PayoutNotFoundException;
 use Affiliate\Domain\Repositories\PayoutRepositoryInterface;
@@ -63,7 +62,7 @@ class PayoutRepository extends AbstractRepository implements
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb
                 ->andWhere(self::ALIAS . '.affiliate = :affiliate')
-                ->setParameter(':affiliate', $id->getValue()->getBytes(), ParameterType::BINARY);
+                ->setParameter(':affiliate', $id->getValue()->getBytes(), Types::BINARY);
         });
     }
 
