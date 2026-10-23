@@ -30,6 +30,12 @@ class WorkspaceResource implements JsonSerializable
             'name' => $ws->getName(),
             'kind' => $ws->getKind()->value,
             'is_personal' => $ws->isPersonal(),
+            // What this workspace calls its teams (« BU »…), « Team » by default (trou n°7).
+            'team_labels' => [
+                'singular' => $ws->getTeamLabels()['singular'] ?? p__('input-value', 'Team'),
+                'plural' => $ws->getTeamLabels()['plural'] ?? p__('input-value', 'Teams'),
+                'custom' => $ws->getTeamLabels()['singular'] !== null,
+            ],
             'created_at' => new DateTimeResource($ws->getCreatedAt()),
             'updated_at' => new DateTimeResource($ws->getUpdatedAt()),
         ];

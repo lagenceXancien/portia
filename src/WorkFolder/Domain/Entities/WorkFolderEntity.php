@@ -184,7 +184,7 @@ class WorkFolderEntity
 
     /**
      * The client this folder belongs to: the folder itself when it is a client,
-     * else the client above it. A client may sit in a business unit (trou n°7),
+     * else the client above it. A client may sit in a team (trou n°7),
      * so it is not always at the top. Null for a branch with no client above.
      */
     public function getRootClient(): ?self

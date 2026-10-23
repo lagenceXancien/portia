@@ -53,7 +53,7 @@ export const folderMover = () => ({
     // A BU stays at the top; a client moves into a BU or back to the top
     // (trou n°7); projects and subfolders move anywhere. Not from the trash.
     return Boolean(folder)
-      && folder.type !== 'business_unit'
+      && folder.type !== 'team'
       && !folder.trash?.deleted_at
       && folder.access?.capabilities?.move !== false;
   },
@@ -73,7 +73,7 @@ export const folderMover = () => ({
       // Not into itself nor into one of its own subfolders.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
         && !(candidate.ancestor_ids || []).includes(id)
-        && (folder.type !== 'client' || candidate.type === 'business_unit'));
+        && (folder.type !== 'client' || candidate.type === 'team'));
     } finally {
       this.moveLoading = false;
     }
@@ -324,7 +324,7 @@ export function workFolderView() {
     ...folderMover(),
     folders: [],
     rootFolders: [],
-    canCreateUnit: false,
+    canCreateTeam: false,
     selectedFolderId: null,
     selectedFolder: null,
     view: 'tree',
@@ -436,12 +436,12 @@ export function workFolderView() {
     async fetchRootFolders() {
       const response = await api.get('/work-folders/paths');
       this.rootFolders = response.data.data || [];
-      this.canCreateUnit = response.data.can_create_business_unit === true;
+      this.canCreateTeam = response.data.can_create_team === true;
     },
 
-    /** The business units a client can go into (trou n°7). */
-    businessUnits() {
-      return this.rootFolders.filter((folder) => folder.type === 'business_unit');
+    /** The teams a client can go into (trou n°7). */
+    teams() {
+      return this.rootFolders.filter((folder) => folder.type === 'team');
     },
 
     afterMove() {
@@ -993,7 +993,7 @@ export function workFolderView() {
         this.stat(folder, 'children_count') > 0
           ? ({
             client: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
-            business_unit: () => this.statLabel(folder, 'children_count', __('client'), __('clients')),
+            team: () => this.statLabel(folder, 'children_count', __('client'), __('clients')),
           }[folder.type] || (() => this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders'))))()
           : null,
       ].filter(Boolean).join(' · ');
@@ -1013,11 +1013,11 @@ export function workFolderView() {
       api.post('/work-folders', this.payload({
         ...this.model,
         // A BU stays at the top; a client goes at the top or into a BU.
-        parent_id: this.model.type === 'business_unit' ? '' : this.model.parent_id,
+        parent_id: this.model.type === 'team' ? '' : this.model.parent_id,
       }))
         .then((response) => {
           toast.success(__('Folder created.'));
-          if (this.model.type === 'business_unit') {
+          if (this.model.type === 'team') {
             // A BU is seen by its members only: choose them right away.
             window.modal.close();
             this.fetch({ reset: true });
@@ -1341,7 +1341,7 @@ export function workFolderView() {
     },
 
     icon(folder) {
-      return { client: 'ti ti-building', business_unit: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
+      return { client: 'ti ti-building', team: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
     },
   }));
 

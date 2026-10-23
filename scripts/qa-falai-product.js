@@ -60,6 +60,7 @@ const expectedProductizedModels = [
   'fal-ai/recraft/v4.1/utility/text-to-image',
   'fal-ai/topaz/upscale/image',
   'fal-ai/topaz/upscale/video',
+  'blackforestlabs/flux-video-upscale',
   'kling/v4',
   'kling/v4/video-to-video/edit',
   'fal-ai/kling-video/v3/standard',

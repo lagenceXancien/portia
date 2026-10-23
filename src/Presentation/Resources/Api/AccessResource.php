@@ -168,7 +168,12 @@ final class AccessResource implements JsonSerializable
         ];
     }
 
-    /** @return array{id:string,first_name:string,last_name:string,name:string,email:?string,avatar:string} */
+    /**
+     * No picture: the panel draws the member's initials. A Gravatar from the
+     * member's id (as before 23/10) never existed and, transparent, hid them.
+     *
+     * @return array{id:string,first_name:string,last_name:string,name:string,email:?string,avatar:null}
+     */
     private function memberData(UserEntity $member): array
     {
         $firstName = trim($member->getFirstName()->value);
@@ -181,8 +186,7 @@ final class AccessResource implements JsonSerializable
             'last_name' => $lastName,
             'name' => trim($firstName . ' ' . $lastName),
             'email' => $email,
-            'avatar' => 'https://www.gravatar.com/avatar/'
-                . md5((string) $member->getId()) . '?d=blank',
+            'avatar' => null,
         ];
     }
 }

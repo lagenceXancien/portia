@@ -44,7 +44,7 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     {
         $this->validator->validateRequest($request, [
             'name' => 'required|string',
-            'type' => 'required|string|in:client,project,business_unit',
+            'type' => 'required|string|in:client,project,team',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
             'parent_id' => 'sometimes|nullable|uuid',
@@ -69,8 +69,8 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         } catch (ValueError $th) {
             throw new ValidationException('Invalid work folder type.', 'type', previous: $th);
         }
-        // A business unit is created by the workspace owner or a manager (trou n°7, Yves 23/10).
-        if ($type === WorkFolderType::BUSINESS_UNIT && !$this->workspaces?->canManageWorkspace($user, $workspace)) {
+        // A team is created by the workspace owner or a manager (trou n°7, Yves 23/10).
+        if ($type === WorkFolderType::TEAM && !$this->workspaces?->canManageWorkspace($user, $workspace)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $summary = property_exists($payload, 'summary') ? ($payload->summary ?: null) : null;

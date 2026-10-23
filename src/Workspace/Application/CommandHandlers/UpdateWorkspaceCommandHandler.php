@@ -72,6 +72,10 @@ class UpdateWorkspaceCommandHandler
             $ws->setAddress($cmd->address);
         }
 
+        if ($cmd->teamLabels !== null) {
+            $ws->setTeamLabels($cmd->teamLabels['singular'], $cmd->teamLabels['plural']);
+        }
+
         if ($cmd->openaiApiKeyChange) {
             $ws->setOpenaiApiKey($this->applyKeyChange(
                 $ws,
