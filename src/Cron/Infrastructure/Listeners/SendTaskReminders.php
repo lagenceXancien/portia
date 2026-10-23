@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cron\Infrastructure\Listeners;
 
-use Cron\Domain\Events\CronEvent;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -27,7 +26,7 @@ final class SendTaskReminders
     ) {
     }
 
-    public function __invoke(CronEvent $event): void
+    public function __invoke(): void
     {
         $now = new DateTime();
         foreach (self::due($this->em, $now) as $task) {

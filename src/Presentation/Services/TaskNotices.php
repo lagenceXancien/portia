@@ -27,15 +27,15 @@ class TaskNotices
     ) {
     }
 
-    public function assigned(WorkFolderTaskEntity $task, UserEntity $by): void
+    public function assigned(WorkFolderTaskEntity $task, UserEntity $giver): void
     {
         $assignee = $task->getAssignee();
-        if ($assignee === null || $assignee->getId()->equals($by->getId())) {
+        if ($assignee === null || $assignee->getId()->equals($giver->getId())) {
             return;
         }
 
         $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
-            ':name' => CommentMentions::name($by),
+            ':name' => CommentMentions::name($giver),
             ':title' => $task->getTitle(),
         ]));
     }
@@ -47,23 +47,25 @@ class TaskNotices
             return;
         }
 
-        $this->tell($task, $assignee, 'task_reminder', fn (): string => __('Reminder: “:title”', [':title' => $task->getTitle()]));
+        $line = fn (): string => __('Reminder: “:title”', [':title' => $task->getTitle()]);
+        $this->tell($task, $assignee, 'task_reminder', $line);
     }
 
     /** @param callable():string $line */
-    private function tell(WorkFolderTaskEntity $task, UserEntity $to, string $kind, callable $line): void
+    private function tell(WorkFolderTaskEntity $task, UserEntity $person, string $kind, callable $line): void
     {
-        $locale = $to->getLanguage()->value;
+        $locale = $person->getLanguage()->value;
         $folder = $task->getFolder();
         $path = '/app/work-folders/' . $folder->getId();
         $text = $this->locales->within($locale, $line);
         $due = $this->locales->within($locale, fn (): ?string => self::due($task->getDueAt()));
         $body = trim($folder->getName() . ($due !== null ? ' · ' . $due : ''));
 
-        $this->notifications->notify((string) $to->getId(), (string) $folder->getWorkspace()->getId(), $kind, $text, $path, $body);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $this->notifications->notify((string) $person->getId(), $workspaceId, $kind, $text, $path, $body);
 
         try {
-            $this->email->sendTemplate($to->requireContactEmail()->value, '@emails/task-notice.twig', [
+            $this->email->sendTemplate($person->requireContactEmail()->value, '@emails/task-notice.twig', [
                 'locale' => $locale,
                 'line' => $text,
                 'folder' => $folder->getName(),

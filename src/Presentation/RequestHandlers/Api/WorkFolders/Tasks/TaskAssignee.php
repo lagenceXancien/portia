@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\WorkFolders\Tasks;
 
-use Access\Domain\ValueObjects\AccessPolicyMode;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
 use Presentation\Validation\ValidationException;
@@ -20,24 +19,29 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
  */
 class TaskAssignee
 {
-    public function __construct(private UserRepositoryInterface $users)
-    {
+    public function __construct(
+        private UserRepositoryInterface $users,
+        private WorkFolderAccessControl $access = new WorkFolderAccessControl(),
+    ) {
     }
 
-    public function resolve(mixed $id, WorkFolderEntity $folder): ?UserEntity
+    public function resolve(mixed $userId, WorkFolderEntity $folder): ?UserEntity
     {
-        if ($id === null || $id === '') {
+        if ($userId === null || $userId === '') {
             return null;
         }
 
         try {
-            $user = $this->users->ofId(new Id((string) $id));
+            $user = $this->users->ofId(new Id((string) $userId));
         } catch (Throwable $th) {
             throw new ValidationException('Unknown person.', 'assignee_id', previous: $th);
         }
 
         if (!$this->canBeAssigned($user, $folder)) {
-            throw new ValidationException('This person cannot see the folder. Share it with them first.', 'assignee_id');
+            throw new ValidationException(
+                'This person cannot see the folder. Share it with them first.',
+                'assignee_id',
+            );
         }
 
         return $user;
@@ -73,10 +77,6 @@ class TaskAssignee
             return false;
         }
 
-        $access = AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
-            ? \Application::make(WorkFolderAccessControl::class)
-            : new WorkFolderAccessControl();
-
-        return $access->isGranted(Permission::WORK_FOLDER_READ, $user, $folder);
+        return $this->access->isGranted(Permission::WORK_FOLDER_READ, $user, $folder);
     }
 }

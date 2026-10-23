@@ -48,13 +48,16 @@ class ListMyTasksRequestHandler extends WorkFolderTaskObjectsApi implements Requ
         $tasks = $this->tasks->filterByWorkspace($workspace)->filterByAssignee($user)->open()
             ->setMaxResults(new MaxResults(self::LIMIT));
         foreach ($tasks as $task) {
-            if (!$task->getFolder()->isTrashed() && $this->assignees->canBeAssigned($user, $task->getFolder())) {
+            $folder = $task->getFolder();
+            if (!$folder->isTrashed() && $this->assignees->canBeAssigned($user, $folder)) {
                 $mine[] = $task;
             }
         }
 
-        usort($mine, static fn (WorkFolderTaskEntity $a, WorkFolderTaskEntity $b): int => [$a->getDueAt() === null, $a->getDueAt()?->getTimestamp(), $a->getSortOrder()]
-            <=> [$b->getDueAt() === null, $b->getDueAt()?->getTimestamp(), $b->getSortOrder()]);
+        $order = static fn (WorkFolderTaskEntity $task): array
+            => [$task->getDueAt() === null, $task->getDueAt()?->getTimestamp(), $task->getSortOrder()];
+        usort($mine, static fn (WorkFolderTaskEntity $left, WorkFolderTaskEntity $right): int
+            => $order($left) <=> $order($right));
 
         $res = new ListResource();
         foreach ($mine as $task) {

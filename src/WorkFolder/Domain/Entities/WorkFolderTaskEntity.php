@@ -15,6 +15,9 @@ use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskPriority;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 
+/**
+ * @SuppressWarnings(PHPMD.TooManyFields) a task's columns, one more with its assignee (trou n°8)
+ */
 #[ORM\Entity]
 #[ORM\Table(name: 'work_folder_task')]
 #[ORM\Index(columns: ['folder_id', 'status'], name: 'IDX_WORK_FOLDER_TASK_FOLDER_STATUS')]
