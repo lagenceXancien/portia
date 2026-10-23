@@ -24626,6 +24626,72 @@
                     }
                 }
             }
+        },
+        "/work-folder-tasks/mine": {
+            "get": {
+                "summary": "List My Tasks",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-170892b530c7c578",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ListMyTasksRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/{folder_id}/tasks/assignees": {
+            "get": {
+                "summary": "List Task Assignees",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-fea94d63f8725d68",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ListTaskAssigneesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29198,8 +29264,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 459,
-        "generated_operation_count": 420,
+        "operation_count": 461,
+        "generated_operation_count": 422,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

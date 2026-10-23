@@ -172,6 +172,7 @@ const blankTask = () => ({
   priority: 'normal',
   due_at: '',
   remind_at: '',
+  assignee_id: '',
 });
 
 const blankFolderProfile = () => ({
@@ -320,6 +321,39 @@ const blankInspector = () => ({
 });
 
 export function workFolderView() {
+  // « My tasks » (trou n°8): the open tasks I must do, every folder, the earliest due first.
+  Alpine.data('myTasks', () => ({
+    tasks: [],
+    loading: true,
+
+    init() {
+      api.get('/work-folder-tasks/mine')
+        .then((response) => {
+          this.tasks = response.data.data || [];
+        })
+        .finally(() => {
+          this.loading = false;
+        });
+    },
+
+    complete(task) {
+      api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
+        .then(() => {
+          this.tasks = this.tasks.filter((current) => current.id !== task.id);
+          toast.success(__('Task completed.'));
+        });
+    },
+
+    isLate(task) {
+      return Boolean(task.due_at) && task.due_at * 1000 < new Date().setHours(0, 0, 0, 0);
+    },
+
+    formatDate(value) {
+      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
+        .format(new Date(value * 1000));
+    },
+  }));
+
   Alpine.data('workFolders', () => ({
     ...folderMover(),
     folders: [],
@@ -1399,6 +1433,9 @@ export function workFolderView() {
     },
     taskComposerOpen: false,
     taskFilter: 'open',
+    // Who a task can be given to: members who see this folder (trou n°8).
+    taskAssignees: [],
+    taskAssigneesRequest: null,
     // Projects and subfolders show above the tabs; the tabs hold the work.
     activePanel: initialFolder?.type === 'client' ? 'documents' : 'tasks',
     isProcessing: false,
@@ -2644,7 +2681,23 @@ export function workFolderView() {
       }
 
       this.taskComposerOpen = true;
+      this.fetchTaskAssignees().then(() => {
+        this.taskModel.assignee_id ||= this.myId();
+      });
       this.$nextTick(() => this.$refs.taskTitle?.focus());
+    },
+
+    // Who a task can be given to, read once per page: members who see this folder (trou n°8).
+    fetchTaskAssignees() {
+      this.taskAssigneesRequest ||= api.get(this.endpoint('tasks/assignees'))
+        .then((response) => {
+          this.taskAssignees = response.data.data || [];
+        })
+        .catch(() => {
+          this.taskAssigneesRequest = null;
+        });
+
+      return this.taskAssigneesRequest;
     },
 
     cancelTaskComposer() {
@@ -2759,6 +2812,7 @@ export function workFolderView() {
           ? (this.taskModel.due_at || '')
           : (this.taskModel.due_at || parsed.due_at || ''),
         remind_at: this.taskModel.remind_at,
+        assignee_id: this.taskModel.assignee_id,
       };
 
       return this.payload(payload);
@@ -2777,7 +2831,9 @@ export function workFolderView() {
         priority: task.priority || 'normal',
         due_at: this.dateInputValue(task.due_at),
         remind_at: this.dateInputValue(task.remind_at),
+        assignee_id: task.assignee?.id || '',
       };
+      this.fetchTaskAssignees();
       window.modal.open('work-folder-task-edit');
     },
 
@@ -2794,6 +2850,9 @@ export function workFolderView() {
         due_at: this.taskEditModel.due_at || '',
         remind_at: this.taskEditModel.remind_at || '',
       };
+      if (this.taskEditModel.assignee_id) {
+        payload.assignee_id = this.taskEditModel.assignee_id;
+      }
 
       if (!payload.title) {
         toast.error(__('The task title is required.'));
@@ -2967,6 +3026,10 @@ export function workFolderView() {
           return task.status === 'waiting';
         }
 
+        if (this.taskFilter === 'mine') {
+          return task.status !== 'done' && task.status !== 'cancelled' && task.assignee?.id === this.myId();
+        }
+
         if (this.taskFilter === 'today') {
           return task.status !== 'done' && this.isSameDay(task.due_at, new Date());
         }
@@ -2985,10 +3048,15 @@ export function workFolderView() {
         today: __('No tasks scheduled for today. Add a date to a task to see it here.'),
         upcoming: __('Tasks with a future due date will show up here.'),
         waiting: __('Pending tasks will stay grouped here.'),
+        mine: __('No open task is yours in this folder.'),
         done: __('Completed tasks will remain available here.'),
       };
 
       return messages[this.taskFilter] || messages.open;
+    },
+
+    myId() {
+      return Alpine.store('user')?.id || '';
     },
 
     isSameDay(timestamp, date) {

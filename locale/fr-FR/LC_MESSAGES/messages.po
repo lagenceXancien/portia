@@ -47139,3 +47139,57 @@ msgstr "Pluriel"
 
 msgid "Changes saved."
 msgstr "Modifications enregistrées."
+
+msgid ":name gave you the task “:title”"
+msgstr ":name vous a confié la tâche « :title »"
+
+msgid "Reminder: “:title”"
+msgstr "Rappel : « :title »"
+
+msgid "Due :date"
+msgstr "Échéance le :date"
+
+msgid "to see the task. Sign-in required."
+msgstr "pour voir la tâche. Connexion requise."
+
+msgid "Unknown person."
+msgstr "Personne inconnue."
+
+msgid "This person cannot see the folder. Share it with them first."
+msgstr "Cette personne n’a pas accès au dossier. Partagez-le-lui d’abord."
+
+msgctxt "button"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "nav"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "title"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "heading"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "label"
+msgid "Assignee"
+msgstr "Responsable"
+
+msgctxt "label"
+msgid "Late"
+msgstr "En retard"
+
+msgid "No open task is yours in this folder."
+msgstr "Aucune tâche ouverte ne vous est confiée dans ce dossier."
+
+msgid "The open tasks you must do, in every folder. The earliest due date first."
+msgstr "Les tâches ouvertes qui vous sont confiées, dans tous les dossiers. Les échéances les plus proches d’abord."
+
+msgid "When someone gives you a task, it shows up here."
+msgstr "Quand on vous confie une tâche, elle apparaît ici."
+
+msgid "Task completed."
+msgstr "Tâche terminée."

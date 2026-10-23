@@ -222,7 +222,7 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['workFolders', 'workFolderDetail'],
+        names: ['workFolders', 'workFolderDetail', 'myTasks'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {

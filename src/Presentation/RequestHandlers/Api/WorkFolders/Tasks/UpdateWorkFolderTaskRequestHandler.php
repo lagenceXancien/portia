@@ -13,6 +13,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkFolderTaskResource;
+use Presentation\Services\TaskNotices;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -31,7 +32,9 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
 {
     public function __construct(
         private Validator $validator,
-        private WorkFolderTaskRepositoryInterface $tasks
+        private WorkFolderTaskRepositoryInterface $tasks,
+        private ?TaskAssignee $assignees = null,
+        private ?TaskNotices $notices = null,
     ) {
     }
 
@@ -44,6 +47,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             'priority' => 'sometimes|string|in:low,normal,high,urgent',
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
+            'assignee_id' => 'sometimes|nullable|uuid',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
@@ -88,6 +92,11 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setRemindAt($this->date($payload->remind_at, 'remind_at'));
         }
 
+        $before = (string) $task->getAssignee()?->getId();
+        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+            $task->setAssignee($this->assignees->resolve($payload->assignee_id, $task->getFolder()));
+        }
+
         if (property_exists($payload, 'sort_order')) {
             $task->setSortOrder((int) $payload->sort_order);
         }
@@ -100,6 +109,9 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
 
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
+        if ((string) $task->getAssignee()?->getId() !== $before) {
+            $this->notices?->assigned($task, $user);
+        }
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }
