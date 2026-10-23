@@ -127,7 +127,7 @@
 
 					<template x-for="grant in (state?.grants?.members || [])" :key="grant.user.id">
 						<div class="flex gap-4 items-center box">
-							<x-avatar :title="memberLabel(grant.user)" :src="grant.user.avatar"></x-avatar>
+							<x-avatar :title="grant.user.name || grant.user.email" :src="grant.user.avatar"></x-avatar>
 
 							<div class="min-w-0 grow">
 								<div class="font-bold truncate" x-text="grant.user.name || grant.user.email || grant.user.id"></div>
