@@ -50,7 +50,9 @@ final class SendTaskReminders
         return $em->createQueryBuilder()
             ->select('t')
             ->from(WorkFolderTaskEntity::class, 't')
+            ->join('t.folder', 'f')
             ->where('t.assignee IS NOT NULL')
+            ->andWhere('f.deletedAt IS NULL')
             ->andWhere('t.reminderSentAt IS NULL')
             ->andWhere('t.status NOT IN (:closed)')
             ->andWhere('(t.remindAt IS NOT NULL AND t.remindAt <= :now AND t.remindAt > :dayAgo)'

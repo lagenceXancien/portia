@@ -48,7 +48,7 @@ class ListMyTasksRequestHandler extends WorkFolderTaskObjectsApi implements Requ
         $tasks = $this->tasks->filterByWorkspace($workspace)->filterByAssignee($user)->open()
             ->setMaxResults(new MaxResults(self::LIMIT));
         foreach ($tasks as $task) {
-            if ($this->assignees->canBeAssigned($user, $task->getFolder())) {
+            if (!$task->getFolder()->isTrashed() && $this->assignees->canBeAssigned($user, $task->getFolder())) {
                 $mine[] = $task;
             }
         }

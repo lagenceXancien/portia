@@ -118,6 +118,9 @@ final class TaskAssigneeTest extends TestCase
             if ($status) {
                 $task->setStatus($status);
             }
+            if ($title === 'in the trash') {
+                $task->getFolder()->trash($owner);
+            }
             $em->persist($task);
         };
         $make('reminder now', '2026-10-23 11:59', null);
@@ -127,6 +130,7 @@ final class TaskAssigneeTest extends TestCase
         $make('already overdue', null, '2026-10-20 09:00');
         $make('due next week', null, '2026-10-30 09:00');
         $make('done', '2026-10-23 11:59', null, WorkFolderTaskStatus::DONE);
+        $make('in the trash', '2026-10-23 11:59', null);
         $em->flush();
 
         $titles = static fn (array $tasks): array => array_map(static fn (WorkFolderTaskEntity $t): string => $t->getTitle(), $tasks);
