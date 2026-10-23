@@ -146,9 +146,9 @@
 
 					<div class="flex gap-2 items-center" x-show="availableMembers().length > 0">
 						<select class="input input-sm grow" x-model="memberId" aria-label="{{ p__('label', 'Workspace member') }}">
-							<option value="">{{ p__('input-value', 'Select a member') }}</option>
+							<option value="" data-placeholder>{{ p__('input-value', 'Select a member') }}</option>
 							<template x-for="member in availableMembers()" :key="member.id">
-								<option :value="member.id" x-text="memberLabel(member)"></option>
+								<option :value="member.id" x-text="member.name || member.email || member.id" :data-avatar="member.avatar || ''" :data-description="member.name && member.email ? member.email : ''"></option>
 							</template>
 						</select>
 
@@ -211,9 +211,9 @@
 
 					<div class="flex gap-2 items-center">
 						<select class="input input-sm grow" x-model="transferUserId" aria-label="{{ p__('label', 'Transfer ownership') }}">
-							<option value="">{{ p__('input-value', 'Select the new owner') }}</option>
+							<option value="" data-placeholder>{{ p__('input-value', 'Select the new owner') }}</option>
 							<template x-for="member in transferCandidates()" :key="member.id">
-								<option :value="member.id" x-text="memberLabel(member)"></option>
+								<option :value="member.id" x-text="member.name || member.email || member.id" :data-avatar="member.avatar || ''" :data-description="member.name && member.email ? member.email : ''"></option>
 							</template>
 						</select>
 

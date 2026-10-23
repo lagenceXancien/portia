@@ -189,6 +189,18 @@ function cleanupInstances() {
 }
 
 function createAvatar(option) {
+    // A person (`data-avatar`, even empty): their picture, or their initials.
+    if (typeof option?.avatar === 'string') {
+        const avatar = document.createElement('x-avatar');
+        avatar.className = 'select-enhanced-avatar avatar-sm';
+        avatar.setAttribute('title', option.label || '');
+        if (option.avatar) {
+            avatar.setAttribute('src', option.avatar);
+        }
+
+        return avatar;
+    }
+
     if (!option?.icon && !option?.color) {
         return null;
     }
@@ -302,7 +314,7 @@ class EnhancedSelect {
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['disabled', 'label', 'selected', 'value', 'data-icon', 'data-color'],
+            attributeFilter: ['disabled', 'label', 'selected', 'value', 'data-icon', 'data-color', 'data-avatar', 'data-description'],
         });
 
         this.bindLabels();
@@ -322,6 +334,11 @@ class EnhancedSelect {
             selected: option.selected,
             icon: option.dataset.icon || '',
             color: option.dataset.color || '',
+            // A second, dimmed line (a person's email) and a picture: share-panel.twig.
+            avatar: option.hasAttribute('data-avatar') ? option.dataset.avatar : null,
+            description: option.dataset.description || '',
+            // The prompt (« Select a member »): the trigger reads it, the list leaves it out.
+            placeholder: option.hasAttribute('data-placeholder'),
         }));
     }
 
@@ -342,6 +359,8 @@ class EnhancedSelect {
                     isSelectableOption(option) ? '1' : '0',
                     option.dataset.icon || '',
                     option.dataset.color || '',
+                    option.dataset.avatar ?? '-',
+                    option.dataset.description || '',
                 ].join('::')
             )).join('|'),
         ].join('||');
@@ -356,13 +375,15 @@ class EnhancedSelect {
 
     getFilteredOptions() {
         const needle = this.query.trim().toLocaleLowerCase();
+        const choices = this.options.filter((option) => !option.placeholder);
 
         if (!needle) {
-            return this.options;
+            return choices;
         }
 
-        return this.options.filter((option) => (
+        return choices.filter((option) => (
             option.label.toLocaleLowerCase().includes(needle)
+            || option.description.toLocaleLowerCase().includes(needle)
         ));
     }
 
@@ -585,7 +606,18 @@ class EnhancedSelect {
             const label = document.createElement('span');
             label.className = 'select-enhanced-option-label';
             label.textContent = option.label || __('Choose');
-            button.appendChild(label);
+
+            if (option.description) {
+                const text = document.createElement('span');
+                text.className = 'select-enhanced-option-text';
+                const description = document.createElement('span');
+                description.className = 'select-enhanced-option-description';
+                description.textContent = option.description;
+                text.append(label, description);
+                button.appendChild(text);
+            } else {
+                button.appendChild(label);
+            }
 
             if (option.selected) {
                 const icon = document.createElement('i');

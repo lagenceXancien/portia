@@ -101,6 +101,22 @@ test.describe.serial('studio batch', () => {
         expect(new Set(tops).size).toBe(2);
         await page.screenshot({ path: path.join(outputDir, '03-launched-desktop.png') });
 
+        // Once done, two of them picked for a montage: V5's rounded square, numbered.
+        await page.evaluate(`${data}.creations.forEach((item, i) => {
+            item.state = 3;
+            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 160, height: 90 };
+        })`);
+        const picks = row.locator('button[role="checkbox"]');
+        await row.locator('button.rounded-2xl').first().hover();
+        await expect(picks.first()).toBeVisible();
+        await picks.nth(0).click();
+        await picks.nth(2).click();
+        await expect(picks.nth(0).locator('i')).toHaveClass(/ti-square-rounded-number-1-filled/);
+        await expect(picks.nth(2).locator('i')).toHaveClass(/ti-square-rounded-number-2-filled/);
+        await expect(picks.nth(1).locator('i')).toHaveClass(/ti-square-rounded(?!-)/);
+        await page.mouse.move(5, 5);
+        await page.screenshot({ path: path.join(outputDir, '05-montage-pick-desktop.png') });
+
         // On a phone the same choices sit in the settings.
         await page.setViewportSize({ width: 412, height: 915 });
         await studio(page);

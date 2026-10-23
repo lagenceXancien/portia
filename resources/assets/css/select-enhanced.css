@@ -133,6 +133,19 @@
   @apply min-w-0 flex-1 whitespace-normal break-words leading-5;
 }
 
+/* A person: name, then their email, dimmed (data-description). */
+.select-enhanced-option-text {
+  @apply flex min-w-0 flex-1 flex-col;
+}
+
+.select-enhanced-option-text .select-enhanced-option-label {
+  @apply truncate font-medium;
+}
+
+.select-enhanced-option-description {
+  @apply truncate text-xs leading-4 text-content-dimmed;
+}
+
 /* Same row as a V5 .menu-item, with its green check on the chosen option. */
 .select-enhanced-option-check {
   @apply shrink-0 ms-auto text-base text-success;
