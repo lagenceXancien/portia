@@ -47431,3 +47431,101 @@ msgstr "Le rôle a été créé."
 
 msgid "The role has been saved."
 msgstr "Le rôle a été enregistré."
+
+# Rôles admin personnalisés, lot 5 : journal du back-office.
+msgctxt "nav"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgctxt "title"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgctxt "heading"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgid "Who changed a role, gave a role to an account or changed an account, and when. The log is sealed: nothing here can be edited."
+msgstr "Qui a modifié un rôle, attribué un rôle à un compte ou modifié un compte, et quand. Le journal est scellé : rien ici ne peut être modifié."
+
+msgctxt "label"
+msgid "Event"
+msgstr "Événement"
+
+msgctxt "input-value"
+msgid "All events"
+msgstr "Tous les événements"
+
+msgctxt "audit-event"
+msgid "admin.role_changed"
+msgstr "Changement de rôle"
+
+msgctxt "audit-event"
+msgid "admin.role_assigned"
+msgstr "Attribution de rôle"
+
+msgctxt "audit-event"
+msgid "admin.account_change"
+msgstr "Modification de compte"
+
+msgid "Nothing has been logged yet."
+msgstr "Rien n'a encore été journalisé."
+
+msgctxt "label"
+msgid "By"
+msgstr "Par"
+
+msgid "Unknown account"
+msgstr "Compte inconnu"
+
+msgid "Role created"
+msgstr "Rôle créé"
+
+msgid "Role changed"
+msgstr "Rôle modifié"
+
+msgid "Role deleted"
+msgstr "Rôle supprimé"
+
+msgid "Role duplicated"
+msgstr "Rôle dupliqué"
+
+msgid "Role given to an account"
+msgstr "Rôle attribué à un compte"
+
+msgid "Account changed"
+msgstr "Compte modifié"
+
+msgid "Rights added: :rights"
+msgstr "Droits ajoutés : :rights"
+
+msgid "Rights removed: :rights"
+msgstr "Droits retirés : :rights"
+
+msgid "Previous role: :role"
+msgstr "Rôle précédent : :role"
+
+msgid "New role: :role"
+msgstr "Nouveau rôle : :role"
+
+msgid "Status: :status"
+msgstr "Statut : :status"
+
+msgid "Inactive"
+msgstr "Inactif"
+
+msgid "Back-office access: :role"
+msgstr "Accès au back-office : :role"
+
+msgctxt "admin-permission"
+msgid "Read the back-office log"
+msgstr "Lire le journal du back-office"
+
+msgid "Read the log of the changes made in the back-office: roles, assignments, accounts."
+msgstr "Lire le journal des modifications faites dans le back-office : rôles, attributions, comptes."
+
+msgid "Unknown event."
+msgstr "Événement inconnu."
+
+msgid "No role"
+msgstr "Aucun rôle"

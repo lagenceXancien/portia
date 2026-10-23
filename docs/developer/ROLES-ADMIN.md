@@ -48,10 +48,10 @@ Règles :
 Dix-huit modules, chacun avec voir et gérer : dashboard, analytics,
 feedback, catalog, assistants, agents, connectors, voices, models, plans,
 orders, coupons, affiliates, users, workspaces, extensions, settings,
-system. Sept actions sensibles, décochées sur tous les modèles :
+system. Huit actions sensibles, décochées sur tous les modèles :
 `admin.roles.manage`, `admin.settings.secrets`, `admin.users.delete`,
 `admin.payouts.approve`, `admin.system.update`, `admin.content.bypass`,
-`admin.alerts.receive`.
+`admin.alerts.receive` et, depuis le lot 5, `admin.audit.view`.
 
 Les libellés anglais sont dans `AdminPermission::LABELS` ; la traduction
 française est dans `locale/fr-FR/LC_MESSAGES/messages.po` sous le contexte
@@ -248,6 +248,34 @@ qu'elle existe. `ContentBypassTest` vérifie le critère du lot : un compte
 Support est refusé, un Super administrateur et un rôle portant le droit
 ouvrent la bibliothèque d'un autre utilisateur.
 
+## Le journal du back-office (lot 5)
+
+La page `/admin/audit`, entrée « Journal du back-office » de la section
+Comptes, lit les événements `admin.*` du journal de sécurité scellé, du
+plus récent au plus ancien. Elle et son API `GET /admin/api/audit`
+demandent `admin.audit.view`, une action sensible que seul le Super
+administrateur porte d'office. Aucune migration : le rôle système a tout
+par construction, et les modèles gardent leurs actions sensibles
+décochées.
+
+| Objet | Où |
+| --- | --- |
+| Lecture du journal, noms derrière les pseudonymes | `User/Application/Services/AdminJournal` |
+| Détails de chaque événement, rôles nommés | `User/Application/Services/AdminJournalDetails` |
+| API, filtre `event` et page suivante `before` | `RequestHandlers/Admin/Api/AuditLogRequestHandler` |
+| Page | `RequestHandlers/Admin/AuditView`, gabarit `templates/admin/audit.twig`, script `resources/assets/js/admin/audit.js` |
+
+Trois événements y apparaissent : `admin.role_changed`,
+`admin.role_assigned` et `admin.account_change`. Le journal ne garde que
+des pseudonymes. `AdminJournal` les recalcule pour tous les rôles et tous
+les comptes du back-office, puis parcourt les autres comptes jusqu'à les
+avoir tous trouvés, dans une limite de 5 000 comptes par page. Un rôle
+supprimé garde le nom que l'événement a écrit avec lui ; un compte
+introuvable s'affiche « Compte inconnu ».
+
+Sans trousseau `AUDIT_LOG_HMAC_KEYS`, rien n'est écrit ni nommé : la page
+reste vide sans erreur.
+
 ## Migration et installation
 
 `Version46810` crée `admin_role`, ajoute `user.admin_role_id` (clé
@@ -268,7 +296,7 @@ rien.
 | 2. Affichage | `hidden_urls` rempli depuis la table, fonction Twig `admin_can`, boutons d'écriture masqués, page 403, cartes du tableau de bord | livré |
 | 3. Écran Rôles | pages et API `/admin/roles`, champ « Accès au back-office » sur la fiche utilisateur, six garde-fous, journal | livré |
 | 4. Hors `/admin` | remplacement des tests `Role::ADMIN` de l'application par `canAdmin()`, alertes | livré |
-| 5. Journal (option) | page `/admin/audit` | à décider |
+| 5. Journal | page `/admin/audit`, droit `admin.audit.view` | livré |
 
 Depuis le lot 3, la fiche utilisateur choisit le rôle dans une liste ; les
 boutons radio Utilisateur / Admin des lots 1 et 2 ont disparu.

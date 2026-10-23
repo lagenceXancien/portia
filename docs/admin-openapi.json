@@ -16566,6 +16566,34 @@
                     }
                 }
             }
+        },
+        "/audit": {
+            "get": {
+                "summary": "Audit Log",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-dac37a8b29b82d1a",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AuditLogRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -19521,8 +19549,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 166,
-        "generated_operation_count": 120,
+        "operation_count": 167,
+        "generated_operation_count": 121,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

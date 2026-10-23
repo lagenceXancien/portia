@@ -205,6 +205,10 @@ class Helper
         $item = new Item('/admin/roles', p__('nav', 'Roles'), 'shield-lock');
         $r->item('admin.accounts', $item);
 
+        // Shown only to the roles holding admin.audit.view (admin roles, lot 5).
+        $item = new Item('/admin/audit', p__('nav', 'Back-office log'), 'history');
+        $r->item('admin.accounts', $item);
+
 
         $item = new Item('/admin/plugins', p__('nav', 'Plugins'), 'puzzle');
         $r->item('admin.platform', $item);

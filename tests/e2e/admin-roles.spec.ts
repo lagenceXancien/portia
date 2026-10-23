@@ -79,6 +79,19 @@ test('A role given to a new account narrows its back-office', async ({ browser, 
   expect(refused.status()).toBe(409);
   expect((await refused.json()).code).toBe('role_in_use');
 
+  // The back-office log names the assignment, its author and its account (lot 5).
+  const log = await admin.request.get('/admin/api/audit?event=admin.role_assigned');
+  expect(log.status()).toBe(200);
+  const assignment = (await log.json()).data.find(
+    (entry: { subject: { email: string } | null }) => entry.subject?.email === accountEmail,
+  );
+  expect(assignment?.details.new_role).toBe(role.name);
+  expect(assignment?.actor?.email).toBe(`administrator-${email}`);
+  const logPage = await admin.newPage();
+  await logPage.goto('/admin/audit');
+  await expect(logPage.getByText(accountEmail).first()).toBeVisible();
+  await logPage.screenshot({ path: 'test-results/admin-roles/journal.png', fullPage: true });
+
   // The new account sees only its sections.
   const member = await signIn(browser, baseURL, accountEmail);
   const page = await member.newPage();
@@ -91,6 +104,9 @@ test('A role given to a new account narrows its back-office', async ({ browser, 
   expect(links).not.toContain('/admin/agents');
   expect(links).not.toContain('/admin/settings');
   expect(links).not.toContain('/admin/roles');
+  expect(links).not.toContain('/admin/audit');
+  // Without admin.audit.view the log stays closed.
+  expect((await member.request.get('/admin/api/audit')).status()).toBe(403);
   await page.screenshot({ path: 'test-results/admin-roles/menu-reduit.png' });
   // Read only on users: the dashboard shows the status without its switch.
   await expect(page.locator('input[name="status"]')).toHaveCount(0);

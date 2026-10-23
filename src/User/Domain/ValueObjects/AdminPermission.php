@@ -61,6 +61,7 @@ enum AdminPermission: string
     case SYSTEM_UPDATE = 'admin.system.update';
     case CONTENT_BYPASS = 'admin.content.bypass';
     case ALERTS_RECEIVE = 'admin.alerts.receive';
+    case AUDIT_VIEW = 'admin.audit.view';
 
     /** The modules of the admin, in the order of the menu. */
     public const MODULES = [
@@ -89,12 +90,13 @@ enum AdminPermission: string
         'admin.system.update' => 'Install an update of the platform and clear its cache.',
         'admin.content.bypass' => "Open the content and the workspaces of users without being a member.",
         'admin.alerts.receive' => 'Receive the alerts of the AI providers and of the operators.',
+        'admin.audit.view' => 'Read the log of the changes made in the back-office: roles, assignments, accounts.',
     ];
 
     /** Keys of the sensitive actions: a « manage » never implies them. */
     public const SENSITIVE = [
         'admin.roles.manage', 'admin.settings.secrets', 'admin.users.delete', 'admin.payouts.approve',
-        'admin.system.update', 'admin.content.bypass', 'admin.alerts.receive',
+        'admin.system.update', 'admin.content.bypass', 'admin.alerts.receive', 'admin.audit.view',
     ];
 
     /**
@@ -136,5 +138,6 @@ enum AdminPermission: string
         'admin.system.update' => 'Run an update or clear the cache',
         'admin.content.bypass' => "Open users' content and workspaces",
         'admin.alerts.receive' => 'Receive provider and operator alerts',
+        'admin.audit.view' => 'Read the back-office log',
     ];
 }

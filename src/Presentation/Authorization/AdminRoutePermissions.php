@@ -98,6 +98,8 @@ final class AdminRoutePermissions
     private const ACTIONS = [
         '* /admin/roles' => AdminPermission::ROLES_MANAGE,
         '* /admin/api/roles' => AdminPermission::ROLES_MANAGE,
+        '* /admin/audit' => AdminPermission::AUDIT_VIEW,
+        '* /admin/api/audit' => AdminPermission::AUDIT_VIEW,
         'DELETE /admin/api/users/*' => AdminPermission::USERS_DELETE,
         'PATCH /admin/api/payouts/*' => AdminPermission::PAYOUTS_APPROVE,
         'POST /admin/api/payouts/*' => AdminPermission::PAYOUTS_APPROVE,
