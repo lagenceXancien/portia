@@ -6,7 +6,7 @@ namespace Tests\Unit\Presentation;
 
 use Application;
 use Easy\Container\Container;
-use Migrations\MySql\Version46790 as Catalogue;
+use Migrations\MySql\Version46810 as Catalogue;
 use PHPUnit\Framework\TestCase;
 use Presentation\Authorization\AdminAccess;
 use Presentation\Authorization\AdminAccessExtension;
@@ -27,7 +27,7 @@ use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
 
-require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46790.php';
+require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46810.php';
 
 /**
  * Admin roles, lot 2: the admin shows only what the role opens. The menu is
