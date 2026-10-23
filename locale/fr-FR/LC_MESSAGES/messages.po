@@ -47060,3 +47060,116 @@ msgstr "Ce rôle vient d’un groupe Microsoft."
 
 msgid "All members"
 msgstr "Tous les membres"
+
+# Rôles admin personnalisés (lot 1, 22/10) : libellés du catalogue des droits, affichés au lot 3 avec p__('admin-permission', …).
+msgctxt "admin-permission"
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+msgctxt "admin-permission"
+msgid "Analytics and usage logs"
+msgstr "Statistiques et journaux d’usage"
+
+msgctxt "admin-permission"
+msgid "Result feedback"
+msgstr "Retours sur les résultats"
+
+msgctxt "admin-permission"
+msgid "Categories, templates and seeds"
+msgstr "Catégories, modèles et jeux de départ"
+
+msgctxt "admin-permission"
+msgid "Assistants and coach"
+msgstr "Assistants et coach"
+
+msgctxt "admin-permission"
+msgid "Agents, routines and missions"
+msgstr "Agents, routines et missions"
+
+msgctxt "admin-permission"
+msgid "Connectors"
+msgstr "Connecteurs"
+
+msgctxt "admin-permission"
+msgid "Voices"
+msgstr "Voix"
+
+msgctxt "admin-permission"
+msgid "Models, provider alerts and watch"
+msgstr "Modèles IA, alertes fournisseurs et veille"
+
+msgctxt "admin-permission"
+msgid "Plans"
+msgstr "Plans"
+
+msgctxt "admin-permission"
+msgid "Orders and subscriptions"
+msgstr "Commandes et abonnements"
+
+msgctxt "admin-permission"
+msgid "Coupons"
+msgstr "Coupons"
+
+msgctxt "admin-permission"
+msgid "Affiliates and payouts"
+msgstr "Affiliés et paiements"
+
+msgctxt "admin-permission"
+msgid "Users"
+msgstr "Utilisateurs"
+
+msgctxt "admin-permission"
+msgid "Workspaces"
+msgstr "Espaces"
+
+msgctxt "admin-permission"
+msgid "Plugins and themes"
+msgstr "Extensions et thèmes"
+
+msgctxt "admin-permission"
+msgid "Settings without secrets"
+msgstr "Réglages sans secrets"
+
+msgctxt "admin-permission"
+msgid "Status and update"
+msgstr "État et mise à jour"
+
+msgctxt "admin-permission"
+msgid "Create, edit and assign admin roles"
+msgstr "Créer, modifier et attribuer les rôles admin"
+
+msgctxt "admin-permission"
+msgid "Settings with keys or secrets"
+msgstr "Réglages avec clés ou secrets"
+
+msgctxt "admin-permission"
+msgid "Delete an account"
+msgstr "Supprimer un compte"
+
+msgctxt "admin-permission"
+msgid "Approve an affiliate payout"
+msgstr "Valider un paiement d’affiliation"
+
+msgctxt "admin-permission"
+msgid "Run an update or clear the cache"
+msgstr "Lancer une mise à jour ou vider le cache"
+
+msgctxt "admin-permission"
+msgid "Open users' content and workspaces"
+msgstr "Ouvrir les contenus et les espaces des utilisateurs"
+
+msgctxt "admin-permission"
+msgid "Receive provider and operator alerts"
+msgstr "Recevoir les alertes fournisseurs et opérateurs"
+
+msgid "An admin role is required to open the back-office."
+msgstr "Un rôle admin est nécessaire pour ouvrir le back-office."
+
+msgid "This admin role does not exist."
+msgstr "Ce rôle admin n’existe pas."
+
+msgid "You do not have access to this page."
+msgstr "Vous n’avez pas accès à cette page."
+
+msgid "The system admin role cannot be modified."
+msgstr "Le rôle système ne peut pas être modifié."

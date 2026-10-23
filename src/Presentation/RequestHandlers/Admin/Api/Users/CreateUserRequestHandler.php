@@ -18,6 +18,8 @@ use User\Application\Commands\CreateUserCommand;
 use Presentation\Resources\Admin\Api\UserResource;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
+use User\Domain\Exceptions\AdminRoleNotFoundException;
+use User\Domain\Exceptions\AdminRoleRequiredException;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
@@ -69,9 +71,7 @@ class CreateUserRequestHandler extends UserApi implements
             $cmd->setStatus((int) $payload->status);
         }
 
-        if (property_exists($payload, 'role')) {
-            $cmd->setRole((int) $payload->role);
-        }
+        $this->readBackOfficeAccess($cmd, $payload);
 
         if (property_exists($payload, 'workspace_cap')) {
             $cmd->setWorkspaceCap(
@@ -89,12 +89,26 @@ class CreateUserRequestHandler extends UserApi implements
                 param: 'email',
                 previous: $th
             );
+        } catch (AdminRoleNotFoundException | AdminRoleRequiredException $th) {
+            throw $this->adminRoleRefused($th);
         }
 
         return new JsonResponse(
             new UserResource($user),
             StatusCode::CREATED
         );
+    }
+
+    /** The ADMIN flag and the back-office role travel together (admin roles, lot 1). */
+    private function readBackOfficeAccess(CreateUserCommand $cmd, object $payload): void
+    {
+        if (property_exists($payload, 'role')) {
+            $cmd->setRole((int) $payload->role);
+        }
+
+        if (property_exists($payload, 'admin_role_id')) {
+            $cmd->setAdminRoleId($payload->admin_role_id ?: null);
+        }
     }
 
     /**
@@ -119,7 +133,8 @@ class CreateUserRequestHandler extends UserApi implements
             'role' => 'integer|in:' . implode(",", array_map(
                 fn(Role $type) => $type->value,
                 Role::cases()
-            ))
+            )),
+            'admin_role_id' => 'nullable|uuid',
         ]);
     }
 }

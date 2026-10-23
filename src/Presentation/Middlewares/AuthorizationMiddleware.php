@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Presentation\Authorization\AdminRoutePermissions;
+use Presentation\Exceptions\ForbiddenException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\UnauthorizedException;
 use Psr\Http\Message\ServerRequestInterface;
@@ -11,11 +13,14 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
 
 class AuthorizationMiddleware implements MiddlewareInterface
 {
+    public function __construct(private AdminRoutePermissions $routes = new AdminRoutePermissions())
+    {
+    }
+
     /**
      * @param ServerRequestInterface $request 
      * @param RequestHandlerInterface $handler 
@@ -43,16 +48,41 @@ class AuthorizationMiddleware implements MiddlewareInterface
             throw new UnauthorizedException();
         }
 
-        if (self::under($path, '/admin') && $user->getRole() !== Role::ADMIN) {
-            // Connecté mais pas admin : une page d'admin renvoie vers l'app. Le 401
-            // envoyait vers la connexion en effaçant le cookie, donc déconnectait (24/09).
+        if (self::under($path, '/admin')) {
+            $refusal = $this->adminGates($user, $path, $request->getMethod());
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+
+        return $handler->handle($request);
+    }
+
+    /**
+     * Second gate, an admin role; third gate, the role holds the right of
+     * this URL (admin roles, lot 1). Null when both open.
+     *
+     * @throws HttpException
+     */
+    private function adminGates(UserEntity $user, string $path, string $method): ?ResponseInterface
+    {
+        // Connecté mais pas admin : une page d'admin renvoie vers l'app. Le 401
+        // envoyait vers la connexion en effaçant le cookie, donc déconnectait (24/09).
+        $role = $user->isAdmin() ? $user->getAdminRole() : null;
+        if ($role === null) {
             if (!str_starts_with($path, '/admin/api')) {
                 return new \Laminas\Diactoros\Response\RedirectResponse('/app');
             }
             throw new UnauthorizedException();
         }
 
-        return $handler->handle($request);
+        // An URL the table does not know is closed to everyone but the system role.
+        $required = $this->routes->required($path, $method);
+        if ($required === null ? !$role->isSystem() : !$user->canAdmin($required)) {
+            throw new ForbiddenException($required);
+        }
+
+        return null;
     }
 
     private static function under(string $path, string $prefix): bool

@@ -16,6 +16,11 @@ use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\RequestHandlers\Admin\Api\Options\SaveOptionsRequestHandler;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Helpers\ImageUploadHelper;
+use User\Domain\Entities\AdminRoleEntity;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Email;
+use User\Domain\ValueObjects\FirstName;
+use User\Domain\ValueObjects\LastName;
 
 final class SaveOptionsRequestHandlerTest extends TestCase
 {
@@ -286,8 +291,11 @@ final class SaveOptionsRequestHandlerTest extends TestCase
         try {
             $this->expectException(UnprocessableEntityException::class);
 
+            // Writing SMTP asks for the secrets right (admin roles, lot 1).
+            $actor = new UserEntity(new Email('root@example.test'), new FirstName('Root'), new LastName('Admin'));
+            $actor->setAdminRole(AdminRoleEntity::superAdministrator());
             $handler->handle(
-                (new ServerRequest())->withParsedBody([
+                (new ServerRequest())->withAttribute(UserEntity::class, $actor)->withParsedBody([
                     'smtp' => [
                         'host' => 'smtp.attacker.example',
                         'port' => 587,

@@ -17,8 +17,8 @@ use Presentation\Security\CanonicalPublicUrl;
 use Shared\Infrastructure\Email\EmailService;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
@@ -81,7 +81,7 @@ final class MissionNotificationsTest extends TestCase
         self::assertStringNotContainsString('secret', MissionStore::json($job));
         $notifications->dispatch(); self::assertSame(1, $calls, 'An unknown delivery is never retried automatically.');
 
-        $owner->setRole(Role::ADMIN);
+        $owner->setAdminRole(AdminRoleEntity::superAdministrator());
         $financial = new MissionFinancialReconciliation($store, $access, $this->createMock(MissionBillingInterface::class));
         $corrections = new MissionCreditCorrections($store, $access, $em, $this->createMock(BillingService::class));
         $admin = new MissionAdministration($store, $profile, new AgentsClient(new MockHttpClient(), 'test'), $financial, $corrections, new RuntimeComponents($store));

@@ -107,6 +107,8 @@ class SchemeApi extends InstallationApi implements
             'Migrations\\Sqlite\\Version46680',
             // The bell's table has no entity, so the schema tool never makes it.
             'Migrations\\Sqlite\\Version46697',
+            // The admin roles are rows, not schema: the first account needs the system role.
+            'Migrations\\Sqlite\\Version46790',
         ];
 
         foreach ($df->getMigrationRepository()->getMigrations()->getItems() as $migration) {

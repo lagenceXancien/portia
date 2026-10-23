@@ -17,11 +17,11 @@ use Access\Domain\ValueObjects\ResourceType;
 use Ai\Domain\ValueObjects\Visibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role as PlatformRole;
 use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
@@ -38,7 +38,7 @@ final class AccessDecisionServiceTest extends TestCase
         $grants = [];
 
         if ($role === AccessRole::ADMIN->value) {
-            $member->setRole(PlatformRole::ADMIN);
+            $member->setAdminRole(AdminRoleEntity::superAdministrator());
         } elseif ($role !== AccessRole::OWNER->value) {
             $grants[] = $this->grant(
                 $workspace,
@@ -196,7 +196,7 @@ final class AccessDecisionServiceTest extends TestCase
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $admin = $this->member('admin@example.test');
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $owner, 'Private admin access');
 
         $decision = $this->service([])->decide($admin, $document);

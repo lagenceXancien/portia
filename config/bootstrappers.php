@@ -27,6 +27,7 @@ use Shared\Infrastructure\Bootstrappers\MailerBootstrapper;
 use Shared\Infrastructure\Bootstrappers\PreferencesBootstrapper;
 use Shared\Infrastructure\Bootstrappers\RoutingBootstrapper;
 use Stat\Infrastructure\StatModuleBootstrapper;
+use User\Infrastructure\AdminRoleBootstrapper;
 use User\Infrastructure\UserModuleBootstrapper;
 use Microsoft\Infrastructure\MicrosoftModuleBootstrapper;
 use VisualStudio\Infrastructure\VisualStudioModuleBootstrapper;
@@ -44,6 +45,7 @@ return [
     WorkspaceModuleBootstrapper::class,
     OptionModuleBootstrapper::class,
     UserModuleBootstrapper::class,
+    AdminRoleBootstrapper::class,
     MicrosoftModuleBootstrapper::class,
     ComposioModuleBootstrapper::class,
     RagModuleBootstrapper::class,

@@ -120,12 +120,14 @@ Points de vigilance :
 **Rôle.** Comptes, connexion par mot de passe et par fournisseur
 d'identité, sessions par jeton signé, clés d'API, vérification d'adresse,
 récupération de mot de passe, limites de débit. Héberge aussi le code de
-Privacy.
+Privacy. Depuis le 22/10, les rôles du back-office : un compte entre dans
+`/admin` avec un rôle (`admin_role`) qui dit ce qu'il voit et gère, voir
+[ROLES-ADMIN.md](ROLES-ADMIN.md).
 
 | | |
 | --- | --- |
 | Taille | 126 fichiers |
-| Données | `user`, avec une version optimiste et une version de session ; `federated_identity`, `oauth_transaction` |
+| Données | `user`, avec une version optimiste et une version de session ; `admin_role` ; `federated_identity`, `oauth_transaction` |
 | Dépend de | Workspace, Affiliate, Billing, Ai |
 | Utilisé par | tous les modules |
 | Fournisseurs | Google, LinkedIn, GitHub, reCAPTCHA |

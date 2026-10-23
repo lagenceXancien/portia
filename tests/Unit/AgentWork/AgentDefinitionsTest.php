@@ -12,7 +12,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class AgentDefinitionsTest extends TestCase
 {
@@ -30,7 +30,7 @@ final class AgentDefinitionsTest extends TestCase
 
         $this->store = new MissionStore($db);
         [$this->admin, $this->workspace] = Fixtures::userAndWorkspace();
-        $this->admin->setRole(Role::ADMIN);
+        $this->admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $profile = ['provider' => Provider::OPENAI, 'qualified' => true, 'instructions' => 'Recette.', 'tools' => [],
             'environment' => ['type' => 'none'], 'credits' => ['input' => 1, 'cached_input' => 1, 'output' => 1, 'sandbox' => 0, 'web_search' => 0]];
         $profile['qualification'] = ['kind' => 'real', 'passed' => true, 'evidence' => 'fixture', 'fingerprint' => RuntimeProfile::combination('gpt-agent', $profile)];
