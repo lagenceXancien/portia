@@ -47108,16 +47108,34 @@ msgid ":count creations started."
 msgstr ":count créations lancées."
 
 msgctxt "input-value"
-msgid "Business unit"
-msgstr "BU"
-
-msgid "An activity of the agency. Only its members see it."
-msgstr "Une activité de l’agence. Seuls ses membres la voient."
-
-msgctxt "label"
-msgid "In the business unit"
-msgstr "Dans la BU"
+msgid "Team"
+msgstr "Équipe"
 
 msgctxt "input-value"
-msgid "None — at the top"
-msgstr "Aucune — à la racine"
+msgid "Teams"
+msgstr "Équipes"
+
+msgid "A group of people and its clients. Only its members see it."
+msgstr "Un groupe de personnes et ses clients. Seuls ses membres y ont accès."
+
+msgctxt "input-value"
+msgid "At the top"
+msgstr "À la racine"
+
+msgctxt "heading"
+msgid "Team name"
+msgstr "Nom des équipes"
+
+msgid "What your organization calls a group of people and its clients: team, business unit, department… It appears in Folders."
+msgstr "Comment votre organisation appelle un groupe de personnes et ses clients : équipe, BU, pôle, département… Ce nom apparaît dans Dossiers."
+
+msgctxt "label"
+msgid "Singular"
+msgstr "Singulier"
+
+msgctxt "label"
+msgid "Plural"
+msgstr "Pluriel"
+
+msgid "Changes saved."
+msgstr "Modifications enregistrées."

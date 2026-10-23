@@ -91,7 +91,7 @@ final class WorkFolderServiceTest extends TestCase
         );
     }
 
-    public function testAClientSitsInABusinessUnitAndItsFoldersKeepTheirClient(): void
+    public function testAClientSitsInATeamAndItsFoldersKeepTheirClient(): void
     {
         // Trou n°7 : espace → BU → client → dossiers.
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -99,7 +99,7 @@ final class WorkFolderServiceTest extends TestCase
         $repo->method('add')->willReturnSelf();
         $service = new WorkFolderService($repo);
 
-        $unit = $service->create($workspace, WorkFolderType::BUSINESS_UNIT, 'BU Enosis', $user);
+        $unit = $service->create($workspace, WorkFolderType::TEAM, 'Équipe Nord', $user);
         $client = $service->create($workspace, WorkFolderType::CLIENT, 'Acme', $user, parent: $unit);
         $shoot = $service->create($workspace, WorkFolderType::PROJECT, 'Shoot', $user, parent: $client);
 
@@ -109,7 +109,7 @@ final class WorkFolderServiceTest extends TestCase
     }
 
     /** @dataProvider misplacedFolders */
-    public function testABusinessUnitStaysAtTheTopAndAClientNeverSitsInAFolder(
+    public function testATeamStaysAtTheTopAndAClientNeverSitsInAFolder(
         WorkFolderType $type,
         WorkFolderType $parentType,
     ): void {
@@ -125,8 +125,8 @@ final class WorkFolderServiceTest extends TestCase
     /** @return iterable<string,array{WorkFolderType,WorkFolderType}> */
     public static function misplacedFolders(): iterable
     {
-        yield 'BU in a BU' => [WorkFolderType::BUSINESS_UNIT, WorkFolderType::BUSINESS_UNIT];
-        yield 'BU in a client' => [WorkFolderType::BUSINESS_UNIT, WorkFolderType::CLIENT];
+        yield 'team in a team' => [WorkFolderType::TEAM, WorkFolderType::TEAM];
+        yield 'team in a client' => [WorkFolderType::TEAM, WorkFolderType::CLIENT];
         yield 'client in a project' => [WorkFolderType::CLIENT, WorkFolderType::PROJECT];
     }
 
