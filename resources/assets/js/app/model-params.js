@@ -480,6 +480,9 @@ const REGISTRY_LABELS = new Set([
     'Photographic',
     'Isometric',
     'Enhance',
+    // 23/10, FLUX Video Upscale's creativity.
+    'Faithful',
+    'Creative',
 ]);
 
 // "None" is already a catalogue entry read « Aucune »; the registry's option reads « Aucun ».
@@ -1270,7 +1273,7 @@ export function modelParamBindings() {
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),
                 title: entry.item.name || entry.slot.label,
-                type: 'image',
+                type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
             });
         },
 
@@ -1321,6 +1324,13 @@ export function modelParamBindings() {
             }
 
             return referencePreviewUrl(item?.file);
+        },
+
+        /** 23/10: a video reference drawn in an <img> showed a broken image. */
+        referenceItemIsVideo(item) {
+            return String(item?.file?.type || '').startsWith('video/')
+                || item?.kind === 'video'
+                || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(item?.url || ''));
         },
 
         shouldShowModelParam(field) {
