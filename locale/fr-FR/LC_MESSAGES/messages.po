@@ -47106,3 +47106,18 @@ msgstr ":times fois × :formats formats, chacun au prix de son format"
 
 msgid ":count creations started."
 msgstr ":count créations lancées."
+
+msgctxt "input-value"
+msgid "Business unit"
+msgstr "BU"
+
+msgid "An activity of the agency. Only its members see it."
+msgstr "Une activité de l’agence. Seuls ses membres la voient."
+
+msgctxt "label"
+msgid "In the business unit"
+msgstr "Dans la BU"
+
+msgctxt "input-value"
+msgid "None — at the top"
+msgstr "Aucune — à la racine"

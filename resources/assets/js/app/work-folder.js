@@ -50,10 +50,10 @@ export const folderMover = () => ({
   moveError: '',
 
   canMove(folder) {
-    // A client stays at the top: only projects and subfolders move, by
-    // someone allowed to, and not from the trash.
+    // A BU stays at the top; a client moves into a BU or back to the top
+    // (trou n°7); projects and subfolders move anywhere. Not from the trash.
     return Boolean(folder)
-      && folder.type !== 'client'
+      && folder.type !== 'business_unit'
       && !folder.trash?.deleted_at
       && folder.access?.capabilities?.move !== false;
   },
@@ -72,7 +72,8 @@ export const folderMover = () => ({
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestor_ids || []).includes(id));
+        && !(candidate.ancestor_ids || []).includes(id)
+        && (folder.type !== 'client' || candidate.type === 'business_unit'));
     } finally {
       this.moveLoading = false;
     }
@@ -323,6 +324,7 @@ export function workFolderView() {
     ...folderMover(),
     folders: [],
     rootFolders: [],
+    canCreateUnit: false,
     selectedFolderId: null,
     selectedFolder: null,
     view: 'tree',
@@ -432,7 +434,14 @@ export function workFolderView() {
 
     /** Every folder a new one can go into: clients and projects, by path. */
     async fetchRootFolders() {
-      this.rootFolders = await fetchFolderPaths();
+      const response = await api.get('/work-folders/paths');
+      this.rootFolders = response.data.data || [];
+      this.canCreateUnit = response.data.can_create_business_unit === true;
+    },
+
+    /** The business units a client can go into (trou n°7). */
+    businessUnits() {
+      return this.rootFolders.filter((folder) => folder.type === 'business_unit');
     },
 
     afterMove() {
@@ -982,9 +991,10 @@ export function workFolderView() {
         this.stat(folder, 'open_tasks_count') > 0 ? this.statLabel(folder, 'open_tasks_count', __('task'), __('tasks')) : null,
         this.stat(folder, 'links_count') > 0 ? this.statLabel(folder, 'links_count', __('item'), __('items')) : null,
         this.stat(folder, 'children_count') > 0
-          ? (folder.type === 'client'
-            ? this.statLabel(folder, 'children_count', __('project'), __('projects'))
-            : this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders')))
+          ? ({
+            client: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
+            business_unit: () => this.statLabel(folder, 'children_count', __('client'), __('clients')),
+          }[folder.type] || (() => this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders'))))()
           : null,
       ].filter(Boolean).join(' · ');
     },
@@ -1002,10 +1012,19 @@ export function workFolderView() {
       this.isProcessing = true;
       api.post('/work-folders', this.payload({
         ...this.model,
-        parent_id: this.model.type === 'project' ? this.model.parent_id : '',
+        // A BU stays at the top; a client goes at the top or into a BU.
+        parent_id: this.model.type === 'business_unit' ? '' : this.model.parent_id,
       }))
         .then((response) => {
           toast.success(__('Folder created.'));
+          if (this.model.type === 'business_unit') {
+            // A BU is seen by its members only: choose them right away.
+            window.modal.close();
+            this.fetch({ reset: true });
+            this.fetchRootFolders();
+            window.openResourceAccessPanel?.('work_folder', response.data.id);
+            return;
+          }
           window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
         })
         .finally(() => {
@@ -1322,7 +1341,7 @@ export function workFolderView() {
     },
 
     icon(folder) {
-      return folder.type === 'client' ? 'ti ti-building' : 'ti ti-folder';
+      return { client: 'ti ti-building', business_unit: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
     },
   }));
 

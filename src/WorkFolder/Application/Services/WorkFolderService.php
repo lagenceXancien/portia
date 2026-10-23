@@ -83,11 +83,10 @@ class WorkFolderService
             throw new InvalidArgumentException('The parent work folder is not in this workspace.');
         }
 
-        if ($type === WorkFolderType::CLIENT && $parent !== null) {
-            throw new InvalidArgumentException('A client folder cannot have a parent.');
+        if (!$type->canSitUnder($parent?->getType())) {
+            throw new InvalidArgumentException($type === WorkFolderType::BUSINESS_UNIT
+                ? 'A business unit stays at the top of the workspace.'
+                : 'A client folder sits at the top of the workspace or in a business unit.');
         }
-
-        // A project sits under a client or under another project, at any
-        // depth; a project under a project is shown as a subfolder.
     }
 }
