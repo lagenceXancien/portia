@@ -578,8 +578,8 @@
 			</section>
 		</template>
 
-		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
-		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
+		{# What each member spent (t29): the owner's view and that of the admins who open the users' content, read by the API under the same rule. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id{{ admin_can('admin.content.bypass') ? ' || true' : '' }}">
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 				<div>
 					<h2>{{ p__('heading', 'Consumption') }}</h2>

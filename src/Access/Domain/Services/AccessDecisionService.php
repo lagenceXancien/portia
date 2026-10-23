@@ -16,7 +16,7 @@ use Access\Domain\ValueObjects\PublicationState;
 use Access\Domain\ValueObjects\ResourceType;
 use Psr\Log\LoggerInterface;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
@@ -63,7 +63,8 @@ final class AccessDecisionService
     ): AccessDecision {
         $descriptor = $this->descriptors->describe($resource, $type);
 
-        $isAdmin = $user->getRole() === PlatformRole::ADMIN;
+        // Opening the users' content needs admin.content.bypass (admin roles, lot 4).
+        $isAdmin = $user->canAdmin(AdminPermission::CONTENT_BYPASS);
         $membership = $descriptor->workspace === null
             ? null
             : $this->memberships?->findForWorkspaceAndUser(

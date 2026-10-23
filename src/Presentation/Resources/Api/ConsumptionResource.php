@@ -6,6 +6,7 @@ namespace Presentation\Resources\Api;
 
 use Billing\Application\Services\CreditConsumption;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -28,10 +29,11 @@ final class ConsumptionResource
         return $entry;
     }
 
-    /** Who may see what each member spent: the workspace's owner and the platform's admins. */
+    /** Who may see what each member spent: the workspace's owner and the admins who open the users' content. */
     public static function seesMembers(WorkspaceEntity $workspace, UserEntity $user): bool
     {
-        return $workspace->getOwner()->getId()->equals($user->getId()) || $user->isAdmin();
+        return $workspace->getOwner()->getId()->equals($user->getId())
+            || $user->canAdmin(AdminPermission::CONTENT_BYPASS);
     }
 
     /**

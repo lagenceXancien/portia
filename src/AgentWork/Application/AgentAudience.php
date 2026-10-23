@@ -7,14 +7,14 @@ namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Who sees which Agent in a workspace (trou n°3, 22/10). The owner names the
  * positions, gives each member one, and opens each Agent to positions or
  * people. An Agent the owner has not set stays hidden from the members.
- * The owner and the platform administrators always see every Agent.
+ * The owner and the admins who manage the Agents always see every Agent.
  */
 final class AgentAudience
 {
@@ -40,9 +40,16 @@ final class AgentAudience
         return array_replace(self::EMPTY, $row['payload'] ?? []);
     }
 
+    /** An admin whose role reads the Agents: admin.agents.view (admin roles, lot 4). */
+    public function reader(UserEntity $user): bool
+    {
+        return $user->canAdmin(AdminPermission::AGENTS_VIEW);
+    }
+
+    /** An admin whose role manages the Agents: admin.agents.manage (admin roles, lot 4). */
     public function administrator(UserEntity $user): bool
     {
-        return $user->getRole() === Role::ADMIN;
+        return $user->canAdmin(AdminPermission::AGENTS_MANAGE);
     }
 
     public function allows(WorkspaceEntity $workspace, UserEntity $user, string $agentId): bool

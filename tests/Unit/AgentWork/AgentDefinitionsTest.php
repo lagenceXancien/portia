@@ -13,6 +13,7 @@ use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
 use User\Domain\Entities\AdminRoleEntity;
+use User\Domain\ValueObjects\AdminPermission;
 
 final class AgentDefinitionsTest extends TestCase
 {
@@ -298,5 +299,30 @@ final class AgentDefinitionsTest extends TestCase
         [$user] = Fixtures::userAndWorkspace();
         $this->expectExceptionMessage('platform_administrator_required');
         $this->agents->all($user);
+    }
+
+    /** Admin roles, lot 4: admin.agents.view reads the Agents, only admin.agents.manage changes them. */
+    public function testARoleThatViewsTheAgentsReadsThemWithoutChangingThem(): void
+    {
+        [$reader] = Fixtures::userAndWorkspace();
+        $reader->setAdminRole(new AdminRoleEntity('Lecture seule', null, [AdminPermission::AGENTS_VIEW]));
+        [$support] = Fixtures::userAndWorkspace();
+        $support->setAdminRole(new AdminRoleEntity('Support', null, [AdminPermission::USERS_MANAGE]));
+        $resources = new AgentManagedResources($this->store);
+
+        self::assertSame([], $this->agents->all($reader));
+        self::assertSame([], $resources->all($reader));
+        foreach ([
+            fn () => $this->agents->save($reader, ['name' => 'Refusé'], 'reader-save'),
+            fn () => $this->agents->all($support),
+            fn () => $resources->all($support),
+        ] as $refused) {
+            try {
+                $refused();
+                self::fail('the role went beyond its rights on the Agents');
+            } catch (MissionException $error) {
+                self::assertSame('platform_administrator_required', $error->reason);
+            }
+        }
     }
 }

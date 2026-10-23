@@ -216,6 +216,38 @@ administrateur crée un rôle Facturation, l'attribue à un nouveau compte ;
 ce compte se connecte et ne voit que ses sections, et une page hors du
 rôle lui répond 403.
 
+## Hors de l'admin (lot 4)
+
+Dans l'application, les passe-droits des administrateurs ne regardent plus
+le seul drapeau `role = ADMIN` : chacun demande un droit, par
+`UserEntity::canAdmin()`. Un Super administrateur garde tout ; un rôle
+personnalisé n'ouvre que ce qu'il contient.
+
+| Passe-droit | Droit demandé | Où |
+| --- | --- | --- |
+| Ouvrir les contenus et les espaces des autres : bibliothèque, documents, dossiers, assistants, voix, préréglages, sources, progression, présentations client, projets Visual Studio, entrée dans un espace, consommation par membre | `admin.content.bypass` | `AccessDecisionService` (alimente toujours `AdminOverrideAuditService`), `AccessQueryScope`, `LibraryItemReadPolicy`, `VoiceUsagePolicy`, les `AccessControls`, `UserMiddleware`, `FindsWorkFolder`, `EditorApi`, `EditorView`, `ClientPresentationsApi`, `VisualStudioProjectsApi`, `ResolvesAccessResource`, `ConsumptionResource` |
+| Relire les documents en revue de confidentialité des missions | `admin.content.bypass` | `MissionPrivacyReviews::pending()` et `decide()` |
+| Agents, routines, missions, profils d'exécution, ressources, essais, coffres, administration Claude, configurations publiées pour toute la plateforme | `admin.agents.view` pour lire, `admin.agents.manage` pour changer | services de `AgentWork/Application`, `MissionsRequestHandler` (`can_publish_platform`) |
+| Voir tous les Agents d'un espace, quelle que soit leur audience | `admin.agents.manage` | `AgentAudience::allows()` |
+| Publier un assistant à la communauté | `admin.assistants.manage` | `CreateAssistantRequestHandler`, `UpdateAssistantRequestHandler`, option « Public » de `templates/app/assistant.twig` |
+| Modèles Canva système et essai à blanc de Visual Studio | `admin.catalog.manage` | `UpdateVisualStudioTemplateRequestHandler`, `VisualStudioQaApi`, `is_admin` de `templates/app/visual-studio.twig` |
+| Révocation Microsoft d'urgence sur toute la plateforme | `admin.settings.secrets` | `EmergencyMicrosoftRevocationRequestHandler` |
+| Gel juridique d'un compte | `admin.users.manage` | `PrivacyLegalHoldService` |
+| Recevoir les alertes fournisseurs et d'exploitation | `admin.alerts.receive` | `ProviderAlerts`, `AlertOperatorsCommand` |
+
+Restent sur `isAdmin()`, qui veut dire « a accès au back-office », comme le
+prévoit la spécification : les redirections après connexion, `is_admin` de
+la réponse d'authentification, l'accès quand les comptes utilisateurs sont
+fermés, la suppression de son propre compte, la clé d'API admin,
+`DemoEnvironmentMiddleware`, la liste des administrateurs du journal
+d'accès et les liens vers `/admin` dans les en-têtes.
+
+Un compte sans `admin.content.bypass` reçoit la même réponse qu'un membre
+ordinaire : 404 sur la ressource d'un autre espace, pour ne pas révéler
+qu'elle existe. `ContentBypassTest` vérifie le critère du lot : un compte
+Support est refusé, un Super administrateur et un rôle portant le droit
+ouvrent la bibliothèque d'un autre utilisateur.
+
 ## Migration et installation
 
 `Version46810` crée `admin_role`, ajoute `user.admin_role_id` (clé
@@ -235,7 +267,7 @@ rien.
 | 1. Socle | enum, entité, migration, `canAdmin()`, table des routes dans le middleware, provisioner, API utilisateurs | livré |
 | 2. Affichage | `hidden_urls` rempli depuis la table, fonction Twig `admin_can`, boutons d'écriture masqués, page 403, cartes du tableau de bord | livré |
 | 3. Écran Rôles | pages et API `/admin/roles`, champ « Accès au back-office » sur la fiche utilisateur, six garde-fous, journal | livré |
-| 4. Hors `/admin` | remplacement des tests `Role::ADMIN` de l'application par `canAdmin()`, alertes | à faire |
+| 4. Hors `/admin` | remplacement des tests `Role::ADMIN` de l'application par `canAdmin()`, alertes | livré |
 | 5. Journal (option) | page `/admin/audit` | à décider |
 
 Depuis le lot 3, la fiche utilisateur choisit le rôle dans une liste ; les
@@ -247,6 +279,9 @@ boutons radio Utilisateur / Admin des lots 1 et 2 ont disparu.
   classes instanciées (PHPMD compte les appels statiques).
 - Toute nouvelle route de l'admin doit entrer dans `AdminRoutePermissions`,
   sinon le test de couverture échoue et la page est fermée.
+- Un nouveau passe-droit dans l'application demande un droit par
+  `canAdmin()`, jamais `getRole() === Role::ADMIN` ni `isAdmin()`, qui ne
+  disent que l'accès au back-office.
 - Un nouveau droit ajoute une valeur à l'enum et une migration qui l'ajoute
   aux rôles qui doivent l'avoir ; sinon seul le Super administrateur le voit.
 - Un `QueryBuilder` qui compare `u.adminRole` à un rôle doit lier

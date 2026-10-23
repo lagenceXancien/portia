@@ -28,7 +28,7 @@ use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Presentation\Services\AssistantAvatarService;
 use Throwable;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/', method: RequestMethod::POST)]
@@ -153,7 +153,7 @@ class CreateAssistantRequestHandler extends AssistantApi implements
     {
         if (
             $visibility === AssistantVisibility::PUBLIC->value
-            && $user->getRole() !== Role::ADMIN
+            && !$user->canAdmin(AdminPermission::ASSISTANTS_MANAGE)
         ) {
             throw new ValidationException(
                 'Only an administrator can publish an assistant to the community.',
