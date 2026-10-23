@@ -143,7 +143,9 @@ contexte de la page. Un service dans son constructeur casserait
 
 `POST /admin/api/users` et `PATCH /admin/api/users/{id}` acceptent
 `admin_role_id` (uuid, ou `null` pour aucun accès) et positionnent `role`
-en conséquence. `role` reste accepté : `role = 0` retire l'accès ;
+en conséquence. Quand `admin_role_id` est présent, `role` est ignoré.
+Donner, changer ou retirer un rôle demande `admin.roles.manage`, à la
+création comme à la modification (403 `roles_manage_required`). `role` reste accepté : `role = 0` retire l'accès ;
 `role = 1` sans `admin_role_id` est refusé en 422 sur `admin_role_id` pour
 un compte qui n'a pas encore de rôle, et laisse le rôle en place pour un
 administrateur qui en a un (le formulaire actuel renvoie tout le modèle).
@@ -152,6 +154,67 @@ La réponse garde `role` et ajoute `admin_role` (`id`, `name`).
 Le premier compte d'une plateforme (`DefaultAdminProvisioner`, installeur)
 reçoit le rôle système par son identifiant fixe
 (`CreateUserCommand::grantSystemAdminRole()`).
+
+## L'écran Rôles (lot 3)
+
+| Objet | Où |
+| --- | --- |
+| Pages : liste des rôles, fiche d'un rôle, `/admin/roles/new` pour en créer un | `RequestHandlers/Admin/RolesView`, `RoleView`, gabarits `templates/admin/roles.twig` et `role.twig`, script `resources/assets/js/admin/roles.js` |
+| API : `GET` et `POST /admin/api/roles`, `GET`, `PATCH` et `DELETE /admin/api/roles/{id}`, `POST /admin/api/roles/{id}/duplicate` | `RequestHandlers/Admin/Api/Roles/*`, réponse `Resources/Admin/Api/AdminRoleResource` |
+| Créer, modifier, supprimer, dupliquer | `User/Application/Services/AdminRoles` |
+| Garde-fous sur les comptes | `User/Application/Services/AdminRoleGuard`, appelé par `Api/Users/BackOfficeAccessCheck` ; lecture du corps de la requête dans `Api/Users/BackOfficeAccessPayload` |
+| Journal | `User/Application/Services/AdminRoleAudit` |
+| Refus traduits en réponses HTTP | `Presentation/Authorization/AdminRoleRefusal` |
+| Grille de la fiche : sections du menu et phrase de chaque action sensible | `AdminPermission::SECTIONS` et `AdminPermission::HELP`, mis en forme par `Presentation/Authorization/AdminRoleCatalogue` |
+
+Toutes ces routes demandent `admin.roles.manage`. L'entrée « Rôles » est
+dans la section Comptes du menu.
+
+- **Fiche d'un rôle.** Un tableau par section du menu, avec Voir et Gérer ;
+  cocher Gérer coche et verrouille Voir. Les actions sensibles suivent, une
+  phrase sous chacune. En bas, les comptes qui portent le rôle (les cent
+  premiers, par prénom). Le rôle système s'affiche en lecture seule.
+- **Confirmation.** Enregistrer un rôle attribué qui perd des droits
+  demande confirmation : « N comptes perdront l'accès à … ».
+- **Duplication.** La copie s'appelle « Nom (copie) », numérotée si le nom
+  est pris. Dupliquer le rôle système donne un rôle ordinaire avec tous les
+  droits actuels.
+- **Fiche utilisateur.** Le bouton radio Utilisateur / Admin devient la
+  liste « Accès au back-office » : Aucun, ou un rôle. Sans
+  `admin.roles.manage`, elle affiche le nom du rôle sans permettre de le
+  changer, et le formulaire n'envoie pas le champ.
+
+Les garde-fous, tous vérifiés côté serveur :
+
+| Règle | Réponse |
+| --- | --- |
+| Le rôle système ne se modifie ni ne se supprime | 409 `system_role` |
+| Il reste toujours un super administrateur actif : le dernier ne perd pas le rôle, n'est pas désactivé, n'est pas supprimé | 409 `last_super_admin` |
+| Personne ne change son propre rôle | 403 `own_role` |
+| Un rôle attribué ne se supprime pas ; le nombre de comptes est dans `accounts` | 409 `role_in_use` |
+| Une clé hors du catalogue est refusée ; la clé est dans `permission` | 422 `unknown_permission` |
+| Chaque création, modification, suppression, duplication et attribution est journalisée | voir ci-dessous |
+| Attribuer un rôle demande `admin.roles.manage` | 403 `roles_manage_required` |
+| Deux rôles ne portent pas le même nom | 409 `name_taken` |
+| Un `admin_role_id` inconnu | 422 sur `admin_role_id` |
+
+Le corps JSON d'un refus porte le code dans `code` et ses précisions à
+côté, au premier niveau. Le journal passe par `SecurityAuditTrail::recordBestEffort`, donc une
+écriture ratée ne bloque pas la modification :
+
+- `admin.role_changed`, sujet `admin_role` : `action` (`create`, `update`,
+  `delete`, `duplicate`), `role_label`, puis `added` et `removed`, les clés
+  sans le préfixe `admin.`. Une liste de plus de 240 caractères continue
+  dans `added.2`, `added.3`, etc., car une valeur du journal est limitée à
+  256 caractères.
+- `admin.role_assigned`, sujet `account` : `previous_role` et `new_role`,
+  les identifiants des rôles, écrit seulement si le rôle a changé.
+
+Le scénario `tests/e2e/admin-roles.spec.ts`, dans la suite
+`test:e2e:release-authenticated`, joue le critère de fin : un super
+administrateur crée un rôle Facturation, l'attribue à un nouveau compte ;
+ce compte se connecte et ne voit que ses sections, et une page hors du
+rôle lui répond 403.
 
 ## Migration et installation
 
@@ -171,15 +234,12 @@ rien.
 | --- | --- | --- |
 | 1. Socle | enum, entité, migration, `canAdmin()`, table des routes dans le middleware, provisioner, API utilisateurs | livré |
 | 2. Affichage | `hidden_urls` rempli depuis la table, fonction Twig `admin_can`, boutons d'écriture masqués, page 403, cartes du tableau de bord | livré |
-| 3. Écran Rôles | pages et API `/admin/roles`, champ « Accès au back-office » sur la fiche utilisateur, six garde-fous, journal | à faire |
+| 3. Écran Rôles | pages et API `/admin/roles`, champ « Accès au back-office » sur la fiche utilisateur, six garde-fous, journal | livré |
 | 4. Hors `/admin` | remplacement des tests `Role::ADMIN` de l'application par `canAdmin()`, alertes | à faire |
 | 5. Journal (option) | page `/admin/audit` | à décider |
 
-Entre les lots 1 et 3, le formulaire utilisateur garde ses boutons radio
-Utilisateur / Admin : promouvoir un membre en admin depuis l'écran échoue
-avec le message « Un rôle admin est nécessaire pour ouvrir le back-office »
-jusqu'à ce que le lot 3 remplace le champ. Les administrateurs existants ne
-sont pas concernés.
+Depuis le lot 3, la fiche utilisateur choisit le rôle dans une liste ; les
+boutons radio Utilisateur / Admin des lots 1 et 2 ont disparu.
 
 ## Pièges
 
@@ -189,5 +249,9 @@ sont pas concernés.
   sinon le test de couverture échoue et la page est fermée.
 - Un nouveau droit ajoute une valeur à l'enum et une migration qui l'ajoute
   aux rôles qui doivent l'avoir ; sinon seul le Super administrateur le voit.
+- Un `QueryBuilder` qui compare `u.adminRole` à un rôle doit lier
+  l'identifiant en binaire (`getBytes()`, `Types::BINARY`) : l'entité seule
+  est liée en texte et ne trouve rien sur MySQL.
+  `AdminRoleRepositoryTest` le vérifie sur MySQL.
 - Les textes sont en anglais dans le code et traduits à la main dans le
   `.po` ; ne jamais lancer `app:locale:extract`.

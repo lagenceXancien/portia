@@ -61,7 +61,7 @@ final class AdminRoleDisplayTest extends TestCase
     {
         $html = $this->renderMenu(new AdminAccess($this->user(AdminRoleEntity::superAdministrator())));
 
-        foreach (['/admin/agents', '/admin/plans', '/admin/users', '/admin/settings', '/admin/update'] as $url) {
+        foreach (['/admin/agents', '/admin/plans', '/admin/users', '/admin/roles', '/admin/settings', '/admin/update'] as $url) {
             self::assertContains($url, $this->links($html));
         }
         self::assertStringContainsString('admin.platform', $html);

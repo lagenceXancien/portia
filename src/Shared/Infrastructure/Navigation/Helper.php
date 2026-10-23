@@ -201,6 +201,10 @@ class Helper
         $item = new Item('/admin/workspaces', p__('nav', 'Workspaces'), 'building');
         $r->item('admin.accounts', $item);
 
+        // Shown only to the roles holding admin.roles.manage (admin roles, lot 3).
+        $item = new Item('/admin/roles', p__('nav', 'Roles'), 'shield-lock');
+        $r->item('admin.accounts', $item);
+
 
         $item = new Item('/admin/plugins', p__('nav', 'Plugins'), 'puzzle');
         $r->item('admin.platform', $item);

@@ -69,6 +69,28 @@ enum AdminPermission: string
         'settings', 'system',
     ];
 
+    /** The modules as the roles screen groups them, by section of the admin menu (lot 3). */
+    public const SECTIONS = [
+        'General' => ['dashboard', 'analytics', 'feedback'],
+        'AI' => ['catalog', 'assistants', 'agents', 'connectors', 'voices', 'models'],
+        'Billing' => ['plans', 'orders', 'coupons'],
+        'Affiliates' => ['affiliates'],
+        'Accounts' => ['users', 'workspaces'],
+        'Platform' => ['extensions', 'settings', 'system'],
+    ];
+
+    /** One sentence per sensitive action on the roles screen; the French one lives in the .po. */
+    public const HELP = [
+        'admin.roles.manage' => 'Create, edit, duplicate and delete roles, and give a role to an account.',
+        'admin.settings.secrets' => 'Open and change the settings that hold keys or secrets: AI providers, mail, '
+            . 'payments, identity providers, Microsoft.',
+        'admin.users.delete' => 'Delete an account and its data. It cannot be undone.',
+        'admin.payouts.approve' => 'Approve or reject a payout requested by an affiliate.',
+        'admin.system.update' => 'Install an update of the platform and clear its cache.',
+        'admin.content.bypass' => "Open the content and the workspaces of users without being a member.",
+        'admin.alerts.receive' => 'Receive the alerts of the AI providers and of the operators.',
+    ];
+
     /** Keys of the sensitive actions: a « manage » never implies them. */
     public const SENSITIVE = [
         'admin.roles.manage', 'admin.settings.secrets', 'admin.users.delete', 'admin.payouts.approve',

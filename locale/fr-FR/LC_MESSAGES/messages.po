@@ -47277,3 +47277,157 @@ msgstr "Retour au tableau de bord"
 
 msgid "Your admin role lets you see this page, not change it."
 msgstr "Votre rôle admin vous permet de voir cette page, pas de la modifier."
+
+# Rôles admin personnalisés (lot 3) : écran Rôles, champ « Accès au back-office », refus de l’API.
+msgid "The system role cannot be modified."
+msgstr "Le rôle système ne peut pas être modifié."
+
+msgid "At least one active super administrator must remain."
+msgstr "Il doit rester au moins un super administrateur actif."
+
+msgid "You cannot change your own admin role."
+msgstr "Vous ne pouvez pas modifier votre propre rôle admin."
+
+msgid "Only an administrator who manages roles can change this."
+msgstr "Seul un administrateur qui gère les rôles peut modifier cela."
+
+msgid "This role is still given to accounts."
+msgstr "Ce rôle est encore attribué à des comptes."
+
+msgid "This right does not exist."
+msgstr "Ce droit n’existe pas."
+
+msgid "Another role already has this name."
+msgstr "Un autre rôle porte déjà ce nom."
+
+msgid "The admin role change was refused."
+msgstr "La modification du rôle admin a été refusée."
+
+msgctxt "nav"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "Create, edit, duplicate and delete roles, and give a role to an account."
+msgstr "Créer, modifier, dupliquer et supprimer les rôles, et attribuer un rôle à un compte."
+
+msgid "Open and change the settings that hold keys or secrets: AI providers, mail, payments, identity providers, Microsoft."
+msgstr "Ouvrir et modifier les réglages qui contiennent des clés ou des secrets : fournisseurs IA, e-mail, paiements, fournisseurs d’identité, Microsoft."
+
+msgid "Delete an account and its data. It cannot be undone."
+msgstr "Supprimer un compte et ses données. C’est irréversible."
+
+msgid "Approve or reject a payout requested by an affiliate."
+msgstr "Valider ou refuser un paiement demandé par un affilié."
+
+msgid "Install an update of the platform and clear its cache."
+msgstr "Installer une mise à jour de la plateforme et vider son cache."
+
+msgid "Open the content and the workspaces of users without being a member."
+msgstr "Ouvrir les contenus et les espaces des utilisateurs sans en être membre."
+
+msgid "Receive the alerts of the AI providers and of the operators."
+msgstr "Recevoir les alertes des fournisseurs IA et des opérateurs."
+
+msgctxt "title"
+msgid "Roles"
+msgstr "Rôles"
+
+msgctxt "heading"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "A role says which pages of the back-office an administrator opens, and what they may change there."
+msgstr "Un rôle indique quelles pages du back-office un administrateur ouvre, et ce qu’il peut y modifier."
+
+msgctxt "button"
+msgid "Create role"
+msgstr "Créer un rôle"
+
+msgid "account"
+msgstr "compte"
+
+msgid "accounts"
+msgstr "comptes"
+
+msgctxt "heading"
+msgid "Delete role"
+msgstr "Supprimer le rôle"
+
+msgid "Are you sure you want to delete this role?"
+msgstr "Voulez-vous vraiment supprimer ce rôle ?"
+
+msgid "The role :title will be permanently deleted. A role still given to accounts cannot be deleted."
+msgstr "Le rôle :title sera définitivement supprimé. Un rôle encore attribué à des comptes ne peut pas être supprimé."
+
+msgctxt "title"
+msgid "Edit role"
+msgstr "Modifier le rôle"
+
+msgctxt "title"
+msgid "New role"
+msgstr "Nouveau rôle"
+
+msgctxt "button"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "The super administrator role holds every right, those added later included. It cannot be changed or deleted."
+msgstr "Le rôle super administrateur a tous les droits, y compris ceux ajoutés plus tard. Il ne peut être ni modifié ni supprimé."
+
+msgctxt "heading"
+msgid "Pages of the back-office"
+msgstr "Pages du back-office"
+
+msgid "View opens the pages and their data. Manage also allows to change them, and checks View."
+msgstr "Voir ouvre les pages et leurs données. Gérer permet aussi de les modifier, et coche Voir."
+
+msgctxt "label"
+msgid "View"
+msgstr "Voir"
+
+msgctxt "label"
+msgid "Manage"
+msgstr "Gérer"
+
+msgctxt "heading"
+msgid "Sensitive actions"
+msgstr "Actions sensibles"
+
+msgid "Each one is given on its own: none comes with Manage."
+msgstr "Chacune se donne à part : aucune ne vient avec Gérer."
+
+msgctxt "heading"
+msgid "Accounts with this role"
+msgstr "Comptes qui ont ce rôle"
+
+msgid "No account holds this role."
+msgstr "Aucun compte n’a ce rôle."
+
+msgctxt "heading"
+msgid "Take rights back"
+msgstr "Retirer des droits"
+
+msgid "Accounts holding this role will lose access to what is unchecked."
+msgstr "Les comptes qui ont ce rôle perdront l’accès à ce qui est décoché."
+
+msgctxt "label"
+msgid "Back-office access"
+msgstr "Accès au back-office"
+
+msgid "The role says which pages of the back-office the account opens."
+msgstr "Le rôle indique quelles pages du back-office le compte ouvre."
+
+msgid "The role has been duplicated."
+msgstr "Le rôle a été dupliqué."
+
+msgid "The role has been deleted."
+msgstr "Le rôle a été supprimé."
+
+msgid ":count account(s) will lose access to: :rights"
+msgstr ":count compte(s) perdront l’accès à : :rights"
+
+msgid "The role has been created."
+msgstr "Le rôle a été créé."
+
+msgid "The role has been saved."
+msgstr "Le rôle a été enregistré."

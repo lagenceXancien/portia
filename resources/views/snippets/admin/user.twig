@@ -42,21 +42,27 @@
 		</div>
 
 		<div class="hidden md:block justify-self-end {{ actions|default(false) ? 'md:col-span-2' : 'md:col-span-3' }}">
-			<template x-if="{{u}}.id != '{{ user.id }}'">
-				<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
-					<input type="checkbox" name="status" class="hidden peer" :checked="{{u}}.status == 1" @click="toggleStatus(user)">
+			{% if admin_can('admin.users.manage') %}
+				<template x-if="{{u}}.id != '{{ user.id }}'">
+					<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
+						<input type="checkbox" name="status" class="hidden peer" :checked="{{u}}.status == 1" @click="toggleStatus(user)">
 
-					<span class="text-content-dimmed peer-checked:hidden">
-						{{ p__('status', 'Inactive') }}
-					</span>
+						<span class="text-content-dimmed peer-checked:hidden">
+							{{ p__('status', 'Inactive') }}
+						</span>
 
-					<span class="hidden text-success peer-checked:inline">
-						{{ p__('status', 'Active') }}
-					</span>
+						<span class="hidden text-success peer-checked:inline">
+							{{ p__('status', 'Active') }}
+						</span>
 
-					<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
-				</label>
-			</template>
+						<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+					</label>
+				</template>
+			{% else %}
+				{# Read only on users (admin roles): the status without its switch. #}
+				<span class="text-content-dimmed" x-show="{{u}}.status != 1">{{ p__('status', 'Inactive') }}</span>
+				<span class="text-success" x-show="{{u}}.status == 1">{{ p__('status', 'Active') }}</span>
+			{% endif %}
 		</div>
 
 		{% if actions|default(false) %}

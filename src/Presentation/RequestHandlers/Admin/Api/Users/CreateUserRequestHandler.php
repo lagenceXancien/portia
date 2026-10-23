@@ -18,6 +18,7 @@ use User\Application\Commands\CreateUserCommand;
 use Presentation\Resources\Admin\Api\UserResource;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
+use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\AdminRoleNotFoundException;
 use User\Domain\Exceptions\AdminRoleRequiredException;
 use User\Domain\Exceptions\EmailTakenException;
@@ -35,7 +36,8 @@ class CreateUserRequestHandler extends UserApi implements
      */
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?BackOfficeAccessCheck $access = null,
     ) {
     }
 
@@ -81,6 +83,10 @@ class CreateUserRequestHandler extends UserApi implements
             );
         }
 
+        // Giving a role at creation needs admin.roles.manage too (admin roles, lot 3).
+        $actor = $this->actorOf($request);
+        $this->access?->beforeCreation($actor, $payload);
+
         try {
             $user = $this->dispatcher->dispatch($cmd);
         } catch (EmailTakenException $th) {
@@ -92,6 +98,8 @@ class CreateUserRequestHandler extends UserApi implements
         } catch (AdminRoleNotFoundException | AdminRoleRequiredException $th) {
             throw $this->adminRoleRefused($th);
         }
+
+        $this->access?->after($actor, $user, null);
 
         return new JsonResponse(
             new UserResource($user),

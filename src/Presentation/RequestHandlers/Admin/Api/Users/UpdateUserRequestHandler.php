@@ -39,6 +39,7 @@ class UpdateUserRequestHandler extends UserApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?SecurityAuditTrail $audit = null,
+        private ?BackOfficeAccessCheck $access = null,
     ) {
     }
 
@@ -86,6 +87,10 @@ class UpdateUserRequestHandler extends UserApi implements
 
         $this->readBackOfficeAccess($cmd, $payload);
 
+        // The guardrails of the admin roles (lot 3): roles.manage, own role, last super administrator.
+        $actor = $this->actorOf($request);
+        $change = $this->access?->before($actor, (string) $request->getAttribute('id'), $payload);
+
         try {
             $user = $this->dispatcher->dispatch($cmd);
         } catch (UserNotFoundException $th) {
@@ -97,13 +102,15 @@ class UpdateUserRequestHandler extends UserApi implements
             throw $this->adminRoleRefused($th);
         }
 
+        if ($change !== null) {
+            $this->access?->after($actor, $user, $change[1]);
+        }
+
         if (
             property_exists($payload, 'role')
             || property_exists($payload, 'admin_role_id')
             || property_exists($payload, 'status')
         ) {
-            /** @var UserEntity|null $actor */
-            $actor = $request->getAttribute(UserEntity::class);
             $this->audit?->recordBestEffort(
                 'admin.account_change',
                 'success',
@@ -135,12 +142,14 @@ class UpdateUserRequestHandler extends UserApi implements
     /** The ADMIN flag and the back-office role travel together (admin roles, lot 1). */
     private function readBackOfficeAccess(UpdateUserCommand $cmd, object $payload): void
     {
-        if (property_exists($payload, 'role')) {
-            $cmd->setRole((int) $payload->role);
-        }
-
+        // The role names the access when it is sent; the flag then follows it (lot 3).
         if (property_exists($payload, 'admin_role_id')) {
             $cmd->setAdminRoleId($payload->admin_role_id ?: null);
+            return;
+        }
+
+        if (property_exists($payload, 'role')) {
+            $cmd->setRole((int) $payload->role);
         }
     }
 
