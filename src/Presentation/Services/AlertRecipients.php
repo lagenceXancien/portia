@@ -88,7 +88,10 @@ class AlertRecipients
             fn (UserEntity $member): bool => $this->canRead($member, $folder),
         ));
         $teams = [];
-        foreach ($this->folders->filterByWorkspace($workspace)->filterByType(WorkFolderType::TEAM)->filterNotTrashed() as $team) {
+        $teamFolders = $this->folders->filterByWorkspace($workspace)
+            ->filterByType(WorkFolderType::TEAM)
+            ->filterNotTrashed();
+        foreach ($teamFolders as $team) {
             if ($this->canRead($viewer, $team)) {
                 $teams[] = $team;
             }

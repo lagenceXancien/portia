@@ -37,7 +37,8 @@ final class StopAlertsRequestHandler extends AlertRecipientsApi implements Reque
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         $userId = (string) $request->getAttribute(UserEntity::class)->getId();
         $body = (array) $request->getParsedBody();
-        $name = isset($body['routine']) ? $this->stopRoutine((string) $body['routine'], (string) $workspace->getId(), $userId)
+        $name = isset($body['routine'])
+            ? $this->stopRoutine((string) $body['routine'], (string) $workspace->getId(), $userId)
             : $this->stopWatch((string) ($body['watch'] ?? ''), $workspace, $userId);
 
         return new JsonResponse(['name' => $name]);

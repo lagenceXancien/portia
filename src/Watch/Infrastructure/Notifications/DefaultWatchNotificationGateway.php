@@ -37,7 +37,10 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
                 (string) $person->getId(),
                 (string) $watch->getWorkspace()->getId(),
                 'watch',
-                $this->locales?->within($person->getLanguage()->value, fn (): string => __($line, [':name' => $watch->getName()])) ?? $line,
+                $this->locales?->within(
+                    $person->getLanguage()->value,
+                    fn (): string => __($line, [':name' => $watch->getName()]),
+                ) ?? $line,
                 '/app/routines?watch_id=' . rawurlencode((string) $watch->getId()),
                 $body
             );
@@ -52,7 +55,12 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
     /** @return list<UserEntity> */
     private function others(WatchEntity $watch): array
     {
-        return $this->recipients?->people($watch->getFolder(), $watch->getAlertRecipients(), $watch->getMutedRecipients(), $this->creator($watch)) ?? [];
+        return $this->recipients?->people(
+            $watch->getFolder(),
+            $watch->getAlertRecipients(),
+            $watch->getMutedRecipients(),
+            $this->creator($watch),
+        ) ?? [];
     }
 
     /**
@@ -69,11 +77,12 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
             ['locale' => $creator->getLanguage()->value] + $context,
             messageId: $this->messageId($idempotencyKey),
         );
+        $stopUrl = $this->publicUrls->forPath('/app/alerts/stop?watch=' . rawurlencode((string) $watch->getId()));
         foreach ($this->others($watch) as $person) {
             try {
                 $this->email->sendTemplate($person->requireContactEmail()->value, $template, [
                     'locale' => $person->getLanguage()->value,
-                    'stop_url' => $this->publicUrls->forPath('/app/alerts/stop?watch=' . rawurlencode((string) $watch->getId())),
+                    'stop_url' => $stopUrl,
                 ] + $context);
             } catch (\Throwable $error) {
                 error_log('watch alert to a recipient: ' . $error->getMessage());
@@ -88,7 +97,12 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         string $idempotencyKey,
     ): WatchNotificationReceipt {
         if ($channel === 'internal') {
-            $this->bell($alert->getWatch(), 'New signal from your watch “:name”', 'New signal from the watch “:name”', $alert->getSignal()->getClaim());
+            $this->bell(
+                $alert->getWatch(),
+                'New signal from your watch “:name”',
+                'New signal from the watch “:name”',
+                $alert->getSignal()->getClaim(),
+            );
             return new WatchNotificationReceipt('internal:watch-alert:' . (string) $alert->getId());
         }
         if ($channel !== 'email') {
@@ -140,7 +154,12 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         string $idempotencyKey,
     ): WatchNotificationReceipt {
         if ($channel === 'internal') {
-            $this->bell($digest->getWatch(), 'The digest of your watch “:name” is ready', 'The digest of the watch “:name” is ready', $digest->getSummary());
+            $this->bell(
+                $digest->getWatch(),
+                'The digest of your watch “:name” is ready',
+                'The digest of the watch “:name” is ready',
+                $digest->getSummary(),
+            );
             return new WatchNotificationReceipt('internal:watch-digest:' . (string) $digest->getId());
         }
         if ($channel !== 'email') {
