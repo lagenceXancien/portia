@@ -9915,7 +9915,8 @@
                             {
                                 "key": "creativity",
                                 "label": "Creativity",
-                                "default": 1,
+                                "default": 0,
+                                "send_default": true,
                                 "options": [
                                     {
                                         "value": 0,

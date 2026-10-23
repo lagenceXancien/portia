@@ -1392,7 +1392,9 @@ export function modelParamBindings() {
                 return this.chosenFormats().some(item => item == value);
             }
 
-            return this.params[field.key] !== undefined && this.params[field.key] == value;
+            // A default the server sends anyway (send_default) is the one in force until another is chosen.
+            const current = this.params[field.key] ?? (field.send_default ? field.default : undefined);
+            return current !== undefined && current == value;
         },
 
         /** A chip's menu entry: formats add up, any other setting is replaced. */
