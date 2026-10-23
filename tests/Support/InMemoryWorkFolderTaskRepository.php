@@ -15,7 +15,6 @@ use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderTaskNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
-use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepositoryInterface
@@ -96,9 +95,11 @@ final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepository
         return $this->withFilter(fn(WorkFolderTaskEntity $task): bool => $task->getStatus() === $status);
     }
 
-    public function filterByAssignee(UserEntity $user): static
+    public function filterByAssignee(Id $userId): static
     {
-        return $this->withFilter(fn(WorkFolderTaskEntity $task): bool => $task->getAssignee()?->getId()->equals($user->getId()) === true);
+        return $this->withFilter(
+            fn(WorkFolderTaskEntity $task): bool => $task->getAssignee()?->getId()->equals($userId) === true
+        );
     }
 
     public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static

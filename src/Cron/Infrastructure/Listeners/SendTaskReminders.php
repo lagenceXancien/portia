@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cron\Infrastructure\Listeners;
 
 use DateTime;
-use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Presentation\Services\TaskNotices;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
@@ -21,7 +20,7 @@ final class SendTaskReminders
     private const BATCH = 100;
 
     public function __construct(
-        private EntityManagerInterface $em,
+        private EntityManagerInterface $entityManager,
         private TaskNotices $notices,
     ) {
     }
@@ -29,7 +28,7 @@ final class SendTaskReminders
     public function __invoke(): void
     {
         $now = new DateTime();
-        foreach (self::due($this->em, $now) as $task) {
+        foreach (self::due($this->entityManager, $now) as $task) {
             try {
                 $task->markReminderSent($now);
                 $this->notices->remind($task);
@@ -38,15 +37,13 @@ final class SendTaskReminders
                 error_log('task reminder: ' . $error->getMessage());
             }
         }
-        $this->em->flush();
+        $this->entityManager->flush();
     }
 
     /** @return list<WorkFolderTaskEntity> the open, assigned tasks whose reminder is due now and not yet sent */
-    public static function due(EntityManagerInterface $em, DateTimeInterface $now): array
+    public static function due(EntityManagerInterface $entityManager, DateTime $now): array
     {
-        $at = DateTime::createFromInterface($now);
-
-        return $em->createQueryBuilder()
+        return $entityManager->createQueryBuilder()
             ->select('t')
             ->from(WorkFolderTaskEntity::class, 't')
             ->join('t.folder', 'f')
@@ -57,9 +54,9 @@ final class SendTaskReminders
             ->andWhere('(t.remindAt IS NOT NULL AND t.remindAt <= :now AND t.remindAt > :dayAgo)'
                 . ' OR (t.remindAt IS NULL AND t.dueAt IS NOT NULL AND t.dueAt <= :dayAhead AND t.dueAt > :now)')
             ->setParameter('closed', [WorkFolderTaskStatus::DONE->value, WorkFolderTaskStatus::CANCELLED->value])
-            ->setParameter('now', $at)
-            ->setParameter('dayAgo', (clone $at)->modify('-1 day'))
-            ->setParameter('dayAhead', (clone $at)->modify('+1 day'))
+            ->setParameter('now', $now)
+            ->setParameter('dayAgo', (clone $now)->modify('-1 day'))
+            ->setParameter('dayAhead', (clone $now)->modify('+1 day'))
             ->setMaxResults(self::BATCH)
             ->getQuery()
             ->getResult();

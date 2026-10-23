@@ -149,9 +149,9 @@ class WorkFolderTaskEntity
         return $this->reminderSentAt;
     }
 
-    public function markReminderSent(DateTimeInterface $at): self
+    public function markReminderSent(DateTimeInterface $sentAt): self
     {
-        $this->reminderSentAt = $at;
+        $this->reminderSentAt = $sentAt;
         return $this;
     }
 

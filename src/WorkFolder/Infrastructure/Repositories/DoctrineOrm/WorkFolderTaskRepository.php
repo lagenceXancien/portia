@@ -18,7 +18,6 @@ use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderTaskNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
-use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderTaskRepositoryInterface
@@ -107,11 +106,11 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     }
 
     #[Override]
-    public function filterByAssignee(UserEntity $user): static
+    public function filterByAssignee(Id $userId): static
     {
-        return $this->filter(static function (QueryBuilder $qb) use ($user) {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
             $qb->andWhere(self::ALIAS . '.assignee = :assignee')
-                ->setParameter(':assignee', $user->getId()->getValue()->getBytes(), Types::BINARY);
+                ->setParameter(':assignee', $userId->getValue()->getBytes(), Types::BINARY);
         });
     }
 

@@ -35,7 +35,7 @@ class TaskNotices
         }
 
         $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
-            ':name' => CommentMentions::name($giver),
+            ':name' => trim($giver->getFirstName()->value . ' ' . $giver->getLastName()->value),
             ':title' => $task->getTitle(),
         ]));
     }
@@ -77,8 +77,8 @@ class TaskNotices
         }
     }
 
-    private static function due(?DateTimeInterface $at): ?string
+    private static function due(?DateTimeInterface $dueAt): ?string
     {
-        return $at === null ? null : __('Due :date', [':date' => $at->format('d/m/Y')]);
+        return $dueAt === null ? null : __('Due :date', [':date' => $dueAt->format('d/m/Y')]);
     }
 }
