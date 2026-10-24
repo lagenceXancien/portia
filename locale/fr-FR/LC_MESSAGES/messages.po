@@ -47279,3 +47279,6 @@ msgstr "Certaines personnes à prévenir n’ont pas pu être lues. Retirez-les 
 
 msgid "Invalid alert recipients."
 msgstr "Destinataires des alertes non valides."
+
+msgid "Nobody else can see this folder: share it, or create a team, to tell someone."
+msgstr "Personne d’autre n’a accès à ce dossier : partagez-le, ou créez une équipe, pour prévenir quelqu’un."

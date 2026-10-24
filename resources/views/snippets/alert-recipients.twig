@@ -18,6 +18,9 @@
       </template>
     </ul>
 
+    {# Nobody else to offer: say why, rather than leave the block empty. #}
+    <p class="text-sm text-content-dimmed" x-show="alertCandidates[{{ folder }}]?.loaded && ({{ list }} || []).length === 0 && alertChoices({{ list }}, {{ folder }}, {{ owner }}).length === 0">{{ __('Nobody else can see this folder: share it, or create a team, to tell someone.') }}</p>
+
     <div class="flex gap-2 items-center" x-show="alertChoices({{ list }}, {{ folder }}, {{ owner }}).length > 0">
       <select class="input input-sm grow" x-model="alertPick" aria-label="{{ p__('label', 'Also tell') }}">
         <option value="" data-placeholder>{{ p__('input-value', 'Add a person or a team') }}</option>
