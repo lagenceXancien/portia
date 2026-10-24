@@ -28,6 +28,49 @@ export function blockTitle(kind) {
     }[kind] || kind;
 }
 
+const launcher = { type: 'launcher' };
+
+/**
+ * « From a new lead to the project's kick-off » (trou n°13, lot 4): a starting drawing,
+ * written in the person's language. The Agent is the first that may work alone, if any.
+ */
+export function leadStarter(agents = []) {
+    // Two rows, each read left to right, so the whole drawing stays legible on one screen.
+    const at = (x, y) => ({ x: x * 290, y: y * 200 });
+    const node = (id, type, label, config, x, y) => ({ id, type, label, config, ...at(x, y) });
+    return {
+        name: p__('process-starter', 'From a new lead to the project’s kick-off'),
+        description: __('Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project.'),
+        nodes: [
+            node('start', 'start', '', {}, 0, 0),
+            node('qualify', 'task', __('Qualify the lead'), { who: launcher, due_days: 2 }, 1, 0),
+            node('brief', 'agent', __('Prepare the discovery note'), {
+                agent_id: agents[0]?.id || '',
+                prompt: __('Read what the folder holds about this lead and write a one-page discovery note: what they do, their stakes, what they need from us, and the questions to ask at the next meeting.'),
+                credit_cap: null,
+            }, 2, 0),
+            node('proposal', 'task', __('Write the proposal'), { who: launcher, due_days: 5 }, 3, 0),
+            node('check', 'approval', __('Approve the proposal internally'), { who: launcher, due_days: 2 }, 4, 0),
+            node('client', 'client', __('The client’s answer'), {}, 1, 1),
+            node('won', 'notify', __('Announce the project is won'), { who: launcher, message: __('The client approved the proposal: the project starts.') }, 2, 1),
+            node('kickoff', 'task', __('Organise the kick-off meeting'), { who: launcher, due_days: 7 }, 3, 1),
+            node('end', 'end', '', {}, 4, 1),
+        ],
+        edges: [
+            { from: 'start', to: 'qualify', port: 'next' },
+            { from: 'qualify', to: 'brief', port: 'next' },
+            { from: 'brief', to: 'proposal', port: 'next' },
+            { from: 'proposal', to: 'check', port: 'next' },
+            { from: 'check', to: 'client', port: 'yes' },
+            { from: 'check', to: 'proposal', port: 'no' },
+            { from: 'client', to: 'won', port: 'yes' },
+            { from: 'client', to: 'proposal', port: 'no' },
+            { from: 'won', to: 'kickoff', port: 'next' },
+            { from: 'kickoff', to: 'end', port: 'next' },
+        ],
+    };
+}
+
 /** « Who » in words: the position's or the person's name, or whoever launches. */
 export function whoText(who, choices) {
     if (!who?.type) return null;

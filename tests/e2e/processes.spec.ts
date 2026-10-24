@@ -96,3 +96,28 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   ]);
   expect(errors).toEqual([]);
 });
+
+// Trou n°13, lot 4 : « Nouveau processus » propose un dessin vide, le modèle prospect, ou l'IA.
+test('A new process can start from the lead-to-kick-off model, which asks for its Agent before it is saved', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+
+  await page.goto('/app/processes');
+  await page.getByRole('button', { name: 'Nouveau processus' }).click({ timeout: 30000 });
+  await expect(page.getByText('Ou décrivez-le, et l’IA le dessine')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/6-trois-departs.png', fullPage: true });
+  await page.getByRole('button', { name: /Nouveau prospect → lancement du projet/ }).click();
+
+  for (const label of ['Qualifier le prospect', 'Préparer la note de découverte', 'Valider la proposition en interne', 'Réponse du client', 'Organiser la réunion de lancement']) {
+    await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
+  }
+  await expect(page.getByPlaceholder('Nom du processus')).toHaveValue('Nouveau prospect → lancement du projet');
+  await page.screenshot({ path: 'test-results/processes/7-modele-prospect.png' });
+
+  // This bench has no Agent that may work alone: saving says which block needs one.
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Choisissez l’Agent et sa consigne pour « Préparer la note de découverte ».')).toBeVisible({ timeout: 30000 });
+  expect(errors).toEqual([]);
+});
