@@ -157,7 +157,8 @@ class ProcessSteps
         $config = $node['config'];
         $input = [
             'agent_id' => $config['agent_id'],
-            'prompt' => self::folderBrief($folder, $run['payload']['name']) . $config['prompt'],
+            // After the instruction: a run's title is its prompt's first line (essai du 24/10).
+            'prompt' => $config['prompt'] . self::folderBrief($folder, $run['payload']['name']),
             'sources' => [['type' => 'work_folder', 'id' => $run['payload']['folder_id']]],
             'notify_email' => false,
             'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
@@ -198,7 +199,7 @@ class ProcessSteps
             }
         }
 
-        return implode("\n", $lines) . "\n\n";
+        return "\n\n" . implode("\n", $lines);
     }
 
     private function notify(array $node, WorkFolderEntity $folder, UserEntity $launcher): array

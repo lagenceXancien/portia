@@ -99,6 +99,10 @@ final class ProcessesTest extends TestCase
         $folder->setSummary('Trois boutiques à Dakar, veut livrer à domicile.');
         $brief = (new \ReflectionMethod(ProcessSteps::class, 'folderBrief'))->invoke(null, $folder, 'Nouveau prospect');
 
+        // Placed after the instruction, whose first line names the run.
+        self::assertStringStartsWith("
+
+", $brief);
         self::assertStringContainsString('« Nouveau prospect »', $brief);
         self::assertStringContainsString('« Boulangerie Diallo » (client)', $brief);
         self::assertStringContainsString('Summary: Trois boutiques à Dakar, veut livrer à domicile.', $brief);
