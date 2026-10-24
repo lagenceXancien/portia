@@ -38,6 +38,8 @@ final class SaveProcessRequestHandler extends ProcessesApi implements RequestHan
         }
         $input = json_decode(json_encode($request->getParsedBody() ?? []), true);
 
-        return new JsonResponse($this->templates->save((string) $workspace->getId(), (string) $user->getId(), (array) $input));
+        $saved = $this->templates->save((string) $workspace->getId(), (string) $user->getId(), (array) $input);
+
+        return new JsonResponse($saved);
     }
 }

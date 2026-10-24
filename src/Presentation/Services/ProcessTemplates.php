@@ -12,6 +12,8 @@ use Throwable;
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
  * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
  * notify, wait, end. Checked here before it is saved, so a launched run never meets a broken drawing.
+ *
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 class ProcessTemplates
 {
@@ -40,10 +42,10 @@ class ProcessTemplates
         return $rows;
     }
 
-    public function get(string $id, string $workspaceId): array
+    public function get(string $processId, string $workspaceId): array
     {
         try {
-            $row = $this->store->get($id, $workspaceId);
+            $row = $this->store->get($processId, $workspaceId);
         } catch (Throwable $error) {
             throw new ValidationException(__('Unknown process.'), 'id', previous: $error);
         }
@@ -68,9 +70,9 @@ class ProcessTemplates
         return self::view($this->store->create(self::KIND, $workspaceId, $userId, $key, $payload, null, 'active'));
     }
 
-    public function delete(string $id, string $workspaceId): void
+    public function delete(string $processId, string $workspaceId): void
     {
-        $row = $this->get($id, $workspaceId);
+        $row = $this->get($processId, $workspaceId);
         $row['status'] = 'deleted';
         $this->store->save($row);
     }
@@ -155,11 +157,14 @@ class ProcessTemplates
         $agentId = trim((string) ($config['agent_id'] ?? ''));
         $prompt = trim((string) ($config['prompt'] ?? ''));
         if ($agentId === '' || $prompt === '') {
-            throw new ValidationException(__('Choose the Agent and its instruction for “:label”.', [':label' => $label]), 'nodes');
+            $message = __('Choose the Agent and its instruction for “:label”.', [':label' => $label]);
+            throw new ValidationException($message, 'nodes');
         }
         $cap = (float) ($config['credit_cap'] ?? 0);
 
-        return ['agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null];
+        return [
+            'agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null,
+        ];
     }
 
     private static function waitConfig(array $config, string $label): array
@@ -209,7 +214,8 @@ class ProcessTemplates
         $reached = self::reachable($starts[0], $edges);
         foreach ($nodes as $nodeId => $node) {
             if (!isset($reached[$nodeId])) {
-                throw new ValidationException(__('“:label” is not joined to the start.', [':label' => $node['label']]), 'edges');
+                $message = __('“:label” is not joined to the start.', [':label' => $node['label']]);
+                throw new ValidationException($message, 'edges');
             }
         }
         if (!in_array('end', array_column($nodes, 'type'), true)) {
@@ -239,7 +245,10 @@ class ProcessTemplates
     /** A loop that no yes / no block can leave would run for ever: refuse it. */
     private static function assertLoopsThroughGates(array $nodes, array $edges): void
     {
-        $plain = array_filter($edges, static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], self::GATES, true));
+        $plain = array_filter(
+            $edges,
+            static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], self::GATES, true),
+        );
         $incoming = array_fill_keys(array_keys($nodes), 0);
         foreach ($plain as $edge) {
             ++$incoming[$edge['to']];

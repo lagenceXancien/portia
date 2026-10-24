@@ -24,6 +24,8 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  * It holds a copy of the drawing, so editing the process later never changes a run under way.
  * The cron moves every active run each minute; a decision or a launch moves it at once.
  * Branches run side by side; a block reached again (a « no » looping back) starts again.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  */
 class ProcessRuns
 {
@@ -49,7 +51,8 @@ class ProcessRuns
         try {
             $this->steps->assertAgents($process['nodes'], $folder, $launcher);
         } catch (Throwable $error) {
-            throw new ValidationException(__('An Agent of this process cannot work on its own yet.'), 'id', previous: $error);
+            $message = __('An Agent of this process cannot work on its own yet.');
+            throw new ValidationException($message, 'id', previous: $error);
         }
         $taskFolder = $this->taskFolder($folder, $process['name'], $launcher);
         $nodes = array_column($process['nodes'], null, 'id');
@@ -60,7 +63,9 @@ class ProcessRuns
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
         ];
         $key = 'process-run:' . bin2hex(random_bytes(8));
-        $run = $this->store->create(self::KIND, $workspaceId, (string) $launcher->getId(), $key, $payload, (string) $folder->getId(), 'active');
+        $owner = (string) $launcher->getId();
+        $folderId = (string) $folder->getId();
+        $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
 
         return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
     }
@@ -92,7 +97,10 @@ class ProcessRuns
     {
         $step = $run['payload']['steps'][$nodeId] ?? null;
         $node = $run['payload']['nodes'][$nodeId] ?? null;
-        if ($run['status'] !== 'active' || $node === null || $node['type'] !== 'approval' || ($step['status'] ?? '') !== 'active') {
+        $waiting = $run['status'] === 'active'
+            && ($node['type'] ?? '') === 'approval'
+            && ($step['status'] ?? '') === 'active';
+        if (!$waiting) {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
         $task = $this->tasks->ofId(new Id((string) $step['task_id']));
@@ -149,13 +157,14 @@ class ProcessRuns
     /** @return list<array<string, mixed>> the folder's runs, newest first */
     public function ofFolder(WorkFolderEntity $folder): array
     {
-        $runs = $this->store->list(self::KIND, (string) $folder->getWorkspace()->getId(), (string) $folder->getId(), 20);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
         usort($runs, static fn (array $left, array $right): int => $right['created_at'] <=> $left['created_at']);
 
-        return array_map(self::view(...), $runs);
+        return array_map($this->view(...), $runs);
     }
 
-    public static function view(array $run): array
+    public function view(array $run): array
     {
         $payload = $run['payload'];
 
@@ -176,9 +185,12 @@ class ProcessRuns
             return $folder;
         }
         try {
-            return $this->folderService->create($folder->getWorkspace(), WorkFolderType::PROJECT, $name, $launcher, parent: $folder);
+            $workspace = $folder->getWorkspace();
+
+            return $this->folderService->create($workspace, WorkFolderType::PROJECT, $name, $launcher, parent: $folder);
         } catch (Throwable $error) {
-            throw new ValidationException(__('A process starts on a client or a project.'), 'folder_id', previous: $error);
+            $message = __('A process starts on a client or a project.');
+            throw new ValidationException($message, 'folder_id', previous: $error);
         }
     }
 
@@ -261,17 +273,23 @@ class ProcessRuns
     }
 
     /** The run stops on this step; whoever launched it hears why. */
-    private function block(array $run, string $nodeId, string $reason, WorkFolderEntity $folder, UserEntity $launcher): array
-    {
+    private function block(
+        array $run,
+        string $nodeId,
+        string $reason,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
         $run['payload']['steps'][$nodeId]['status'] = 'blocked';
         $run['payload']['steps'][$nodeId]['reason'] = $reason;
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()];
         $name = $run['payload']['name'];
         $label = $run['payload']['nodes'][$nodeId]['label'];
         try {
-            $this->steps->tell($launcher, $folder, static fn (): string => __('The process “:name” stopped at “:step”.', [
+            $line = static fn (): string => __('The process “:name” stopped at “:step”.', [
                 ':name' => $name, ':step' => $label,
-            ]));
+            ]);
+            $this->steps->tell($launcher, $folder, $line);
         } catch (Throwable $error) {
             error_log('process blocked notice: ' . $error->getMessage());
         }

@@ -44,10 +44,11 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($action === 'cancel') {
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
-            return new JsonResponse(ProcessRuns::view($this->runs->cancel($run)));
+            return new JsonResponse($this->runs->view($this->runs->cancel($run)));
         }
-        $run = $this->runs->decide($run, (string) ($body['node'] ?? ''), $user, $action === 'approve', (string) ($body['reason'] ?? ''));
+        $nodeId = (string) ($body['node'] ?? '');
+        $run = $this->runs->decide($run, $nodeId, $user, $action === 'approve', (string) ($body['reason'] ?? ''));
 
-        return new JsonResponse(ProcessRuns::view($run));
+        return new JsonResponse($this->runs->view($run));
     }
 }

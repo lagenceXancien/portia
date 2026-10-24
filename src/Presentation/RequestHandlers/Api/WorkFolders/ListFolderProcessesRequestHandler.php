@@ -33,7 +33,9 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_READ);
         $processes = array_map(
-            static fn (array $process): array => ['id' => $process['id'], 'name' => $process['name'], 'description' => $process['description']],
+            static fn (array $process): array => [
+                'id' => $process['id'], 'name' => $process['name'], 'description' => $process['description'],
+            ],
             $this->templates->all((string) $folder->getWorkspace()->getId()),
         );
 

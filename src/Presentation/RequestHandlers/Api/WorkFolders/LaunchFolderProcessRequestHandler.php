@@ -36,6 +36,6 @@ final class LaunchFolderProcessRequestHandler extends WorkFolderTrackingApi impl
         $processId = (string) (((array) $request->getParsedBody())['process_id'] ?? '');
         $run = $this->runs->launch($processId, $folder, $user);
 
-        return new JsonResponse(ProcessRuns::view($run), StatusCode::CREATED);
+        return new JsonResponse($this->runs->view($run), StatusCode::CREATED);
     }
 }

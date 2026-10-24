@@ -108,7 +108,9 @@ class ProcessSteps
             : [];
         foreach ($this->assignees->candidates($folder) as $candidate) {
             $candidateId = (string) $candidate->getId();
-            $match = $who['type'] === 'user' ? $candidateId === $who['id'] : ($members[$candidateId] ?? null) === $who['id'];
+            $match = $who['type'] === 'user'
+                ? $candidateId === $who['id']
+                : ($members[$candidateId] ?? null) === $who['id'];
             if ($match) {
                 return $candidate;
             }
@@ -142,7 +144,9 @@ class ProcessSteps
         $this->notices->assigned($task, $launcher);
         $name = self::name($assignee);
 
-        return ['task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name];
+        return [
+            'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
+        ];
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
