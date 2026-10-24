@@ -27,5 +27,8 @@
 
   <p><a class="button" href="{{ watch_url }}">{{ __('Check the evidence in Avatawork') }}</a></p>
   <p style="font-size:13px;color:#8A8D90;margin-top:24px;">{% if signals|length > 1 %}{{ __('These alerts meet your watch’s thresholds and preferences. You can acknowledge them one by one or adjust notifications in Avatawork.') }}{% else %}{{ __('This alert meets your watch’s thresholds and preferences. You can acknowledge it or adjust notifications in Avatawork.') }}{% endif %}</p>
+{% if stop_url|default(null) %}
+<p style="font-size:13px;color:#8A8D90;margin-top:24px;">{{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a></p>
+{% endif %}
 </div>
 {% endblock %}

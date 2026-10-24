@@ -321,6 +321,34 @@ const blankInspector = () => ({
 });
 
 export function workFolderView() {
+  // « Stop receiving these alerts » (trou n°9): the person leaves a routine's or a watch's list.
+  Alpine.data('alertStop', (target = {}) => ({
+    done: false,
+    name: '',
+    isProcessing: false,
+
+    stop() {
+      if (this.isProcessing) {
+        return;
+      }
+      this.isProcessing = true;
+      api.post('/alert-recipients/stop', target)
+        .then((response) => {
+          this.name = response.data.name || '';
+          this.done = true;
+        })
+        .finally(() => {
+          this.isProcessing = false;
+        });
+    },
+
+    doneMessage() {
+      return this.name
+        ? __('You will no longer receive the alerts of “:name”.').replace(':name', this.name)
+        : __('You will no longer receive these alerts.');
+    },
+  }));
+
   // « My tasks » (trou n°8): the open tasks I must do, every folder, the earliest due first.
   Alpine.data('myTasks', () => ({
     tasks: [],

@@ -717,6 +717,8 @@ export function watchView() {
         credit_cap: p.mission?.credit_cap ? Math.floor(p.mission.credit_cap) : '',
         notify: p.notify !== false,
         notify_only_when: p.notify_only_when === true,
+        recipients: [...(p.recipients || [])],
+        muted: [...(p.muted || [])],
         events: [...(p.events || [])],
         api: Boolean(p.api?.token_hash),
         api_hint: p.api?.hint || '',
@@ -852,7 +854,7 @@ export function watchView() {
           schedule: { every: f.every, time: f.time, weekday: f.weekday, date: f.date },
           credit_cap: f.credit_cap === '' || f.credit_cap === null ? null : Number(f.credit_cap),
           events: f.folder_id ? f.events : [], api: f.api, api_regenerate: f.api_regenerate, proposal_id: f.proposal_id || null,
-          notify: f.notify, notify_only_when: f.notify && f.notify_only_when, connectors: this.selectedConnectors().map((connector) => connector.toolkit), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          notify: f.notify, notify_only_when: f.notify && f.notify_only_when, recipients: f.folder_id ? f.recipients : [], connectors: this.selectedConnectors().map((connector) => connector.toolkit), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         }, { headers: { 'Idempotency-Key': crypto.randomUUID() } }))?.data;
         globalThis.toast?.success(f.id ? __('Routine saved.') : __('Routine created.'));
         // Le jeton n'est montré qu'ici : seule son empreinte est gardée.
@@ -1161,11 +1163,58 @@ export function watchView() {
       await this.setStatus('active', watch);
     },
 
+    // « Also tell » (trou n°9): who else gets the alerts, among those who can see the folder.
+    alertCandidates: {},
+    alertPick: '',
+
+    loadAlertCandidates(folderId) {
+      if (!folderId || this.alertCandidates[folderId]) return;
+      this.alertCandidates = { ...this.alertCandidates, [folderId]: { people: [], teams: [] } };
+      api.get('/alert-recipients', { folder_id: folderId })
+        .then((response) => {
+          this.alertCandidates = { ...this.alertCandidates, [folderId]: response.data };
+        })
+        .catch(() => {
+          const { [folderId]: _dropped, ...rest } = this.alertCandidates;
+          this.alertCandidates = rest;
+        });
+    },
+
+    alertChoices(list, folderId, ownerId) {
+      const found = this.alertCandidates[folderId] || { people: [], teams: [] };
+      return [
+        ...found.people.filter((person) => person.id !== ownerId).map((person) => ({ value: `user:${person.id}`, label: person.name || person.email, description: person.name ? person.email : '', team: false })),
+        ...found.teams.map((team) => ({ value: `team:${team.id}`, label: team.name, description: __('Everyone in this team'), team: true })),
+      ].filter((choice) => !(list || []).includes(choice.value));
+    },
+
+    alertLabel(entry, folderId) {
+      const [type, id] = String(entry).split(':');
+      const found = this.alertCandidates[folderId] || { people: [], teams: [] };
+      const match = type === 'team' ? found.teams.find((team) => team.id === id) : found.people.find((person) => person.id === id);
+      return match ? (match.name || match.email) : __('No longer sees the folder');
+    },
+
+    mutedNames(muted, folderId) {
+      const people = (this.alertCandidates[folderId] || { people: [] }).people;
+      return (muted || []).map((id) => people.find((person) => person.id === id)?.name).filter(Boolean).join(', ');
+    },
+
+    addAlertRecipient(list) {
+      if (this.alertPick && !list.includes(this.alertPick)) list.push(this.alertPick);
+      this.alertPick = '';
+    },
+
+    removeAlertRecipient(list, entry) {
+      const index = list.indexOf(entry);
+      if (index >= 0) list.splice(index, 1);
+    },
+
     async saveSettings() {
       if (!this.selectedWatch || this.saving) return;
       this.saving = true;
       try {
-        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time'];
+        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time', 'alert_recipients'];
         const payload = Object.fromEntries(fields.map((field) => [field, this.selectedWatch[field]]));
         payload.config = {
           ...(this.selectedWatch.config || {}),
