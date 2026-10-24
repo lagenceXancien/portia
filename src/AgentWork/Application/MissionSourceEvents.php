@@ -8,23 +8,82 @@ use Shared\Domain\ValueObjects\Id;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use Rag\Domain\Entities\RagRemoteDocumentEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
+use ClientPresentation\Domain\Entities\ClientPresentationEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 final class MissionSourceEvents
 {
     public function __construct(private MissionStore $store, private RuntimeProfile $profile, private EntityManagerInterface $em) {}
     public function folderLink(WorkFolderLinkEntity $link): void
     {
         if ($link->getType()->value !== 'library_item') { return; }
-        $folder = $link->getFolder(); $ws = (string) $folder->getWorkspace()->getId();
-        if (!$this->profile->enabled($ws)) { return; }
+        $folder = $link->getFolder();
         $document = $this->em->find(\Ai\Domain\Entities\AbstractLibraryItemEntity::class, $link->getResourceId());
         if (!$document || $document->hasMeta('agent_mission_id')) { return; }
-        $this->emit($ws, (string) $folder->getWorkspace()->getOwner()->getId(), 'folder.document_added', (string) $folder->getId(),
-            ['type' => 'library_item', 'id' => (string) $link->getResourceId()], (string) $link->getId());
+        $source = ['type' => 'library_item', 'id' => (string) $link->getResourceId()];
+        $this->emit(RoutineEvents::FOLDER_DOCUMENT, $folder, $source, (string) $link->getId());
+        // A transcript filed in a folder is also « a meeting transcribed » (trou n°12).
+        if ($document instanceof TranscriptionEntity) {
+            $this->emit(RoutineEvents::MEETING, $folder, $source, (string) $link->getId());
+        }
     }
-    private function emit(string $workspace, string $owner, string $type, string $folder, array $source, string $version): void
+
+    /** A transcript kept in a folder's memory rather than linked (trou n°12). */
+    public function meetingFiled(WorkFolderEntity $folder, TranscriptionEntity $transcript, string $version): void
     {
-        $this->store->create('trigger_event', $workspace, $owner, $type . ':' . $source['id'] . ':' . $version,
-            ['type' => $type, 'folder_id' => $folder, 'source' => $source, 'version' => $version, 'triggered' => false]);
+        $source = ['type' => 'library_item', 'id' => (string) $transcript->getId()];
+        $this->emit(RoutineEvents::MEETING, $folder, $source, $version);
+    }
+
+    /** The client approved a presentation or asked for changes (trou n°12). */
+    public function presentationReviewed(ClientPresentationEntity $presentation, string $status, string $message): void
+    {
+        $type = $status === ClientPresentationEntity::REVIEW_APPROVED ? RoutineEvents::APPROVED : RoutineEvents::CHANGES_REQUESTED;
+        $folder = $presentation->getFolder();
+        $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
+        $context = ['title' => $presentation->getTitle(), 'message' => mb_substr($message, 0, 2000)];
+        $this->emit($type, $folder, $source, (string) $presentation->getId() . ':' . $status . ':' . time(), $context);
+    }
+
+    /** A task marked done (trou n°12); reopened and done again, it counts again. */
+    public function taskCompleted(WorkFolderTaskEntity $task): void
+    {
+        $source = ['type' => 'library_item', 'id' => (string) $task->getDocument()->getId()];
+        $version = (string) $task->getId() . ':' . ($task->getCompletedAt()?->getTimestamp() ?? time());
+        $this->emit(RoutineEvents::TASK_COMPLETED, $task->getFolder(), $source, $version, ['title' => $task->getTitle()]);
+    }
+
+    /** A folder created inside another: the parent's routines hear it (trou n°12). */
+    public function folderCreated(WorkFolderEntity $folder): void
+    {
+        $parent = $folder->getParent();
+        if ($parent === null) { return; }
+        $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
+        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), ['title' => $folder->getName()]);
+    }
+
+    /**
+     * One event, once: its folder and those above it, so a client's routine hears its projects (trou n°12).
+     *
+     * @param array{type:string,id:string} $source
+     * @param array<string,string> $context
+     */
+    private function emit(string $type, WorkFolderEntity $folder, array $source, string $version, array $context = []): void
+    {
+        $workspace = (string) $folder->getWorkspace()->getId();
+        if (!$this->profile->enabled($workspace)) { return; }
+        $folders = [(string) $folder->getId()];
+        foreach ($folder->getAncestors() as $ancestor) { $folders[] = (string) $ancestor->getId(); }
+        try {
+            $this->store->create('trigger_event', $workspace, (string) $folder->getWorkspace()->getOwner()->getId(),
+                $type . ':' . $source['id'] . ':' . $version, [
+                    'type' => $type, 'folder_id' => (string) $folder->getId(), 'folders' => $folders,
+                    'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => false,
+                ]);
+        } catch (\Throwable $error) {
+            // Telling the routines must never fail what the person just did.
+            error_log('routine event ' . $type . ': ' . $error->getMessage());
+        }
     }
     /** Reconcile committed sources: recovers a crash between synchronization and delivery. */
     public function reconcile(): void
@@ -34,7 +93,8 @@ final class MissionSourceEvents
             foreach ($this->store->all('trigger', $ws) as $trigger) {
                 // Un ancien déclencheur « event », ou une routine qui écoute son dossier.
                 $folderId = MissionTriggers::folderOf($trigger);
-                $added = MissionTriggers::listensTo($trigger, 'folder.document_added');
+                $added = MissionTriggers::listensTo($trigger, 'folder.document_added')
+                    || MissionTriggers::listensTo($trigger, RoutineEvents::MEETING);
                 $sharepoint = MissionTriggers::listensTo($trigger, 'sharepoint.document_ready');
                 if ($trigger['status'] !== 'active' || $folderId === '' || (!$added && !$sharepoint)) { continue; }
                 $folder = $this->em->find(WorkFolderEntity::class, new Id($folderId));
@@ -48,7 +108,7 @@ final class MissionSourceEvents
                     $query = $this->em->createQuery('SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready')->setParameter('folder', $folder)->setParameter('since', $since)->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
                     foreach ($query->toIterable() as $document) {
                         if ($this->missionWrite($document, $ws)) { continue; }
-                        $this->emit($ws, $trigger['owner_id'], 'sharepoint.document_ready', (string) $folder->getId(), ['type' => 'rag_document', 'id' => (string) $document->getId()], (string) $document->getVersion());
+                        $this->emit('sharepoint.document_ready', $folder, ['type' => 'rag_document', 'id' => (string) $document->getId()], (string) $document->getVersion());
                     }
                 }
             }

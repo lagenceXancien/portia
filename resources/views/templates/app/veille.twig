@@ -387,8 +387,8 @@
       <div class="flex flex-col gap-2 -mt-6">
         <template x-for="event in routineForm.events" :key="event">
           <div class="flex gap-3 items-center box">
-            <i class="text-lg ti ti-file-plus text-content-dimmed" aria-hidden="true"></i>
-            <div class="grow min-w-0"><p class="font-semibold" x-text="eventLabel(event)"></p><p class="text-sm text-content-dimmed">{{ __('In the routine’s folder. The document received is attached to the run.') }}</p></div>
+            <i class="text-lg ti text-content-dimmed" :class="'ti-' + eventChoice(event).icon" aria-hidden="true"></i>
+            <div class="grow min-w-0"><p class="font-semibold" x-text="eventLabel(event)"></p><p class="text-sm text-content-dimmed" x-text="eventChoice(event).hint"></p></div>
             <button type="button" class="text-content-dimmed hover:text-content" @click="removeEvent(event)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', eventLabel(event))"><i class="ti ti-x"></i></button>
           </div>
         </template>
@@ -398,6 +398,8 @@
             <div class="grow min-w-0">
               <p class="font-semibold">{{ __('Call through the API') }}</p>
               <p class="text-sm text-content-dimmed" x-show="!routineForm.api_hint">{{ __('The token will be generated when you save.') }}</p>
+              {# Trou n°12: an e-mail received starts a routine through Power Automate, which the agency already has. #}
+              <p class="text-sm text-content-dimmed">{{ __('To start it when an e-mail arrives, call this address from Power Automate.') }}</p>
               <p class="text-sm text-content-dimmed" x-show="routineForm.api_hint"><span>{{ __('Token ending in') }}</span> <span class="font-mono" x-text="routineForm.api_hint"></span></p>
               <label class="flex gap-2 items-center mt-2 text-sm cursor-pointer" x-show="routineForm.api_hint"><input type="checkbox" class="checkbox" x-model="routineForm.api_regenerate"><span>{{ __('Replace the token when saving') }}</span></label>
             </div>
