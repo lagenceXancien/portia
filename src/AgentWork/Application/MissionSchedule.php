@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 namespace AgentWork\Application;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use LogicException;
 /** Day/week schedules keep their local clock time across daylight-saving changes. */
 final class MissionSchedule
 {
     /**
      * @param list<int>|null $days ISO weekdays a daily schedule may land on (1 = Monday), e.g. the working days.
-     * @param array{every:int,day:int}|null $month a monthly (every 1) or quarterly (every 3) schedule: its day, 0 = the last
+     * @param array{every:int,day:int}|null $month monthly (every 1) or quarterly (every 3): its day, 0 = the last
      */
     public static function next(
         int $previous,
@@ -17,8 +21,8 @@ final class MissionSchedule
         ?array $month = null,
     ): int {
         if ($month !== null) {
-            $zone = new \DateTimeZone($timezone);
-            $local = (new \DateTimeImmutable('@' . $previous))->setTimezone($zone);
+            $zone = new DateTimeZone($timezone);
+            $local = (new DateTimeImmutable('@' . $previous))->setTimezone($zone);
 
             return self::monthly($local, $month, $wallTime ?? $local->format('H:i:s'), $zone, false);
         }
@@ -44,10 +48,10 @@ final class MissionSchedule
      * @param array{every:int,day:int} $month
      */
     public static function monthly(
-        \DateTimeImmutable $from,
+        DateTimeImmutable $from,
         array $month,
         string $clock,
-        \DateTimeZone $zone,
+        DateTimeZone $zone,
         bool $inclusive,
     ): int {
         $first = $from->setTimezone($zone)->modify('first day of this month')->setTime(12, 0);
@@ -61,12 +65,13 @@ final class MissionSchedule
             }
             $last = (int) $candidate->format('t');
             $day = $month['day'] === 0 ? $last : min($month['day'], $last);
-            $at = new \DateTimeImmutable($candidate->format('Y-m-') . sprintf('%02d', $day) . ' ' . $clock, $zone);
-            if ($at > $from || ($inclusive && $at == $from)) {
-                return $at->getTimestamp();
+            $date = $candidate->format('Y-m-') . sprintf('%02d', $day);
+            $candidateAt = new DateTimeImmutable($date . ' ' . $clock, $zone);
+            if ($candidateAt > $from || ($inclusive && $candidateAt == $from)) {
+                return $candidateAt->getTimestamp();
             }
         }
 
-        throw new \LogicException('No monthly date within a year');
+        throw new LogicException('No monthly date within a year');
     }
 }

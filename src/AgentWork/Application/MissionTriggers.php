@@ -435,7 +435,14 @@ final class MissionTriggers
             try {
                 $trigger = $this->store->get($trigger['id']);
                 $trigger['payload']['wall_time'] ??= (new \DateTimeImmutable('@' . $trigger['next_at']))->setTimezone(new \DateTimeZone($trigger['payload']['timezone'] ?? 'UTC'))->format('H:i:s');
-                $next = MissionSchedule::next($trigger['next_at'], $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'], $trigger['payload']['days'] ?? null, $trigger['payload']['month'] ?? null);
+                $next = MissionSchedule::next(
+                    $trigger['next_at'],
+                    $trigger['payload']['interval_seconds'],
+                    $trigger['payload']['timezone'] ?? 'UTC',
+                    $trigger['payload']['wall_time'],
+                    $trigger['payload']['days'] ?? null,
+                    $trigger['payload']['month'] ?? null,
+                );
                 if (time() >= $next) {
                     $trigger['status'] = 'catchup_pending'; $this->store->save($trigger); continue;
                 }
