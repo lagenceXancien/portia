@@ -201,10 +201,20 @@ final class MissionTriggers
         return $this->events ?? new RoutineEvents();
     }
 
-    /** What a run started by an event gets: what started it, and a line saying so (trou n°12). */
-    private function eventRun(array $trigger, WorkspaceEntity $workspace, array $event, UserEntity $user): array
-    {
-        return $this->routineEvents()->intoRun($this->runInput($trigger, $workspace), $event, $user);
+    /**
+     * The run an event starts: what started it first among its sources, and a line saying so (trou n°12).
+     * An event reaches the routines of its folder and of every folder above it (RoutineEvents::reaches).
+     */
+    private function eventMission(
+        array $trigger,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $event,
+        string $key,
+    ): array {
+        $input = $this->routineEvents()->intoRun($this->runInput($trigger, $workspace), $event, $user);
+
+        return $this->missions->create($workspace, $user, $input, $key, $trigger['id']);
     }
 
     /**
@@ -477,10 +487,7 @@ final class MissionTriggers
               foreach ($this->store->all('trigger', $event['workspace_id']) as $trigger) {
                 if (!in_array($trigger['status'], ['active', 'blocked'], true) || !self::listensTo($trigger, (string) $event['payload']['type'])) { continue; }
                 if (($event['payload']['triggered'] ?? false) === true) { continue; }
-                    // The routine's folder or one above the event's (trou n°12): a client's routine hears its projects.
-                    if (!$this->routineEvents()->reaches(self::folderOf($trigger), $event)) {
-                        continue;
-                    }
+                if (!$this->routineEvents()->reaches(self::folderOf($trigger), $event)) { continue; }
                 $this->store->create('event_delivery', $event['workspace_id'], $trigger['owner_id'], $trigger['id'] . ':' . $event['id'], ['event_id' => $event['id']], $trigger['id']);
               }
               $event['status'] = 'done'; $this->store->save($event);
@@ -510,13 +517,7 @@ final class MissionTriggers
                     $existingMission = $this->store->byKey('mission', $trigger['workspace_id'], $trigger['owner_id'] . ':' . $key);
                     if ($existingMission) { $this->access->assert($existingMission, $workspace, $user, true); }
                     $mission = $existingMission ?? (new MissionMandates($this->store))->admit($trigger['payload']['mandate_id'], $trigger['workspace_id'], $trigger['owner_id'], $trigger['payload']['mission'], $key,
-                        fn () => $this->missions->create(
-                            $workspace,
-                            $user,
-                            $this->eventRun($trigger, $workspace, $event, $user),
-                            $key,
-                            $trigger['id'],
-                        ));
+                        fn () => $this->eventMission($trigger, $workspace, $user, $event, $key));
                     $delivery['status'] = 'done'; $delivery['payload']['mission_id'] = $mission['id']; $this->store->save($delivery);
                     $this->started($trigger, $mission, $workspace, $user, $key);
                 } catch (\Throwable $error) {
