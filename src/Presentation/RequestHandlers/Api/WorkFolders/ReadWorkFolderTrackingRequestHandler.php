@@ -17,7 +17,7 @@ use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 
 /** The « Tracking » tab of a team or a client (trou n°10): only what the viewer can read below it. */
 #[Route(path: '/[uuid:id]/tracking', method: RequestMethod::GET)]
-final class ReadWorkFolderTrackingRequestHandler extends WorkFoldersApi implements RequestHandlerInterface
+final class ReadWorkFolderTrackingRequestHandler extends WorkFolderTrackingApi implements RequestHandlerInterface
 {
     use FindsWorkFolder;
 

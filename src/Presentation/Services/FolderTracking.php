@@ -36,61 +36,11 @@ class FolderTracking
     public function build(WorkFolderEntity $folder, UserEntity $viewer, ?DateTimeImmutable $now = null): array
     {
         $today = ($now ?? new DateTimeImmutable())->setTime(0, 0);
-        $weekEnd = $today->modify('+7 days');
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $readable = $this->readable($folder, $viewer, $workspaceId);
-
-        // Which direct child each readable folder belongs to: the row its tasks and credits go to.
-        $rowOf = [];
-        $rows = [];
-        foreach ($readable as $child) {
-            if ($child->getParent()?->getId()->equals($folder->getId()) !== true) {
-                continue;
-            }
-            $rows[(string) $child->getId()] = $this->row($child);
-            foreach ($this->consumption->folderTree($workspaceId, (string) $child->getId()) as $folderId) {
-                $rowOf[$folderId] = (string) $child->getId();
-            }
-        }
-
-        $late = [];
-        $week = [];
-        $people = [];
-        $open = $this->tasks->filterByFolders(array_values($readable))->open();
-        foreach ($open as $task) {
-            $due = $task->getDueAt();
-            $isLate = $due !== null && $due < $today;
-            $isWeek = $due !== null && !$isLate && $due < $weekEnd;
-            $row = $rowOf[(string) $task->getFolder()->getId()] ?? null;
-            if ($row !== null) {
-                $rows[$row]['open']++;
-                $rows[$row]['late'] += (int) $isLate;
-                $rows[$row]['week'] += (int) $isWeek;
-            }
-            if ($isLate) {
-                $late[] = $task;
-            } elseif ($isWeek) {
-                $week[] = $task;
-            }
-            $person = $this->person($task);
-            $people[$person['id']] ??= $person + ['open' => 0, 'late' => 0];
-            $people[$person['id']]['open']++;
-            $people[$person['id']]['late'] += (int) $isLate;
-        }
-
-        $credits = 0.0;
-        foreach ($this->consumption->entries($workspaceId, ...CreditConsumption::period('month')) as $entry) {
-            $entryFolder = (string) ($entry['folder_id'] ?? '');
-            if (!isset($readable[$entryFolder])) {
-                continue;
-            }
-            $credits += $entry['credits'];
-            if (isset($rowOf[$entryFolder])) {
-                $rows[$rowOf[$entryFolder]]['credits'] += $entry['credits'];
-            }
-        }
-
-        usort($people, static fn (array $left, array $right): int => [$right['late'], $right['open']] <=> [$left['late'], $left['open']]);
+        [$rows, $rowOf] = $this->rows($folder, $readable, $workspaceId);
+        [$rows, $late, $week, $people] = $this->tally($rows, $rowOf, $readable, $today);
+        [$rows, $credits] = $this->credits($rows, $rowOf, $readable, $workspaceId, $today);
 
         return [
             'rows' => array_values($rows),
@@ -102,8 +52,102 @@ class FolderTracking
             ],
             'late' => $this->list($late),
             'week' => $this->list($week),
-            'people' => array_values($people),
+            'people' => $people,
         ];
+    }
+
+    /**
+     * One row per readable direct child, and which row each readable folder below belongs to.
+     *
+     * @param array<string,WorkFolderEntity> $readable
+     * @return array{0:array<string,array<string,mixed>>,1:array<string,string>}
+     */
+    private function rows(WorkFolderEntity $folder, array $readable, string $workspaceId): array
+    {
+        $rows = [];
+        $rowOf = [];
+        foreach ($readable as $child) {
+            if ($child->getParent()?->getId()->equals($folder->getId()) !== true) {
+                continue;
+            }
+            $childId = (string) $child->getId();
+            $rows[$childId] = $this->row($child);
+            foreach ($this->consumption->folderTree($workspaceId, $childId) as $folderId) {
+                $rowOf[$folderId] = $childId;
+            }
+        }
+
+        return [$rows, $rowOf];
+    }
+
+    /**
+     * The open tasks: counted on their row, listed when late or due within seven days, and per person.
+     *
+     * @param array<string,array<string,mixed>> $rows
+     * @param array<string,string> $rowOf
+     * @param array<string,WorkFolderEntity> $readable
+     * @return array{0:array<string,array>,1:list<WorkFolderTaskEntity>,2:list<WorkFolderTaskEntity>,3:list<array>}
+     */
+    private function tally(array $rows, array $rowOf, array $readable, DateTimeImmutable $today): array
+    {
+        $weekEnd = $today->modify('+7 days');
+        $lists = ['late' => [], 'week' => [], 'later' => []];
+        $people = [];
+        foreach ($this->tasks->filterByFolders(array_values($readable))->open() as $task) {
+            $due = $task->getDueAt();
+            $when = match (true) {
+                $due !== null && $due < $today => 'late',
+                $due !== null && $due < $weekEnd => 'week',
+                default => 'later',
+            };
+            $lists[$when][] = $task;
+            $row = $rowOf[(string) $task->getFolder()->getId()] ?? null;
+            if ($row !== null) {
+                $rows[$row]['open']++;
+                $rows[$row][$when] = ($rows[$row][$when] ?? 0) + 1;
+            }
+            $person = $this->person($task);
+            $people[$person['id']] ??= $person + ['open' => 0, 'late' => 0];
+            $people[$person['id']]['open']++;
+            $people[$person['id']]['late'] += (int) ($when === 'late');
+        }
+        foreach ($rows as $rowId => $row) {
+            unset($rows[$rowId]['later']);
+        }
+        usort($people, static fn (array $left, array $right): int
+            => [$right['late'], $right['open']] <=> [$left['late'], $left['open']]);
+
+        return [$rows, $lists['late'], $lists['week'], $people];
+    }
+
+    /**
+     * This month's credits spent in the readable folders, in total and on each row.
+     *
+     * @param array<string,array<string,mixed>> $rows
+     * @param array<string,string> $rowOf
+     * @param array<string,WorkFolderEntity> $readable
+     * @return array{0:array<string,array<string,mixed>>,1:float}
+     */
+    private function credits(
+        array $rows,
+        array $rowOf,
+        array $readable,
+        string $workspaceId,
+        DateTimeImmutable $today,
+    ): array {
+        $total = 0.0;
+        foreach ($this->consumption->entries($workspaceId, $today->modify('first day of this month')) as $entry) {
+            $entryFolder = (string) ($entry['folder_id'] ?? '');
+            if (!isset($readable[$entryFolder])) {
+                continue;
+            }
+            $total += $entry['credits'];
+            if (isset($rowOf[$entryFolder])) {
+                $rows[$rowOf[$entryFolder]]['credits'] += $entry['credits'];
+            }
+        }
+
+        return [$rows, $total];
     }
 
     /** @return array<string,WorkFolderEntity> the folder and those below it the viewer can read, by id */
@@ -113,7 +157,9 @@ class FolderTracking
         $readable = [];
         foreach ($this->folders->filterByWorkspace($folder->getWorkspace())->filterNotTrashed() as $candidate) {
             $candidateId = (string) $candidate->getId();
-            if (isset($tree[$candidateId]) && $this->access->isGranted(Permission::WORK_FOLDER_READ, $viewer, $candidate)) {
+            $canRead = isset($tree[$candidateId])
+                && $this->access->isGranted(Permission::WORK_FOLDER_READ, $viewer, $candidate);
+            if ($canRead) {
                 $readable[$candidateId] = $candidate;
             }
         }

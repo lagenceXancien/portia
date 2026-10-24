@@ -32,7 +32,7 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentEdit $pageEdit = null,
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
-        private ?\Presentation\Services\FolderTracking $tracking = null) {}
+        private ?MissionTracking $tracking = null) {}
 
     public function definitions(array $mission): array
     {
@@ -41,7 +41,7 @@ final class MissionTools implements MissionToolRegistryInterface
         if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
-        if ($this->tracking && in_array('work_folder', $types, true)) { $names = [...$names, self::TRACKING]; }
+        $names = [...$names, ...$this->trackingNames($types)];
         foreach ($names as $name) {
             $tool = $this->definition($mission, $name);
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
@@ -65,18 +65,10 @@ final class MissionTools implements MissionToolRegistryInterface
     public const TRACKING = 'folder_tracking';
     public const TRACKING_LABEL = 'Lire le suivi du dossier';
 
-    /** @return array<string,mixed> */
-    private static function trackingTool(): array
+    /** @param list<string> $types the work's source types @return list<string> */
+    private function trackingNames(array $types): array
     {
-        return [
-            'handler' => 'tracking', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
-            'label' => self::TRACKING_LABEL,
-            'description' => 'Donne le suivi du dossier de ce travail et de tous les dossiers en dessous que la personne peut voir : '
-                . 'par client ou projet, les tâches ouvertes, en retard et à rendre dans les sept jours, les crédits du mois face au budget ; '
-                . 'les tâches en retard et celles de la semaine avec leur responsable ; la charge de chacun. '
-                . 'Pour un point d’équipe, appelle-le avant d’écrire, et ne cite que ces chiffres.',
-            'parameters' => ['type' => 'object', 'properties' => ['reason' => ['type' => 'string', 'maxLength' => 200]], 'additionalProperties' => false],
-        ];
+        return $this->tracking !== null && in_array('work_folder', $types, true) ? [self::TRACKING] : [];
     }
 
     /**
@@ -280,9 +272,8 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
-        if ($name === self::TRACKING) {
-            if (!$this->tracking) { throw new MissionException('tool_not_allowed', 403); }
-            return self::trackingTool();
+        if ($name === self::TRACKING && $this->tracking !== null) {
+            return $this->tracking->tool();
         }
         if ($name === self::PAGE_READ || $name === self::PAGE_WRITE) {
             if (!$this->pagesAvailable($mission)) { throw new MissionException('tool_not_allowed', 403); }
@@ -298,27 +289,6 @@ final class MissionTools implements MissionToolRegistryInterface
         return $tool;
     }
     /** Ce que l'action coûtera : son tarif publié, ou celui de la génération demandée. */
-    /** The tracking of the work's first folder; what it reveals joins the sources, so a shared session sees no more. */
-    private function trackingOutput(array $mission, $workspace, $user): array
-    {
-        $source = null;
-        foreach ($mission['payload']['sources'] ?? [] as $candidate) {
-            if (($candidate['type'] ?? '') === 'work_folder') { $source = $candidate; break; }
-        }
-        $folder = $source ? ($this->access->sources([$source], $workspace, $user)[0] ?? null) : null;
-        if (!$folder instanceof WorkFolderEntity) { throw new MissionException('selected_source_required', 422); }
-        $report = $this->tracking->build($folder, $user);
-
-        $fresh = $this->records->get($mission['id']);
-        $revealed = [...array_column($report['rows'], 'id'), ...array_column($report['late'], 'folder_id'), ...array_column($report['week'], 'folder_id')];
-        foreach ($revealed as $folderId) { $fresh['payload']['sources'][] = ['type' => 'work_folder', 'id' => $folderId]; }
-        $fresh['payload']['sources'] = array_values(array_reduce($fresh['payload']['sources'], function ($carry, $item) { $carry[MissionStore::fingerprint($item)] = $item; return $carry; }, []));
-        $this->access->audience($fresh);
-        $this->records->save($fresh, 'mission.sources_expanded');
-
-        return ['output' => json_encode($report, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
-    }
-
     public function estimate(array $mission, string $name, array $arguments): float
     {
         $tool = $this->definition($mission, $name);
@@ -393,7 +363,7 @@ final class MissionTools implements MissionToolRegistryInterface
             return ['output' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
         if ($tool['handler'] === 'tracking') {
-            return $this->trackingOutput($mission, $workspace, $user);
+            return $this->tracking->run($mission, $workspace, $user);
         }
         if (in_array($tool['handler'], ['sharepoint_folder', 'sharepoint_upload'], true)) {
             $fileSource = $mission['payload']['sources'][$arguments['file_source_index'] ?? -1] ?? null;
