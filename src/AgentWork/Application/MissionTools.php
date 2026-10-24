@@ -31,7 +31,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private \File\Infrastructure\FileService $files, private MissionExcerpts $excerpts, private ?MissionMedia $media = null,
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentEdit $pageEdit = null,
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
-        private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null) {}
+        private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
+        private ?MissionTracking $tracking = null) {}
 
     public function definitions(array $mission): array
     {
@@ -40,6 +41,7 @@ final class MissionTools implements MissionToolRegistryInterface
         if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
+        $names = [...$names, ...$this->trackingNames($types)];
         foreach ($names as $name) {
             $tool = $this->definition($mission, $name);
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
@@ -55,6 +57,19 @@ final class MissionTools implements MissionToolRegistryInterface
     }
     /** Poser une question à la personne plutôt que deviner. */
     public const ELICITATION = 'ask_user';
+
+    /**
+     * The « Tracking » of the work's folder (trou n°10): open, late and this week's tasks, credits against budgets,
+     * workload, every folder below it that the person who signed can read. Given whenever the work has a folder.
+     */
+    public const TRACKING = 'folder_tracking';
+    public const TRACKING_LABEL = 'Lire le suivi du dossier';
+
+    /** @param list<string> $types the work's source types @return list<string> */
+    private function trackingNames(array $types): array
+    {
+        return $this->tracking !== null && in_array('work_folder', $types, true) ? [self::TRACKING] : [];
+    }
 
     /**
      * La page qu'une Routine tient à jour (e18) : la lire, puis y écrire bloc par bloc,
@@ -257,6 +272,9 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === self::TRACKING && $this->tracking !== null) {
+            return $this->tracking->tool();
+        }
         if ($name === self::PAGE_READ || $name === self::PAGE_WRITE) {
             if (!$this->pagesAvailable($mission)) { throw new MissionException('tool_not_allowed', 403); }
             return $this->pageTool($name, self::routineOf($mission) !== null);
@@ -343,6 +361,9 @@ final class MissionTools implements MissionToolRegistryInterface
                 throw new MissionException('page_edit_refused', 422, $error->getMessage());
             }
             return ['output' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if ($tool['handler'] === 'tracking') {
+            return $this->tracking->run($mission, $workspace, $user);
         }
         if (in_array($tool['handler'], ['sharepoint_folder', 'sharepoint_upload'], true)) {
             $fileSource = $mission['payload']['sources'][$arguments['file_source_index'] ?? -1] ?? null;

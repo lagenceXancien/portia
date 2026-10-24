@@ -321,6 +321,40 @@ const blankInspector = () => ({
 });
 
 export function workFolderView() {
+  // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
+  Alpine.data('folderTracking', (url) => ({
+    report: null,
+    loading: true,
+    failed: false,
+
+    init() {
+      api.get(url, {}, { errorHandler: false })
+        .then((response) => {
+          this.report = response.data;
+        })
+        .catch(() => {
+          this.failed = true;
+        })
+        .finally(() => {
+          this.loading = false;
+        });
+    },
+
+    credits(value) {
+      return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
+    },
+
+    share(row) {
+      return row.budget ? Math.round((row.credits * 100) / row.budget) : 0;
+    },
+
+    date(timestamp) {
+      return timestamp
+        ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
+        : '';
+    },
+  }));
+
   // « Stop receiving these alerts » (trou n°9): the person leaves a routine's or a watch's list.
   Alpine.data('alertStop', (target = {}) => ({
     done: false,
@@ -1465,7 +1499,7 @@ export function workFolderView() {
     taskAssignees: [],
     taskAssigneesRequest: null,
     // Projects and subfolders show above the tabs; the tabs hold the work.
-    activePanel: initialFolder?.type === 'client' ? 'documents' : 'tasks',
+    activePanel: initialFolder?.type === 'project' ? 'tasks' : 'tracking',
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,

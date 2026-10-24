@@ -467,6 +467,7 @@ final class MissionService
                 MissionTools::DELIVERABLE => MissionTools::deliverable()['label'],
                 MissionTools::ELICITATION => MissionTools::elicitation()['label'],
                 MissionTools::PAGE_READ, MissionTools::PAGE_WRITE => MissionTools::PAGE_LABELS[$item['name']],
+                MissionTools::TRACKING => MissionTools::TRACKING_LABEL,
                 default => $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
             };
             $output = $cut($item['output'] ?? '', 4000);
