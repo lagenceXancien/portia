@@ -55,6 +55,10 @@ class Helper
         $item = new Item('/app/tasks', p__('nav', 'My tasks'), 'checkbox');
         $r->item('app.build', $item);
 
+        // Trou n°13: the processes, drawn as blocks joined by arrows.
+        $item = new Item('/app/processes', p__('nav', 'Processes'), 'sitemap');
+        $r->item('app.build', $item);
+
         $item = new Item('/app/coach', p__('nav', 'Coach'), 'brand-codesandbox');
         $r->item('app.build', $item);
 
