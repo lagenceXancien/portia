@@ -475,6 +475,7 @@ final class ClaudeMissionRunner
         }
         // The page tools are not in the profile: a work gets them from its page (e18, e24).
         if (isset(MissionTools::PAGE_LABELS[$name])) { return MissionTools::PAGE_LABELS[$name]; }
+        if ($name === MissionTools::TRACKING) { return MissionTools::TRACKING_LABEL; }
         $label = $mission['payload']['configuration']['profile']['tools'][$name]['label'] ?? null;
         return is_string($label) && $label !== '' ? $label : null;
     }

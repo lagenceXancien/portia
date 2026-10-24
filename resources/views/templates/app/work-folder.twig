@@ -91,6 +91,12 @@
 	{# Sections, as V5 tabs. A client holds projects; a project holds work. #}
 	<div class="overflow-x-auto scrollbar-hairline">
 		<div class="tabs w-max">
+			{# Trou n°10: a team's or a client's tasks and credits, every folder below it. #}
+			<template x-if="folder.type !== 'project'">
+				<button type="button" :class="{ 'active': activePanel === 'tracking' }" @click="activePanel = 'tracking'">
+					{{ p__('button', 'Tracking') }}
+				</button>
+			</template>
 			<template x-if="folder.type === 'project'">
 				<button type="button" :class="{ 'active': activePanel === 'tasks' }" @click="activePanel = 'tasks'">
 					{{ p__('button', 'Tasks') }}
@@ -490,6 +496,15 @@
 
 		{# Linked objects, by kind — laid out like the library index #}
 		{# What this folder and its sub-folders cost (t29), read when the tab opens. #}
+		<template x-if="activePanel === 'tracking' && folder.type !== 'project'">
+			<section class="flex flex-col gap-4 min-w-0">
+				{% include "/snippets/tracking.twig" with {
+					url: '`/work-folders/${folder.id}/tracking`',
+					children: "folder.type === 'client' ? '" ~ p__('heading', 'Projects')|e('js') ~ "' : '" ~ p__('heading', 'Clients')|e('js') ~ "'",
+				} only %}
+			</section>
+		</template>
+
 		<template x-if="activePanel === 'consumption'">
 			<section class="flex flex-col gap-4 min-w-0">
 				{% include "/snippets/consumption.twig" with {url: '`/work-folders/${folder.id}/consumption`'} %}

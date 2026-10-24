@@ -24695,13 +24695,13 @@
         },
         "/alert-recipients": {
             "get": {
-                "summary": "List Alert Recipient Candidates",
+                "summary": "List Alert Candidates",
                 "description": "Route synchronized from the application. Response schema review is tracked separately.",
                 "operationId": "route-ef310fa781238207",
                 "tags": [
                     "Route inventory"
                 ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\AlertRecipients\\ListAlertRecipientCandidatesRequestHandler",
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\AlertRecipients\\ListAlertCandidatesRequestHandler",
                 "x-avatawork-generated": true,
                 "security": [
                     {
@@ -24734,6 +24734,44 @@
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/{id}/tracking": {
+            "get": {
+                "summary": "Read Work Folder Tracking",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-205b171fb7cec3ec",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ReadWorkFolderTrackingRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -29320,8 +29358,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 463,
-        "generated_operation_count": 424,
+        "operation_count": 464,
+        "generated_operation_count": 425,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

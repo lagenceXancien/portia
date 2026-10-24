@@ -47282,3 +47282,56 @@ msgstr "Destinataires des alertes non valides."
 
 msgid "Nobody else can see this folder: share it, or create a team, to tell someone."
 msgstr "Personne d’autre n’a accès à ce dossier : partagez-le, ou créez une équipe, pour prévenir quelqu’un."
+
+msgctxt "button"
+msgid "Tracking"
+msgstr "Suivi"
+
+msgctxt "heading"
+msgid "Clients"
+msgstr "Clients"
+
+msgctxt "label"
+msgid "Open tasks"
+msgstr "Tâches ouvertes"
+
+msgctxt "label"
+msgid "Due this week"
+msgstr "À rendre cette semaine"
+
+msgctxt "label"
+msgid "Credits this month"
+msgstr "Crédits ce mois"
+
+msgid "Open: :count"
+msgstr "Ouvertes : :count"
+
+msgid "Late: :count"
+msgstr "En retard : :count"
+
+msgid "This week: :count"
+msgstr "Cette semaine : :count"
+
+msgctxt "heading"
+msgid "Late"
+msgstr "En retard"
+
+msgctxt "heading"
+msgid "Due this week"
+msgstr "À rendre cette semaine"
+
+msgctxt "heading"
+msgid "Workload"
+msgstr "Charge par personne"
+
+msgid "Nothing is late."
+msgstr "Rien n’est en retard."
+
+msgid "Nothing is due in the next seven days."
+msgstr "Rien n’est à rendre dans les sept prochains jours."
+
+msgid "No assignee"
+msgstr "Sans responsable"
+
+msgid "The tracking could not be read. Try again in a moment."
+msgstr "Le suivi n’a pas pu être lu. Réessayez dans un instant."
