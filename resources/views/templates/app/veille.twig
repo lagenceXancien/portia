@@ -349,6 +349,8 @@
                 <option value="day" :selected="routineForm.every === 'day'">{{ __('Every day') }}</option>
                 <option value="weekdays" :selected="routineForm.every === 'weekdays'">{{ __('Weekdays') }}</option>
                 <option value="week" :selected="routineForm.every === 'week'">{{ __('Every week') }}</option>
+                <option value="month" :selected="routineForm.every === 'month'">{{ __('Every month') }}</option>
+                <option value="quarter" :selected="routineForm.every === 'quarter'">{{ __('Every quarter') }}</option>
                 <option value="once" :selected="routineForm.every === 'once'">{{ __('Once') }}</option>
                 <option value="none" :selected="routineForm.every === 'none'">{{ __('No schedule') }}</option>
               </select>
@@ -357,6 +359,13 @@
               <label for="routine-weekday">{{ p__('label', 'Day') }}</label>
               <select id="routine-weekday" class="mt-2 input" x-model.number="routineForm.weekday">
                 <template x-for="day in weekdayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.weekday"></option></template>
+              </select>
+            </div>
+            {# Trou n°11: the day of a monthly or quarterly routine, 1 to 28 or the last. #}
+            <div x-show="routineForm.every === 'month' || routineForm.every === 'quarter'">
+              <label for="routine-month-day">{{ p__('label', 'Day of the month') }}</label>
+              <select id="routine-month-day" class="mt-2 input" x-model.number="routineForm.month_day">
+                <template x-for="day in monthDayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.month_day"></option></template>
               </select>
             </div>
             <div x-show="routineForm.every === 'once'">

@@ -5,6 +5,7 @@ import api from './api.js';
 import agentApi from './agent-api.js';
 import { friendlyError } from './missions.js';
 import { runOutcomeClass, runOutcomeLabel } from './run-outcome.js';
+import { monthDayOptions, monthlyLabel } from './monthly-label.js';
 import '../../css/veille.css';
 import '../../css/citation.css';
 import { __, p__ } from '../base/translate';
@@ -555,7 +556,10 @@ export function watchView() {
         const first = proposal.first_run ? new Date(proposal.first_run) : null;
         await this.openRoutineForm(null, {
           name: proposal.label, task: proposal.task, agent_id: proposal.agent_id, folder_id: proposal.folder_id || '',
-          schedule: { every: proposal.every, time: (proposal.first_run || '').slice(11, 16) || '09:00', weekday: first ? ((first.getDay() + 6) % 7) + 1 : 1 },
+          schedule: {
+            every: proposal.every, time: (proposal.first_run || '').slice(11, 16) || '09:00', weekday: first ? ((first.getDay() + 6) % 7) + 1 : 1,
+            month_day: first && first.getDate() <= 28 ? first.getDate() : 0,
+          },
         });
         this.routineForm.proposal_id = proposal.id;
         if (proposal.credit_cap) this.routineForm.credit_cap = Math.floor(proposal.credit_cap);
@@ -573,6 +577,7 @@ export function watchView() {
     /** « En semaine à 09:00 », comme les modèles de Claude. */
     templateScheduleLabel(template) {
       const s = template.schedule || {};
+      if (s.every === 'month' || s.every === 'quarter') return monthlyLabel(s.every, s.month_day, s.time);
       if (s.every === 'week') {
         const day = new Date(Date.UTC(2024, 0, s.weekday || 1)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', s.time);
@@ -619,6 +624,7 @@ export function watchView() {
       const next = routine.next_at && routine.next_at < 1e11 ? new Date(routine.next_at * 1000) : null;
       const time = (p.wall_time || '').slice(0, 5) || (next ? next.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '');
       if (p.schedule?.every === 'weekdays') return __('Weekdays at :time').replace(':time', p.schedule.time);
+      if (p.schedule?.every === 'month' || p.schedule?.every === 'quarter') return monthlyLabel(p.schedule.every, p.schedule.month_day, p.schedule.time);
       if (p.schedule?.every === 'once') {
         const day = new Date(p.schedule.date + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
         return __('Once, on :date at :time').replace(':date', day).replace(':time', p.schedule.time);
@@ -713,6 +719,7 @@ export function watchView() {
         every: schedule.every,
         time: schedule.time || '09:00',
         weekday: Number(schedule.weekday || 1),
+        month_day: Number(schedule.month_day ?? 1),
         date: schedule.date || tomorrow.toISOString().slice(0, 10),
         credit_cap: p.mission?.credit_cap ? Math.floor(p.mission.credit_cap) : '',
         notify: p.notify !== false,
@@ -730,7 +737,7 @@ export function watchView() {
       if (template) {
         Object.assign(this.routineForm, {
           name: template.name, task: template.task, every: template.schedule?.every || 'weekdays', time: template.schedule?.time || '09:00',
-          weekday: Number(template.schedule?.weekday || 1), connectors: [...(template.connectors || [])], notify_only_when: template.notify_only_when === true,
+          weekday: Number(template.schedule?.weekday || 1), month_day: Number(template.schedule?.month_day ?? 1), connectors: [...(template.connectors || [])], notify_only_when: template.notify_only_when === true,
           ...(template.folder_id ? { folder_id: template.folder_id } : {}),
         });
       }
@@ -790,11 +797,16 @@ export function watchView() {
       if (f.every === 'none') return __('No schedule: only on another trigger');
       if (f.every === 'hour') return __('Every hour, at minute :minute').replace(':minute', (f.time || '00:00').slice(3, 5));
       if (f.every === 'weekdays') return __('Weekdays at :time').replace(':time', f.time);
+      if (f.every === 'month' || f.every === 'quarter') return monthlyLabel(f.every, f.month_day, f.time);
       if (f.every === 'week') {
         const day = new Date(Date.UTC(2024, 0, f.weekday)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', f.time);
       }
       return __('Every day at :time').replace(':time', f.time);
+    },
+
+    monthDayOptions() {
+      return monthDayOptions();
     },
 
     weekdayOptions() {
@@ -851,7 +863,7 @@ export function watchView() {
       try {
         const saved = (await agentApi.post(f.id ? '/missions/routines/' + f.id : '/missions/routines', {
           name: f.name.trim(), task: f.task.trim(), agent_id: f.agent_id, folder_id: f.folder_id || null,
-          schedule: { every: f.every, time: f.time, weekday: f.weekday, date: f.date },
+          schedule: { every: f.every, time: f.time, weekday: f.weekday, date: f.date, month_day: f.month_day },
           credit_cap: f.credit_cap === '' || f.credit_cap === null ? null : Number(f.credit_cap),
           events: f.folder_id ? f.events : [], api: f.api, api_regenerate: f.api_regenerate, proposal_id: f.proposal_id || null,
           notify: f.notify, notify_only_when: f.notify && f.notify_only_when, recipients: f.folder_id ? f.recipients : [], connectors: this.selectedConnectors().map((connector) => connector.toolkit), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',

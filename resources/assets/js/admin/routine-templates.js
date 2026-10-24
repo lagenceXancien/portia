@@ -4,10 +4,11 @@ import Alpine from 'alpinejs';
 import api from './api.js';
 import { toast } from '../base/toast.js';
 import { __ } from '../base/translate.js';
+import { monthDayOptions, monthlyLabel } from '../app/monthly-label.js';
 
 const blank = () => ({
     id: null, name: '', description: '', task: '', agent_id: '', icon: 'clock',
-    every: 'weekdays', time: '09:00', weekday: 1, connectors: [], notify_only_when: false,
+    every: 'weekdays', time: '09:00', weekday: 1, month_day: 1, connectors: [], notify_only_when: false,
 });
 
 /** Les modèles de routine : l'onglet « Modèles » de la page Routines, préparé par l'admin. */
@@ -41,7 +42,7 @@ export function routineTemplatesView() {
         open(template = null) {
             this.form = template ? {
                 ...blank(), ...template, agent_id: template.agent_id || '', every: template.schedule?.every || 'weekdays',
-                time: template.schedule?.time || '09:00', weekday: template.schedule?.weekday || 1, connectors: [...(template.connectors || [])],
+                time: template.schedule?.time || '09:00', weekday: template.schedule?.weekday || 1, month_day: template.schedule?.month_day ?? 1, connectors: [...(template.connectors || [])],
             } : blank();
             window.modal?.open('routine-template-modal');
         },
@@ -51,8 +52,13 @@ export function routineTemplatesView() {
             return this.agents.find((agent) => agent.id === id)?.name || __('Agent can’t run on its own: template hidden from users');
         },
 
+        monthDayOptions() {
+            return monthDayOptions();
+        },
+
         scheduleLabel(template) {
             const s = template.schedule || {};
+            if (s.every === 'month' || s.every === 'quarter') return monthlyLabel(s.every, s.month_day, s.time);
             return { hour: __('Hourly'), day: __('Every day'), weekdays: __('Weekdays'), week: __('Every week'), none: __('Unscheduled') }[s.every]
                 + (s.time && s.every !== 'none' ? ' · ' + s.time : '');
         },
@@ -64,7 +70,7 @@ export function routineTemplatesView() {
             try {
                 const saved = (await api.post(f.id ? `/routine-templates/${f.id}` : '/routine-templates', {
                     name: f.name, description: f.description, task: f.task, agent_id: f.agent_id || null, icon: f.icon,
-                    schedule: { every: f.every, time: f.time, weekday: Number(f.weekday) }, connectors: f.connectors, notify_only_when: f.notify_only_when,
+                    schedule: { every: f.every, time: f.time, weekday: Number(f.weekday), month_day: Number(f.month_day) }, connectors: f.connectors, notify_only_when: f.notify_only_when,
                 }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
                 toast.success(f.id ? __('Template updated.') : __('Template created.'));
                 window.modal?.close();
