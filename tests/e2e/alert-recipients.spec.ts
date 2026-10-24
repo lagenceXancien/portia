@@ -17,13 +17,24 @@ test('The owner also tells a member and a team about a watch, and someone can le
   const stamp = Date.now();
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client alertes ${stamp}`, type: 'client' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Lancement ${stamp}`, type: 'project', parent_id: client.id });
+  const watch = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/watches`, {
+    name: `Veille concurrents ${stamp}`, mode: 'url', urls: ['https://example.com/concurrents'], frequency_minutes: 1440, timezone: 'UTC',
+  });
+
+  // Before the folder is shared, nobody else is offered, and the block says why.
+  await page.goto(`/app/routines?watch_id=${watch.id}`);
+  await page.waitForFunction(() => (window as any).Alpine?.$data(document.querySelector('[x-data]'))?.selectedWatch);
+  await page.evaluate(() => (window as any).Alpine.$data(document.querySelector('[x-data]')).openSettings());
+  const nobody = page.getByText('Personne d’autre n’a accès à ce dossier : partagez-le, ou créez une équipe, pour prévenir quelqu’un.');
+  await expect(nobody).toBeVisible();
+  await nobody.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/alert-recipients/0-personne-a-prevenir.png' });
+
+  // Then a team, and the folder shared with a member.
   const team = await api(page, baseURL, 'post', '/api/work-folders', { name: `Équipe alertes ${stamp}`, type: 'team' });
   const access = await (await page.request.get(`/api/access/work_folder/${project.id}`)).json();
   const member = access.workspace_members.find((m: { name: string }) => m.name === 'member Validation');
   await api(page, baseURL, 'put', `/api/access/work_folder/${project.id}/members/${member.id}`, { role: 'viewer' });
-  const watch = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/watches`, {
-    name: `Veille concurrents ${stamp}`, mode: 'url', urls: ['https://example.com/concurrents'], frequency_minutes: 1440, timezone: 'UTC',
-  });
 
   // Only those who see the folder are offered, and the teams.
   const offered = await (await page.request.get(`/api/alert-recipients?folder_id=${project.id}`)).json();

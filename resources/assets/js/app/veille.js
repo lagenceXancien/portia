@@ -1172,7 +1172,7 @@ export function watchView() {
       this.alertCandidates = { ...this.alertCandidates, [folderId]: { people: [], teams: [] } };
       api.get('/alert-recipients', { folder_id: folderId })
         .then((response) => {
-          this.alertCandidates = { ...this.alertCandidates, [folderId]: response.data };
+          this.alertCandidates = { ...this.alertCandidates, [folderId]: { ...response.data, loaded: true } };
         })
         .catch(() => {
           const { [folderId]: _dropped, ...rest } = this.alertCandidates;
