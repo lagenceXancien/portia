@@ -92,6 +92,19 @@ final class ProcessesTest extends TestCase
         self::assertCount(4, ProcessTemplates::checked(self::drawing())['nodes']);
     }
 
+    public function testAnAgentStepIsToldWhichFolderItWorksOnAndWhatItsSummarySays(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Boulangerie Diallo', $owner);
+        $folder->setSummary('Trois boutiques à Dakar, veut livrer à domicile.');
+        $brief = (new \ReflectionMethod(ProcessSteps::class, 'folderBrief'))->invoke(null, $folder, 'Nouveau prospect');
+
+        self::assertStringContainsString('« Nouveau prospect »', $brief);
+        self::assertStringContainsString('« Boulangerie Diallo » (client)', $brief);
+        self::assertStringContainsString('Summary: Trois boutiques à Dakar, veut livrer à domicile.', $brief);
+        self::assertStringNotContainsString('Website', $brief);
+    }
+
     private function engine(): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
