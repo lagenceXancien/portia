@@ -47738,3 +47738,63 @@ msgstr "Raison (obligatoire pour refuser)"
 msgctxt "button"
 msgid "Refuse"
 msgstr "Refuser"
+
+msgctxt "process-starter"
+msgid "From a new lead to the project’s kick-off"
+msgstr "Nouveau prospect → lancement du projet"
+
+msgid "Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project."
+msgstr "Qualifier le prospect, préparer et valider la proposition, attendre la réponse du client, puis lancer le projet."
+
+msgid "Qualify the lead"
+msgstr "Qualifier le prospect"
+
+msgid "Prepare the discovery note"
+msgstr "Préparer la note de découverte"
+
+msgid "Read what the folder holds about this lead and write a one-page discovery note: what they do, their stakes, what they need from us, and the questions to ask at the next meeting."
+msgstr "Lis ce que le dossier contient sur ce prospect et rédige une note de découverte d’une page : son activité, ses enjeux, ce qu’il attend de nous, et les questions à poser au prochain rendez-vous."
+
+msgid "Write the proposal"
+msgstr "Rédiger la proposition"
+
+msgid "Approve the proposal internally"
+msgstr "Valider la proposition en interne"
+
+msgid "The client’s answer"
+msgstr "Réponse du client"
+
+msgid "Announce the project is won"
+msgstr "Annoncer que le projet est gagné"
+
+msgid "The client approved the proposal: the project starts."
+msgstr "Le client a approuvé la proposition : le projet démarre."
+
+msgid "Organise the kick-off meeting"
+msgstr "Organiser la réunion de lancement"
+
+msgctxt "process-starter"
+msgid "Empty drawing"
+msgstr "Dessin vide"
+
+msgid "A start and an end: add the blocks yourself."
+msgstr "Un départ et une fin : ajoutez les blocs vous-même."
+
+msgid "Or describe it, and the AI draws it"
+msgstr "Ou décrivez-le, et l’IA le dessine"
+
+msgid "For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told."
+msgstr "Par exemple : quand un client signe, le chef de projet ouvre le projet, un Agent prépare le planning, la direction le valide, puis on prévient le client."
+
+msgid "The AI is drawing the process…"
+msgstr "L’IA dessine le processus…"
+
+msgctxt "button"
+msgid "Draw it"
+msgstr "Dessiner"
+
+msgid "Describe the process to draw."
+msgstr "Décrivez le processus à dessiner."
+
+msgid "The AI could not draw this process. Try again, or describe it differently."
+msgstr "L’IA n’a pas pu dessiner ce processus. Réessayez, ou décrivez-le autrement."

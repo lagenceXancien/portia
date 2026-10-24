@@ -25,7 +25,7 @@ import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, blockTitle, whoText } from './process-blocks.js';
+import { BLOCKS, blockTitle, leadStarter, whoText } from './process-blocks.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -295,6 +295,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                         deleteKeyCode={canManage ? ['Backspace', 'Delete'] : null}
                         fitView
                         fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+                        minZoom={0.2}
                         proOptions={{ hideAttribution: true }}
                     >
                         <Background gap={20} />
@@ -315,6 +316,25 @@ function ProcessesRoot() {
     const [state, setState] = useState({ loading: true, data: [], can_manage: false, positions: [], people: [] });
     const [agents, setAgents] = useState([]);
     const [open, setOpen] = useState(null);
+    const [starting, setStarting] = useState(false);
+    const [brief, setBrief] = useState('');
+    const [drawing, setDrawing] = useState(false);
+
+    // Trou n°13, lot 4: the AI draws a process from a sentence; it opens in the editor, unsaved.
+    const draw = async () => {
+        if (brief.trim() === '' || drawing) return;
+        setDrawing(true);
+        try {
+            const body = { description: brief, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
+            setOpen((await api.post('/processes/drafts', body, quiet)).data);
+            setStarting(false);
+            setBrief('');
+        } catch (error) {
+            toast.error(errorText(error));
+        } finally {
+            setDrawing(false);
+        }
+    };
 
     const load = useCallback(async () => {
         try {
@@ -364,11 +384,45 @@ function ProcessesRoot() {
                     <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab.')}</p>
                 </div>
                 {state.can_manage && (
-                    <button type="button" className="button button-sm" onClick={() => setOpen(blank())}>
+                    <button type="button" className="button button-sm" onClick={() => setStarting(!starting)}>
                         <i className="ti ti-plus"></i> {p__('button', 'New process')}
                     </button>
                 )}
             </div>
+            {starting && (
+                <div className="flex flex-col gap-4 p-4 box">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <button type="button" className="flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line" onClick={() => setOpen(blank())}>
+                            <i className="text-xl ti ti-square-plus text-content-dimmed"></i>
+                            <span className="flex flex-col gap-1">
+                                <span className="font-medium">{p__('process-starter', 'Empty drawing')}</span>
+                                <span className="text-xs text-content-dimmed">{__('A start and an end: add the blocks yourself.')}</span>
+                            </span>
+                        </button>
+                        <button type="button" className="flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line" onClick={() => setOpen(leadStarter(agents))}>
+                            <i className="text-xl ti ti-user-plus text-content-dimmed"></i>
+                            <span className="flex flex-col gap-1">
+                                <span className="font-medium">{p__('process-starter', 'From a new lead to the project’s kick-off')}</span>
+                                <span className="text-xs text-content-dimmed">{__('Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project.')}</span>
+                            </span>
+                        </button>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <label className="label" htmlFor="process-brief">{__('Or describe it, and the AI draws it')}</label>
+                        <textarea
+                            id="process-brief" className="input" rows={3} maxLength={2000} value={brief}
+                            placeholder={__('For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told.')}
+                            onChange={(event) => setBrief(event.target.value)}
+                        />
+                        <div className="flex gap-3 justify-end items-center">
+                            {drawing && <span className="text-xs text-content-dimmed">{__('The AI is drawing the process…')}</span>}
+                            <button type="button" className="button button-sm" disabled={drawing || brief.trim() === ''} onClick={draw}>
+                                <i className="ti ti-sparkles"></i> {p__('button', 'Draw it')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             {state.loading && <div className="h-16 box loading"></div>}
             {!state.loading && state.data.length === 0 && (
                 <div className="flex flex-col gap-1 items-center p-8 text-center box">

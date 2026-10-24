@@ -24998,6 +24998,34 @@
                     }
                 }
             }
+        },
+        "/processes/drafts": {
+            "post": {
+                "summary": "Draw Process",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-e5dc780bb7fc876b",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\DrawProcessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29570,8 +29598,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 470,
-        "generated_operation_count": 431,
+        "operation_count": 471,
+        "generated_operation_count": 432,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
