@@ -19,6 +19,7 @@ import {
     useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import './processes.css';
 
 import api from './api';
 import agentApi from './agent-api.js';
@@ -279,7 +280,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                         ))}
                     </div>
                 )}
-                <div className="min-w-0 grow">
+                <div className="min-w-0 grow process-canvas">
                     <ReactFlow
                         nodes={nodes}
                         edges={edges}
