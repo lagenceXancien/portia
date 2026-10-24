@@ -35,10 +35,10 @@ final class MissionTracking
             'credits' => 0,
             'label' => MissionTools::TRACKING_LABEL,
             'description' => 'Donne le suivi du dossier de ce travail et de tous les dossiers en dessous '
-                . 'que la personne peut voir : par client ou projet, les tâches ouvertes, en retard et à rendre dans les sept jours, '
-                . 'les crédits du mois face au budget ; les tâches en retard et celles de la semaine avec leur '
-                . 'responsable ; la charge de chacun. Pour un point d’équipe, appelle-le avant d’écrire, et ne cite '
-                . 'que ces chiffres.',
+                . 'que la personne peut voir : par client ou projet, les tâches ouvertes, en retard et à rendre '
+                . 'dans les sept jours, les crédits du mois face au budget ; les tâches en retard et celles '
+                . 'de la semaine avec leur responsable ; la charge de chacun. Pour un point d’équipe, '
+                . 'appelle-le avant d’écrire, et ne cite que ces chiffres.',
             'parameters' => [
                 'type' => 'object',
                 'properties' => ['reason' => ['type' => 'string', 'maxLength' => 200]],
