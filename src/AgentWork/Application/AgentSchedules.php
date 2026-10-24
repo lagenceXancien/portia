@@ -21,7 +21,9 @@ final class AgentSchedules
 {
     public const EVERY = ['hour' => 3600, 'day' => 86400, 'week' => 604800];
     /** Les rythmes du formulaire Routines. « Chaque heure » attend que l'admin puisse l'autoriser pour un Agent. */
-    public const RHYTHMS = ['hour', 'day', 'weekdays', 'week', 'once', 'none'];
+    public const RHYTHMS = ['hour', 'day', 'weekdays', 'week', 'month', 'quarter', 'once', 'none'];
+    /** Trou n°11: how many months a monthly or quarterly rhythm moves on. */
+    public const MONTHS = ['month' => 1, 'quarter' => 3];
     /** Les événements d'un dossier qui peuvent lancer une routine, comme les événements GitHub chez Claude. */
     public const EVENTS = ['folder.document_added', 'sharepoint.document_ready'];
     private const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -46,7 +48,7 @@ final class AgentSchedules
         $first = (string) preg_replace('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}):\d{2}(?:\.\d+)?$/D', '$1', (string) ($input['first_run'] ?? ''));
         $until = (string) ($input['until'] ?? '');
         if ($task === '' || mb_strlen($task) > 20000) { throw new MissionException('task_required', 422); }
-        if (!isset(self::EVERY[$every])) { throw new MissionException('invalid_schedule_interval', 422); }
+        if (!isset(self::EVERY[$every]) && !isset(self::MONTHS[$every])) { throw new MissionException('invalid_schedule_interval', 422); }
         // L'heure est celle de la personne : on la garde telle quelle, le fuseau
         // viendra de son navigateur au moment de l'accord.
         if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $first) || \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $first) === false) {
@@ -100,10 +102,15 @@ final class AgentSchedules
 
         $this->assertActiveLimit($workspace);
         $p = $row['payload'];
-        $interval = self::EVERY[$p['every']];
-        $next = (new \DateTimeImmutable($p['first_run'], $zone))->getTimestamp();
+        $interval = self::EVERY[$p['every']] ?? 86400;
+        $first = new \DateTimeImmutable($p['first_run'], $zone);
+        // Monthly or quarterly: the first run's day, or the month's last one past the 28th.
+        $month = isset(self::MONTHS[$p['every']])
+            ? ['every' => self::MONTHS[$p['every']], 'day' => (int) $first->format('j') > 28 ? 0 : (int) $first->format('j')]
+            : null;
+        $next = $first->getTimestamp();
         // Une première heure déjà passée glisse à la prochaine occurrence.
-        while ($next <= time()) { $next = MissionSchedule::next($next, $interval, $timezone); }
+        while ($next <= time()) { $next = MissionSchedule::next($next, $interval, $timezone, null, null, $month); }
         $ends = (new \DateTimeImmutable($p['until'] . ' 23:59:59', $zone))->getTimestamp();
         if ($ends <= $next) { throw new MissionException('invalid_schedule_end', 422); }
 
@@ -117,7 +124,10 @@ final class AgentSchedules
             'type' => 'schedule', 'interval_seconds' => $interval, 'timezone' => $timezone, 'next_at' => $next,
             'mandate_id' => $mandate['id'], 'accept_per_run_cap' => true, 'mission' => $mission,
             'label' => $p['label'], 'agent' => $p['agent'], 'proposal_id' => $row['id'],
-        ], 'schedule:' . $row['id']);
+        ] + ($month === null ? [] : [
+            'month' => $month,
+            'schedule' => ['every' => $p['every'], 'time' => $first->format('H:i'), 'month_day' => $month['day']],
+        ]), 'schedule:' . $row['id']);
 
         $row['status'] = 'accepted';
         $row['payload']['trigger_id'] = $trigger['id'];
@@ -223,7 +233,7 @@ final class AgentSchedules
         $trigger['payload']['mandate_id'] = $mandate['id'];
         $next = (int) $trigger['next_at'];
         for ($i = 0; $next <= time() && $i < 1000; $i++) {
-            $next = MissionSchedule::next($next, (int) $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'] ?? null, $trigger['payload']['days'] ?? null);
+            $next = MissionSchedule::next($next, (int) $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'] ?? null, $trigger['payload']['days'] ?? null, $trigger['payload']['month'] ?? null);
         }
         $trigger['next_at'] = $next;
         if (in_array($trigger['status'], ['blocked', 'catchup_pending'], true)) { $trigger['status'] = 'active'; }
@@ -283,7 +293,10 @@ final class AgentSchedules
         $cap = $given !== null && $given !== '' ? self::cap($given)
             : max(1.0, min((float) ceil(3 * MissionPreparations::estimate($definition, $task, $this->store)), $available ?? PHP_FLOAT_MAX, $max));
         if ($cap > $max) { throw new MissionException('credit_cap_above_agent_max', 422); }
-        [$schedule, $next, $interval, $days, $once] = self::firstRun($input['schedule'] ?? null, $zone);
+        $firstRun = self::firstRun($input['schedule'] ?? null, $zone);
+        [$schedule, $next, $interval, $days, $once] = $firstRun;
+        // A monthly or quarterly rhythm (trou n°11): null for the others, which clears it when a routine changes rhythm.
+        $month = $firstRun[5] ?? null;
         // « Chaque heure » coûte vingt-quatre exécutions par jour : l'admin l'ouvre Agent par Agent.
         if ($schedule['every'] === 'hour' && !$automation['hourly']) { throw new MissionException('hourly_not_allowed', 422); }
         // « Ajouter un autre déclencheur » : un événement du dossier choisi, ou l'API.
@@ -318,7 +331,7 @@ final class AgentSchedules
         return ['mission' => $mission, 'expires_at' => $expires, 'trigger' => [
             'type' => 'schedule', 'interval_seconds' => $interval, 'timezone' => $timezone, 'next_at' => $next,
             'accept_per_run_cap' => true, 'mission' => $mission, 'label' => $name, 'agent' => $definition['definition']['name'],
-            'schedule' => $schedule, 'days' => $days, 'once' => $once, 'events' => $events, 'notify' => ($input['notify'] ?? true) !== false,
+            'schedule' => $schedule, 'days' => $days, 'month' => $month, 'once' => $once, 'events' => $events, 'notify' => ($input['notify'] ?? true) !== false,
             // Pour une routine qui surveille une condition : rien à signaler, pas d'avis.
             'notify_only_when' => ($input['notify_only_when'] ?? false) === true,
             'recipients' => $recipients,
@@ -370,6 +383,15 @@ final class AgentSchedules
             $at = $now->setTime((int) $now->format('H'), $minute);
             if ($at <= $now) { $at = $at->modify('+1 hour'); }
             return [['every' => 'hour', 'time' => $time], $at->getTimestamp(), 3600, null, false];
+        }
+        if ($every === 'month' || $every === 'quarter') {
+            // Trou n°11: a day from 1 to 28, or 0 for the month's last; a quarter is a calendar one.
+            $monthDay = (int) ($schedule['month_day'] ?? 1);
+            if ($monthDay < 0 || $monthDay > 28) { throw new MissionException('invalid_schedule_start', 422); }
+            $month = ['every' => $every === 'quarter' ? 3 : 1, 'day' => $monthDay];
+            $at = MissionSchedule::monthly($now, $month, $time . ':00', $zone, false);
+
+            return [['every' => $every, 'time' => $time, 'month_day' => $monthDay], $at, 86400, null, false, $month];
         }
         $weekday = (int) ($schedule['weekday'] ?? 1);
         if ($every === 'week' && ($weekday < 1 || $weekday > 7)) { throw new MissionException('invalid_schedule_start', 422); }

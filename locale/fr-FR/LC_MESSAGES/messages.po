@@ -47335,3 +47335,28 @@ msgstr "Sans responsable"
 
 msgid "The tracking could not be read. Try again in a moment."
 msgstr "Le suivi n’a pas pu être lu. Réessayez dans un instant."
+
+msgid "On the last day of every month at :time"
+msgstr "Le dernier jour de chaque mois à :time"
+
+msgid "On the :day of every month at :time"
+msgstr "Le :day de chaque mois à :time"
+
+msgid "On the last day of every quarter at :time"
+msgstr "Le dernier jour de chaque trimestre (mars, juin, septembre, décembre) à :time"
+
+msgid "On the :day of January, April, July and October at :time"
+msgstr "Le :day janvier, avril, juillet et octobre à :time"
+
+msgid "Last day"
+msgstr "Dernier jour"
+
+msgid "Every month"
+msgstr "Chaque mois"
+
+msgid "Every quarter"
+msgstr "Chaque trimestre"
+
+msgctxt "label"
+msgid "Day of the month"
+msgstr "Jour du mois"
