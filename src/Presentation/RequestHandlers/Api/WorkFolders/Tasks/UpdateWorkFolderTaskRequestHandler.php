@@ -36,6 +36,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         private ?TaskAssignee $assignees = null,
         private ?TaskNotices $notices = null,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\Presentation\Services\ProcessRuns $processes = null,
     ) {
     }
 
@@ -118,6 +119,8 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         if ((string) $task->getAssignee()?->getId() !== $before) {
             $this->notices?->assigned($task, $user);
         }
+        // A process step's task done: its process moves on now, not at the next minute (trou n°13).
+        $this->processes?->taskChanged($task);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }

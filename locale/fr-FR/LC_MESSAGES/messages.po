@@ -47417,3 +47417,324 @@ msgstr "Cette exécution a été lancée par la tâche « :title », qui vient d
 
 msgid "This run was started by the folder “:title” being created: it is the first attached source."
 msgstr "Cette exécution a été lancée par la création du dossier « :title » : c’est la première source jointe."
+
+msgid "An Agent of this process cannot work on its own yet."
+msgstr "Un Agent de ce processus ne peut pas encore travailler seul."
+
+msgid "This step no longer waits for an answer."
+msgstr "Cette étape n’attend plus de réponse."
+
+msgid "Only the person this step was given to answers it."
+msgstr "Seule la personne à qui cette étape a été confiée peut y répondre."
+
+msgid "Unknown run."
+msgstr "Lancement introuvable."
+
+msgid "A process starts on a client or a project."
+msgstr "Un processus se lance sur un client ou un projet."
+
+msgid "Unknown process."
+msgstr "Processus introuvable."
+
+msgid "Give the process a name."
+msgstr "Donnez un nom au processus."
+
+msgid "A process holds at most 60 blocks."
+msgstr "Un processus compte au plus 60 blocs."
+
+msgid "A block is not valid."
+msgstr "Un bloc n’est pas valide."
+
+msgid "Choose who handles “:label”."
+msgstr "Choisissez qui s’occupe de « :label »."
+
+msgid "Choose the Agent and its instruction for “:label”."
+msgstr "Choisissez l’Agent et sa consigne pour « :label »."
+
+msgid "Say how long “:label” waits."
+msgstr "Indiquez combien de temps « :label » attend."
+
+msgid "An arrow joins nothing."
+msgstr "Une flèche ne relie rien."
+
+msgid "An arrow leaving a yes / no block must say yes or no."
+msgstr "Une flèche qui part d’un bloc oui / non doit dire oui ou non."
+
+msgid "A process has exactly one start."
+msgstr "Un processus a un seul départ."
+
+msgid "Nothing comes back to the start, nothing leaves an end."
+msgstr "Aucune flèche ne revient au départ, aucune ne part d’une fin."
+
+msgid "“:label” is not joined to the start."
+msgstr "« :label » n’est pas relié au départ."
+
+msgid "A process needs an end."
+msgstr "Un processus a besoin d’une fin."
+
+msgid "A loop must go back through a yes / no block."
+msgstr "Une boucle doit repasser par un bloc oui / non."
+
+msgid "The process “:name” stopped at “:step”."
+msgstr "Le processus « :name » s’est arrêté à « :step »."
+
+msgctxt "nav"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "title"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "heading"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "button"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "process"
+msgid "Yes"
+msgstr "Oui"
+
+msgctxt "process"
+msgid "No"
+msgstr "Non"
+
+msgctxt "label"
+msgid "Who"
+msgstr "Qui"
+
+msgid "Whoever launches the process"
+msgstr "La personne qui lance le processus"
+
+msgid "A position"
+msgstr "Un poste"
+
+msgid "A person"
+msgstr "Une personne"
+
+msgid "Choose…"
+msgstr "Choisir…"
+
+msgid "No position yet. Positions are set in Settings › Agents."
+msgstr "Aucun poste pour l’instant. Les postes se règlent dans Réglages › Agents."
+
+msgid "Due in (days, 0 = no date)"
+msgstr "Échéance (en jours, 0 = sans date)"
+
+msgctxt "label"
+msgid "Message"
+msgstr "Message"
+
+msgid "No Agent may work on its own yet. An admin allows it in the Agent’s settings."
+msgstr "Aucun Agent ne peut encore travailler seul. Un administrateur l’autorise dans les réglages de l’Agent."
+
+msgctxt "label"
+msgid "Instruction"
+msgstr "Consigne"
+
+msgid "Credit limit (empty = sized by Portia)"
+msgstr "Plafond de crédits (vide = calculé par Portia)"
+
+msgctxt "label"
+msgid "Hours"
+msgstr "Heures"
+
+msgctxt "button"
+msgid "Remove the block"
+msgstr "Retirer le bloc"
+
+msgid "The process is saved."
+msgstr "Le processus est enregistré."
+
+msgid "Name of the process"
+msgstr "Nom du processus"
+
+msgid "What it is for (optional)"
+msgstr "À quoi il sert (facultatif)"
+
+msgid "Remove “:name”? The runs already launched go on."
+msgstr "Retirer « :name » ? Les processus déjà lancés continuent."
+
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Processus d’un dossier."
+
+msgctxt "button"
+msgid "New process"
+msgstr "Nouveau processus"
+
+msgctxt "heading"
+msgid "No process yet"
+msgstr "Aucun processus"
+
+msgid "Draw the first one: from a new lead to the project’s kick-off, for instance."
+msgstr "Dessinez le premier : du nouveau prospect au lancement du projet, par exemple."
+
+msgid "The workspace’s managers draw them."
+msgstr "Les gestionnaires de l’espace les dessinent."
+
+msgid ":count blocks"
+msgstr ":count blocs"
+
+msgid "Where the process begins, once launched on a folder."
+msgstr "Le point de départ, une fois le processus lancé sur un dossier."
+
+msgid "A task given to a person. The process goes on when it is done."
+msgstr "Une tâche confiée à une personne. Le processus continue quand elle est terminée."
+
+msgid "An Agent works on the folder with this instruction. The process goes on when it has finished."
+msgstr "Un Agent travaille sur le dossier avec cette consigne. Le processus continue quand il a fini."
+
+msgid "A person approves or refuses, with a reason. Each answer has its own arrow."
+msgstr "Une personne approuve ou refuse, avec une raison. Chaque réponse a sa flèche."
+
+msgid "Waits for the client’s answer to a presentation of the folder: approved, or changes asked for."
+msgstr "Attend la réponse du client à une présentation du dossier : approuvée, ou modifications demandées."
+
+msgid "Tells a person, in the bell and by e-mail, then goes on at once."
+msgstr "Prévient une personne, dans la cloche et par e-mail, puis continue aussitôt."
+
+msgid "Waits the time set, then goes on."
+msgstr "Attend le temps indiqué, puis continue."
+
+msgid "The process ends here."
+msgstr "Le processus se termine ici."
+
+msgctxt "process-block"
+msgid "Start"
+msgstr "Départ"
+
+msgctxt "process-block"
+msgid "Task"
+msgstr "Tâche"
+
+msgctxt "process-block"
+msgid "Agent"
+msgstr "Agent"
+
+msgctxt "process-block"
+msgid "Approval"
+msgstr "Validation"
+
+msgctxt "process-block"
+msgid "Client’s answer"
+msgstr "Avis du client"
+
+msgctxt "process-block"
+msgid "Notify"
+msgstr "Prévenir"
+
+msgctxt "process-block"
+msgid "Wait"
+msgstr "Attendre"
+
+msgctxt "process-block"
+msgid "End"
+msgstr "Fin"
+
+msgid "The process is launched."
+msgstr "Le processus est lancé."
+
+msgid "Say why you refuse: the person who redoes the step will read it."
+msgstr "Dites pourquoi vous refusez : la personne qui reprend l’étape le lira."
+
+msgid "Stop this process? The tasks already given stay."
+msgstr "Arrêter ce processus ? Les tâches déjà confiées restent."
+
+msgctxt "process"
+msgid "Not reached"
+msgstr "Pas encore atteinte"
+
+msgctxt "process"
+msgid "Waiting for the client"
+msgstr "En attente du client"
+
+msgctxt "process"
+msgid "The Agent is working"
+msgstr "L’Agent travaille"
+
+msgctxt "process"
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "With :name"
+msgstr "Chez :name"
+
+msgctxt "process"
+msgid "Under way"
+msgstr "En cours"
+
+msgctxt "process"
+msgid "Approved"
+msgstr "Approuvée"
+
+msgctxt "process"
+msgid "Refused"
+msgstr "Refusée"
+
+msgctxt "process"
+msgid "Done"
+msgstr "Faite"
+
+msgid "No one can take this step: nobody holds the position, or the person cannot see the folder."
+msgstr "Personne ne peut prendre cette étape : aucun membre n’occupe le poste, ou la personne ne voit pas le dossier."
+
+msgid "The Agent could not finish. Look at its work in Agents, then launch the process again."
+msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis relancez le processus."
+
+msgid "Agents are not available in this workspace."
+msgstr "Les Agents ne sont pas disponibles dans cet espace."
+
+msgid "The step’s task was deleted."
+msgstr "La tâche de cette étape a été supprimée."
+
+msgid "This step came back too many times."
+msgstr "Cette étape est revenue trop de fois."
+
+msgid "The process stopped here."
+msgstr "Le processus s’est arrêté ici."
+
+msgctxt "process"
+msgid "Finished"
+msgstr "Terminé"
+
+msgctxt "process"
+msgid "Stopped"
+msgstr "Arrêté"
+
+msgctxt "process"
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Launch a process on this folder"
+msgstr "Lancer un processus sur ce dossier"
+
+msgctxt "label"
+msgid "Process"
+msgstr "Processus"
+
+msgctxt "button"
+msgid "Launch"
+msgstr "Lancer"
+
+msgid "No process yet."
+msgstr "Aucun processus pour l’instant."
+
+msgid "Draw one in Processes."
+msgstr "Dessinez-en un dans Processus."
+
+msgid "Launched on :date"
+msgstr "Lancé le :date"
+
+msgctxt "button"
+msgid "Stop"
+msgstr "Arrêter"
+
+msgid "Reason (required to refuse)"
+msgstr "Raison (obligatoire pour refuser)"
+
+msgctxt "button"
+msgid "Refuse"
+msgstr "Refuser"

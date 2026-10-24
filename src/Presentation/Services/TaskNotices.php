@@ -10,6 +10,7 @@ use Shared\Infrastructure\Email\EmailService;
 use Shared\Infrastructure\I18n\LocaleTranslator;
 use Shared\Infrastructure\Notifications\Notifications;
 use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 
 /**
@@ -54,11 +55,26 @@ class TaskNotices
     /** @param callable():string $line */
     private function tell(WorkFolderTaskEntity $task, UserEntity $person, string $kind, callable $line): void
     {
+        $due = $this->locales->within($person->getLanguage()->value, fn (): ?string => self::due($task->getDueAt()));
+        $this->notice($person, $task->getFolder(), $kind, $line, $due);
+    }
+
+    /**
+     * A line about a folder, in the bell and by e-mail, in the person's language: a task's,
+     * or a process's « Notify » block (trou n°13).
+     *
+     * @param callable():string $line
+     */
+    public function notice(
+        UserEntity $person,
+        WorkFolderEntity $folder,
+        string $kind,
+        callable $line,
+        ?string $due = null,
+    ): void {
         $locale = $person->getLanguage()->value;
-        $folder = $task->getFolder();
         $path = '/app/work-folders/' . $folder->getId();
         $text = $this->locales->within($locale, $line);
-        $due = $this->locales->within($locale, fn (): ?string => self::due($task->getDueAt()));
         $body = trim($folder->getName() . ($due !== null ? ' · ' . $due : ''));
 
         $workspaceId = (string) $folder->getWorkspace()->getId();

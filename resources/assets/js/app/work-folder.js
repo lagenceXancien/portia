@@ -9,6 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
+import { BLOCKS, blockTitle } from './process-blocks.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -322,6 +323,135 @@ const blankInspector = () => ({
 
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
+  // Trou n°13: the processes launched on the folder, step by step, and one to launch.
+  Alpine.data('folderProcesses', (folderId) => ({
+    runs: [],
+    processes: [],
+    me: null,
+    loading: true,
+    choice: '',
+    busy: false,
+    reasons: {},
+
+    init() {
+      this.load();
+    },
+
+    async load() {
+      try {
+        const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
+        this.runs = data.runs || [];
+        this.processes = data.processes || [];
+        this.me = data.me;
+        this.choice = this.choice || this.processes[0]?.id || '';
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async launch() {
+      if (!this.choice || this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice }, { errorHandler: false });
+        toast.success(__('The process is launched.'));
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async answer(run, nodeId, action) {
+      if (this.busy) return;
+      const reason = (this.reasons[run.id + nodeId] || '').trim();
+      if (action === 'refuse' && reason === '') {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return;
+      }
+      if (action === 'cancel' && !window.confirm(__('Stop this process? The tasks already given stay.'))) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    /** The blocks in the order of the drawing, from the start along its arrows. */
+    steps(run) {
+      const order = [];
+      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
+      while (queue.length) {
+        const current = queue.shift();
+        if (!current || order.includes(current)) continue;
+        order.push(current);
+        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
+      }
+      return order
+        .map((id) => run.nodes.find((node) => node.id === id))
+        .filter((node) => node && node.type !== 'start' && node.type !== 'end')
+        .map((node) => ({ node, step: run.steps[node.id] || null }));
+    },
+
+    icon(node) {
+      return 'ti ti-' + (BLOCKS[node.type]?.icon || 'point');
+    },
+
+    title(node) {
+      return node.label || blockTitle(node.type);
+    },
+
+    canAnswer(run, item) {
+      return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
+        && (item.step.assignee === this.me || run.launcher_id === this.me);
+    },
+
+    stateLabel(item) {
+      const step = item.step;
+      if (!step) return p__('process', 'Not reached');
+      if (step.status === 'blocked') return this.reason(step.reason);
+      if (step.status === 'active') {
+        if (item.node.type === 'client') return p__('process', 'Waiting for the client');
+        if (item.node.type === 'agent') return p__('process', 'The Agent is working');
+        if (item.node.type === 'wait') return p__('process', 'Waiting');
+        return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
+      }
+      if (step.port === 'yes') return p__('process', 'Approved');
+      if (step.port === 'no') return p__('process', 'Refused');
+      return p__('process', 'Done');
+    },
+
+    reason(code) {
+      return {
+        no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
+        agent_failed: __('The Agent could not finish. Look at its work in Agents, then launch the process again.'),
+        agent_unavailable: __('Agents are not available in this workspace.'),
+        task_missing: __('The step’s task was deleted.'),
+        loop_limit: __('This step came back too many times.'),
+      }[code] || __('The process stopped here.');
+    },
+
+    runLabel(run) {
+      return {
+        active: p__('process', 'Under way'),
+        done: p__('process', 'Finished'),
+        blocked: p__('process', 'Stopped'),
+        cancelled: p__('process', 'Cancelled'),
+      }[run.status] || run.status;
+    },
+
+    date(timestamp) {
+      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000));
+    },
+  }));
+
   Alpine.data('folderTracking', (url) => ({
     report: null,
     loading: true,

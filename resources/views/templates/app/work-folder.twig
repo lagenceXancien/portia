@@ -103,6 +103,10 @@
 					<span class="ms-1 text-xs opacity-75" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
 				</button>
 			</template>
+			{# Trou n°13: the processes launched on the folder. #}
+			<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
+				{{ p__('button', 'Processes') }}
+			</button>
 			<button type="button" :class="{ 'active': activePanel === 'documents' }" @click="activePanel = 'documents'">
 				{{ p__('button', 'Documents') }}
 				<span class="ms-1 text-xs opacity-75" x-show="folderDocuments().length > 0" x-text="folderDocuments().length"></span>
@@ -502,6 +506,12 @@
 					url: '`/work-folders/${folder.id}/tracking`',
 					children: "folder.type === 'client' ? '" ~ p__('heading', 'Projects')|e('js') ~ "' : '" ~ p__('heading', 'Clients')|e('js') ~ "'",
 				} only %}
+			</section>
+		</template>
+
+		<template x-if="activePanel === 'processes'">
+			<section class="flex flex-col gap-4 min-w-0" x-data="folderProcesses(folder.id)">
+				{% include "/snippets/processes.twig" %}
 			</section>
 		</template>
 

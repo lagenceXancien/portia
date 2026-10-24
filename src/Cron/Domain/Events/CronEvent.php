@@ -6,6 +6,7 @@ namespace Cron\Domain\Events;
 
 use Ai\Infrastructure\Listeners\BackfillMessageParts;
 use Ai\Infrastructure\Listeners\PurgeExpiredLibraryItems;
+use Cron\Infrastructure\Listeners\AdvanceProcesses;
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\CheckProviderBalances;
 use Cron\Infrastructure\Listeners\CheckFolderBudgets;
@@ -41,6 +42,7 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(CheckProviderBalances::class)]
 #[Listener(CheckFolderBudgets::class)]
 #[Listener(SendTaskReminders::class)]
+#[Listener(AdvanceProcesses::class)]
 #[Listener(ScheduleWatches::class)]
 #[Listener(ProcessWatchNotifications::class)]
 #[Listener(PurgeExpiredWatchEvidence::class)]
