@@ -38,11 +38,14 @@ final class MissionSourceEvents
     /** The client approved a presentation or asked for changes (trou n°12). */
     public function presentationReviewed(ClientPresentationEntity $presentation, string $status, string $message): void
     {
-        $type = $status === ClientPresentationEntity::REVIEW_APPROVED ? RoutineEvents::APPROVED : RoutineEvents::CHANGES_REQUESTED;
+        $type = $status === ClientPresentationEntity::REVIEW_APPROVED
+            ? RoutineEvents::APPROVED
+            : RoutineEvents::CHANGES_REQUESTED;
         $folder = $presentation->getFolder();
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
         $context = ['title' => $presentation->getTitle(), 'message' => mb_substr($message, 0, 2000)];
-        $this->emit($type, $folder, $source, (string) $presentation->getId() . ':' . $status . ':' . time(), $context);
+        $version = (string) $presentation->getId() . ':' . $status . ':' . time();
+        $this->emit($type, $folder, $source, $version, $context);
     }
 
     /** A task marked done (trou n°12); reopened and done again, it counts again. */
@@ -50,16 +53,20 @@ final class MissionSourceEvents
     {
         $source = ['type' => 'library_item', 'id' => (string) $task->getDocument()->getId()];
         $version = (string) $task->getId() . ':' . ($task->getCompletedAt()?->getTimestamp() ?? time());
-        $this->emit(RoutineEvents::TASK_COMPLETED, $task->getFolder(), $source, $version, ['title' => $task->getTitle()]);
+        $context = ['title' => $task->getTitle()];
+        $this->emit(RoutineEvents::TASK_COMPLETED, $task->getFolder(), $source, $version, $context);
     }
 
     /** A folder created inside another: the parent's routines hear it (trou n°12). */
     public function folderCreated(WorkFolderEntity $folder): void
     {
         $parent = $folder->getParent();
-        if ($parent === null) { return; }
+        if ($parent === null) {
+            return;
+        }
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
-        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), ['title' => $folder->getName()]);
+        $context = ['title' => $folder->getName()];
+        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), $context);
     }
 
     /**
@@ -68,18 +75,29 @@ final class MissionSourceEvents
      * @param array{type:string,id:string} $source
      * @param array<string,string> $context
      */
-    private function emit(string $type, WorkFolderEntity $folder, array $source, string $version, array $context = []): void
-    {
+    private function emit(
+        string $type,
+        WorkFolderEntity $folder,
+        array $source,
+        string $version,
+        array $context = [],
+    ): void {
         $workspace = (string) $folder->getWorkspace()->getId();
-        if (!$this->profile->enabled($workspace)) { return; }
+        if (!$this->profile->enabled($workspace)) {
+            return;
+        }
         $folders = [(string) $folder->getId()];
-        foreach ($folder->getAncestors() as $ancestor) { $folders[] = (string) $ancestor->getId(); }
+        foreach ($folder->getAncestors() as $ancestor) {
+            $folders[] = (string) $ancestor->getId();
+        }
+        $payload = [
+            'type' => $type, 'folder_id' => (string) $folder->getId(), 'folders' => $folders,
+            'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => false,
+        ];
+        $owner = (string) $folder->getWorkspace()->getOwner()->getId();
         try {
-            $this->store->create('trigger_event', $workspace, (string) $folder->getWorkspace()->getOwner()->getId(),
-                $type . ':' . $source['id'] . ':' . $version, [
-                    'type' => $type, 'folder_id' => (string) $folder->getId(), 'folders' => $folders,
-                    'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => false,
-                ]);
+            $key = $type . ':' . $source['id'] . ':' . $version;
+            $this->store->create('trigger_event', $workspace, $owner, $key, $payload);
         } catch (\Throwable $error) {
             // Telling the routines must never fail what the person just did.
             error_log('routine event ' . $type . ': ' . $error->getMessage());
@@ -94,7 +112,7 @@ final class MissionSourceEvents
                 // Un ancien déclencheur « event », ou une routine qui écoute son dossier.
                 $folderId = MissionTriggers::folderOf($trigger);
                 $added = MissionTriggers::listensTo($trigger, 'folder.document_added')
-                    || MissionTriggers::listensTo($trigger, RoutineEvents::MEETING);
+                    || in_array(RoutineEvents::MEETING, $trigger['payload']['events'] ?? [], true);
                 $sharepoint = MissionTriggers::listensTo($trigger, 'sharepoint.document_ready');
                 if ($trigger['status'] !== 'active' || $folderId === '' || (!$added && !$sharepoint)) { continue; }
                 $folder = $this->em->find(WorkFolderEntity::class, new Id($folderId));
@@ -108,7 +126,8 @@ final class MissionSourceEvents
                     $query = $this->em->createQuery('SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready')->setParameter('folder', $folder)->setParameter('since', $since)->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
                     foreach ($query->toIterable() as $document) {
                         if ($this->missionWrite($document, $ws)) { continue; }
-                        $this->emit('sharepoint.document_ready', $folder, ['type' => 'rag_document', 'id' => (string) $document->getId()], (string) $document->getVersion());
+                        $source = ['type' => 'rag_document', 'id' => (string) $document->getId()];
+                        $this->emit('sharepoint.document_ready', $folder, $source, (string) $document->getVersion());
                     }
                 }
             }

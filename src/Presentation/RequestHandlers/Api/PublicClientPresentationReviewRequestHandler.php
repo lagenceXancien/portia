@@ -50,7 +50,6 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
         private ClientPresentationReviewAudit $reviewAudit,
         private EmailService $email,
         ?CanonicalPublicUrl $publicUrls = null,
-        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
         $this->publicUrls = $publicUrls ?? new CanonicalPublicUrl();
     }
@@ -137,7 +136,7 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
             return $this->invalidReviewToken();
         }
         // The client's answer starts the folder's routines that listen to it (trou n°12).
-        $this->missionEvents?->presentationReviewed($presentation, $status, $message);
+        $this->reviewAudit->answered($presentation, $status, $message);
         $this->notifyOwner($request, $presentation, $status, $name, $email, $message);
         $this->notifyClient($request, $presentation, $status, $name, $email, $message);
 

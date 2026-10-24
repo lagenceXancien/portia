@@ -28,7 +28,8 @@ final class AgentSchedules
     /** What a routine can listen to besides its schedule, in its folder or one below it (trou n°12). */
     public const EVENTS = [
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::SHAREPOINT_DOCUMENT, RoutineEvents::MEETING,
-        RoutineEvents::APPROVED, RoutineEvents::CHANGES_REQUESTED, RoutineEvents::TASK_COMPLETED, RoutineEvents::FOLDER_CREATED,
+        RoutineEvents::APPROVED, RoutineEvents::CHANGES_REQUESTED, RoutineEvents::TASK_COMPLETED,
+        RoutineEvents::FOLDER_CREATED,
     ];
     private const WEEKDAYS = [1, 2, 3, 4, 5];
     private const KIND = 'schedule_proposal';

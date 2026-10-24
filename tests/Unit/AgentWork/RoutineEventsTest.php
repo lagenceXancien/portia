@@ -73,7 +73,7 @@ final class RoutineEventsTest extends TestCase
 
     public function testAClientRoutineHearsItsProjectsButNotItsNeighbours(): void
     {
-        $routine = static fn (string $folder): array => ['payload' => ['events' => ['task.completed'], 'folder_id' => $folder]];
+        $routine = static fn (string $folder): string => $folder;
         $event = ['payload' => ['type' => 'task.completed', 'folder_id' => 'project', 'folders' => ['project', 'client', 'team']]];
         $events = new RoutineEvents();
 

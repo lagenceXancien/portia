@@ -25,15 +25,15 @@ final class RoutineEvents
     {
     }
 
-    /** Whether a routine watching its folder hears an event of that folder or of one below it. */
-    public function reaches(array $trigger, array $event): bool
+    /** Whether a routine watching $routineFolder hears an event of that folder or of one below it. */
+    public function reaches(string $routineFolder, array $event): bool
     {
         if (!isset($event['payload']['folder_id'])) {
             return true;
         }
         $folders = $event['payload']['folders'] ?? [$event['payload']['folder_id']];
 
-        return in_array(MissionTriggers::folderOf($trigger), $folders, true);
+        return in_array($routineFolder, $folders, true);
     }
 
     /** The run gets what started it first among its sources, and a line on what happened, in its owner's language. */
