@@ -823,10 +823,33 @@ export function watchView() {
     /** « Ajouter un autre déclencheur », comme chez Claude. Un événement de dossier demande d'abord un dossier. */
     triggerChoices() {
       return [
-        { id: 'folder.document_added', label: __('Document added to the folder'), icon: 'file-plus', needsFolder: true },
-        { id: 'sharepoint.document_ready', label: __('New SharePoint version'), icon: 'brand-windows', needsFolder: true },
+        ...this.folderEvents(),
         { id: 'api', label: __('Call through the API'), icon: 'code', needsFolder: false },
       ].filter((choice) => (choice.id === 'api' ? !this.routineForm.api : !this.routineForm.events.includes(choice.id)));
+    },
+
+    /** The folder's events a routine can listen to, in its folder or one below it (trou n°12). */
+    folderEvents() {
+      return [
+        { id: 'folder.document_added', label: __('Document added to the folder'), icon: 'file-plus', needsFolder: true,
+          hint: __('In the routine’s folder or one below it. The document received is attached to the run.') },
+        { id: 'sharepoint.document_ready', label: __('New SharePoint version'), icon: 'brand-windows', needsFolder: true,
+          hint: __('In the routine’s folder or one below it. The document received is attached to the run.') },
+        { id: 'meeting.transcribed', label: __('Meeting transcript filed'), icon: 'microphone', needsFolder: true,
+          hint: __('A transcript filed in the routine’s folder or one below it. It is attached to the run.') },
+        { id: 'presentation.approved', label: __('The client approves a presentation'), icon: 'circle-check', needsFolder: true,
+          hint: __('A presentation of the routine’s folder or one below it. The run is told which one.') },
+        { id: 'presentation.changes_requested', label: __('The client asks for changes'), icon: 'message-2', needsFolder: true,
+          hint: __('A presentation of the routine’s folder or one below it. The run gets the client’s comment.') },
+        { id: 'task.completed', label: __('A task is completed'), icon: 'checkbox', needsFolder: true,
+          hint: __('A task of the routine’s folder or one below it. Its document is attached to the run.') },
+        { id: 'folder.created', label: __('A folder is created'), icon: 'folder-plus', needsFolder: true,
+          hint: __('A folder created inside the routine’s folder or one below it. It is attached to the run.') },
+      ];
+    },
+
+    eventChoice(id) {
+      return this.folderEvents().find((choice) => choice.id === id) || { label: id, icon: 'bolt', hint: '' };
     },
 
     addTrigger(choice) {
@@ -838,7 +861,7 @@ export function watchView() {
     removeEvent(id) { this.routineForm.events = this.routineForm.events.filter((value) => value !== id); },
 
     eventLabel(id) {
-      return { 'folder.document_added': __('Document added to the folder'), 'sharepoint.document_ready': __('New SharePoint version') }[id] || id;
+      return this.eventChoice(id).label;
     },
 
     routineApiUrl(id) { return globalThis.location?.origin + '/api/routines/' + id + '/fire'; },

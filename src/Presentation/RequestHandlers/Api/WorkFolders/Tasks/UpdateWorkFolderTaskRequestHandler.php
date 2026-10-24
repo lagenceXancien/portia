@@ -35,6 +35,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         private WorkFolderTaskRepositoryInterface $tasks,
         private ?TaskAssignee $assignees = null,
         private ?TaskNotices $notices = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -76,6 +77,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setDescription($payload->description ?: null);
         }
 
+        $wasDone = $task->getStatus() === WorkFolderTaskStatus::DONE;
         if (property_exists($payload, 'status') && $payload->status) {
             $task->setStatus(WorkFolderTaskStatus::from($payload->status));
         }
@@ -109,6 +111,10 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
 
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
+        // A task just done starts the folder's routines that listen to it (trou n°12).
+        if (!$wasDone && $task->getStatus() === WorkFolderTaskStatus::DONE) {
+            $this->missionEvents?->taskCompleted($task);
+        }
         if ((string) $task->getAssignee()?->getId() !== $before) {
             $this->notices?->assigned($task, $user);
         }

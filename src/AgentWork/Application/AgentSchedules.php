@@ -25,7 +25,12 @@ final class AgentSchedules
     /** Trou n°11: how many months a monthly or quarterly rhythm moves on. */
     public const MONTHS = ['month' => 1, 'quarter' => 3];
     /** Les événements d'un dossier qui peuvent lancer une routine, comme les événements GitHub chez Claude. */
-    public const EVENTS = ['folder.document_added', 'sharepoint.document_ready'];
+    /** What a routine can listen to besides its schedule, in its folder or one below it (trou n°12). */
+    public const EVENTS = [
+        RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::SHAREPOINT_DOCUMENT, RoutineEvents::MEETING,
+        RoutineEvents::APPROVED, RoutineEvents::CHANGES_REQUESTED, RoutineEvents::TASK_COMPLETED,
+        RoutineEvents::FOLDER_CREATED,
+    ];
     private const WEEKDAYS = [1, 2, 3, 4, 5];
     private const KIND = 'schedule_proposal';
     private const DEFAULT_DAYS = 90;

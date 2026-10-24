@@ -800,14 +800,16 @@ describe('veille application', () => {
     Object.assign(state.routineForm, { name: 'Relance', task: 'Prépare la relance.', every: 'none' });
     expect(state.routineFormValid()).toBe(false);
 
-    const [added, sharepoint, api] = state.triggerChoices();
+    const choice = (id) => state.triggerChoices().find((item) => item.id === id);
+    const [added, api] = [choice('folder.document_added'), choice('api')];
     state.addTrigger(added);
     expect(state.routineForm.events).toEqual([]);
     state.routineForm.folder_id = folder.id;
     state.addTrigger(added);
     state.addTrigger(api);
     expect(state.routineForm.events).toEqual(['folder.document_added']);
-    expect(state.triggerChoices().map((choice) => choice.id)).toEqual([sharepoint.id]);
+    // Trou n°12: the folder's other events stay offered; the added one and the API are gone.
+    expect(state.triggerChoices().map((item) => item.id)).toEqual(['sharepoint.document_ready', 'meeting.transcribed', 'presentation.approved', 'presentation.changes_requested', 'task.completed', 'folder.created']);
     expect(state.routineFormValid()).toBe(true);
 
     await state.saveRoutineForm();

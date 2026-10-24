@@ -13,7 +13,8 @@ final class MissionTriggers
 
     public function __construct(private MissionStore $store, private MissionService $missions, private MissionAccess $access,
         private ?\AgentWork\Infrastructure\Chat\AutomationThread $thread = null, private ?RoutineAlerts $alerts = null,
-        private ?AgentConnectors $connectors = null) {}
+        private ?AgentConnectors $connectors = null,
+        private ?RoutineEvents $events = null) {}
 
     /**
      * A routine whose connector is unplugged waits for it (t07, 06/10): the run is skipped, not paid for, and the
@@ -195,13 +196,25 @@ final class MissionTriggers
         return '';
     }
 
-    /** L'exécution lancée par un document reçoit ce document, et sait pourquoi elle part. */
-    private static function withEvent(array $input, array $event): array
+    private function routineEvents(): RoutineEvents
     {
-        if (!isset($event['payload']['source'])) { return $input; }
-        $input['sources'] = array_slice([$event['payload']['source'], ...array_filter($input['sources'] ?? [], fn ($s) => $s !== $event['payload']['source'])], 0, 10);
-        $input['prompt'] = ($input['prompt'] ?? '') . "\n\nCette exécution a été lancée par l'arrivée d'un document dans le dossier : c'est le premier document joint.";
-        return $input;
+        return $this->events ?? new RoutineEvents();
+    }
+
+    /**
+     * The run an event starts: what started it first among its sources, and a line saying so (trou n°12).
+     * An event reaches the routines of its folder and of every folder above it (RoutineEvents::reaches).
+     */
+    private function eventMission(
+        array $trigger,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $event,
+        string $key,
+    ): array {
+        $input = $this->routineEvents()->intoRun($this->runInput($trigger, $workspace), $event, $user);
+
+        return $this->missions->create($workspace, $user, $input, $key, $trigger['id']);
     }
 
     /**
@@ -474,7 +487,7 @@ final class MissionTriggers
               foreach ($this->store->all('trigger', $event['workspace_id']) as $trigger) {
                 if (!in_array($trigger['status'], ['active', 'blocked'], true) || !self::listensTo($trigger, (string) $event['payload']['type'])) { continue; }
                 if (($event['payload']['triggered'] ?? false) === true) { continue; }
-                if (isset($event['payload']['folder_id']) && self::folderOf($trigger) !== $event['payload']['folder_id']) { continue; }
+                if (!$this->routineEvents()->reaches(self::folderOf($trigger), $event)) { continue; }
                 $this->store->create('event_delivery', $event['workspace_id'], $trigger['owner_id'], $trigger['id'] . ':' . $event['id'], ['event_id' => $event['id']], $trigger['id']);
               }
               $event['status'] = 'done'; $this->store->save($event);
@@ -504,7 +517,7 @@ final class MissionTriggers
                     $existingMission = $this->store->byKey('mission', $trigger['workspace_id'], $trigger['owner_id'] . ':' . $key);
                     if ($existingMission) { $this->access->assert($existingMission, $workspace, $user, true); }
                     $mission = $existingMission ?? (new MissionMandates($this->store))->admit($trigger['payload']['mandate_id'], $trigger['workspace_id'], $trigger['owner_id'], $trigger['payload']['mission'], $key,
-                        fn () => $this->missions->create($workspace, $user, self::withEvent($this->runInput($trigger, $workspace), $event), $key, $trigger['id']));
+                        fn () => $this->eventMission($trigger, $workspace, $user, $event, $key));
                     $delivery['status'] = 'done'; $delivery['payload']['mission_id'] = $mission['id']; $this->store->save($delivery);
                     $this->started($trigger, $mission, $workspace, $user, $key);
                 } catch (\Throwable $error) {
