@@ -20,7 +20,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** What the « Who is told » picker offers for a folder: its readers, and the teams the viewer sees. */
 #[Route(path: '/', method: RequestMethod::GET)]
-final class ListAlertRecipientCandidatesRequestHandler extends AlertRecipientsApi implements RequestHandlerInterface
+final class ListAlertCandidatesRequestHandler extends AlertRecipientsApi implements RequestHandlerInterface
 {
     use AuthorizesWorkFolderAccess;
 

@@ -22,6 +22,7 @@ final readonly class WatchItemUpdater
         private WatchRequestValues $values,
         private WatchCommandExecutor $commands,
         private WatchRequestBody $requestBody,
+        private AlertRecipients $recipients,
     ) {
     }
 
@@ -47,7 +48,7 @@ final readonly class WatchItemUpdater
         ]);
         $body = $this->requestBody->decode($request);
         if (array_key_exists('alert_recipients', $body)) {
-            $body['alert_recipients'] = AlertRecipients::entries($body['alert_recipients'])
+            $body['alert_recipients'] = $this->recipients->entries($body['alert_recipients'])
                 ?? throw new ValidationException('Invalid alert recipients.', 'alert_recipients');
         }
 

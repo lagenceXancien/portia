@@ -22,6 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class AlertRecipients
 {
     public const MAX = 50;
+    public const ENTRY = '/^(user|team):[0-9a-f-]{36}$/';
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
@@ -30,12 +31,12 @@ class AlertRecipients
     }
 
     /** @return list<string> the well-formed, distinct entries of a form; null when the form is wrong */
-    public static function entries(mixed $input): ?array
+    public function entries(mixed $input): ?array
     {
         $entries = $input ?? [];
         $wellFormed = is_array($entries) && array_is_list($entries) && count($entries) <= self::MAX
             && array_filter($entries, static fn ($entry): bool => !is_string($entry)
-                || preg_match('/^(user|team):[0-9a-f-]{36}$/', $entry) !== 1) === [];
+                || preg_match(self::ENTRY, $entry) !== 1) === [];
 
         return $wellFormed ? array_values(array_unique($entries)) : null;
     }
@@ -55,15 +56,7 @@ class AlertRecipients
 
         $wanted = [];
         foreach ($entries as $entry) {
-            [$type, $entryId] = explode(':', $entry, 2);
-            $team = $type === 'team' ? $this->team($folder->getWorkspace(), $entryId) : null;
-            foreach ($this->members($folder->getWorkspace()) as $member) {
-                $memberId = (string) $member->getId();
-                $chosen = $type === 'user' ? $memberId === $entryId : $team !== null && $this->canRead($member, $team);
-                if ($chosen) {
-                    $wanted[$memberId] = $member;
-                }
-            }
+            $wanted += $this->chosen($folder->getWorkspace(), $entry);
         }
 
         unset($wanted[(string) $creator->getId()]);
@@ -98,6 +91,20 @@ class AlertRecipients
         }
 
         return ['people' => $people, 'teams' => $teams];
+    }
+
+    /** @return array<string,UserEntity> the members an entry names: one person, or whoever reads the team's folder */
+    private function chosen(WorkspaceEntity $workspace, string $entry): array
+    {
+        [$type, $entryId] = explode(':', $entry, 2);
+        $team = $type === 'team' ? $this->team($workspace, $entryId) : null;
+
+        return array_filter(
+            $this->members($workspace),
+            fn (UserEntity $member): bool => $type === 'user'
+                ? (string) $member->getId() === $entryId
+                : $team !== null && $this->canRead($member, $team),
+        );
     }
 
     /** A routine's folder, if it still exists and is not in the trash. */

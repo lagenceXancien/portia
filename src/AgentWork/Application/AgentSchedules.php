@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use Presentation\Services\AlertRecipients;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
@@ -292,7 +293,7 @@ final class AgentSchedules
         if ($events !== [] && $folder === '') { throw new MissionException('event_folder_must_be_selected', 422); }
         if ($schedule['every'] === 'none' && $events === [] && ($input['api'] ?? false) !== true) { throw new MissionException('routine_trigger_required', 422); }
         // Who else is told (trou n°9): only with a folder, whose readers they must be when it is sent.
-        $recipients = \Presentation\Services\AlertRecipients::entries($input['recipients'] ?? null);
+        $recipients = self::recipients($input['recipients'] ?? null);
         if ($recipients === null) {
             throw new MissionException('invalid_alert_recipients', 422);
         }
@@ -322,6 +323,22 @@ final class AgentSchedules
             'notify_only_when' => ($input['notify_only_when'] ?? false) === true,
             'recipients' => $recipients,
         ]];
+    }
+
+    /** @return list<string>|null the routine's « Also tell » entries, or null when the form sent something else */
+    private static function recipients(mixed $input): ?array
+    {
+        $entries = $input ?? [];
+        if (!is_array($entries) || !array_is_list($entries) || count($entries) > AlertRecipients::MAX) {
+            return null;
+        }
+        foreach ($entries as $entry) {
+            if (!is_string($entry) || preg_match(AlertRecipients::ENTRY, $entry) !== 1) {
+                return null;
+            }
+        }
+
+        return array_values(array_unique($entries));
     }
 
     /**

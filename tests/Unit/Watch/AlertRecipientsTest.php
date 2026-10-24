@@ -32,10 +32,11 @@ final class AlertRecipientsTest extends TestCase
     public function testOnlyWellFormedEntriesAreKept(): void
     {
         $id = '01a14546-8b5c-72a5-b130-88b2691c160f';
-        self::assertSame(["user:$id", "team:$id"], AlertRecipients::entries(["user:$id", "team:$id", "user:$id"]));
-        self::assertSame([], AlertRecipients::entries(null));
-        self::assertNull(AlertRecipients::entries(['someone@example.test']));
-        self::assertNull(AlertRecipients::entries('user:' . $id));
+        $recipients = $this->recipients([], []);
+        self::assertSame(["user:$id", "team:$id"], $recipients->entries(["user:$id", "team:$id", "user:$id"]));
+        self::assertSame([], $recipients->entries(null));
+        self::assertNull($recipients->entries(['someone@example.test']));
+        self::assertNull($recipients->entries('user:' . $id));
     }
 
     public function testTheChosenWhoSeeTheFolderAreToldOnceButNeverTheCreatorNorThoseWhoLeft(): void
