@@ -63,7 +63,8 @@ final class WatchPageChanges
             // 25/10/2026, 25.10.26, 10-25-2026
             '/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/u',
             // lundi 25 octobre 2026, 25 oct. 2026, October 25, 2026
-            '/\b(?:(?:' . self::DAYS . '),?\s+)?\d{1,2}(?:er|st|nd|rd|th)?\s+(?:' . self::MONTHS . ')\.?(?:\s+\d{4})?/iu',
+            '/\b(?:(?:' . self::DAYS . '),?\s+)?\d{1,2}(?:er|st|nd|rd|th)?\s+(?:' . self::MONTHS
+                . ')\.?(?:\s+\d{4})?/iu',
             '/\b(?:' . self::MONTHS . ')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?/iu',
             // 08:44, 8h44, 08:44:25
             '/\b\d{1,2}[:h]\d{2}(?::\d{2})?\b/u',

@@ -126,7 +126,13 @@ final class WatchIntelligencePipeline
                 WatchSourceAuthority::PRIMARY,
             );
             $profile = new WatchSourceProfile($input->sourceReliability, WatchSourceAuthority::PRIMARY);
-            $claims[] = new EvidenceBackedClaim($claim, $input->evidenceRef, $input->url, $profile, $input->publishedAt);
+            $claims[] = new EvidenceBackedClaim(
+                $claim,
+                $input->evidenceRef,
+                $input->url,
+                $profile,
+                $input->publishedAt,
+            );
         }
 
         return $claims;
