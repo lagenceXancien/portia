@@ -183,8 +183,13 @@ final readonly class SharePointSourceSynchronizationService
                             ];
                         }
                         if ($bucket === 'failed') {
-                            $reported = $cursor['reported'];
-                            $cursor['reported'] = $this->reportRefusal($source, $error, $item->id, $item->etag, $reported);
+                            $cursor['reported'] = $this->reportRefusal(
+                                $source,
+                                $error,
+                                $item->id,
+                                $item->etag,
+                                $cursor['reported'],
+                            );
                         }
                     }
                     $current['offset'] = $index + 1;
