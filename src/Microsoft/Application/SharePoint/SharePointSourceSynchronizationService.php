@@ -215,7 +215,8 @@ final readonly class SharePointSourceSynchronizationService
             }
             $code = $error instanceof GraphClientException ? $error->publicCode : 'SOURCE_SYNC_INTERRUPTED';
             // Said once per cause (trou n°18): a source still interrupted for the same reason stays quiet.
-            $repeat = $source->getState() === SharePointSourceState::INTERRUPTED && $source->getErrorCode() === $code;
+            $repeat = $source->getState() === SharePointSourceState::INTERRUPTED
+                && $source->getErrorCode() === $code;
             $source->markPreparing($this->encodeCursor($cursor));
             if (!$repeat) {
                 // Keep diagnostics free of document names, URLs and service credentials.
@@ -249,17 +250,23 @@ final readonly class SharePointSourceSynchronizationService
 
         return [
             'pending' => is_array($decoded['pending'] ?? null) ? array_values($decoded['pending']) : [],
-            'seen' => is_array($decoded['seen'] ?? null) ? $decoded['seen'] : [],
+            'seen' => self::listOf($decoded, 'seen'),
             'progress' => array_replace(
                 ['discovered' => 0, 'skipped' => 0, 'failed' => 0, 'deleted' => 0, 'deferred' => 0],
                 is_array($decoded['progress'] ?? null) ? $decoded['progress'] : [],
             ),
             'discovery_complete' => (bool) ($decoded['discovery_complete'] ?? false),
             'last_completed_at' => is_string($decoded['last_completed_at'] ?? null) ? $decoded['last_completed_at'] : null,
-            'issues' => is_array($decoded['issues'] ?? null) ? $decoded['issues'] : [],
-            'last_issues' => is_array($decoded['last_issues'] ?? null) ? $decoded['last_issues'] : [],
-            'reported' => is_array($decoded['reported'] ?? null) ? $decoded['reported'] : [],
+            'issues' => self::listOf($decoded, 'issues'),
+            'last_issues' => self::listOf($decoded, 'last_issues'),
+            'reported' => self::listOf($decoded, 'reported'),
         ];
+    }
+
+    /** @return array<mixed> the cursor's entry, or nothing when missing or damaged */
+    private static function listOf(array $decoded, string $key): array
+    {
+        return is_array($decoded[$key] ?? null) ? $decoded[$key] : [];
     }
 
     /**
