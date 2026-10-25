@@ -119,9 +119,10 @@ class ComposioConnectionEntity
      * The app's actions in the order the AI is offered them, up to the cap (trou n°17): those the
      * person chose first, then the mail essentials, then the catalogue's own order.
      *
-     * @param list<array{slug:string}> $actions
+     * @template T of array{slug:string}
+     * @param list<T> $actions
      * @param array<string,int> $priority the mail essentials, by slug
-     * @return list<array{slug:string}>
+     * @return list<T>
      */
     public function offerOrder(array $actions, array $priority): array
     {
@@ -144,6 +145,9 @@ class ComposioConnectionEntity
     /**
      * Null forgets the decision. Any other value is kept, its default included: an action the
      * person chose (« Always » or « Ask ») goes ahead of those they never touched (trou n°17).
+     * $readOnly is kept for the callers that still pass it.
+     *
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public function setPermission(string $action, ?string $permission, bool $readOnly): void
     {
