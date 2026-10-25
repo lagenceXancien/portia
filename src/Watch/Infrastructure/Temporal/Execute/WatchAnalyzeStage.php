@@ -37,6 +37,8 @@ final class WatchAnalyzeStage
             $this->model($watch),
             $watch->getMinConfidence(),
             $watch->getMinNovelty(),
+            $watch->getOwner()?->getLanguage()->value ?? 'fr',
+            $watch->reportsEveryChange(),
         );
         $signals = array_map(
             $this->signalRow(...),

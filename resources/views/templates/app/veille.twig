@@ -872,6 +872,13 @@
             <ul class="info mt-2"><li>{{ __('Checking more often picks up changes sooner, but uses more of your quota.') }}</li></ul>
           </div>
 
+          {# Trou n°14: on the pages watched, every passage that changed, without the AI's sorting. #}
+          <label class="flex gap-4 justify-between items-center cursor-pointer" x-show="selectedWatch.mode !== 'topic'">
+            <span><span class="block label">{{ __('Report every change of the page') }}</span><span class="block text-sm text-content-dimmed">{{ __('Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="selectedWatch.every_change">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+
           <label class="flex gap-4 justify-between items-center cursor-pointer">
             <span><span class="block label">{{ __('Notify me immediately about critical information') }}</span><span class="block text-sm text-content-dimmed">{{ __('An alert is only sent when the information is reliable and confirmed enough.') }}</span></span>
             <input type="checkbox" class="sr-only peer" x-model="selectedWatch.notify_urgent">

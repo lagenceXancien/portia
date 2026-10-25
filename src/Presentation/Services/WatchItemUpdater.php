@@ -45,6 +45,7 @@ final readonly class WatchItemUpdater
             'status' => 'sometimes|string|in:active,paused,archived',
             'config' => 'sometimes|array',
             'alert_recipients' => 'sometimes|array',
+            'every_change' => 'sometimes|boolean',
         ]);
         $body = $this->requestBody->decode($request);
         if (array_key_exists('alert_recipients', $body)) {

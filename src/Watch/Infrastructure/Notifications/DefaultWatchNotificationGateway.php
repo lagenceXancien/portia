@@ -97,10 +97,11 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         string $idempotencyKey,
     ): WatchNotificationReceipt {
         if ($channel === 'internal') {
+            $changed = $alert->getWatch()->reportsEveryChange();
             $this->bell(
                 $alert->getWatch(),
-                'New signal from your watch “:name”',
-                'New signal from the watch “:name”',
+                $changed ? 'The page of your watch “:name” has changed' : 'New signal from your watch “:name”',
+                $changed ? 'The page of the watch “:name” has changed' : 'New signal from the watch “:name”',
                 $alert->getSignal()->getClaim(),
             );
             return new WatchNotificationReceipt('internal:watch-alert:' . (string) $alert->getId());
@@ -136,12 +137,15 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
                 'severity' => $signal->getSeverity()->value,
                 'confidence_percent' => (int) round($signal->getConfidence() * 100),
                 'corroboration_count' => $signal->getCorroborationCount(),
+                'page_url' => $signal->getSourceUrls()[0] ?? null,
             ];
         }
 
         $this->sendToAll($watch, '@emails/watch-alert.twig', [
             'watch_name' => $watch->getName(),
             'signals' => $signals,
+            // « Report every change of the page » (trou n°14): a change, not a critical alert.
+            'every_change' => $watch->reportsEveryChange(),
             'watch_url' => $this->watchUrl($watch),
         ], $idempotencyKey);
 
