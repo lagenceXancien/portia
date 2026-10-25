@@ -42,8 +42,11 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
+        $access = self::portiaAccess($mission);
         foreach ($names as $name) {
-            $tool = $this->definition($mission, $name);
+            $tool = $this->tool($mission, $name);
+            // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
+            if (!$access->allows($name, $tool)) { continue; }
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
             // plan de dossier sans dossier, pas de livrable depuis un modèle sans preset.
             if (($tool['handler'] ?? '') === 'work_system' && !in_array('work_folder', $types, true)) { continue; }
@@ -266,6 +269,21 @@ final class MissionTools implements MissionToolRegistryInterface
     }
 
     public function definition(array $mission, string $name): array
+    {
+        $tool = $this->tool($mission, $name);
+        // Called anyway, a closed tool is refused (trou n°10).
+        if (!self::portiaAccess($mission)->allows($name, $tool)) { throw new MissionException('tool_not_allowed', 403); }
+        return $tool;
+    }
+
+    /** What the admin let the Agent open and change in Portia, as copied onto this work (trou n°10). */
+    private static function portiaAccess(array $mission): PortiaAccess
+    {
+        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        return new PortiaAccess(is_array($settings) ? $settings : null);
+    }
+
+    private function tool(array $mission, string $name): array
     {
         if ($name === self::ELICITATION) {
             if (!self::canAsk($mission)) { throw new MissionException('tool_not_allowed', 403); }

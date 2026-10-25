@@ -89,6 +89,8 @@ final class OperationGateway
             $operation['payload']['refusal_reason'] = 'Mode Planifier : aucune écriture n’est permise dans cette demande. Ne réessaie pas ; présente le plan et indique que la personne peut le faire exécuter en quittant le mode Planifier.';
             return $this->result($this->store->save($operation));
         }
+        $asked = $this->portiaApproval($mission, $operation, $name, $definition);
+        if ($asked !== null) { return $asked; }
         if (AuthorizationMode::usesReviewer($mode, $definition)
             && ($operation['payload']['user_preauthorized'] ?? false) !== true
             && $operation['payload']['approved_by'] === null
@@ -228,6 +230,36 @@ final class OperationGateway
      * raison part avec le résultat d'outil, comme « dis-lui quoi faire
      * différemment » chez Codex.
      */
+    /**
+     * « Ask before changing » on a domain of the Agent's sheet (trou n°10): the change waits for the
+     * person's approval, even for a tool that never asks otherwise. With no one to answer (a routine,
+     * or « Ignore permissions »), the change is refused and the Agent is told why (Yves, 25/10).
+     */
+    private function portiaApproval(array $mission, array $operation, string $name, array $definition): ?array
+    {
+        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        $access = new PortiaAccess(is_array($settings) ? $settings : null);
+        if (!$access->asks($name, $definition)
+            || $operation['payload']['approved_by'] !== null
+            || ($operation['payload']['user_preauthorized'] ?? false) === true) {
+            return null;
+        }
+        $mode = $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
+        $trigger = $mission['payload']['created_by_trigger'] ?? 'manual';
+        if ($mode === AuthorizationMode::BYPASS || !in_array($trigger, ['manual', 'chat'], true)) {
+            $operation['status'] = 'rejected';
+            $operation['payload']['error'] = 'portia_change_needs_approval';
+            $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne, et personne n’est là'
+                . ' pour le donner. Ne réessaie pas ; dis dans ton compte rendu ce que tu aurais modifié.';
+            return $this->result($this->store->save($operation));
+        }
+        if ($operation['status'] !== 'waiting_approval') {
+            $operation['status'] = 'waiting_approval';
+            $this->store->save($operation);
+        }
+        return ['status' => 'approval_required', 'operation_id' => $operation['id']];
+    }
+
     public function approve(array $operation, string $actor, string $fingerprint, bool $approved, string $reason = '', bool $always = false, ?array $edits = null): array
     {
         if ($operation['kind'] !== 'operation' || !hash_equals($operation['payload']['fingerprint'], $fingerprint)) { throw new MissionException('approval_stale'); }

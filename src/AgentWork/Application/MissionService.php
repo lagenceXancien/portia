@@ -107,6 +107,8 @@ final class MissionService
             unset($input['configuration_id']);
         }
         $unattended = !in_array($triggerId, ['manual', 'chat'], true);
+        // What the Agent may open and change in Portia (trou n°10), copied onto the work at its launch.
+        $portiaAccess = null;
         // Chosen here from the workspace, never taken from the request.
         $mcpConnections = []; $mcpLeftOut = [];
         if (isset($input['agent_id'])) {
@@ -115,6 +117,7 @@ final class MissionService
             // l'agent ne peut donc ni les ajouter ni les effacer.
             $confirmedSources = $input['sources'] ?? [];
             $agent = $this->agentDefinitions->resolveForMission((string) $input['agent_id'], $workspace, $user);
+            $portiaAccess = $agent['definition']['portia_access'] ?? null;
             $published = array_keys($agent['execution_profile']['profile']['tools'] ?? []);
             $version = ['id' => 'agent:' . $agent['id'], 'payload' => ['definition' => [
                 'model' => $agent['definition']['model'], 'instructions' => $agent['definition']['instructions'], 'sources' => [],
@@ -227,6 +230,9 @@ final class MissionService
         // Les consignes venues de la version publiée sont figées à part : une
         // reprise reconstruit depuis le profil technique et les perdrait sinon.
         $configuration['version_instructions'] = (string) ($input['instructions'] ?? '');
+        if ($portiaAccess !== null) {
+            $configuration['portia_access'] = $portiaAccess;
+        }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
             $configuration['version_instructions'] .= "\nConnexions indisponibles pour ce travail : « " . implode(' », « ', array_column($mcpLeftOut, 'name'))

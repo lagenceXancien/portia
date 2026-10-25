@@ -55,6 +55,7 @@ final readonly class WorkspaceKnowledgeRetrievalService
         int $topK = 12,
         ?Id $workFolderId = null,
         ?string $personQuestion = null,
+        bool $workspaceFallback = true,
     ): WorkspaceKnowledgeResult {
         if (trim($query) === '') {
             return WorkspaceKnowledgeResult::abstain('QUERY_EMPTY');
@@ -93,7 +94,8 @@ final readonly class WorkspaceKnowledgeRetrievalService
         // document searches the whole workspace instead of abstaining in silence.
         $folders = $workFolderId === null ? null : $this->folderTree($workFolderId);
         $searched = $folders === null ? 'workspace' : 'folder';
-        if ($folders !== null && !$this->anyInFolders($readyDocuments, $folders)) {
+        // An Agent kept to its folder (trou n°10) abstains instead of searching the whole workspace.
+        if ($folders !== null && $workspaceFallback && !$this->anyInFolders($readyDocuments, $folders)) {
             $folders = null;
             $searched = 'workspace_fallback';
         }
