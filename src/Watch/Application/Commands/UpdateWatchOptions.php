@@ -24,6 +24,8 @@ final readonly class UpdateWatchOptions
     public ?string $objective;
     /** @var list<string>|null who else is told, already checked (trou n°9) */
     public ?array $alertRecipients;
+    /** « Report every change of the page » (trou n°14) */
+    public ?bool $everyChange;
 
     /** @param array<string,mixed> $values */
     public function __construct(array $values = [])
@@ -42,6 +44,7 @@ final readonly class UpdateWatchOptions
         $this->config = self::config($values);
         $this->objective = self::string($values, 'objective');
         $this->alertRecipients = is_array($values['alert_recipients'] ?? null) ? $values['alert_recipients'] : null;
+        $this->everyChange = self::boolean($values, 'every_change');
     }
 
     /** @param array<string,mixed> $values */

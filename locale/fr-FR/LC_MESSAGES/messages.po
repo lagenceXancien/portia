@@ -47798,3 +47798,33 @@ msgstr "Décrivez le processus à dessiner."
 
 msgid "The AI could not draw this process. Try again, or describe it differently."
 msgstr "L’IA n’a pas pu dessiner ce processus. Réessayez, ou décrivez-le autrement."
+
+msgid "Added on the page: “:after”"
+msgstr "Ajouté sur la page : « :after »"
+
+msgid "Removed from the page: “:before”"
+msgstr "Retiré de la page : « :before »"
+
+msgid "Changed on the page: “:before” → “:after”"
+msgstr "Modifié sur la page : « :before » → « :after »"
+
+msgid "The page of your watch “:name” has changed"
+msgstr "La page de votre veille « :name » a changé"
+
+msgid "The page of the watch “:name” has changed"
+msgstr "La page de la veille « :name » a changé"
+
+msgid "[Page changed] :name"
+msgstr "[Page modifiée] :name"
+
+msgid "The page watched by <strong>:name</strong> has changed. Before and after:"
+msgstr "La page surveillée par <strong>:name</strong> a changé. Avant et après :"
+
+msgid "Open the page"
+msgstr "Ouvrir la page"
+
+msgid "Report every change of the page"
+msgstr "Signaler tout changement de la page"
+
+msgid "Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored."
+msgstr "Chaque passage modifié, avec son avant et son après, dans votre cloche et par e-mail. Les dates, heures et compteurs sont ignorés."

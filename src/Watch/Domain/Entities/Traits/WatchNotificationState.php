@@ -25,6 +25,10 @@ trait WatchNotificationState
     #[ORM\Column(type: Types::STRING, length: 5, name: 'digest_time')]
     private string $digestTime = '08:00';
 
+    /** « Report every change of the page » (trou n°14): the passages that changed, without the AI's sorting. */
+    #[ORM\Column(type: Types::BOOLEAN, name: 'every_change', options: ['default' => false])]
+    private bool $everyChange = false;
+
     /**
      * Who else is told (trou n°9): « user:<id> » and « team:<folder id> » entries, and the people who asked to stop.
      *
@@ -74,6 +78,18 @@ trait WatchNotificationState
     public function shouldNotifyUrgent(): bool
     {
         return $this->notifyUrgent;
+    }
+
+    public function reportsEveryChange(): bool
+    {
+        return $this->everyChange;
+    }
+
+    public function reportEveryChange(bool $everyChange): self
+    {
+        $this->everyChange = $everyChange;
+        $this->touch();
+        return $this;
     }
 
     public function isDigestEnabled(): bool

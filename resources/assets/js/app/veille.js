@@ -1249,7 +1249,7 @@ export function watchView() {
       if (!this.selectedWatch || this.saving) return;
       this.saving = true;
       try {
-        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time', 'alert_recipients'];
+        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time', 'alert_recipients', 'every_change'];
         const payload = Object.fromEntries(fields.map((field) => [field, this.selectedWatch[field]]));
         payload.config = {
           ...(this.selectedWatch.config || {}),

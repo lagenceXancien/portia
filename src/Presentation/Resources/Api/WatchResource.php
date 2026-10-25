@@ -49,6 +49,7 @@ final class WatchResource implements JsonSerializable
             'digest_enabled' => $this->watch->isDigestEnabled(),
             'digest_time' => $this->watch->getDigestTime(),
             'alert_recipients' => $this->watch->getAlertRecipients(),
+            'every_change' => $this->watch->reportsEveryChange(),
             'muted_recipients' => $this->watch->getMutedRecipients(),
             'timezone' => $this->watch->getTimezone(),
             'next_run_at' => new DateTimeResource($this->watch->getNextRunAt()),
