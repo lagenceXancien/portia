@@ -90,7 +90,9 @@ final class OperationGateway
             return $this->result($this->store->save($operation));
         }
         $asked = $this->portiaApproval($mission, $operation, $name, $definition);
-        if ($asked !== null) { return $asked; }
+        if ($asked !== null) {
+            return $asked;
+        }
         if (AuthorizationMode::usesReviewer($mode, $definition)
             && ($operation['payload']['user_preauthorized'] ?? false) !== true
             && $operation['payload']['approved_by'] === null
@@ -239,9 +241,9 @@ final class OperationGateway
     {
         $settings = $mission['payload']['configuration']['portia_access'] ?? null;
         $access = new PortiaAccess(is_array($settings) ? $settings : null);
-        if (!$access->asks($name, $definition)
-            || $operation['payload']['approved_by'] !== null
-            || ($operation['payload']['user_preauthorized'] ?? false) === true) {
+        $settled = $operation['payload']['approved_by'] !== null
+            || ($operation['payload']['user_preauthorized'] ?? false) === true;
+        if ($settled || !$access->asks($name, $definition)) {
             return null;
         }
         $mode = $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
@@ -249,8 +251,9 @@ final class OperationGateway
         if ($mode === AuthorizationMode::BYPASS || !in_array($trigger, ['manual', 'chat'], true)) {
             $operation['status'] = 'rejected';
             $operation['payload']['error'] = 'portia_change_needs_approval';
-            $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne, et personne n’est là'
-                . ' pour le donner. Ne réessaie pas ; dis dans ton compte rendu ce que tu aurais modifié.';
+            $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne,'
+                . ' et personne n’est là pour le donner. Ne réessaie pas ;'
+                . ' dis dans ton compte rendu ce que tu aurais modifié.';
             return $this->result($this->store->save($operation));
         }
         if ($operation['status'] !== 'waiting_approval') {

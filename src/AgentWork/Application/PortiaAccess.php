@@ -21,7 +21,8 @@ final class PortiaAccess
 
     /** The media tools that only read: the catalogue, the work's own timeline and records, estimates. */
     private const MEDIA_READS = [
-        MissionMedia::MODELS, MissionMedia::READ_TIMELINE, MissionMedia::WORK, MissionMedia::TIER, MissionMedia::ESTIMATE,
+        MissionMedia::MODELS, MissionMedia::READ_TIMELINE, MissionMedia::WORK,
+        MissionMedia::TIER, MissionMedia::ESTIMATE,
     ];
 
     /** @var array<string,string> */

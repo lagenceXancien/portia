@@ -48,6 +48,11 @@ final readonly class WorkspaceKnowledgeRetrievalService
     ) {
     }
 
+    /**
+     * $workspaceFallback false keeps an Agent to its folder (trou n°10): no document there, no answer.
+     *
+     * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
+     */
     public function search(
         UserEntity $user,
         WorkspaceEntity $workspace,

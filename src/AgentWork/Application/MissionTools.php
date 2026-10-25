@@ -42,11 +42,10 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
-        $access = self::portiaAccess($mission);
+        // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
+        $names = array_filter($names, fn (string $name): bool => $this->isOpen($mission, $name));
         foreach ($names as $name) {
-            $tool = $this->tool($mission, $name);
-            // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
-            if (!$access->allows($name, $tool)) { continue; }
+            $tool = $this->definition($mission, $name);
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
             // plan de dossier sans dossier, pas de livrable depuis un modèle sans preset.
             if (($tool['handler'] ?? '') === 'work_system' && !in_array('work_folder', $types, true)) { continue; }
@@ -270,21 +269,8 @@ final class MissionTools implements MissionToolRegistryInterface
 
     public function definition(array $mission, string $name): array
     {
-        $tool = $this->tool($mission, $name);
         // Called anyway, a closed tool is refused (trou n°10).
-        if (!self::portiaAccess($mission)->allows($name, $tool)) { throw new MissionException('tool_not_allowed', 403); }
-        return $tool;
-    }
-
-    /** What the admin let the Agent open and change in Portia, as copied onto this work (trou n°10). */
-    private static function portiaAccess(array $mission): PortiaAccess
-    {
-        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
-        return new PortiaAccess(is_array($settings) ? $settings : null);
-    }
-
-    private function tool(array $mission, string $name): array
-    {
+        $this->assertOpen($mission, $name);
         if ($name === self::ELICITATION) {
             if (!self::canAsk($mission)) { throw new MissionException('tool_not_allowed', 403); }
             return self::elicitation();
@@ -306,6 +292,23 @@ final class MissionTools implements MissionToolRegistryInterface
         if (in_array($tool['handler'], ['work_system', 'render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
         return $tool;
     }
+    /** Whether the Agent's sheet, as copied onto this work, lets it use this tool (trou n°10). */
+    private function isOpen(array $mission, string $name): bool
+    {
+        $configuration = $mission['payload']['configuration'];
+        $settings = $configuration['portia_access'] ?? null;
+        $published = $configuration['profile']['tools'][$name] ?? [];
+
+        return (new PortiaAccess(is_array($settings) ? $settings : null))->allows($name, $published);
+    }
+
+    private function assertOpen(array $mission, string $name): void
+    {
+        if (!$this->isOpen($mission, $name)) {
+            throw new MissionException('tool_not_allowed', 403);
+        }
+    }
+
     /** Ce que l'action coûtera : son tarif publié, ou celui de la génération demandée. */
     public function estimate(array $mission, string $name, array $arguments): float
     {

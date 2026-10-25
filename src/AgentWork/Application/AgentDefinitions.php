@@ -11,7 +11,11 @@ use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** Administrative agent definitions. Provider secrets stay in the existing integrations settings. */
+/**
+ * Administrative agent definitions. Provider secrets stay in the existing integrations settings.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ */
 final class AgentDefinitions
 {
     private const KIND = 'agent_definition';
@@ -406,8 +410,7 @@ final class AgentDefinitions
             + (($hosts = self::allowedHosts($input['allowed_hosts'] ?? [], $provider)) !== [] ? ['allowed_hosts' => $hosts] : [])
             // What it may open and change inside Portia (trou n°10); absent, everything stays open.
             + (is_array($input['portia_access'] ?? null)
-                ? ['portia_access' => (new PortiaAccess($input['portia_access']))->toArray()]
-                : []) + [
+                ? ['portia_access' => (new PortiaAccess($input['portia_access']))->toArray()] : []) + [
             'status' => filter_var($input['status'] ?? true, FILTER_VALIDATE_BOOL),
         ];
     }
