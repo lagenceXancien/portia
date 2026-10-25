@@ -157,8 +157,7 @@ class ProcessSteps
         $config = $node['config'];
         $input = [
             'agent_id' => $config['agent_id'],
-            // After the instruction: a run's title is its prompt's first line (essai du 24/10).
-            'prompt' => $config['prompt'] . self::folderBrief($folder, $run['payload']['name']),
+            'prompt' => $config['prompt'],
             'sources' => [['type' => 'work_folder', 'id' => $run['payload']['folder_id']]],
             'notify_email' => false,
             'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
@@ -177,29 +176,6 @@ class ProcessSteps
         }
 
         return (string) $mission['id'];
-    }
-
-    /**
-     * What an Agent of a process knows of its folder before it starts: its sources are only
-     * ids, so without these lines it could not even name the client (essai du 24/10).
-     */
-    private static function folderBrief(WorkFolderEntity $folder, string $process): string
-    {
-        $lines = ['This step belongs to the process « ' . $process . ' », launched on the folder « '
-            . $folder->getName() . ' » (' . $folder->getType()->value . ').'];
-        $facts = [
-            'Summary' => $folder->getSummary(),
-            'Industry' => $folder->getClientIndustry(),
-            'Website' => $folder->getClientWebsite(),
-            'Main need' => $folder->getClientPrimaryNeed(),
-        ];
-        foreach ($facts as $label => $value) {
-            if (trim((string) $value) !== '') {
-                $lines[] = $label . ': ' . mb_substr(trim((string) $value), 0, 2000);
-            }
-        }
-
-        return "\n\n" . implode("\n", $lines);
     }
 
     private function notify(array $node, WorkFolderEntity $folder, UserEntity $launcher): array
