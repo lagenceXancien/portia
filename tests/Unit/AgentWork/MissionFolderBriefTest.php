@@ -6,6 +6,7 @@ namespace Tests\Unit\AgentWork;
 
 use AgentWork\Application\MissionService;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use Tests\Support\Fixtures;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
@@ -17,7 +18,7 @@ final class MissionFolderBriefTest extends TestCase
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Boulangerie Diallo', $owner);
         $folder->setSummary(str_repeat('Trois boutiques à Dakar. ', 100));
-        $brief = MissionService::folderBrief($folder);
+        $brief = (new ReflectionMethod(MissionService::class, 'folderBrief'))->invoke(null, $folder);
 
         self::assertStringContainsString('« Boulangerie Diallo » (client, id ' . $folder->getId(), $brief);
         self::assertStringContainsString('Résumé : Trois boutiques à Dakar.', $brief);

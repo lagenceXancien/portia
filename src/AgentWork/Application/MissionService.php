@@ -20,7 +20,7 @@ final class MissionService
      * What an Agent knows of a folder before it starts: its sources are only ids, and the folder's
      * reading tool is not in every profile. The « Analyste marché » of 24/10 could not even name the client.
      */
-    public static function folderBrief(WorkFolderEntity $folder): string
+    private static function folderBrief(WorkFolderEntity $folder): string
     {
         $line = 'Dossier de travail « ' . $folder->getName() . ' » ('
             . $folder->getType()->value . ', id ' . (string) $folder->getId() . ')';
