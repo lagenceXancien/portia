@@ -47828,3 +47828,6 @@ msgstr "Signaler tout changement de la page"
 
 msgid "Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored."
 msgstr "Chaque passage modifié, avec son avant et son après, dans votre cloche et par e-mail. Les dates, heures et compteurs sont ignorés."
+
+msgid "Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting."
+msgstr "Tout le monde agira avec ce compte : les droits de chacun dans l’outil ne s’appliquent plus, et l’outil ne voit qu’un seul utilisateur. Si chacun peut avoir sa propre clé, laissez ce champ vide : chacun saisira la sienne en se connectant."
