@@ -115,13 +115,40 @@ class ComposioConnectionEntity
         return $this->permissions[$action] ?? ($readOnly ? self::ALWAYS : self::ASK);
     }
 
+    /**
+     * The app's actions in the order the AI is offered them, up to the cap (trou n°17): those the
+     * person chose first, then the mail essentials, then the catalogue's own order.
+     *
+     * @template T of array{slug:string}
+     * @param list<T> $actions
+     * @param array<string,int> $priority the mail essentials, by slug
+     * @return list<T>
+     */
+    public function offerOrder(array $actions, array $priority): array
+    {
+        $chosen = array_filter($this->permissions ?? [], static fn (string $value): bool => $value !== self::NEVER);
+        $rank = static fn (array $action): array => [
+            isset($chosen[$action['slug']]) ? 0 : 1,
+            $priority[$action['slug']] ?? PHP_INT_MAX,
+        ];
+        usort($actions, static fn (array $left, array $right): int => $rank($left) <=> $rank($right));
+
+        return $actions;
+    }
+
     /** @return array<string,string> the decisions taken, by action slug */
     public function getPermissions(): array
     {
         return $this->permissions ?? [];
     }
 
-    /** Null, or the action's default, forgets the decision. */
+    /**
+     * Null forgets the decision. Any other value is kept, its default included: an action the
+     * person chose (« Always » or « Ask ») goes ahead of those they never touched (trou n°17).
+     * $readOnly is kept for the callers that still pass it.
+     *
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     */
     public function setPermission(string $action, ?string $permission, bool $readOnly): void
     {
         if ($permission !== null && !in_array($permission, [self::ALWAYS, self::ASK, self::NEVER], true)) {
@@ -130,7 +157,7 @@ class ComposioConnectionEntity
 
         $permissions = $this->permissions ?? [];
         unset($permissions[$action]);
-        if ($permission !== null && $permission !== ($readOnly ? self::ALWAYS : self::ASK)) {
+        if ($permission !== null) {
             $permissions[$action] = $permission;
         }
 
