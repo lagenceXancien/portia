@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Watch;
 
+use AgentWork\Application\AgentAudience;
+use AgentWork\Infrastructure\Persistence\AgentWorkSchema;
+use AgentWork\Infrastructure\Persistence\MissionStore;
 use DateTimeImmutable;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
@@ -37,6 +42,53 @@ final class AlertRecipientsTest extends TestCase
         self::assertSame([], $recipients->entries(null));
         self::assertNull($recipients->entries(['someone@example.test']));
         self::assertNull($recipients->entries('user:' . $id));
+        self::assertSame(['position:3f2a9c1e0b7d4e5f'], $recipients->entries(['position:3f2a9c1e0b7d4e5f']));
+        self::assertNull($recipients->entries(['position:../x']));
+    }
+
+    public function testAPositionTellsWhoeverHoldsItAndSeesTheFolder(): void
+    {
+        [$creator, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website', $creator);
+        $ana = $this->member($workspace, 'ana@example.test');
+        $bob = $this->member($workspace, 'bob@example.test');
+        $cleo = $this->member($workspace, 'cleo@example.test');
+        $store = $this->store();
+        // Ana and Bob are project managers; Bob cannot see the folder; Cleo holds another position.
+        $store->create('agent_audience', (string) $workspace->getId(), (string) $creator->getId(), 'settings', [
+            'positions' => [
+                ['id' => 'chef-de-projet', 'name' => 'Chef de projet', 'description' => ''],
+                ['id' => 'directrice-art', 'name' => 'Direction artistique', 'description' => ''],
+            ],
+            'members' => [
+                (string) $ana->getId() => 'chef-de-projet',
+                (string) $bob->getId() => 'chef-de-projet',
+                (string) $cleo->getId() => 'directrice-art',
+            ],
+            'agents' => [],
+        ], null, 'active');
+        $reads = [(string) $folder->getId() => [(string) $ana->getId(), (string) $cleo->getId()]];
+        $recipients = $this->recipients($reads, [], new AgentAudience($store));
+
+        $people = $recipients->people($folder, ['position:chef-de-projet', 'position:poste-supprime'], [], $creator);
+
+        self::assertSame(['ana@example.test'], array_map(static fn (UserEntity $p): string => $p->getEmail()->value, $people));
+        self::assertSame(
+            [['id' => 'chef-de-projet', 'name' => 'Chef de projet'], ['id' => 'directrice-art', 'name' => 'Direction artistique']],
+            $recipients->candidates($folder, $creator)['positions'],
+        );
+    }
+
+    private function store(): MissionStore
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema();
+        AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) {
+            $db->executeStatement($sql);
+        }
+
+        return new MissionStore($db);
     }
 
     public function testTheChosenWhoSeeTheFolderAreToldOnceButNeverTheCreatorNorThoseWhoLeft(): void
@@ -106,7 +158,7 @@ final class AlertRecipientsTest extends TestCase
      * @param array<string,list<string>> $reads folder id => ids of the people who can read it
      * @param list<WorkFolderEntity> $teams
      */
-    private function recipients(array $reads, array $teams): AlertRecipients
+    private function recipients(array $reads, array $teams, ?AgentAudience $audience = null): AlertRecipients
     {
         $access = $this->createMock(WorkFolderAccessControl::class);
         $access->method('isGranted')->willReturnCallback(
@@ -122,6 +174,6 @@ final class AlertRecipientsTest extends TestCase
             throw new \RuntimeException('not found');
         });
 
-        return new AlertRecipients($folders, $access);
+        return new AlertRecipients($folders, $access, $audience);
     }
 }
