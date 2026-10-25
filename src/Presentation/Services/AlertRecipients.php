@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\AgentAudience;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
 use Shared\Domain\ValueObjects\Id;
@@ -17,16 +18,18 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /**
  * Who else a routine's or a watch's alert goes to (trou n°9): members and teams chosen by its creator.
  * Only workspace members who can read the folder, checked at each sending; someone who left keeps out.
- * Entries are « user:<id> » or « team:<folder id> »; a team means whoever can read that team's folder.
+ * Entries are « user:<id> », « team:<folder id> » or « position:<id> »: a team means whoever can read
+ * that team's folder, a position whoever holds it at the time of the alert (Yves, 21/10).
  */
 class AlertRecipients
 {
     public const MAX = 50;
-    public const ENTRY = '/^(user|team):[0-9a-f-]{36}$/';
+    public const ENTRY = '/^(?:(?:user|team):[0-9a-f-]{36}|position:[a-z0-9-]{8,64})$/D';
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderAccessControl $access = new WorkFolderAccessControl(),
+        private ?AgentAudience $audience = null,
     ) {
     }
 
@@ -69,9 +72,10 @@ class AlertRecipients
     }
 
     /**
-     * What the « Who is told » picker offers for a folder: its readers, and the teams the viewer sees.
+     * What the « Who is told » picker offers for a folder: its readers, the teams the viewer sees,
+     * and the workspace's positions.
      *
-     * @return array{people:list<UserEntity>,teams:list<WorkFolderEntity>}
+     * @return array{people:list<UserEntity>,teams:list<WorkFolderEntity>,positions:list<array{id:string,name:string}>}
      */
     public function candidates(WorkFolderEntity $folder, UserEntity $viewer): array
     {
@@ -90,21 +94,46 @@ class AlertRecipients
             }
         }
 
-        return ['people' => $people, 'teams' => $teams];
+        $positions = array_map(
+            static fn (array $position): array => [
+                'id' => (string) $position['id'], 'name' => (string) $position['name'],
+            ],
+            $this->settings($workspace)['positions'],
+        );
+
+        return ['people' => $people, 'teams' => $teams, 'positions' => array_values($positions)];
     }
 
-    /** @return array<string,UserEntity> the members an entry names: one person, or whoever reads the team's folder */
+    /**
+     * The members an entry names: one person, whoever reads the team's folder, or whoever holds the position.
+     *
+     * @return array<string,UserEntity>
+     */
     private function chosen(WorkspaceEntity $workspace, string $entry): array
     {
         [$type, $entryId] = explode(':', $entry, 2);
         $team = $type === 'team' ? $this->team($workspace, $entryId) : null;
+        $holders = $type === 'position' ? $this->settings($workspace)['members'] : [];
 
         return array_filter(
             $this->members($workspace),
-            fn (UserEntity $member): bool => $type === 'user'
-                ? (string) $member->getId() === $entryId
-                : $team !== null && $this->canRead($member, $team),
+            fn (UserEntity $member): bool => match ($type) {
+                'user' => (string) $member->getId() === $entryId,
+                'position' => ($holders[(string) $member->getId()] ?? null) === $entryId,
+                default => $team !== null && $this->canRead($member, $team),
+            },
         );
+    }
+
+    /** @return array{positions:list<array{id:string,name:string}>,members:array<string,string>} */
+    private function settings(WorkspaceEntity $workspace): array
+    {
+        $settings = $this->audience?->settings($workspace) ?? [];
+
+        return [
+            'positions' => array_values($settings['positions'] ?? []),
+            'members' => $settings['members'] ?? [],
+        ];
     }
 
     /** A routine's folder, if it still exists and is not in the trash. */

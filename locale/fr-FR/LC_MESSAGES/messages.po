@@ -47840,3 +47840,13 @@ msgstr "L’IA reçoit au plus 20 actions par application : au-delà, elle s’y
 
 msgid "Not offered to the AI: the limit of 20 is reached."
 msgstr "Pas proposée à l’IA : la limite de 20 est atteinte."
+
+msgid "Whoever holds this position"
+msgstr "Les titulaires de ce poste"
+
+msgid "Position deleted"
+msgstr "Poste supprimé"
+
+msgctxt "input-value"
+msgid "Add a person, a team or a position"
+msgstr "Ajouter une personne, une équipe ou un poste"

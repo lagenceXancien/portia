@@ -1218,14 +1218,19 @@ export function watchView() {
     alertChoices(list, folderId, ownerId) {
       const found = this.alertCandidates[folderId] || { people: [], teams: [] };
       return [
-        ...found.people.filter((person) => person.id !== ownerId).map((person) => ({ value: `user:${person.id}`, label: person.name || person.email, description: person.name ? person.email : '', team: false })),
-        ...found.teams.map((team) => ({ value: `team:${team.id}`, label: team.name, description: __('Everyone in this team'), team: true })),
+        ...found.people.filter((person) => person.id !== ownerId).map((person) => ({ value: `user:${person.id}`, label: person.name || person.email, description: person.name ? person.email : '', icon: null })),
+        ...found.teams.map((team) => ({ value: `team:${team.id}`, label: team.name, description: __('Everyone in this team'), icon: 'users' })),
+        // Trou n°9 (Yves, 21/10): whoever holds the position when the alert leaves.
+        ...(found.positions || []).map((position) => ({ value: `position:${position.id}`, label: position.name, description: __('Whoever holds this position'), icon: 'briefcase' })),
       ].filter((choice) => !(list || []).includes(choice.value));
     },
 
     alertLabel(entry, folderId) {
       const [type, id] = String(entry).split(':');
       const found = this.alertCandidates[folderId] || { people: [], teams: [] };
+      if (type === 'position') {
+        return (found.positions || []).find((position) => position.id === id)?.name || __('Position deleted');
+      }
       const match = type === 'team' ? found.teams.find((team) => team.id === id) : found.people.find((person) => person.id === id);
       return match ? (match.name || match.email) : __('No longer sees the folder');
     },

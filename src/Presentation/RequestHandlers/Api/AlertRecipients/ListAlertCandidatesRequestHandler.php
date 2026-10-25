@@ -52,6 +52,7 @@ final class ListAlertCandidatesRequestHandler extends AlertRecipientsApi impleme
                 'id' => (string) $team->getId(),
                 'name' => $team->getName(),
             ], $candidates['teams']),
+            'positions' => $candidates['positions'],
         ]);
     }
 }
