@@ -47307,8 +47307,8 @@ msgctxt "nav"
 msgid "Roles"
 msgstr "Rôles"
 
-msgid "Create, edit, duplicate and delete roles, and give a role to an account."
-msgstr "Créer, modifier, dupliquer et supprimer les rôles, et attribuer un rôle à un compte."
+msgid "Create, edit, duplicate and delete roles, and give a role to an account. Whoever holds it can give themselves every right: in practice, it is a super administrator."
+msgstr "Créer, modifier, dupliquer et supprimer les rôles, et attribuer un rôle à un compte. Qui le détient peut s'accorder tous les droits : c'est en pratique un Super administrateur."
 
 msgid "Open and change the settings that hold keys or secrets: AI providers, mail, payments, identity providers, Microsoft."
 msgstr "Ouvrir et modifier les réglages qui contiennent des clés ou des secrets : fournisseurs IA, e-mail, paiements, fournisseurs d’identité, Microsoft."
