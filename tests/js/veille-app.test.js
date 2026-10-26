@@ -643,6 +643,11 @@ describe('veille application', () => {
     expect(state.routineConversation(daily)).toBe('app/chat/conv-1');
     expect(state.routineConversation(paused)).toBe('');
     expect(state.routineNextLabel(paused)).toBe('—');
+    // Started by events only: each named for what it is, not always « a document added » (26/10).
+    const onTask = { id: 'routine-3', status: 'active', next_at: null, payload: { events: ['task.completed'] } };
+    expect(state.routineNextLabel(onTask)).toBe('A task is completed');
+    const onTwo = { ...onTask, payload: { events: ['meeting.transcribed', 'task.completed'], api: { token_hash: 'x' } } };
+    expect(state.routineNextLabel(onTwo)).toBe(`${state.eventLabel('meeting.transcribed')} · A task is completed · On call`);
 
     state.statusFilter = 'paused';
     expect(state.visibleAgentRoutines().map((routine) => routine.id)).toEqual(['routine-2']);

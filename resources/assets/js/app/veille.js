@@ -648,7 +648,8 @@ export function watchView() {
       // Sans planification, la prochaine exécution vient d'un autre déclencheur : on le nomme.
       if (!routine.next_at || routine.next_at >= 1e11) {
         const p = routine.payload || {};
-        return [(p.events || []).length ? __('On each added document') : '', p.api?.token_hash ? __('On call') : ''].filter(Boolean).join(' · ') || '—';
+        // Each event by its own name: « A task is completed », not always « On each added document » (26/10).
+        return [...(p.events || []).map((event) => this.eventLabel(event)), p.api?.token_hash ? __('On call') : ''].filter(Boolean).join(' · ') || '—';
       }
       return new Date(routine.next_at * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     },
