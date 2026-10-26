@@ -25,7 +25,7 @@ import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, blockTitle, leadStarter, whoText } from './process-blocks.js';
+import { BLOCKS, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -187,6 +187,15 @@ function BlockPanel({ node, choices, agents, onChange, onRemove }) {
                 </>
             )}
             {kind === 'wait' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Waits for')}</label>
+                    <select className="input nodrag" value={config.event || ''} onChange={(event) => set({ event: event.target.value })}>
+                        <option value="">{__('A length of time')}</option>
+                        {waitEvents().map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    </select>
+                </div>
+            )}
+            {kind === 'wait' && !config.event && (
                 <div className="grid grid-cols-2 gap-2">
                     <NumberField label={p__('label', 'Days')} value={config.days ?? 0} max={365} onChange={(value) => set({ days: value ?? 0 })} />
                     <NumberField label={p__('label', 'Hours')} value={config.hours ?? 0} max={23} onChange={(value) => set({ hours: value ?? 0 })} />

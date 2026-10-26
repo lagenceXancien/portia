@@ -44,7 +44,10 @@ final class WatchProviderContractTest extends TestCase
             ]]],
             'creditsUsed' => 2,
         ], 2));
-        $provider->expects(self::once())->method('scrape')->willReturn(new WebResearchResponse([
+        // Always a fresh read: a cached copy would hide a page's changes (trou n°14, 26/10).
+        $provider->expects(self::once())->method('scrape')
+            ->with(self::callback(static fn (array $payload): bool => ($payload['maxAge'] ?? null) === 0))
+            ->willReturn(new WebResearchResponse([
             'data' => [
                 'markdown' => '# Material news',
                 'metadata' => [

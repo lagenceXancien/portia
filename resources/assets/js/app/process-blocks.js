@@ -11,7 +11,7 @@ export const BLOCKS = {
     approval: { icon: 'circle-check', help: () => __('A person approves or refuses, with a reason. Each answer has its own arrow.') },
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
     notify: { icon: 'bell', help: () => __('Tells a person, in the bell and by e-mail, then goes on at once.') },
-    wait: { icon: 'clock', help: () => __('Waits the time set, then goes on.') },
+    wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
     end: { icon: 'flag', help: () => __('The process ends here.') },
 };
 
@@ -26,6 +26,16 @@ export function blockTitle(kind) {
         wait: p__('process-block', 'Wait'),
         end: p__('process-block', 'End'),
     }[kind] || kind;
+}
+
+/** What a « Wait » block may wait for besides time: the events the routines hear (trou n°12). */
+export function waitEvents() {
+    return [
+        ['folder.document_added', __('A document added to the folder')],
+        ['meeting.transcribed', __('A meeting transcribed')],
+        ['task.completed', __('A task completed')],
+        ['folder.created', __('A folder created inside')],
+    ];
 }
 
 const launcher = { type: 'launcher' };

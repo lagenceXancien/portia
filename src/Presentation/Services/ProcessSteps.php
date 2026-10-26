@@ -72,7 +72,9 @@ class ProcessSteps
             'task', 'approval' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($node, $folder, $launcher),
-            'wait' => ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
+            'wait' => isset($node['config']['event'])
+                ? []
+                : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
             default => [],
         };
     }
@@ -85,7 +87,9 @@ class ProcessSteps
             'task', 'approval' => $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'client' => $this->clientOutcome($folders, (int) $step['started_at']),
-            'wait' => time() >= (int) ($step['until'] ?? 0) ? 'next' : null,
+            'wait' => isset($node['config']['event'])
+                ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
+                : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'end' => 'end',
             default => 'next',
         };
@@ -226,6 +230,30 @@ class ProcessSteps
     }
 
     /** The client's answer on a presentation of the folder, given after the step began. */
+    /**
+     * Whether the event a « Wait » block waits for came from the run's folders, or below them, since the step began.
+     * Read from the events the routines hear (trou n°12).
+     * ponytail: the workspace's 200 latest events each minute; a busier workspace needs a query by type.
+     *
+     * @param list<WorkFolderEntity> $folders
+     */
+    private function eventOutcome(string $type, array $folders, int $since): ?string
+    {
+        $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
+        $workspace = (string) $folders[0]->getWorkspace()->getId();
+        foreach ($this->store->list('trigger_event', $workspace, null, 200) as $event) {
+            if ($event['created_at'] < $since) {
+                return null;
+            }
+            $payload = $event['payload'];
+            if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
+                return 'next';
+            }
+        }
+
+        return null;
+    }
+
     private function clientOutcome(array $folders, int $since): ?string
     {
         $answered = [ClientPresentationEntity::REVIEW_APPROVED, ClientPresentationEntity::REVIEW_CHANGES_REQUESTED];

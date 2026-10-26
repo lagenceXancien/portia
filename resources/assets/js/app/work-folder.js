@@ -517,6 +517,8 @@ export function workFolderView() {
   Alpine.data('myTasks', () => ({
     tasks: [],
     loading: true,
+    reasons: {},
+    busy: false,
 
     init() {
       api.get('/work-folder-tasks/mine')
@@ -534,6 +536,31 @@ export function workFolderView() {
           this.tasks = this.tasks.filter((current) => current.id !== task.id);
           toast.success(__('Task completed.'));
         });
+    },
+
+    isApproval(task) {
+      return task.metadata?.process_kind === 'approval' && Boolean(task.metadata?.process_run);
+    },
+
+    /** Yes or no on a process's approval (trou n°13), as in the folder's « Processes » tab. */
+    async answer(task, action) {
+      if (this.busy) return;
+      const reason = (this.reasons[task.id] || '').trim();
+      if (action === 'refuse' && reason === '') {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return;
+      }
+      this.busy = true;
+      try {
+        const body = { node: task.metadata.process_node, reason };
+        await api.post(`/processes/runs/${task.metadata.process_run}/${action}`, body, { errorHandler: false });
+        this.tasks = this.tasks.filter((current) => current.id !== task.id);
+        toast.success(action === 'approve' ? __('Approved.') : __('Refused. The process follows the refusal arrow.'));
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
     },
 
     isLate(task) {
