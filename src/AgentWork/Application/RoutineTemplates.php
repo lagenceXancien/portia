@@ -101,9 +101,13 @@ final class RoutineTemplates
             throw new MissionException('invalid_routine_template', 422);
         }
         $weekday = max(1, min(7, (int) ($schedule['weekday'] ?? 1)));
+        // Trou n°11: a monthly or quarterly template keeps its day, 1 to 28 or 0 for the month's last.
+        $monthDay = max(0, min(28, (int) ($schedule['month_day'] ?? 1)));
+        $monthly = in_array($every, ['month', 'quarter'], true);
 
         return ['name' => $name, 'description' => $description, 'task' => $task, 'agent_id' => $agent !== '' ? $agent : null, 'icon' => $icon,
-            'schedule' => ['every' => $every, 'time' => $time] + ($every === 'week' ? ['weekday' => $weekday] : []),
+            'schedule' => ['every' => $every, 'time' => $time] + ($every === 'week' ? ['weekday' => $weekday] : [])
+                + ($monthly ? ['month_day' => $monthDay] : []),
             'connectors' => array_values(array_unique($connectors)), 'notify_only_when' => ($input['notify_only_when'] ?? false) === true];
     }
 }

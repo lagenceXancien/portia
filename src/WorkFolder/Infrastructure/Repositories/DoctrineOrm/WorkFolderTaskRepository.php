@@ -106,6 +106,15 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     }
 
     #[Override]
+    public function filterByAssignee(Id $userId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.assignee = :assignee')
+                ->setParameter(':assignee', $userId->getValue()->getBytes(), Types::BINARY);
+        });
+    }
+
+    #[Override]
     public function withOverviewRelations(): static
     {
         return $this->filter(static function (QueryBuilder $qb) {

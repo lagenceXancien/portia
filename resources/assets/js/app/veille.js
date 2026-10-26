@@ -5,6 +5,7 @@ import api from './api.js';
 import agentApi from './agent-api.js';
 import { friendlyError } from './missions.js';
 import { runOutcomeClass, runOutcomeLabel } from './run-outcome.js';
+import { monthDayOptions, monthlyLabel } from './monthly-label.js';
 import '../../css/veille.css';
 import '../../css/citation.css';
 import { __, p__ } from '../base/translate';
@@ -555,7 +556,10 @@ export function watchView() {
         const first = proposal.first_run ? new Date(proposal.first_run) : null;
         await this.openRoutineForm(null, {
           name: proposal.label, task: proposal.task, agent_id: proposal.agent_id, folder_id: proposal.folder_id || '',
-          schedule: { every: proposal.every, time: (proposal.first_run || '').slice(11, 16) || '09:00', weekday: first ? ((first.getDay() + 6) % 7) + 1 : 1 },
+          schedule: {
+            every: proposal.every, time: (proposal.first_run || '').slice(11, 16) || '09:00', weekday: first ? ((first.getDay() + 6) % 7) + 1 : 1,
+            month_day: first && first.getDate() <= 28 ? first.getDate() : 0,
+          },
         });
         this.routineForm.proposal_id = proposal.id;
         if (proposal.credit_cap) this.routineForm.credit_cap = Math.floor(proposal.credit_cap);
@@ -573,6 +577,7 @@ export function watchView() {
     /** « En semaine à 09:00 », comme les modèles de Claude. */
     templateScheduleLabel(template) {
       const s = template.schedule || {};
+      if (s.every === 'month' || s.every === 'quarter') return monthlyLabel(s.every, s.month_day, s.time);
       if (s.every === 'week') {
         const day = new Date(Date.UTC(2024, 0, s.weekday || 1)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', s.time);
@@ -619,6 +624,7 @@ export function watchView() {
       const next = routine.next_at && routine.next_at < 1e11 ? new Date(routine.next_at * 1000) : null;
       const time = (p.wall_time || '').slice(0, 5) || (next ? next.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '');
       if (p.schedule?.every === 'weekdays') return __('Weekdays at :time').replace(':time', p.schedule.time);
+      if (p.schedule?.every === 'month' || p.schedule?.every === 'quarter') return monthlyLabel(p.schedule.every, p.schedule.month_day, p.schedule.time);
       if (p.schedule?.every === 'once') {
         const day = new Date(p.schedule.date + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
         return __('Once, on :date at :time').replace(':date', day).replace(':time', p.schedule.time);
@@ -642,7 +648,8 @@ export function watchView() {
       // Sans planification, la prochaine exécution vient d'un autre déclencheur : on le nomme.
       if (!routine.next_at || routine.next_at >= 1e11) {
         const p = routine.payload || {};
-        return [(p.events || []).length ? __('On each added document') : '', p.api?.token_hash ? __('On call') : ''].filter(Boolean).join(' · ') || '—';
+        // Each event by its own name: « A task is completed », not always « On each added document » (26/10).
+        return [...(p.events || []).map((event) => this.eventLabel(event)), p.api?.token_hash ? __('On call') : ''].filter(Boolean).join(' · ') || '—';
       }
       return new Date(routine.next_at * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     },
@@ -713,10 +720,13 @@ export function watchView() {
         every: schedule.every,
         time: schedule.time || '09:00',
         weekday: Number(schedule.weekday || 1),
+        month_day: Number(schedule.month_day ?? 1),
         date: schedule.date || tomorrow.toISOString().slice(0, 10),
         credit_cap: p.mission?.credit_cap ? Math.floor(p.mission.credit_cap) : '',
         notify: p.notify !== false,
         notify_only_when: p.notify_only_when === true,
+        recipients: [...(p.recipients || [])],
+        muted: [...(p.muted || [])],
         events: [...(p.events || [])],
         api: Boolean(p.api?.token_hash),
         api_hint: p.api?.hint || '',
@@ -728,7 +738,7 @@ export function watchView() {
       if (template) {
         Object.assign(this.routineForm, {
           name: template.name, task: template.task, every: template.schedule?.every || 'weekdays', time: template.schedule?.time || '09:00',
-          weekday: Number(template.schedule?.weekday || 1), connectors: [...(template.connectors || [])], notify_only_when: template.notify_only_when === true,
+          weekday: Number(template.schedule?.weekday || 1), month_day: Number(template.schedule?.month_day ?? 1), connectors: [...(template.connectors || [])], notify_only_when: template.notify_only_when === true,
           ...(template.folder_id ? { folder_id: template.folder_id } : {}),
         });
       }
@@ -788,11 +798,16 @@ export function watchView() {
       if (f.every === 'none') return __('No schedule: only on another trigger');
       if (f.every === 'hour') return __('Every hour, at minute :minute').replace(':minute', (f.time || '00:00').slice(3, 5));
       if (f.every === 'weekdays') return __('Weekdays at :time').replace(':time', f.time);
+      if (f.every === 'month' || f.every === 'quarter') return monthlyLabel(f.every, f.month_day, f.time);
       if (f.every === 'week') {
         const day = new Date(Date.UTC(2024, 0, f.weekday)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', f.time);
       }
       return __('Every day at :time').replace(':time', f.time);
+    },
+
+    monthDayOptions() {
+      return monthDayOptions();
     },
 
     weekdayOptions() {
@@ -809,10 +824,33 @@ export function watchView() {
     /** « Ajouter un autre déclencheur », comme chez Claude. Un événement de dossier demande d'abord un dossier. */
     triggerChoices() {
       return [
-        { id: 'folder.document_added', label: __('Document added to the folder'), icon: 'file-plus', needsFolder: true },
-        { id: 'sharepoint.document_ready', label: __('New SharePoint version'), icon: 'brand-windows', needsFolder: true },
+        ...this.folderEvents(),
         { id: 'api', label: __('Call through the API'), icon: 'code', needsFolder: false },
       ].filter((choice) => (choice.id === 'api' ? !this.routineForm.api : !this.routineForm.events.includes(choice.id)));
+    },
+
+    /** The folder's events a routine can listen to, in its folder or one below it (trou n°12). */
+    folderEvents() {
+      return [
+        { id: 'folder.document_added', label: __('Document added to the folder'), icon: 'file-plus', needsFolder: true,
+          hint: __('In the routine’s folder or one below it. The document received is attached to the run.') },
+        { id: 'sharepoint.document_ready', label: __('New SharePoint version'), icon: 'brand-windows', needsFolder: true,
+          hint: __('In the routine’s folder or one below it. The document received is attached to the run.') },
+        { id: 'meeting.transcribed', label: __('Meeting transcript filed'), icon: 'microphone', needsFolder: true,
+          hint: __('A transcript filed in the routine’s folder or one below it. It is attached to the run.') },
+        { id: 'presentation.approved', label: __('The client approves a presentation'), icon: 'circle-check', needsFolder: true,
+          hint: __('A presentation of the routine’s folder or one below it. The run is told which one.') },
+        { id: 'presentation.changes_requested', label: __('The client asks for changes'), icon: 'message-2', needsFolder: true,
+          hint: __('A presentation of the routine’s folder or one below it. The run gets the client’s comment.') },
+        { id: 'task.completed', label: __('A task is completed'), icon: 'checkbox', needsFolder: true,
+          hint: __('A task of the routine’s folder or one below it. Its document is attached to the run.') },
+        { id: 'folder.created', label: __('A folder is created'), icon: 'folder-plus', needsFolder: true,
+          hint: __('A folder created inside the routine’s folder or one below it. It is attached to the run.') },
+      ];
+    },
+
+    eventChoice(id) {
+      return this.folderEvents().find((choice) => choice.id === id) || { label: id, icon: 'bolt', hint: '' };
     },
 
     addTrigger(choice) {
@@ -824,7 +862,7 @@ export function watchView() {
     removeEvent(id) { this.routineForm.events = this.routineForm.events.filter((value) => value !== id); },
 
     eventLabel(id) {
-      return { 'folder.document_added': __('Document added to the folder'), 'sharepoint.document_ready': __('New SharePoint version') }[id] || id;
+      return this.eventChoice(id).label;
     },
 
     routineApiUrl(id) { return globalThis.location?.origin + '/api/routines/' + id + '/fire'; },
@@ -849,10 +887,10 @@ export function watchView() {
       try {
         const saved = (await agentApi.post(f.id ? '/missions/routines/' + f.id : '/missions/routines', {
           name: f.name.trim(), task: f.task.trim(), agent_id: f.agent_id, folder_id: f.folder_id || null,
-          schedule: { every: f.every, time: f.time, weekday: f.weekday, date: f.date },
+          schedule: { every: f.every, time: f.time, weekday: f.weekday, date: f.date, month_day: f.month_day },
           credit_cap: f.credit_cap === '' || f.credit_cap === null ? null : Number(f.credit_cap),
           events: f.folder_id ? f.events : [], api: f.api, api_regenerate: f.api_regenerate, proposal_id: f.proposal_id || null,
-          notify: f.notify, notify_only_when: f.notify && f.notify_only_when, connectors: this.selectedConnectors().map((connector) => connector.toolkit), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          notify: f.notify, notify_only_when: f.notify && f.notify_only_when, recipients: f.folder_id ? f.recipients : [], connectors: this.selectedConnectors().map((connector) => connector.toolkit), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         }, { headers: { 'Idempotency-Key': crypto.randomUUID() } }))?.data;
         globalThis.toast?.success(f.id ? __('Routine saved.') : __('Routine created.'));
         // Le jeton n'est montré qu'ici : seule son empreinte est gardée.
@@ -1161,11 +1199,63 @@ export function watchView() {
       await this.setStatus('active', watch);
     },
 
+    // « Also tell » (trou n°9): who else gets the alerts, among those who can see the folder.
+    alertCandidates: {},
+    alertPick: '',
+
+    loadAlertCandidates(folderId) {
+      if (!folderId || this.alertCandidates[folderId]) return;
+      this.alertCandidates = { ...this.alertCandidates, [folderId]: { people: [], teams: [] } };
+      api.get('/alert-recipients', { folder_id: folderId })
+        .then((response) => {
+          this.alertCandidates = { ...this.alertCandidates, [folderId]: { ...response.data, loaded: true } };
+        })
+        .catch(() => {
+          const { [folderId]: _dropped, ...rest } = this.alertCandidates;
+          this.alertCandidates = rest;
+        });
+    },
+
+    alertChoices(list, folderId, ownerId) {
+      const found = this.alertCandidates[folderId] || { people: [], teams: [] };
+      return [
+        ...found.people.filter((person) => person.id !== ownerId).map((person) => ({ value: `user:${person.id}`, label: person.name || person.email, description: person.name ? person.email : '', icon: null })),
+        ...found.teams.map((team) => ({ value: `team:${team.id}`, label: team.name, description: __('Everyone in this team'), icon: 'users' })),
+        // Trou n°9 (Yves, 21/10): whoever holds the position when the alert leaves.
+        ...(found.positions || []).map((position) => ({ value: `position:${position.id}`, label: position.name, description: __('Whoever holds this position'), icon: 'briefcase' })),
+      ].filter((choice) => !(list || []).includes(choice.value));
+    },
+
+    alertLabel(entry, folderId) {
+      const [type, id] = String(entry).split(':');
+      const found = this.alertCandidates[folderId] || { people: [], teams: [] };
+      if (type === 'position') {
+        return (found.positions || []).find((position) => position.id === id)?.name || __('Position deleted');
+      }
+      const match = type === 'team' ? found.teams.find((team) => team.id === id) : found.people.find((person) => person.id === id);
+      return match ? (match.name || match.email) : __('No longer sees the folder');
+    },
+
+    mutedNames(muted, folderId) {
+      const people = (this.alertCandidates[folderId] || { people: [] }).people;
+      return (muted || []).map((id) => people.find((person) => person.id === id)?.name).filter(Boolean).join(', ');
+    },
+
+    addAlertRecipient(list) {
+      if (this.alertPick && !list.includes(this.alertPick)) list.push(this.alertPick);
+      this.alertPick = '';
+    },
+
+    removeAlertRecipient(list, entry) {
+      const index = list.indexOf(entry);
+      if (index >= 0) list.splice(index, 1);
+    },
+
     async saveSettings() {
       if (!this.selectedWatch || this.saving) return;
       this.saving = true;
       try {
-        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time'];
+        const fields = ['name', 'topic', 'objective', 'frequency_minutes', 'timezone', 'min_confidence', 'min_novelty', 'notify_urgent', 'digest_enabled', 'digest_time', 'alert_recipients', 'every_change'];
         const payload = Object.fromEntries(fields.map((field) => [field, this.selectedWatch[field]]));
         payload.config = {
           ...(this.selectedWatch.config || {}),

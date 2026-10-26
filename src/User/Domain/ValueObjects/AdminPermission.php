@@ -81,7 +81,8 @@ enum AdminPermission: string
 
     /** One sentence per sensitive action on the roles screen; the French one lives in the .po. */
     public const HELP = [
-        'admin.roles.manage' => 'Create, edit, duplicate and delete roles, and give a role to an account.',
+        'admin.roles.manage' => 'Create, edit, duplicate and delete roles, and give a role to an account. '
+            . 'Whoever holds it can give themselves every right: in practice, it is a super administrator.',
         'admin.settings.secrets' => 'Open and change the settings that hold keys or secrets: AI providers, mail, '
             . 'payments, identity providers, Microsoft.',
         'admin.users.delete' => 'Delete an account and its data. It cannot be undone.',

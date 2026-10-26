@@ -67,8 +67,12 @@
 			<div class="flex flex-wrap gap-1" :required="slot.required">
 				<template x-for="(item, index) in slot.items" :key="item.key">
 					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :title="item.positionTitle || item.name || slot.label">
-						<template x-if="referenceItemUrl(item)">
+						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
+						</template>
+
+						<template x-if="referenceItemUrl(item) && referenceItemIsVideo(item)">
+							<video :src="referenceItemUrl(item)" muted playsinline preload="metadata" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105"></video>
 						</template>
 
 						<template x-if="!referenceItemUrl(item)">

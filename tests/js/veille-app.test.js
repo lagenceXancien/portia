@@ -643,6 +643,11 @@ describe('veille application', () => {
     expect(state.routineConversation(daily)).toBe('app/chat/conv-1');
     expect(state.routineConversation(paused)).toBe('');
     expect(state.routineNextLabel(paused)).toBe('—');
+    // Started by events only: each named for what it is, not always « a document added » (26/10).
+    const onTask = { id: 'routine-3', status: 'active', next_at: null, payload: { events: ['task.completed'] } };
+    expect(state.routineNextLabel(onTask)).toBe('A task is completed');
+    const onTwo = { ...onTask, payload: { events: ['meeting.transcribed', 'task.completed'], api: { token_hash: 'x' } } };
+    expect(state.routineNextLabel(onTwo)).toBe(`${state.eventLabel('meeting.transcribed')} · A task is completed · On call`);
 
     state.statusFilter = 'paused';
     expect(state.visibleAgentRoutines().map((routine) => routine.id)).toEqual(['routine-2']);
@@ -800,14 +805,16 @@ describe('veille application', () => {
     Object.assign(state.routineForm, { name: 'Relance', task: 'Prépare la relance.', every: 'none' });
     expect(state.routineFormValid()).toBe(false);
 
-    const [added, sharepoint, api] = state.triggerChoices();
+    const choice = (id) => state.triggerChoices().find((item) => item.id === id);
+    const [added, api] = [choice('folder.document_added'), choice('api')];
     state.addTrigger(added);
     expect(state.routineForm.events).toEqual([]);
     state.routineForm.folder_id = folder.id;
     state.addTrigger(added);
     state.addTrigger(api);
     expect(state.routineForm.events).toEqual(['folder.document_added']);
-    expect(state.triggerChoices().map((choice) => choice.id)).toEqual([sharepoint.id]);
+    // Trou n°12: the folder's other events stay offered; the added one and the API are gone.
+    expect(state.triggerChoices().map((item) => item.id)).toEqual(['sharepoint.document_ready', 'meeting.transcribed', 'presentation.approved', 'presentation.changes_requested', 'task.completed', 'folder.created']);
     expect(state.routineFormValid()).toBe(true);
 
     await state.saveRoutineForm();
