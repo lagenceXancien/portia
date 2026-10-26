@@ -155,6 +155,38 @@ export function settingsView() {
         }
     }));
 
+    /**
+     * The Microsoft settings switches (22/10). The sign-in button follows the
+     * sign-in switch, and turning sign-in off while accounts only have
+     * Microsoft asks for a confirmation before the form is sent.
+     */
+    Alpine.data('microsoftSettings', (state = {}) => ({
+        sso: Boolean(state.sso),
+        login: Boolean(state.login),
+        graph: Boolean(state.graph),
+        wasSsoOn: Boolean(state.sso),
+        lockedOut: Number(state.lockedOut) || 0,
+        confirmed: false,
+
+        init() {
+            this.$watch('sso', (on) => {
+                if (!on) {
+                    this.login = false;
+                }
+            });
+        },
+
+        needsConfirmation() {
+            return this.wasSsoOn && !this.sso && this.lockedOut > 0 && !this.confirmed;
+        },
+
+        confirmSignInOff() {
+            this.confirmed = true;
+            window.modal.close();
+            document.getElementById('microsoft-settings-form')?.requestSubmit();
+        },
+    }));
+
     Alpine.data('models', (directory = [], enabled = [], types = {}) => ({
         directory: [],
         enabled: enabled,

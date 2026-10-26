@@ -11,7 +11,6 @@ use Easy\Menv\Env;
 use JsonException;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
-use Microsoft\Application\Security\MicrosoftApplicationRegistrationPolicy;
 use Option\Application\Commands\SaveOptionCommand;
 use Option\Application\SmtpOptionSecretPreserver;
 use Presentation\Exceptions\UnprocessableEntityException;
@@ -37,6 +36,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         #[Inject('config.dirs.root')]
         private string $rootDir,
         ?ImageUploadHelper $helper = null,
+        private MicrosoftOptions $microsoft = new MicrosoftOptions(),
     ) {
         $this->helper = $helper;
     }
@@ -57,7 +57,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
         $this->normalizeCoachOptions($payload);
-        $this->normalizeMicrosoftOptions($payload);
+        $this->microsoft->normalize($payload, $request);
         $this->normalizePineconeOptions($payload);
         $this->normalizeServerSettings($payload);
         $this->saveEnvOptions($payload);
@@ -245,61 +245,6 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
 
         $payload->billing = $billing;
-    }
-
-    private function normalizeMicrosoftOptions(object $payload): void
-    {
-        if (!isset($payload->microsoft)) {
-            return;
-        }
-        if (!is_array($payload->microsoft) && !is_object($payload->microsoft)) {
-            throw new UnprocessableEntityException('Invalid Microsoft configuration.', 'microsoft');
-        }
-        $microsoft = (array) $payload->microsoft;
-        $sso = isset($microsoft['sso']) ? (array) $microsoft['sso'] : [];
-        $graph = isset($microsoft['graph']) ? (array) $microsoft['graph'] : [];
-        $delegated = isset($graph['delegated']) ? (array) $graph['delegated'] : [];
-        $service = isset($graph['service']) ? (array) $graph['service'] : [];
-        try {
-            (new MicrosoftApplicationRegistrationPolicy())->validate(
-                trim((string) ($sso['client_id'] ?? '')),
-                trim((string) ($delegated['client_id'] ?? '')),
-                trim((string) ($service['client_id'] ?? '')),
-            );
-        } catch (\Throwable $exception) {
-            throw new UnprocessableEntityException(
-                'Three distinct Microsoft application client IDs are required.',
-                'microsoft',
-                $exception,
-            );
-        }
-        $redirectUri = trim((string) ($delegated['redirect_uri'] ?? ''));
-        $parts = parse_url($redirectUri);
-        if (
-            $parts === false
-            || !isset($parts['scheme'], $parts['host'])
-            || strtolower((string) $parts['scheme']) !== 'https'
-            || ($parts['path'] ?? '') !== '/microsoft/graph/callback'
-            || isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])
-        ) {
-            throw new UnprocessableEntityException(
-                'The Microsoft delegated redirect URI is invalid.',
-                'microsoft.graph.delegated.redirect_uri',
-            );
-        }
-        $sso['client_id'] = trim((string) $sso['client_id']);
-        $sso['is_enabled'] = $this->normalizeBooleanOption($sso['is_enabled'] ?? false);
-        $sso['login_v2_enabled'] = $this->normalizeBooleanOption($sso['login_v2_enabled'] ?? false);
-        $sso['workspace_session_legacy'] = $this->normalizeBooleanOption($sso['workspace_session_legacy'] ?? true);
-        $delegated['client_id'] = trim((string) $delegated['client_id']);
-        $delegated['redirect_uri'] = $redirectUri;
-        $service['client_id'] = trim((string) $service['client_id']);
-        $graph['is_enabled'] = $this->normalizeBooleanOption($graph['is_enabled'] ?? false);
-        $graph['delegated'] = $delegated;
-        $graph['service'] = $service;
-        $microsoft['sso'] = $sso;
-        $microsoft['graph'] = $graph;
-        $payload->microsoft = $microsoft;
     }
 
     /**
