@@ -47850,3 +47850,55 @@ msgstr "Poste supprimé"
 msgctxt "input-value"
 msgid "Add a person, a team or a position"
 msgstr "Ajouter une personne, une équipe ou un poste"
+
+msgid "Access in Portia"
+msgstr "Accès dans Portia"
+
+msgid "What this agent may open and change in Portia. It never sees more than the person who launches it."
+msgstr "Ce que cet agent peut ouvrir et modifier dans Portia. Il ne voit jamais plus que la personne qui le lance."
+
+msgid "Folders and tasks"
+msgstr "Dossiers et tâches"
+
+msgid "Folder tracking and content; organising a client folder."
+msgstr "Suivi et contenu des dossiers ; organisation d’un dossier client."
+
+msgid "Pages"
+msgstr "Pages"
+
+msgid "The page it is launched from."
+msgstr "La page d’où il est lancé."
+
+msgid "Attached documents; deliverables it files."
+msgstr "Documents joints ; livrables qu’il dépose."
+
+msgid "Workspace documents"
+msgstr "Documents de l’espace"
+
+msgid "Searching SharePoint documents; filing a file there."
+msgstr "Recherche dans les documents SharePoint ; dépôt d’un fichier."
+
+msgid "Images, videos, voices and music it creates."
+msgstr "Images, vidéos, voix et musiques qu’il crée."
+
+msgctxt "portia-access"
+msgid "No access"
+msgstr "Aucun accès"
+
+msgctxt "portia-access"
+msgid "Read only"
+msgstr "Lecture seule"
+
+msgctxt "portia-access"
+msgid "Read, and change with approval"
+msgstr "Lecture, et modification avec accord"
+
+msgctxt "portia-access"
+msgid "Read and change"
+msgstr "Lecture et modification"
+
+msgid "Search beyond the folder when it holds no document"
+msgstr "Chercher au-delà du dossier quand il ne contient aucun document"
+
+msgid "With approval, each change waits for the person’s answer in the chat; in a routine, where no one answers, the change is refused."
+msgstr "Avec accord, chaque modification attend la réponse de la personne dans le chat ; dans une Routine, où personne ne répond, la modification est refusée."

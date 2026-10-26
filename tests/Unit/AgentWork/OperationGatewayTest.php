@@ -4,7 +4,7 @@ namespace Tests\Unit\AgentWork;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
-use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionApprovalReviewer, MissionApprovalReviewerInterface, MissionMembership, MissionTools, MissionToolRegistryInterface, OperationGateway};
+use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionApprovalReviewer, MissionApprovalReviewerInterface, MissionMembership, MissionTools, MissionToolRegistryInterface, OperationGateway, PortiaAccess};
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use AgentWork\Infrastructure\RuntimeProfile;
@@ -1125,6 +1125,45 @@ final class OperationGatewayTest extends TestCase
                 'configuration' => ['connections' => []]], status: 'running');
 
         return $mission;
+    }
+
+    /** Trou n°10: « change with approval » on Pages asks in the chat, and refuses in a routine. */
+    public function testAPageChangeWithApprovalAsksInTheChatAndIsRefusedInARoutine(): void
+    {
+        $tools = $this->createMock(MissionToolRegistryInterface::class);
+        // The page tool never asks on its own: the Agent's sheet makes it ask.
+        $tools->method('definition')->willReturn(['read_only' => false, 'preauthorized' => true, 'credits' => 0]);
+        $tools->expects(self::never())->method('execute');
+        $gateway = new OperationGateway($this->store, $tools, $this->access, new RuntimeProfile(['enabled' => true,
+            'workspace_ids' => [$this->mission['workspace_id']], 'stage' => 'recette', 'max_concurrent_missions' => 1,
+            'worker_concurrency' => 1, 'poll_seconds' => 5, 'max_mission_seconds' => 300, 'trace_retention_days' => 1]));
+        $launch = function (string $key, string $mode, string $trigger): array {
+            return $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], $key,
+                ['sources' => [], 'collaborators' => [], 'context_revoked' => false, 'credit_cap' => 100, 'authorization_mode' => $mode,
+                    'created_by_trigger' => $trigger,
+                    'configuration' => ['connections' => [], 'portia_access' => ['pages' => 'ask']]], status: 'running');
+        };
+
+        $chat = $gateway->call($launch('chat-page', 'auto', 'chat'), MissionTools::PAGE_WRITE, ['blocks' => []], 'k1');
+        self::assertSame('approval_required', $chat['status']);
+
+        $routine = $gateway->call($launch('routine-page', 'bypass', 'routine-1'), MissionTools::PAGE_WRITE, ['blocks' => []], 'k2');
+        self::assertSame('rejected', $this->store->get($routine['operation_id'])['status']);
+        self::assertSame('portia_change_needs_approval', $this->store->get($routine['operation_id'])['payload']['error']);
+    }
+
+    public function testTheAgentsSheetClosesReadsOrChangesDomainByDomain(): void
+    {
+        $access = new PortiaAccess(['pages' => 'read', 'media' => 'none', 'documents_scope' => 'folder']);
+
+        self::assertTrue($access->allows(MissionTools::PAGE_READ, []));
+        self::assertFalse($access->allows(MissionTools::PAGE_WRITE, []));
+        self::assertFalse($access->allows('generate_image', ['handler' => 'generate_image']));
+        self::assertTrue($access->allows(MissionTools::DELIVERABLE, []), 'an unset domain stays open');
+        self::assertTrue($access->allows('gmail', ['handler' => 'composio']), 'connected apps keep their own rules');
+        self::assertFalse($access->searchesWorkspace());
+        self::assertTrue((new PortiaAccess(null))->searchesWorkspace());
+        self::assertFalse($access->asks(MissionTools::PAGE_READ, []));
     }
 
     public function testAnotherTenantCannotReadMission(): void

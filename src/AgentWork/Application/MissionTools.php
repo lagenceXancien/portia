@@ -42,6 +42,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
+        // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
+        $names = array_filter($names, fn (string $name): bool => $this->isOpen($mission, $name));
         foreach ($names as $name) {
             $tool = $this->definition($mission, $name);
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
@@ -267,6 +269,8 @@ final class MissionTools implements MissionToolRegistryInterface
 
     public function definition(array $mission, string $name): array
     {
+        // Called anyway, a closed tool is refused (trou n°10).
+        $this->assertOpen($mission, $name);
         if ($name === self::ELICITATION) {
             if (!self::canAsk($mission)) { throw new MissionException('tool_not_allowed', 403); }
             return self::elicitation();
@@ -288,6 +292,23 @@ final class MissionTools implements MissionToolRegistryInterface
         if (in_array($tool['handler'], ['work_system', 'render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
         return $tool;
     }
+    /** Whether the Agent's sheet, as copied onto this work, lets it use this tool (trou n°10). */
+    private function isOpen(array $mission, string $name): bool
+    {
+        $configuration = $mission['payload']['configuration'];
+        $settings = $configuration['portia_access'] ?? null;
+        $published = $configuration['profile']['tools'][$name] ?? [];
+
+        return (new PortiaAccess(is_array($settings) ? $settings : null))->allows($name, $published);
+    }
+
+    private function assertOpen(array $mission, string $name): void
+    {
+        if (!$this->isOpen($mission, $name)) {
+            throw new MissionException('tool_not_allowed', 403);
+        }
+    }
+
     /** Ce que l'action coûtera : son tarif publié, ou celui de la génération demandée. */
     public function estimate(array $mission, string $name, array $arguments): float
     {
