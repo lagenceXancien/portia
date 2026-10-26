@@ -190,6 +190,10 @@ const alpineComponentLoaders = [
         load: () => import('./video.js').then(({ videoView }) => videoView()),
     },
     {
+        names: ['processes'],
+        load: () => import('./processes.jsx').then(({ processesView }) => processesView()),
+    },
+    {
         names: ['visualStudio'],
         load: () => import('./visual-studio.jsx').then(({ visualStudioView }) => visualStudioView()),
     },
@@ -222,7 +226,7 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['workFolders', 'workFolderDetail'],
+        names: ['workFolders', 'workFolderDetail', 'myTasks', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {

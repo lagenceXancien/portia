@@ -58,6 +58,19 @@ final class ComposioToolProviderTest extends TestCase
         self::assertSame(['composio__gmail_list_labels'], array_keys($readTools));
     }
 
+    public function testAnActionThePersonChoseGoesAheadOfThoseTheyNeverTouched(): void
+    {
+        // Trou n°17: 25 read actions, the person chose the 24th; it is offered, the 20th untouched one is not.
+        $actions = array_map(static fn(int $i): array => ['slug' => 'GMAIL_LIST_THING_' . $i, 'description' => ''], range(1, 25));
+        $this->decisions = ['GMAIL_LIST_THING_24' => ['always', true]];
+        $tools = $this->tools(actions: $actions, toolkits: ['gmail' => ['mode' => 'read']]);
+
+        self::assertCount(20, $tools);
+        self::assertArrayHasKey('composio__gmail_list_thing_24', $tools);
+        self::assertArrayHasKey('composio__gmail_list_thing_19', $tools);
+        self::assertArrayNotHasKey('composio__gmail_list_thing_20', $tools);
+    }
+
     public function testAMessageCarriesOnlyTheLoaderUntilTheModelLoadsWhatItNeeds(): void
     {
         // 15/10: 80 actions' schemas were 87 % of every chat request.

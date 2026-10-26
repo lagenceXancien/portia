@@ -15,6 +15,7 @@ export function agentAccess() {
         agents: {},
         agentList: [],
         memberList: [],
+        teamList: [],
         draft: null,
         open: null,
         saving: Promise.resolve(),
@@ -36,6 +37,7 @@ export function agentAccess() {
             this.agents = Array.isArray(data.agents) ? {} : (data.agents || {});
             this.agentList = data.agent_list || [];
             this.memberList = data.member_list || [];
+            this.teamList = data.team_list || [];
         },
 
         save() {
@@ -112,7 +114,12 @@ export function agentAccess() {
             audience[kind] = this.has(agentId, kind, id)
                 ? audience[kind].filter((item) => item !== id)
                 : [...(audience[kind] || []), id];
-            this.agents[agentId] = { all: audience.all === true, positions: audience.positions || [], users: audience.users || [] };
+            this.agents[agentId] = {
+                all: audience.all === true,
+                positions: audience.positions || [],
+                users: audience.users || [],
+                teams: audience.teams || [],
+            };
             this.save();
         },
 
@@ -132,6 +139,7 @@ export function agentAccess() {
             const audience = this.agents[agentId] || {};
             if (audience.all === true) return __('All members');
             const names = [
+                ...this.teamList.filter((t) => (audience.teams || []).includes(t.id)).map((t) => t.name),
                 ...this.positions.filter((p) => (audience.positions || []).includes(p.id)).map((p) => p.name),
                 ...this.memberList.filter((m) => (audience.users || []).includes(m.id)).map((m) => m.name || m.email),
             ];

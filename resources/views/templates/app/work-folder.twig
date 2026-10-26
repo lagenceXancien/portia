@@ -55,6 +55,46 @@
 
 	</div>
 
+	{# A team's members (26/10): the people its folder is shared with. Named here, since
+	   « share » alone never said that it is how someone joins the team. #}
+	<template x-if="folder.type === 'team'">
+		<section class="flex flex-col gap-3 min-w-0" x-data="teamMembers(folder.id)" x-show="loaded && canShare" x-cloak>
+			<div class="flex gap-4 justify-between items-center">
+				<h2 class="text-sm font-semibold">
+					{{ p__('heading', 'Members') }}
+					<span class="ms-1 font-normal text-content-dimmed" x-text="members.length + (owner ? 1 : 0)"></span>
+				</h2>
+
+				<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="add()">
+					<i class="ti ti-user-plus"></i>
+					<span>{{ p__('button', 'Add a member') }}</span>
+				</button>
+			</div>
+
+			<p class="text-sm text-content-dimmed">{{ __('Members see this team, its clients and their folders. The others do not see it.') }}</p>
+
+			<p class="text-sm badge w-fit" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
+
+			<ul class="flex flex-wrap gap-2 text-sm">
+				<template x-if="owner">
+					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
+						<x-avatar length="1" class="size-6" :title="nameOf(owner)"></x-avatar>
+						<span x-text="nameOf(owner)"></span>
+						<span class="text-xs text-content-dimmed">{{ p__('label', 'Creator') }}</span>
+					</li>
+				</template>
+				<template x-for="member in members" :key="member.id">
+					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
+						<x-avatar length="1" class="size-6" :title="nameOf(member)"></x-avatar>
+						<span x-text="nameOf(member)"></span>
+					</li>
+				</template>
+			</ul>
+
+			<p class="text-sm text-content-dimmed" x-show="members.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Add its members.') }}</p>
+		</section>
+	</template>
+
 	{# What the folder holds comes first, as in a file explorer: its projects or
 	   subfolders open from here, above the tabs, whatever tab is showing. #}
 	<section class="flex flex-col gap-3 min-w-0" x-show="children.length > 0 || folder.type === 'client'" x-cloak>
@@ -91,12 +131,22 @@
 	{# Sections, as V5 tabs. A client holds projects; a project holds work. #}
 	<div class="overflow-x-auto scrollbar-hairline">
 		<div class="tabs w-max">
+			{# Trou n°10: a team's or a client's tasks and credits, every folder below it. #}
+			<template x-if="folder.type !== 'project'">
+				<button type="button" :class="{ 'active': activePanel === 'tracking' }" @click="activePanel = 'tracking'">
+					{{ p__('button', 'Tracking') }}
+				</button>
+			</template>
 			<template x-if="folder.type === 'project'">
 				<button type="button" :class="{ 'active': activePanel === 'tasks' }" @click="activePanel = 'tasks'">
 					{{ p__('button', 'Tasks') }}
 					<span class="ms-1 text-xs opacity-75" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
 				</button>
 			</template>
+			{# Trou n°13: the processes launched on the folder. #}
+			<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
+				{{ p__('button', 'Processes') }}
+			</button>
 			<button type="button" :class="{ 'active': activePanel === 'documents' }" @click="activePanel = 'documents'">
 				{{ p__('button', 'Documents') }}
 				<span class="ms-1 text-xs opacity-75" x-show="folderDocuments().length > 0" x-text="folderDocuments().length"></span>
@@ -249,6 +299,7 @@
 					<div class="overflow-x-auto scrollbar-hairline">
 						<div class="tabs tabs-sm w-max">
 							<button type="button" :class="{ 'active': taskFilter === 'open' }" @click="taskFilter = 'open'">{{ p__('button', 'Still open') }}</button>
+							<button type="button" :class="{ 'active': taskFilter === 'mine' }" @click="taskFilter = 'mine'">{{ p__('button', 'My tasks') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'today' }" @click="taskFilter = 'today'">{{ p__('button', 'Today') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'upcoming' }" @click="taskFilter = 'upcoming'">{{ p__('button', 'Upcoming') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'waiting' }" @click="taskFilter = 'waiting'">{{ p__('button', 'Pending') }}</button>
@@ -268,7 +319,14 @@
 					<input x-ref="taskTitle" type="text" class="input" placeholder="{{ p__('placeholder', 'Follow up with Yves tomorrow p1') }}" aria-label="{{ p__('label', 'Title') }}" x-model="taskModel.title" @keydown.enter.prevent="createTask()">
 					<textarea x-ref="taskDescription" class="input" rows="2" placeholder="{{ p__('placeholder', 'Description') }}" aria-label="{{ p__('label', 'Description') }}" x-model="taskModel.description"></textarea>
 
-					<div class="grid gap-2 sm:grid-cols-3">
+					<div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+						{# Who must do it (trou n°8): a member who sees the folder, yourself by default. #}
+						<select class="input" aria-label="{{ p__('label', 'Assignee') }}" x-model="taskModel.assignee_id">
+							<template x-for="person in taskAssignees" :key="person.id">
+								<option :value="person.id" :selected="person.id === taskModel.assignee_id" x-text="person.name || person.email" :data-avatar="''" :data-description="person.name && person.email ? person.email : ''"></option>
+							</template>
+						</select>
+
 						<x-datepicker id="work-folder-task-due" placeholder="{{ __('Due date') }}" :data-value="taskModel.due_at || null" @change="taskDueTouched = true; taskModel.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 
 						<x-datepicker id="work-folder-task-remind" placeholder="{{ __('Reminder') }}" with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}" :data-value="taskModel.remind_at || null" @change="taskModel.remind_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
@@ -336,7 +394,12 @@
 
 								<span class="whitespace-pre-line break-words text-content-dimmed line-clamp-2" x-show="task.description" x-text="task.description"></span>
 
-								<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed" x-show="task.due_at || task.remind_at || task.document_id || taskAttachedLinks(task).length > 0">
+								<span class="flex flex-wrap gap-x-3 gap-y-1 items-center text-xs text-content-dimmed" x-show="task.assignee || task.due_at || task.remind_at || task.document_id || taskAttachedLinks(task).length > 0">
+									<span class="flex gap-1.5 items-center" x-show="task.assignee">
+										{# No picture: the member's initials (the Gravatar from an id is transparent, see #55). #}
+										<x-avatar class="avatar-xs" :title="task.assignee?.name || ''"></x-avatar>
+										<span x-text="task.assignee?.name"></span>
+									</span>
 									<span x-show="task.due_at"><i class="ti ti-calendar"></i> <span x-text="formatDate(task.due_at)"></span></span>
 									<span x-show="task.remind_at"><i class="ti ti-bell"></i> <span x-text="formatDateTime(task.remind_at)"></span></span>
 									<span x-show="task.document_id"><i class="ti ti-file-text"></i> {{ p__('label', 'Document') }}</span>
@@ -477,6 +540,21 @@
 
 		{# Linked objects, by kind — laid out like the library index #}
 		{# What this folder and its sub-folders cost (t29), read when the tab opens. #}
+		<template x-if="activePanel === 'tracking' && folder.type !== 'project'">
+			<section class="flex flex-col gap-4 min-w-0">
+				{% include "/snippets/tracking.twig" with {
+					url: '`/work-folders/${folder.id}/tracking`',
+					children: "folder.type === 'client' ? '" ~ p__('heading', 'Projects')|e('js') ~ "' : '" ~ p__('heading', 'Clients')|e('js') ~ "'",
+				} only %}
+			</section>
+		</template>
+
+		<template x-if="activePanel === 'processes'">
+			<section class="flex flex-col gap-4 min-w-0" x-data="folderProcesses(folder.id)">
+				{% include "/snippets/processes.twig" %}
+			</section>
+		</template>
+
 		<template x-if="activePanel === 'consumption'">
 			<section class="flex flex-col gap-4 min-w-0">
 				{% include "/snippets/consumption.twig" with {url: '`/work-folders/${folder.id}/consumption`'} %}
@@ -750,6 +828,15 @@
 						<div>
 							<label for="work-folder-task-edit-title">{{ p__('label', 'Title') }}</label>
 							<input id="work-folder-task-edit-title" type="text" class="mt-2 input" required x-model="taskEditModel.title" placeholder="{{ __('e.g. Approve the first mockup') }}">
+						</div>
+
+						<div>
+							<label for="work-folder-task-edit-assignee">{{ p__('label', 'Assignee') }}</label>
+							<select id="work-folder-task-edit-assignee" class="mt-2 input" x-model="taskEditModel.assignee_id">
+								<template x-for="person in taskAssignees" :key="person.id">
+									<option :value="person.id" :selected="person.id === taskEditModel.assignee_id" x-text="person.name || person.email" :data-avatar="''" :data-description="person.name && person.email ? person.email : ''"></option>
+								</template>
+							</select>
 						</div>
 
 						<div>

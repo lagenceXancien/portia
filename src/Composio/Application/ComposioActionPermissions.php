@@ -29,16 +29,20 @@ final class ComposioActionPermissions
         private EntityManagerInterface $entityManager,
     ) {}
 
-    /** @return list<array{slug:string,description:string,read_only:bool,permission:string}> */
+    /**
+     * Every action of the app, in the order the AI is offered them; « offered » says whether it is
+     * within the cap of 20 (trou n°17), so the screen shows what the AI really receives.
+     *
+     * @return list<array{slug:string,description:string,read_only:bool,permission:string,offered:bool}>
+     */
     public function list(UserEntity $user, WorkspaceEntity $workspace, string $toolkit): array
     {
         $connection = $this->connection($user, $workspace, $toolkit);
         $plan = $workspace->getSubscription()?->getPlan()->getConfig();
         $writes = ($plan?->tools['composio_write'] ?? false) === true && $this->toolkits->allowsWriting($connection->getToolkit());
 
-        $actions = $this->catalog->actions($connection->getToolkit());
         $priority = array_flip(ComposioToolProvider::MAIL_ACTIONS);
-        usort($actions, static fn (array $a, array $b): int => ($priority[$a['slug']] ?? PHP_INT_MAX) <=> ($priority[$b['slug']] ?? PHP_INT_MAX));
+        $actions = $connection->offerOrder($this->catalog->actions($connection->getToolkit()), $priority);
 
         $rows = [];
         $offered = 0;
@@ -47,8 +51,12 @@ final class ComposioActionPermissions
             if (!$readOnly && !$writes) { continue; }
             $permission = $connection->permission($action['slug'], $readOnly);
             // A refused action frees its place, as in the provider: it stays listed so it can be given back.
-            if ($permission !== ComposioConnectionEntity::NEVER && ++$offered > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) { break; }
-            $rows[] = ['slug' => $action['slug'], 'description' => (string) $action['description'], 'read_only' => $readOnly, 'permission' => $permission];
+            $inCap = $permission !== ComposioConnectionEntity::NEVER
+                && ++$offered <= ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT;
+            $rows[] = [
+                'slug' => $action['slug'], 'description' => (string) $action['description'],
+                'read_only' => $readOnly, 'permission' => $permission, 'offered' => $inCap,
+            ];
         }
 
         return $rows;

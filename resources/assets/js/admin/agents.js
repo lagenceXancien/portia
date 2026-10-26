@@ -7,6 +7,13 @@ import { __ } from '../base/translate.js';
 import { agentModes, agentModeLabel, PLAN_MODE } from '../app/agent-modes.js';
 import { runOutcomeClass, runOutcomeLabel } from '../app/run-outcome.js';
 
+/**
+ * What an Agent may open and change inside Portia (trou n°10): every domain open, as before the setting.
+ */
+export function portiaAccessDefaults() {
+    return { folders: 'write', pages: 'write', library: 'write', documents: 'write', media: 'write', documents_scope: 'workspace' };
+}
+
 export function agentsView() {
     Alpine.data('agentDefinitions', () => ({
         state: 'initial', items: [], query: '', provider: '', status: '', orderby: null, dir: null, isLoading: false,
@@ -66,7 +73,7 @@ export function agentsView() {
     Alpine.data('agentDefinition', (id = '') => ({
         id, state: 'initial', saving: false, catalogue: { providers: {}, models: [], resources: [] }, timer: null,
         form: { name: '', usage: '', avoid: '', description: '', provider: 'openai_agents', model: '', instructions: '', resources: [], environment: null,
-            tools: null, modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], status: 1, revision: null },
+            tools: null, modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), status: 1, revision: null },
         unavailableSelections: [],
         workspaceScope: 'all', workspaceQuery: '', workspaceResults: [], workspaceNames: {},
         importId: '', importing: false,
@@ -115,6 +122,8 @@ export function agentsView() {
                 if (!stored.mcp) this.form.mcp = { accepts: false };
                 if (!stored.outcome) this.form.outcome = { rubric: '', max_iterations: 3 };
                 if (!stored.allowed_hosts) this.form.allowed_hosts = [];
+                // An Agent from before this setting keeps everything open (trou n°10).
+                this.form.portia_access = { ...portiaAccessDefaults(), ...(stored.portia_access || {}) };
                 if (!stored.automation) this.form.automation = { enabled: this.form.modes.includes('bypass'), max_credits: null, hourly: false };
                 return true;
             }

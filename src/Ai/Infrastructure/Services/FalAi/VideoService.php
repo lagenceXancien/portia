@@ -175,11 +175,13 @@ class VideoService implements VideoServiceInterface
                 continue;
             }
 
-            if (!array_key_exists($p['key'], $params)) {
+            // 23/10: a card may send its default when nothing is chosen, where the provider's own
+            // differs and costs more (FLUX Video Upscale: Faithful, fal applies Creative).
+            if (!array_key_exists($p['key'], $params) && !(($p['send_default'] ?? false) && array_key_exists('default', $p))) {
                 continue;
             }
 
-            $val = $this->normalizeParamValue($params[$p['key']], $p);
+            $val = $this->normalizeParamValue($params[$p['key']] ?? $p['default'], $p);
             if ($val === null) {
                 continue;
             }

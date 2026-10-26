@@ -250,9 +250,9 @@ describe('veille responsive and accessibility shell', () => {
   it('uses V5 form primitives throughout the assistant', () => {
     expect(template).not.toContain('data-icon=');
     expect(template).toContain('class="radio-button"');
-    // On/off choices are V5's switch, kept keyboard-reachable (sr-only).
-    expect(template.match(/peer-checked:bg-success/g)).toHaveLength(5);
-    expect(template.match(/type="checkbox" class="sr-only peer"/g)).toHaveLength(5);
+    // On/off choices are V5's switch, kept keyboard-reachable (sr-only); the 6th reports every change of a page (trou n°14).
+    expect(template.match(/peer-checked:bg-success/g)).toHaveLength(6);
+    expect(template.match(/type="checkbox" class="sr-only peer"/g)).toHaveLength(6);
   });
 
   it('presents watch settings as SaaS choices instead of technical values', () => {
