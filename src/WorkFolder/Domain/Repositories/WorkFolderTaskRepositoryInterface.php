@@ -34,6 +34,9 @@ interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
 
     public function filterByStatus(WorkFolderTaskStatus $status): static;
 
+    /** The tasks someone must do (trou n°8). */
+    public function filterByAssignee(Id $userId): static;
+
     public function withOverviewRelations(): static;
 
     public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static;

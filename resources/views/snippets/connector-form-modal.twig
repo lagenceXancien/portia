@@ -292,6 +292,11 @@
 								<input class="input" type="password" autocomplete="new-password" x-model="header.value"
 									:aria-label="`{{ __('Value for the whole workspace') }} — ${header.name}`"
 									:placeholder="header.shared ? `{{ __('Saved for the whole workspace — leave blank to keep') }}` : `{{ __('Value for the whole workspace (optional)') }}`">
+								{# Trou n°16: one key for everyone means one account for everyone, and each person's rights in the tool are lost. #}
+								<p class="flex gap-1.5 items-start text-xs text-alert" x-show="header.value || header.shared" x-cloak>
+									<i class="mt-px ti ti-alert-triangle"></i>
+									<span>{{ __('Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting.') }}</span>
+								</p>
 								</div>
 							</template>
 

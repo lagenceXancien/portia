@@ -9,6 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
+import { BLOCKS, blockTitle } from './process-blocks.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -172,6 +173,7 @@ const blankTask = () => ({
   priority: 'normal',
   due_at: '',
   remind_at: '',
+  assignee_id: '',
 });
 
 const blankFolderProfile = () => ({
@@ -320,6 +322,304 @@ const blankInspector = () => ({
 });
 
 export function workFolderView() {
+  // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
+  // Trou n°13: the processes launched on the folder, step by step, and one to launch.
+  Alpine.data('folderProcesses', (folderId) => ({
+    runs: [],
+    processes: [],
+    me: null,
+    loading: true,
+    choice: '',
+    busy: false,
+    reasons: {},
+
+    init() {
+      this.load();
+    },
+
+    async load() {
+      try {
+        const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
+        this.runs = data.runs || [];
+        this.processes = data.processes || [];
+        this.me = data.me;
+        this.choice = this.choice || this.processes[0]?.id || '';
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async launch() {
+      if (!this.choice || this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice }, { errorHandler: false });
+        toast.success(__('The process is launched.'));
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async answer(run, nodeId, action) {
+      if (this.busy) return;
+      const reason = (this.reasons[run.id + nodeId] || '').trim();
+      if (action === 'refuse' && reason === '') {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return;
+      }
+      if (action === 'cancel' && !window.confirm(__('Stop this process? The tasks already given stay.'))) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    /** The blocks in the order of the drawing, from the start along its arrows. */
+    steps(run) {
+      const order = [];
+      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
+      while (queue.length) {
+        const current = queue.shift();
+        if (!current || order.includes(current)) continue;
+        order.push(current);
+        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
+      }
+      return order
+        .map((id) => run.nodes.find((node) => node.id === id))
+        .filter((node) => node && node.type !== 'start' && node.type !== 'end')
+        .map((node) => ({ node, step: run.steps[node.id] || null }));
+    },
+
+    icon(node) {
+      return 'ti ti-' + (BLOCKS[node.type]?.icon || 'point');
+    },
+
+    title(node) {
+      return node.label || blockTitle(node.type);
+    },
+
+    canAnswer(run, item) {
+      return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
+        && (item.step.assignee === this.me || run.launcher_id === this.me);
+    },
+
+    stateLabel(item) {
+      const step = item.step;
+      if (!step) return p__('process', 'Not reached');
+      if (step.status === 'blocked') return this.reason(step.reason);
+      if (step.status === 'active') {
+        if (item.node.type === 'client') return p__('process', 'Waiting for the client');
+        if (item.node.type === 'agent') return p__('process', 'The Agent is working');
+        if (item.node.type === 'wait') return p__('process', 'Waiting');
+        return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
+      }
+      if (step.port === 'yes') return p__('process', 'Approved');
+      if (step.port === 'no') return p__('process', 'Refused');
+      return p__('process', 'Done');
+    },
+
+    reason(code) {
+      return {
+        no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
+        agent_failed: __('The Agent could not finish. Look at its work in Agents, then launch the process again.'),
+        agent_unavailable: __('Agents are not available in this workspace.'),
+        task_missing: __('The step’s task was deleted.'),
+        loop_limit: __('This step came back too many times.'),
+      }[code] || __('The process stopped here.');
+    },
+
+    runLabel(run) {
+      return {
+        active: p__('process', 'Under way'),
+        done: p__('process', 'Finished'),
+        blocked: p__('process', 'Stopped'),
+        cancelled: p__('process', 'Cancelled'),
+      }[run.status] || run.status;
+    },
+
+    date(timestamp) {
+      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000));
+    },
+  }));
+
+  /**
+   * A team's members, on its page (26/10): the people its folder is shared with, as the
+   * share window sets them. Shown to whoever may share the team; refreshed by that window.
+   */
+  Alpine.data('teamMembers', (folderId) => ({
+    owner: null,
+    members: [],
+    wholeWorkspace: false,
+    canShare: false,
+    loaded: false,
+
+    init() {
+      this.load();
+      this.onUpdate = (event) => {
+        if (event.detail?.type === 'work_folder' && String(event.detail.id) === String(folderId)) this.apply(event.detail.state);
+      };
+      window.addEventListener('resource-access-updated', this.onUpdate);
+    },
+
+    destroy() {
+      window.removeEventListener('resource-access-updated', this.onUpdate);
+    },
+
+    load() {
+      api.get(`/access/work_folder/${folderId}`, {}, { errorHandler: false })
+        .then((response) => this.apply(response.data))
+        .catch(() => { this.canShare = false; })
+        .finally(() => { this.loaded = true; });
+    },
+
+    apply(state) {
+      this.canShare = Boolean(state?.grants);
+      this.owner = state?.owner || null;
+      this.wholeWorkspace = Boolean(state?.grants?.workspace);
+      const ownerId = String(this.owner?.id || '');
+      this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
+    },
+
+    nameOf(user) {
+      return user?.name || user?.email || '';
+    },
+
+    add() {
+      window.openResourceAccessPanel?.('work_folder', folderId);
+    },
+  }));
+
+  Alpine.data('folderTracking', (url) => ({
+    report: null,
+    loading: true,
+    failed: false,
+
+    init() {
+      api.get(url, {}, { errorHandler: false })
+        .then((response) => {
+          this.report = response.data;
+        })
+        .catch(() => {
+          this.failed = true;
+        })
+        .finally(() => {
+          this.loading = false;
+        });
+    },
+
+    credits(value) {
+      return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
+    },
+
+    share(row) {
+      return row.budget ? Math.round((row.credits * 100) / row.budget) : 0;
+    },
+
+    date(timestamp) {
+      return timestamp
+        ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
+        : '';
+    },
+  }));
+
+  // « Stop receiving these alerts » (trou n°9): the person leaves a routine's or a watch's list.
+  Alpine.data('alertStop', (target = {}) => ({
+    done: false,
+    name: '',
+    isProcessing: false,
+
+    stop() {
+      if (this.isProcessing) {
+        return;
+      }
+      this.isProcessing = true;
+      api.post('/alert-recipients/stop', target)
+        .then((response) => {
+          this.name = response.data.name || '';
+          this.done = true;
+        })
+        .finally(() => {
+          this.isProcessing = false;
+        });
+    },
+
+    doneMessage() {
+      return this.name
+        ? __('You will no longer receive the alerts of “:name”.').replace(':name', this.name)
+        : __('You will no longer receive these alerts.');
+    },
+  }));
+
+  // « My tasks » (trou n°8): the open tasks I must do, every folder, the earliest due first.
+  Alpine.data('myTasks', () => ({
+    tasks: [],
+    loading: true,
+    reasons: {},
+    busy: false,
+
+    init() {
+      api.get('/work-folder-tasks/mine')
+        .then((response) => {
+          this.tasks = response.data.data || [];
+        })
+        .finally(() => {
+          this.loading = false;
+        });
+    },
+
+    complete(task) {
+      api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
+        .then(() => {
+          this.tasks = this.tasks.filter((current) => current.id !== task.id);
+          toast.success(__('Task completed.'));
+        });
+    },
+
+    isApproval(task) {
+      return task.metadata?.process_kind === 'approval' && Boolean(task.metadata?.process_run);
+    },
+
+    /** Yes or no on a process's approval (trou n°13), as in the folder's « Processes » tab. */
+    async answer(task, action) {
+      if (this.busy) return;
+      const reason = (this.reasons[task.id] || '').trim();
+      if (action === 'refuse' && reason === '') {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return;
+      }
+      this.busy = true;
+      try {
+        const body = { node: task.metadata.process_node, reason };
+        await api.post(`/processes/runs/${task.metadata.process_run}/${action}`, body, { errorHandler: false });
+        this.tasks = this.tasks.filter((current) => current.id !== task.id);
+        toast.success(action === 'approve' ? __('Approved.') : __('Refused. The process follows the refusal arrow.'));
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    isLate(task) {
+      return Boolean(task.due_at) && task.due_at * 1000 < new Date().setHours(0, 0, 0, 0);
+    },
+
+    formatDate(value) {
+      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
+        .format(new Date(value * 1000));
+    },
+  }));
+
   Alpine.data('workFolders', () => ({
     ...folderMover(),
     folders: [],
@@ -1399,8 +1699,11 @@ export function workFolderView() {
     },
     taskComposerOpen: false,
     taskFilter: 'open',
+    // Who a task can be given to: members who see this folder (trou n°8).
+    taskAssignees: [],
+    taskAssigneesRequest: null,
     // Projects and subfolders show above the tabs; the tabs hold the work.
-    activePanel: initialFolder?.type === 'client' ? 'documents' : 'tasks',
+    activePanel: initialFolder?.type === 'project' ? 'tasks' : 'tracking',
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -2644,7 +2947,23 @@ export function workFolderView() {
       }
 
       this.taskComposerOpen = true;
+      this.fetchTaskAssignees().then(() => {
+        this.taskModel.assignee_id ||= this.myId();
+      });
       this.$nextTick(() => this.$refs.taskTitle?.focus());
+    },
+
+    // Who a task can be given to, read once per page: members who see this folder (trou n°8).
+    fetchTaskAssignees() {
+      this.taskAssigneesRequest ||= api.get(this.endpoint('tasks/assignees'))
+        .then((response) => {
+          this.taskAssignees = response.data.data || [];
+        })
+        .catch(() => {
+          this.taskAssigneesRequest = null;
+        });
+
+      return this.taskAssigneesRequest;
     },
 
     cancelTaskComposer() {
@@ -2759,6 +3078,7 @@ export function workFolderView() {
           ? (this.taskModel.due_at || '')
           : (this.taskModel.due_at || parsed.due_at || ''),
         remind_at: this.taskModel.remind_at,
+        assignee_id: this.taskModel.assignee_id,
       };
 
       return this.payload(payload);
@@ -2777,7 +3097,9 @@ export function workFolderView() {
         priority: task.priority || 'normal',
         due_at: this.dateInputValue(task.due_at),
         remind_at: this.dateInputValue(task.remind_at),
+        assignee_id: task.assignee?.id || '',
       };
+      this.fetchTaskAssignees();
       window.modal.open('work-folder-task-edit');
     },
 
@@ -2794,6 +3116,9 @@ export function workFolderView() {
         due_at: this.taskEditModel.due_at || '',
         remind_at: this.taskEditModel.remind_at || '',
       };
+      if (this.taskEditModel.assignee_id) {
+        payload.assignee_id = this.taskEditModel.assignee_id;
+      }
 
       if (!payload.title) {
         toast.error(__('The task title is required.'));
@@ -2967,6 +3292,10 @@ export function workFolderView() {
           return task.status === 'waiting';
         }
 
+        if (this.taskFilter === 'mine') {
+          return task.status !== 'done' && task.status !== 'cancelled' && task.assignee?.id === this.myId();
+        }
+
         if (this.taskFilter === 'today') {
           return task.status !== 'done' && this.isSameDay(task.due_at, new Date());
         }
@@ -2985,10 +3314,15 @@ export function workFolderView() {
         today: __('No tasks scheduled for today. Add a date to a task to see it here.'),
         upcoming: __('Tasks with a future due date will show up here.'),
         waiting: __('Pending tasks will stay grouped here.'),
+        mine: __('No open task is yours in this folder.'),
         done: __('Completed tasks will remain available here.'),
       };
 
       return messages[this.taskFilter] || messages.open;
+    },
+
+    myId() {
+      return Alpine.store('user')?.id || '';
     },
 
     isSameDay(timestamp, date) {

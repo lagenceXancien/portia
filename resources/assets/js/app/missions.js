@@ -27,6 +27,8 @@ Object.assign(errors, {
     routine_name_required: 'Give the routine a name.',
     routine_trigger_required: 'Choose a schedule, or add another trigger.',
     event_folder_must_be_selected: 'Choose a folder: the event happens in the routine’s folder.',
+    alert_recipients_need_folder: 'Choose a folder to tell other people: only those who can see it are told.',
+    invalid_alert_recipients: 'Some of the people to tell could not be read. Remove them and add them again.',
     invalid_routine_event: 'This trigger isn’t available.',
     connector_not_allowed: 'A chosen connector is no longer allowed for this Agent. Remove it and save again.',
     routine_completed: 'This routine has done its only run. Edit it to schedule it again.',

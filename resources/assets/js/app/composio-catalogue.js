@@ -125,10 +125,18 @@ export function composioCatalogueView() {
             action.permission = permission;
 
             api.post(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`, { action: action.slug, permission })
+                // A choice moves the action ahead (trou n°17): the list is read again in its new order.
+                .then(() => api.get(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`))
+                .then(response => { this.actions = response.data.data; })
                 .catch(() => {
                     action.permission = previous;
                     toast.error(strings.permission_error);
                 });
+        },
+
+        /** How many actions the AI receives, out of all those shown (trou n°17). */
+        offeredCount() {
+            return (this.actions || []).filter(action => action.offered).length;
         },
 
         /** Letters for an app without a logo: « Google Drive » → « GD ». */

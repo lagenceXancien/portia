@@ -10,6 +10,16 @@ final class ClientPresentationReviewAudit
 {
     private const HISTORY_LIMIT = 20;
 
+    public function __construct(private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null)
+    {
+    }
+
+    /** Once the client's answer is saved: the folder's routines that listen to it start (trou n°12). */
+    public function answered(ClientPresentationEntity $presentation, string $status, string $message): void
+    {
+        $this->missionEvents?->presentationReviewed($presentation, $status, $message);
+    }
+
     public function record(
         ClientPresentationEntity $presentation,
         string $status,

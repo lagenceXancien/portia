@@ -64,13 +64,15 @@ final class ScheduleAgentTool implements MessageContextToolInterface
                 ],
                 'every' => [
                     'type' => 'string',
-                    'enum' => ['hour', 'day', 'week'],
-                    'description' => 'How often it runs.',
+                    'enum' => ['hour', 'day', 'week', 'month', 'quarter'],
+                    'description' => 'How often it runs. A quarter is a calendar one: the day of January, '
+                        . 'April, July, October, or the last day of the quarter (March, June, September, December).',
                 ],
                 'first_run' => [
                     'type' => 'string',
                     'description' => 'Local date and time of the first run, YYYY-MM-DDTHH:MM (e.g. next Monday 09:00). '
-                        . 'For a weekly run it also sets the weekday.',
+                        . 'For a weekly run it also sets the weekday; for a monthly or quarterly one, the day '
+                        . 'of the month (past the 28th: the month\'s last day).',
                 ],
                 'until' => [
                     'type' => 'string',

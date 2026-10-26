@@ -860,6 +860,18 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame(['Green', 'mp4_h264', true], [$payload['background_color'], $payload['output_container_and_codec'], $payload['preserve_audio']]);
     }
 
+    public function testFluxVideoUpscaleIsFaithfulUnlessCreativeIsChosen(): void
+    {
+        // 23/10: fal applies Creative, dearer, when creativity is not sent; Yves wants Faithful by default.
+        $card = $this->falAiCard('blackforestlabs/flux-video-upscale');
+
+        [, $payload] = $this->buildVideoPayload($card, ['video' => 'https://cdn.test/source.mp4']);
+        self::assertSame(0, $payload['creativity']);
+
+        [, $payload] = $this->buildVideoPayload($card, ['video' => 'https://cdn.test/source.mp4', 'creativity' => '1']);
+        self::assertSame(1, $payload['creativity']);
+    }
+
     public function testBuildsTopazVideoUpscalePayloadFromSourceVideo(): void
     {
         $card = $this->falAiCard('fal-ai/topaz/upscale/video');
