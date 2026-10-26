@@ -59,7 +59,10 @@ final class AgentAccessRequestHandler extends Api implements RequestHandlerInter
                 : $this->agents->audience()->save($workspace, $user, $input, array_column($agents, 'id'));
 
             return new JsonResponse(
-                $settings + ['agent_list' => $agents, 'member_list' => $this->members($workspace)],
+                $settings + [
+                    'agent_list' => $agents, 'member_list' => $this->members($workspace),
+                    'team_list' => $this->agents->audience()->teams($workspace),
+                ],
                 headers: ['Cache-Control' => 'private, no-store'],
             );
         } catch (MissionException $error) {
