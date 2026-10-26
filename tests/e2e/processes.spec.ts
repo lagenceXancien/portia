@@ -54,7 +54,11 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await page.getByText(name).click();
   await expect(page.locator('.react-flow__node', { hasText: 'Valider la proposition' })).toBeVisible({ timeout: 30000 });
   await page.getByRole('button', { name: 'Attendre' }).click();
-  await expect(page.getByText('Attend le temps indiqué, puis continue.')).toBeVisible();
+  await expect(page.getByText('Attend le temps indiqué, ou un événement du dossier, puis continue.')).toBeVisible();
+  // The new block waits a time by default; it may wait for an event of the folder instead (26/10).
+  await page.getByRole('button', { name: 'Une durée' }).click();
+  await page.getByRole('button', { name: 'Une tâche terminée' }).click();
+  await expect(page.getByText('Jours', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/processes/2-dessin.png' });
 
   // Launched on a client: its tasks go in a project made for it.
@@ -83,9 +87,20 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   let state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(state.steps.brief).toMatchObject({ status: 'active', count: 2 });
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${state.steps.brief.task_id}`, { status: 'done' });
-  await page.reload();
+
+  // The approval answered from « My tasks » this time, as from the folder's tab (26/10).
+  await page.goto('/app/tasks');
+  const approval = page.locator('li', { hasText: 'Valider la proposition' }).filter({ hasText: name });
+  await expect(approval.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/4b-mes-taches.png', fullPage: true });
+  await approval.getByRole('button', { name: 'Refuser' }).click();
+  await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
+  await approval.getByRole('button', { name: 'Approuver' }).click();
+  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30000 });
+  await expect(approval).toHaveCount(0);
+
+  await page.goto(`/app/work-folders/${client.id}`);
   await page.getByRole('button', { name: 'Processus', exact: true }).click();
-  await run.getByRole('button', { name: 'Approuver' }).click();
   await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/5-termine.png', fullPage: true });
 

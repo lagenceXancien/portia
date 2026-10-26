@@ -47596,8 +47596,36 @@ msgstr "Attend la réponse du client à une présentation du dossier : approuvé
 msgid "Tells a person, in the bell and by e-mail, then goes on at once."
 msgstr "Prévient une personne, dans la cloche et par e-mail, puis continue aussitôt."
 
-msgid "Waits the time set, then goes on."
-msgstr "Attend le temps indiqué, puis continue."
+msgid "Waits the time set, or an event in the folder, then goes on."
+msgstr "Attend le temps indiqué, ou un événement du dossier, puis continue."
+
+msgctxt "label"
+msgid "Waits for"
+msgstr "Attend"
+
+msgid "A length of time"
+msgstr "Une durée"
+
+msgid "A document added to the folder"
+msgstr "Un document ajouté au dossier"
+
+msgid "A meeting transcribed"
+msgstr "Une réunion transcrite"
+
+msgid "A task completed"
+msgstr "Une tâche terminée"
+
+msgid "A folder created inside"
+msgstr "Un dossier créé à l’intérieur"
+
+msgid "Choose what “:label” waits for."
+msgstr "Choisissez ce qu’attend « :label »."
+
+msgid "Approved."
+msgstr "Approuvé."
+
+msgid "Refused. The process follows the refusal arrow."
+msgstr "Refusé. Le processus suit la flèche du refus."
 
 msgid "The process ends here."
 msgstr "Le processus se termine ici."
@@ -47849,7 +47877,7 @@ msgstr "Poste supprimé"
 
 msgctxt "input-value"
 msgid "Add a person, a team or a position"
-msgstr "Ajouter une personne, une équipe ou un poste"
+msgstr "Personne, équipe ou poste"
 
 msgid "Access in Portia"
 msgstr "Accès dans Portia"

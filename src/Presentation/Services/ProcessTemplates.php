@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\RoutineEvents;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Validation\ValidationException;
 use Throwable;
@@ -19,6 +20,10 @@ class ProcessTemplates
 {
     public const KIND = 'process';
     public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+    private const WAIT_EVENTS = [
+        RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING, RoutineEvents::TASK_COMPLETED,
+        RoutineEvents::FOLDER_CREATED,
+    ];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client'];
     private const MAX_NODES = 60;
@@ -169,6 +174,15 @@ class ProcessTemplates
 
     private static function waitConfig(array $config, string $label): array
     {
+        // Or an event of the folder (trou n°13, 26/10): the client's answer has its own block.
+        $event = (string) ($config['event'] ?? '');
+        if ($event !== '') {
+            if (!in_array($event, self::WAIT_EVENTS, true)) {
+                throw new ValidationException(__('Choose what “:label” waits for.', [':label' => $label]), 'nodes');
+            }
+
+            return ['event' => $event];
+        }
         $days = max(0, min(365, (int) ($config['days'] ?? 0)));
         $hours = max(0, min(23, (int) ($config['hours'] ?? 0)));
         if ($days === 0 && $hours === 0) {

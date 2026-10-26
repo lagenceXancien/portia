@@ -6,12 +6,16 @@ namespace Tests\Unit\Presentation;
 
 use AgentWork\Infrastructure\Persistence\AgentWorkSchema;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
+use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
 use Presentation\Services\ProcessRuns;
 use Presentation\Services\ProcessSteps;
 use Presentation\Services\ProcessTemplates;
+use Presentation\Services\TaskNotices;
 use Presentation\Validation\ValidationException;
 use RuntimeException;
 use Tests\Support\Fixtures;
@@ -90,6 +94,47 @@ final class ProcessesTest extends TestCase
             }
         }
         self::assertCount(4, ProcessTemplates::checked(self::drawing())['nodes']);
+    }
+
+    /** A « Wait » block may wait for an event of the folder rather than a time (26/10). */
+    public function testAWaitForAnEventGoesOnWhenItComesFromTheFolder(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $steps = new ProcessSteps(
+            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            $store,
+            $this->createMock(EntityManagerInterface::class),
+        );
+        $drawing = self::drawing();
+        $drawing['nodes'][1] = self::node('brief', 'wait', ['event' => 'task.completed', 'days' => 2]);
+        $wait = ProcessTemplates::checked($drawing)['nodes'][1];
+        self::assertSame(['event' => 'task.completed'], $wait['config']);
+        self::assertSame([], $steps->start([], $wait, $folder, $owner));
+
+        $workspace = (string) $folder->getWorkspace()->getId();
+        $event = static fn (string $type, string $folderId): array => $store->create(
+            'trigger_event',
+            $workspace,
+            (string) $owner->getId(),
+            bin2hex(random_bytes(6)),
+            ['type' => $type, 'folder_id' => $folderId, 'folders' => [$folderId, 'client']],
+        );
+        $since = time() - 5;
+        self::assertNull($steps->outcome($wait, ['started_at' => $since], [$folder]));
+        $event('task.completed', 'another-folder');
+        $event('meeting.transcribed', (string) $folder->getId());
+        self::assertNull($steps->outcome($wait, ['started_at' => $since], [$folder]));
+        $event('task.completed', (string) $folder->getId());
+        self::assertSame('next', $steps->outcome($wait, ['started_at' => $since], [$folder]));
+        self::assertNull($steps->outcome($wait, ['started_at' => time() + 60], [$folder]));
+
+        $drawing['nodes'][1]['config'] = ['event' => 'mission.succeeded'];
+        $this->expectException(ValidationException::class);
+        ProcessTemplates::checked($drawing);
     }
 
     private function engine(): array
