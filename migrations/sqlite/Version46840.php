@@ -6,17 +6,17 @@ namespace Migrations\Sqlite;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
-use Migrations\MySql\Version46810 as Catalogue;
+use Migrations\MySql\Version46840 as Catalogue;
 
 // Migrations are loaded by folder, not autoloaded: the roles live in the MySQL one.
-require_once __DIR__ . '/../mysql/Version46810.php';
+require_once __DIR__ . '/../mysql/Version46840.php';
 
 /**
  * Same roles as the MySQL migration (22/10). Schema and rows are guarded
  * separately: a fresh installation builds the tables from the entities and
  * runs this migration for the rows only (Installation/SchemeApi).
  */
-final class Version46810 extends AbstractMigration
+final class Version46840 extends AbstractMigration
 {
     public function getDescription(): string
     {

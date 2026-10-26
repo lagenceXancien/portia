@@ -17,7 +17,7 @@ use User\Domain\Entities\AdminRoleEntity;
  * Schema and rows are guarded separately: a fresh SQLite installation builds
  * the tables from the entities and runs this migration for the rows only.
  */
-final class Version46810 extends AbstractMigration
+final class Version46840 extends AbstractMigration
 {
     /** Fixed ids, the same on every platform, so the docs and the support can name them. */
     public const IDS = [
