@@ -7,7 +7,7 @@ namespace Tests\Unit\User;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\Migrations\AbstractMigration;
-use Migrations\MySql\Version46810 as Catalogue;
+use Migrations\MySql\Version46840 as Catalogue;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
@@ -93,8 +93,8 @@ final class AdminRoleMigrationTest extends TestCase
 
     private function migration(string $platform): AbstractMigration
     {
-        require_once dirname(__DIR__, 3) . '/migrations/' . strtolower($platform) . '/Version46810.php';
-        $class = 'Migrations\\' . $platform . '\\Version46810';
+        require_once dirname(__DIR__, 3) . '/migrations/' . strtolower($platform) . '/Version46840.php';
+        $class = 'Migrations\\' . $platform . '\\Version46840';
 
         return new $class($this->connection, new NullLogger());
     }

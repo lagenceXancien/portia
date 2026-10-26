@@ -1368,7 +1368,7 @@ export function agentThread() {
 
     rhythm() {
       const p = this.proposal || this.result || {};
-      const every = { hour: __('Hourly'), day: __('Every day'), week: __('Every week') }[p.every] || '';
+      const every = { hour: __('Hourly'), day: __('Every day'), week: __('Every week'), month: __('Every month'), quarter: __('Every quarter') }[p.every] || '';
       const first = p.first_run ? new Date(p.first_run) : null;
       const from = first && !isNaN(first) ? first.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
       const until = p.until ? new Date(p.until + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';

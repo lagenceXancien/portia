@@ -349,6 +349,8 @@
                 <option value="day" :selected="routineForm.every === 'day'">{{ __('Every day') }}</option>
                 <option value="weekdays" :selected="routineForm.every === 'weekdays'">{{ __('Weekdays') }}</option>
                 <option value="week" :selected="routineForm.every === 'week'">{{ __('Every week') }}</option>
+                <option value="month" :selected="routineForm.every === 'month'">{{ __('Every month') }}</option>
+                <option value="quarter" :selected="routineForm.every === 'quarter'">{{ __('Every quarter') }}</option>
                 <option value="once" :selected="routineForm.every === 'once'">{{ __('Once') }}</option>
                 <option value="none" :selected="routineForm.every === 'none'">{{ __('No schedule') }}</option>
               </select>
@@ -357,6 +359,13 @@
               <label for="routine-weekday">{{ p__('label', 'Day') }}</label>
               <select id="routine-weekday" class="mt-2 input" x-model.number="routineForm.weekday">
                 <template x-for="day in weekdayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.weekday"></option></template>
+              </select>
+            </div>
+            {# Trou n°11: the day of a monthly or quarterly routine, 1 to 28 or the last. #}
+            <div x-show="routineForm.every === 'month' || routineForm.every === 'quarter'">
+              <label for="routine-month-day">{{ p__('label', 'Day of the month') }}</label>
+              <select id="routine-month-day" class="mt-2 input" x-model.number="routineForm.month_day">
+                <template x-for="day in monthDayOptions()" :key="day.value"><option :value="day.value" x-text="day.label" :selected="day.value === routineForm.month_day"></option></template>
               </select>
             </div>
             <div x-show="routineForm.every === 'once'">
@@ -378,8 +387,8 @@
       <div class="flex flex-col gap-2 -mt-6">
         <template x-for="event in routineForm.events" :key="event">
           <div class="flex gap-3 items-center box">
-            <i class="text-lg ti ti-file-plus text-content-dimmed" aria-hidden="true"></i>
-            <div class="grow min-w-0"><p class="font-semibold" x-text="eventLabel(event)"></p><p class="text-sm text-content-dimmed">{{ __('In the routine’s folder. The document received is attached to the run.') }}</p></div>
+            <i class="text-lg ti text-content-dimmed" :class="'ti-' + eventChoice(event).icon" aria-hidden="true"></i>
+            <div class="grow min-w-0"><p class="font-semibold" x-text="eventLabel(event)"></p><p class="text-sm text-content-dimmed" x-text="eventChoice(event).hint"></p></div>
             <button type="button" class="text-content-dimmed hover:text-content" @click="removeEvent(event)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', eventLabel(event))"><i class="ti ti-x"></i></button>
           </div>
         </template>
@@ -389,6 +398,8 @@
             <div class="grow min-w-0">
               <p class="font-semibold">{{ __('Call through the API') }}</p>
               <p class="text-sm text-content-dimmed" x-show="!routineForm.api_hint">{{ __('The token will be generated when you save.') }}</p>
+              {# Trou n°12: an e-mail received starts a routine through Power Automate, which the agency already has. #}
+              <p class="text-sm text-content-dimmed">{{ __('To start it when an e-mail arrives, call this address from Power Automate.') }}</p>
               <p class="text-sm text-content-dimmed" x-show="routineForm.api_hint"><span>{{ __('Token ending in') }}</span> <span class="font-mono" x-text="routineForm.api_hint"></span></p>
               <label class="flex gap-2 items-center mt-2 text-sm cursor-pointer" x-show="routineForm.api_hint"><input type="checkbox" class="checkbox" x-model="routineForm.api_regenerate"><span>{{ __('Replace the token when saving') }}</span></label>
             </div>
@@ -457,6 +468,10 @@
             <input type="checkbox" class="checkbox mt-0.5" x-model="routineForm.notify_only_when">
             <span><span class="block text-sm">{{ __('Only when there’s something to report') }}</span><span class="block text-sm text-content-dimmed">{{ __('For a routine that monitors something: no message when the Agent found nothing new.') }}</span></span>
           </label>
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'routineForm.recipients', folder: 'routineForm.folder_id', muted: 'routineForm.muted', owner: '$store.user.id',
+            hint: __('They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation.'),
+          } only %}
         </div>
       </div>
 
@@ -857,6 +872,13 @@
             <ul class="info mt-2"><li>{{ __('Checking more often picks up changes sooner, but uses more of your quota.') }}</li></ul>
           </div>
 
+          {# Trou n°14: on the pages watched, every passage that changed, without the AI's sorting. #}
+          <label class="flex gap-4 justify-between items-center cursor-pointer" x-show="selectedWatch.mode !== 'topic'">
+            <span><span class="block label">{{ __('Report every change of the page') }}</span><span class="block text-sm text-content-dimmed">{{ __('Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored.') }}</span></span>
+            <input type="checkbox" class="sr-only peer" x-model="selectedWatch.every_change">
+            <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+          </label>
+
           <label class="flex gap-4 justify-between items-center cursor-pointer">
             <span><span class="block label">{{ __('Notify me immediately about critical information') }}</span><span class="block text-sm text-content-dimmed">{{ __('An alert is only sent when the information is reliable and confirmed enough.') }}</span></span>
             <input type="checkbox" class="sr-only peer" x-model="selectedWatch.notify_urgent">
@@ -868,6 +890,11 @@
             <input type="checkbox" class="sr-only peer" x-model="selectedWatch.digest_enabled">
             <span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
           </label>
+
+          {% include "/snippets/alert-recipients.twig" with {
+            list: 'selectedWatch.alert_recipients', folder: 'selectedWatch.folder_id', muted: 'selectedWatch.muted_recipients', owner: 'selectedWatch.owner_user_id',
+            hint: __('They receive the critical alerts and the daily summary too, in their bell and by e-mail.'),
+          } only %}
 
           <div class="grid gap-4 sm:grid-cols-2" x-show="selectedWatch.digest_enabled" x-cloak>
             <div>

@@ -71,6 +71,12 @@ final class UpdateWatchCommandHandler
                 $options->digestTime ?? $watch->getDigestTime(),
             );
         }
+        if ($options->alertRecipients !== null) {
+            $watch->setAlertRecipients($options->alertRecipients);
+        }
+        if ($options->everyChange !== null) {
+            $watch->reportEveryChange($options->everyChange);
+        }
         match ($options->status) {
             null => null,
             'active' => $watch->activate(),

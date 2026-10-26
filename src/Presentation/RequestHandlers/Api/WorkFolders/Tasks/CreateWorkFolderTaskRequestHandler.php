@@ -19,6 +19,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Resources\Api\WorkFolderTaskResource;
+use Presentation\Services\TaskNotices;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -43,7 +44,9 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderTaskRepositoryInterface $tasks,
         private LibraryItemRepositoryInterface $documents,
-        private EditorDocumentFormatter $formatter
+        private EditorDocumentFormatter $formatter,
+        private ?TaskAssignee $assignees = null,
+        private ?TaskNotices $notices = null,
     ) {
     }
 
@@ -56,6 +59,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             'priority' => 'sometimes|string|in:low,normal,high,urgent',
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
+            'assignee_id' => 'sometimes|nullable|uuid',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
@@ -83,6 +87,9 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             ->setRemindAt($this->date(property_exists($payload, 'remind_at') ? $payload->remind_at : null, 'remind_at'))
             ->setSortOrder(property_exists($payload, 'sort_order') ? (int) $payload->sort_order : 0)
             ->setMetadata(property_exists($payload, 'metadata') ? $payload->metadata : null);
+        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+            $task->setAssignee($this->assignees->resolve($payload->assignee_id, $folder));
+        }
 
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
         $document
@@ -98,6 +105,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
 
         $this->documents->add($document);
         $this->tasks->add($task)->flush();
+        $this->notices?->assigned($task, $user);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user), StatusCode::CREATED);
     }

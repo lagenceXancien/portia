@@ -74,6 +74,8 @@
 						<option value="day">{{ __('Every day') }}</option>
 						<option value="weekdays">{{ __('Weekdays') }}</option>
 						<option value="week">{{ __('Every week') }}</option>
+						<option value="month">{{ __('Every month') }}</option>
+						<option value="quarter">{{ __('Every quarter') }}</option>
 						<option value="none">{{ __('No schedule') }}</option>
 					</select>
 				</div>
@@ -83,6 +85,14 @@
 					<select id="template-weekday" class="mt-2 input" x-model.number="form.weekday">
 						<template x-for="day in [1, 2, 3, 4, 5, 6, 7]" :key="day">
 							<option :value="day" :selected="day === Number(form.weekday)" x-text="new Date(Date.UTC(2024, 0, day)).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long', timeZone: 'UTC' })"></option>
+						</template>
+					</select>
+				</div>
+				<div x-show="form.every === 'month' || form.every === 'quarter'">
+					<label for="template-month-day">{{ p__('label', 'Day of the month') }}</label>
+					<select id="template-month-day" class="mt-2 input" x-model.number="form.month_day">
+						<template x-for="day in monthDayOptions()" :key="day.value">
+							<option :value="day.value" :selected="day.value === Number(form.month_day)" x-text="day.label"></option>
 						</template>
 					</select>
 				</div>

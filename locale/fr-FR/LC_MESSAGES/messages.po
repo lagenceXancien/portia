@@ -47277,3 +47277,815 @@ msgstr "Retour au tableau de bord"
 
 msgid "Your admin role lets you see this page, not change it."
 msgstr "Votre rôle admin vous permet de voir cette page, pas de la modifier."
+
+msgid ":name gave you the task “:title”"
+msgstr ":name vous a confié la tâche « :title »"
+
+msgid "Reminder: “:title”"
+msgstr "Rappel : « :title »"
+
+msgid "Due :date"
+msgstr "Échéance le :date"
+
+msgid "to see the task. Sign-in required."
+msgstr "pour voir la tâche. Connexion requise."
+
+msgid "Unknown person."
+msgstr "Personne inconnue."
+
+msgid "This person cannot see the folder. Share it with them first."
+msgstr "Cette personne n’a pas accès au dossier. Partagez-le-lui d’abord."
+
+msgctxt "button"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "nav"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "title"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "heading"
+msgid "My tasks"
+msgstr "Mes tâches"
+
+msgctxt "label"
+msgid "Assignee"
+msgstr "Responsable"
+
+msgctxt "label"
+msgid "Late"
+msgstr "En retard"
+
+msgid "No open task is yours in this folder."
+msgstr "Aucune tâche ouverte ne vous est confiée dans ce dossier."
+
+msgid "The open tasks you must do, in every folder. The earliest due date first."
+msgstr "Les tâches ouvertes qui vous sont confiées, dans tous les dossiers. Les échéances les plus proches d’abord."
+
+msgid "When someone gives you a task, it shows up here."
+msgstr "Quand on vous confie une tâche, elle apparaît ici."
+
+msgid "Task completed."
+msgstr "Tâche terminée."
+
+msgid "The routine “:name”: :outcome."
+msgstr "La routine « :name » : :outcome."
+
+msgid "The routine “:name” skipped a run: :reason."
+msgstr "La routine « :name » a sauté une exécution : :reason."
+
+msgid "The routine “:name” no longer runs: :reason."
+msgstr "La routine « :name » ne tourne plus : :reason."
+
+msgid "to see its work. Sign-in required."
+msgstr "pour voir son travail. Connexion requise."
+
+msgid "Only its creator can resume or edit it. Sign-in required."
+msgstr "Seule la personne qui l’a créée peut la relancer ou la modifier. Connexion requise."
+
+msgid "You receive this alert because its creator added you."
+msgstr "Vous recevez cette alerte parce que la personne qui l’a créée vous a ajouté."
+
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgctxt "title"
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgctxt "heading"
+msgid "Stop receiving these alerts"
+msgstr "Ne plus recevoir ces alertes"
+
+msgid "New signal from the watch “:name”"
+msgstr "Nouveau signal de la veille « :name »"
+
+msgid "The digest of the watch “:name” is ready"
+msgstr "Le résumé de la veille « :name » est prêt"
+
+msgid "You will no longer be told when it runs. Its creator keeps receiving them and sees that you left."
+msgstr "Vous ne serez plus prévenu de ses résultats. La personne qui l’a créée continue de les recevoir et voit que vous vous êtes retiré."
+
+msgctxt "button"
+msgid "Stop receiving them"
+msgstr "Ne plus les recevoir"
+
+msgid "You will no longer receive the alerts of “:name”."
+msgstr "Vous ne recevrez plus les alertes de « :name »."
+
+msgid "You will no longer receive these alerts."
+msgstr "Vous ne recevrez plus ces alertes."
+
+msgid "Everyone in this team"
+msgstr "Toutes les personnes de cette équipe"
+
+msgid "No longer sees the folder"
+msgstr "N’a plus accès au dossier"
+
+msgid "Also tell"
+msgstr "Prévenir aussi"
+
+msgctxt "label"
+msgid "Also tell"
+msgstr "Prévenir aussi"
+
+msgid "Choose a folder first: only the people who can see it can be told."
+msgstr "Choisissez d’abord un dossier : seules les personnes qui y ont accès peuvent être prévenues."
+
+msgctxt "input-value"
+msgid "Add a person or a team"
+msgstr "Ajouter une personne ou une équipe"
+
+msgid "Asked to stop receiving them:"
+msgstr "Se sont retirés :"
+
+msgid "They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation."
+msgstr "Ils reçoivent le même message dans leur cloche et par e-mail, avec un lien vers le dossier, jamais vers votre conversation."
+
+msgid "They receive the critical alerts and the daily summary too, in their bell and by e-mail."
+msgstr "Ils reçoivent aussi les alertes critiques et le résumé du jour, dans leur cloche et par e-mail."
+
+msgid "Choose a folder to tell other people: only those who can see it are told."
+msgstr "Choisissez un dossier pour prévenir d’autres personnes : seules celles qui y ont accès sont prévenues."
+
+msgid "Some of the people to tell could not be read. Remove them and add them again."
+msgstr "Certaines personnes à prévenir n’ont pas pu être lues. Retirez-les puis ajoutez-les de nouveau."
+
+msgid "Invalid alert recipients."
+msgstr "Destinataires des alertes non valides."
+
+msgid "Nobody else can see this folder: share it, or create a team, to tell someone."
+msgstr "Personne d’autre n’a accès à ce dossier : partagez-le, ou créez une équipe, pour prévenir quelqu’un."
+
+msgctxt "button"
+msgid "Tracking"
+msgstr "Suivi"
+
+msgctxt "heading"
+msgid "Clients"
+msgstr "Clients"
+
+msgctxt "label"
+msgid "Open tasks"
+msgstr "Tâches ouvertes"
+
+msgctxt "label"
+msgid "Due this week"
+msgstr "À rendre cette semaine"
+
+msgctxt "label"
+msgid "Credits this month"
+msgstr "Crédits ce mois"
+
+msgid "Open: :count"
+msgstr "Ouvertes : :count"
+
+msgid "Late: :count"
+msgstr "En retard : :count"
+
+msgid "This week: :count"
+msgstr "Cette semaine : :count"
+
+msgctxt "heading"
+msgid "Late"
+msgstr "En retard"
+
+msgctxt "heading"
+msgid "Due this week"
+msgstr "À rendre cette semaine"
+
+msgctxt "heading"
+msgid "Workload"
+msgstr "Charge par personne"
+
+msgid "Nothing is late."
+msgstr "Rien n’est en retard."
+
+msgid "Nothing is due in the next seven days."
+msgstr "Rien n’est à rendre dans les sept prochains jours."
+
+msgid "No assignee"
+msgstr "Sans responsable"
+
+msgid "The tracking could not be read. Try again in a moment."
+msgstr "Le suivi n’a pas pu être lu. Réessayez dans un instant."
+
+msgid "On the last day of every month at :time"
+msgstr "Le dernier jour de chaque mois à :time"
+
+msgid "On the :day of every month at :time"
+msgstr "Le :day de chaque mois à :time"
+
+msgid "On the last day of every quarter at :time"
+msgstr "Le dernier jour de chaque trimestre (mars, juin, septembre, décembre) à :time"
+
+msgid "On the :day of January, April, July and October at :time"
+msgstr "Le :day janvier, avril, juillet et octobre à :time"
+
+msgid "Last day"
+msgstr "Dernier jour"
+
+msgid "Every month"
+msgstr "Chaque mois"
+
+msgid "Every quarter"
+msgstr "Chaque trimestre"
+
+msgctxt "label"
+msgid "Day of the month"
+msgstr "Jour du mois"
+
+msgid "In the routine’s folder or one below it. The document received is attached to the run."
+msgstr "Dans le dossier de la routine ou un dossier en dessous. Le document reçu est joint à l’exécution."
+
+msgid "Meeting transcript filed"
+msgstr "Une réunion transcrite arrive"
+
+msgid "A transcript filed in the routine’s folder or one below it. It is attached to the run."
+msgstr "Une transcription rangée dans le dossier de la routine ou un dossier en dessous. Elle est jointe à l’exécution."
+
+msgid "The client approves a presentation"
+msgstr "Le client approuve une présentation"
+
+msgid "A presentation of the routine’s folder or one below it. The run is told which one."
+msgstr "Une présentation du dossier de la routine ou d’un dossier en dessous. L’exécution sait laquelle."
+
+msgid "The client asks for changes"
+msgstr "Le client demande des modifications"
+
+msgid "A presentation of the routine’s folder or one below it. The run gets the client’s comment."
+msgstr "Une présentation du dossier de la routine ou d’un dossier en dessous. L’exécution reçoit le commentaire du client."
+
+msgid "A task is completed"
+msgstr "Une tâche est terminée"
+
+msgid "A task of the routine’s folder or one below it. Its document is attached to the run."
+msgstr "Une tâche du dossier de la routine ou d’un dossier en dessous. Son document est joint à l’exécution."
+
+msgid "A folder is created"
+msgstr "Un dossier est créé"
+
+msgid "A folder created inside the routine’s folder or one below it. It is attached to the run."
+msgstr "Un dossier créé dans le dossier de la routine ou un dossier en dessous. Il est joint à l’exécution."
+
+msgid "To start it when an e-mail arrives, call this address from Power Automate."
+msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
+
+msgid "This run was started by a document arriving in the folder: it is the first attached document."
+msgstr "Cette exécution a été lancée par l’arrivée d’un document dans le dossier : c’est le premier document joint."
+
+msgid "This run was started by a SharePoint document becoming ready in the folder: it is the first attached document."
+msgstr "Cette exécution a été lancée par un document SharePoint devenu prêt dans le dossier : c’est le premier document joint."
+
+msgid "This run was started by a meeting transcript arriving in the folder: it is the first attached document."
+msgstr "Cette exécution a été lancée par l’arrivée d’une réunion transcrite dans le dossier : c’est le premier document joint."
+
+msgid "This run was started by the client approving the presentation “:title”."
+msgstr "Cette exécution a été lancée par l’approbation de la présentation « :title » par le client."
+
+msgid "This run was started by the client asking for changes to the presentation “:title”: “:message”"
+msgstr "Cette exécution a été lancée par une demande de modifications du client sur la présentation « :title » : « :message »"
+
+msgid "This run was started by the task “:title” being completed: its document is the first attached document."
+msgstr "Cette exécution a été lancée par la tâche « :title », qui vient d’être terminée : son document est le premier document joint."
+
+msgid "This run was started by the folder “:title” being created: it is the first attached source."
+msgstr "Cette exécution a été lancée par la création du dossier « :title » : c’est la première source jointe."
+
+msgid "An Agent of this process cannot work on its own yet."
+msgstr "Un Agent de ce processus ne peut pas encore travailler seul."
+
+msgid "This step no longer waits for an answer."
+msgstr "Cette étape n’attend plus de réponse."
+
+msgid "Only the person this step was given to answers it."
+msgstr "Seule la personne à qui cette étape a été confiée peut y répondre."
+
+msgid "Unknown run."
+msgstr "Lancement introuvable."
+
+msgid "A process starts on a client or a project."
+msgstr "Un processus se lance sur un client ou un projet."
+
+msgid "Unknown process."
+msgstr "Processus introuvable."
+
+msgid "Give the process a name."
+msgstr "Donnez un nom au processus."
+
+msgid "A process holds at most 60 blocks."
+msgstr "Un processus compte au plus 60 blocs."
+
+msgid "A block is not valid."
+msgstr "Un bloc n’est pas valide."
+
+msgid "Choose who handles “:label”."
+msgstr "Choisissez qui s’occupe de « :label »."
+
+msgid "Choose the Agent and its instruction for “:label”."
+msgstr "Choisissez l’Agent et sa consigne pour « :label »."
+
+msgid "Say how long “:label” waits."
+msgstr "Indiquez combien de temps « :label » attend."
+
+msgid "An arrow joins nothing."
+msgstr "Une flèche ne relie rien."
+
+msgid "An arrow leaving a yes / no block must say yes or no."
+msgstr "Une flèche qui part d’un bloc oui / non doit dire oui ou non."
+
+msgid "A process has exactly one start."
+msgstr "Un processus a un seul départ."
+
+msgid "Nothing comes back to the start, nothing leaves an end."
+msgstr "Aucune flèche ne revient au départ, aucune ne part d’une fin."
+
+msgid "“:label” is not joined to the start."
+msgstr "« :label » n’est pas relié au départ."
+
+msgid "A process needs an end."
+msgstr "Un processus a besoin d’une fin."
+
+msgid "A loop must go back through a yes / no block."
+msgstr "Une boucle doit repasser par un bloc oui / non."
+
+msgid "The process “:name” stopped at “:step”."
+msgstr "Le processus « :name » s’est arrêté à « :step »."
+
+msgctxt "nav"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "title"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "heading"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "button"
+msgid "Processes"
+msgstr "Processus"
+
+msgctxt "process"
+msgid "Yes"
+msgstr "Oui"
+
+msgctxt "process"
+msgid "No"
+msgstr "Non"
+
+msgctxt "label"
+msgid "Who"
+msgstr "Qui"
+
+msgid "Whoever launches the process"
+msgstr "La personne qui lance le processus"
+
+msgid "A position"
+msgstr "Un poste"
+
+msgid "A person"
+msgstr "Une personne"
+
+msgid "Choose…"
+msgstr "Choisir…"
+
+msgid "No position yet. Positions are set in Settings › Agents."
+msgstr "Aucun poste pour l’instant. Les postes se règlent dans Réglages › Agents."
+
+msgid "Due in (days, 0 = no date)"
+msgstr "Échéance (en jours, 0 = sans date)"
+
+msgctxt "label"
+msgid "Message"
+msgstr "Message"
+
+msgid "No Agent may work on its own yet. An admin allows it in the Agent’s settings."
+msgstr "Aucun Agent ne peut encore travailler seul. Un administrateur l’autorise dans les réglages de l’Agent."
+
+msgctxt "label"
+msgid "Instruction"
+msgstr "Consigne"
+
+msgid "Credit limit (empty = sized by Portia)"
+msgstr "Plafond de crédits (vide = calculé par Portia)"
+
+msgctxt "label"
+msgid "Hours"
+msgstr "Heures"
+
+msgctxt "button"
+msgid "Remove the block"
+msgstr "Retirer le bloc"
+
+msgid "The process is saved."
+msgstr "Le processus est enregistré."
+
+msgid "Name of the process"
+msgstr "Nom du processus"
+
+msgid "What it is for (optional)"
+msgstr "À quoi il sert (facultatif)"
+
+msgid "Remove “:name”? The runs already launched go on."
+msgstr "Retirer « :name » ? Les processus déjà lancés continuent."
+
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Processus d’un dossier."
+
+msgctxt "button"
+msgid "New process"
+msgstr "Nouveau processus"
+
+msgctxt "heading"
+msgid "No process yet"
+msgstr "Aucun processus"
+
+msgid "Draw the first one: from a new lead to the project’s kick-off, for instance."
+msgstr "Dessinez le premier : du nouveau prospect au lancement du projet, par exemple."
+
+msgid "The workspace’s managers draw them."
+msgstr "Les gestionnaires de l’espace les dessinent."
+
+msgid ":count blocks"
+msgstr ":count blocs"
+
+msgid "Where the process begins, once launched on a folder."
+msgstr "Le point de départ, une fois le processus lancé sur un dossier."
+
+msgid "A task given to a person. The process goes on when it is done."
+msgstr "Une tâche confiée à une personne. Le processus continue quand elle est terminée."
+
+msgid "An Agent works on the folder with this instruction. The process goes on when it has finished."
+msgstr "Un Agent travaille sur le dossier avec cette consigne. Le processus continue quand il a fini."
+
+msgid "A person approves or refuses, with a reason. Each answer has its own arrow."
+msgstr "Une personne approuve ou refuse, avec une raison. Chaque réponse a sa flèche."
+
+msgid "Waits for the client’s answer to a presentation of the folder: approved, or changes asked for."
+msgstr "Attend la réponse du client à une présentation du dossier : approuvée, ou modifications demandées."
+
+msgid "Tells a person, in the bell and by e-mail, then goes on at once."
+msgstr "Prévient une personne, dans la cloche et par e-mail, puis continue aussitôt."
+
+msgid "Waits the time set, or an event in the folder, then goes on."
+msgstr "Attend le temps indiqué, ou un événement du dossier, puis continue."
+
+msgctxt "label"
+msgid "Waits for"
+msgstr "Attend"
+
+msgid "A length of time"
+msgstr "Une durée"
+
+msgid "A document added to the folder"
+msgstr "Un document ajouté au dossier"
+
+msgid "A meeting transcribed"
+msgstr "Une réunion transcrite"
+
+msgid "A task completed"
+msgstr "Une tâche terminée"
+
+msgid "A folder created inside"
+msgstr "Un dossier créé à l’intérieur"
+
+msgid "Choose what “:label” waits for."
+msgstr "Choisissez ce qu’attend « :label »."
+
+msgid "Approved."
+msgstr "Approuvé."
+
+msgid "Refused. The process follows the refusal arrow."
+msgstr "Refusé. Le processus suit la flèche du refus."
+
+msgid "The process ends here."
+msgstr "Le processus se termine ici."
+
+msgctxt "process-block"
+msgid "Start"
+msgstr "Départ"
+
+msgctxt "process-block"
+msgid "Task"
+msgstr "Tâche"
+
+msgctxt "process-block"
+msgid "Agent"
+msgstr "Agent"
+
+msgctxt "process-block"
+msgid "Approval"
+msgstr "Validation"
+
+msgctxt "process-block"
+msgid "Client’s answer"
+msgstr "Avis du client"
+
+msgctxt "process-block"
+msgid "Notify"
+msgstr "Prévenir"
+
+msgctxt "process-block"
+msgid "Wait"
+msgstr "Attendre"
+
+msgctxt "process-block"
+msgid "End"
+msgstr "Fin"
+
+msgid "The process is launched."
+msgstr "Le processus est lancé."
+
+msgid "Say why you refuse: the person who redoes the step will read it."
+msgstr "Dites pourquoi vous refusez : la personne qui reprend l’étape le lira."
+
+msgid "Stop this process? The tasks already given stay."
+msgstr "Arrêter ce processus ? Les tâches déjà confiées restent."
+
+msgctxt "process"
+msgid "Not reached"
+msgstr "Pas encore atteinte"
+
+msgctxt "process"
+msgid "Waiting for the client"
+msgstr "En attente du client"
+
+msgctxt "process"
+msgid "The Agent is working"
+msgstr "L’Agent travaille"
+
+msgctxt "process"
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "With :name"
+msgstr "Chez :name"
+
+msgctxt "process"
+msgid "Under way"
+msgstr "En cours"
+
+msgctxt "process"
+msgid "Approved"
+msgstr "Approuvée"
+
+msgctxt "process"
+msgid "Refused"
+msgstr "Refusée"
+
+msgctxt "process"
+msgid "Done"
+msgstr "Faite"
+
+msgid "No one can take this step: nobody holds the position, or the person cannot see the folder."
+msgstr "Personne ne peut prendre cette étape : aucun membre n’occupe le poste, ou la personne ne voit pas le dossier."
+
+msgid "The Agent could not finish. Look at its work in Agents, then launch the process again."
+msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis relancez le processus."
+
+msgid "Agents are not available in this workspace."
+msgstr "Les Agents ne sont pas disponibles dans cet espace."
+
+msgid "The step’s task was deleted."
+msgstr "La tâche de cette étape a été supprimée."
+
+msgid "This step came back too many times."
+msgstr "Cette étape est revenue trop de fois."
+
+msgid "The process stopped here."
+msgstr "Le processus s’est arrêté ici."
+
+msgctxt "process"
+msgid "Finished"
+msgstr "Terminé"
+
+msgctxt "process"
+msgid "Stopped"
+msgstr "Arrêté"
+
+msgctxt "process"
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Launch a process on this folder"
+msgstr "Lancer un processus sur ce dossier"
+
+msgctxt "label"
+msgid "Process"
+msgstr "Processus"
+
+msgctxt "button"
+msgid "Launch"
+msgstr "Lancer"
+
+msgid "No process yet."
+msgstr "Aucun processus pour l’instant."
+
+msgid "Draw one in Processes."
+msgstr "Dessinez-en un dans Processus."
+
+msgid "Launched on :date"
+msgstr "Lancé le :date"
+
+msgctxt "button"
+msgid "Stop"
+msgstr "Arrêter"
+
+msgid "Reason (required to refuse)"
+msgstr "Raison (obligatoire pour refuser)"
+
+msgctxt "button"
+msgid "Refuse"
+msgstr "Refuser"
+
+msgctxt "process-starter"
+msgid "From a new lead to the project’s kick-off"
+msgstr "Nouveau prospect → lancement du projet"
+
+msgid "Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project."
+msgstr "Qualifier le prospect, préparer et valider la proposition, attendre la réponse du client, puis lancer le projet."
+
+msgid "Qualify the lead"
+msgstr "Qualifier le prospect"
+
+msgid "Prepare the discovery note"
+msgstr "Préparer la note de découverte"
+
+msgid "Read what the folder holds about this lead and write a one-page discovery note: what they do, their stakes, what they need from us, and the questions to ask at the next meeting."
+msgstr "Lis ce que le dossier contient sur ce prospect et rédige une note de découverte d’une page : son activité, ses enjeux, ce qu’il attend de nous, et les questions à poser au prochain rendez-vous."
+
+msgid "Write the proposal"
+msgstr "Rédiger la proposition"
+
+msgid "Approve the proposal internally"
+msgstr "Valider la proposition en interne"
+
+msgid "The client’s answer"
+msgstr "Réponse du client"
+
+msgid "Announce the project is won"
+msgstr "Annoncer que le projet est gagné"
+
+msgid "The client approved the proposal: the project starts."
+msgstr "Le client a approuvé la proposition : le projet démarre."
+
+msgid "Organise the kick-off meeting"
+msgstr "Organiser la réunion de lancement"
+
+msgctxt "process-starter"
+msgid "Empty drawing"
+msgstr "Dessin vide"
+
+msgid "A start and an end: add the blocks yourself."
+msgstr "Un départ et une fin : ajoutez les blocs vous-même."
+
+msgid "Or describe it, and the AI draws it"
+msgstr "Ou décrivez-le, et l’IA le dessine"
+
+msgid "For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told."
+msgstr "Par exemple : quand un client signe, le chef de projet ouvre le projet, un Agent prépare le planning, la direction le valide, puis on prévient le client."
+
+msgid "The AI is drawing the process…"
+msgstr "L’IA dessine le processus…"
+
+msgctxt "button"
+msgid "Draw it"
+msgstr "Dessiner"
+
+msgid "Describe the process to draw."
+msgstr "Décrivez le processus à dessiner."
+
+msgid "The AI could not draw this process. Try again, or describe it differently."
+msgstr "L’IA n’a pas pu dessiner ce processus. Réessayez, ou décrivez-le autrement."
+
+msgid "Added on the page: “:after”"
+msgstr "Ajouté sur la page : « :after »"
+
+msgid "Removed from the page: “:before”"
+msgstr "Retiré de la page : « :before »"
+
+msgid "Changed on the page: “:before” → “:after”"
+msgstr "Modifié sur la page : « :before » → « :after »"
+
+msgid "The page of your watch “:name” has changed"
+msgstr "La page de votre veille « :name » a changé"
+
+msgid "The page of the watch “:name” has changed"
+msgstr "La page de la veille « :name » a changé"
+
+msgid "[Page changed] :name"
+msgstr "[Page modifiée] :name"
+
+msgid "The page watched by <strong>:name</strong> has changed. Before and after:"
+msgstr "La page surveillée par <strong>:name</strong> a changé. Avant et après :"
+
+msgid "Open the page"
+msgstr "Ouvrir la page"
+
+msgid "Report every change of the page"
+msgstr "Signaler tout changement de la page"
+
+msgid "Each passage that changed, with its before and after, in your bell and by e-mail. Dates, times and counters are ignored."
+msgstr "Chaque passage modifié, avec son avant et son après, dans votre cloche et par e-mail. Les dates, heures et compteurs sont ignorés."
+
+msgid "Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting."
+msgstr "Tout le monde agira avec ce compte : les droits de chacun dans l’outil ne s’appliquent plus, et l’outil ne voit qu’un seul utilisateur. Si chacun peut avoir sa propre clé, laissez ce champ vide : chacun saisira la sienne en se connectant."
+
+msgid ":count actions offered to the AI out of :total"
+msgstr ":count actions proposées à l’IA sur :total"
+
+msgid "The AI receives at most 20 actions per app: beyond that it gets lost. Those you set to Always or Needs approval go first; set one to Never to free its place."
+msgstr "L’IA reçoit au plus 20 actions par application : au-delà, elle s’y perd. Celles que vous réglez sur « Toujours autoriser » ou « Nécessite une approbation » passent en premier ; mettez-en une sur « Ne jamais autoriser » pour libérer sa place."
+
+msgid "Not offered to the AI: the limit of 20 is reached."
+msgstr "Pas proposée à l’IA : la limite de 20 est atteinte."
+
+msgid "Whoever holds this position"
+msgstr "Les titulaires de ce poste"
+
+msgid "Position deleted"
+msgstr "Poste supprimé"
+
+msgctxt "input-value"
+msgid "Add a person, a team or a position"
+msgstr "Personne, équipe ou poste"
+
+msgid "Access in Portia"
+msgstr "Accès dans Portia"
+
+msgid "What this agent may open and change in Portia. It never sees more than the person who launches it."
+msgstr "Ce que cet agent peut ouvrir et modifier dans Portia. Il ne voit jamais plus que la personne qui le lance."
+
+msgid "Folders and tasks"
+msgstr "Dossiers et tâches"
+
+msgid "Folder tracking and content; organising a client folder."
+msgstr "Suivi et contenu des dossiers ; organisation d’un dossier client."
+
+msgid "Pages"
+msgstr "Pages"
+
+msgid "The page it is launched from."
+msgstr "La page d’où il est lancé."
+
+msgid "Attached documents; deliverables it files."
+msgstr "Documents joints ; livrables qu’il dépose."
+
+msgid "Workspace documents"
+msgstr "Documents de l’espace"
+
+msgid "Searching SharePoint documents; filing a file there."
+msgstr "Recherche dans les documents SharePoint ; dépôt d’un fichier."
+
+msgid "Images, videos, voices and music it creates."
+msgstr "Images, vidéos, voix et musiques qu’il crée."
+
+msgctxt "portia-access"
+msgid "No access"
+msgstr "Aucun accès"
+
+msgctxt "portia-access"
+msgid "Read only"
+msgstr "Lecture seule"
+
+msgctxt "portia-access"
+msgid "Read, and change with approval"
+msgstr "Lecture, et modification avec accord"
+
+msgctxt "portia-access"
+msgid "Read and change"
+msgstr "Lecture et modification"
+
+msgid "Search beyond the folder when it holds no document"
+msgstr "Chercher au-delà du dossier quand il ne contient aucun document"
+
+msgid "With approval, each change waits for the person’s answer in the chat; in a routine, where no one answers, the change is refused."
+msgstr "Avec accord, chaque modification attend la réponse de la personne dans le chat ; dans une Routine, où personne ne répond, la modification est refusée."
+
+msgctxt "heading"
+msgid "Members"
+msgstr "Membres"
+
+msgctxt "button"
+msgid "Add a member"
+msgstr "Ajouter un membre"
+
+msgctxt "label"
+msgid "Creator"
+msgstr "Créateur"
+
+msgid "Members see this team, its clients and their folders. The others do not see it."
+msgstr "Les membres voient cette équipe, ses clients et leurs dossiers. Les autres ne la voient pas."
+
+msgid "Shared with the whole workspace: every member sees it."
+msgstr "Partagée avec tout l’espace de travail : chaque membre la voit."
+
+msgid "No one else sees this team yet. Add its members."
+msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."

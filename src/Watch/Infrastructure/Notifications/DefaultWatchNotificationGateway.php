@@ -7,6 +7,8 @@ namespace Watch\Infrastructure\Notifications;
 use InvalidArgumentException;
 use Override;
 use Presentation\Security\CanonicalPublicUrl;
+use Presentation\Services\AlertRecipients;
+use User\Domain\Entities\UserEntity;
 use Shared\Infrastructure\Email\EmailService;
 use Watch\Domain\Entities\WatchAlertEntity;
 use Watch\Domain\Entities\WatchDigestEntity;
@@ -21,21 +23,71 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         private CanonicalPublicUrl $publicUrls,
         private ?\Shared\Infrastructure\Notifications\Notifications $notifications = null,
         private ?\Shared\Infrastructure\I18n\LocaleTranslator $locales = null,
+        private ?AlertRecipients $recipients = null,
     ) {
     }
 
-    /** The app's own channel is the bell (e21). */
-    private function bell(WatchEntity $watch, string $title, ?string $body): void
+    /** The app's own channel is the bell (e21); those the creator added get it too (trou n°9). */
+    private function bell(WatchEntity $watch, string $title, string $sharedTitle, ?string $body): void
     {
-        $recipient = $watch->getOwner() ?? $watch->getWorkspace()->getOwner();
-        $this->notifications?->notify(
-            (string) $recipient->getId(),
-            (string) $watch->getWorkspace()->getId(),
-            'watch',
-            $this->locales?->within($recipient->getLanguage()->value, fn (): string => __($title, [':name' => $watch->getName()])) ?? $title,
-            '/app/routines?watch_id=' . rawurlencode((string) $watch->getId()),
-            $body
+        $creator = $this->creator($watch);
+        foreach ([$creator, ...$this->others($watch)] as $person) {
+            $line = $person === $creator ? $title : $sharedTitle;
+            $this->notifications?->notify(
+                (string) $person->getId(),
+                (string) $watch->getWorkspace()->getId(),
+                'watch',
+                $this->locales?->within(
+                    $person->getLanguage()->value,
+                    fn (): string => __($line, [':name' => $watch->getName()]),
+                ) ?? $line,
+                '/app/routines?watch_id=' . rawurlencode((string) $watch->getId()),
+                $body
+            );
+        }
+    }
+
+    private function creator(WatchEntity $watch): UserEntity
+    {
+        return $watch->getOwner() ?? $watch->getWorkspace()->getOwner();
+    }
+
+    /** @return list<UserEntity> */
+    private function others(WatchEntity $watch): array
+    {
+        return $this->recipients?->people(
+            $watch->getFolder(),
+            $watch->getAlertRecipients(),
+            $watch->getMutedRecipients(),
+            $this->creator($watch),
+        ) ?? [];
+    }
+
+    /**
+     * The creator's copy may fail and be retried; the others' are sent once, best effort, each with a way out.
+     *
+     * @param array<string,mixed> $context
+     */
+    private function sendToAll(WatchEntity $watch, string $template, array $context, string $idempotencyKey): void
+    {
+        $creator = $this->creator($watch);
+        $this->email->sendTemplateOrFail(
+            $creator->requireContactEmail()->value,
+            $template,
+            ['locale' => $creator->getLanguage()->value] + $context,
+            messageId: $this->messageId($idempotencyKey),
         );
+        $stopUrl = $this->publicUrls->forPath('/app/alerts/stop?watch=' . rawurlencode((string) $watch->getId()));
+        foreach ($this->others($watch) as $person) {
+            try {
+                $this->email->sendTemplate($person->requireContactEmail()->value, $template, [
+                    'locale' => $person->getLanguage()->value,
+                    'stop_url' => $stopUrl,
+                ] + $context);
+            } catch (\Throwable $error) {
+                error_log('watch alert to a recipient: ' . $error->getMessage());
+            }
+        }
     }
 
     #[Override]
@@ -45,7 +97,13 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         string $idempotencyKey,
     ): WatchNotificationReceipt {
         if ($channel === 'internal') {
-            $this->bell($alert->getWatch(), 'New signal from your watch “:name”', $alert->getSignal()->getClaim());
+            $changed = $alert->getWatch()->reportsEveryChange();
+            $this->bell(
+                $alert->getWatch(),
+                $changed ? 'The page of your watch “:name” has changed' : 'New signal from your watch “:name”',
+                $changed ? 'The page of the watch “:name” has changed' : 'New signal from the watch “:name”',
+                $alert->getSignal()->getClaim(),
+            );
             return new WatchNotificationReceipt('internal:watch-alert:' . (string) $alert->getId());
         }
         if ($channel !== 'email') {
@@ -65,7 +123,6 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
     private function sendAlertEmail(array $alerts, string $idempotencyKey): WatchNotificationReceipt
     {
         $watch = $alerts[0]->getWatch();
-        $recipient = $watch->getOwner() ?? $watch->getWorkspace()->getOwner();
         $signals = [];
         foreach ($alerts as $alert) {
             $signal = $alert->getSignal();
@@ -80,20 +137,17 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
                 'severity' => $signal->getSeverity()->value,
                 'confidence_percent' => (int) round($signal->getConfidence() * 100),
                 'corroboration_count' => $signal->getCorroborationCount(),
+                'page_url' => $signal->getSourceUrls()[0] ?? null,
             ];
         }
 
-        $this->email->sendTemplateOrFail(
-            $recipient->requireContactEmail()->value,
-            '@emails/watch-alert.twig',
-            [
-                'locale' => $recipient->getLanguage()->value,
-                'watch_name' => $watch->getName(),
-                'signals' => $signals,
-                'watch_url' => $this->watchUrl($watch),
-            ],
-            messageId: $this->messageId($idempotencyKey),
-        );
+        $this->sendToAll($watch, '@emails/watch-alert.twig', [
+            'watch_name' => $watch->getName(),
+            'signals' => $signals,
+            // « Report every change of the page » (trou n°14): a change, not a critical alert.
+            'every_change' => $watch->reportsEveryChange(),
+            'watch_url' => $this->watchUrl($watch),
+        ], $idempotencyKey);
 
         return new WatchNotificationReceipt('email:' . $this->messageId($idempotencyKey));
     }
@@ -104,28 +158,26 @@ final class DefaultWatchNotificationGateway implements WatchNotificationGatewayI
         string $idempotencyKey,
     ): WatchNotificationReceipt {
         if ($channel === 'internal') {
-            $this->bell($digest->getWatch(), 'The digest of your watch “:name” is ready', $digest->getSummary());
+            $this->bell(
+                $digest->getWatch(),
+                'The digest of your watch “:name” is ready',
+                'The digest of the watch “:name” is ready',
+                $digest->getSummary(),
+            );
             return new WatchNotificationReceipt('internal:watch-digest:' . (string) $digest->getId());
         }
         if ($channel !== 'email') {
             throw new InvalidArgumentException('Unsupported watch notification channel.');
         }
         $watch = $digest->getWatch();
-        $recipient = $watch->getOwner() ?? $watch->getWorkspace()->getOwner();
-        $this->email->sendTemplateOrFail(
-            $recipient->requireContactEmail()->value,
-            '@emails/watch-digest.twig',
-            [
-                'locale' => $recipient->getLanguage()->value,
-                'watch_name' => $watch->getName(),
-                'summary' => $digest->getSummary(),
-                'signal_count' => count($digest->getSignalIds()),
-                'window_end' => $digest->getWindowEnd(),
-                'timezone' => $digest->getTimezone(),
-                'watch_url' => $this->watchUrl($watch),
-            ],
-            messageId: $this->messageId($idempotencyKey),
-        );
+        $this->sendToAll($watch, '@emails/watch-digest.twig', [
+            'watch_name' => $watch->getName(),
+            'summary' => $digest->getSummary(),
+            'signal_count' => count($digest->getSignalIds()),
+            'window_end' => $digest->getWindowEnd(),
+            'timezone' => $digest->getTimezone(),
+            'watch_url' => $this->watchUrl($watch),
+        ], $idempotencyKey);
         return new WatchNotificationReceipt('email:' . $this->messageId($idempotencyKey));
     }
 

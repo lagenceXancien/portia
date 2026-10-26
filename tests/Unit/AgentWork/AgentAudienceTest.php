@@ -10,8 +10,14 @@ use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\{Email, FirstName, LastName};
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** Trou n°3 : l'Agent que le propriétaire n'a pas réglé reste caché ; il l'ouvre par poste ou par personne. */
@@ -72,6 +78,40 @@ final class AgentAudienceTest extends TestCase
     {
         $this->save(['positions' => []]);
 
+        self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT));
+    }
+
+    /** 26/10: a whole team, that is whoever reads its folder; a team deleted since opens nothing. */
+    public function testAnAgentOpenedToATeamReachesWhoeverReadsTheTeamsFolder(): void
+    {
+        $team = new WorkFolderEntity($this->workspace, WorkFolderType::TEAM, 'BU Enosis', $this->owner);
+        $outsider = new UserEntity(new Email('out@example.test'), new FirstName('Cleo'), new LastName('Out'));
+        $this->workspace->addUser($outsider);
+        $folders = $this->createMock(WorkFolderRepositoryInterface::class);
+        foreach (['filterByWorkspace', 'filterByType', 'filterNotTrashed'] as $method) {
+            $folders->method($method)->willReturnSelf();
+        }
+        $folders->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$team]));
+        $folders->method('ofId')->willReturnCallback(static fn (Id $id): WorkFolderEntity => $id->equals($team->getId())
+            ? $team : throw new \RuntimeException('not found'));
+        $access = $this->createMock(WorkFolderAccessControl::class);
+        $access->method('isGranted')->willReturnCallback(
+            fn (Permission $permission, UserEntity $user): bool => $user === $this->member,
+        );
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema();
+        AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
+        $this->audience = new AgentAudience(new MissionStore($db), $folders, $access);
+
+        self::assertSame([['id' => (string) $team->getId(), 'name' => 'BU Enosis']], $this->audience->teams($this->workspace));
+        $this->save(['teams' => [(string) $team->getId(), '01a00000-0000-7000-8000-000000000000']], members: []);
+
+        self::assertSame([(string) $team->getId()], $this->audience->settings($this->workspace)['agents'][self::AGENT]['teams']);
+        self::assertTrue($this->audience->allows($this->workspace, $this->member, self::AGENT));
+        self::assertFalse($this->audience->allows($this->workspace, $outsider, self::AGENT));
+
+        $team->trash($this->owner);
         self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT));
     }
 
