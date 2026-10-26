@@ -23,6 +23,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * people, or to a whole team: whoever reads the team's folder (26/10). An Agent the owner
  * has not set stays hidden from the members.
  * The owner and the platform administrators always see every Agent.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) a team is a folder, read through the folders' own rules
  */
 final class AgentAudience
 {
