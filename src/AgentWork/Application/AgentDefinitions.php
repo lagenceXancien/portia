@@ -9,6 +9,7 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -23,7 +24,8 @@ final class AgentDefinitions
     private ?AgentAudience $audience = null;
 
     public function __construct(private MissionStore $store, private AgentComposition $composition,
-        private ?WorkspaceModelAccessService $models = null, private ?MissionAdministration $engines = null) {}
+        private ?WorkspaceModelAccessService $models = null, private ?MissionAdministration $engines = null,
+        private ?WorkFolderRepositoryInterface $folders = null) {}
 
     /** @return list<array<string,mixed>> */
     public function all(UserEntity $user): array
@@ -507,7 +509,7 @@ final class AgentDefinitions
 
     public function audience(): AgentAudience
     {
-        return $this->audience ??= new AgentAudience($this->store);
+        return $this->audience ??= new AgentAudience($this->store, $this->folders);
     }
 
     private function administrator(UserEntity $user): void
