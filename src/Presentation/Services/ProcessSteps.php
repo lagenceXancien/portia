@@ -257,16 +257,13 @@ class ProcessSteps
     private function clientOutcome(array $folders, int $since): ?string
     {
         $answered = [ClientPresentationEntity::REVIEW_APPROVED, ClientPresentationEntity::REVIEW_CHANGES_REQUESTED];
-        $presentations = $this->entityManager->createQueryBuilder()
-            ->select('p')
-            ->from(ClientPresentationEntity::class, 'p')
-            ->where('p.folder IN (:folders)')
-            ->andWhere('p.reviewStatus IN (:answered)')
-            ->setParameter('folders', $folders)
-            ->setParameter('answered', $answered)
-            ->setMaxResults(50)
-            ->getQuery()
-            ->getResult();
+        // Folder by folder: a list of folders in one IN () never matched their binary ids (seen on the recette, 26/10).
+        $presentations = [];
+        foreach ($folders as $folder) {
+            $found = $this->entityManager->getRepository(ClientPresentationEntity::class)
+                ->findBy(['folder' => $folder, 'reviewStatus' => $answered], null, 50);
+            array_push($presentations, ...$found);
+        }
         foreach ($presentations as $presentation) {
             $changedAt = strtotime((string) ($presentation->getMetadata()['review']['changed_at'] ?? '')) ?: 0;
             if ($changedAt >= $since) {
