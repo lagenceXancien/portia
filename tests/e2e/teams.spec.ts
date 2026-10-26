@@ -101,3 +101,35 @@ test('The owner creates a team, files a client in it and moves another one there
   expect(refused.ok()).toBe(false);
   expect(errors).toEqual([]);
 });
+
+// 26/10 : la page d'une équipe montre ses membres, et « Ajouter un membre » ouvre le partage qui les choisit.
+test('A team page shows its members and adds one through the share window', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await setLanguage(page, baseURL, 'fr-FR');
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const headers = { Origin: baseURL ?? '', 'X-CSRF-Token': csrf };
+  const created = await page.request.post('/api/work-folders', { headers, data: { name: `Équipe Membres ${Date.now()}`, type: 'team' } });
+  expect(created.ok()).toBe(true);
+  const team = await created.json();
+
+  await page.goto(`/app/work-folders/${team.id}`);
+  const members = page.locator('section', { has: page.getByRole('heading', { name: /^Membres/ }) });
+  await expect(members).toBeVisible({ timeout: 30000 });
+  await expect(members.getByText('Créateur')).toBeVisible();
+  await expect(members.getByText('Personne d’autre ne voit encore cette équipe. Ajoutez ses membres.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/teams/5-membres.png', fullPage: true });
+
+  await members.getByRole('button', { name: 'Ajouter un membre' }).click();
+  await expect(page.getByRole('heading', { name: 'Qui a accès' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Shared with the whole workspace: the block says so.
+  const shared = await page.request.put(`/api/access/work_folder/${team.id}/workspace`, { headers, data: { role: 'viewer' } });
+  expect(shared.ok()).toBe(true);
+  await page.reload();
+  await expect(members.getByText('Partagée avec tout l’espace de travail : chaque membre la voit.')).toBeVisible({ timeout: 30000 });
+  await expect(members.getByText('Personne d’autre ne voit encore cette équipe. Ajoutez ses membres.')).toBeHidden();
+  expect(errors).toEqual([]);
+});
