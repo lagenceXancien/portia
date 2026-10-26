@@ -452,6 +452,53 @@ export function workFolderView() {
     },
   }));
 
+  /**
+   * A team's members, on its page (26/10): the people its folder is shared with, as the
+   * share window sets them. Shown to whoever may share the team; refreshed by that window.
+   */
+  Alpine.data('teamMembers', (folderId) => ({
+    owner: null,
+    members: [],
+    wholeWorkspace: false,
+    canShare: false,
+    loaded: false,
+
+    init() {
+      this.load();
+      this.onUpdate = (event) => {
+        if (event.detail?.type === 'work_folder' && String(event.detail.id) === String(folderId)) this.apply(event.detail.state);
+      };
+      window.addEventListener('resource-access-updated', this.onUpdate);
+    },
+
+    destroy() {
+      window.removeEventListener('resource-access-updated', this.onUpdate);
+    },
+
+    load() {
+      api.get(`/access/work_folder/${folderId}`, {}, { errorHandler: false })
+        .then((response) => this.apply(response.data))
+        .catch(() => { this.canShare = false; })
+        .finally(() => { this.loaded = true; });
+    },
+
+    apply(state) {
+      this.canShare = Boolean(state?.grants);
+      this.owner = state?.owner || null;
+      this.wholeWorkspace = Boolean(state?.grants?.workspace);
+      const ownerId = String(this.owner?.id || '');
+      this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
+    },
+
+    nameOf(user) {
+      return user?.name || user?.email || '';
+    },
+
+    add() {
+      window.openResourceAccessPanel?.('work_folder', folderId);
+    },
+  }));
+
   Alpine.data('folderTracking', (url) => ({
     report: null,
     loading: true,

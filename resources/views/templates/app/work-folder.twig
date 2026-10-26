@@ -55,6 +55,46 @@
 
 	</div>
 
+	{# A team's members (26/10): the people its folder is shared with. Named here, since
+	   « share » alone never said that it is how someone joins the team. #}
+	<template x-if="folder.type === 'team'">
+		<section class="flex flex-col gap-3 min-w-0" x-data="teamMembers(folder.id)" x-show="loaded && canShare" x-cloak>
+			<div class="flex gap-4 justify-between items-center">
+				<h2 class="text-sm font-semibold">
+					{{ p__('heading', 'Members') }}
+					<span class="ms-1 font-normal text-content-dimmed" x-text="members.length + (owner ? 1 : 0)"></span>
+				</h2>
+
+				<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="add()">
+					<i class="ti ti-user-plus"></i>
+					<span>{{ p__('button', 'Add a member') }}</span>
+				</button>
+			</div>
+
+			<p class="text-sm text-content-dimmed">{{ __('Members see this team, its clients and their folders. The others do not see it.') }}</p>
+
+			<p class="text-sm badge w-fit" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
+
+			<ul class="flex flex-wrap gap-2 text-sm">
+				<template x-if="owner">
+					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
+						<x-avatar length="1" class="size-6" :title="nameOf(owner)"></x-avatar>
+						<span x-text="nameOf(owner)"></span>
+						<span class="text-xs text-content-dimmed">{{ p__('label', 'Creator') }}</span>
+					</li>
+				</template>
+				<template x-for="member in members" :key="member.id">
+					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
+						<x-avatar length="1" class="size-6" :title="nameOf(member)"></x-avatar>
+						<span x-text="nameOf(member)"></span>
+					</li>
+				</template>
+			</ul>
+
+			<p class="text-sm text-content-dimmed" x-show="members.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Add its members.') }}</p>
+		</section>
+	</template>
+
 	{# What the folder holds comes first, as in a file explorer: its projects or
 	   subfolders open from here, above the tabs, whatever tab is showing. #}
 	<section class="flex flex-col gap-3 min-w-0" x-show="children.length > 0 || folder.type === 'client'" x-cloak>
