@@ -87,6 +87,38 @@
 					<p class="text-sm box text-content-dimmed" x-show="!actions().length" x-text="resourceEmptyMessage('actions', '{{ __('This model doesn’t publish any actions. Add some in Agent infrastructure.')|e('js') }}')"></p>
 				</div>
 
+				{# Trou n°10 (Yves, 21/10): what the agent may open and change inside Portia, domain by domain. #}
+				<div class="flex flex-col gap-3">
+					<div><h3>{{ __('Access in Portia') }}</h3><p class="mt-1 text-sm text-content-dimmed">{{ __('What this agent may open and change in Portia. It never sees more than the person who launches it.') }}</p></div>
+					<div class="grid gap-2 md:grid-cols-2">
+						{% for domain in [
+							{key: 'folders', label: __('Folders and tasks'), hint: __('Folder tracking and content; organising a client folder.')},
+							{key: 'pages', label: __('Pages'), hint: __('The page it is launched from.')},
+							{key: 'library', label: __('Library'), hint: __('Attached documents; deliverables it files.')},
+							{key: 'documents', label: __('Workspace documents'), hint: __('Searching SharePoint documents; filing a file there.')},
+							{key: 'media', label: __('Media'), hint: __('Images, videos, voices and music it creates.')},
+						] %}
+							<div class="flex flex-col gap-2 box">
+								<label class="label" for="portia-access-{{ domain.key }}">{{ domain.label }}</label>
+								<p class="text-sm font-normal text-content-dimmed">{{ domain.hint }}</p>
+								<select id="portia-access-{{ domain.key }}" class="input" x-model="form.portia_access.{{ domain.key }}">
+									<option value="none">{{ p__('portia-access', 'No access') }}</option>
+									<option value="read">{{ p__('portia-access', 'Read only') }}</option>
+									<option value="ask">{{ p__('portia-access', 'Read, and change with approval') }}</option>
+									<option value="write">{{ p__('portia-access', 'Read and change') }}</option>
+								</select>
+								{% if domain.key == 'documents' %}
+									<label class="flex gap-2 items-center text-sm font-normal cursor-pointer" x-show="form.portia_access.documents !== 'none'">
+										<input type="checkbox" :checked="form.portia_access.documents_scope !== 'folder'" @change="form.portia_access.documents_scope = $event.target.checked ? 'workspace' : 'folder'">
+										<span>{{ __('Search beyond the folder when it holds no document') }}</span>
+									</label>
+								{% endif %}
+							</div>
+						{% endfor %}
+					</div>
+					<p class="text-xs text-content-dimmed">{{ __('With approval, each change waits for the person’s answer in the chat; in a routine, where no one answers, the change is refused.') }}</p>
+				</div>
+
 				<div class="flex flex-col gap-3">
 					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Connectors') }}</h3></div><p class="mt-1 text-sm text-content-dimmed">{{ __('The person’s tools (Gmail, Calendar, Slack…) this agent can use in their routines. Each person then chooses among them, with their own connections.') }}</p></div>
 					{% include "/snippets/connector-picker.twig" with { choices: 'connectorChoices()', model: 'form.connectors', id: 'agent-connectors', empty: __('No tools are enabled. Enable some in Settings › Composio.') } only %}

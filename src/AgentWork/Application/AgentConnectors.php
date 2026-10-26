@@ -73,7 +73,7 @@ final class AgentConnectors
             $writes = $writable && $plan['composio_write'] === true && $this->toolkits->allowsWriting($toolkit);
             try { $actions = $this->catalog->actions($toolkit); }
             catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
-            usort($actions, static fn (array $a, array $b): int => ($priority[$a['slug']] ?? PHP_INT_MAX) <=> ($priority[$b['slug']] ?? PHP_INT_MAX));
+            $actions = $connection->offerOrder($actions, $priority);
 
             $offered = 0;
             foreach ($actions as $action) {

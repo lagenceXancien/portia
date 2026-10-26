@@ -117,7 +117,11 @@ final class FirecrawlWatchProvider implements
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return $this->provider->scrape(['url' => $url, 'formats' => ['markdown'], 'onlyMainContent' => true]);
+                // maxAge 0: a fresh read. Firecrawl's default serves a copy up to two days old,
+                // so a page watch never saw a change younger than that (trou n°14, 26/10).
+                return $this->provider->scrape([
+                    'url' => $url, 'formats' => ['markdown'], 'onlyMainContent' => true, 'maxAge' => 0,
+                ]);
             } catch (WebResearchRequestException $error) {
                 if ($error->statusCode !== 429 || $attempt > 2) { throw $error; }
                 sleep($this->rateLimitPauseSeconds);

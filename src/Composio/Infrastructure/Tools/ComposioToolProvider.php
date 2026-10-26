@@ -227,10 +227,8 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
             $toolkitWrites = $writeAllowed && $this->toolkits->allowsWriting($toolkit);
 
             try {
-                $actions = $this->catalog->actions($toolkit);
-                $priority = array_flip(self::MAIL_ACTIONS);
-                usort($actions, static fn(array $left, array $right): int =>
-                    ($priority[$left['slug']] ?? PHP_INT_MAX) <=> ($priority[$right['slug']] ?? PHP_INT_MAX));
+                // The person's choices first, then the mail essentials (trou n°17).
+                $actions = $connection->offerOrder($this->catalog->actions($toolkit), array_flip(self::MAIL_ACTIONS));
             } catch (Throwable $exception) {
                 $this->logger?->error('Composio catalogue unavailable.', [
                     'toolkit' => $toolkit,

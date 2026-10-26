@@ -50,12 +50,23 @@ final class WorkSystemBlueprintGenerator
         array $input,
         ?WorkFolderEntity $rootFolder = null
     ): array {
+        return $this->validator->validate($this->json($workspace, $this->prompt($input, $rootFolder)));
+    }
+
+    /**
+     * The workspace's utility model answers $prompt with a JSON object, its cost taken from
+     * the workspace's credits. Also used to draw a process from a sentence (trou n°13).
+     *
+     * @return array<string,mixed>
+     */
+    public function json(WorkspaceEntity $workspace, string $prompt): array
+    {
         $model = $this->writerModel($workspace);
         $this->assertCanGenerate($workspace, $model);
 
         $service = $this->factory->create(CompletionServiceInterface::class, $model);
         $generator = $service->generateCompletion($model, [
-            'prompt' => $this->prompt($input, $rootFolder),
+            'prompt' => $prompt,
             'temperature' => 0.2,
         ]);
 
@@ -84,7 +95,7 @@ final class WorkSystemBlueprintGenerator
         $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
         $this->em->flush();
 
-        return $this->validator->validate($this->extractJson($text));
+        return $this->extractJson($text);
     }
 
     private function writerModel(WorkspaceEntity $workspace): Model

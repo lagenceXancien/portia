@@ -6,15 +6,25 @@ namespace AgentWork\Application;
 
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Shared\Domain\ValueObjects\Id;
+use Throwable;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Who sees which Agent in a workspace (trou n°3, 22/10). The owner names the
  * positions, gives each member one, and opens each Agent to positions or
- * people. An Agent the owner has not set stays hidden from the members.
+ * people, or to a whole team: whoever reads the team's folder (26/10). An Agent the owner
+ * has not set stays hidden from the members.
  * The owner and the platform administrators always see every Agent.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) a team is a folder, read through the folders' own rules
  */
 final class AgentAudience
 {
@@ -22,15 +32,18 @@ final class AgentAudience
     private const KEY = 'settings';
     private const EMPTY = ['positions' => [], 'members' => [], 'agents' => []];
 
-    public function __construct(private MissionStore $store)
-    {
+    public function __construct(
+        private MissionStore $store,
+        private ?WorkFolderRepositoryInterface $folders = null,
+        private WorkFolderAccessControl $access = new WorkFolderAccessControl(),
+    ) {
     }
 
     /**
      * @return array{
      *     positions: list<array{id:string,name:string,description:string}>,
      *     members: array<string,string>,
-     *     agents: array<string,array{all?:bool,positions:list<string>,users:list<string>}>
+     *     agents: array<string,array{all?:bool,positions:list<string>,users:list<string>,teams?:list<string>}>
      * }
      */
     public function settings(WorkspaceEntity $workspace): array
@@ -62,7 +75,51 @@ final class AgentAudience
         $position = $settings['members'][$userId] ?? null;
 
         return in_array($userId, $audience['users'], true)
-            || ($position !== null && in_array($position, $audience['positions'], true));
+            || ($position !== null && in_array($position, $audience['positions'], true))
+            || $this->inTeam($workspace, $user, $audience['teams'] ?? []);
+    }
+
+    /** @return list<array{id:string,name:string}> the workspace's teams the owner may open an Agent to */
+    public function teams(WorkspaceEntity $workspace): array
+    {
+        if ($this->folders === null) {
+            return [];
+        }
+        $teams = [];
+        $found = $this->folders->filterByWorkspace($workspace)
+            ->filterByType(WorkFolderType::TEAM)
+            ->filterNotTrashed();
+        foreach ($found as $team) {
+            $teams[] = ['id' => (string) $team->getId(), 'name' => $team->getName()];
+        }
+
+        return $teams;
+    }
+
+    /** @param list<string> $teamIds */
+    private function inTeam(WorkspaceEntity $workspace, UserEntity $user, array $teamIds): bool
+    {
+        foreach ($teamIds as $teamId) {
+            $team = $this->team($workspace, $teamId);
+            if ($team !== null && $this->access->isGranted(Permission::WORK_FOLDER_READ, $user, $team)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** A team of this workspace, still there; null for one deleted since. */
+    private function team(WorkspaceEntity $workspace, string $teamId): ?WorkFolderEntity
+    {
+        try {
+            $team = $this->folders?->ofId(new Id($teamId));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $team !== null && $team->getType() === WorkFolderType::TEAM && !$team->isTrashed()
+            && $team->getWorkspace()->getId()->equals($workspace->getId()) ? $team : null;
     }
 
     /** @return null|array{name:string,description:string} */
@@ -96,10 +153,11 @@ final class AgentAudience
             $members[(string) $member->getId()] = true;
         }
         $positions = self::positions(self::list($input['positions'] ?? []));
+        $teams = array_fill_keys(array_column($this->teams($workspace), 'id'), true);
         $payload = [
             'positions' => array_values($positions),
             'members' => self::assignments(self::list($input['members'] ?? []), $members, $positions),
-            'agents' => self::audiences(self::list($input['agents'] ?? []), $agentIds, $members, $positions),
+            'agents' => self::audiences(self::list($input['agents'] ?? []), $agentIds, $members, $positions, $teams),
         ];
 
         $workspaceId = (string) $workspace->getId();
@@ -151,9 +209,14 @@ final class AgentAudience
         return $assigned;
     }
 
-    /** @return array<string,array{all:bool,positions:list<string>,users:list<string>}> */
-    private static function audiences(array $input, array $agentIds, array $members, array $positions): array
-    {
+    /** @return array<string,array{all:bool,positions:list<string>,users:list<string>,teams:list<string>}> */
+    private static function audiences(
+        array $input,
+        array $agentIds,
+        array $members,
+        array $positions,
+        array $teams,
+    ): array {
         $agents = [];
         foreach ($input as $agentId => $audience) {
             if (!in_array((string) $agentId, $agentIds, true)) {
@@ -164,6 +227,7 @@ final class AgentAudience
                 'all' => ($audience['all'] ?? false) === true,
                 'positions' => self::known(self::list($audience['positions'] ?? []), $positions),
                 'users' => self::known(self::list($audience['users'] ?? []), $members),
+                'teams' => self::known(self::list($audience['teams'] ?? []), $teams),
             ];
         }
 

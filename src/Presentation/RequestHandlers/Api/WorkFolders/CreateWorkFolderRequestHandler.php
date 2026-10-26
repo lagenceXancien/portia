@@ -37,6 +37,7 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderService $service,
         private ?WorkspaceAccessControl $workspaces = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -109,6 +110,9 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
                 previous: $th,
             );
         }
+
+        // A folder created inside another starts the parent's routines that listen to it (trou n°12).
+        $this->missionEvents?->folderCreated($folder);
 
         return new JsonResponse(new WorkFolderResource($folder), StatusCode::CREATED);
     }

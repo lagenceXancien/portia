@@ -480,6 +480,9 @@ const REGISTRY_LABELS = new Set([
     'Photographic',
     'Isometric',
     'Enhance',
+    // 23/10, FLUX Video Upscale's creativity.
+    'Faithful',
+    'Creative',
 ]);
 
 // "None" is already a catalogue entry read « Aucune »; the registry's option reads « Aucun ».
@@ -1270,7 +1273,7 @@ export function modelParamBindings() {
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),
                 title: entry.item.name || entry.slot.label,
-                type: 'image',
+                type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
             });
         },
 
@@ -1321,6 +1324,13 @@ export function modelParamBindings() {
             }
 
             return referencePreviewUrl(item?.file);
+        },
+
+        /** 23/10: a video reference drawn in an <img> showed a broken image. */
+        referenceItemIsVideo(item) {
+            return String(item?.file?.type || '').startsWith('video/')
+                || item?.kind === 'video'
+                || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(item?.url || ''));
         },
 
         shouldShowModelParam(field) {
@@ -1382,7 +1392,9 @@ export function modelParamBindings() {
                 return this.chosenFormats().some(item => item == value);
             }
 
-            return this.params[field.key] !== undefined && this.params[field.key] == value;
+            // A default the server sends anyway (send_default) is the one in force until another is chosen.
+            const current = this.params[field.key] ?? (field.send_default ? field.default : undefined);
+            return current !== undefined && current == value;
         },
 
         /** A chip's menu entry: formats add up, any other setting is replaced. */

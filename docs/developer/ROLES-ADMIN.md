@@ -24,7 +24,7 @@ Une requête vers le back-office passe trois portes, dans cet ordre, dans
 | Compte : `admin_role_id`, `getAdminRole()`, `setAdminRole()`, `canAdmin()` | `User/Domain/Entities/UserEntity` |
 | Table préfixe d'URL vers droit | `Presentation/Authorization/AdminRoutePermissions` |
 | Dépôt | `User/Domain/Repositories/AdminRoleRepositoryInterface`, câblé par `User/Infrastructure/AdminRoleBootstrapper` |
-| Migration, en paire | `migrations/mysql/Version46810`, `migrations/sqlite/Version46810` |
+| Migration, en paire | `migrations/mysql/Version46840`, `migrations/sqlite/Version46840` |
 
 Règles :
 
@@ -58,7 +58,7 @@ française est dans `locale/fr-FR/LC_MESSAGES/messages.po` sous le contexte
 `admin-permission`, à utiliser à l'écran avec `p__('admin-permission', …)`.
 
 Rôles créés par la migration, avec des identifiants fixes
-(`Version46810::IDS`) :
+(`Version46840::IDS`) :
 
 | Rôle | Identifiant | Contenu |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Rôles créés par la migration, avec des identifiants fixes
 | Catalogue IA | `…a004` | catégories, modèles, assistants, agents, connecteurs, voix, modèles IA en gestion |
 | Lecture seule | `…a005` | tout en lecture |
 
-La grille exacte est dans `Version46810::TEMPLATES` ; `AdminRoleEntityTest`
+La grille exacte est dans `Version46840::TEMPLATES` ; `AdminRoleEntityTest`
 vérifie qu'elle suit la spécification.
 
 ## Le contrôle par URL
@@ -218,7 +218,7 @@ rôle lui répond 403.
 
 ## Migration et installation
 
-`Version46810` crée `admin_role`, ajoute `user.admin_role_id` (clé
+`Version46840` crée `admin_role`, ajoute `user.admin_role_id` (clé
 étrangère `ON DELETE RESTRICT`, noms d'index et de contrainte tels que
 Doctrine les génère pour que la dérive de schéma reste nulle), insère les
 cinq rôles et met tous les comptes `role = 1` sur Super administrateur.
