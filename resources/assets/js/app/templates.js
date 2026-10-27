@@ -132,6 +132,9 @@ export const toolTemplates = {
         // page hosting the box: the page's own keys stay its own.
         if (!embedded) {
             window.addEventListener('keydown', event => this.stepCreationByKey(event));
+            // The arrows over an open creation need the feed to know its ends.
+            this.$watch('preview', preview => preview && !this.creationsLoaded && this.loadTab('creations'));
+            this.$nextTick(() => this.preview && !this.creationsLoaded && this.loadTab('creations'));
         }
 
         // Avatawork: `?tab=community` opens on that tab -- where the old
@@ -234,6 +237,20 @@ export const toolTemplates = {
             .join(' ')
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, letter => letter.toUpperCase());
+    },
+
+    /** Whether ‹ (-1) or › (1) leads anywhere; unknown until the feed is in. */
+    creationStepAvailable(step) {
+        if (!this.creationsLoaded) {
+            return true;
+        }
+
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) {
+            return true;
+        }
+
+        return !!this.creations[index + step] || (step > 0 && this.hasMore('creations'));
     },
 
     stepCreationByKey(event) {

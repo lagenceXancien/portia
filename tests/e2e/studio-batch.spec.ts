@@ -51,6 +51,25 @@ test.describe.serial('studio batch', () => {
             });
         });
 
+        // The simulated creations are not in the bench's database: once opened,
+        // the studio asks for them again, and gets them, finished, from here.
+        await page.route('**/api/library/images/00000000-0000-4000-8000-*', async route => {
+            const id = new URL(route.request().url()).pathname.split('/')[4];
+            const picture = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#8a9"/></svg>');
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    id, object: 'image', state: 3, params: { prompt: 'bottle' }, meta: {}, input_files: [],
+                    output_file: { url: picture, width: 160, height: 90 }, output_files: [], created_at: new Date().toISOString(),
+                }),
+            });
+        });
+
+        await page.route('**/api/generation-feedback/00000000-0000-4000-8000-*', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+        }));
+
         await page.setViewportSize({ width: 1440, height: 900 });
         await studio(page);
 
@@ -58,8 +77,15 @@ test.describe.serial('studio batch', () => {
         expect(field, 'the default model offers a format').toBeTruthy();
         const options = await page.evaluate(`${data}.paramOptions(${data}.formatField()).map(o => o.value).slice(0, 2)`) as string[];
 
-        await page.locator('form [contenteditable]').first().click();
-        await page.keyboard.type('A perfume bottle on black sand');
+        // Typed until the studio holds it: on a busy machine the box may still be settling.
+        await expect(async () => {
+            if (await page.evaluate(`${data}.prompt`) !== 'A perfume bottle on black sand') {
+                await page.evaluate(`${data}.prompt = null`);
+                await page.locator('form [contenteditable]').first().click();
+                await page.keyboard.type('A perfume bottle on black sand');
+            }
+            expect(await page.evaluate(`${data}.prompt`)).toBe('A perfume bottle on black sand');
+        }).toPass({ timeout: 20_000 });
 
         // Two formats from the format chip, whose menu stays open.
         const chip = page.locator(`form button[aria-label="${await page.evaluate(`${data}.paramName(${data}.formatField())`)}"]`);
@@ -119,6 +145,18 @@ test.describe.serial('studio batch', () => {
         await expect(picks.nth(1).locator('i')).toHaveClass(/ti-square-rounded(?!-)/);
         await page.mouse.move(5, 5);
         await page.screenshot({ path: path.join(outputDir, '05-montage-pick-desktop.png') });
+
+        // An open creation shows ‹ › to page through the feed (27/10).
+        await page.evaluate(`${data}.$store.montagePick.ids.splice(0)`);
+        await row.locator('button.rounded-2xl').nth(1).click();
+        const previous = page.getByRole('button', { name: 'Previous creation' });
+        const next = page.getByRole('button', { name: 'Next creation' });
+        await expect(previous).toBeVisible();
+        await expect(next).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '06-arrows-desktop.png') });
+        const before = page.url();
+        await next.click();
+        await expect.poll(() => page.url()).not.toBe(before);
 
         // On a phone the same choices sit in the settings.
         await page.setViewportSize({ width: 412, height: 915 });

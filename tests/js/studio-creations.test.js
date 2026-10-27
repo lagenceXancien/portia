@@ -135,6 +135,22 @@ describe('the arrows while a creation is open', () => {
         expect(s.preview.id).toBe('c1');
     });
 
+    it('shows ‹ and › only where they lead somewhere', () => {
+        const s = opened('c1');
+        s.hasMore = () => false;
+
+        expect(s.creationStepAvailable(-1)).toBe(false);
+        expect(s.creationStepAvailable(1)).toBe(true);
+
+        s.preview = { id: 'c3' };
+        expect(s.creationStepAvailable(1)).toBe(false);
+        s.hasMore = () => true;
+        expect(s.creationStepAvailable(1)).toBe(true);
+
+        s.creationsLoaded = false;
+        expect(s.creationStepAvailable(-1)).toBe(true);
+    });
+
     it('leaves the arrows alone while typing, in a modal, or with the box open', () => {
         let modalOpen = false;
         globalThis.document = { querySelector: () => (modalOpen ? {} : null) };
