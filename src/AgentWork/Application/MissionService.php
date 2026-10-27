@@ -677,7 +677,8 @@ final class MissionService
             foreach ($this->access->sources($configuration['sources'], $workspace, $user) as $entity) {
                 if ($entity instanceof AssistantEntity) { $configuration['instructions'] .= "\n" . $entity->getInstructions()->value; }
                 if ($entity instanceof WorkFolderEntity) {
-                    $configuration['instructions'] .= "\n" . self::briefFor($entity, $configuration['portia_access'] ?? null);
+                    $settings = $configuration['portia_access'] ?? null;
+                    $configuration['instructions'] .= "\n" . self::briefFor($entity, $settings);
                 }
             }
             // Rétablies depuis la configuration figée de cette mission, jamais

@@ -50,7 +50,8 @@ final class SendTaskReminders
     {
         $assignee = $task->getAssignee();
 
-        return $assignee !== null && $this->access->isGranted(Permission::WORK_FOLDER_READ, $assignee, $task->getFolder());
+        return $assignee !== null
+            && $this->access->isGranted(Permission::WORK_FOLDER_READ, $assignee, $task->getFolder());
     }
 
     /** @return list<WorkFolderTaskEntity> the open, assigned tasks whose reminder is due now and not yet sent */

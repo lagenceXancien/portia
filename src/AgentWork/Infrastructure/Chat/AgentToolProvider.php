@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
-use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads, PortiaAccess};
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
@@ -69,12 +69,13 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     private function libraryClosed(string $agentId, WorkspaceEntity $workspace, UserEntity $user): bool
     {
         try {
-            $settings = $this->agents->resolveForMission($agentId, $workspace, $user)['definition']['portia_access'] ?? null;
+            $agent = $this->agents->resolveForMission($agentId, $workspace, $user);
         } catch (\Throwable) {
             return true;
         }
+        $settings = $agent['definition']['portia_access'] ?? null;
 
-        return (new \AgentWork\Application\PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
+        return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
     }
 
     public function __construct(
@@ -219,8 +220,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
         // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
-        $libraryOpen = !$this->libraryClosed($agentId, $workspace, $user);
-        if ($libraryOpen && is_string($folder) && $folder !== '' && ($kit = $this->brandKit($folder, $workspace)) !== null) {
+        $kit = is_string($folder) && $folder !== '' && !$this->libraryClosed($agentId, $workspace, $user)
+            ? $this->brandKit($folder, $workspace) : null;
+        if ($kit !== null) {
             $task .= "
 
 " . $kit['text'];
