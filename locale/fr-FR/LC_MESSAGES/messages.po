@@ -52759,3 +52759,25 @@ msgstr "AX Brain est coupé pour cet espace. Les documents SharePoint n’y sont
 msgid "AX Brain is not available on this platform. SharePoint documents are not used here."
 msgstr "AX Brain n’est pas disponible sur cette plateforme. Les documents SharePoint n’y sont pas utilisés."
 
+# AX Brain et SharePoint, lot 2 : plusieurs bibliothèques par site.
+msgid "Libraries:"
+msgstr "Bibliothèques :"
+
+msgid "Choose the libraries"
+msgstr "Choisir les bibliothèques"
+
+msgid "Stop following"
+msgstr "Ne plus suivre"
+
+msgid "Add a library"
+msgstr "Ajouter une bibliothèque"
+
+msgid "Which other library?"
+msgstr "Quelle autre bibliothèque ?"
+
+msgid "This library is used by a folder of the workspace. Unlink the folder first."
+msgstr "Cette bibliothèque est utilisée par un dossier de l'espace. Détachez d'abord le dossier."
+
+msgid "This library can’t be removed right now."
+msgstr "Cette bibliothèque ne peut pas être retirée pour le moment."
+

@@ -58,6 +58,24 @@ enregistrés. Les actions appellent les routes existantes :
   commandes PnP PowerShell pour l'administrateur Microsoft, en lecture ou en
   écriture selon le besoin.
 
+## Plusieurs bibliothèques par site (lot 2)
+
+Un site SharePoint a souvent plusieurs bibliothèques de documents. Le
+propriétaire suit celles qu'il veut, depuis le sélecteur de Sources :
+les bibliothèques suivies s'affichent en tête de l'étape « Documents »,
+on en parcourt une à la fois, on en ajoute une autre, on cesse d'en
+suivre une.
+
+| Objet | Où |
+| --- | --- |
+| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46850`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
+| Suivre une bibliothèque, sans doublon | `PUT …/sites/{id}/drive`, `SharePointConnectionService::selectDrive()` rend la sélection existante si la bibliothèque est déjà suivie |
+| Cesser de suivre | `DELETE …/sites/{id}/drives/{drive}`, `SharePointConnectionService::unselectDrive()` ; 409 `LIBRARY_IN_USE` tant qu'un dossier de l'espace y est lié |
+| Les listes | `SharePointDriveSelectionRepositoryInterface::listForWorkspaceSite()` ; les API `/microsoft` et `/sources/sharepoint` rendent `drives`, et gardent `drive` (la première) pour les anciens lecteurs |
+
+Une liaison de dossier référence sa bibliothèque : la retirer emporterait
+les documents du dossier. D'où le refus tant qu'une liaison existe.
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -81,7 +99,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | Lot | Contenu | État |
 | --- | --- | --- |
 | 1. Page AX Brain et accord Microsoft | page, interrupteurs, états par site, actions | livré |
-| 2. Plusieurs bibliothèques par site | retirer `UNIQ_SP_DRIVE_SITE`, listes de bibliothèques | à faire |
+| 2. Plusieurs bibliothèques par site | contrainte site + bibliothèque, listes, cesser de suivre | livré |
 | 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | à faire |
 | 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
 | 5. Fichiers en direct | onglet Documents sur les liaisons | à faire |

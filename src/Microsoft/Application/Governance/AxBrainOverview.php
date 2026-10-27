@@ -40,7 +40,7 @@ final class AxBrainOverview
                 $sites[] = $this->states->describe(
                     $site,
                     $grants,
-                    $this->libraries->findForWorkspaceSite($workspace->getId(), $site),
+                    $this->libraries->listForWorkspaceSite($workspace->getId(), $site),
                     $connection->isActive(),
                 );
             }

@@ -87,8 +87,8 @@
 							<h3 class="truncate" x-text="site.label"></h3>
 							<a class="block text-xs truncate text-content-dimmed hover:text-content" :href="site.web_url" target="_blank" rel="noopener" x-text="site.web_url"></a>
 							<p class="mt-1 text-xs text-content-dimmed">
-								<span x-show="site.library" x-text="'{{ __('Library:')|e('js') }} ' + (site.library?.name || '')"></span>
-								<span x-show="!site.library">{{ __('No library chosen yet.') }}</span>
+								<span x-show="site.libraries.length" x-text="'{{ __('Libraries:')|e('js') }} ' + site.libraries.map(library => library.name).join(', ')"></span>
+								<span x-show="!site.libraries.length">{{ __('No library chosen yet.') }}</span>
 							</p>
 						</div>
 						<span class="badge shrink-0" :class="stateClass(site)" x-text="stateLabel(site)"></span>
@@ -106,7 +106,7 @@
 						<button type="button" class="button button-sm button-outline" x-show="site.state === 'read_only'" :disabled="busy === site.id" @click="enableWrite(site)">
 							<i class="ti ti-pencil"></i> {{ __('Ask for write access') }}
 						</button>
-						<a href="/app/sources?add=sharepoint" class="button button-sm button-outline" x-show="!site.library && site.state !== 'error'">{{ __('Choose the library') }}</a>
+						<a href="/app/sources?add=sharepoint" class="button button-sm button-outline" x-show="site.state !== 'error'" x-text="site.libraries.length ? '{{ __('Choose the libraries')|e('js') }}' : '{{ __('Choose the library')|e('js') }}'"></a>
 					</div>
 				</article>
 			</template>
