@@ -154,7 +154,7 @@ class AudioTranscriptionService
                 $model
             );
 
-            $parts = $long && strlen($contents) > AudioPreparation::PART_MAX_BYTES
+            $parts = $long && self::needsParts($seconds, $contents)
                 ? $this->preparation->parts($contents, $ext)
                 : [['bytes' => $contents, 'offset' => 0.0,
                     'filename' => $upload?->filename ?? (string) $file->getClientFilename(),
@@ -196,6 +196,16 @@ class AudioTranscriptionService
 
             throw $th;
         }
+    }
+
+    /**
+     * Cut when too long for the provider, or when the length can't be read (a browser recording):
+     * a 67 min meeting under 24 MB went whole and was refused (27/10).
+     */
+    private static function needsParts(?float $seconds, string $contents): bool
+    {
+        return $seconds === null || $seconds > AudioPreparation::PART_SECONDS
+            || strlen($contents) > AudioPreparation::PART_MAX_BYTES;
     }
 
     /**

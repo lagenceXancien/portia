@@ -10,6 +10,7 @@ use Ai\Domain\Transcription\GenerateTranscriptionResponse;
 use Ai\Domain\Transcription\TranscriptionServiceInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Transcription;
+use Ai\Infrastructure\Services\AudioPreparation;
 use Ai\Infrastructure\Services\CostCalculator;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\Services\CreditReservationService;
@@ -265,11 +266,12 @@ SQL);
         $merge = new \ReflectionMethod(AudioTranscriptionService::class, 'merge');
         [$merged, $cost] = $merge->invoke(null, [
             [0.0, $part([['text' => 'Bonjour.', 'start' => 1.0, 'end' => 2.0, 'speaker' => 'A']], 10)],
-            [3600.0, $part([['text' => 'Je reprends.', 'start' => 5.0, 'end' => 7.0, 'speaker' => 'speaker_A'],
+            [(float) AudioPreparation::PART_SECONDS, $part([['text' => 'Je reprends.', 'start' => 5.0, 'end' => 7.0, 'speaker' => 'speaker_A'],
                 ['text' => 'Nouvelle voix.', 'start' => 8.0, 'end' => 9.0, 'speaker' => 'A']], 5)],
         ]);
         self::assertSame(['A', 'A', '2·A'], array_column($merged->segments, 'speaker'), 'a reference voice keeps its letter; a new one is marked with its part');
-        self::assertSame([1.0, 3605.0, 3608.0], array_column($merged->segments, 'start'));
+        $at = AudioPreparation::PART_SECONDS;
+        self::assertSame([1.0, $at + 5.0, $at + 8.0], array_column($merged->segments, 'start'));
         self::assertSame('15', $cost->value);
     }
 }

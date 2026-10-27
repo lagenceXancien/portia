@@ -21,7 +21,8 @@ class AudioPreparation
 {
     /** Kept under the provider's 25 MB. */
     public const PART_MAX_BYTES = 24 * 1024 * 1024;
-    public const PART_SECONDS = 3600;
+    // The meeting model refuses more than 1400 s per file, the others 1500 s (seen on the recette, 27/10).
+    public const PART_SECONDS = 1200;
 
     private ?string $ffmpeg;
     private ?string $ffprobe;
@@ -83,13 +84,13 @@ class AudioPreparation
             $dir = $path . '.parts';
             mkdir($dir);
             try {
-                $duration = $this->probe($path) ?? 0.0;
-                // 24 kb/s ≈ 10.8 MB per hour: one part up to ~2 h 10, one-hour parts beyond.
-                $split = $duration * 24000 / 8 > self::PART_MAX_BYTES;
-                $command = [$this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip'];
-                $command = $split
-                    ? [...$command, '-f', 'segment', '-segment_time', (string) self::PART_SECONDS, '-reset_timestamps', '1', $dir . DIRECTORY_SEPARATOR . 'part-%03d.webm']
-                    : [...$command, $dir . DIRECTORY_SEPARATOR . 'part-000.webm'];
+                // Always cut by length: a browser recording often carries no duration to decide on.
+                $command = [
+                    $this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vn', '-ac', '1', '-ar', '16000',
+                    '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip',
+                    '-f', 'segment', '-segment_time', (string) self::PART_SECONDS, '-reset_timestamps', '1',
+                    $dir . DIRECTORY_SEPARATOR . 'part-%03d.webm',
+                ];
                 $ffmpeg = new Process($command);
                 $ffmpeg->setTimeout(900)->run();
                 if (!$ffmpeg->isSuccessful()) { throw new RuntimeException('ffmpeg could not prepare the audio: ' . substr(trim($ffmpeg->getErrorOutput()), 0, 300)); }
