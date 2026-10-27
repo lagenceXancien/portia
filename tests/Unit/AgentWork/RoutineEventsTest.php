@@ -71,6 +71,36 @@ final class RoutineEventsTest extends TestCase
         self::assertSame('Le logo plus grand', $byType['presentation.changes_requested']['context']['message']);
     }
 
+    /** 27/10: where Agents are off, events are still kept, for a process waiting for one. */
+    public function testAnEventIsKeptEvenWhereAgentsAreOff(): void
+    {
+        [$store, , $workspace, $owner, $em] = $this->setUpEvents();
+        $events = new MissionSourceEvents($store, new RuntimeProfile(['enabled' => false]), $em);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site', $owner))->setParent($client);
+        $task = new WorkFolderTaskEntity($project, 'Livrer', Fixtures::document($workspace, $owner, 'Livrer'), $owner);
+        $task->setStatus(WorkFolderTaskStatus::DONE);
+
+        $events->taskCompleted($task);
+
+        self::assertCount(1, $store->list('trigger_event', (string) $workspace->getId()));
+    }
+
+    /** 27/10: the folders a work structure creates are heard like folders created by hand. */
+    public function testFoldersAWorkStructureCreatesAreHeard(): void
+    {
+        [$store, $events, $workspace, $owner, $em] = $this->setUpEvents();
+        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $phase = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Cadrage', $owner))->setParent($client);
+        $em->method('find')->willReturnCallback(static fn (string $class, $id) => (string) $id === (string) $phase->getId() ? $phase : null);
+
+        $events->workSystemApplied(['folders' => [['id' => (string) $phase->getId()], ['id' => '01a00000-0000-7000-8000-000000000000']]]);
+
+        $rows = $store->list('trigger_event', (string) $workspace->getId());
+        self::assertSame(['folder.created'], array_map(static fn (array $row): string => $row['payload']['type'], $rows));
+        self::assertSame((string) $client->getId(), $rows[0]['payload']['folder_id']);
+    }
+
     public function testAClientRoutineHearsItsProjectsButNotItsNeighbours(): void
     {
         $routine = static fn (string $folder): string => $folder;

@@ -41,6 +41,7 @@ class ProcessRuns
         private WorkFolderService $folderService,
         private UserRepositoryInterface $users,
         private WorkFolderTaskRepositoryInterface $tasks,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -186,12 +187,21 @@ class ProcessRuns
         }
         try {
             $workspace = $folder->getWorkspace();
-
-            return $this->folderService->create($workspace, WorkFolderType::PROJECT, $name, $launcher, parent: $folder);
+            $project = $this->folderService->create(
+                $workspace,
+                WorkFolderType::PROJECT,
+                $name,
+                $launcher,
+                parent: $folder,
+            );
         } catch (Throwable $error) {
             $message = __('A process starts on a client or a project.');
             throw new ValidationException($message, 'folder_id', previous: $error);
         }
+        // The client's routines hear the project a process opens, as one created by hand (27/10).
+        $this->missionEvents?->folderCreated($project);
+
+        return $project;
     }
 
     /** @return array{0: WorkFolderEntity, 1: WorkFolderEntity, 2: UserEntity} */

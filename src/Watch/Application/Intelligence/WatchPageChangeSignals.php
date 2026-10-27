@@ -43,7 +43,7 @@ final class WatchPageChangeSignals
             }
         }
 
-        return new WatchIntelligencePipelineResult($this->corroborator->corroborate($claims), $documents, 0, 0.0);
+        return new WatchIntelligencePipelineResult($this->corroborator->corroborateEach($claims), $documents, 0, 0.0);
     }
 
     /** @return list<EvidenceBackedClaim> */

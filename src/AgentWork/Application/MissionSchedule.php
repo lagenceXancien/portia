@@ -8,6 +8,19 @@ use LogicException;
 /** Day/week schedules keep their local clock time across daylight-saving changes. */
 final class MissionSchedule
 {
+    /** The run after $previous by the rhythm a routine's trigger keeps, monthly and quarterly included (27/10). */
+    public static function following(array $trigger, int $previous): int
+    {
+        return self::next(
+            $previous,
+            (int) $trigger['interval_seconds'],
+            $trigger['timezone'] ?? 'UTC',
+            $trigger['wall_time'] ?? null,
+            $trigger['days'] ?? null,
+            $trigger['month'] ?? null,
+        );
+    }
+
     /**
      * @param list<int>|null $days ISO weekdays a daily schedule may land on (1 = Monday), e.g. the working days.
      * @param array{every:int,day:int}|null $month monthly (every 1) or quarterly (every 3): its day, 0 = the last

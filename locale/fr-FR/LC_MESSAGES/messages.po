@@ -47967,3 +47967,6 @@ msgstr ":count membres ajoutés."
 
 msgid "Some members could not be added. They are still ticked: try again."
 msgstr "Certains membres n’ont pas pu être ajoutés. Ils restent cochés : réessayez."
+
+msgid "The process “:process” gives you the task “:title”"
+msgstr "Le processus « :process » vous confie la tâche « :title »"

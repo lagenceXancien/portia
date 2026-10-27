@@ -74,6 +74,27 @@ final class WatchCorroborator
     }
 
     /**
+     * Each page change on its own (trou n°14, 27/10): two price lines share words but are
+     * two changes, so no restatement is folded. Only the very same change is one signal.
+     *
+     * @param list<EvidenceBackedClaim> $claims
+     * @return list<CorroboratedWatchSignal>
+     */
+    public function corroborateEach(array $claims): array
+    {
+        $groups = [];
+        foreach ($claims as $claim) {
+            $groups[$claim->candidate->semanticKey][] = $claim;
+        }
+        $signals = [];
+        foreach ($groups as $semanticKey => $group) {
+            $signals[] = $this->corroborateGroup((string) $semanticKey, $group, 0.85, 0.70);
+        }
+
+        return $signals;
+    }
+
+    /**
      * @param non-empty-list<EvidenceBackedClaim> $group
      */
     private function corroborateGroup(

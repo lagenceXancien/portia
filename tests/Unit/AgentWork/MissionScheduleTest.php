@@ -56,6 +56,14 @@ final class MissionScheduleTest extends TestCase
         self::assertSame(['2027-01-05 09:00', '2027-04-05 09:00', '2027-07-05 09:00'], self::chain('2026-11-20 09:00', 3, 5, 3));
         self::assertSame(['2026-12-31 09:00', '2027-03-31 09:00', '2027-06-30 09:00'], self::chain('2026-11-20 09:00', 3, 0, 3));
     }
+    /** 27/10: « Resume » reads the rhythm the routine keeps; a monthly one went to the next day. */
+    public function testTheFollowingRunKeepsAMonthlyRhythm(): void
+    {
+        $zone = new \DateTimeZone('Europe/Paris');
+        $trigger = ['interval_seconds' => 86400, 'timezone' => 'Europe/Paris', 'wall_time' => '09:00:00', 'month' => ['every' => 1, 'day' => 0]];
+        $at = MissionSchedule::following($trigger, (new \DateTimeImmutable('2026-10-31 09:00', $zone))->getTimestamp());
+        self::assertSame('2026-11-30 09:00', (new \DateTimeImmutable('@' . $at))->setTimezone($zone)->format('Y-m-d H:i'));
+    }
     public function testTheFirstMonthlyRunCanBeLaterThisMonth(): void
     {
         $zone = new \DateTimeZone('Europe/Paris');

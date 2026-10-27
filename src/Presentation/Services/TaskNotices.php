@@ -41,6 +41,24 @@ class TaskNotices
         ]));
     }
 
+    /**
+     * A process gives a task (trou n°13): the person is told even when they launched the process,
+     * since the process, not they, gives it at its turn, often days later (27/10).
+     */
+    public function fromProcess(WorkFolderTaskEntity $task, string $process): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee === null) {
+            return;
+        }
+
+        $line = fn (): string => __('The process “:process” gives you the task “:title”', [
+            ':process' => $process,
+            ':title' => $task->getTitle(),
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
+    }
+
     public function remind(WorkFolderTaskEntity $task): void
     {
         $assignee = $task->getAssignee();

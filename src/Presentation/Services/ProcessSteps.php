@@ -145,7 +145,8 @@ class ProcessSteps
             ->addMeta('work_folder_task_id', (string) $task->getId());
         $this->documents->add($document);
         $this->tasks->add($task)->flush();
-        $this->notices->assigned($task, $launcher);
+        // Told even when it is the launcher's own task: the process gives it, at its turn (27/10).
+        $this->notices->fromProcess($task, (string) $run['payload']['name']);
         $name = self::name($assignee);
 
         return [

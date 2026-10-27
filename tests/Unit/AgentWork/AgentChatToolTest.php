@@ -653,6 +653,21 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         self::assertSame('folder-1', MissionTriggers::folderOf($listening));
     }
 
+    /** 27/10: an event about something its owner cannot read is skipped, the routine goes on. */
+    public function testAnEventTheOwnerCannotReadIsSkippedNotBlocking(): void
+    {
+        $triggers = new MissionTriggers($this->store, $this->missions(), $this->access(), $this->thread());
+        $unreadable = new \ReflectionMethod($triggers, 'unreadable');
+        $ws = (string) $this->workspace->getId(); $owner = (string) $this->owner->getId();
+        $event = static fn (string $id): array => ['payload' => ['source' => ['type' => 'library_item', 'id' => $id]]];
+        $readable = $this->store->create('event_delivery', $ws, $owner, 'd-readable', ['event_id' => 'e1']);
+        $hidden = $this->store->create('event_delivery', $ws, $owner, 'd-hidden', ['event_id' => 'e2']);
+
+        self::assertFalse($unreadable->invoke($triggers, $readable, $event((string) $this->conversation->getId()), $this->workspace, $this->owner));
+        self::assertTrue($unreadable->invoke($triggers, $hidden, $event('01a00000-0000-7000-8000-000000000000'), $this->workspace, $this->owner));
+        self::assertSame(['skipped', 'source_not_readable'], [$this->store->get($hidden['id'])['status'], $this->store->get($hidden['id'])['payload']['error']]);
+    }
+
     public function testTheAdminDecidesWhetherAnAgentRunsAloneHowOftenAndUpToWhatAmount(): void
     {
         $missions = $this->missions();
