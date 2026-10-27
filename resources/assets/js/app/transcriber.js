@@ -3,7 +3,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
-import { saveChunk, clearBackup, readBackup } from './recording-backup.js';
+import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 
@@ -105,16 +105,23 @@ export function transcriberView() {
 
         /** A recording interrupted by a crash or a closed tab, found in this browser (t05). */
         recovered: null,
+        /**
+         * The copy of the recording on hand, forgotten once the server has it (27/10).
+         * undefined: none; null: a copy kept before copies had names.
+         */
+        backupId: undefined,
         async recover() {
             if (!this.recovered) return;
+            this.backupId = this.recovered.id;
             this.audioChunks = [this.recovered.blob];
             this.recordingMimeType = this.recovered.mimeType;
             this.recovered = null;
             this.finalizeRecording();
         },
         async discardRecovered() {
+            const id = this.recovered?.id ?? null;
             this.recovered = null;
-            await clearBackup();
+            await clearBackup(id);
         },
 
         init() {
@@ -309,11 +316,13 @@ export function transcriberView() {
 
             this.recordingMimeType = mimeType;
 
-            if (!embedded) clearBackup();
+            // Its own copy: one recording no longer wipes another's, in this tab or another (27/10).
+            const backupId = embedded ? undefined : newRecordingId();
+            this.backupId = backupId;
             this.mediaRecorder.ondataavailable = (event) => {
                 if (event.data && event.data.size > 0) {
                     this.audioChunks.push(event.data);
-                    if (!embedded) saveChunk(mimeType, event.data);
+                    if (backupId) saveChunk(backupId, mimeType, event.data);
                 }
             };
 
@@ -712,7 +721,8 @@ export function transcriberView() {
                 const response = await api.post('/ai/transcriptions', formData);
                 let transcription = await response.json();
                 // Received by the server: the copy kept in this browser is no longer needed.
-                clearBackup();
+                if (this.backupId !== undefined) clearBackup(this.backupId);
+                this.backupId = undefined;
                 let captureMetaSaved = true;
 
                 if (this.captureMarkers.length || this.captureNotes.trim()) {
