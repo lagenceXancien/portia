@@ -96,7 +96,7 @@ export function composerView() {
             this.workflow = this.defaultWorkflow();
             this.applyModel(this.findModel());
 
-            this.initTemplates({ itemType: 'compositions' });
+            this.initTemplates({ itemType: 'compositions', embedded });
 
             this.$watch('preview', (value) => {
                 if (value) {
@@ -339,26 +339,9 @@ export function composerView() {
                 .then(batches => {
                     const compositions = batches.flat();
 
-                    // A batch stays on this page, on one row of Créations (studio-batch.js).
-                    if (batches.length > 1) {
-                        this.showBatch(compositions);
-                        this.prompt = null;
-                        return;
-                    }
-
-                    compositions.forEach(item => this.$store.recents?.add(item));
-
-                    // A page hosting the box (a document, e08) takes every take, in order.
-                    // From the Créations tab every take joins the feed, first
-                    // on top; anywhere else the first one opens (version 5).
-                    if (typeof this.onGenerated === 'function') {
-                        compositions.forEach(item => this.onGenerated(item));
-                    } else if (this.activeTab === 'creations') {
-                        [...compositions].reverse().forEach(item => this.showGenerated(item));
-                    } else {
-                        this.select(compositions[0]);
-                    }
-                    this.prompt = null;
+                    // Every take joins Créations and the box keeps its prompt, as
+                    // in Image and Video (27/10); a page hosting the box takes them.
+                    this.showBatch(compositions);
                 })
                 .catch(error => {
                     toast.error(this.compositionErrorMessage(error));

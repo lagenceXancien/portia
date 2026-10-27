@@ -218,6 +218,11 @@ class VideoService implements VideoServiceInterface
         }
 
         $frameType = $framesConfig['mode'] ?? $this->resolveFrameType($params, $framesConfig);
+        // A reference video or sound sends the call to the reference endpoint:
+        // the pictures go with it as references, not as a start frame (27/10).
+        if (!isset($framesConfig['mode']) && $this->hasReferenceMedia($params, $card, $framesConfig)) {
+            $frameType = 'reference';
+        }
         $frameUrls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
         $count = null;
         $urls = [];
@@ -375,6 +380,25 @@ class VideoService implements VideoServiceInterface
         return $frameType === '' ? 'auto' : $frameType;
     }
 
+    private function hasReferenceMedia(array $params, array $card, array $framesConfig): bool
+    {
+        $endpoint = $framesConfig['endpoint_reference'] ?? null;
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $mimes = (array) ($input['mime'] ?? []);
+            $timed = $mimes !== [] && !array_filter($mimes, fn ($m) => !preg_match('#^(video|audio)/#', (string) $m));
+            if (
+                $timed
+                && $endpoint !== null
+                && ($input['endpoint'] ?? null) === $endpoint
+                && (!empty($params['media_' . ($input['key'] ?? '')]) || !empty($params[$input['key'] ?? '']))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function countFrames(array $params): int
     {
         $urls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
@@ -387,7 +411,7 @@ class VideoService implements VideoServiceInterface
 
     private function promptHasReferenceTags(string $prompt, array $framesConfig): bool
     {
-        if (preg_match('/[@#](?i)(image|element)\d+/', $prompt)) {
+        if (preg_match('/[@#](?i)(image|element|video|audio)\d+/', $prompt)) {
             return true;
         }
 
@@ -402,6 +426,11 @@ class VideoService implements VideoServiceInterface
 
         if ($referenceMode === 'image_urls' || $referenceTag === 'Image' || $elementsAlso) {
             $prompt = preg_replace('/[@#]image(\d+)/i', '@Image$1', $prompt) ?? $prompt;
+            $prompt = preg_replace_callback(
+                '/[@#](video|audio)(\d+)/i',
+                fn (array $m): string => '@' . ucfirst(strtolower($m[1])) . $m[2],
+                $prompt
+            ) ?? $prompt;
         }
 
         if ($referenceMode === 'elements' || $referenceTag === 'Element' || $elementsAlso) {

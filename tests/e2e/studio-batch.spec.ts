@@ -92,6 +92,9 @@ test.describe.serial('studio batch', () => {
         await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(8);
         expect(sent).toEqual([...options, ...options, ...options, ...options]);
         await expect(page.getByText('8 creations started.')).toBeVisible();
+        // The box keeps its prompt, ready for another model (27/10).
+        await expect(page.locator('form [contenteditable]').first()).toContainText('A perfume bottle on black sand');
+
         // The page stays put: the Créations tab shows the batch on one row.
         const row = page.locator('article').filter({ hasText: '8 creations' });
         await expect(row).toHaveCount(1);

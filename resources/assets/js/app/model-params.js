@@ -1127,6 +1127,38 @@ export function modelParamBindings() {
             return Number(chosenPrice(this.adapter?.model, params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig());
         },
 
+        /**
+         * Remix: each picture a generation was made from goes back to the zone
+         * it came in (input_files[].meta.slot, 27/10). The model's own zones are
+         * filled here; the rest (main references, frames) is the studio's.
+         */
+        async restoreInputFiles(resource) {
+            const files = (resource?.input_files || []).filter(file => file?.url);
+            const restored = await Promise.all(files.map(file => fetch(file.url)
+                .then(response => response.blob())
+                .then(blob => ({
+                    slot: file.meta?.slot || '',
+                    file: new File([blob], file.meta?.name || 'reference.png', { type: blob.type }),
+                }))
+                .catch(() => null)));
+            const zones = new Set((this.activeMediaInputs?.() || []).map(input => input.key));
+            const rest = [];
+
+            for (const entry of restored) {
+                if (!entry?.file.type.startsWith('image/')) continue;
+
+                const key = entry.slot.startsWith('media_') ? entry.slot.slice(6) : null;
+                if (key && zones.has(key)) {
+                    this.media = { ...this.media, [key]: [...(this.media[key] || []), entry.file] };
+                    continue;
+                }
+
+                rest.push(entry.file);
+            }
+
+            return rest;
+        },
+
         modelConfig() {
             return typeof this.activeModelConfig === 'function'
                 ? this.activeModelConfig()

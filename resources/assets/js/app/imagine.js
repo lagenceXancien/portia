@@ -200,6 +200,7 @@ export function imagineView() {
                 communityAvailable: templates.community_available || false,
                 communityEnabled: templates.community_enabled || false,
                 labels: templates.labels || {},
+                embedded: !!templates.embedded,
             });
 
             services.forEach(service => {
@@ -1109,13 +1110,9 @@ export function imagineView() {
                 .then(([image, ...extras]) => {
                     this.closeTargetEdit();
                     this.resetTargetEditMask();
-                    if (extras.length) {
-                        this.showBatch([image, ...extras]);
-                    } else {
-                        this.$store.recents?.add(image);
-                        this.showGenerated(image);
-                    }
-                    this.prompt = null;
+                    // The page stays put and the box keeps its prompt and
+                    // references, ready for another model or a tweak (27/10).
+                    this.showBatch([image, ...extras]);
                 })
                 .catch(error => {
                     trackProductEvent(PRODUCT_EVENTS.GENERATION_FAILED, 'unknown', 'imagine');
@@ -1582,6 +1579,7 @@ export function imagineView() {
 
             this.prompt = this.preview.params?.prompt || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
+            this.clearAttachments();
             this.sourceImage = null;
             this.resetTargetEditMask();
             this.closeTargetEdit();
@@ -1591,6 +1589,8 @@ export function imagineView() {
             delete params.prompt;
             delete params.negative_prompt;
             delete params.images;
+            // A remix is a new creation, not one more of the old batch.
+            delete params.batch;
             Object.keys(params)
                 .filter(key => key.startsWith('media_'))
                 .forEach(key => delete params[key]);
@@ -1626,26 +1626,15 @@ export function imagineView() {
          * switch above has reset the attachments, and never past the limit.
          */
         restoreReferenceImages(resource) {
-            const files = (resource?.input_files || []).filter(file => file?.url);
+            this.restoreInputFiles(resource).then(images => {
+                const config = this.activeImagesConfig();
+                if (!config || !images.length) {
+                    return;
+                }
 
-            if (!files.length) {
-                return;
-            }
-
-            Promise.all(files.map(file => fetch(file.url)
-                .then(response => response.blob())
-                .then(blob => new File([blob], file.meta?.name || 'reference.png', { type: blob.type }))
-                .catch(() => null)))
-                .then(restored => {
-                    const config = this.activeImagesConfig();
-                    if (!config) {
-                        return;
-                    }
-
-                    const images = restored.filter(file => file && this.isImageFile(file));
-                    const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
-                    this.images = [...this.images, ...images.slice(0, remaining)];
-                });
+                const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
+                this.images = [...this.images, ...images.slice(0, remaining)];
+            });
         },
 
         canEditWithPrompt() {

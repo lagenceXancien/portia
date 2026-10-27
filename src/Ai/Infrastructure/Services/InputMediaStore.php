@@ -64,7 +64,9 @@ final class InputMediaStore
     }
 
     /**
-     * Every input file on a generation's params, in submission order.
+     * Every input file on a generation's params, in submission order, each
+     * marked with the zone it came in (`slot`: images, frames, media_<key>) so
+     * Remix puts it back where it was (27/10). Only pictures are kept.
      *
      * A file that cannot be stored is skipped rather than fatal: losing the
      * record of a reference image is not a reason to fail a generation the
@@ -79,18 +81,20 @@ final class InputMediaStore
     ): array {
         $files = [];
 
-        foreach (['images', 'frames'] as $key) {
-            if (!isset($params[$key]) || !is_array($params[$key])) {
+        foreach ($params as $key => $value) {
+            $key = (string) $key;
+            $isZone = in_array($key, ['images', 'frames'], true) || str_starts_with($key, 'media_');
+            if (!$isZone || !is_array($value)) {
                 continue;
             }
 
-            foreach ($params[$key] as $file) {
+            foreach ($value as $file) {
                 if (!$file instanceof UploadedFileInterface) {
                     continue;
                 }
 
                 try {
-                    $files[] = $this->store($file, $workspace, $user);
+                    $files[] = $this->store($file, $workspace, $user)->addMeta('slot', $key);
                 } catch (Throwable) {
                     // Unsupported or unreadable upload. The provider will
                     // decide for itself whether it can use the file; all we
