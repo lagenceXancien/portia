@@ -148,6 +148,31 @@ webm, mov, mp3, wav, m4a, ogg) et les documents (docx, pdf, md, txt). Les
 envois approuvés des Agents gardent le comportement « refuser si le nom
 existe ».
 
+## Suivre les changements de SharePoint (lot 7)
+
+Portia demande régulièrement à SharePoint ce qu'il est advenu de chaque
+dossier relié, avec l'application Service (aucune session nécessaire).
+Rien n'est supprimé ni renommé dans SharePoint, jamais.
+
+| Ce que SharePoint a fait | Ce que Portia fait |
+| --- | --- |
+| Renommé le dossier | le dossier de l'espace prend le nouveau nom ; le chemin affiché suit |
+| Déplacé le dossier sous un autre dossier relié | le dossier de l'espace passe sous le dossier correspondant, si le placement le permet (une équipe reste en tête, un client en tête ou dans une équipe) ; la table de fermeture est reconstruite |
+| Déplacé le dossier ailleurs | seul le chemin affiché change ; le dossier reste à sa place |
+| Supprimé le dossier (404), ou ce n'est plus un dossier | la liaison passe en `deleted` ou `stale` ; l'onglet Documents dit « introuvable dans SharePoint » et le propriétaire **vérifie à nouveau** (`POST …/bindings/{id}/revalidate`) ou **détache** (`DELETE …/bindings/{id}`) |
+| Créé un nouveau dossier | il apparaît « à créer » à la prochaine passe de l'écran d'association (lot 3) |
+
+| Objet | Où |
+| --- | --- |
+| Le service | `Microsoft/Application/SharePoint/SharePointBindingFollower` : `followBatch(limit, âge minimal)`, `follow(binding)` → `unchanged`, `renamed`, `moved`, `relocated`, `missing`, `skipped` ; journal `microsoft.sharepoint.binding_<résultat>` |
+| Quand | `Infrastructure/Listeners/FollowSharePointChanges` à chaque tic du cron, `SHAREPOINT_FOLLOW_BATCH` liaisons (50 par défaut), chacune au plus une fois par heure ; `php bin/console app:sharepoint:follow [--limit=200] [--all]` pour la recette |
+| La mémoire | colonne `sharepoint_binding.last_followed_at` (migration `Version46860`), `SharePointBindingRepositoryInterface::listToFollow()` et `findActiveForDriveItem()` |
+
+Le renommage se détecte par rapport au dernier segment du chemin relié, pas
+au nom du dossier Portia : renommer un dossier dans Portia ne le fait pas
+revenir en arrière. Le déplacement se détecte par le parent SharePoint,
+comparé à la liaison du dossier parent dans Portia.
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -176,7 +201,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
 | 5. Fichiers en direct | onglet Documents sur les liaisons | livré |
 | 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | livré |
-| 7. Suivre les changements SharePoint | renommages, déplacements, disparitions | à faire |
+| 7. Suivre les changements SharePoint | renommages, déplacements, disparitions | livré |
 | 8. Mise en route de L'Agence X | recette | à faire |
 
 ## Pièges

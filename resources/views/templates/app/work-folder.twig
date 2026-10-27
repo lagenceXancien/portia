@@ -230,6 +230,17 @@
 						</div>
 					</div>
 
+					{# AX Brain and SharePoint, lot 7: the SharePoint folder is gone; the owner decides. #}
+					<template x-if="['stale', 'deleted'].includes(sharepoint.binding.state)">
+						<div class="flex flex-wrap gap-3 justify-between items-center p-3 rounded-lg bg-alert/10">
+							<p class="text-sm"><i class="ti ti-alert-triangle text-alert"></i> {{ __('This folder can’t be found in SharePoint any more. Check again, or detach it.') }}</p>
+							<div class="flex gap-2" x-show="ownsWorkspace()">
+								<button type="button" class="button button-xs button-outline" :disabled="sharepoint.loading" @click="revalidateSharePoint()">{{ __('Check again') }}</button>
+								<button type="button" class="button button-xs button-outline" :disabled="sharepoint.loading" @click="detachSharePoint()">{{ __('Detach') }}</button>
+							</div>
+						</div>
+					</template>
+
 					<template x-if="!sharepoint.identityLinked">
 						<p class="text-sm text-content-dimmed">{{ __('Link your Microsoft account in the workspace settings to see these files.') }} <a href="/app/workspace/ax-brain" class="underline">AX Brain</a></p>
 					</template>

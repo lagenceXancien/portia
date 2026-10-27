@@ -42,6 +42,9 @@ class SharePointBindingEntity
     private bool $includeSubfolders = true;
     #[ORM\Column(name: 'last_access_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $lastAccessAt = null;
+    /** When SharePoint was last asked whether the folder is still there, under its name (lot 7). */
+    #[ORM\Column(name: 'last_followed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $lastFollowedAt = null;
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)] private DateTimeImmutable $createdAt;
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)] private DateTimeImmutable $updatedAt;
 
@@ -133,6 +136,25 @@ class SharePointBindingEntity
         $this->lastAccessAt = new DateTimeImmutable();
         $this->updatedAt = $this->lastAccessAt;
     }
+    public function getLastFollowedAt(): ?DateTimeImmutable
+    {
+        return $this->lastFollowedAt;
+    }
+
+    /** SharePoint was asked about the folder; the answer, if any, was applied. */
+    public function recordFollow(): void
+    {
+        $this->lastFollowedAt = new DateTimeImmutable();
+        $this->updatedAt = $this->lastFollowedAt;
+    }
+
+    /** The folder moved or was renamed in SharePoint: the path it is shown under follows. */
+    public function relocate(string $displayPath): void
+    {
+        $this->displayPath = $displayPath;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
     public function markStale(): void
     {
         $this->state = SharePointResourceState::STALE;

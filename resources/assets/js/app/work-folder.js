@@ -1989,6 +1989,42 @@ export function workFolderView() {
         });
     },
 
+    // The SharePoint folder vanished (lot 7): the owner asks again, or lets the folder go on alone.
+    revalidateSharePoint() {
+      const binding = this.sharepoint.binding;
+      if (!binding) return Promise.resolve();
+      this.sharepoint.loading = true;
+      return api.post(`/workspaces/${this.workspaceId()}/microsoft/bindings/${binding.id}/revalidate`, {}, { errorHandler: false })
+        .then(() => {
+          toast.success(__('SharePoint found the folder again.'));
+          return this.fetchSharePointBinding();
+        })
+        .catch(() => {
+          toast.error(__('SharePoint still can’t find this folder.'));
+        })
+        .finally(() => {
+          this.sharepoint.loading = false;
+        });
+    },
+
+    detachSharePoint() {
+      const binding = this.sharepoint.binding;
+      if (!binding) return Promise.resolve();
+      this.sharepoint.loading = true;
+      return api.delete(`/workspaces/${this.workspaceId()}/microsoft/bindings/${binding.id}`, { errorHandler: false })
+        .then(() => {
+          toast.success(__('The folder is detached from SharePoint.'));
+          this.sharepoint.binding = null;
+          this.sharepoint.items = [];
+        })
+        .catch(() => {
+          toast.error(__('The folder can’t be detached right now.'));
+        })
+        .finally(() => {
+          this.sharepoint.loading = false;
+        });
+    },
+
     sharePointOpenHref(item) {
       return `/api/workspaces/${this.workspaceId()}/microsoft/bindings/${this.sharepoint.binding?.id}/items/${encodeURIComponent(item.id)}/open`;
     },

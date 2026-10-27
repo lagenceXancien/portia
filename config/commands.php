@@ -70,6 +70,7 @@ return [
     'app:migrate:private-files' => Commands\MigratePrivateFilesCommand::class,
     'app:microsoft:process-import' => Commands\ProcessSharePointImportCommand::class,
     'app:microsoft:prepare-local' => Commands\PrepareMicrosoftLocalValidationCommand::class,
+    'app:sharepoint:follow' => \Microsoft\Infrastructure\Commands\FollowSharePointChangesCommand::class,
     'app:privacy:erasure' => Commands\PrivacyErasureCommand::class,
     'app:privacy:legal-hold' => Commands\PrivacyLegalHoldCommand::class,
     'app:rag:reconcile' => Commands\ReconcileManagedRagOperationsCommand::class,

@@ -48292,3 +48292,22 @@ msgstr "SharePoint n'a pas confirmé. Vérifiez le dossier avant de renvoyer."
 
 msgid "SharePoint refused the file."
 msgstr "SharePoint a refusé le fichier."
+
+# AX Brain et SharePoint, lot 7 : suivre les changements de SharePoint.
+msgid "This folder can’t be found in SharePoint any more. Check again, or detach it."
+msgstr "Ce dossier est introuvable dans SharePoint. Vérifiez à nouveau, ou détachez-le."
+
+msgid "SharePoint found the folder again."
+msgstr "SharePoint a retrouvé le dossier."
+
+msgid "SharePoint still can’t find this folder."
+msgstr "SharePoint ne retrouve toujours pas ce dossier."
+
+msgid "The folder is detached from SharePoint."
+msgstr "Le dossier est détaché de SharePoint."
+
+msgid "The folder can’t be detached right now."
+msgstr "Le dossier ne peut pas être détaché pour le moment."
+
+msgid "Detach"
+msgstr "Détacher"
