@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
-use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads, PortiaAccess};
+use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\PortiaAccess;
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
