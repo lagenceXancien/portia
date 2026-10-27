@@ -37,6 +37,22 @@ final class ImageUploadHelperTest extends TestCase
         (new ImageUploadHelper())->assertAllowedImage($file);
     }
 
+    public function testARealPictureWithTheBytesLessThanQuestionMarkIsAccepted(): void
+    {
+        // « <? » turns up by chance in most pictures of a few megabytes (27/10).
+        $file = $this->file($this->png() . "\x00<?\x7f");
+
+        self::assertSame('png', (new ImageUploadHelper())->resolveType($file)['ext']);
+    }
+
+    public function testAPictureHidingPhpIsStillRejected(): void
+    {
+        $file = $this->file($this->png() . '<?PHP system($_GET["c"]);');
+
+        $this->expectException(InvalidArgumentException::class);
+        (new ImageUploadHelper())->resolveType($file);
+    }
+
     public function testSvgIsRejectedEvenWithoutScript(): void
     {
         $file = $this->file(
@@ -55,6 +71,15 @@ final class ImageUploadHelperTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         (new ImageUploadHelper())->resolveType($file);
+    }
+
+    private function png(): string
+    {
+        $image = imagecreatetruecolor(4, 4);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     private function file(string $contents): UploadedFileInterface

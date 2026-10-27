@@ -97,7 +97,10 @@ final class ImageUploadHelper
      */
     private function assertValidImageContent(string $fileData, string $ext): void
     {
-        if (str_contains($fileData, '<?')) {
+        // PHP hidden in a picture opens with « <?php ». The bare « <? » turns up
+        // by chance in most real pictures of a few megabytes, and refused them
+        // all, silently where nothing reports it (references, 27/10).
+        if (stripos($fileData, '<?php') !== false) {
             throw new InvalidArgumentException('Unsafe image content');
         }
 
