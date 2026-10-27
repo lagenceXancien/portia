@@ -3496,6 +3496,18 @@
                             "label": "Images de référence",
                             "short_label": "Images de référence"
                         },
+                        "media_inputs": [
+                            {
+                                "key": "reference_videos",
+                                "label": "Vidéos de référence",
+                                "short_label": "Vidéos",
+                                "field": "video_urls",
+                                "multiple": true,
+                                "limit": 10,
+                                "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+                                "mime": ["video/mp4", "video/quicktime"]
+                            }
+                        ],
                         "params": [
                             {
                                 "key": "aspect_ratio",

@@ -108,6 +108,7 @@ export const toolTemplates = {
         communityAvailable = false,
         communityEnabled = false,
         labels = {},
+        embedded = false,
     }) {
         this.labels = labels;
         this.shelf = shelf;
@@ -126,6 +127,12 @@ export const toolTemplates = {
 
         this.watchTabScroll();
         this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+
+        // ← → page through the creations while one is open (27/10). Not in a
+        // page hosting the box: the page's own keys stay its own.
+        if (!embedded) {
+            window.addEventListener('keydown', event => this.stepCreationByKey(event));
+        }
 
         // Avatawork: `?tab=community` opens on that tab -- where the old
         // Explorer page (/app/explore) now leads. Consumed once.
@@ -227,6 +234,49 @@ export const toolTemplates = {
             .join(' ')
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, letter => letter.toUpperCase());
+    },
+
+    stepCreationByKey(event) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+            return;
+        }
+
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+
+        // Typing, a menu or a modal keeps its arrows.
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        if (typing || document.querySelector('modal-element.open')) {
+            return;
+        }
+
+        event.preventDefault();
+        this.stepCreation(event.key === 'ArrowRight' ? 1 : -1);
+    },
+
+    /**
+     * The next (1) or previous (-1) creation of the feed, newest first: → goes
+     * back in time, ← forward. The feed loads, or loads more, on the way.
+     */
+    async stepCreation(step) {
+        if (!this.creationsLoaded || !this.creations.some(item => item.id === this.preview?.id)) {
+            await this.loadTab('creations');
+        }
+
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) {
+            return;
+        }
+
+        if (step > 0 && index + step >= this.creations.length && this.hasMore('creations')) {
+            await this.loadTab('creations');
+        }
+
+        const next = this.creations[index + step];
+        if (next) {
+            this.openCreation(next);
+        }
     },
 
     /** Opens a generation of the tool's own kind, as a Recents click does. */
@@ -457,7 +507,7 @@ export const toolTemplates = {
 
         this[`${name}Loading`] = true;
 
-        api.get(path, params)
+        return api.get(path, params)
             .then(response => response.json())
             .then(list => {
                 // Started over meanwhile (Créations: another type or search).

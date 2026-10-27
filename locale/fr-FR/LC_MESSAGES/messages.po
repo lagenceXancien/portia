@@ -47970,3 +47970,14 @@ msgstr "Certains membres n’ont pas pu être ajoutés. Ils restent cochés : r�
 
 msgid "The process “:process” gives you the task “:title”"
 msgstr "Le processus « :process » vous confie la tâche « :title »"
+
+msgctxt "heading"
+msgid "Your generated videos"
+msgstr "Vos vidéos générées"
+
+msgid "No generated videos yet. Create a video and it will appear here."
+msgstr "Aucune vidéo générée pour le moment. Créez une vidéo, elle apparaîtra ici."
+
+msgctxt "button"
+msgid "Use this video"
+msgstr "Utiliser cette vidéo"
