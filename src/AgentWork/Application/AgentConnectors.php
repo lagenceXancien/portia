@@ -79,12 +79,15 @@ final class AgentConnectors
             foreach ($actions as $action) {
                 $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
                 if (!$readOnly && !$writes) { continue; }
-                // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account.
-                if ($connection->permission($action['slug'], $readOnly) === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account,
+                // and one set to « Requires approval » waits for them, even a read (27/10).
+                $permission = $connection->permission($action['slug'], $readOnly);
+                if ($permission === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
                 if (++$offered > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) { break; }
                 $name = ComposioToolProvider::key($action['slug']);
                 $result['tools'][$name] = ['handler' => 'composio', 'slug' => $action['slug'], 'label' => $this->toolkits->label($toolkit) . ' · ' . $action['slug'],
-                    'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0];
+                    'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0,
+                    'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK];
                 $result['connections'][$name] = ['connection_id' => (string) $connection->getId()];
             }
         }

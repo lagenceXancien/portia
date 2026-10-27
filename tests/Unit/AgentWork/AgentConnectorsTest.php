@@ -45,6 +45,18 @@ final class AgentConnectorsTest extends TestCase
         self::assertSame(['connection_id' => (string) $connection->getId()], $run['connections']['composio__gmail_fetch_emails']);
     }
 
+    /** 27/10: a read the person set to « Requires approval » is offered, marked to wait for them. */
+    public function testAReadThePersonWantsToApproveIsMarkedToAsk(): void
+    {
+        $connection = $this->connection('gmail');
+        $connection->setPermission('GMAIL_FETCH_EMAILS', ComposioConnectionEntity::ASK, true);
+        $run = $this->connectors(['gmail' => ['mode' => 'read']], $connection)
+            ->forRun($this->workspace(['composio' => true]), $this->user(), ['gmail'], ['gmail'], false);
+
+        self::assertTrue($run['tools']['composio__gmail_fetch_emails']['asks']);
+        self::assertTrue($run['tools']['composio__gmail_fetch_emails']['read_only']);
+    }
+
     public function testWritingStaysClosedWithoutThePlanOrTheToolkitAllowingIt(): void
     {
         $readOnlyPlan = $this->connectors(['gmail' => ['mode' => 'write']], $this->connection('gmail'))

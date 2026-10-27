@@ -65,6 +65,18 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
             'sources' => array_map(fn ($file) => ['type' => 'library_item', 'id' => $file['id']], $kit['files'])];
     }
 
+    /** Whether the Agent's sheet sets « Library: no access »; an Agent that cannot be resolved counts as closed. */
+    private function libraryClosed(string $agentId, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        try {
+            $settings = $this->agents->resolveForMission($agentId, $workspace, $user)['definition']['portia_access'] ?? null;
+        } catch (\Throwable) {
+            return true;
+        }
+
+        return (new \AgentWork\Application\PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
+    }
+
     public function __construct(
         private RuntimeProfile $profile,
         private AgentDefinitions $agents,
@@ -206,7 +218,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         // Le dossier choisi dans le composeur fait partie de la demande.
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
-        if (is_string($folder) && $folder !== '' && ($kit = $this->brandKit($folder, $workspace)) !== null) {
+        // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
+        $libraryOpen = !$this->libraryClosed($agentId, $workspace, $user);
+        if ($libraryOpen && is_string($folder) && $folder !== '' && ($kit = $this->brandKit($folder, $workspace)) !== null) {
             $task .= "
 
 " . $kit['text'];

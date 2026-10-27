@@ -35,7 +35,7 @@ final class AgentAudience
     public function __construct(
         private MissionStore $store,
         private ?WorkFolderRepositoryInterface $folders = null,
-        private WorkFolderAccessControl $access = new WorkFolderAccessControl(),
+        private ?WorkFolderAccessControl $access = null,
     ) {
     }
 
@@ -99,6 +99,10 @@ final class AgentAudience
     /** @param list<string> $teamIds */
     private function inTeam(WorkspaceEntity $workspace, UserEntity $user, array $teamIds): bool
     {
+        // Without the real folder rules, a bare control reads « member of the workspace »: refuse instead (27/10).
+        if ($this->access === null) {
+            return false;
+        }
         foreach ($teamIds as $teamId) {
             $team = $this->team($workspace, $teamId);
             if ($team !== null && $this->access->isGranted(Permission::WORK_FOLDER_READ, $user, $team)) {

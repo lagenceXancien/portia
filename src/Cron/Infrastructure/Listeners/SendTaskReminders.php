@@ -6,6 +6,8 @@ namespace Cron\Infrastructure\Listeners;
 
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
 use Presentation\Services\TaskNotices;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
@@ -22,6 +24,7 @@ final class SendTaskReminders
     public function __construct(
         private EntityManagerInterface $entityManager,
         private TaskNotices $notices,
+        private WorkFolderAccessControl $access = new WorkFolderAccessControl(),
     ) {
     }
 
@@ -31,13 +34,23 @@ final class SendTaskReminders
         foreach (self::due($this->entityManager, $now) as $task) {
             try {
                 $task->markReminderSent($now);
-                $this->notices->remind($task);
+                // Someone who no longer sees the folder is not told its task, its folder or its link (27/10).
+                if ($this->stillSees($task)) {
+                    $this->notices->remind($task);
+                }
             } catch (\Throwable $error) {
                 // One task's reminder must never stop the cron's other work.
                 error_log('task reminder: ' . $error->getMessage());
             }
         }
         $this->entityManager->flush();
+    }
+
+    public function stillSees(WorkFolderTaskEntity $task): bool
+    {
+        $assignee = $task->getAssignee();
+
+        return $assignee !== null && $this->access->isGranted(Permission::WORK_FOLDER_READ, $assignee, $task->getFolder());
     }
 
     /** @return list<WorkFolderTaskEntity> the open, assigned tasks whose reminder is due now and not yet sent */

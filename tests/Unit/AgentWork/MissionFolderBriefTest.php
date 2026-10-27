@@ -26,4 +26,17 @@ final class MissionFolderBriefTest extends TestCase
         self::assertStringNotContainsString('Site web', $brief);
         self::assertLessThan(1800, mb_strlen($brief));
     }
+
+    /** 27/10: an Agent whose sheet closes the folders is told nothing of the folder. */
+    public function testAnAgentClosedToFoldersIsToldNothingOfTheFolder(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Boulangerie Diallo', $owner);
+        $folder->setSummary('Trois boutiques à Dakar.');
+        $brief = new ReflectionMethod(MissionService::class, 'briefFor');
+
+        self::assertSame('', $brief->invoke(null, $folder, ['folders' => 'none']));
+        self::assertStringContainsString('Boulangerie Diallo', $brief->invoke(null, $folder, ['folders' => 'read']));
+        self::assertStringContainsString('Boulangerie Diallo', $brief->invoke(null, $folder, null));
+    }
 }
