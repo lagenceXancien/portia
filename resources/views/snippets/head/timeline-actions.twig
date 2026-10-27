@@ -62,6 +62,18 @@
 	</li>
 </template>
 
+{# AX Brain and SharePoint, lot 6: the finished film goes to a bound folder. #}
+{% if ax_brain.active|default(false) %}
+<template x-if="data?.upscale?.status === 'ready' && data.upscale.take_id">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); fileIntoSharePoint({ id: data.upscale.take_id })">
+			<i class="ti ti-brand-office"></i>
+			{{ p__('button', 'File the film into SharePoint') }}
+		</button>
+	</li>
+</template>
+{% endif %}
+
 <li x-show="can('edit')">
 	<button type="button" class="menu-item" @click="closeMenu(); openVariant()">
 		<i class="ti ti-aspect-ratio"></i>

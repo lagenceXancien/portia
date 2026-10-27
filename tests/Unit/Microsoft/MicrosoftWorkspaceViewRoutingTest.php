@@ -11,6 +11,8 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Microsoft\ApplySharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\FileLibraryItemRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\ListFilingTargetsRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\PreviewSharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadSharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadWorkFolderBindingRequestHandler;
@@ -89,6 +91,16 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
         );
         self::assertInstanceOf(
             ReadWorkFolderBindingRequestHandler::class,
+            $dispatcher->dispatch($request)->getRequestHandler(),
+        );
+
+        // « Ranger dans SharePoint » (lot 6): the send and the folders it can go to.
+        $base = 'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft';
+        $request = new ServerRequest([], [], $base . '/library/019f50c7-4ab7-713a-8f0f-5938eed88493/file', RequestMethod::POST->value);
+        self::assertInstanceOf(FileLibraryItemRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $request = new ServerRequest([], [], $base . '/filing-targets', 'GET');
+        self::assertInstanceOf(
+            ListFilingTargetsRequestHandler::class,
             $dispatcher->dispatch($request)->getRequestHandler(),
         );
 

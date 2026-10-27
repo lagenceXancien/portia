@@ -8,6 +8,8 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Microsoft\Application\Write\SharePointFolderMirror;
+use Rag\Application\Services\AxBrainSwitch;
 use ValueError;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -38,6 +40,8 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         private WorkFolderService $service,
         private ?WorkspaceAccessControl $workspaces = null,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?SharePointFolderMirror $mirror = null,
+        private ?AxBrainSwitch $axBrain = null,
     ) {
     }
 
@@ -114,7 +118,28 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         // A folder created inside another starts the parent's routines that listen to it (trou n°12).
         $this->missionEvents?->folderCreated($folder);
 
-        return new JsonResponse(new WorkFolderResource($folder), StatusCode::CREATED);
+        return new JsonResponse(
+            (new WorkFolderResource($folder))->jsonSerialize() + ['sharepoint' => $this->mirror($folder, $user)],
+            StatusCode::CREATED,
+        );
+    }
+
+    /**
+     * A folder made under a bound folder is made in SharePoint too (AX Brain
+     * and SharePoint, lot 6), when the workspace uses AX Brain. Best effort.
+     *
+     * @return array<string, string>|null
+     */
+    private function mirror(WorkFolderEntity $folder, UserEntity $user): ?array
+    {
+        if ($this->mirror === null || $folder->getParent() === null) {
+            return null;
+        }
+        if (!($this->axBrain?->flags($folder->getWorkspace())['active'] ?? false)) {
+            return null;
+        }
+
+        return $this->mirror->mirror($folder, $user);
     }
 
     private function parentFromPayload(

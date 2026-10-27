@@ -48236,3 +48236,59 @@ msgstr "SharePoint ne vous laisse pas ouvrir ce dossier."
 
 msgid "The SharePoint files can’t be read right now."
 msgstr "Les fichiers SharePoint ne peuvent pas être lus pour le moment."
+
+# AX Brain et SharePoint, lot 6 : ranger dans SharePoint.
+msgctxt "button"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "heading"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "button"
+msgid "File into SharePoint as Word"
+msgstr "Ranger dans SharePoint en Word"
+
+msgctxt "button"
+msgid "File the film into SharePoint"
+msgstr "Ranger le film dans SharePoint"
+
+msgid "This item is not in a folder yet. Choose the folder whose SharePoint folder takes it."
+msgstr "Cet élément n'est pas encore dans un dossier. Choisissez le dossier dont le dossier SharePoint le reçoit."
+
+msgid "No folder you can edit is bound to SharePoint yet."
+msgstr "Aucun dossier que vous pouvez modifier n'est encore relié à SharePoint."
+
+msgid "Put the item in a folder first."
+msgstr "Rangez d'abord l'élément dans un dossier."
+
+msgid "This folder is not bound to a SharePoint folder."
+msgstr "Ce dossier n'est pas relié à un dossier SharePoint."
+
+msgid "Link your Microsoft account in this workspace first."
+msgstr "Reliez d'abord votre compte Microsoft dans cet espace."
+
+msgid "This item has no file to send yet."
+msgstr "Cet élément n'a pas encore de fichier à envoyer."
+
+msgid "SharePoint refused the write. Check the site allows writing and your Microsoft account."
+msgstr "SharePoint a refusé l'écriture. Vérifiez que le site autorise l'écriture et votre compte Microsoft."
+
+msgid "The file can’t be sent to SharePoint right now."
+msgstr "Le fichier ne peut pas être envoyé à SharePoint pour le moment."
+
+msgid "Sending to SharePoint…"
+msgstr "Envoi vers SharePoint…"
+
+msgid "%s is in SharePoint."
+msgstr "%s est dans SharePoint."
+
+msgid "SharePoint kept its own file: the name is already taken."
+msgstr "SharePoint a gardé son fichier : le nom est déjà pris."
+
+msgid "SharePoint did not confirm. Check the folder before sending again."
+msgstr "SharePoint n'a pas confirmé. Vérifiez le dossier avant de renvoyer."
+
+msgid "SharePoint refused the file."
+msgstr "SharePoint a refusé le fichier."

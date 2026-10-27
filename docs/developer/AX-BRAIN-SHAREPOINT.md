@@ -123,6 +123,31 @@ compte relié, le bloc le dit et renvoie vers AX Brain ; si SharePoint
 refuse le dossier, le bloc le dit aussi. C'est déjà la règle du lot 4 pour
 les fichiers ; le lot 4 l'étend à la visibilité du dossier lui-même.
 
+## Ranger dans SharePoint (lot 6)
+
+Un bouton **Ranger dans SharePoint** dans le menu « … » des Studios (image,
+vidéo, voix, musique), de l'éditeur (la page part en Word), du montage (le
+film fini) et des listes de la Bibliothèque. Le fichier arrive dans le
+dossier SharePoint relié au dossier de travail de l'élément ; un élément
+sans dossier demande dans quel dossier relié aller. Un fichier du même nom
+devient une nouvelle version. SharePoint répond avec les droits de la
+personne : refus affiché, jamais contourné.
+
+| Objet | Où |
+| --- | --- |
+| L'envoi | `POST …/microsoft/library/{item}/file` (`work_folder_id` facultatif, `idempotency_key`), `RequestHandlers/Api/Microsoft/FileLibraryItemRequestHandler` → 202 avec l'opération ; l'écran suit `GET …/writes/{id}` |
+| Les dossiers possibles | `GET …/microsoft/filing-targets` : les dossiers reliés que la personne peut modifier |
+| Le service | `Microsoft/Application/Write/SharePointFiling` (liaison, identité Microsoft, source, envoi), `LibraryItemFiling` (fichier de sortie d'un Studio ; page de l'éditeur → `DocxGenerator`), `SharePointFileSource` |
+| L'écriture | `SharePointWriteService::file()` : sans jeton de confirmation (l'écran a confirmé), à la racine du dossier relié, `SharePointWriteConflict::REPLACE` ; l'adaptateur Graph omet `If-None-Match` et passe `conflictBehavior=replace` |
+| Un dossier créé sous un dossier relié | `SharePointFolderMirror`, appelé par `CreateWorkFolderRequestHandler` quand AX Brain est actif : création dans SharePoint (`mirrorFolder`, conflit = dossier existant retrouvé par son nom), puis liaison sans sous-dossiers ; la réponse porte `sharepoint: {state: bound|skipped}` |
+| Agents et Routines | inchangés : ils rangent au nom du créateur (`MissionSharePoint`, propriétaire de la mission). Quand son accord Microsoft a expiré, l'étape s'arrête sur `microsoft_reconnect_required` au lieu d'un résultat incertain |
+| Écran | `resources/assets/js/app/sharepoint-filing.js` (`window.fileIntoSharePoint`, modale `sharepoint-filing` montée par `layouts/main.twig` quand `ax_brain.active`) |
+
+Les types envoyés : ce que font les Studios (png, jpg, webp, gif, mp4,
+webm, mov, mp3, wav, m4a, ogg) et les documents (docx, pdf, md, txt). Les
+envois approuvés des Agents gardent le comportement « refuser si le nom
+existe ».
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -150,7 +175,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | livré |
 | 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
 | 5. Fichiers en direct | onglet Documents sur les liaisons | livré |
-| 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | à faire |
+| 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | livré |
 | 7. Suivre les changements SharePoint | renommages, déplacements, disparitions | à faire |
 | 8. Mise en route de L'Agence X | recette | à faire |
 

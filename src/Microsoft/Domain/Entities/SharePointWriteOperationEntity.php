@@ -79,10 +79,12 @@ final class SharePointWriteOperationEntity
         ) {
             throw new DomainException('Invalid SharePoint write operation.');
         }
-        if (
-            $action === SharePointWriteAction::UPLOAD_FILE
-            && ($sourceUnit === null || !$sourceUnit->getWorkspace()?->getId()->equals($binding->getWorkspace()->getId()))
-        ) {
+        // An upload comes from a file unit of the workspace, or, for « Ranger dans
+        // SharePoint » (lot 6), from bytes the service hashed itself.
+        $foreignUnit = $sourceUnit !== null
+            && !$sourceUnit->getWorkspace()?->getId()->equals($binding->getWorkspace()->getId());
+        $noSource = $sourceUnit === null && $sourceHash === null;
+        if ($action === SharePointWriteAction::UPLOAD_FILE && ($foreignUnit || $noSource)) {
             throw new DomainException('SharePoint upload source is unavailable.');
         }
         $this->id = new Id();

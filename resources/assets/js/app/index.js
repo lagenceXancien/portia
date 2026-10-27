@@ -20,6 +20,7 @@ import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import { axBrainSettings } from './ax-brain.js';
 import { axBrainTree } from './ax-brain-tree.js';
+import { fileIntoSharePoint, sharePointFilingModal } from './sharepoint-filing.js';
 import {
     collectAlpineUsage,
     componentNamesRequiredBeforeStart,
@@ -45,6 +46,8 @@ window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
 window.axBrainSettings = axBrainSettings;
 window.axBrainTree = axBrainTree;
+window.fileIntoSharePoint = fileIntoSharePoint;
+window.sharePointFilingModal = sharePointFilingModal;
 window.sharePointSources = sharePointSources;
 window.sharePointSourcePicker = sharePointSourcePicker;
 

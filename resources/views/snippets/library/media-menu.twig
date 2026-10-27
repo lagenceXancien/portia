@@ -69,6 +69,13 @@
             <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); openWorkFolderLinkModal(item)">
                 <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'Link to a folder') }}
             </button></li>
+            {% if ax_brain.active|default(false) %}
+            <template x-if="mediaReady(menu)">
+                <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); fileIntoSharePoint(item)">
+                    <i aria-hidden="true" class="ti ti-brand-office"></i>{{ p__('button', 'File into SharePoint') }}
+                </button></li>
+            </template>
+            {% endif %}
             <template x-if="mediaCan(menu, 'share')">
                 <li><button type="button" class="menu-item" @click="shareMedia(menu)">
                     <i aria-hidden="true" class="ti ti-share-2"></i>{{ p__('button', 'Share') }}

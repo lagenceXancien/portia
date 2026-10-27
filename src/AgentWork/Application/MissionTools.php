@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 namespace AgentWork\Application;
+use Microsoft\Application\Graph\GraphClientException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 
 use AgentWork\Domain\MissionException;
@@ -392,7 +393,13 @@ final class MissionTools implements MissionToolRegistryInterface
             if ($tool['handler'] === 'sharepoint_upload' && is_array($fileSource) && (isset($fileSource['excerpt']) || isset($fileSource['excerpts']))) {
                 throw new MissionException('excerpt_file_requires_materialization', 422);
             }
-            return ['output' => json_encode($this->sharepoint->execute($mission, $tool['handler'], $arguments, $operationId), JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
+            try {
+                $result = $this->sharepoint->execute($mission, $tool['handler'], $arguments, $operationId);
+            } catch (GraphClientException $error) {
+                // The creator's Microsoft consent expired (AX Brain and SharePoint, lot 6): the step says so.
+                throw $this->sharepoint->reconnectRefusal($error) ?? $error;
+            }
+            return ['output' => json_encode($result, JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
         }
         if ($tool['handler'] === 'composio') {
             $connection = $this->connections->resolve($mission, $name, $workspace);

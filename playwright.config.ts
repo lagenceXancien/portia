@@ -48,6 +48,7 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /ax-brain-settings\.spec\.ts/,
       /ax-brain-tree\.spec\.ts/,
       /ax-brain-live-files\.spec\.ts/,
+      /ax-brain-filing\.spec\.ts/,
       /editor-authenticated\.spec\.ts/,
       /agent-assistant-chat\.spec\.ts/,
       /mobile-authenticated\.spec\.ts/,
@@ -73,8 +74,8 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|ax-brain-settings|ax-brain-tree|ax-brain-live-files|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|ax-brain-settings|ax-brain-tree|ax-brain-live-files|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions)\.spec\.ts/,
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|ax-brain-settings|ax-brain-tree|ax-brain-live-files|ax-brain-filing|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members)\.spec\.ts/
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|ax-brain-settings|ax-brain-tree|ax-brain-live-files|ax-brain-filing|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions)\.spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],
