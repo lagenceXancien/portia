@@ -85,8 +85,12 @@ class AudioPreparation
             mkdir($dir);
             try {
                 // Always cut by length: a browser recording often carries no duration to decide on.
-                $command = [$this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip',
-                    '-f', 'segment', '-segment_time', (string) self::PART_SECONDS, '-reset_timestamps', '1', $dir . DIRECTORY_SEPARATOR . 'part-%03d.webm'];
+                $command = [
+                    $this->ffmpeg, '-v', 'error', '-y', '-i', $path, '-vn', '-ac', '1', '-ar', '16000',
+                    '-c:a', 'libopus', '-b:a', '24k', '-application', 'voip',
+                    '-f', 'segment', '-segment_time', (string) self::PART_SECONDS, '-reset_timestamps', '1',
+                    $dir . DIRECTORY_SEPARATOR . 'part-%03d.webm',
+                ];
                 $ffmpeg = new Process($command);
                 $ffmpeg->setTimeout(900)->run();
                 if (!$ffmpeg->isSuccessful()) { throw new RuntimeException('ffmpeg could not prepare the audio: ' . substr(trim($ffmpeg->getErrorOutput()), 0, 300)); }
