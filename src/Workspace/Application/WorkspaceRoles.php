@@ -54,11 +54,8 @@ final class WorkspaceRoles
         }
         // Without the bindings to look at, Microsoft keeps it, as before.
         $bound = $this->bindings?->forWorkspaceConnection($workspace->getId(), $connection) ?? [true];
-        foreach ($bound as $binding) {
-            return true;
-        }
 
-        return false;
+        return (is_array($bound) ? $bound : iterator_to_array($bound, false)) !== [];
     }
 
     public function set(WorkspaceEntity $workspace, UserEntity $owner, string $userId, string $role): void

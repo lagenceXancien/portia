@@ -25,6 +25,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * The owner and the platform administrators always see every Agent.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects) a team is a folder, read through the folders' own rules
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity) one place for who may use an Agent, and the positions it reads
  */
 final class AgentAudience
 {
@@ -135,7 +136,8 @@ final class AgentAudience
         $settings = $this->settings($workspace);
         $people = [];
         foreach ([$workspace->getOwner(), ...iterator_to_array($workspace->getUsers(), false)] as $member) {
-            $people[(string) $member->getId()] = trim($member->getFirstName()->value . ' ' . $member->getLastName()->value);
+            $name = $member->getFirstName()->value . ' ' . $member->getLastName()->value;
+            $people[(string) $member->getId()] = trim($name);
         }
         $lines = [];
         foreach (array_slice($settings['positions'], 0, 30) as $position) {

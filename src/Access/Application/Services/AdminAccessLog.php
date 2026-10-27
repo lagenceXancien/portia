@@ -34,8 +34,8 @@ final class AdminAccessLog
     private const OTHER_KINDS = [
         [ClientPresentationEntity::class, 'f.id.value AS id, f.title AS name' . self::FOLDER, ' LEFT JOIN f.folder w',
             ['client_presentation']],
-        [VisualStudioProjectEntity::class, 'f.id.value AS id, f.title AS name' . self::FOLDER, ' LEFT JOIN f.workFolder w',
-            ['visual_studio_project']],
+        [VisualStudioProjectEntity::class, 'f.id.value AS id, f.title AS name' . self::FOLDER,
+            ' LEFT JOIN f.workFolder w', ['visual_studio_project']],
         [AbstractDataUnitEntity::class, 'f.id.value AS id, f.title.value AS name', '', ['data_unit', 'source']],
         [AssistantEntity::class, 'f.id.value AS id, f.name.value AS name', '', ['assistant']],
         [VoiceEntity::class, 'f.id.value AS id, f.name.value AS name', '', ['voice']],
@@ -120,8 +120,9 @@ final class AdminAccessLog
         // a SharePoint source or a presentation showed as a blank line, and left the folder filter.
         foreach (self::OTHER_KINDS as [$entity, $select, $join, $types]) {
             foreach ($this->rows($entity, $select, $join, $workspace) as $row) {
+                $folder = (string) ($row['folder'] ?? '');
                 foreach ($types as $type) {
-                    $this->index($subjects, $type, (string) $row['id'], (string) $row['name'], (string) ($row['folder'] ?? ''));
+                    $this->index($subjects, $type, (string) $row['id'], (string) $row['name'], $folder);
                 }
             }
         }
@@ -151,7 +152,8 @@ final class AdminAccessLog
         );
         foreach ($rows as $row) {
             $payload = json_decode((string) $row['payload'], true) ?: [];
-            $name = (string) ($payload['title'] ?? $payload['name'] ?? mb_substr((string) ($payload['prompt'] ?? ''), 0, 80));
+            $request = mb_substr((string) ($payload['prompt'] ?? ''), 0, 80);
+            $name = (string) ($payload['title'] ?? $payload['name'] ?? $request);
             $folder = '';
             foreach ($payload['sources'] ?? [] as $source) {
                 if (($source['type'] ?? '') === 'work_folder') {

@@ -22,7 +22,7 @@ use User\Domain\Entities\UserEntity;
     path: '/connections/[uuid:connection_id]/group-bindings/[uuid:group_id]',
     method: RequestMethod::DELETE,
 )]
-final class DeleteMicrosoftGroupBindingRequestHandler extends MicrosoftWorkspaceApi implements RequestHandlerInterface
+final class RemoveGroupBindingRequestHandler extends MicrosoftWorkspaceApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceKnowledgeAccessControl $access,
