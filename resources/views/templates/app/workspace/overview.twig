@@ -89,7 +89,7 @@
 				x-data="workspaceKnowledgeCard()" x-init="load()">
 				<div class="flex items-start justify-between gap-4">
 					<div>
-						<h2>{{ __('Knowledge for') }} « <span x-text="$store.workspace.name"></span> »</h2>
+						<h2>AX Brain</h2>
 						<p class="mt-1 text-sm text-content-dimmed">{{ __('Use authorized SharePoint documents in this workspace.') }}</p>
 					</div>
 					<span class="badge" :class="view?.ready ? 'badge-success' : ''" x-text="loading && !view ? '{{ __('Checking…')|e('js') }}' : view?.statusLabel"></span>
@@ -101,6 +101,7 @@
 					<a class="button button-sm button-accent" x-show="view?.action?.href" :href="view?.action?.href" x-text="view?.action?.label"></a>
 					<a class="button button-sm button-accent" x-show="view?.action?.delegated" :href="delegatedHref()" x-text="view?.action?.label"></a>
 					<button class="button button-sm button-accent" x-show="view?.action?.activate" :disabled="loading" @click="activate()" x-text="view?.action?.label"></button>
+					<a class="button button-sm button-outline" href="/app/workspace/ax-brain">{{ __('AX Brain settings') }}</a>
 					<a class="button button-sm button-outline" href="/app/sources#knowledge">{{ __('See the knowledge') }}</a>
 				</div>
 			</section>

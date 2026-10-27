@@ -1,18 +1,6 @@
-{% extends "/layouts/main.twig" %}
-{% set active_menu = '/app/workspace' %}
-{% block title %}{{ __('Microsoft 365') }}{% endblock %}
-{% block template %}
-<div class="flex flex-col gap-6" x-data="microsoftWorkspaceSetup()" x-init="readReturnState(); load()">
-  <div class="flex flex-col items-start gap-2">
-    <a href="/app/workspace" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
-      <span>{{ __('Workspace settings') }}</span>
-      <i class="ti ti-chevron-right"></i>
-    </a>
-    <div class="flex flex-col gap-1">
-      <h1>{{ __('Set up Microsoft 365') }}</h1>
-      <p class="text-sm text-content-dimmed">{{ __('Use your workspace’s authorized SharePoint documents in Avatawork.') }}</p>
-    </div>
-  </div>
+{# The Microsoft 365 connection of the workspace, as it was on the former
+   /app/workspace/microsoft page: shown inside AX Brain › Settings (lot 1).
+   Needs an Alpine scope with x-data="microsoftWorkspaceSetup()" around it. #}
   <section class="box flex flex-col gap-5" data-density="comfortable">
     <div x-cloak x-show="connectionError" class="flex gap-4 items-start box">
       <x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
@@ -39,7 +27,7 @@
       <a x-cloak x-show="status === 'action_required' || (connectionError === 'account_already_linked' && status === 'connected')" :href="`/api/workspaces/${$store.workspace.id}/microsoft/link/start`" class="button button-accent" x-text="connectionError === 'account_already_linked' ? '{{ __('Try again with another Microsoft account')|e('js') }}' : '{{ __('Link my Microsoft account')|e('js') }}'"></a>
       <a x-cloak x-show="status === 'connected'" href="/app/sources?add=sharepoint" class="button button-accent">{{ __('Choose the documents in Sources') }}</a>
       <button x-cloak type="button" x-show="status === 'unavailable'" class="button button-accent" @click="load()">{{ __('Retry the check') }}</button>
-      <a href="/app/workspace" class="button button-outline">{{ __('Back to settings') }}</a>
+      
     </div>
     <p class="text-xs text-content-dimmed">{{ __('This authorization lets Avatawork check which SharePoint documents you can view. It doesn’t change your Avatawork account.') }}</p>
   </section>
@@ -47,7 +35,6 @@
     <h2>{{ __('What your team will see') }}</h2>
     <p class="mt-2 text-sm text-content-dimmed">{{ __('In the Chat: “Knowledge from') }} <span x-text="$store.workspace.name"></span> {{ __('available”. Searches and citations are then automatic.') }}</p>
   </section>
-</div>
 <script>
 function microsoftWorkspaceSetup() {
   return {
@@ -105,4 +92,3 @@ function microsoftWorkspaceSetup() {
   };
 }
 </script>
-{% endblock %}

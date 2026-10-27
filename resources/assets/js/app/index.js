@@ -18,6 +18,7 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
+import { axBrainSettings } from './ax-brain.js';
 import {
     collectAlpineUsage,
     componentNamesRequiredBeforeStart,
@@ -41,6 +42,7 @@ window.workspaceKnowledgeCard = workspaceKnowledgeCard;
 window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
+window.axBrainSettings = axBrainSettings;
 window.sharePointSources = sharePointSources;
 window.sharePointSourcePicker = sharePointSourcePicker;
 

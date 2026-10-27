@@ -47970,3 +47970,129 @@ msgstr "Certains membres n’ont pas pu être ajoutés. Ils restent cochés : r�
 
 msgid "The process “:process” gives you the task “:title”"
 msgstr "Le processus « :process » vous confie la tâche « :title »"
+
+# AX Brain et SharePoint, lot 1 : la page AX Brain › Réglages.
+msgid "AX Brain settings"
+msgstr "Réglages AX Brain"
+
+msgid "AX Brain finds your organization’s information in SharePoint and keeps the work in the right place."
+msgstr "AX Brain retrouve l'information de votre organisation dans SharePoint et range le travail au bon endroit."
+
+msgid "When AX Brain is off, SharePoint screens and buttons disappear from this workspace. Nothing is deleted."
+msgstr "Quand AX Brain est coupé, les écrans et les boutons SharePoint disparaissent de cet espace. Rien n'est supprimé."
+
+msgid "Not available on this platform"
+msgstr "Indisponible sur cette plateforme"
+
+msgid "The administration has not turned SharePoint on for this platform."
+msgstr "L'administration n'a pas activé SharePoint sur cette plateforme."
+
+msgid "The administration has not turned AX Brain on for this platform."
+msgstr "L'administration n'a pas activé AX Brain sur cette plateforme."
+
+msgid "AX Brain in this workspace"
+msgstr "AX Brain dans cet espace"
+
+msgid "Members see the SharePoint documents they are allowed to, and the Chat can search them."
+msgstr "Les membres voient les documents SharePoint qui leur sont ouverts, et le Chat peut les chercher."
+
+msgid "SharePoint sites"
+msgstr "Sites SharePoint"
+
+msgid "Each site needs Microsoft’s consent for the Avatawork apps. Writing needs its own consent."
+msgstr "Chaque site demande l'accord Microsoft pour les apps Avatawork. L'écriture demande son propre accord."
+
+msgid "Add a site"
+msgstr "Ajouter un site"
+
+msgid "No SharePoint site yet. Connect the organization above, then add a site from Sources."
+msgstr "Aucun site SharePoint pour l'instant. Connectez l'organisation ci-dessus, puis ajoutez un site depuis Sources."
+
+msgid "Library:"
+msgstr "Bibliothèque :"
+
+msgid "No library chosen yet."
+msgstr "Aucune bibliothèque choisie pour l’instant."
+
+msgid "Copy the instructions for the Microsoft administrator"
+msgstr "Copier les instructions pour l'administrateur Microsoft"
+
+msgid "Ask for write access"
+msgstr "Demander l'accès en écriture"
+
+msgid "Choose the library"
+msgstr "Choisir la bibliothèque"
+
+msgctxt "heading"
+msgid "Check the write access?"
+msgstr "Vérifier l'accès en écriture ?"
+
+msgid "Avatawork creates an empty folder with a random name at the root of the site, then removes it at once. Nothing else is touched."
+msgstr "Avatawork crée un dossier vide au nom aléatoire à la racine du site, puis le supprime aussitôt. Rien d'autre n'est touché."
+
+msgctxt "button"
+msgid "Check"
+msgstr "Vérifier"
+
+msgid "AX Brain is on for this workspace."
+msgstr "AX Brain est activé pour cet espace."
+
+msgid "AX Brain is off for this workspace."
+msgstr "AX Brain est coupé pour cet espace."
+
+msgid "AX Brain can’t be changed right now."
+msgstr "AX Brain ne peut pas être modifié pour le moment."
+
+msgid "Waiting for Microsoft’s consent"
+msgstr "En attente de l'accord Microsoft"
+
+msgid "Members read the documents they are allowed to, and the work done in Avatawork can be filed here."
+msgstr "Les membres lisent les documents qui leur sont ouverts, et le travail fait dans Avatawork peut être rangé ici."
+
+msgid "Members read the documents they are allowed to. Writing into this site is not granted yet."
+msgstr "Les membres lisent les documents qui leur sont ouverts. L'écriture dans ce site n'est pas encore accordée."
+
+msgid "The Microsoft administrator has not granted this site to: :apps. Copy the instructions, send them, then check again."
+msgstr "L'administrateur Microsoft n'a pas encore ouvert ce site à : :apps. Copiez les instructions, envoyez-les, puis vérifiez à nouveau."
+
+msgid "The Microsoft organization is no longer connected. Connect it again above."
+msgstr "L'organisation Microsoft n'est plus connectée. Reconnectez-la ci-dessus."
+
+msgid "Microsoft reports a right lower than the one asked. Have the administrator grant the site again, then check again."
+msgstr "Microsoft signale un droit inférieur à celui demandé. Faites réaccorder le site par l'administrateur, puis vérifiez à nouveau."
+
+msgid "Microsoft reports a problem with this site. Check again, or have the administrator look at it."
+msgstr "Microsoft signale un problème sur ce site. Vérifiez à nouveau, ou faites regarder l'administrateur."
+
+msgid "Link your Microsoft account above before checking a site."
+msgstr "Reliez votre compte Microsoft ci-dessus avant de vérifier un site."
+
+msgid "Too many checks in a row. Wait a minute, then try again."
+msgstr "Trop de vérifications à la suite. Attendez une minute, puis réessayez."
+
+msgid "Microsoft confirmed the access to this site."
+msgstr "Microsoft a confirmé l'accès à ce site."
+
+msgid "Microsoft has not confirmed every access yet. Check the instructions were applied."
+msgstr "Microsoft n'a pas encore confirmé tous les accès. Vérifiez que les instructions ont été appliquées."
+
+msgid "Write access asked. Send the instructions to the Microsoft administrator, then check again."
+msgstr "Accès en écriture demandé. Envoyez les instructions à l'administrateur Microsoft, puis vérifiez à nouveau."
+
+msgid "Write access can’t be asked right now."
+msgstr "L'accès en écriture ne peut pas être demandé pour le moment."
+
+msgid "Avatawork asks for write access to a SharePoint site (Sites.Selected permission)."
+msgstr "Avatawork demande l'accès en écriture à un site SharePoint (autorisation Sites.Selected)."
+
+msgid "Right: write"
+msgstr "Droit : écriture"
+
+msgid "If the application already has read access on this site, raise it instead:"
+msgstr "Si l'application a déjà la lecture sur ce site, relevez-la plutôt :"
+
+msgid "AX Brain is turned off for this workspace. SharePoint documents are not used here."
+msgstr "AX Brain est coupé pour cet espace. Les documents SharePoint n’y sont pas utilisés."
+
+msgid "AX Brain is not available on this platform. SharePoint documents are not used here."
+msgstr "AX Brain n’est pas disponible sur cette plateforme. Les documents SharePoint n’y sont pas utilisés."
