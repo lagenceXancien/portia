@@ -19,6 +19,7 @@ use Microsoft\Domain\Entities\SharePointWriteOperationEntity;
 use Microsoft\Domain\Repositories\SharePointWriteConfirmationRepositoryInterface;
 use Microsoft\Domain\Repositories\SharePointWriteOperationRepositoryInterface;
 use Microsoft\Domain\ValueObjects\SharePointWriteAction;
+use Microsoft\Domain\ValueObjects\SharePointWriteConflict;
 use Microsoft\Domain\ValueObjects\SharePointWriteState;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\CdnInterface;
@@ -148,6 +149,64 @@ final class SharePointWriteService
         }
     }
 
+    /**
+     * « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6): the bytes
+     * go to the root of the bound folder, and a file of the same name
+     * becomes a new version. The screen confirmed; no token is needed.
+     */
+    public function file(
+        UserEntity $actor,
+        SharePointBindingEntity $binding,
+        GraphSecurityContext $context,
+        SharePointFileSource $source,
+        string $idempotencyKey,
+    ): SharePointWriteOperationEntity {
+        if ($source->size < 1 || $source->size > 1073741824 || !$this->allowedMime($source->name, $source->mime)) {
+            throw new DomainException('SharePoint upload source is outside policy.');
+        }
+
+        return $this->execute(
+            $actor,
+            $binding,
+            $context,
+            SharePointWriteAction::UPLOAD_FILE,
+            null,
+            $binding->getFolderItemId(),
+            $source->name,
+            $idempotencyKey,
+            null,
+            $source->hash,
+            $source->mime,
+            $source->stream,
+            SharePointWriteConflict::REPLACE,
+            $source->size,
+        );
+    }
+
+    /**
+     * A folder made in the workspace under a bound folder is made in
+     * SharePoint too (lot 6): a folder of the same name is a conflict, the
+     * caller then binds to it.
+     */
+    public function mirrorFolder(
+        UserEntity $actor,
+        SharePointBindingEntity $binding,
+        GraphSecurityContext $context,
+        string $name,
+        string $idempotencyKey,
+    ): SharePointWriteOperationEntity {
+        return $this->execute(
+            $actor,
+            $binding,
+            $context,
+            SharePointWriteAction::CREATE_FOLDER,
+            null,
+            $binding->getFolderItemId(),
+            $name,
+            $idempotencyKey,
+        );
+    }
+
     public function cancel(UserEntity $actor, SharePointWriteOperationEntity $operation): void
     {
         $operation->cancel();
@@ -186,13 +245,17 @@ final class SharePointWriteService
         return new SharePointWritePreview($token, $expiresAt, $action->value, $binding->getDisplayPath(), $name, $size);
     }
 
-    /** @param resource|null $stream */
+    /**
+     * @param string|null $confirmationToken null when the screen itself confirmed (« Ranger dans SharePoint »)
+     * @param resource|null $stream
+     * @SuppressWarnings(PHPMD.ExcessiveParameterList) one path for the confirmed and the direct writes
+     */
     private function execute(
         UserEntity $actor,
         SharePointBindingEntity $binding,
         GraphSecurityContext $context,
         SharePointWriteAction $action,
-        string $confirmationToken,
+        ?string $confirmationToken,
         string $parentItemId,
         string $name,
         string $idempotencyKey,
@@ -200,6 +263,8 @@ final class SharePointWriteService
         ?string $sourceHash = null,
         ?string $mime = null,
         mixed $stream = null,
+        SharePointWriteConflict $onConflict = SharePointWriteConflict::FAIL,
+        ?int $size = null,
     ): SharePointWriteOperationEntity {
         $existing = $this->operations->findForWorkspaceAndIdempotency($context->workspaceId, $idempotencyKey);
         if ($existing !== null) {
@@ -214,6 +279,7 @@ final class SharePointWriteService
                         $existing,
                         $stream,
                         fn() => $this->policy->assertWritable($context, $binding, $parentItemId, $name),
+                        $onConflict,
                     );
                     $existing->succeed(['id' => $result->id, 'etag' => $result->etag, 'web_url' => $result->webUrl]);
                     $this->record('microsoft.sharepoint.write_resumed', $actor, $existing);
@@ -254,17 +320,19 @@ final class SharePointWriteService
             $source,
             $sourceHash,
             $mime,
-            $source?->getFile()->getSize()->value ?? 0,
+            $size ?? $source?->getFile()->getSize()->value ?? 0,
         );
         $this->em->wrapInTransaction(function () use ($confirmationToken, $context, $actor, $action, $payloadHash, $operation): void {
-            $confirmation = $this->confirmations->lockForWorkspaceAndTokenHash(
-                $context->workspaceId,
-                hash('sha256', $confirmationToken),
-            );
-            if ($confirmation === null) {
-                throw new DomainException('SharePoint write confirmation is invalid or expired.');
+            if ($confirmationToken !== null) {
+                $confirmation = $this->confirmations->lockForWorkspaceAndTokenHash(
+                    $context->workspaceId,
+                    hash('sha256', $confirmationToken),
+                );
+                if ($confirmation === null) {
+                    throw new DomainException('SharePoint write confirmation is invalid or expired.');
+                }
+                $confirmation->consume($actor, $action, $payloadHash);
             }
-            $confirmation->consume($actor, $action, $payloadHash);
             $operation->authorize();
             $this->operations->add($operation);
             $this->em->flush();
@@ -279,6 +347,7 @@ final class SharePointWriteService
                     $operation,
                     $stream,
                     fn() => $this->policy->assertWritable($context, $binding, $parentItemId, $name),
+                    $onConflict,
                 );
             $operation->succeed(['id' => $result->id, 'etag' => $result->etag, 'web_url' => $result->webUrl]);
             $this->record('microsoft.sharepoint.write_succeeded', $actor, $operation);
@@ -323,6 +392,16 @@ final class SharePointWriteService
             'png' => ['image/png'],
             'jpg' => ['image/jpeg'],
             'jpeg' => ['image/jpeg'],
+            // What the Studios make (lot 6): images, films, voices and music.
+            'webp' => ['image/webp'],
+            'gif' => ['image/gif'],
+            'mp4' => ['video/mp4'],
+            'webm' => ['video/webm'],
+            'mov' => ['video/quicktime'],
+            'mp3' => ['audio/mpeg'],
+            'wav' => ['audio/wav', 'audio/x-wav'],
+            'm4a' => ['audio/mp4', 'audio/x-m4a'],
+            'ogg' => ['audio/ogg'],
         ];
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         return isset($allowed[$extension]) && in_array(strtolower(trim($mime)), $allowed[$extension], true);

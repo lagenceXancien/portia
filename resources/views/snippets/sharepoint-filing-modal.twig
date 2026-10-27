@@ -1,0 +1,34 @@
+{# « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6): an item that is
+   not in a folder yet asks which bound folder takes it. Mounted once per app
+   page when AX Brain is on; the menu entries call window.fileIntoSharePoint. #}
+<modal-element name="sharepoint-filing" x-data="sharePointFilingModal()">
+	<form class="flex flex-col gap-6 modal" @submit.prevent="confirm()">
+		<div class="flex justify-between items-center">
+			<div>
+				<h2 class="text-xl">{{ p__('heading', 'File into SharePoint') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('This item is not in a folder yet. Choose the folder whose SharePoint folder takes it.') }}</p>
+			</div>
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<div x-show="loading" class="h-10 loading" aria-hidden="true"></div>
+		<p x-cloak x-show="!loading && !targets.length" class="text-sm text-content-dimmed">{{ __('No folder you can edit is bound to SharePoint yet.') }}</p>
+
+		<div x-cloak x-show="targets.length" class="flex flex-col gap-2 max-h-80 overflow-y-auto" role="radiogroup">
+			<template x-for="target in targets" :key="target.binding_id">
+				<button type="button" role="radio" :aria-checked="chosen === target.work_folder_id" class="flex gap-3 items-center w-full text-start box hover:border-line" :class="chosen === target.work_folder_id ? 'box-selected' : ''" @click="chosen = target.work_folder_id">
+					<i class="ti ti-folder text-content-dimmed"></i>
+					<span class="min-w-0">
+						<span class="block text-sm" x-text="target.folder_name"></span>
+						<span class="block text-xs text-content-dimmed truncate" x-text="target.library + ' · ' + target.display_path"></span>
+					</span>
+				</button>
+			</template>
+		</div>
+
+		<div class="flex gap-2 items-center">
+			<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button type="submit" class="grow button button-accent" :disabled="!chosen || busy">{{ p__('button', 'File into SharePoint') }}</button>
+		</div>
+	</form>
+</modal-element>

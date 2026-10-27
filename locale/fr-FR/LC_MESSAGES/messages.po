@@ -52781,3 +52781,177 @@ msgstr "Cette bibliothèque est utilisée par un dossier de l'espace. Détachez 
 msgid "This library can’t be removed right now."
 msgstr "Cette bibliothèque ne peut pas être retirée pour le moment."
 
+# AX Brain et SharePoint, lot 3 : associer l'arborescence.
+msgid "Associate the folder tree"
+msgstr "Associer l'arborescence"
+
+msgid "Associate the tree of %s"
+msgstr "Associer l'arborescence de %s"
+
+msgid "Say what each level of the SharePoint library is. Avatawork creates the folders and binds each one to its SharePoint folder, without copying anything."
+msgstr "Dites ce qu'est chaque niveau de la bibliothèque SharePoint. Avatawork crée les dossiers et relie chacun à son dossier SharePoint, sans rien copier."
+
+msgid "One of the libraries followed on a ready SharePoint site."
+msgstr "Une des bibliothèques suivies sur un site SharePoint prêt."
+
+msgid "No library to read yet. Follow a library on a site whose consent is granted, from AX Brain."
+msgstr "Aucune bibliothèque à lire pour l'instant. Suivez une bibliothèque sur un site dont l'accord est donné, depuis AX Brain."
+
+msgid "What each level is"
+msgstr "Ce qu'est chaque niveau"
+
+msgid "A team stays at the top. A client sits at the top or in a team. A project goes anywhere. Below the last level, the last rule holds."
+msgstr "Une équipe reste en tête. Un client se place en tête ou dans une équipe. Un projet va partout. Sous le dernier niveau, la dernière règle s'applique."
+
+msgid "Levels read"
+msgstr "Niveaux lus"
+
+msgid "Link your Microsoft account from AX Brain."
+msgstr "Reliez votre compte Microsoft depuis AX Brain."
+
+msgid "This library has no folder."
+msgstr "Cette bibliothèque n'a aucun dossier."
+
+msgid "The library has more folders than the screen reads at once. Read fewer levels, or ignore the branches you do not need."
+msgstr "La bibliothèque a plus de dossiers que l'écran n'en lit d'un coup. Lisez moins de niveaux, ou ignorez les branches inutiles."
+
+msgid "Exception for"
+msgstr "Exception pour"
+
+msgid "Level rule"
+msgstr "Règle du niveau"
+
+msgid "Ignore this branch"
+msgstr "Ignorer cette branche"
+
+msgid "Create and bind"
+msgstr "Créer et relier"
+
+msgctxt "button"
+msgid "Create and bind"
+msgstr "Créer et relier"
+
+msgctxt "heading"
+msgid "Create the folders and bind them?"
+msgstr "Créer les dossiers et les relier ?"
+
+msgid "Some lines have a problem. They are left as they are; the others go on."
+msgstr "Certaines lignes posent problème. Elles restent telles quelles ; les autres continuent."
+
+msgid "Nothing is copied, renamed or deleted. Existing folders are kept as they are."
+msgstr "Rien n'est copié, renommé ni supprimé. Les dossiers existants restent tels quels."
+
+msgid "Level %s and below"
+msgstr "Niveau %s et en dessous"
+
+msgid "Level %s"
+msgstr "Niveau %s"
+
+msgid "The folders are created and bound to SharePoint."
+msgstr "Les dossiers sont créés et reliés à SharePoint."
+
+msgid "%s folder(s) created, %s already there, %s bound, %s already bound."
+msgstr "%s dossier(s) créé(s), %s déjà là, %s relié(s), %s déjà relié(s)."
+
+msgid "%s folder(s) to create, %s already there, %s to bind, %s already bound."
+msgstr "%s dossier(s) à créer, %s déjà là, %s à relier, %s déjà relié(s)."
+
+msgid "Exists"
+msgstr "Existe"
+
+msgid "To create"
+msgstr "À créer"
+
+msgid "Already bound"
+msgstr "Déjà relié"
+
+msgid "To bind"
+msgstr "À relier"
+
+msgid "Bound"
+msgstr "Relié"
+
+msgid "Link your Microsoft account in this workspace before reading the library."
+msgstr "Reliez votre compte Microsoft dans cet espace avant de lire la bibliothèque."
+
+msgid "This SharePoint site is not active in the workspace."
+msgstr "Ce site SharePoint n'est pas actif dans l'espace."
+
+msgid "Check the rules: each level is a team, a client or a project."
+msgstr "Vérifiez les règles : chaque niveau est une équipe, un client ou un projet."
+
+msgid "The library can’t be read right now."
+msgstr "La bibliothèque ne peut pas être lue pour le moment."
+
+# AX Brain et SharePoint, lot 5 : les fichiers en direct dans le dossier.
+msgid "Open in SharePoint"
+msgstr "Ouvrir dans SharePoint"
+
+msgid "Link your Microsoft account in the workspace settings to see these files."
+msgstr "Reliez votre compte Microsoft dans les réglages de l'espace pour voir ces fichiers."
+
+msgid "This SharePoint folder is empty."
+msgstr "Ce dossier SharePoint est vide."
+
+msgid "SharePoint does not let you open this folder."
+msgstr "SharePoint ne vous laisse pas ouvrir ce dossier."
+
+msgid "The SharePoint files can’t be read right now."
+msgstr "Les fichiers SharePoint ne peuvent pas être lus pour le moment."
+
+# AX Brain et SharePoint, lot 6 : ranger dans SharePoint.
+msgctxt "button"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "heading"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "button"
+msgid "File into SharePoint as Word"
+msgstr "Ranger dans SharePoint en Word"
+
+msgctxt "button"
+msgid "File the film into SharePoint"
+msgstr "Ranger le film dans SharePoint"
+
+msgid "This item is not in a folder yet. Choose the folder whose SharePoint folder takes it."
+msgstr "Cet élément n'est pas encore dans un dossier. Choisissez le dossier dont le dossier SharePoint le reçoit."
+
+msgid "No folder you can edit is bound to SharePoint yet."
+msgstr "Aucun dossier que vous pouvez modifier n'est encore relié à SharePoint."
+
+msgid "Put the item in a folder first."
+msgstr "Rangez d'abord l'élément dans un dossier."
+
+msgid "This folder is not bound to a SharePoint folder."
+msgstr "Ce dossier n'est pas relié à un dossier SharePoint."
+
+msgid "Link your Microsoft account in this workspace first."
+msgstr "Reliez d'abord votre compte Microsoft dans cet espace."
+
+msgid "This item has no file to send yet."
+msgstr "Cet élément n'a pas encore de fichier à envoyer."
+
+msgid "SharePoint refused the write. Check the site allows writing and your Microsoft account."
+msgstr "SharePoint a refusé l'écriture. Vérifiez que le site autorise l'écriture et votre compte Microsoft."
+
+msgid "The file can’t be sent to SharePoint right now."
+msgstr "Le fichier ne peut pas être envoyé à SharePoint pour le moment."
+
+msgid "Sending to SharePoint…"
+msgstr "Envoi vers SharePoint…"
+
+msgid "%s is in SharePoint."
+msgstr "%s est dans SharePoint."
+
+msgid "SharePoint kept its own file: the name is already taken."
+msgstr "SharePoint a gardé son fichier : le nom est déjà pris."
+
+msgid "SharePoint did not confirm. Check the folder before sending again."
+msgstr "SharePoint n'a pas confirmé. Vérifiez le dossier avant de renvoyer."
+
+msgid "SharePoint refused the file."
+msgstr "SharePoint a refusé le fichier."
+
