@@ -19,6 +19,7 @@ final readonly class SharePointItem
         public string $webUrl,
         public ?string $parentId,
         public ?string $mimeType = null,
+        public ?string $modifiedBy = null,
     ) {
     }
 }

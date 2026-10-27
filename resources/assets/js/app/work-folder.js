@@ -1670,6 +1670,9 @@ export function workFolderView() {
     folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
     watchEnabled: Boolean(options.watchEnabled),
+    axBrainActive: Boolean(options.axBrainActive),
+    // AX Brain and SharePoint, lot 5: the SharePoint folder this folder is bound to, read live.
+    sharepoint: { binding: null, identityLinked: false, items: [], breadcrumbs: [], parentId: null, continuation: null, loading: false, error: null },
     overviewEnabled: options.overviewEnabled !== false,
     overviewController: null,
     collectionMeta: {},
@@ -1772,6 +1775,9 @@ export function workFolderView() {
         this.fetchWatches();
       }
       this.fetchDocuments();
+      if (this.axBrainActive) {
+        this.fetchSharePointBinding();
+      }
       if (this.overviewEnabled) {
         this.fetchOverview();
       } else {
@@ -1927,6 +1933,80 @@ export function workFolderView() {
         .finally(() => {
           this.loading.documents = false;
         });
+    },
+
+    workspaceId() {
+      return Alpine.store('workspace')?.id;
+    },
+
+    // The SharePoint folder bound to this one, if any; then its files, as this person may read them.
+    fetchSharePointBinding() {
+      return api.get(`/workspaces/${this.workspaceId()}/microsoft/work-folders/${this.folder.id}/binding`, {}, { errorHandler: false })
+        .then((response) => {
+          this.sharepoint.binding = response.data.binding || null;
+          this.sharepoint.identityLinked = Boolean(response.data.identity_linked);
+          if (this.sharepoint.binding && this.sharepoint.identityLinked) {
+            return this.browseSharePoint(null);
+          }
+          return null;
+        })
+        .catch(() => {
+          this.sharepoint.binding = null;
+        });
+    },
+
+    // One SharePoint folder at a time, below the bound one; `more` appends the next page.
+    browseSharePoint(parentId, more = false) {
+      const binding = this.sharepoint.binding;
+      if (!binding) {
+        return Promise.resolve();
+      }
+      this.sharepoint.loading = true;
+      this.sharepoint.error = null;
+      if (!more) {
+        this.sharepoint.items = [];
+        this.sharepoint.continuation = null;
+      }
+      this.sharepoint.parentId = parentId;
+      const params = { limit: 50 };
+      if (parentId) params.parent_id = parentId;
+      if (more && this.sharepoint.continuation) params.continuation = this.sharepoint.continuation;
+      return api.get(`/workspaces/${this.workspaceId()}/microsoft/bindings/${binding.id}/children`, params, { errorHandler: false })
+        .then((response) => {
+          const items = response.data.data || [];
+          this.sharepoint.items = more ? this.sharepoint.items.concat(items) : items;
+          this.sharepoint.breadcrumbs = response.data.breadcrumbs || [];
+          this.sharepoint.continuation = response.data.continuation || null;
+        })
+        .catch((error) => {
+          const status = error?.response?.status;
+          this.sharepoint.error = status === 403
+            ? __('SharePoint does not let you open this folder.')
+            : __('The SharePoint files can’t be read right now.');
+        })
+        .finally(() => {
+          this.sharepoint.loading = false;
+        });
+    },
+
+    sharePointOpenHref(item) {
+      return `/api/workspaces/${this.workspaceId()}/microsoft/bindings/${this.sharepoint.binding?.id}/items/${encodeURIComponent(item.id)}/open`;
+    },
+
+    sharePointItemMeta(item) {
+      return [
+        item.modified_by || null,
+        item.modified_at ? this.formatDateTime(item.modified_at) : null,
+        item.type === 'folder' ? null : this.formatSharePointSize(item.size),
+      ].filter(Boolean).join(' · ');
+    },
+
+    formatSharePointSize(size) {
+      const bytes = Number(size || 0);
+      if (!bytes) return null;
+      if (bytes < 1024) return `${bytes} o`;
+      if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
     },
 
     // Held and linked pages together, the latest worked on first.

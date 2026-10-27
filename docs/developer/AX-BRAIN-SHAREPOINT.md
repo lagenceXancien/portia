@@ -103,6 +103,26 @@ ce qui existe n'est pas recréé, et un dossier apparu dans SharePoint depuis
 se présente « à créer ». Le choix se fait par id de dossier, il survit à un
 renommage.
 
+## Les fichiers en direct dans le dossier (lot 5)
+
+L'onglet Documents d'un dossier relié montre les fichiers de son dossier
+SharePoint en direct : nom, dernière personne à l'avoir modifié, date,
+taille, ouverture dans SharePoint (qui affiche l'aperçu Office). On
+descend dans les sous-dossiers, on remonte par le fil d'Ariane. Rien n'est
+copié ; les pages écrites dans Portia restent listées en dessous.
+
+| Objet | Où |
+| --- | --- |
+| La liaison d'un dossier, et si la personne a relié son compte Microsoft | `GET …/microsoft/work-folders/{id}/binding`, `RequestHandlers/Api/Microsoft/ReadWorkFolderBindingRequestHandler` |
+| Les fichiers | `GET …/bindings/{id}/children` (existant), qui rend maintenant `modified_by` et `mime_type` ; `SharePointItem::$modifiedBy` vient de `lastModifiedBy.user.displayName` |
+| Ouverture | `GET …/bindings/{id}/items/{item}/open` (existant), redirection vers SharePoint |
+| Écran | `templates/app/work-folder.twig`, bloc « SharePoint » de l'onglet Documents ; `work-folder.js` (`fetchSharePointBinding`, `browseSharePoint`) ; l'option `axBrainActive` vient de `ax_brain.active` |
+
+Les fichiers sont lus avec l'identité Microsoft de la personne : sans
+compte relié, le bloc le dit et renvoie vers AX Brain ; si SharePoint
+refuse le dossier, le bloc le dit aussi. C'est déjà la règle du lot 4 pour
+les fichiers ; le lot 4 l'étend à la visibilité du dossier lui-même.
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -129,7 +149,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | 2. Plusieurs bibliothèques par site | contrainte site + bibliothèque, listes, cesser de suivre | livré |
 | 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | livré |
 | 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
-| 5. Fichiers en direct | onglet Documents sur les liaisons | à faire |
+| 5. Fichiers en direct | onglet Documents sur les liaisons | livré |
 | 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | à faire |
 | 7. Suivre les changements SharePoint | renommages, déplacements, disparitions | à faire |
 | 8. Mise en route de L'Agence X | recette | à faire |

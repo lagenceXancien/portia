@@ -152,6 +152,24 @@ final class SharePointBindingTest extends TestCase
         self::assertSame('library-root', $browser->root($this->context($site), $drive)->id);
     }
 
+    /** Live files in the folder (AX Brain and SharePoint, lot 5): the item carries who last touched it. */
+    public function testBrowserReadsWhoLastModifiedAnItem(): void
+    {
+        [$site] = $this->fixture(active: true);
+        $urls = new SharePointUrlPolicy();
+        $drive = new SharePointDriveSelectionEntity(
+            $site,
+            'drive-id',
+            'Documents',
+            'https://tenant.sharepoint.com/sites/team/Documents',
+            $urls,
+        );
+        $root = $this->graphItem('library-root', null) + ['lastModifiedBy' => ['user' => ['displayName' => 'Yves']]];
+        $browser = new GraphSharePointBrowser(new Gate3FakeGraphClient(['root' => $root]), $urls);
+
+        self::assertSame('Yves', $browser->root($this->context($site), $drive)->modifiedBy);
+    }
+
     public function testBackgroundSynchronizationCanReadWithTheServiceIdentity(): void
     {
         [$site] = $this->fixture(active: true);

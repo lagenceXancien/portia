@@ -21,6 +21,10 @@ use Microsoft\Domain\ValueObjects\SharePointResourceState;
 
 final class GraphSharePointBrowser implements SharePointBrowserInterface
 {
+    /** The fields read for every item: enough for the lists, the live files and the sync. */
+    private const ITEM_FIELDS = 'id,name,size,eTag,cTag,lastModifiedDateTime,lastModifiedBy,webUrl,'
+        . 'parentReference,file,folder';
+
     public function __construct(private GraphClientInterface $graph, private SharePointUrlPolicy $urls)
     {
     }
@@ -48,7 +52,7 @@ final class GraphSharePointBrowser implements SharePointBrowserInterface
             new GraphRequest(
                 'GET',
                 '/v1.0/drives/' . rawurlencode($drive->getDriveId())
-                    . '/root?$select=id,name,size,eTag,cTag,lastModifiedDateTime,webUrl,parentReference,file,folder',
+                    . '/root?$select=' . self::ITEM_FIELDS,
             ),
         )->json();
         $item = $this->itemFromPayload($payload);
@@ -83,7 +87,7 @@ final class GraphSharePointBrowser implements SharePointBrowserInterface
             ? $this->decodeContinuation($continuation, $drive, $parent)
             : '/v1.0/drives/' . rawurlencode($drive->getDriveId())
                 . '/items/' . rawurlencode($parent)
-                . '/children?$select=id,name,size,eTag,cTag,lastModifiedDateTime,webUrl,parentReference,file,folder'
+                . '/children?$select=' . self::ITEM_FIELDS
                 . '&$top=' . $limit;
         $response = $this->graph->request($context, GraphCapability::BROWSE, new GraphRequest('GET', $target));
         $payload = $response->json();
@@ -185,7 +189,7 @@ final class GraphSharePointBrowser implements SharePointBrowserInterface
                 'GET',
                 '/v1.0/drives/' . rawurlencode($drive->getDriveId())
                     . '/items/' . rawurlencode($itemId)
-                    . '?$select=id,name,size,eTag,cTag,lastModifiedDateTime,webUrl,parentReference,file,folder',
+                    . '?$select=' . self::ITEM_FIELDS,
             ),
         )->json();
     }
@@ -243,9 +247,27 @@ final class GraphSharePointBrowser implements SharePointBrowserInterface
                 throw new GraphClientException('SHAREPOINT_ITEM_INVALID', 'Microsoft returned an invalid item.');
             }
         }
-        $url = $this->urls->canonicalize($value['webUrl']);
-        $parent = $value['parentReference']['id'] ?? null;
-        return new SharePointItem($value['id'], $value['name'], isset($value['folder']), is_numeric($value['size'] ?? null) ? (int)$value['size'] : 0, is_string($value['eTag'] ?? null) ? $value['eTag'] : null, is_string($value['cTag'] ?? null) ? $value['cTag'] : null, is_string($value['lastModifiedDateTime'] ?? null) ? new DateTimeImmutable($value['lastModifiedDateTime']) : null, $url, is_string($parent) ? $parent : null, is_string($value['file']['mimeType'] ?? null) ? $value['file']['mimeType'] : null);
+        $modified = $this->text($value['lastModifiedDateTime'] ?? null);
+
+        return new SharePointItem(
+            $value['id'],
+            $value['name'],
+            isset($value['folder']),
+            is_numeric($value['size'] ?? null) ? (int) $value['size'] : 0,
+            $this->text($value['eTag'] ?? null),
+            $this->text($value['cTag'] ?? null),
+            $modified === null ? null : new DateTimeImmutable($modified),
+            $this->urls->canonicalize($value['webUrl']),
+            $this->text($value['parentReference']['id'] ?? null),
+            $this->text($value['file']['mimeType'] ?? null),
+            // Who last touched it, for the live files of a folder (AX Brain and SharePoint, lot 5).
+            $this->text($value['lastModifiedBy']['user']['displayName'] ?? null),
+        );
+    }
+
+    private function text(mixed $raw): ?string
+    {
+        return is_string($raw) ? $raw : null;
     }
     private function assertOwnership(GraphSecurityContext $context, SharePointDriveSelectionEntity $drive): void
     {

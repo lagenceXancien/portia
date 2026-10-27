@@ -48220,3 +48220,19 @@ msgstr "Vérifiez les règles : chaque niveau est une équipe, un client ou un p
 
 msgid "The library can’t be read right now."
 msgstr "La bibliothèque ne peut pas être lue pour le moment."
+
+# AX Brain et SharePoint, lot 5 : les fichiers en direct dans le dossier.
+msgid "Open in SharePoint"
+msgstr "Ouvrir dans SharePoint"
+
+msgid "Link your Microsoft account in the workspace settings to see these files."
+msgstr "Reliez votre compte Microsoft dans les réglages de l'espace pour voir ces fichiers."
+
+msgid "This SharePoint folder is empty."
+msgstr "Ce dossier SharePoint est vide."
+
+msgid "SharePoint does not let you open this folder."
+msgstr "SharePoint ne vous laisse pas ouvrir ce dossier."
+
+msgid "The SharePoint files can’t be read right now."
+msgstr "Les fichiers SharePoint ne peuvent pas être lus pour le moment."

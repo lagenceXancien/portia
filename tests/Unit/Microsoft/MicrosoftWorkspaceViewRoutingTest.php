@@ -13,6 +13,7 @@ use Presentation\RequestHandlers\Api\Microsoft\ApplySharePointTreeRequestHandler
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\PreviewSharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadSharePointTreeRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\ReadWorkFolderBindingRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadAxBrainOverviewRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\UnselectSharePointDriveRequestHandler;
 use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
@@ -77,6 +78,19 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
         self::assertInstanceOf(PreviewSharePointTreeRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
         $request = new ServerRequest([], [], $drive . '/apply', RequestMethod::POST->value);
         self::assertInstanceOf(ApplySharePointTreeRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+
+        // Live files in the folder (lot 5): the binding of a work folder.
+        $request = new ServerRequest(
+            [],
+            [],
+            'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft/work-folders/'
+                . '019f50c7-4ab7-713a-8f0f-5938eed88493/binding',
+            'GET',
+        );
+        self::assertInstanceOf(
+            ReadWorkFolderBindingRequestHandler::class,
+            $dispatcher->dispatch($request)->getRequestHandler(),
+        );
 
         $request = new ServerRequest(
             [],

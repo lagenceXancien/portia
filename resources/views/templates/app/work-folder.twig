@@ -17,7 +17,7 @@
 	buttons: '/snippets/head/work-folder-buttons.twig',
 } %}
 
-{% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }}, overviewEnabled: {{ work_folder_overview_enabled|default(true) ? 'true' : 'false' }}, watchEnabled: {{ watch_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
+{% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }}, overviewEnabled: {{ work_folder_overview_enabled|default(true) ? 'true' : 'false' }}, watchEnabled: {{ watch_enabled|default(false) ? 'true' : 'false' }}, axBrainActive: {{ ax_brain.active|default(false) ? 'true' : 'false' }} }){% endset %}
 
 {% block title folder.name %}
 
@@ -204,6 +204,72 @@
 					{{ p__('button', 'Document') }}
 				</a>
 			</div>
+
+			{# AX Brain and SharePoint, lot 5: a bound folder shows its SharePoint files live. Nothing is copied. #}
+			<template x-if="sharepoint.binding">
+				<div class="flex flex-col gap-3 p-4 box">
+					<div class="flex flex-wrap gap-3 justify-between items-center">
+						<div class="flex gap-2 items-center min-w-0 text-sm">
+							<i class="ti ti-brand-office text-content-dimmed"></i>
+							<span class="font-semibold">SharePoint</span>
+							<nav class="flex gap-1 items-center min-w-0 text-content-dimmed" aria-label="SharePoint">
+								<button type="button" class="hover:text-content" @click="browseSharePoint(null)" x-text="sharepoint.binding.library"></button>
+								<template x-for="crumb in sharepoint.breadcrumbs" :key="crumb.id">
+									<span class="flex gap-1 items-center min-w-0">
+										<i class="ti ti-chevron-right text-xs"></i>
+										<button type="button" class="truncate hover:text-content" @click="browseSharePoint(crumb.id)" x-text="crumb.name"></button>
+									</span>
+								</template>
+							</nav>
+						</div>
+						<div class="flex gap-2 items-center shrink-0">
+							<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content" :disabled="sharepoint.loading" @click="browseSharePoint(sharepoint.parentId)" aria-label="{{ p__('button', 'Refresh') }}" x-tooltip.raw="{{ p__('button', 'Refresh') }}">
+								<i class="text-xl ti ti-refresh"></i>
+							</button>
+							<a class="button button-xs button-outline" :href="sharepoint.binding.site_url" target="_blank" rel="noopener">{{ __('Open in SharePoint') }}</a>
+						</div>
+					</div>
+
+					<template x-if="!sharepoint.identityLinked">
+						<p class="text-sm text-content-dimmed">{{ __('Link your Microsoft account in the workspace settings to see these files.') }} <a href="/app/workspace/ax-brain" class="underline">AX Brain</a></p>
+					</template>
+
+					<template x-if="sharepoint.identityLinked && sharepoint.error">
+						<p class="text-sm text-failure" x-text="sharepoint.error"></p>
+					</template>
+
+					<template x-if="sharepoint.identityLinked && sharepoint.loading && !sharepoint.items.length">
+						<div class="flex flex-col gap-1">
+							<div class="h-12 box loading"></div>
+							<div class="h-12 box loading"></div>
+						</div>
+					</template>
+
+					<template x-if="sharepoint.identityLinked && !sharepoint.loading && !sharepoint.error && !sharepoint.items.length">
+						<p class="text-sm text-content-dimmed">{{ __('This SharePoint folder is empty.') }}</p>
+					</template>
+
+					<ul class="flex flex-col divide-y divide-line text-sm" x-show="sharepoint.items.length">
+						<template x-for="item in sharepoint.items" :key="item.id">
+							<li class="flex gap-3 items-center py-2">
+								<i class="ti text-lg text-content-dimmed" :class="item.type === 'folder' ? 'ti-folder' : 'ti-file'"></i>
+								<div class="grow min-w-0">
+									<template x-if="item.type === 'folder'">
+										<button type="button" class="text-start line-clamp-1 hover:underline" @click="browseSharePoint(item.id)" x-text="item.name"></button>
+									</template>
+									<template x-if="item.type !== 'folder'">
+										<a class="line-clamp-1 hover:underline" :href="sharePointOpenHref(item)" target="_blank" rel="noopener" x-text="item.name"></a>
+									</template>
+									<div class="mt-0.5 text-xs text-content-dimmed line-clamp-1" x-text="sharePointItemMeta(item)"></div>
+								</div>
+								<a class="shrink-0 text-xs text-content-dimmed hover:text-content" :href="sharePointOpenHref(item)" target="_blank" rel="noopener" :aria-label="'{{ __('Open')|e('js') }} ' + item.name"><i class="ti ti-external-link"></i></a>
+							</li>
+						</template>
+					</ul>
+
+					<button type="button" class="self-start button button-xs button-outline" x-show="sharepoint.continuation" :disabled="sharepoint.loading" @click="browseSharePoint(sharepoint.parentId, true)">{{ p__('button', 'Load more') }}</button>
+				</div>
+			</template>
 
 			<template x-if="loading.documents">
 				<div class="flex flex-col gap-1">

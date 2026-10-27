@@ -95,6 +95,8 @@ final class BrowseSharePointBindingRequestHandler extends MicrosoftWorkspaceApi 
                 'size' => $item->size,
                 'etag' => $item->etag,
                 'modified_at' => $item->modifiedAt?->format(DATE_ATOM),
+                'modified_by' => $item->modifiedBy,
+                'mime_type' => $item->mimeType,
                 'parent_id' => $item->parentId,
             ],
             $page->items,
