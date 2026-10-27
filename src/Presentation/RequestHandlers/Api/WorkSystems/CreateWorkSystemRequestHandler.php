@@ -29,7 +29,8 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
     public function __construct(
         private Validator $validator,
         private WorkFolderRepositoryInterface $folders,
-        private WorkSystemApplyService $applyService
+        private WorkSystemApplyService $applyService,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -53,7 +54,7 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
                 $workspace,
                 $user,
                 $this->arrayPayload($payload['blueprint']),
-                $this->rootFromPayload($payload, $workspace)
+                $this->rootFromPayload($payload, $workspace, $request)
             );
         } catch (InvalidArgumentException $th) {
             throw new ValidationException(
@@ -62,6 +63,8 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
                 previous: $th,
             );
         }
+        // Its new folders reach the routines like folders created by hand (trou n°12, 27/10).
+        $this->missionEvents?->workSystemApplied($result);
 
         return new JsonResponse($result, StatusCode::CREATED);
     }
@@ -69,8 +72,11 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
     /**
      * @param array<string,mixed> $payload
      */
-    private function rootFromPayload(array $payload, WorkspaceEntity $workspace): ?WorkFolderEntity
-    {
+    private function rootFromPayload(
+        array $payload,
+        WorkspaceEntity $workspace,
+        ServerRequestInterface $request,
+    ): ?WorkFolderEntity {
         $id = trim((string) ($payload['root_folder_id'] ?? ''));
         if ($id === '') {
             return null;
@@ -85,6 +91,8 @@ class CreateWorkSystemRequestHandler extends WorkSystemsApi implements RequestHa
         if (!$folder->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new ValidationException('Root work folder was not found.', 'root_folder_id');
         }
+        // Only into a folder one may change, as creating a folder checks its parent (27/10).
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
         return $folder;
     }

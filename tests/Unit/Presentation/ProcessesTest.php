@@ -137,6 +137,28 @@ final class ProcessesTest extends TestCase
         ProcessTemplates::checked($drawing);
     }
 
+    /** 27/10: a task the process gives its launcher still tells them, in the bell and by e-mail. */
+    public function testAProcessTellsWhoeverItGivesATaskEvenItsLauncher(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('add')->willReturnSelf();
+        $notices = $this->createMock(TaskNotices::class);
+        $notices->expects(self::once())->method('fromProcess')
+            ->with(self::isInstanceOf(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class), 'Nouveau prospect');
+        $notices->expects(self::never())->method('assigned');
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class), $notices, $store,
+            $this->createMock(EntityManagerInterface::class));
+        $run = ['id' => 'run-1', 'payload' => ['name' => 'Nouveau prospect']];
+        $node = ['id' => 'brief', 'type' => 'task', 'label' => 'Rédiger la proposition',
+            'config' => ['who' => ['type' => 'launcher'], 'due_days' => 0]];
+
+        $step = $steps->start($run, $node, $folder, $owner);
+        self::assertSame((string) $owner->getId(), $step['assignee']);
+    }
+
     private function engine(): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);

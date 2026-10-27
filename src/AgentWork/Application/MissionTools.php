@@ -32,7 +32,7 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentEdit $pageEdit = null,
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
-        private ?MissionTracking $tracking = null) {}
+        private ?MissionTracking $tracking = null, private ?MissionSourceEvents $sourceEvents = null) {}
 
     public function definitions(array $mission): array
     {
@@ -421,6 +421,11 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($tool['handler'] === 'work_system' && $entity instanceof WorkFolderEntity) {
             $this->access->canEdit($entity, $user);
             $result = $this->records->transaction(fn () => $this->workSystems->apply($workspace, $user, $arguments['blueprint'] ?? [], $entity));
+            // Its new folders reach the routines (27/10), but not from a routine's own run: one listening
+            // to « folder created » would start itself again with every folder its Agent makes.
+            if (in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)) {
+                $this->sourceEvents?->workSystemApplied($result);
+            }
             return ['output' => json_encode($result, JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
         }
         if ($tool['handler'] === 'render_template' && $entity instanceof \Preset\Domain\Entities\PresetEntity) {

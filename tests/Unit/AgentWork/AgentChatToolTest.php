@@ -653,6 +653,16 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         self::assertSame('folder-1', MissionTriggers::folderOf($listening));
     }
 
+    /** 27/10: an event about something its owner cannot read is skipped, the routine goes on. */
+    public function testAnEventTheOwnerCannotReadIsSkippedNotBlocking(): void
+    {
+        $triggers = new MissionTriggers($this->store, $this->missions(), $this->access(), $this->thread());
+        $readable = new \ReflectionMethod($triggers, 'readable');
+
+        self::assertTrue($readable->invoke($triggers, ['type' => 'library_item', 'id' => (string) $this->conversation->getId()], $this->workspace, $this->owner));
+        self::assertFalse($readable->invoke($triggers, ['type' => 'library_item', 'id' => '01a00000-0000-7000-8000-000000000000'], $this->workspace, $this->owner));
+    }
+
     public function testTheAdminDecidesWhetherAnAgentRunsAloneHowOftenAndUpToWhatAmount(): void
     {
         $missions = $this->missions();

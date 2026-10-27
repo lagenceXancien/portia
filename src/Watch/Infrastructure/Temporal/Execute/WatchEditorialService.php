@@ -34,6 +34,12 @@ final class WatchEditorialService
         WatchRunEntity $run,
         WatchSignalPersistenceResult $signals,
     ): array {
+        // « Report every change »: the change itself, before → after, is the news. No AI writes
+        // a title over it, and no credits go to it (trou n°14, 27/10).
+        if ($watch->reportsEveryChange()) {
+            return [];
+        }
+
         return $this->mergeUsage(
             $this->editorialize($watch, $signals->editable),
             // A run where everything is already known still gets a briefing:

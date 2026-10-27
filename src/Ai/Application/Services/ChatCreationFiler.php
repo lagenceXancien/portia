@@ -20,7 +20,11 @@ use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
  */
 final class ChatCreationFiler
 {
-    public function __construct(private EntityManagerInterface $em) {}
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ?\AgentWork\Application\MissionSourceEvents $events = null,
+    ) {
+    }
 
     public function file(ConversationEntity $conversation, AbstractLibraryItemEntity $item, UserEntity $user): void
     {
@@ -38,5 +42,7 @@ final class ChatCreationFiler
         $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::LIBRARY_ITEM, $item->getId(), $user);
         $link->setTitle($item->getTitle()->value ?: null);
         $this->em->persist($link);
+        // A document or a transcript made in a folder's chat reaches its routines, and its client's (27/10).
+        $this->events?->folderLink($link);
     }
 }

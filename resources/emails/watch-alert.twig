@@ -14,8 +14,9 @@
 
   {% for signal in signals %}
     <div style="border-left:3px solid #C7382F;padding-left:12px;margin:16px 0;">
-      <p style="margin:0 0 4px;"><strong>{{ signal.headline|default(signal.claim) }}</strong></p>
-      {% if signal.summary %}
+      {# « Every change »: the before → after line itself, never a title written over it (27/10). #}
+      <p style="margin:0 0 4px;"><strong>{{ every_change|default(false) ? signal.claim : signal.headline|default(signal.claim) }}</strong></p>
+      {% if signal.summary and not every_change|default(false) %}
         <p style="margin:0 0 8px;">{{ signal.summary }}</p>
       {% endif %}
       {% if signal.takeaways %}

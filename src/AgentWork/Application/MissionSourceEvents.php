@@ -57,6 +57,22 @@ final class MissionSourceEvents
         $this->emit(RoutineEvents::TASK_COMPLETED, $task->getFolder(), $source, $version, $context);
     }
 
+    /**
+     * The folders a work structure just created (its result's « folders »), from the folder page or an
+     * Agent's tool: each heard by its parent's routines like one created by hand (27/10).
+     *
+     * @param array{folders?: list<array{id: string}>} $created
+     */
+    public function workSystemApplied(array $created): void
+    {
+        foreach ($created['folders'] ?? [] as $row) {
+            $folder = $this->em->find(WorkFolderEntity::class, new Id((string) $row['id']));
+            if ($folder instanceof WorkFolderEntity) {
+                $this->folderCreated($folder);
+            }
+        }
+    }
+
     /** A folder created inside another: the parent's routines hear it (trou n°12). */
     public function folderCreated(WorkFolderEntity $folder): void
     {
@@ -82,10 +98,9 @@ final class MissionSourceEvents
         string $version,
         array $context = [],
     ): void {
+        // Kept even where Agents are off (27/10): a process's « Wait for an event » reads these too,
+        // and waited for ever there. With no routine in such a workspace, an event starts nothing.
         $workspace = (string) $folder->getWorkspace()->getId();
-        if (!$this->profile->enabled($workspace)) {
-            return;
-        }
         $folders = [(string) $folder->getId()];
         foreach ($folder->getAncestors() as $ancestor) {
             $folders[] = (string) $ancestor->getId();

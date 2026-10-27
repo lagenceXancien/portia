@@ -63,6 +63,18 @@ final class MissionTriggers
         return $workspace->getSubscription()?->getPlan()->getConfig()->routines;
     }
 
+    /** Whether the routine's owner may read what an event is about (27/10). */
+    private function readable(array $source, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        try {
+            $this->access->sources([$source], $workspace, $user);
+        } catch (MissionException) {
+            return false;
+        }
+
+        return true;
+    }
+
     /** Les exécutions de routine lancées dans l'espace ces dernières 24 heures sont-elles sous le plafond du forfait ? */
     private function underDailyLimit(WorkspaceEntity $workspace, string $workspaceId): bool
     {
@@ -502,7 +514,11 @@ final class MissionTriggers
                 if ($trigger['status'] !== 'active') { $delivery['status'] = 'blocked'; $this->store->save($delivery); continue; }
                 try {
                     [$workspace, $user] = $this->access->identities($trigger);
-                    if (isset($event['payload']['source'])) { $this->access->sources([$event['payload']['source']], $workspace, $user); }
+                    // A document its owner cannot read (a colleague's, in one of the client's projects) is skipped:
+                    // it used to block the whole routine, which then lost every later event (27/10).
+                    if (isset($event['payload']['source']) && !$this->readable($event['payload']['source'], $workspace, $user)) {
+                        $delivery['status'] = 'skipped'; $delivery['payload']['error'] = 'source_not_readable'; $this->store->save($delivery); continue;
+                    }
                     if (!$this->underDailyLimit($workspace, $trigger['workspace_id'])) {
                         $this->alerts?->stopped($trigger, 'routine_daily_limit');
                         $delivery['status'] = 'skipped'; $delivery['payload']['error'] = 'routine_daily_limit'; $this->store->save($delivery); continue;

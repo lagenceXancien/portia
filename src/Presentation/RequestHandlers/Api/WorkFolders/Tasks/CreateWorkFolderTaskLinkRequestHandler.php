@@ -46,6 +46,7 @@ class CreateWorkFolderTaskLinkRequestHandler extends WorkFolderTaskObjectsApi im
         private ?AccessResourceResolver $accessResolver = null,
         private ?WorkFolderLinkAccessService $linkAccess = null,
         private ?EntityManagerInterface $em = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -131,6 +132,8 @@ class CreateWorkFolderTaskLinkRequestHandler extends WorkFolderTaskObjectsApi im
                 previous: $exception,
             );
         }
+        // A document joined to a task is a document added to its folder, for the routines (27/10).
+        $this->missionEvents?->folderLink($link);
 
         return new JsonResponse(new WorkFolderLinkResource($link), StatusCode::CREATED);
     }

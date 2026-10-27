@@ -152,7 +152,8 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     $caughtUp = $previousStatus === 'catchup_pending';
                     $next = $caughtUp ? time() : (int) $trigger['next_at'];
                     while (!$caughtUp && $next <= time()) {
-                        $next = \AgentWork\Application\MissionSchedule::next($next, (int) $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'] ?? null, $trigger['payload']['days'] ?? null);
+                        // With its monthly or quarterly rhythm: without it, « Resume » set it to the next day (27/10).
+                        $next = \AgentWork\Application\MissionSchedule::following($trigger['payload'], $next);
                     }
                     $trigger['next_at'] = $next;
                 } elseif ($trigger['status'] === 'active') { $trigger['next_at'] = PHP_INT_MAX; }
