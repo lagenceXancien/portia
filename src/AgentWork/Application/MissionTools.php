@@ -32,7 +32,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentEdit $pageEdit = null,
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
-        private ?MissionTracking $tracking = null, private ?MissionSourceEvents $sourceEvents = null) {}
+        private ?MissionTracking $tracking = null,
+        private ?MissionSourceEvents $sourceEvents = null) {}
 
     public function definitions(array $mission): array
     {

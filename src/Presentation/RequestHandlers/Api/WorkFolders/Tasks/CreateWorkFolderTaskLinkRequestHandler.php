@@ -36,6 +36,7 @@ class CreateWorkFolderTaskLinkRequestHandler extends WorkFolderTaskObjectsApi im
 {
     use ValidatesWorkFolderLinkTarget;
 
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) each kind of object a task may hold has its own repository */
     public function __construct(
         private Validator $validator,
         private WorkFolderTaskRepositoryInterface $tasks,

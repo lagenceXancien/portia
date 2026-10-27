@@ -187,7 +187,13 @@ class ProcessRuns
         }
         try {
             $workspace = $folder->getWorkspace();
-            $project = $this->folderService->create($workspace, WorkFolderType::PROJECT, $name, $launcher, parent: $folder);
+            $project = $this->folderService->create(
+                $workspace,
+                WorkFolderType::PROJECT,
+                $name,
+                $launcher,
+                parent: $folder,
+            );
         } catch (Throwable $error) {
             $message = __('A process starts on a client or a project.');
             throw new ValidationException($message, 'folder_id', previous: $error);

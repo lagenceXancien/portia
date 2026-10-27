@@ -52,10 +52,11 @@ class TaskNotices
             return;
         }
 
-        $this->tell($task, $assignee, 'task', fn (): string => __('The process “:process” gives you the task “:title”', [
+        $line = fn (): string => __('The process “:process” gives you the task “:title”', [
             ':process' => $process,
             ':title' => $task->getTitle(),
-        ]));
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
     }
 
     public function remind(WorkFolderTaskEntity $task): void

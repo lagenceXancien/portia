@@ -63,6 +63,13 @@ final class MissionTriggers
         return $workspace->getSubscription()?->getPlan()->getConfig()->routines;
     }
 
+    private function skip(array $delivery, string $reason): void
+    {
+        $delivery['status'] = 'skipped';
+        $delivery['payload']['error'] = $reason;
+        $this->store->save($delivery);
+    }
+
     /** Whether the routine's owner may read what an event is about (27/10). */
     private function readable(array $source, WorkspaceEntity $workspace, UserEntity $user): bool
     {
@@ -516,8 +523,10 @@ final class MissionTriggers
                     [$workspace, $user] = $this->access->identities($trigger);
                     // A document its owner cannot read (a colleague's, in one of the client's projects) is skipped:
                     // it used to block the whole routine, which then lost every later event (27/10).
-                    if (isset($event['payload']['source']) && !$this->readable($event['payload']['source'], $workspace, $user)) {
-                        $delivery['status'] = 'skipped'; $delivery['payload']['error'] = 'source_not_readable'; $this->store->save($delivery); continue;
+                    $source = $event['payload']['source'] ?? null;
+                    if (is_array($source) && !$this->readable($source, $workspace, $user)) {
+                        $this->skip($delivery, 'source_not_readable');
+                        continue;
                     }
                     if (!$this->underDailyLimit($workspace, $trigger['workspace_id'])) {
                         $this->alerts?->stopped($trigger, 'routine_daily_limit');
