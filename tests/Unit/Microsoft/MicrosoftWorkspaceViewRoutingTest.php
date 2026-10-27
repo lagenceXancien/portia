@@ -11,6 +11,7 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadAxBrainOverviewRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\UnselectSharePointDriveRequestHandler;
 use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
 use Presentation\RequestHandlers\App\Workspace\MicrosoftWorkspaceView;
 use Psr\Container\ContainerInterface;
@@ -50,6 +51,16 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
             'GET',
         );
         self::assertInstanceOf(ReadAxBrainOverviewRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+
+        // Several libraries per site (lot 2): a library can be left.
+        $request = new ServerRequest(
+            [],
+            [],
+            'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft/sites/'
+                . '01a03834-0404-737c-89a9-6678bbdc1eb2/drives/019f50c7-4ab7-713a-8f0f-5938eed88493',
+            RequestMethod::DELETE->value,
+        );
+        self::assertInstanceOf(UnselectSharePointDriveRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
 
         $request = new ServerRequest(
             [],

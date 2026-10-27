@@ -27,12 +27,13 @@ final class AxBrainSiteStates
 
     /**
      * @param list<MicrosoftSelectedGrantEntity> $grants every grant of the connection
+     * @param list<SharePointDriveSelectionEntity> $libraries the libraries followed on the site
      * @return array<string, mixed>
      */
     public function describe(
         SharePointSiteConnectionEntity $site,
         array $grants,
-        ?SharePointDriveSelectionEntity $library,
+        array $libraries,
         bool $connectionActive,
     ): array {
         $own = array_values(array_filter(
@@ -50,10 +51,10 @@ final class AxBrainSiteStates
             'web_url' => $site->getWebUrl(),
             'state' => $state,
             'reason' => $reason,
-            'library' => $library === null ? null : [
+            'libraries' => array_map(static fn (SharePointDriveSelectionEntity $library): array => [
                 'id' => (string) $library->getId(),
                 'name' => $library->getDisplayName(),
-            ],
+            ], $libraries),
             'missing' => $missing,
             'write' => [
                 'declared' => $delegated?->getRequiredRole() === SelectedGrantRole::WRITE,

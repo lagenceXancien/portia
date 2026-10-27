@@ -57,12 +57,12 @@ final class AxBrainSiteStatesTest extends TestCase
     {
         $delegated = $this->grant(GraphAccessMode::DELEGATED, SelectedGrantRole::READ);
 
-        $described = (new AxBrainSiteStates())->describe($this->site, [$delegated], null, true);
+        $described = (new AxBrainSiteStates())->describe($this->site, [$delegated], [], true);
 
         self::assertSame(AxBrainSiteStates::WAITING_CONSENT, $described['state']);
         self::assertSame(['delegated', 'service'], $described['missing'], 'declared but not verified counts as missing');
         self::assertSame('Process', $described['label']);
-        self::assertNull($described['library']);
+        self::assertSame([], $described['libraries']);
     }
 
     public function testBothReadsVerifiedMakeTheSiteReadOnly(): void
@@ -74,11 +74,11 @@ final class AxBrainSiteStatesTest extends TestCase
         $this->site->verify(SelectedGrantRole::READ, SelectedGrantRole::READ);
         $library = new SharePointDriveSelectionEntity($this->site, 'drive-1', '7. PROCESS', 'https://agencex.sharepoint.com/sites/Process/Shared', new SharePointUrlPolicy());
 
-        $described = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], $library, true);
+        $described = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], [$library], true);
 
         self::assertSame(AxBrainSiteStates::READ_ONLY, $described['state']);
         self::assertSame([], $described['missing']);
-        self::assertSame('7. PROCESS', $described['library']['name']);
+        self::assertSame('7. PROCESS', $described['libraries'][0]['name']);
         self::assertFalse($described['write']['declared']);
     }
 
@@ -89,9 +89,9 @@ final class AxBrainSiteStatesTest extends TestCase
         $service = $this->grant(GraphAccessMode::SERVICE, SelectedGrantRole::READ);
         $service->recordProbe(SelectedGrantRole::READ);
 
-        $asked = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], null, true);
+        $asked = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], [], true);
         $delegated->recordProbe(SelectedGrantRole::WRITE);
-        $ready = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], null, true);
+        $ready = (new AxBrainSiteStates())->describe($this->site, [$delegated, $service], [], true);
 
         self::assertSame(AxBrainSiteStates::WAITING_CONSENT, $asked['state'], 'write asked, Microsoft has not confirmed it');
         self::assertTrue($asked['write']['declared']);
@@ -104,9 +104,9 @@ final class AxBrainSiteStatesTest extends TestCase
         $states = new AxBrainSiteStates();
         $delegated = $this->grant(GraphAccessMode::DELEGATED, SelectedGrantRole::READ);
 
-        $lost = $states->describe($this->site, [$delegated], null, false);
+        $lost = $states->describe($this->site, [$delegated], [], false);
         $this->site->markStale('selected_role_insufficient');
-        $stale = $states->describe($this->site, [$delegated], null, true);
+        $stale = $states->describe($this->site, [$delegated], [], true);
 
         self::assertSame([AxBrainSiteStates::ERROR, 'connection_inactive'], [$lost['state'], $lost['reason']]);
         self::assertSame([AxBrainSiteStates::ERROR, 'selected_role_insufficient'], [$stale['state'], $stale['reason']]);
@@ -124,7 +124,7 @@ final class AxBrainSiteStatesTest extends TestCase
         );
         $other->recordProbe(SelectedGrantRole::READ);
 
-        $described = (new AxBrainSiteStates())->describe($this->site, [$other], null, true);
+        $described = (new AxBrainSiteStates())->describe($this->site, [$other], [], true);
 
         self::assertSame(AxBrainSiteStates::WAITING_CONSENT, $described['state']);
         self::assertSame([], $described['grants']);
