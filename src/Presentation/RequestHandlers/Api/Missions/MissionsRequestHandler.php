@@ -115,7 +115,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             if (str_ends_with($path, '/mandates')) { return $this->json($post ? (new \AgentWork\Application\MissionMandates($this->store))->create($ws, (string) $user->getId(), $input, $key) : ['data' => array_values(array_filter(iterator_to_array($this->store->all('mandate', $ws), false), fn ($r) => $r['owner_id'] === (string) $user->getId()))]); }
             // Les connecteurs qu'une routine peut proposer, et ceux que la personne a déjà connectés.
             // Les modèles de routine préparés par l'admin, que cet espace peut utiliser.
-            if (str_ends_with($path, '/routine-templates')) { return $this->json(['data' => $this->templates?->availableFor($workspace) ?? []]); }
+            if (str_ends_with($path, '/routine-templates')) {
+                return $this->json(['data' => $this->templates?->availableFor($workspace, $user) ?? []]);
+            }
             // Les dossiers qu'une routine peut recevoir, avec la règle de l'enregistrement.
             if (str_ends_with($path, '/missions/folders')) { return $this->json(['data' => $this->access->usableFolders($workspace, $user)]); }
             if (str_ends_with($path, '/connectors')) { return $this->json(['data' => $this->connectors?->offered($workspace, $user) ?? []]); }

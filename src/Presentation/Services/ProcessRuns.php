@@ -113,6 +113,10 @@ class ProcessRuns
         $task->setMetadata($metadata + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
         $this->tasks->flush();
+        // An approval given is a task done, for the routines too (27/10).
+        if ($approve) {
+            $this->missionEvents?->taskCompleted($task);
+        }
 
         return $this->advance($run);
     }

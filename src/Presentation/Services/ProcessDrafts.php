@@ -16,6 +16,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class ProcessDrafts
 {
     private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+    private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
     public function __construct(
         private WorkSystemBlueprintGenerator $generator,
@@ -74,7 +75,10 @@ class ProcessDrafts
                 'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
                 'credit_cap' => null,
             ],
-            'wait' => ['days' => max(0, min(365, (int) ($step['days'] ?? 1))), 'hours' => 0],
+            // Or an event of the folder, as the editor offers (27/10).
+            'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
+                ? ['event' => $step['event']]
+                : ['days' => max(0, min(365, (int) ($step['days'] ?? 1))), 'hours' => 0],
             default => [],
         };
     }
@@ -176,7 +180,8 @@ class ProcessDrafts
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
             - "notify": tell a person. Add "position" and "message".
-            - "wait": wait some days. Add "days".
+            - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
+              "meeting.transcribed", "folder.document_added" or "folder.created").
             - "end": the process ends.
             A step goes on to the next one, unless it says "then": "id". A refusal ("no") usually goes back
             to the step that must be redone. Keep it short: 4 to 12 steps.

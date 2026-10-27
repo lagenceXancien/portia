@@ -142,6 +142,11 @@ final class MissionService
                     . $position['name'] . ' »'
                     . ($position['description'] !== '' ? ': ' . $position['description'] : '.');
             }
+            // And the workspace's positions with their holders, to address the right person (27/10).
+            $directory = $this->agentDefinitions->audience()->directory($workspace);
+            if ($directory !== '') {
+                $input['instructions'] .= "\n\nThe workspace's positions and who holds them:\n" . $directory;
+            }
             // Le banc d'essai de l'admin essaie une exécution sans témoin AVANT de rendre l'Agent automatisable.
             $input['authorization_mode'] = $triggerId === 'agent_test'
                 ? AuthorizationMode::acceptUnattended($input['authorization_mode'] ?? null)

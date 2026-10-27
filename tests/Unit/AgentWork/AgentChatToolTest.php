@@ -751,6 +751,10 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         $row = $this->store->get($this->agentId, 'platform');
         $this->definitions()->save($this->owner, ['automation' => ['enabled' => true], 'revision' => $row['revision']] + $row['payload'], 'open', $this->agentId);
         self::assertSame(['Briefing du matin'], array_column($templates->availableFor($this->workspace), 'name'));
+        // 27/10: a member the Agent is not opened to does not see its template.
+        $this->workspace->addUser($member);
+        self::assertSame([], $templates->availableFor($this->workspace, $member));
+        self::assertSame(['Briefing du matin'], array_column($templates->availableFor($this->workspace, $this->owner), 'name'));
 
         $templates->archive($this->owner, $saved['id']);
         self::assertSame([], $templates->availableFor($this->workspace));
@@ -840,6 +844,8 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
 
         $mission = $this->missions()->create($this->workspace, $member, $input, 'allowed');
         self::assertStringContainsString('« Media buyer »: Achète les espaces.', $mission['payload']['configuration']['instructions']);
+        // 27/10: and the workspace's positions with who holds them.
+        self::assertStringContainsString("- « Media buyer » : Achète les espaces. — Bob Media", $mission['payload']['configuration']['instructions']);
     }
 
     public function testAJobKnowsWhetherSomeoneIsWatchingIt(): void
