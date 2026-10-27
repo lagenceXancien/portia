@@ -11,6 +11,7 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Transcription;
 use Ai\Infrastructure\Services\AudioPreparation;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\OpenAi\TranscriptionService as OpenAiTranscription;
 use Billing\Domain\Services\CreditReservationService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
@@ -163,16 +164,7 @@ class AudioTranscriptionService
                     // that finfo reports as video/webm, which the provider
                     // rejects.
                     'mime_type' => $upload?->providerAudioMimeType() ?? (string) $file->getClientMediaType()]];
-            $responses = [];
-            $known = [];
-            foreach ($parts as $i => $part) {
-                $response = $service->generateTranscription($model, $this->streamFactory->createStream($part['bytes']),
-                    array_merge($params, ['filename' => $part['filename'], 'mime_type' => $part['mime_type']], $known !== [] ? ['known_speakers' => $known] : []));
-                $responses[] = [$part['offset'], $response];
-                // The first part's voices become references for the others (t05): « A » stays the same person.
-                if ($i === 0 && count($parts) > 1) { $known = $this->voices($part['bytes'], $response->transcription); }
-            }
-            [$transcription, $total] = self::merge($responses);
+            [$transcription, $total] = self::merge($this->hear($service, $model, $parts, $params));
 
             $cost = $charge ? $total : new CreditCount(0);
             $this->reservations?->settle($reservation, $workspace, $cost, $model);
@@ -196,6 +188,39 @@ class AudioTranscriptionService
 
             throw $th;
         }
+    }
+
+    /**
+     * Each part heard, with its offset. The first part's voices become references for the others (t05):
+     * « A » stays the same person. The others are heard at once when the provider can (27/10).
+     *
+     * @param list<array{bytes: string, offset: float, filename: string, mime_type: string}> $parts
+     * @return list<array{0: float, 1: \Ai\Domain\Transcription\GenerateTranscriptionResponse}>
+     */
+    private function hear(TranscriptionServiceInterface $service, Model $model, array $parts, array $params): array
+    {
+        $first = array_shift($parts);
+        $response = $service->generateTranscription($model, $this->streamFactory->createStream($first['bytes']),
+            array_merge($params, ['filename' => $first['filename'], 'mime_type' => $first['mime_type']]));
+        $heard = [[$first['offset'], $response]];
+        if ($parts === []) {
+            return $heard;
+        }
+        $known = $this->voices($first['bytes'], $response->transcription);
+        $params += $known !== [] ? ['known_speakers' => $known] : [];
+        if ($service instanceof OpenAiTranscription) {
+            foreach ($service->generateTranscriptions($model, $parts, $params) as $i => $answer) {
+                $heard[] = [$parts[$i]['offset'], $answer];
+            }
+
+            return $heard;
+        }
+        foreach ($parts as $part) {
+            $heard[] = [$part['offset'], $service->generateTranscription($model, $this->streamFactory->createStream($part['bytes']),
+                array_merge($params, ['filename' => $part['filename'], 'mime_type' => $part['mime_type']]))];
+        }
+
+        return $heard;
     }
 
     /**

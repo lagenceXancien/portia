@@ -21,8 +21,9 @@ class AudioPreparation
 {
     /** Kept under the provider's 25 MB. */
     public const PART_MAX_BYTES = 24 * 1024 * 1024;
-    // The meeting model refuses more than 1400 s per file, the others 1500 s (seen on the recette, 27/10).
-    public const PART_SECONDS = 1200;
+    // The meeting model refuses more than 1400 s per file and listens at about twice real time: five-minute
+    // parts heard at once keep a long meeting within the request's 15 minutes (27/10).
+    public const PART_SECONDS = 300;
 
     private ?string $ffmpeg;
     private ?string $ffprobe;

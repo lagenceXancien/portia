@@ -16,6 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use RuntimeException;
 use Symfony\Component\HttpClient\Psr18Client;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Workspace\Domain\ValueObjects\ByokProvider;
 use Workspace\Infrastructure\Security\ByokKeyContext;
 
@@ -34,7 +35,70 @@ class Client
         private ?string $apiKey = null,
         private ?ByokKeyContext $byokKeyContext = null,
         private ?\Ai\Application\Services\ProviderAlerts $alerts = null,
+        private ?HttpClientInterface $http = null,
     ) {
+    }
+
+    /**
+     * Several multipart calls to one path at once, each answering in its own time: the parts of a long
+     * meeting, ten minutes of listening each one after the other (27/10). A call that fails is sent
+     * again alone, where rate limits and errors are handled.
+     *
+     * @param list<array<string,mixed>> $bodies
+     * @return list<string> each answer's body, in order
+     */
+    public function sendConcurrently(string $path, array $bodies, int $timeout): array
+    {
+        $alone = fn (array $body): string => $this->sendRequest('POST', $path, $body,
+            headers: ['Content-Type' => 'multipart/form-data'], timeout: $timeout)->getBody()->getContents();
+        if ($this->http === null) {
+            return array_map($alone, $bodies);
+        }
+        $url = $this->requestPolicy->fixedOriginUrl($this->baseUrl, $path);
+        $responses = [];
+        foreach ($bodies as $body) {
+            [$stream, $boundary] = $this->multipart($body);
+            $responses[] = $this->http->request('POST', $url, [
+                'headers' => [
+                    'Authorization' => 'Bearer ' . ($this->customApiKey() ?: $this->apiKey),
+                    'Content-Type' => 'multipart/form-data; boundary=' . $boundary,
+                ],
+                'body' => (string) $stream,
+                'timeout' => $timeout,
+            ]);
+        }
+        $answers = [];
+        foreach ($responses as $i => $response) {
+            $answers[] = $response->getStatusCode() === 200 ? $response->getContent() : $alone($bodies[$i]);
+        }
+
+        return $answers;
+    }
+
+    /**
+     * @param array<string,mixed> $body
+     * @return array{0: \Psr\Http\Message\StreamInterface, 1: string}
+     */
+    private function multipart(array $body): array
+    {
+        $builder = new MultipartStreamBuilder($this->streamFactory);
+        foreach ($body as $key => $value) {
+            // A list sends one part per item under the same name (known_speaker_names[]...).
+            if (is_array($value) && array_is_list($value)) {
+                foreach ($value as $item) {
+                    $builder->addResource($key, (string) $item);
+                }
+                continue;
+            }
+            $options = [];
+            if (is_array($value) && array_key_exists('resource', $value)) {
+                $options = array_intersect_key($value, array_flip(['filename', 'headers']));
+                $value = $value['resource'];
+            }
+            $builder->addResource($key, $value, $options);
+        }
+
+        return [$builder->build(), $builder->getBoundary()];
     }
 
     /**
@@ -86,28 +150,7 @@ class Client
         }
 
         if ($isMultiPart) {
-            $builder = new MultipartStreamBuilder($this->streamFactory);
-
-            foreach ($body as $key => $value) {
-                // A list sends one part per item under the same name (known_speaker_names[]...).
-                if (is_array($value) && array_is_list($value)) {
-                    foreach ($value as $item) { $builder->addResource($key, (string) $item); }
-                    continue;
-                }
-                $options = [];
-                if (is_array($value) && array_key_exists('resource', $value)) {
-                    $options = array_intersect_key(
-                        $value,
-                        array_flip(['filename', 'headers'])
-                    );
-                    $value = $value['resource'];
-                }
-
-                $builder->addResource($key, $value, $options);
-            }
-
-            $multipartStream = $builder->build();
-            $boundary = $builder->getBoundary();
+            [$multipartStream, $boundary] = $this->multipart($body);
 
             $req = $req
                 ->withHeader('Content-Type', 'multipart/form-data; boundary=' . $boundary)
