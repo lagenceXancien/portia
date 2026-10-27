@@ -56,6 +56,10 @@ test.describe.serial('share members', () => {
 
             const menu = page.locator('.menu[data-open="true"]', { has: page.locator('input[type="search"]') });
             await expect(menu.getByText('sora@example.test')).toBeVisible();
+            // Little room under the field, near the window's bottom: the list opens upward, inside the screen.
+            await expect(menu).toHaveClass(/menu-tl/);
+            const box = await menu.boundingBox();
+            expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
             await expect(menu.locator('x-avatar').first()).toBeVisible();
             await menu.locator('label', { hasText: 'Florencia KY' }).click();
             await menu.locator('label', { hasText: 'Sora X' }).click();

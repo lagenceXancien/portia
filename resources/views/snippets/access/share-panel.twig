@@ -146,14 +146,15 @@
 
 					{# Several at once (27/10): tick the members, then one « Add » gives them all the same role. #}
 					<div class="flex gap-2 items-center" x-show="availableMembers().length > 0">
+						{# Opens upward when the room below is short and there is more above, as the select it replaced did. #}
 						<div class="relative min-w-0 grow" x-data="{ picker: false }" @click.outside="picker = false" @keydown.escape.stop="picker = false">
-							<button type="button" class="flex gap-2 items-center w-full input input-sm" @click="picker = !picker; $nextTick(() => picker && $refs.memberSearch.focus())" :aria-expanded="picker" aria-label="{{ p__('label', 'Workspace member') }}">
+							<button type="button" class="flex gap-2 items-center w-full input input-sm" @click="pickerUp = opensUpward($el); picker = !picker; $nextTick(() => picker && $refs.memberSearch.focus())" :aria-expanded="picker" aria-label="{{ p__('label', 'Workspace member') }}">
 								<i class="ti ti-users text-content-dimmed"></i>
 								<span class="truncate grow text-start" :class="memberIds.length ? '' : 'text-content-dimmed'" x-text="memberIds.length ? pickedLabel() : '{{ p__('input-value', 'Select members')|e('js') }}'"></span>
 								<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
 							</button>
 
-							<div class="w-full menu" :data-open="picker">
+							<div class="w-full menu" :class="pickerUp ? 'menu-tl' : ''" :data-open="picker">
 								<div class="p-2">
 									<input type="search" class="input input-sm" x-ref="memberSearch" x-model="memberQuery" placeholder="{{ p__('placeholder', 'Search')|e('html_attr') }}">
 								</div>

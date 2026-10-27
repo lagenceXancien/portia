@@ -39,19 +39,19 @@
 	}" :data-editing="editing ? true : null">
 		<div class="sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="question-mark"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="question-mark"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 			</template>
 
 			<span class="absolute top-0 left-0 w-full h-full hidden group-[[processing]]:block text-content-dimmed">

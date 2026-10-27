@@ -128,7 +128,7 @@
 					<template x-for="agent in mentionMatches()" :key="agent.id">
 						<li>
 							<button type="button" class="menu-item" @mousedown.prevent @click="pickMention(agent)">
-								<x-avatar length="1" class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
+								<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
 								<span class="flex flex-col min-w-0">
 									<span class="truncate" x-text="agent.name"></span>
 									<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
@@ -243,10 +243,10 @@
 								<li>
 									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-composer-avatar" @click="panel = null; showOptions()">
 										<template x-if="assistant">
-											<x-avatar length="1" class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
+											<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
 										</template>
 										<template x-if="!assistant">
-											<x-avatar length="1" class="avatar-xs shrink-0" src="{{ option.features.chat.avatar|default(null) }}" icon="box"></x-avatar>
+											<x-avatar class="avatar-xs shrink-0" src="{{ option.features.chat.avatar|default(null) }}" icon="box"></x-avatar>
 										</template>
 										<span class="flex flex-col min-w-0">
 											<span>{{ __('Assistant') }}</span>
@@ -280,7 +280,7 @@
 									<template x-for="agent in agents" :key="agent.id">
 										<li>
 											<button type="button" class="menu-item" @click="chooseAgent(agent.id)">
-												<x-avatar length="1" class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
+												<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
 												<span class="flex flex-col min-w-0">
 													<span class="truncate" x-text="agent.name"></span>
 													<span class="text-xs text-content-dimmed line-clamp-2" x-text="agent.description || agent.usage"></span>
@@ -367,7 +367,7 @@
 				<template x-if="!attachmentsExpanded && assistant">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-assistant-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="showOptions()">
-							<x-avatar length="1" class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
+							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
 							<span class="truncate" x-text="assistant.name"></span>
 						</button>
 						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>

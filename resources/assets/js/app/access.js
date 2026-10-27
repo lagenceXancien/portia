@@ -22,6 +22,7 @@ export function accessView() {
     workspaceRole: 'VIEWER',
     memberIds: [],
     memberQuery: '',
+    pickerUp: false,
     memberRole: 'VIEWER',
     transferUserId: '',
     publishing: false,
@@ -308,6 +309,13 @@ export function accessView() {
         .then(() => this.load())
         .then(() => toast.success(__('Access updated.')))
         .finally(() => { this.saving = false; });
+    },
+
+    /** Up when the room below the field is short and there is more above: the select's own rule (27/10). */
+    opensUpward(field) {
+      const box = field.getBoundingClientRect();
+      const below = window.innerHeight - box.bottom;
+      return below < 340 && box.top > below;
     },
 
     /** The members still to invite, narrowed by name or email. */

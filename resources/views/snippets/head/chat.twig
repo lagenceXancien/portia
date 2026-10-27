@@ -5,7 +5,7 @@
 	<button type="button" class="flex gap-1 items-center px-1.5 h-8 rounded-lg transition-colors hover:bg-intermediate"
 		@click="openPanel('follow')" x-tooltip.raw="{{ __('Follow the Agents') }}" aria-label="{{ __('Follow the Agents') }}">
 		<template x-for="agent in agentStack" :key="agent.id">
-			<x-avatar length="1" class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"></x-avatar>
+			<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"></x-avatar>
 		</template>
 	</button>
 </template>
