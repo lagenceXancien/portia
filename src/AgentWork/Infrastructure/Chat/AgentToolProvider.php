@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentWork\Infrastructure\Chat;
 
 use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\PortiaAccess;
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
@@ -63,6 +64,19 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $kit['files'] = array_values(array_filter($kit['files'], fn ($file) => isset($linked[$file['id']])));
         return ['text' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::describe($kit, $folder->getName()),
             'sources' => array_map(fn ($file) => ['type' => 'library_item', 'id' => $file['id']], $kit['files'])];
+    }
+
+    /** Whether the Agent's sheet sets « Library: no access »; an Agent that cannot be resolved counts as closed. */
+    private function libraryClosed(string $agentId, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        try {
+            $agent = $this->agents->resolveForMission($agentId, $workspace, $user);
+        } catch (\Throwable) {
+            return true;
+        }
+        $settings = $agent['definition']['portia_access'] ?? null;
+
+        return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
     }
 
     public function __construct(
@@ -206,7 +220,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         // Le dossier choisi dans le composeur fait partie de la demande.
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
-        if (is_string($folder) && $folder !== '' && ($kit = $this->brandKit($folder, $workspace)) !== null) {
+        // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
+        $kit = is_string($folder) && $folder !== '' && !$this->libraryClosed($agentId, $workspace, $user)
+            ? $this->brandKit($folder, $workspace) : null;
+        if ($kit !== null) {
             $task .= "
 
 " . $kit['text'];

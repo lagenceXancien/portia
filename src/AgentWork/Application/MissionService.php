@@ -40,6 +40,14 @@ final class MissionService
             . " il ne se lit et ne se modifie que par les actions de l'application.\n";
     }
 
+    /** The folder's brief, or nothing when the Agent's sheet sets « Folders: no access » (27/10). */
+    private static function briefFor(WorkFolderEntity $folder, mixed $portiaAccess): string
+    {
+        $closed = (new PortiaAccess(is_array($portiaAccess) ? $portiaAccess : null))->closes('folders');
+
+        return $closed ? '' : self::folderBrief($folder);
+    }
+
     /**
      * How every Agent talks to the person (26/09): a warm colleague in a
      * conversation, never a coding tool reporting on its mechanics.
@@ -187,7 +195,7 @@ final class MissionService
                 $instructions .= $entity->getInstructions()->value . "\n";
             }
             if ($entity instanceof WorkFolderEntity) {
-                $instructions .= self::folderBrief($entity);
+                $instructions .= self::briefFor($entity, $portiaAccess);
             }
         }
         $instructions .= (string) ($input['instructions'] ?? '');
@@ -669,7 +677,8 @@ final class MissionService
             foreach ($this->access->sources($configuration['sources'], $workspace, $user) as $entity) {
                 if ($entity instanceof AssistantEntity) { $configuration['instructions'] .= "\n" . $entity->getInstructions()->value; }
                 if ($entity instanceof WorkFolderEntity) {
-                    $configuration['instructions'] .= "\n" . self::folderBrief($entity);
+                    $settings = $configuration['portia_access'] ?? null;
+                    $configuration['instructions'] .= "\n" . self::briefFor($entity, $settings);
                 }
             }
             // Rétablies depuis la configuration figée de cette mission, jamais

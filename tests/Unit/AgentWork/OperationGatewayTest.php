@@ -1152,6 +1152,24 @@ final class OperationGatewayTest extends TestCase
         self::assertSame('portia_change_needs_approval', $this->store->get($routine['operation_id'])['payload']['error']);
     }
 
+    /** 27/10: a connected app's action set to « Requires approval » waits for the person, even a read, in every mode. */
+    public function testAConnectedActionThePersonWantsToApproveWaitsForThemEvenToRead(): void
+    {
+        $reviewer = $this->createMock(MissionApprovalReviewerInterface::class);
+        $reviewer->expects(self::never())->method(self::anything());
+        $gateway = $this->gatewayFor([
+            'gmail_read' => ['handler' => 'composio', 'read_only' => true, 'credits' => 0, 'asks' => true],
+            'gmail_list' => ['handler' => 'composio', 'read_only' => true, 'credits' => 0, 'asks' => false],
+        ], $reviewer);
+        $this->tools->expects(self::once())->method('execute')->willReturn(['output' => 'lu', 'credits' => 0]);
+
+        foreach (['manual', 'auto', 'bypass'] as $mode) {
+            $asked = $gateway->call($this->missionInMode($mode), 'gmail_read', [], 'read-' . $mode);
+            self::assertSame('approval_required', $asked['status'], $mode);
+        }
+        self::assertSame('done', $gateway->call($this->missionInMode('plain'), 'gmail_list', [], 'list')['status']);
+    }
+
     public function testTheAgentsSheetClosesReadsOrChangesDomainByDomain(): void
     {
         $access = new PortiaAccess(['pages' => 'read', 'media' => 'none', 'documents_scope' => 'folder']);

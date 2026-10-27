@@ -113,6 +113,14 @@ final class AgentAudienceTest extends TestCase
 
         $team->trash($this->owner);
         self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT));
+
+        // 27/10: without the real folder rules, a team opens nothing (a bare control said « every member »).
+        $team->restore();
+        $bare = new AgentAudience(new MissionStore($db), $folders);
+        $bare->save($this->workspace, $this->owner, [
+            'positions' => [], 'members' => [], 'agents' => [self::AGENT => ['teams' => [(string) $team->getId()]]],
+        ], [self::AGENT]);
+        self::assertFalse($bare->allows($this->workspace, $this->member, self::AGENT));
     }
 
     public function testOnlyTheOwnerSetsPositions(): void

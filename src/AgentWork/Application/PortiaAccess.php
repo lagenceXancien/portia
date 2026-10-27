@@ -67,6 +67,12 @@ final class PortiaAccess
         return $reach !== null && $reach[1] && $this->levels[$reach[0]] === self::ASK;
     }
 
+    /** Whether the admin closed this domain: nothing of it reaches the Agent, not even its instructions (27/10). */
+    public function closes(string $domain): bool
+    {
+        return ($this->levels[$domain] ?? self::WRITE) === self::NONE;
+    }
+
     /** Whether a search of the documents may leave the work's folder when it holds none. */
     public function searchesWorkspace(): bool
     {

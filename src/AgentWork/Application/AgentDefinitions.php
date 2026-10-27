@@ -7,6 +7,7 @@ namespace AgentWork\Application;
 use AgentWork\Domain\{AuthorizationMode, MissionException, Provider};
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
+use Presentation\AccessControls\WorkFolderAccessControl;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
@@ -25,7 +26,8 @@ final class AgentDefinitions
 
     public function __construct(private MissionStore $store, private AgentComposition $composition,
         private ?WorkspaceModelAccessService $models = null, private ?MissionAdministration $engines = null,
-        private ?WorkFolderRepositoryInterface $folders = null) {}
+        private ?WorkFolderRepositoryInterface $folders = null,
+        private ?WorkFolderAccessControl $folderAccess = null) {}
 
     /** @return list<array<string,mixed>> */
     public function all(UserEntity $user): array
@@ -509,7 +511,7 @@ final class AgentDefinitions
 
     public function audience(): AgentAudience
     {
-        return $this->audience ??= new AgentAudience($this->store, $this->folders);
+        return $this->audience ??= new AgentAudience($this->store, $this->folders, $this->folderAccess);
     }
 
     private function administrator(UserEntity $user): void
