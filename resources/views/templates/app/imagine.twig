@@ -160,7 +160,7 @@
 
 					<template x-if="preview.output_file">
 						<div class="overflow-hidden rounded-3xl border-2 group border-line-dimmed">
-							<div class="relative bg-line-dimmed">
+							<div class="relative bg-line-dimmed group/creation">
 								<template x-if="preview.output_file.blur_hash">
 									<canvas is="x-blurhash" class="absolute top-0 left-0 w-full h-full loading" :width="16" :height="9" :hash="preview.output_file.blur_hash"></canvas>
 								</template>
@@ -172,6 +172,8 @@
 								<a :href="preview.output_file.url" target="_blank" x-tooltip.raw="{{ __('Open in full size') }}" class="absolute top-0 right-0 opacity-0 transition-all scale-90 text-content group-hover:opacity-100 group-hover:scale-100 group-hover:top-2 group-hover:right-2">
 									<i class="text-4xl ti ti-arrow-up-right"></i>
 								</a>
+
+								{% include "/snippets/creation-step-arrows.twig" %}
 							</div>
 						</div>
 					</template>

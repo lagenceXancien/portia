@@ -47981,3 +47981,9 @@ msgstr "Aucune vidéo générée pour le moment. Créez une vidéo, elle appara�
 msgctxt "button"
 msgid "Use this video"
 msgstr "Utiliser cette vidéo"
+
+msgid "Previous creation"
+msgstr "Création précédente"
+
+msgid "Next creation"
+msgstr "Création suivante"

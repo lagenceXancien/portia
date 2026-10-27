@@ -160,8 +160,10 @@
 					</template>
 
 					<template x-if="preview.output_file">
-						<div class="overflow-hidden rounded-3xl border-2 border-line-dimmed">
+						<div class="overflow-hidden relative rounded-3xl border-2 border-line-dimmed group/creation">
 							<video controls autoplay class="block w-full" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+
+							{% include "/snippets/creation-step-arrows.twig" %}
 						</div>
 					</template>
 
