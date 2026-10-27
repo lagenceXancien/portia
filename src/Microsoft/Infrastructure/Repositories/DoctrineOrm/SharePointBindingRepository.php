@@ -35,6 +35,22 @@ final class SharePointBindingRepository implements SharePointBindingRepositoryIn
         return $this->em->getRepository(SharePointBindingEntity::class)->findBy(['workspace' => $workspaceId, 'site' => $siteId]);
     }
 
+    public function listActiveForWorkspace(Id $workspaceId): array
+    {
+        return $this->em->getRepository(SharePointBindingEntity::class)->findBy(
+            ['workspace' => $workspaceId, 'state' => SharePointResourceState::ACTIVE],
+        );
+    }
+
+    public function listActive(int $limit): array
+    {
+        return $this->em->getRepository(SharePointBindingEntity::class)->findBy(
+            ['state' => SharePointResourceState::ACTIVE],
+            ['lastAccessAt' => 'DESC', 'createdAt' => 'ASC'],
+            max(1, $limit),
+        );
+    }
+
     public function listToFollow(DateTimeImmutable $notFollowedSince, int $limit): array
     {
         return $this->em->createQueryBuilder()

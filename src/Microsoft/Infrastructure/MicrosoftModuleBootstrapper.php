@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Microsoft\Infrastructure;
 
 use Application;
+use Access\Domain\Services\FolderVisibilityGateInterface;
 use Cron\Domain\Events\CronEvent;
+use Microsoft\Application\Governance\SharePointFolderGate;
 use Easy\Container\Attributes\Inject;
 use Easy\EventDispatcher\Mapper\ArrayMapper;
 use Microsoft\Application\Import\SharePointContentReaderInterface;
@@ -53,6 +55,7 @@ use Microsoft\Infrastructure\Import\GraphSharePointContentReader;
 use Microsoft\Infrastructure\Listeners\ProcessSharePointImports;
 use Microsoft\Infrastructure\Listeners\SynchronizeSharePointSources;
 use Microsoft\Infrastructure\Listeners\FollowSharePointChanges;
+use Microsoft\Infrastructure\Listeners\WarmSharePointFolderAccess;
 use Microsoft\Infrastructure\Listeners\RemoveMicrosoftDepartures;
 use Microsoft\Infrastructure\Temporal\SharePointImportActivity;
 use Microsoft\Infrastructure\Repositories\DoctrineOrm\DelegatedCredentialRepository;
@@ -191,6 +194,8 @@ final class MicrosoftModuleBootstrapper implements BootstrapperInterface
         );
         $this->app->set(SharePointContentReaderInterface::class, GraphSharePointContentReader::class);
         $this->app->set(SharePointMalwareScannerInterface::class, CommandMalwareScanner::class);
+        // SharePoint's rights decide who sees a bound folder (AX Brain and SharePoint, lot 4).
+        $this->app->set(FolderVisibilityGateInterface::class, SharePointFolderGate::class);
         $this->app->set(SharePointWriteConfirmationRepositoryInterface::class, SharePointWriteConfirmationRepository::class);
         $this->app->set(SharePointWriteOperationRepositoryInterface::class, SharePointWriteOperationRepository::class);
         $this->app->set(SharePointUploadSessionVaultInterface::class, EnvelopeSharePointUploadSessionVault::class);
@@ -198,6 +203,7 @@ final class MicrosoftModuleBootstrapper implements BootstrapperInterface
         $this->events->addEventListener(CronEvent::class, ProcessSharePointImports::class);
         $this->events->addEventListener(CronEvent::class, SynchronizeSharePointSources::class);
         $this->events->addEventListener(CronEvent::class, FollowSharePointChanges::class);
+        $this->events->addEventListener(CronEvent::class, WarmSharePointFolderAccess::class);
         $this->events->addEventListener(CronEvent::class, RemoveMicrosoftDepartures::class);
 
         if ($this->ssoEnabled) {

@@ -19,6 +19,20 @@ interface SharePointBindingRepositoryInterface
     public function listForWorkspaceSite(Id $workspaceId, Id $siteId): array;
 
     /**
+     * The active bindings of a workspace, for the folders SharePoint's rights hide (lot 4).
+     *
+     * @return list<SharePointBindingEntity>
+     */
+    public function listActiveForWorkspace(Id $workspaceId): array;
+
+    /**
+     * The active bindings of every workspace, the most used first (lot 4 warm-up).
+     *
+     * @return list<SharePointBindingEntity>
+     */
+    public function listActive(int $limit): array;
+
+    /**
      * The active bindings SharePoint has not been asked about for a while,
      * the longest-waiting first (AX Brain and SharePoint, lot 7).
      *

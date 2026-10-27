@@ -173,6 +173,29 @@ au nom du dossier Portia : renommer un dossier dans Portia ne le fait pas
 revenir en arrière. Le déplacement se détecte par le parent SharePoint,
 comparé à la liaison du dossier parent dans Portia.
 
+## Les droits SharePoint décident (lot 4)
+
+Un dossier relié n'est visible que pour ceux qui peuvent l'ouvrir dans
+SharePoint, avec leur propre compte Microsoft. Tout ce qu'il contient dans
+Portia suit la même règle. Un membre sans compte Microsoft relié ne voit
+pas les dossiers reliés. Un dossier non relié garde le partage Portia.
+Quand AX Brain est coupé pour l'espace, rien n'est caché.
+
+| Objet | Où |
+| --- | --- |
+| La question à SharePoint | `Microsoft/Application/Governance/SharePointFolderGate` : `decision(personne, liaison)` = `allow`, `deny`, `unknown` ; identité Microsoft de la personne, puis `itemWithinRoot` sur le dossier relié (403/404 = refus) |
+| La mémoire | PSR-16 (cache de fichiers), clé par espace, liaison et personne ; durée `SHAREPOINT_ACCESS_CACHE_TTL_SECONDS` (15 min), 30 s pour une réponse incertaine ; au plus `SHAREPOINT_FOLDER_ACCESS_BUDGET` questions vives par requête (40), au-delà la réponse est inconnue et le dossier reste caché jusqu'à la prochaine requête |
+| Préparer les réponses | `Infrastructure/Listeners/WarmSharePointFolderAccess` à chaque tic du cron : `SHAREPOINT_FOLDER_WARMUP_BATCH` questions (40), les dossiers les plus ouverts d'abord, pour chaque identité reliée de l'espace |
+| Le contrat | `Access/Domain/Services/FolderVisibilityGateInterface` (`allows`, `hiddenFolderIds`), lié à la porte dans `MicrosoftModuleBootstrapper` |
+| Une ressource à la fois | `AccessDecisionService::decide()` : après les règles de partage, le rôle naturel tombe à rien si la porte refuse le dossier de la ressource ou un dossier au-dessus. Dossiers, éléments de la Bibliothèque, tâches, Agents (`MissionAccess`) passent par là |
+| Les listes | `AccessQueryScope::ids()` exclut, par la table de fermeture, les dossiers cachés et tout ce qu'ils contiennent : listes de dossiers, enfants, chemins, aperçu, Bibliothèque, Canva, veilles |
+| La recherche AX Brain | déjà filtrée document par document par les droits SharePoint (`SharePointEffectiveAccessService`), inchangée |
+| L'écran | `AxBrainSwitch::flags()` porte `microsoft_linked` ; la page Dossiers propose « Relier mon compte Microsoft » (`/api/workspaces/{id}/microsoft/link/start`) quand il manque |
+
+L'administrateur de la plateforme garde son passe-droit journalisé. Les
+refus ne sont pas expliqués dossier par dossier : un dossier caché ne se
+voit pas, c'est la règle de SharePoint.
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -198,7 +221,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | 1. Page AX Brain et accord Microsoft | page, interrupteurs, états par site, actions | livré |
 | 2. Plusieurs bibliothèques par site | contrainte site + bibliothèque, listes, cesser de suivre | livré |
 | 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | livré |
-| 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
+| 4. Les droits SharePoint décident | `AccessDecisionService` et `AccessQueryScope` interrogent la porte SharePoint, mémoire par personne et dossier | livré, empilé sur le lot 7 ; à refusionner après la PR rôles #61 |
 | 5. Fichiers en direct | onglet Documents sur les liaisons | livré |
 | 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | livré |
 | 7. Suivre les changements SharePoint | renommages, déplacements, disparitions | livré |

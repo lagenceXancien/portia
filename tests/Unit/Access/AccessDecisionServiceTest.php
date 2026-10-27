@@ -8,6 +8,7 @@ use Access\Domain\Entities\ResourceAccessGrantEntity;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
+use Access\Domain\Services\FolderVisibilityGateInterface;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessRole;
 use Access\Domain\ValueObjects\AccessScope;
@@ -162,6 +163,28 @@ final class AccessDecisionServiceTest extends TestCase
         self::assertSame(AccessRole::OWNER, $service->decide($owner, $document)->role);
     }
 
+    /** AX Brain et SharePoint, lot 4 : SharePoint décide pour un dossier relié et tout ce qu'il contient. */
+    public function testAFolderSharePointRefusesIsHiddenWithWhatItContains(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $member = $this->member('sharepoint@example.test', $workspace);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Orange', $owner);
+        $document = Fixtures::document($workspace, $owner, 'Brief')->setWorkFolder($folder);
+        $grants = [
+            $this->grant($workspace, ResourceType::WORK_FOLDER, $folder, PrincipalType::WORKSPACE, $workspace, AccessRole::EDITOR, $owner),
+        ];
+        $gate = $this->createMock(FolderVisibilityGateInterface::class);
+        $gate->method('allows')->willReturnCallback(static fn (UserEntity $user, WorkFolderEntity $asked): bool => $user !== $member);
+        $service = $this->service($grants, visibility: $gate);
+        $admin = $this->member('admin@example.test');
+        $admin->setRole(PlatformRole::ADMIN);
+
+        self::assertFalse($service->isGranted(AccessCapability::READ, $member, $folder), 'the shared folder is hidden by SharePoint');
+        self::assertFalse($service->isGranted(AccessCapability::READ, $member, $document), 'and so is the page inside it');
+        self::assertTrue($service->isGranted(AccessCapability::READ, $owner, $folder), 'the owner SharePoint lets in still reads');
+        self::assertSame(AccessRole::ADMIN, $service->decide($admin, $folder)->role, 'the platform admin keeps the override');
+    }
+
     public function testPublicPublicationDoesNotCreateInternalRole(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
@@ -223,8 +246,11 @@ final class AccessDecisionServiceTest extends TestCase
     }
 
     /** @param list<ResourceAccessGrantEntity> $grants */
-    private function service(array $grants, ?\Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface $memberships = null): AccessDecisionService
-    {
+    private function service(
+        array $grants,
+        ?\Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface $memberships = null,
+        ?FolderVisibilityGateInterface $visibility = null,
+    ): AccessDecisionService {
         $repository = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
         $repository->method('ofResource')->willReturnCallback(
             static function (ResourceType $type, \Shared\Domain\ValueObjects\Id $id) use ($grants): array {
@@ -236,7 +262,12 @@ final class AccessDecisionServiceTest extends TestCase
             },
         );
 
-        return new AccessDecisionService($repository, new AccessResourceDescriptorFactory(), memberships: $memberships);
+        return new AccessDecisionService(
+            $repository,
+            new AccessResourceDescriptorFactory(),
+            memberships: $memberships,
+            visibility: $visibility,
+        );
     }
 
     private function grant(

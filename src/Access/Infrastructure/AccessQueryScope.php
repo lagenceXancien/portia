@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Access\Infrastructure;
 
+use Access\Domain\Services\FolderVisibilityGateInterface;
 use Access\Domain\ValueObjects\ResourceType;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
@@ -37,8 +39,10 @@ final class AccessQueryScope
         'client_presentation' => ['table' => 'client_presentation', 'owner' => 'user_id', 'folder' => 'folder_id'],
     ];
 
-    public function __construct(private Connection $connection)
-    {
+    public function __construct(
+        private Connection $connection,
+        private ?FolderVisibilityGateInterface $visibility = null,
+    ) {
     }
 
     /** @return list<Id> */
@@ -113,6 +117,20 @@ final class AccessQueryScope
                   AND trashed_ancestor.deleted_at IS NOT NULL
             )";
         }
+        // Folders bound to SharePoint that this person cannot open there, and everything
+        // below them, leave the lists (AX Brain and SharePoint, lot 4). Admins keep the override.
+        $hidden = $folderColumn !== null && !$trashedOnly && $user->getRole() !== PlatformRole::ADMIN
+            ? ($this->visibility?->hiddenFolderIds($user, $workspace) ?? [])
+            : [];
+        if ($hidden !== []) {
+            $notDeleted .= " AND NOT EXISTS (
+                SELECT 1
+                FROM work_folder_closure hidden_closure
+                WHERE hidden_closure.workspace_id = :workspace
+                  AND hidden_closure.descendant_folder_id = $folderColumn
+                  AND hidden_closure.ancestor_folder_id IN (:hidden)
+            )";
+        }
         $system = match ($type) {
             ResourceType::ASSISTANT,
             ResourceType::VOICE,
@@ -130,11 +148,13 @@ final class AccessQueryScope
                 'workspace' => $workspace->getId()->getValue()->getBytes(),
                 'user' => $user->getId()->getValue()->getBytes(),
                 'resource_type' => $type->value,
+                'hidden' => array_map(static fn (Id $id): string => $id->getValue()->getBytes(), $hidden),
             ],
             [
                 'workspace' => ParameterType::BINARY,
                 'user' => ParameterType::BINARY,
                 'resource_type' => ParameterType::STRING,
+                'hidden' => ArrayParameterType::BINARY,
             ],
         );
 

@@ -145,7 +145,7 @@ class ViewMiddleware implements MiddlewareInterface
             );
             $data['workspace_selector'] = new WorkspaceSelectorResource($user);
             // The two switches of AX Brain, for the SharePoint screens and buttons (lot 1).
-            $data['ax_brain'] = $this->axBrain?->flags($user->getCurrentWorkspace())
+            $data['ax_brain'] = $this->axBrain?->flags($user->getCurrentWorkspace(), $user)
                 ?? ['platform' => false, 'reason' => null, 'workspace' => false, 'active' => false];
             $data['shell_state'] = [
                 'user' => new UserShellResource($user),

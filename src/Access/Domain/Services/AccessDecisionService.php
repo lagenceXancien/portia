@@ -34,6 +34,7 @@ final class AccessDecisionService
         private ?AdminOverrideAuditService $adminAudit = null,
         private ?LoggerInterface $logger = null,
         private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private ?FolderVisibilityGateInterface $visibility = null,
     ) {
     }
 
@@ -135,6 +136,11 @@ final class AccessDecisionService
         ) {
             $naturalRole = null;
         }
+        // A folder bound to SharePoint, and everything in it, is seen only by those who
+        // can open it there (AX Brain and SharePoint, lot 4). The platform admin keeps the override.
+        if ($naturalRole !== null && !$this->visibleThroughSharePoint($user, $resource, $descriptor)) {
+            $naturalRole = null;
+        }
 
         $role = $isAdmin ? AccessRole::ADMIN : $naturalRole;
         $scope = $state['hasWorkspaceGrant']
@@ -164,6 +170,19 @@ final class AccessDecisionService
         }
 
         return $decision;
+    }
+
+    private function visibleThroughSharePoint(
+        UserEntity $user,
+        object $resource,
+        AccessResourceDescriptor $descriptor,
+    ): bool {
+        $folder = $resource instanceof WorkFolderEntity ? $resource : $descriptor->folder;
+        if ($this->visibility === null || $folder === null) {
+            return true;
+        }
+
+        return $this->visibility->allows($user, $folder);
     }
 
     public function isGranted(

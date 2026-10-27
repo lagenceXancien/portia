@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Rag\Application\Services;
 
 use Easy\Container\Attributes\Inject;
+use Microsoft\Domain\Repositories\MicrosoftTenantConnectionRepositoryInterface;
+use Microsoft\Domain\Repositories\MicrosoftWorkspaceIdentityRepositoryInterface;
 use Rag\Domain\Repositories\RagWorkspaceConnectionRepositoryInterface;
+use User\Domain\Entities\UserEntity;
 use Rag\Domain\ValueObjects\RagProvider;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -21,6 +24,8 @@ final class AxBrainSwitch
         private WorkspaceKnowledgePolicyService $policy,
         #[Inject('option.microsoft.graph.is_enabled')]
         private ?bool $sharePointEnabled = null,
+        private ?MicrosoftTenantConnectionRepositoryInterface $tenants = null,
+        private ?MicrosoftWorkspaceIdentityRepositoryInterface $identities = null,
     ) {
     }
 
@@ -56,7 +61,7 @@ final class AxBrainSwitch
      *
      * @return array{platform: bool, reason: ?string, workspace: bool, active: bool}
      */
-    public function flags(WorkspaceEntity $workspace): array
+    public function flags(WorkspaceEntity $workspace, ?UserEntity $user = null): array
     {
         $platform = $this->platform($workspace);
         $enabled = $platform['enabled'] && $this->workspace($workspace);
@@ -66,6 +71,26 @@ final class AxBrainSwitch
             'reason' => $platform['reason'],
             'workspace' => $this->workspace($workspace),
             'active' => $enabled,
+            // Whether this person has linked a Microsoft account here (lot 4): without it,
+            // the folders bound to SharePoint stay out of sight. Null when nothing can be said.
+            'microsoft_linked' => $enabled && $user !== null ? $this->linked($workspace, $user) : null,
         ];
+    }
+
+    private function linked(WorkspaceEntity $workspace, UserEntity $user): ?bool
+    {
+        if ($this->tenants === null || $this->identities === null) {
+            return null;
+        }
+        foreach ($this->tenants->listForWorkspace($workspace->getId()) as $connection) {
+            if (!$connection->isActive()) {
+                continue;
+            }
+            $identity = $this->identities->findForWorkspaceConnectionAndUser($workspace->getId(), $connection, $user);
+
+            return $identity !== null && $identity->isActive();
+        }
+
+        return null;
     }
 }

@@ -48311,3 +48311,14 @@ msgstr "Le dossier ne peut pas être détaché pour le moment."
 
 msgid "Detach"
 msgstr "Détacher"
+
+# AX Brain et SharePoint, lot 4 : les droits SharePoint décident.
+msgid "Link your Microsoft account to see the SharePoint folders"
+msgstr "Reliez votre compte Microsoft pour voir les dossiers SharePoint"
+
+msgid "The folders bound to SharePoint show only to the people who can open them there, with their own account."
+msgstr "Les dossiers reliés à SharePoint ne s'affichent qu'aux personnes qui peuvent les ouvrir là-bas, avec leur propre compte."
+
+msgctxt "button"
+msgid "Link my Microsoft account"
+msgstr "Relier mon compte Microsoft"
