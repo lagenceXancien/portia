@@ -45,18 +45,21 @@ list("/sources",
 					</button>
 					</li>
 
+					{% if ax_brain.active %}
 					<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id"><li>
 						<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $dispatch('sharepoint-source-open')">
 							<i class="ti ti-brand-office"></i>
 							{{ __('SharePoint') }}
 						</button>
 					</li></template>
+					{% endif %}
 				</ul>
 			</div>
 		</div>
 	</div>
 
 
+	{% if ax_brain.active %}
 	{# Adding SharePoint: V5's add-source modal pattern, opened from the "+"
 	   menu or by the /app/sources?add=sharepoint deep link. #}
 	<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id">
@@ -383,6 +386,18 @@ list("/sources",
 			confirm_label: __('Unlink')
 		} %}
 	</section></template>
+	{% else %}
+	{# AX Brain off, by the administration or by the owner: no SharePoint here (lot 1). #}
+	<template x-if="!$store.workspace.is_personal">
+		<section class="flex flex-wrap gap-4 justify-between items-center box" data-density="comfortable">
+			<div>
+				<h2>AX Brain</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{% if ax_brain.platform %}{{ __('AX Brain is turned off for this workspace. SharePoint documents are not used here.') }}{% else %}{{ __('AX Brain is not available on this platform. SharePoint documents are not used here.') }}{% endif %}</p>
+			</div>
+			{% if ax_brain.platform %}<template x-if="$store.user.id == $store.workspace.owner.id"><a href="/app/workspace/ax-brain" class="button button-sm button-outline">{{ __('AX Brain settings') }}</a></template>{% endif %}
+		</section>
+	</template>
+	{% endif %}
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {

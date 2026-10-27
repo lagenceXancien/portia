@@ -1,0 +1,131 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/app/workspace' %}
+{% block title %}AX Brain{% endblock %}
+
+{# AX Brain › Settings (AX Brain and SharePoint, lot 1): one place for the
+   owner to turn AX Brain on, connect the Microsoft organization and follow
+   each SharePoint site. The connection part is the former Microsoft page,
+   kept as a snippet; the sites come from /microsoft/ax-brain. #}
+{% block template %}
+<div class="flex flex-col gap-6" x-data="axBrainSettings({{ ax_brain|json_encode|e('html_attr') }})" x-init="load()">
+	<div class="flex flex-col items-start gap-2">
+		<a href="/app/workspace" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
+			<span>{{ __('Workspace settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+		<div class="flex flex-col gap-4 w-full sm:flex-row sm:items-start sm:justify-between">
+			<div class="flex flex-col gap-1">
+				<h1>AX Brain</h1>
+				<p class="text-sm text-content-dimmed">{{ __('AX Brain finds your organization’s information in SharePoint and keeps the work in the right place.') }}</p>
+			</div>
+			<span class="badge shrink-0" :class="badgeClass" x-text="badgeLabel" role="status" aria-live="polite"></span>
+		</div>
+	</div>
+
+	{# 1 · The workspace switch. The platform's is the administration's. #}
+	<section class="flex flex-col gap-4 box" data-density="comfortable">
+		<div>
+			<h2>{{ __('Activation') }}</h2>
+			<p class="mt-1 text-sm text-content-dimmed">{{ __('When AX Brain is off, SharePoint screens and buttons disappear from this workspace. Nothing is deleted.') }}</p>
+		</div>
+
+		{% if not ax_brain.platform %}
+			<div class="flex gap-4 items-start box">
+				<x-avatar class="text-alert bg-alert/10" icon="alert-square-rounded-filled"></x-avatar>
+				<div class="grow">
+					<h3>{{ __('Not available on this platform') }}</h3>
+					<p class="text-sm text-content-dimmed">
+						{% if ax_brain.reason == 'SHAREPOINT_DISABLED' %}
+							{{ __('The administration has not turned SharePoint on for this platform.') }}
+						{% elseif ax_brain.reason == 'WORKSPACE_KNOWLEDGE_NOT_INCLUDED' %}
+							{{ __('SharePoint knowledge isn’t included in this workspace’s plan.') }}
+						{% else %}
+							{{ __('The administration has not turned AX Brain on for this platform.') }}
+						{% endif %}
+					</p>
+				</div>
+			</div>
+		{% else %}
+			<label class="flex gap-4 justify-between items-center p-3 rounded-lg cursor-pointer bg-intermediate">
+				<span class="min-w-0">
+					<span class="block">{{ __('AX Brain in this workspace') }}</span>
+					<span class="block text-xs font-normal text-content-dimmed">{{ __('Members see the SharePoint documents they are allowed to, and the Chat can search them.') }}</span>
+				</span>
+				<span class="flex relative shrink-0">
+					<input type="checkbox" class="peer sr-only" :checked="enabled" :disabled="switching" @change="toggle($event.target.checked)">
+					<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+				</span>
+			</label>
+		{% endif %}
+	</section>
+
+	{% if ax_brain.platform %}
+	{# 2 · The Microsoft organization, as before. #}
+	<div class="flex flex-col gap-6" x-data="microsoftWorkspaceSetup()" x-init="readReturnState(); load()">
+		{% include "/snippets/workspace/microsoft-connection.twig" %}
+	</div>
+
+	{# 3 · The SharePoint sites, each with its state in one word. #}
+	<section class="flex flex-col gap-5 box" data-density="comfortable">
+		<div class="flex flex-wrap gap-4 justify-between items-start">
+			<div>
+				<h2>{{ __('SharePoint sites') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('Each site needs Microsoft’s consent for the Avatawork apps. Writing needs its own consent.') }}</p>
+			</div>
+			<a href="/app/sources?add=sharepoint" class="button button-sm button-outline" x-show="enabled"><i class="ti ti-plus"></i> {{ __('Add a site') }}</a>
+		</div>
+
+		<div x-show="loading && !overview" class="h-16 loading" aria-hidden="true"></div>
+
+		<p x-cloak x-show="overview && !overview.sites.length" class="text-sm text-content-dimmed">{{ __('No SharePoint site yet. Connect the organization above, then add a site from Sources.') }}</p>
+
+		<div class="flex flex-col gap-2" x-cloak x-show="overview && overview.sites.length">
+			<template x-for="site in overview?.sites || []" :key="site.id">
+				<article class="flex flex-col gap-3 box">
+					<div class="flex flex-wrap gap-3 justify-between items-start">
+						<div class="min-w-0">
+							<h3 class="truncate" x-text="site.label"></h3>
+							<a class="block text-xs truncate text-content-dimmed hover:text-content" :href="site.web_url" target="_blank" rel="noopener" x-text="site.web_url"></a>
+							<p class="mt-1 text-xs text-content-dimmed">
+								<span x-show="site.library" x-text="'{{ __('Library:')|e('js') }} ' + (site.library?.name || '')"></span>
+								<span x-show="!site.library">{{ __('No library chosen yet.') }}</span>
+							</p>
+						</div>
+						<span class="badge shrink-0" :class="stateClass(site)" x-text="stateLabel(site)"></span>
+					</div>
+
+					<p class="text-sm text-content-dimmed" x-text="stateHelp(site)"></p>
+
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="button button-sm button-outline" x-show="site.state === 'waiting_consent' || site.state === 'error'" :disabled="busy === site.id" @click="verify(site)">
+							<i class="ti ti-refresh"></i> {{ __('Check again') }}
+						</button>
+						<button type="button" class="button button-sm button-outline" x-show="site.state === 'waiting_consent' || (site.write.declared && !site.write.verified)" @click="copyInstructions(site)">
+							<i class="ti ti-copy"></i> {{ __('Copy the instructions for the Microsoft administrator') }}
+						</button>
+						<button type="button" class="button button-sm button-outline" x-show="site.state === 'read_only'" :disabled="busy === site.id" @click="enableWrite(site)">
+							<i class="ti ti-pencil"></i> {{ __('Ask for write access') }}
+						</button>
+						<a href="/app/sources?add=sharepoint" class="button button-sm button-outline" x-show="!site.library && site.state !== 'error'">{{ __('Choose the library') }}</a>
+					</div>
+				</article>
+			</template>
+		</div>
+	</section>
+	{% endif %}
+
+	{# Writing on a site creates and removes an empty folder to prove the right: asked first. #}
+	<modal-element name="ax-brain-write-probe">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="confirmWriteProbe()">
+			<div class="flex flex-col gap-2">
+				<h2 class="text-xl">{{ p__('heading', 'Check the write access?') }}</h2>
+				<p class="text-content-dimmed">{{ __('Avatawork creates an empty folder with a random name at the root of the site, then removes it at once. Nothing else is touched.') }}</p>
+			</div>
+			<div class="flex gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				<button type="submit" class="grow button button-accent">{{ p__('button', 'Check') }}</button>
+			</div>
+		</form>
+	</modal-element>
+</div>
+{% endblock %}

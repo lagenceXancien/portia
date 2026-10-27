@@ -10,6 +10,8 @@ use Easy\Router\Mapper\AttributeMapper;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\ReadAxBrainOverviewRequestHandler;
+use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
 use Presentation\RequestHandlers\App\Workspace\MicrosoftWorkspaceView;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -37,6 +39,17 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
             MicrosoftWorkspaceView::class,
             $dispatcher->dispatch($request)->getRequestHandler(),
         );
+
+        // AX Brain › Settings (lot 1) and its overview API.
+        $request = new ServerRequest([], [], 'http://127.0.0.1/app/workspace/ax-brain', 'GET');
+        self::assertInstanceOf(AxBrainSettingsView::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $request = new ServerRequest(
+            [],
+            [],
+            'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft/ax-brain',
+            'GET',
+        );
+        self::assertInstanceOf(ReadAxBrainOverviewRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
 
         $request = new ServerRequest(
             [],
