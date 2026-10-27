@@ -25,14 +25,15 @@ test.describe.serial('share members', () => {
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
 
-        await page.goto('/app/editor', { waitUntil: 'domcontentloaded' });
+        await page.goto('/app/work-folders', { waitUntil: 'domcontentloaded' });
         const baseURL = new URL(page.url()).origin;
         const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
-        const created = await page.request.post('/api/editor/documents', {
+        // A team (27/10): the panel opens from its « Add a member » button.
+        const created = await page.request.post('/api/work-folders', {
             headers: { Origin: baseURL, 'X-CSRF-Token': csrf },
-            data: { title: 'Brief client', content: '# Brief' },
+            data: { name: `Share members ${Date.now()}`, type: 'team' },
         });
-        expect(created.status(), await created.text()).toBe(201);
+        expect(created.ok(), await created.text()).toBe(true);
         const id = (await created.json()).id;
 
         await page.route('**/api/access/**', async route => {
@@ -44,17 +45,24 @@ test.describe.serial('share members', () => {
 
         for (const [file, size] of [['01-members-desktop', { width: 1440, height: 900 }], ['02-members-phone', { width: 412, height: 915 }]] as const) {
             await page.setViewportSize(size);
-            await page.goto(`/app/editor/${id}`, { waitUntil: 'domcontentloaded' });
-            await page.waitForTimeout(1_000);
-            await page.evaluate(docId => (window as any).openResourceAccessPanel('library_item', docId), id);
+            await page.goto(`/app/work-folders/${id}`, { waitUntil: 'domcontentloaded' });
+            await page.getByRole('button', { name: 'Add a member' }).click({ timeout: 30_000 });
 
-            const picker = page.locator('.select-enhanced-trigger').filter({ hasText: /Select a member/i }).first();
+            // 27/10: a list to tick, searched by name or email, several added at once.
+            const picker = page.getByRole('button', { name: 'Workspace member' });
             await expect(picker).toBeVisible({ timeout: 15_000 });
+            await expect(picker).toContainText('Select members');
             await picker.click();
 
-            const menu = page.locator('.select-enhanced-menu:visible');
-            await expect(menu.locator('.select-enhanced-option-description').filter({ hasText: 'sora@example.test' })).toBeVisible();
+            const menu = page.locator('.menu[data-open="true"]', { has: page.locator('input[type="search"]') });
+            await expect(menu.getByText('sora@example.test')).toBeVisible();
             await expect(menu.locator('x-avatar').first()).toBeVisible();
+            await menu.locator('label', { hasText: 'Florencia KY' }).click();
+            await menu.locator('label', { hasText: 'Sora X' }).click();
+            await expect(picker).toContainText('Florencia KY, Sora X');
+            await menu.locator('input[type="search"]').fill('dembel');
+            await expect(menu.locator('label', { hasText: 'Hussein Sow' })).toBeVisible();
+            await expect(menu.locator('label', { hasText: 'Sora X' })).toBeHidden();
             await page.screenshot({ path: path.join(outputDir, `${file}.png`) });
 
             await page.keyboard.press('Escape');

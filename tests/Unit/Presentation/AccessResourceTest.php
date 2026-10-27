@@ -94,7 +94,7 @@ final class AccessResourceTest extends TestCase
             $root . '/resources/assets/js/app/access.js',
         );
 
-        self::assertStringContainsString('member in availableMembers()', $panel);
+        self::assertStringContainsString('member in searchedMembers()', $panel);
         self::assertStringContainsString('inheritedLabel(source)', $panel);
         self::assertStringNotContainsString('ID du membre du workspace', $panel);
         self::assertStringNotContainsString('ID du nouveau propriétaire', $panel);

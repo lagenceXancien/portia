@@ -20,7 +20,8 @@ export function accessView() {
     saving: false,
     scopeModel: 'PRIVATE',
     workspaceRole: 'VIEWER',
-    memberId: '',
+    memberIds: [],
+    memberQuery: '',
     memberRole: 'VIEWER',
     transferUserId: '',
     publishing: false,
@@ -63,9 +64,8 @@ export function accessView() {
           if (!this.roleAvailable(this.memberRole, 'member')) {
             this.memberRole = 'VIEWER';
           }
-          if (!this.availableMembers().some((member) => member.id === this.memberId)) {
-            this.memberId = '';
-          }
+          const available = new Set(this.availableMembers().map((member) => String(member.id)));
+          this.memberIds = this.memberIds.filter((id) => available.has(id));
           if (!this.transferCandidates().some((member) => member.id === this.transferUserId)) {
             this.transferUserId = '';
           }
@@ -310,16 +310,47 @@ export function accessView() {
         .finally(() => { this.saving = false; });
     },
 
-    addMember() {
-      const id = String(this.memberId || '').trim();
-      if (!id || !this.can('share') || this.saving) return;
+    /** The members still to invite, narrowed by name or email. */
+    searchedMembers() {
+      const query = this.memberQuery.trim().toLocaleLowerCase();
+      return this.availableMembers().filter((member) => !query
+        || `${member.name || ''} ${member.email || ''}`.toLocaleLowerCase().includes(query));
+    },
+
+    toggleMember(id) {
+      const key = String(id);
+      this.memberIds = this.memberIds.includes(key)
+        ? this.memberIds.filter((item) => item !== key)
+        : [...this.memberIds, key];
+    },
+
+    /** « Florencia KY, Hussein Sow » or « 4 members selected ». */
+    pickedLabel() {
+      const names = this.availableMembers()
+        .filter((member) => this.memberIds.includes(String(member.id)))
+        .map((member) => member.name || member.email);
+      return names.length > 2
+        ? __(':count members selected').replace(':count', names.length)
+        : names.join(', ');
+    },
+
+    /** Every ticked member, with the role chosen beside the list (27/10). */
+    addMembers() {
+      const ids = [...this.memberIds];
+      if (!ids.length || !this.can('share') || this.saving) return;
       this.saving = true;
-      return api.put(this.endpoint(`/members/${id}`), { role: this.memberRole.toLowerCase() })
-        .then(() => {
-          this.memberId = '';
-          return this.load();
+      const role = this.memberRole.toLowerCase();
+      return Promise.allSettled(ids.map((id) => api.put(this.endpoint(`/members/${id}`), { role }, { errorHandler: false })))
+        .then((results) => {
+          const added = results.filter((result) => result.status === 'fulfilled').length;
+          this.memberIds = ids.filter((_, index) => results[index].status !== 'fulfilled');
+          this.memberQuery = '';
+          return this.load().then(() => {
+            if (added === 1) toast.success(__('Member added.'));
+            else if (added > 1) toast.success(__(':count members added.').replace(':count', added));
+            if (added < ids.length) toast.error(__('Some members could not be added. They are still ticked: try again.'));
+          });
         })
-        .then(() => toast.success(__('Member added.')))
         .finally(() => { this.saving = false; });
     },
 

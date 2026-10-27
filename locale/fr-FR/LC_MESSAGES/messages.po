@@ -47951,3 +47951,19 @@ msgstr "Partagée avec tout l’espace de travail : chaque membre la voit."
 
 msgid "No one else sees this team yet. Add its members."
 msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."
+
+msgctxt "input-value"
+msgid "Select members"
+msgstr "Sélectionner des membres"
+
+msgid "No member matches."
+msgstr "Aucun membre ne correspond."
+
+msgid ":count members selected"
+msgstr ":count membres sélectionnés"
+
+msgid ":count members added."
+msgstr ":count membres ajoutés."
+
+msgid "Some members could not be added. They are still ticked: try again."
+msgstr "Certains membres n’ont pas pu être ajoutés. Ils restent cochés : réessayez."
