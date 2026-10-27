@@ -135,7 +135,7 @@
 
 			<template x-for="entry in conversationHistory.filter(e => ['instruction', 'assistant'].includes(e.role) && e.text)" :key="entry.id">
 				<div class="flex gap-2 items-start message">
-					<div class="sticky top-2"><x-avatar length="1" class="avatar-sm" :icon="entry.role === 'instruction' ? 'user' : 'sparkles'"></x-avatar></div>
+					<div class="sticky top-2"><x-avatar class="avatar-sm" :icon="entry.role === 'instruction' ? 'user' : 'sparkles'"></x-avatar></div>
 					<div class="flex flex-col gap-2 min-w-0 grow">
 						<div class="font-bold" x-text="entry.role === 'instruction' ? '{{ __('Instruction')|e('js') }}' : '{{ option.site.name|default('Avatawork', true)|e('js') }}'"></div>
 						<template x-if="entry.role === 'instruction'"><p class="whitespace-pre-wrap break-words" x-text="entry.text"></p></template>
@@ -146,7 +146,7 @@
 
 			<template x-if="!conversationHistory.some(e => ['instruction', 'assistant'].includes(e.role) && e.text)">
 				<div class="flex gap-2 items-start message">
-					<div class="sticky top-2"><x-avatar length="1" class="avatar-sm" icon="user"></x-avatar></div>
+					<div class="sticky top-2"><x-avatar class="avatar-sm" icon="user"></x-avatar></div>
 					<div class="flex flex-col gap-2 min-w-0 grow">
 						<div class="font-bold">{{ __('You') }}</div>
 						<p class="whitespace-pre-wrap break-words" x-text="selected.prompt"></p>
@@ -155,7 +155,7 @@
 			</template>
 
 			<div class="flex gap-2 items-start message">
-				<div class="sticky top-2"><x-avatar length="1" class="avatar-sm" icon="sparkles"></x-avatar></div>
+				<div class="sticky top-2"><x-avatar class="avatar-sm" icon="sparkles"></x-avatar></div>
 				<div class="flex flex-col gap-4 min-w-0 grow">
 					<div class="font-bold">{{ option.site.name|default('Avatawork', true) }}</div>
 					<p class="text-sm" :class="isRunning() ? 'shimmer' : 'text-content-dimmed'" x-text="label(selected.execution_status || selected.status)"></p>

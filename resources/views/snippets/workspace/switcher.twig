@@ -9,7 +9,7 @@
 
 			<div class="-mx-4 mt-4">
 				<div class="flex gap-3 items-center p-4 w-full">
-					<x-avatar title="{{ workspace.name }}" length="1"></x-avatar>
+					<x-avatar title="{{ workspace.name }}"></x-avatar>
 
 					<div class="max-w-[180px] whitespace-nowrap">
 						<div class="overflow-hidden font-semibold text-ellipsis">
@@ -31,7 +31,7 @@
 				{% for ws in workspace_selector.data|default([]) %}
 					{% if ws.id != workspace.id %}
 						<button class="flex gap-3 items-center p-4 w-full text-start rounded-xl border border-transparent group hover:border-line-dimmed disabled:pointer-events-none disabled:opacity-50" @click="switchWorkspace(`{{ ws.id }}`)" type="button" :disabled="isSwithcing != null">
-							<x-avatar title="{{ ws.name }}" length="1"></x-avatar>
+							<x-avatar title="{{ ws.name }}"></x-avatar>
 
 							<div class="max-w-[180px] whitespace-nowrap">
 								<div class="overflow-hidden font-semibold text-ellipsis">

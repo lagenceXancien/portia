@@ -163,7 +163,7 @@ chat(
 							<div class="flex gap-2 justify-center mt-2" data-testid="chat-agent-team">
 								<template x-for="agent in agents.slice(0, 8)" :key="agent.id">
 									<button type="button" class="rounded-full" @click="chooseAgent(agent.id); $nextTick(() => $refs.prompt?.focus())" x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name" :aria-label="agent.name">
-										<x-avatar length="1" :title="agent.name" :src="agent.avatar"></x-avatar>
+										<x-avatar :title="agent.name" :src="agent.avatar"></x-avatar>
 									</button>
 								</template>
 							</div>
