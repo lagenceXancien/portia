@@ -5,6 +5,11 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+/**
+ * What starts routines: their rhythm, their events and their API.
+ *
+ * @SuppressWarnings(PHPMD.TooManyMethods) one small rule per way a run starts or is held back
+ */
 final class MissionTriggers
 {
     /** Ce qui précède, dans la consigne d'une exécution, le texte reçu par l'API ; la conversation l'affiche. */
@@ -63,23 +68,26 @@ final class MissionTriggers
         return $workspace->getSubscription()?->getPlan()->getConfig()->routines;
     }
 
-    private function skip(array $delivery, string $reason): void
+    /**
+     * An event about something the routine's owner cannot read (a colleague's document, in one of the
+     * client's projects) is skipped. It used to block the whole routine, which then lost every later event (27/10).
+     */
+    private function unreadable(array $delivery, array $event, WorkspaceEntity $workspace, UserEntity $user): bool
     {
-        $delivery['status'] = 'skipped';
-        $delivery['payload']['error'] = $reason;
-        $this->store->save($delivery);
-    }
-
-    /** Whether the routine's owner may read what an event is about (27/10). */
-    private function readable(array $source, WorkspaceEntity $workspace, UserEntity $user): bool
-    {
+        $source = $event['payload']['source'] ?? null;
         try {
-            $this->access->sources([$source], $workspace, $user);
+            if (is_array($source)) {
+                $this->access->sources([$source], $workspace, $user);
+            }
         } catch (MissionException) {
-            return false;
+            $delivery['status'] = 'skipped';
+            $delivery['payload']['error'] = 'source_not_readable';
+            $this->store->save($delivery);
+
+            return true;
         }
 
-        return true;
+        return false;
     }
 
     /** Les exécutions de routine lancées dans l'espace ces dernières 24 heures sont-elles sous le plafond du forfait ? */
@@ -521,13 +529,7 @@ final class MissionTriggers
                 if ($trigger['status'] !== 'active') { $delivery['status'] = 'blocked'; $this->store->save($delivery); continue; }
                 try {
                     [$workspace, $user] = $this->access->identities($trigger);
-                    // A document its owner cannot read (a colleague's, in one of the client's projects) is skipped:
-                    // it used to block the whole routine, which then lost every later event (27/10).
-                    $source = $event['payload']['source'] ?? null;
-                    if (is_array($source) && !$this->readable($source, $workspace, $user)) {
-                        $this->skip($delivery, 'source_not_readable');
-                        continue;
-                    }
+                    if ($this->unreadable($delivery, $event, $workspace, $user)) { continue; }
                     if (!$this->underDailyLimit($workspace, $trigger['workspace_id'])) {
                         $this->alerts?->stopped($trigger, 'routine_daily_limit');
                         $delivery['status'] = 'skipped'; $delivery['payload']['error'] = 'routine_daily_limit'; $this->store->save($delivery); continue;
