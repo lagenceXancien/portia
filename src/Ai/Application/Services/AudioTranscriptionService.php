@@ -199,9 +199,13 @@ class AudioTranscriptionService
      */
     private function hear(TranscriptionServiceInterface $service, Model $model, array $parts, array $params): array
     {
+        $one = fn (array $part, array $params) => $service->generateTranscription(
+            $model,
+            $this->streamFactory->createStream($part['bytes']),
+            ['filename' => $part['filename'], 'mime_type' => $part['mime_type']] + $params,
+        );
         $first = array_shift($parts);
-        $response = $service->generateTranscription($model, $this->streamFactory->createStream($first['bytes']),
-            array_merge($params, ['filename' => $first['filename'], 'mime_type' => $first['mime_type']]));
+        $response = $one($first, $params);
         $heard = [[$first['offset'], $response]];
         if ($parts === []) {
             return $heard;
@@ -216,8 +220,7 @@ class AudioTranscriptionService
             return $heard;
         }
         foreach ($parts as $part) {
-            $heard[] = [$part['offset'], $service->generateTranscription($model, $this->streamFactory->createStream($part['bytes']),
-                array_merge($params, ['filename' => $part['filename'], 'mime_type' => $part['mime_type']]))];
+            $heard[] = [$part['offset'], $one($part, $params)];
         }
 
         return $heard;

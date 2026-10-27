@@ -95,25 +95,31 @@ class TranscriptionService implements TranscriptionServiceInterface
         }
         $mimeType = trim((string) ($params['mime_type'] ?? ''));
         $fileHeaders = $mimeType !== '' ? ['Content-Type' => $mimeType] : [];
+        $file = ['resource' => $file, 'filename' => $filename, 'headers' => $fileHeaders];
 
-        return [
-                'file' => [
-                    'resource' => $file,
-                    'filename' => $filename,
-                    'headers' => $fileHeaders,
-                ],
-                'model' => $model->value,
-            ] + ($model->value === self::DIARIZE
-                // Speaker labels (A, B…); beyond 30 s the API needs a chunking strategy.
-                ? ['response_format' => 'diarized_json', 'chunking_strategy' => 'auto']
-                    // Voices heard in an earlier part of the same meeting (up to 4), so its labels carry on.
-                    + (!empty($params['known_speakers']) ? ['known_speaker_names[]' => array_keys($params['known_speakers']),
-                        'known_speaker_references[]' => array_values($params['known_speakers'])] : [])
-                : ['response_format' => 'verbose_json']
-                    // Subtitles need each word's time (t16, 29/09); whisper-1 gives it on request.
-                    + (!empty($params['words']) ? ['timestamp_granularities[]' => ['word', 'segment']] : [])
-                    // The words likely heard (a voice-over's own text): names and brands come out spelled right.
-                    + (is_string($params['prompt'] ?? null) && trim($params['prompt']) !== '' ? ['prompt' => mb_substr(trim($params['prompt']), 0, 800)] : []));
+        return ['file' => $file, 'model' => $model->value] + ($model->value === self::DIARIZE
+            // Speaker labels (A, B…); beyond 30 s the API needs a chunking strategy.
+            ? ['response_format' => 'diarized_json', 'chunking_strategy' => 'auto'] + self::voices($params)
+            : ['response_format' => 'verbose_json'] + self::hints($params));
+    }
+
+    /** Voices heard in an earlier part of the same meeting (up to 4), so its labels carry on. */
+    private static function voices(array $params): array
+    {
+        return empty($params['known_speakers']) ? [] : [
+            'known_speaker_names[]' => array_keys($params['known_speakers']),
+            'known_speaker_references[]' => array_values($params['known_speakers']),
+        ];
+    }
+
+    private static function hints(array $params): array
+    {
+        $prompt = is_string($params['prompt'] ?? null) ? trim($params['prompt']) : '';
+
+        // Subtitles need each word's time (t16, 29/09); whisper-1 gives it on request.
+        return (!empty($params['words']) ? ['timestamp_granularities[]' => ['word', 'segment']] : [])
+            // The words likely heard (a voice-over's own text): names and brands come out spelled right.
+            + ($prompt !== '' ? ['prompt' => mb_substr($prompt, 0, 800)] : []);
     }
 
     private function answer(Model $model, string $json): GenerateTranscriptionResponse
@@ -139,12 +145,8 @@ class TranscriptionService implements TranscriptionServiceInterface
             array_map(fn ($word): array => ['word' => trim((string) $word->word), 'start' => (float) $word->start, 'end' => (float) $word->end], $data->words ?? []),
         );
 
-        if ($this->client->hasCustomKey()) {
-            // Cost is not calculated for custom keys,
-            $cost = new CreditCount(0);
-        } else {
-            $cost = $this->calc->calculate($duration ?? 0, $model);
-        }
+        // Cost is not calculated for custom keys.
+        $cost = $this->client->hasCustomKey() ? new CreditCount(0) : $this->calc->calculate($duration ?? 0, $model);
 
         return new GenerateTranscriptionResponse(
             $cost,

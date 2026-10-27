@@ -22,6 +22,10 @@ use Workspace\Infrastructure\Security\ByokKeyContext;
 
 use function safe_json_encode;
 
+/**
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) One provider's transport: requests, multipart bodies,
+ * rate limits, custom keys, and its calls at once (27/10) belong together.
+ */
 class Client
 {
     private string $baseUrl = 'https://api.openai.com/';
@@ -49,8 +53,9 @@ class Client
      */
     public function sendConcurrently(string $path, array $bodies, int $timeout): array
     {
-        $alone = fn (array $body): string => $this->sendRequest('POST', $path, $body,
-            headers: ['Content-Type' => 'multipart/form-data'], timeout: $timeout)->getBody()->getContents();
+        $headers = ['Content-Type' => 'multipart/form-data'];
+        $alone = fn (array $body): string => $this->sendRequest('POST', $path, $body, [], $headers, 0, $timeout)
+            ->getBody()->getContents();
         if ($this->http === null) {
             return array_map($alone, $bodies);
         }
