@@ -11,6 +11,7 @@ use Dataset\Domain\Entities\AbstractDataUnitEntity;
 use Preset\Domain\Entities\PresetEntity;
 use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 use Voice\Domain\Entities\VoiceEntity;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
@@ -178,7 +179,9 @@ final class AdminAccessLog
     {
         return $this->entityManager
             ->createQuery('SELECT ' . $select . ' FROM ' . $entity . ' f' . $join . ' WHERE f.workspace = :workspace')
-            ->setParameter('workspace', $workspace)
+            // As bytes, as the repositories do: the entity itself never matched the binary id, and the
+            // journal named nothing on a real database (seen on the recette, 27/10).
+            ->setParameter('workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY)
             ->getArrayResult();
     }
 }

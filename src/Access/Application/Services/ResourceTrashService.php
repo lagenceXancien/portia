@@ -97,7 +97,8 @@ final class ResourceTrashService
                 ->select('resource')
                 ->from($class, 'resource')
                 ->where('resource.' . $field . ' = :folder')
-                ->setParameter('folder', $folder)
+                // As bytes: the entity never matched its binary id, and nothing inside was purged (27/10).
+                ->setParameter('folder', $folder->getId()->getValue()->getBytes(), \Doctrine\DBAL\ParameterType::BINARY)
                 ->getQuery()
                 ->getResult();
             foreach ($resources as $resource) {

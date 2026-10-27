@@ -118,6 +118,13 @@ final class MissionSourceEvents
             error_log('routine event ' . $type . ': ' . $error->getMessage());
         }
     }
+
+    /** A folder as its binary id: passed as an entity it never matched, and nothing was caught up (27/10). */
+    private static function bytes(WorkFolderEntity $folder): array
+    {
+        return [$folder->getId()->getValue()->getBytes(), \Doctrine\DBAL\ParameterType::BINARY];
+    }
+
     /** Reconcile committed sources: recovers a crash between synchronization and delivery. */
     public function reconcile(): void
     {
@@ -134,11 +141,18 @@ final class MissionSourceEvents
                 if (!$folder || (string) $folder->getWorkspace()->getId() !== $ws) { continue; }
                 $since = (new \DateTimeImmutable())->setTimestamp($trigger['created_at']);
                 if ($added) {
-                    $query = $this->em->createQuery('SELECT l FROM ' . WorkFolderLinkEntity::class . ' l WHERE l.folder = :folder AND l.createdAt >= :since')->setParameter('folder', $folder)->setParameter('since', $since);
+                    $query = $this->em->createQuery(
+                        'SELECT l FROM ' . WorkFolderLinkEntity::class
+                        . ' l WHERE l.folder = :folder AND l.createdAt >= :since'
+                    )->setParameter('folder', ...self::bytes($folder))->setParameter('since', $since);
                     foreach ($query->toIterable() as $link) { $this->folderLink($link); }
                 }
                 if ($sharepoint) {
-                    $query = $this->em->createQuery('SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready')->setParameter('folder', $folder)->setParameter('since', $since)->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
+                    $query = $this->em->createQuery(
+                        'SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b'
+                        . ' WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready'
+                    )->setParameter('folder', ...self::bytes($folder))->setParameter('since', $since)
+                        ->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
                     foreach ($query->toIterable() as $document) {
                         if ($this->missionWrite($document, $ws)) { continue; }
                         $source = ['type' => 'rag_document', 'id' => (string) $document->getId()];
