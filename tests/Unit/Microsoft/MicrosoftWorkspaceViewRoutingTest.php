@@ -9,10 +9,14 @@ use Easy\Router\Dispatcher;
 use Easy\Router\Mapper\AttributeMapper;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Presentation\RequestHandlers\Api\Microsoft\ApplySharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\PreviewSharePointTreeRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\ReadSharePointTreeRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadAxBrainOverviewRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\UnselectSharePointDriveRequestHandler;
 use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
+use Presentation\RequestHandlers\App\Workspace\AxBrainTreeView;
 use Presentation\RequestHandlers\App\Workspace\MicrosoftWorkspaceView;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -61,6 +65,18 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
             RequestMethod::DELETE->value,
         );
         self::assertInstanceOf(UnselectSharePointDriveRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+
+        // Associate the folder tree (lot 3): the page, the tree, the preview and the run.
+        $request = new ServerRequest([], [], 'http://127.0.0.1/app/workspace/ax-brain/tree?drive=x', 'GET');
+        self::assertInstanceOf(AxBrainTreeView::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $drive = 'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft/drives/'
+            . '019f50c7-4ab7-713a-8f0f-5938eed88493/tree';
+        $request = new ServerRequest([], [], $drive, 'GET');
+        self::assertInstanceOf(ReadSharePointTreeRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $request = new ServerRequest([], [], $drive . '/preview', RequestMethod::POST->value);
+        self::assertInstanceOf(PreviewSharePointTreeRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $request = new ServerRequest([], [], $drive . '/apply', RequestMethod::POST->value);
+        self::assertInstanceOf(ApplySharePointTreeRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
 
         $request = new ServerRequest(
             [],

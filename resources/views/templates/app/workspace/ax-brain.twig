@@ -107,6 +107,11 @@
 							<i class="ti ti-pencil"></i> {{ __('Ask for write access') }}
 						</button>
 						<a href="/app/sources?add=sharepoint" class="button button-sm button-outline" x-show="site.state !== 'error'" x-text="site.libraries.length ? '{{ __('Choose the libraries')|e('js') }}' : '{{ __('Choose the library')|e('js') }}'"></a>
+							<template x-for="library in site.libraries" :key="library.id">
+								<a :href="'/app/workspace/ax-brain/tree?drive=' + library.id" class="button button-sm button-outline" x-show="site.state === 'ready' || site.state === 'read_only'">
+									<i class="ti ti-sitemap"></i> <span x-text="site.libraries.length > 1 ? '{{ __('Associate the tree of %s')|e('js') }}'.replace('%s', library.name) : '{{ __('Associate the folder tree')|e('js') }}'"></span>
+								</a>
+							</template>
 					</div>
 				</article>
 			</template>

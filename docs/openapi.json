@@ -25170,6 +25170,144 @@
                     }
                 }
             }
+        },
+        "/workspaces/{workspace_id}/microsoft/drives/{drive_id}/tree/preview": {
+            "post": {
+                "summary": "Preview Share Point Tree",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4737ba121a8b8031",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\PreviewSharePointTreeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "drive_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/drives/{drive_id}/tree": {
+            "get": {
+                "summary": "Read Share Point Tree",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-feee20b0a86a84b6",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\ReadSharePointTreeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "drive_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/drives/{drive_id}/tree/apply": {
+            "post": {
+                "summary": "Apply Share Point Tree",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-fd6cb7061a433aa2",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\ApplySharePointTreeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "drive_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29742,8 +29880,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 474,
-        "generated_operation_count": 435,
+        "operation_count": 477,
+        "generated_operation_count": 438,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

@@ -1,0 +1,167 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/app/workspace' %}
+{% block title %}{{ __('Associate the folder tree') }}{% endblock %}
+
+{# AX Brain › Associate the folder tree (AX Brain and SharePoint, lot 3):
+   the folders of a followed library, a rule per level, exceptions per
+   folder, a preview, then the creation and the binding. #}
+{% block template %}
+<div class="flex flex-col gap-6" x-data="axBrainTree({{ ax_brain|json_encode|e('html_attr') }}, {{ drive_id|json_encode|e('html_attr') }})" x-init="load()">
+	<div class="flex flex-col items-start gap-2">
+		<a href="/app/workspace/ax-brain" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
+			<span>AX Brain</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+		<div class="flex flex-col gap-1">
+			<h1>{{ __('Associate the folder tree') }}</h1>
+			<p class="text-sm text-content-dimmed">{{ __('Say what each level of the SharePoint library is. Avatawork creates the folders and binds each one to its SharePoint folder, without copying anything.') }}</p>
+		</div>
+	</div>
+
+	{% if not ax_brain.platform %}
+		<div class="flex gap-4 items-start box">
+			<x-avatar class="text-alert bg-alert/10" icon="alert-square-rounded-filled"></x-avatar>
+			<div class="grow">
+				<h3>{{ __('Not available on this platform') }}</h3>
+				<p class="text-sm text-content-dimmed">
+					{% if ax_brain.reason == 'SHAREPOINT_DISABLED' %}
+						{{ __('The administration has not turned SharePoint on for this platform.') }}
+					{% elseif ax_brain.reason == 'WORKSPACE_KNOWLEDGE_NOT_INCLUDED' %}
+						{{ __('SharePoint knowledge isn’t included in this workspace’s plan.') }}
+					{% else %}
+						{{ __('The administration has not turned AX Brain on for this platform.') }}
+					{% endif %}
+				</p>
+			</div>
+		</div>
+	{% else %}
+
+	{# 1 · Which library. #}
+	<section class="flex flex-col gap-4 box" data-density="comfortable">
+		<div>
+			<h2>{{ __('Library') }}</h2>
+			<p class="mt-1 text-sm text-content-dimmed">{{ __('One of the libraries followed on a ready SharePoint site.') }}</p>
+		</div>
+		<div x-show="loading && !overview" class="h-10 loading" aria-hidden="true"></div>
+		<p x-cloak x-show="overview && !libraries.length" class="text-sm text-content-dimmed">{{ __('No library to read yet. Follow a library on a site whose consent is granted, from AX Brain.') }}</p>
+		<div x-cloak x-show="libraries.length" class="flex flex-wrap gap-2" role="radiogroup">
+			<template x-for="library in libraries" :key="library.id">
+				<button type="button" role="radio" :aria-checked="driveId === library.id" class="flex gap-3 items-center text-start box hover:border-line" :class="driveId === library.id ? 'box-selected' : ''" @click="chooseLibrary(library.id)">
+					<i class="ti ti-folders text-content-dimmed"></i>
+					<span class="min-w-0">
+						<span class="block text-sm" x-text="library.name"></span>
+						<span class="block text-xs text-content-dimmed" x-text="library.site"></span>
+					</span>
+				</button>
+			</template>
+		</div>
+	</section>
+
+	{# 2 · The rules, then the tree with its exceptions. #}
+	<section class="flex flex-col gap-5 box" data-density="comfortable" x-cloak x-show="driveId">
+		<div class="flex flex-wrap gap-4 justify-between items-start">
+			<div>
+				<h2>{{ __('What each level is') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('A team stays at the top. A client sits at the top or in a team. A project goes anywhere. Below the last level, the last rule holds.') }}</p>
+			</div>
+			<div class="flex gap-2 items-center">
+				<label class="text-xs text-content-dimmed" for="tree-depth">{{ __('Levels read') }}</label>
+				<select id="tree-depth" class="input input-sm" x-model.number="depth" @change="loadTree()">
+					<option value="1">1</option>
+					<option value="2">2</option>
+					<option value="3">3</option>
+					<option value="4">4</option>
+					<option value="5">5</option>
+				</select>
+			</div>
+		</div>
+
+		<div class="grid gap-3 sm:grid-cols-3">
+			<template x-for="(rule, index) in levels" :key="index">
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-semibold text-content-dimmed" x-text="levelLabel(index)"></span>
+					<select class="input" x-model="levels[index]" @change="preview = null">
+						<option value="team">{{ __('Team') }}</option>
+						<option value="client">{{ __('Client') }}</option>
+						<option value="project">{{ __('Project') }}</option>
+					</select>
+				</label>
+			</template>
+		</div>
+
+		<div x-show="loadingTree" class="h-16 loading" aria-hidden="true"></div>
+		<div x-cloak x-show="treeError" class="flex gap-4 items-start box">
+			<x-avatar class="text-failure bg-failure/10" icon="alert-square-rounded-filled"></x-avatar>
+			<div class="grow">
+				<h3 x-text="treeError"></h3>
+				<a x-show="treeErrorCode === 'DELEGATED_IDENTITY_REQUIRED'" href="/app/workspace/ax-brain" class="text-sm text-content-dimmed hover:text-content">{{ __('Link your Microsoft account from AX Brain.') }}</a>
+			</div>
+		</div>
+		<p x-cloak x-show="tree && !rows.length" class="text-sm text-content-dimmed">{{ __('This library has no folder.') }}</p>
+		<p x-cloak x-show="tree && tree.truncated" class="text-sm text-alert">{{ __('The library has more folders than the screen reads at once. Read fewer levels, or ignore the branches you do not need.') }}</p>
+
+		<div x-cloak x-show="rows.length" class="flex flex-col divide-y divide-line">
+			<template x-for="row in rows" :key="row.id">
+				<div class="flex gap-3 items-center py-2" :class="row.ignored ? 'opacity-50' : ''" :style="`padding-inline-start: ${(row.level - 1) * 1.5}rem`">
+					<i class="ti text-content-dimmed" :class="row.ignored ? 'ti-folder-off' : 'ti-folder'"></i>
+					<span class="grow min-w-0 text-sm truncate" x-text="row.name" :title="row.path"></span>
+					<span class="badge" :class="row.ignored ? '' : 'badge-info'" x-text="typeLabel(effectiveType(row))"></span>
+					<select class="input input-sm w-36" :value="overrides[row.id] || ''" @change="setOverride(row, $event.target.value)" :aria-label="'{{ __('Exception for')|e('js') }} ' + row.name">
+						<option value="">{{ __('Level rule') }}</option>
+						<option value="team">{{ __('Team') }}</option>
+						<option value="client">{{ __('Client') }}</option>
+						<option value="project">{{ __('Project') }}</option>
+						<option value="ignore">{{ __('Ignore this branch') }}</option>
+					</select>
+				</div>
+			</template>
+		</div>
+
+		<div class="flex flex-wrap gap-2 justify-end" x-show="rows.length">
+			<button type="button" class="button button-outline" :disabled="busy" @click="runPreview()">
+				<i class="ti ti-eye"></i> {{ __('Preview') }}
+			</button>
+		</div>
+	</section>
+
+	{# 3 · The preview, then the result. #}
+	<section class="flex flex-col gap-4 box" data-density="comfortable" x-cloak x-show="preview">
+		<div class="flex flex-wrap gap-4 justify-between items-start">
+			<div>
+				<h2 x-text="preview?.mode === 'apply' ? '{{ __('Done')|e('js') }}' : '{{ __('Preview')|e('js') }}'"></h2>
+				<p class="mt-1 text-sm text-content-dimmed" x-text="summary()"></p>
+			</div>
+			<button type="button" class="button button-accent" x-show="preview?.mode !== 'apply'" :disabled="busy || !toDo()" @click="modal.open('ax-brain-tree-apply')">
+				<i class="ti ti-check"></i> {{ __('Create and bind') }}
+			</button>
+		</div>
+		<p x-show="preview?.problems" class="text-sm text-alert">{{ __('Some lines have a problem. They are left as they are; the others go on.') }}</p>
+		<div class="flex flex-col divide-y divide-line">
+			<template x-for="(line, index) in preview?.lines || []" :key="index">
+				<div class="flex flex-wrap gap-2 items-center py-2 text-sm">
+					<span class="grow min-w-0 truncate" x-text="line.label" :title="line.path"></span>
+					<span class="badge" x-text="typeLabel(line.type)"></span>
+					<span class="badge" :class="folderClass(line)" x-text="folderLabel(line)"></span>
+					<span class="badge" :class="bindingClass(line)" x-text="bindingLabel(line)"></span>
+					<span class="w-full text-xs text-content-dimmed" x-show="line.detail" x-text="line.detail"></span>
+				</div>
+			</template>
+		</div>
+	</section>
+	{% endif %}
+
+	<modal-element name="ax-brain-tree-apply">
+		<form class="flex flex-col gap-8 modal" @submit.prevent="apply()">
+			<div class="flex flex-col gap-2">
+				<h2 class="text-xl">{{ p__('heading', 'Create the folders and bind them?') }}</h2>
+				<p class="text-content-dimmed" x-text="summary()"></p>
+				<p class="text-content-dimmed">{{ __('Nothing is copied, renamed or deleted. Existing folders are kept as they are.') }}</p>
+			</div>
+			<div class="flex gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				<button type="submit" class="grow button button-accent" :disabled="busy">{{ p__('button', 'Create and bind') }}</button>
+			</div>
+		</form>
+	</modal-element>
+</div>
+{% endblock %}

@@ -76,6 +76,33 @@ suivre une.
 Une liaison de dossier référence sa bibliothèque : la retirer emporterait
 les documents du dossier. D'où le refus tant qu'une liaison existe.
 
+## Associer l'arborescence (lot 3)
+
+Le propriétaire ouvre `/app/workspace/ax-brain/tree?drive=<bibliothèque>`
+depuis la page AX Brain (un bouton par bibliothèque suivie d'un site prêt
+ou en lecture seule). Portia lit les dossiers de la bibliothèque, le
+propriétaire dit ce qu'est chaque niveau, fait ses exceptions dossier par
+dossier, ignore des branches, voit l'aperçu, puis valide. Rien n'est copié :
+chaque dossier est relié à son dossier SharePoint sans ses sous-dossiers.
+
+| Objet | Où |
+| --- | --- |
+| Page, propriétaire seulement | `RequestHandlers/App/Workspace/AxBrainTreeView`, gabarit `templates/app/workspace/ax-brain-tree.twig`, script `resources/assets/js/app/ax-brain-tree.js` |
+| Lire les dossiers | `GET …/drives/{id}/tree?depth=3` (1 à 5 niveaux), `Microsoft/Application/TreeImport/SharePointTreeReader` : dossiers seulement, pages Graph suivies, 500 dossiers au plus (`truncated`) |
+| Le choix de l'écran | `TreeChoice` : `levels` (type de chaque niveau, la dernière règle vaut en dessous), `overrides` par id de dossier (type ou `ignore`) ; `TreeChoiceApplier` en fait un `TreeDefinition` |
+| Aperçu | `POST …/drives/{id}/tree/preview` avec le choix : rapport sans rien écrire |
+| Création et liaison | `POST …/drives/{id}/tree/apply` avec le choix et `confirmation: CREATE_AND_BIND` |
+| Le moteur, repris de la PR #41 | `TreeFolderResolver` (dossier trouvé par parent et nom sans casse, jamais renommé ni retypé), `TreeBindingPlanner` (liaison gardée, refusée si un autre dossier importe déjà le chemin, sinon faite), `WorkFolderTreeImporter` (parents d'abord, placement vérifié : une équipe en tête, un client en tête ou dans une équipe) |
+| SharePoint | `SharePointTreeTargets` ouvre la bibliothèque avec l'identité Microsoft de la personne (`409 DELEGATED_IDENTITY_REQUIRED` sinon, `409 SITE_UNAVAILABLE` si le site n'est pas actif) ; `GraphSharePointTreeGateway` lie par `SharePointConnectionService::bind()` sans sous-dossiers |
+
+Chaque ligne du rapport porte un état de dossier (`exists`, `to create`,
+`created`, `error`) et un état de liaison (`already bound`, `to bind`,
+`bound`, `blocked`, `error`). Une ligne en erreur n'arrête pas les autres ;
+rien n'est créé sous un dossier refusé. L'arbre est relu à chaque passage :
+ce qui existe n'est pas recréé, et un dossier apparu dans SharePoint depuis
+se présente « à créer ». Le choix se fait par id de dossier, il survit à un
+renommage.
+
 ## L'accord Microsoft, lecture et écriture
 
 Microsoft n'a pas de page « Accepter » pour un accord par site. Avec
@@ -100,7 +127,7 @@ toujours, mais elle ne remplace pas l'accord par site.
 | --- | --- | --- |
 | 1. Page AX Brain et accord Microsoft | page, interrupteurs, états par site, actions | livré |
 | 2. Plusieurs bibliothèques par site | contrainte site + bibliothèque, listes, cesser de suivre | livré |
-| 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | à faire |
+| 3. Associer l'arborescence | écran, règles par niveau, moteur de la PR #41 sans copie | livré |
 | 4. Les droits SharePoint décident | `WorkFolderAccessControl` interroge SharePoint, mémoire par personne et dossier | à faire, après la fusion des rôles (#61) qui touche le même fichier |
 | 5. Fichiers en direct | onglet Documents sur les liaisons | à faire |
 | 6. Ranger dans SharePoint | Studios, éditeur, Agents et Routines | à faire |
