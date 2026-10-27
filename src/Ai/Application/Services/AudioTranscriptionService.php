@@ -154,7 +154,11 @@ class AudioTranscriptionService
                 $model
             );
 
-            $parts = $long && strlen($contents) > AudioPreparation::PART_MAX_BYTES
+            // Cut when too long for the provider, or when the length can't be read (a browser recording): a 67 min
+            // meeting under 24 MB went whole and was refused (27/10).
+            $tooLong = $seconds === null || $seconds > AudioPreparation::PART_SECONDS
+                || strlen($contents) > AudioPreparation::PART_MAX_BYTES;
+            $parts = $long && $tooLong
                 ? $this->preparation->parts($contents, $ext)
                 : [['bytes' => $contents, 'offset' => 0.0,
                     'filename' => $upload?->filename ?? (string) $file->getClientFilename(),
