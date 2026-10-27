@@ -6,6 +6,7 @@ namespace Workspace\Application;
 
 use AgentWork\Domain\MissionException;
 use Doctrine\ORM\EntityManagerInterface;
+use Microsoft\Domain\Repositories\MicrosoftGroupRoleBindingRepositoryInterface;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
@@ -23,6 +24,7 @@ final class WorkspaceRoles
     public function __construct(
         private WorkspaceMembershipRepositoryInterface $memberships,
         private EntityManagerInterface $entityManager,
+        private ?MicrosoftGroupRoleBindingRepositoryInterface $bindings = null,
     ) {
     }
 
@@ -33,8 +35,30 @@ final class WorkspaceRoles
 
         return [
             'role' => ($membership?->getRole() ?? WorkspaceMembershipRole::EDITOR)->value,
-            'from_microsoft' => $membership?->getOrigin() === WorkspaceMembershipOrigin::MICROSOFT,
+            'from_microsoft' => $this->managedByMicrosoft($workspace, $membership),
         ];
+    }
+
+    /**
+     * A role is Microsoft's only while its connection is active and still binds a group in this
+     * workspace. Cut or unbound, the role was stuck and greyed out for good (27/10).
+     */
+    private function managedByMicrosoft(WorkspaceEntity $workspace, ?WorkspaceMembershipEntity $membership): bool
+    {
+        if ($membership?->getOrigin() !== WorkspaceMembershipOrigin::MICROSOFT) {
+            return false;
+        }
+        $connection = $membership->getTenantConnection();
+        if ($connection === null || !$connection->isActive()) {
+            return false;
+        }
+        // Without the bindings to look at, Microsoft keeps it, as before.
+        $bound = $this->bindings?->forWorkspaceConnection($workspace->getId(), $connection) ?? [true];
+        foreach ($bound as $binding) {
+            return true;
+        }
+
+        return false;
     }
 
     public function set(WorkspaceEntity $workspace, UserEntity $owner, string $userId, string $role): void
@@ -58,9 +82,10 @@ final class WorkspaceRoles
             throw new MissionException('invalid_role', 422);
         }
         $membership = $this->memberships->findForWorkspaceAndUser($workspace->getId(), $member->getId());
-        if ($membership?->getOrigin() === WorkspaceMembershipOrigin::MICROSOFT) {
+        if ($this->managedByMicrosoft($workspace, $membership)) {
             throw new MissionException('role_managed_by_microsoft', 409);
         }
+        $membership?->releaseFromMicrosoft();
         if ($membership === null) {
             $this->memberships->add(new WorkspaceMembershipEntity($workspace, $member, $value));
         }

@@ -37,4 +37,19 @@ final class ProcessDraftsTest extends TestCase
         self::assertContains('s2>s4:yes', $ports);
         self::assertCount(6, ProcessTemplates::checked($drawing)['nodes']);
     }
+
+    /** 27/10: the AI may draw a wait for an event of the folder, as the editor offers; an unknown one waits a day. */
+    public function testTheAiMayDrawAWaitForAnEvent(): void
+    {
+        $drafts = (new ReflectionClass(ProcessDrafts::class))->newInstanceWithoutConstructor();
+        $answer = ['name' => 'Compte rendu', 'steps' => [
+            ['id' => 'meet', 'type' => 'wait', 'label' => 'Attendre la réunion', 'event' => 'meeting.transcribed'],
+            ['id' => 'odd', 'type' => 'wait', 'label' => 'Attendre la pluie', 'event' => 'rain.started'],
+        ]];
+
+        $nodes = array_column($drafts->shape($answer, [], [])['nodes'], null, 'label');
+
+        self::assertSame(['event' => 'meeting.transcribed'], $nodes['Attendre la réunion']['config']);
+        self::assertSame(['days' => 1, 'hours' => 0], $nodes['Attendre la pluie']['config']);
+    }
 }

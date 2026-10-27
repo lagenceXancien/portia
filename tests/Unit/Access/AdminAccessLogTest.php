@@ -62,19 +62,42 @@ final class AdminAccessLogTest extends TestCase
         self::assertSame(['Fiche de paie'], array_column($this->log()->entries($this->workspace, self::PAYROLL), 'item'));
     }
 
+    /** 27/10: a presentation or an Agent's work is named and found under its folder, not a blank line. */
+    public function testOtherKindsAreNamedAndFiledUnderTheirFolder(): void
+    {
+        $ws = (string) $this->workspace->getId();
+        $deck = '7c1e2d3f-4a5b-4c6d-8e7f-901234567890';
+        $work = '6b0d1c2e-3f4a-4b5c-9d6e-7f8091a2b3c4';
+        $this->db->executeStatement('CREATE TABLE agent_work_record (id VARCHAR(36), workspace_id VARCHAR(36), kind VARCHAR(32), payload CLOB)');
+        $this->db->insert('agent_work_record', ['id' => $work, 'workspace_id' => $ws, 'kind' => 'mission',
+            'payload' => json_encode(['prompt' => 'Relis les bulletins', 'sources' => [['type' => 'work_folder', 'id' => self::PAYROLL]]])]);
+        $this->opened('client_presentation', $deck, $ws);
+        $this->opened('agent_mission', $work, $ws);
+
+        $entries = $this->log([['id' => $deck, 'name' => 'Bilan RH', 'folder' => self::PAYROLL]])->entries($this->workspace, self::PAYROLL);
+
+        self::assertSame(['Relis les bulletins', 'Bilan RH'], array_column($entries, 'item'));
+        self::assertSame(['Paie', 'Paie'], array_column($entries, 'folder'));
+    }
+
     private function opened(string $type, string $id, string $workspaceId, string $capability = 'inspect'): void
     {
         $this->audit->record('access.admin_override', 'success', 'user', (string) $this->admin->getId(),
             $type, $id, $workspaceId, ['capability' => $capability, 'scope' => 'private']);
     }
 
-    private function log(): AdminAccessLog
+    private function log(array $presentations = []): AdminAccessLog
     {
+        if (!$this->db->createSchemaManager()->tablesExist(['agent_work_record'])) {
+            $this->db->executeStatement('CREATE TABLE agent_work_record (id VARCHAR(36), workspace_id VARCHAR(36), kind VARCHAR(32), payload CLOB)');
+        }
         $query = $this->createMock(Query::class);
         $query->method('setParameter')->willReturnSelf();
+        // Folders, documents, then the other kinds in AdminAccessLog's order: presentations first.
         $query->method('getArrayResult')->willReturnOnConsecutiveCalls(
             [['id' => self::CONTRACTS, 'name' => 'Contrats'], ['id' => self::PAYROLL, 'name' => 'Paie']],
             [['id' => self::PAYSLIP, 'name' => 'Fiche de paie', 'folder' => self::PAYROLL]],
+            $presentations, [], [], [], [], [],
         );
         $users = $this->createMock(EntityRepository::class);
         $users->method('findBy')->willReturn([$this->admin]);

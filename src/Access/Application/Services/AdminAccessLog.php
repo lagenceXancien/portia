@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Access\Application\Services;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Assistant\Domain\Entities\AssistantEntity;
+use ClientPresentation\Domain\Entities\ClientPresentationEntity;
+use Dataset\Domain\Entities\AbstractDataUnitEntity;
+use Preset\Domain\Entities\PresetEntity;
+use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
+use Voice\Domain\Entities\VoiceEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
@@ -22,6 +28,19 @@ final class AdminAccessLog
 {
     private const EVENT = 'access.admin_override';
     private const SCAN = 5000;
+    private const FOLDER = ', w.id.value AS folder';
+
+    /** Entity, what to select, the join to its folder, and the journal's names for that kind. */
+    private const OTHER_KINDS = [
+        [ClientPresentationEntity::class, 'f.id.value AS id, f.title AS name' . self::FOLDER, ' LEFT JOIN f.folder w',
+            ['client_presentation']],
+        [VisualStudioProjectEntity::class, 'f.id.value AS id, f.title AS name' . self::FOLDER, ' LEFT JOIN f.workFolder w',
+            ['visual_studio_project']],
+        [AbstractDataUnitEntity::class, 'f.id.value AS id, f.title.value AS name', '', ['data_unit', 'source']],
+        [AssistantEntity::class, 'f.id.value AS id, f.name.value AS name', '', ['assistant']],
+        [VoiceEntity::class, 'f.id.value AS id, f.name.value AS name', '', ['voice']],
+        [PresetEntity::class, 'f.id.value AS id, f.title.value AS name', '', ['preset']],
+    ];
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -97,6 +116,16 @@ final class AdminAccessLog
             $folder = (string) $row['folder'];
             $this->index($subjects, 'library_item', (string) $row['id'], (string) $row['name'], $folder);
         }
+        // Every other kind an administrator may open, named and placed in its folder when it has one (27/10):
+        // a SharePoint source or a presentation showed as a blank line, and left the folder filter.
+        foreach (self::OTHER_KINDS as [$entity, $select, $join, $types]) {
+            foreach ($this->rows($entity, $select, $join, $workspace) as $row) {
+                foreach ($types as $type) {
+                    $this->index($subjects, $type, (string) $row['id'], (string) $row['name'], (string) ($row['folder'] ?? ''));
+                }
+            }
+        }
+        $this->indexMissions($subjects, $workspace);
         $admins = [];
         foreach ($this->entityManager->getRepository(UserEntity::class)->findBy(['role' => Role::ADMIN]) as $admin) {
             $label = trim($admin->getFirstName()->value . ' ' . $admin->getLastName()->value);
@@ -106,6 +135,32 @@ final class AdminAccessLog
         }
 
         return ['subjects' => $subjects, 'admins' => $admins, 'folders' => $folders];
+    }
+
+    /**
+     * An Agent's works live outside Doctrine: named by their title (or the start of their request),
+     * placed in the first folder they worked on.
+     *
+     * @param array<int,array<string,array{name:string,folder:string}>> $subjects
+     */
+    private function indexMissions(array &$subjects, WorkspaceEntity $workspace): void
+    {
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT id, payload FROM agent_work_record WHERE kind = ? AND workspace_id = ?',
+            ['mission', (string) $workspace->getId()],
+        );
+        foreach ($rows as $row) {
+            $payload = json_decode((string) $row['payload'], true) ?: [];
+            $name = (string) ($payload['title'] ?? $payload['name'] ?? mb_substr((string) ($payload['prompt'] ?? ''), 0, 80));
+            $folder = '';
+            foreach ($payload['sources'] ?? [] as $source) {
+                if (($source['type'] ?? '') === 'work_folder') {
+                    $folder = (string) $source['id'];
+                    break;
+                }
+            }
+            $this->index($subjects, 'agent_mission', (string) $row['id'], $name, $folder);
+        }
     }
 
     /** @param array<int,array<string,array{name:string,folder:string}>> $subjects */

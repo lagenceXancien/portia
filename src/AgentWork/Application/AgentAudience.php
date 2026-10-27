@@ -126,6 +126,29 @@ final class AgentAudience
             && $team->getWorkspace()->getId()->equals($workspace->getId()) ? $team : null;
     }
 
+    /**
+     * The workspace's positions and who holds them, for an Agent to address the right person
+     * (Yves, 21/10: « the Agents read the positions and act by position »). Empty without positions.
+     */
+    public function directory(WorkspaceEntity $workspace): string
+    {
+        $settings = $this->settings($workspace);
+        $people = [];
+        foreach ([$workspace->getOwner(), ...iterator_to_array($workspace->getUsers(), false)] as $member) {
+            $people[(string) $member->getId()] = trim($member->getFirstName()->value . ' ' . $member->getLastName()->value);
+        }
+        $lines = [];
+        foreach (array_slice($settings['positions'], 0, 30) as $position) {
+            $holders = array_keys($settings['members'], $position['id'], true);
+            $names = array_filter(array_map(static fn ($userId) => $people[(string) $userId] ?? '', $holders));
+            $lines[] = '- « ' . $position['name'] . ' »'
+                . ($position['description'] !== '' ? ' : ' . mb_substr($position['description'], 0, 300) : '')
+                . ' — ' . ($names === [] ? 'no one yet' : implode(', ', array_slice($names, 0, 15)));
+        }
+
+        return implode("\n", $lines);
+    }
+
     /** @return null|array{name:string,description:string} */
     public function positionOf(WorkspaceEntity $workspace, UserEntity $user): ?array
     {
