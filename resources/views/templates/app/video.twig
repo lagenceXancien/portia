@@ -160,8 +160,13 @@
 					</template>
 
 					<template x-if="preview.output_file">
-						<div class="overflow-hidden relative rounded-3xl border-2 border-line-dimmed group/creation">
-							<video controls autoplay class="block w-full" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+						{# Whole on the screen, centred; its own full screen, or large in the viewer (28/10). #}
+						<div class="overflow-hidden relative mx-auto max-w-full rounded-3xl border-2 w-fit border-line-dimmed group/creation">
+							<video controls autoplay class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+
+							<button type="button" x-tooltip.raw="{{ __('Open in full size') }}" aria-label="{{ __('Open in full size') }}" class="flex absolute top-3 end-3 z-10 justify-center items-center rounded-full shadow-sm backdrop-blur-md opacity-80 transition-all duration-200 size-9 bg-main/60 text-content ring-1 ring-line-dimmed hover:opacity-100 hover:bg-main/90 group-hover/creation:opacity-100" @click="viewCreation()">
+								<i class="text-lg ti ti-arrows-maximize"></i>
+							</button>
 
 							{% include "/snippets/creation-step-arrows.twig" %}
 						</div>

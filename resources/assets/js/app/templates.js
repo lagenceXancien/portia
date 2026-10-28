@@ -239,6 +239,30 @@ export const toolTemplates = {
             .replace(/\b\w/g, letter => letter.toUpperCase());
     },
 
+    /**
+     * The open creation, large, in V5's viewer (download, copy, share), paging
+     * through the feed's creations of its kind (28/10). The page itself shows
+     * it whole, fitted to the screen.
+     */
+    viewCreation(item = this.preview) {
+        if (!item?.output_file?.url) {
+            return;
+        }
+
+        const type = item.object === 'video' ? 'video' : 'image';
+        const feed = this.creations.filter(c => c.object === item.object && c.output_file?.url);
+        const list = feed.some(c => c.id === item.id) ? feed : [item];
+
+        window.preview?.open({
+            items: list.map(c => ({
+                src: (c.id === item.id ? item : c).output_file.url,
+                title: c.title || c.params?.prompt || '',
+                type,
+            })),
+            index: Math.max(0, list.findIndex(c => c.id === item.id)),
+        });
+    },
+
     /** Whether ‹ (-1) or › (1) leads anywhere; unknown until the feed is in. */
     creationStepAvailable(step) {
         if (!this.creationsLoaded) {

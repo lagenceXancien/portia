@@ -159,19 +159,20 @@
 					</template>
 
 					<template x-if="preview.output_file">
-						<div class="overflow-hidden rounded-3xl border-2 group border-line-dimmed">
+						{# Whole on the screen, centred; a click opens it large (28/10). #}
+						<div class="overflow-hidden mx-auto max-w-full rounded-3xl border-2 w-fit group border-line-dimmed">
 							<div class="relative bg-line-dimmed group/creation">
 								<template x-if="preview.output_file.blur_hash">
 									<canvas is="x-blurhash" class="absolute top-0 left-0 w-full h-full loading" :width="16" :height="9" :hash="preview.output_file.blur_hash"></canvas>
 								</template>
 
-								<img :src="preview.output_file.url" :alt="preview.params.prompt || ''" class="relative object-cover w-full" :width="preview.output_file.width" :height="preview.output_file.height">
+								<img :src="preview.output_file.url" :alt="preview.params.prompt || ''" class="block relative w-auto h-auto max-w-full cursor-zoom-in max-h-[calc(100dvh-11rem)]" :width="preview.output_file.width" :height="preview.output_file.height" @click="viewCreation()">
 
-								<div class="absolute top-0 left-0 w-full h-full via-transparent to-transparent opacity-0 transition-all bg-linear-to-bl from-main group-hover:opacity-50"></div>
+								<div class="absolute top-0 left-0 w-full h-full via-transparent to-transparent opacity-0 transition-all pointer-events-none bg-linear-to-bl from-main group-hover:opacity-50"></div>
 
-								<a :href="preview.output_file.url" target="_blank" x-tooltip.raw="{{ __('Open in full size') }}" class="absolute top-0 right-0 opacity-0 transition-all scale-90 text-content group-hover:opacity-100 group-hover:scale-100 group-hover:top-2 group-hover:right-2">
+								<button type="button" x-tooltip.raw="{{ __('Open in full size') }}" aria-label="{{ __('Open in full size') }}" class="absolute top-0 right-0 opacity-0 transition-all scale-90 text-content group-hover:opacity-100 group-hover:scale-100 group-hover:top-2 group-hover:right-2" @click="viewCreation()">
 									<i class="text-4xl ti ti-arrow-up-right"></i>
-								</a>
+								</button>
 
 								{% include "/snippets/creation-step-arrows.twig" %}
 							</div>
