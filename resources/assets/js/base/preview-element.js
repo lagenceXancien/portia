@@ -3,6 +3,7 @@
 import '../../css/preview.css';
 import { __ } from './translate.js';
 import { width } from './scrollbar.js';
+import { attachZoom } from './preview-zoom.js';
 
 /**
  * Options for {@link PreviewController.open}.
@@ -48,6 +49,15 @@ export class PreviewElement extends HTMLElement {
                 <button type="button" class="nav next" aria-label="${__('Next')}" hidden>
                     <i class="ti ti-chevron-right text-2xl"></i>
                 </button>
+                <div class="zoom" hidden>
+                    <button type="button" data-zoom="out" aria-label="${__('Zoom out')}" title="${__('Zoom out')}">
+                        <i class="ti ti-minus"></i>
+                    </button>
+                    <button type="button" data-zoom="reset" class="level" title="${__('Fit to screen')}">100 %</button>
+                    <button type="button" data-zoom="in" aria-label="${__('Zoom in')}" title="${__('Zoom in')}">
+                        <i class="ti ti-plus"></i>
+                    </button>
+                </div>
                 <div class="content">
                     <div class="media"></div>
                     <div class="meta">
@@ -83,6 +93,8 @@ export class PreviewElement extends HTMLElement {
         this.downloadBtn = this.querySelector('[data-action="download"]');
         this.copyBtn = this.querySelector('[data-action="copy"]');
         this.shareBtn = this.querySelector('[data-action="share"]');
+        this.zoomBar = this.querySelector('.zoom');
+        this.zoomBar.addEventListener('click', (e) => e.stopPropagation());
 
         this.backdrop.addEventListener('click', () => this.controller?.close());
         this.closeBtn.addEventListener('click', (e) => {
@@ -135,6 +147,8 @@ export class PreviewElement extends HTMLElement {
             this.sizeEl.hidden = true;
         }
 
+        this.detachZoom?.();
+        this.detachZoom = null;
         this.mediaSlot.innerHTML = '';
 
         if (state.type === 'video') {
@@ -156,6 +170,7 @@ export class PreviewElement extends HTMLElement {
             img.alt = state.title;
             img.className = 'img';
             this.mediaSlot.appendChild(img);
+            this.detachZoom = attachZoom(img, this.zoomBar);
         }
 
         this.updateActions(PreviewController.getActionSupport(state));
@@ -192,6 +207,9 @@ export class PreviewElement extends HTMLElement {
         if (playable) {
             playable.pause();
         }
+
+        this.detachZoom?.();
+        this.detachZoom = null;
 
         if (this.mediaSlot) {
             this.mediaSlot.innerHTML = '';

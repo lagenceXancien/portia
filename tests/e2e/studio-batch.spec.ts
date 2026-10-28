@@ -161,6 +161,18 @@ test.describe.serial('studio batch', () => {
         await picture.click();
         await expect(page.locator('x-preview.open')).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '07-viewer-desktop.png') });
+
+        // Zoom as far as one wants (28/10), and the page behind keeps still.
+        const large = page.locator('x-preview.open .img');
+        const at = await large.boundingBox();
+        await page.mouse.move(at!.x + at!.width * 0.7, at!.y + at!.height * 0.4);
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -300);
+        await expect.poll(async () => parseInt(await page.locator('x-preview .zoom [data-zoom="reset"]').textContent() || '0', 10)).toBeGreaterThan(300);
+        await page.screenshot({ path: path.join(outputDir, '08-viewer-zoom-desktop.png') });
+        const behind = page.url();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(500);
+        expect(page.url()).toBe(behind);
         await page.keyboard.press('Escape');
         await expect(page.locator('x-preview.open')).toHaveCount(0);
         const before = page.url();

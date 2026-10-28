@@ -47987,3 +47987,6 @@ msgstr "Création précédente"
 
 msgid "Next creation"
 msgstr "Création suivante"
+
+msgid "Fit to screen"
+msgstr "Ajuster à l’écran"
