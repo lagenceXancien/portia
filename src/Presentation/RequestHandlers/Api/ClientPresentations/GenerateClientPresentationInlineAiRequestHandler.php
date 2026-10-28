@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\ClientPresentations;
 
 use Access\Domain\ValueObjects\AccessCapability;
 use Ai\Domain\Services\AiServiceFactoryInterface;
+use Billing\Domain\Services\BillingService;
 use ClientPresentation\Application\Services\ClientPresentationRenderer;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,6 +39,7 @@ class GenerateClientPresentationInlineAiRequestHandler extends ClientPresentatio
         private EntityManagerInterface $em,
         private EventDispatcherInterface $events,
         private WorkspaceModelAccessService $modelAccess,
+        private ?BillingService $billing = null,
 
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,

@@ -25,6 +25,14 @@ use Billing\Domain\Entities\PlanSnapshotEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\CreditCount;
+use File\Domain\Entities\ImageFileEntity;
+use File\Domain\ValueObjects\BlurHash;
+use File\Domain\ValueObjects\Height;
+use File\Domain\ValueObjects\ObjectKey;
+use File\Domain\ValueObjects\Size;
+use File\Domain\ValueObjects\Storage;
+use File\Domain\ValueObjects\Url;
+use File\Domain\ValueObjects\Width;
 use File\Infrastructure\FileService;
 use Gioni06\Gpt3Tokenizer\Gpt3Tokenizer;
 use Laminas\Diactoros\Response;
@@ -535,6 +543,43 @@ final class OpenRouterFusionTest extends TestCase
         self::assertArrayNotHasKey('tools', $requests[2], 'the retry offers no tool');
         self::assertSame('user', end($requests[2]['messages'])['role']);
         self::assertSame('Terminé.', $text);
+    }
+
+    /** 28/10: a screenshot sent alone, without a word, never reached the model. */
+    public function testAnImageSentWithoutTextStillReachesTheModel(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $message = Fixtures::userMessage($conversation, $user, '');
+        $message->addFile(new ImageFileEntity(
+            new Storage('cdn'),
+            new ObjectKey('capture.webp'),
+            new Url('https://example.test/capture.webp'),
+            new Size(10),
+            new Width(1280),
+            new Height(720),
+            new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        ));
+        $requests = [];
+        $client = $this->getMockBuilder(Client::class)->disableOriginalConstructor()->onlyMethods(['sendRequest'])->getMock();
+        $client->method('sendRequest')
+            ->willReturnCallback(function (Model $sentModel, string $method, string $path, array $body) use (&$requests): Response {
+                $requests[] = $body;
+                return $this->answerStreamingResponse();
+            });
+        $tools = $this->createMock(ToolCollection::class);
+        $tools->method('getSystemInstructionsForMessage')->willReturn([]);
+        $tools->method('getToolsForMessage')->willReturn(new \ArrayIterator([]));
+        $service = $this->customMessageService($client, $tools, [[
+            'custom' => true, 'type' => 'llm', 'key' => 'openrouter/google/gemini-flash-latest', 'name' => 'Gemini Flash',
+            'enabled' => true, 'capabilities' => ['function_calling' => false], 'config' => [],
+        ]]);
+
+        iterator_to_array($service->generateMessage(new Model('openrouter/google/gemini-flash-latest'), $message), false);
+
+        $turn = end($requests[0]['messages']);
+        self::assertSame('user', $turn['role']);
+        self::assertSame(['image_url'], array_column($turn['content'], 'type'));
     }
 
     public function testCustomMessageServiceDoesNotDropToolCallWithoutId(): void

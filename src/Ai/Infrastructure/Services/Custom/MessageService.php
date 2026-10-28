@@ -675,8 +675,12 @@ class MessageService extends AbstractBaseService implements
         $imageCount = 0;
         while (true) {
             [$toolCalls] = $this->expandToolParts($current);
-            $plain = $current->getModelText();
-            if ($plain) {
+            $plain = (string) $current->getModelText();
+            // A screenshot sent without a word still asks something: the user's
+            // images ride on a turn that has no text, as in the OpenAI and
+            // Anthropic builders.
+            $images = $current->getRole()->value == 'user' ? $current->getImages() : [];
+            if ($plain !== '' || $images !== []) {
                 // The quoted passage belongs to the turn it was written on.
                 // Emitting it as its own system entry lost that: every system
                 // entry is hoisted into a single preamble further down, so the
@@ -693,7 +697,7 @@ class MessageService extends AbstractBaseService implements
                     $content = [];
 
                     if ($current->getRole()->value == 'user') {
-                        foreach ($current->getImages() as $img) {
+                        foreach ($images as $img) {
                             if ($imageCount >= $maxImages) {
                                 break;
                             }
@@ -722,14 +726,16 @@ class MessageService extends AbstractBaseService implements
                         }
                     }
 
-                    $content[] = [
-                        'type' => 'text',
-                        'text' => $plain
-                    ];
+                    if ($plain !== '') {
+                        $content[] = [
+                            'type' => 'text',
+                            'text' => $plain
+                        ];
+                    }
                 }
 
 
-                $tokens += $this->tokenizer->count($plain);
+                $tokens += $plain !== '' ? $this->tokenizer->count($plain) : 0;
 
                 if ($tokens + $inputTokensCount > $maxContextTokens) {
                     break;
@@ -740,7 +746,8 @@ class MessageService extends AbstractBaseService implements
                 if ($toolCalls) {
                     // Le texte suit ses appels dans l'ordre où il a été écrit.
                     array_splice($messages, 0, 0, $this->toolTurn($current));
-                } else {
+                } elseif ($content !== []) {
+                    // Empty only when its images could not be read: nothing to send.
                     array_unshift($messages, [
                         'role' => $current->getRole()->value,
                         'content' => $content
