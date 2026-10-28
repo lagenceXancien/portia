@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Editor;
 
 use Ai\Domain\Services\AiServiceFactoryInterface;
+use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
@@ -25,6 +26,9 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
 {
     use InlineAiGeneration;
 
+    /** The page's text the AI reads for reference: cut past this, never refused (same cap as an import). */
+    private const DOCUMENT_CONTEXT_MAX = 200_000;
+
     public function __construct(
         private LibraryItemAccessControl $accessControl,
         private Dispatcher $dispatcher,
@@ -34,6 +38,7 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
         private EntityManagerInterface $em,
         private EventDispatcherInterface $events,
         private WorkspaceModelAccessService $modelAccess,
+        private ?BillingService $billing = null,
 
         #[Inject('option.billing.negative_balance_enabled')]
         private bool $negativeBalance = false,
@@ -42,12 +47,14 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // The text to rewrite is refused past the import cap rather than cut:
+        // its answer replaces it in the page.
         $this->validator->validateRequest($request, [
             'action' => 'required|string|max:80',
-            'selection' => 'sometimes|nullable|string',
-            'block_markdown' => 'sometimes|nullable|string',
+            'selection' => 'sometimes|nullable|string|max:200000',
+            'block_markdown' => 'sometimes|nullable|string|max:200000',
             'document_context' => 'sometimes|nullable|string',
-            'instruction' => 'sometimes|nullable|string',
+            'instruction' => 'sometimes|nullable|string|max:4000',
             'model' => 'sometimes|nullable|string',
         ]);
 
@@ -67,7 +74,12 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
             'action' => (string) $payload->action,
             'selection' => (string) ($payload->selection ?? ''),
             'block' => (string) ($payload->block_markdown ?? ''),
-            'document' => (string) ($payload->document_context ?? $document->getContent()->value ?? ''),
+            // ponytail: cut from the start; a target past the cap loses its surroundings. Keep the passage around it if that matters.
+            'document' => mb_substr(
+                (string) ($payload->document_context ?? $document->getContent()->value ?? ''),
+                0,
+                self::DOCUMENT_CONTEXT_MAX,
+            ),
             'instruction' => (string) ($payload->instruction ?? ''),
             'title' => (string) ($document->getTitle()->value ?? ''),
             // The page's instructions, then its folder's (e13).
