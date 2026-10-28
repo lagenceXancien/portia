@@ -133,7 +133,10 @@ export const toolTemplates = {
         if (!embedded) {
             window.addEventListener('keydown', event => this.stepCreationByKey(event));
             // The arrows over an open creation need the feed to know its ends.
-            this.$watch('preview', preview => preview && !this.creationsLoaded && this.loadTab('creations'));
+            this.$watch('preview', preview => {
+                if (preview && !this.creationsLoaded) this.loadTab('creations')?.then(() => this.prefetchNeighbours());
+                this.prefetchNeighbours();
+            });
             this.$nextTick(() => this.preview && !this.creationsLoaded && this.loadTab('creations'));
         }
 
@@ -263,6 +266,20 @@ export const toolTemplates = {
         });
     },
 
+    /**
+     * The pictures on either side of the open one, fetched ahead so ← → show
+     * them at once. Videos stream on their own and are left alone.
+     */
+    prefetchNeighbours() {
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) return;
+
+        for (const step of [1, -1, 2]) {
+            const url = this.creations[index + step]?.object === 'image' && this.creations[index + step].output_file?.url;
+            if (url) new Image().src = url;
+        }
+    },
+
     /** Whether ‹ (-1) or › (1) leads anywhere; unknown until the feed is in. */
     creationStepAvailable(step) {
         if (!this.creationsLoaded) {
@@ -287,8 +304,9 @@ export const toolTemplates = {
         }
 
         // Typing, a menu or a modal keeps its arrows.
+        // The viewer pages with the same keys: the page behind keeps still.
         const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
-        if (typing || document.querySelector('modal-element.open')) {
+        if (typing || document.querySelector('modal-element.open, x-preview.open')) {
             return;
         }
 

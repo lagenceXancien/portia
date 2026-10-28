@@ -159,7 +159,8 @@
 						</div>
 					</template>
 
-					<template x-if="preview.output_file">
+					{# Keyed by creation: ← → put in a new player at once. #}
+					<template x-for="file in (preview.output_file ? [preview.output_file] : [])" :key="preview.id + ':' + file.url">
 						{# Whole on the screen, centred; its own full screen, or large in the viewer (28/10). #}
 						<div class="overflow-hidden relative mx-auto max-w-full rounded-3xl border-2 w-fit border-line-dimmed group/creation">
 							<video controls autoplay class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
