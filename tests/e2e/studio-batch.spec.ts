@@ -133,7 +133,7 @@ test.describe.serial('studio batch', () => {
         // Once done, two of them picked for a montage: V5's rounded square, numbered.
         await page.evaluate(`${data}.creations.forEach((item, i) => {
             item.state = 3;
-            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 160, height: 90 };
+            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 1024, height: 1024 };
         })`);
         const picks = row.locator('button[role="checkbox"]');
         await row.locator('button.rounded-2xl').first().hover();
@@ -153,7 +153,16 @@ test.describe.serial('studio batch', () => {
         const next = page.getByRole('button', { name: 'Next creation' });
         await expect(previous).toBeVisible();
         await expect(next).toBeVisible();
+        // The picture fits the screen, whole; a click opens it large (28/10).
+        const picture = page.locator('main img.cursor-zoom-in').first();
+        const box = await picture.boundingBox();
+        expect(box && box.y + box.height).toBeLessThanOrEqual(900);
         await page.screenshot({ path: path.join(outputDir, '06-arrows-desktop.png') });
+        await picture.click();
+        await expect(page.locator('x-preview.open')).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '07-viewer-desktop.png') });
+        await page.keyboard.press('Escape');
+        await expect(page.locator('x-preview.open')).toHaveCount(0);
         const before = page.url();
         await next.click();
         await expect.poll(() => page.url()).not.toBe(before);

@@ -135,6 +135,25 @@ describe('the arrows while a creation is open', () => {
         expect(s.preview.id).toBe('c1');
     });
 
+    it('opens the creation large in the viewer, paging through the feed of its kind', () => {
+        const s = opened('c2');
+        s.creations = [
+            { id: 'c1', object: 'image', output_file: { url: 'https://cdn.test/1.png' } },
+            { id: 'c2', object: 'image', output_file: { url: 'https://cdn.test/2.png' }, params: { prompt: 'vase' } },
+            { id: 'v1', object: 'video', output_file: { url: 'https://cdn.test/v.mp4' } },
+        ];
+        s.preview = s.creations[1];
+        globalThis.window = { preview: { open: vi.fn() } };
+
+        s.viewCreation();
+
+        const { items, index } = window.preview.open.mock.calls[0][0];
+        expect(items.map(item => item.src)).toEqual(['https://cdn.test/1.png', 'https://cdn.test/2.png']);
+        expect(index).toBe(1);
+        expect(items[1]).toMatchObject({ title: 'vase', type: 'image' });
+        delete globalThis.window;
+    });
+
     it('shows ‹ and › only where they lead somewhere', () => {
         const s = opened('c1');
         s.hasMore = () => false;
