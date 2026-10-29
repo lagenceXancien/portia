@@ -93,7 +93,9 @@ final class TaskFolderAccessTest extends TestCase
             ): WorkFolderTaskEntity {
                 $tasks = (new InMemoryWorkFolderTaskRepository())->add($task);
 
-                return $this->findTask($request, $tasks, $permission, $assigneeMayEdit);
+                return $assigneeMayEdit
+                    ? $this->findTaskToUpdate($request, $tasks)
+                    : $this->findTask($request, $tasks, $permission);
             }
 
             protected function denyUnlessWorkFolderGranted(

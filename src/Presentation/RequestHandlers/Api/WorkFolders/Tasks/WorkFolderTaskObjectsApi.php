@@ -25,8 +25,37 @@ abstract class WorkFolderTaskObjectsApi extends Api
     protected function findTask(
         ServerRequestInterface $request,
         WorkFolderTaskRepositoryInterface $tasks,
-        Permission $permission = Permission::WORK_FOLDER_READ,
-        bool $assigneeMayEdit = false,
+        Permission $permission = Permission::WORK_FOLDER_READ
+    ): WorkFolderTaskEntity {
+        $task = $this->locateTask($request, $tasks);
+        // Checked on the task's own folder (29/10): any member of the space
+        // used to change or delete a task in a folder they cannot see.
+        $this->denyUnlessWorkFolderGranted($permission, $request, $task->getFolder());
+
+        return $task;
+    }
+
+    /** The person given the task only needs to see its folder to move it on. */
+    protected function findTaskToUpdate(
+        ServerRequestInterface $request,
+        WorkFolderTaskRepositoryInterface $tasks,
+    ): WorkFolderTaskEntity {
+        $task = $this->locateTask($request, $tasks);
+        $user = $request->getAttribute(UserEntity::class);
+        $isAssignee = $user instanceof UserEntity
+            && $task->getAssignee()?->getId()->equals($user->getId()) === true;
+        $this->denyUnlessWorkFolderGranted(
+            $isAssignee ? Permission::WORK_FOLDER_READ : Permission::WORK_FOLDER_EDIT,
+            $request,
+            $task->getFolder(),
+        );
+
+        return $task;
+    }
+
+    private function locateTask(
+        ServerRequestInterface $request,
+        WorkFolderTaskRepositoryInterface $tasks,
     ): WorkFolderTaskEntity {
         try {
             $task = $tasks->ofId(new Id((string) $request->getAttribute('id')));
@@ -39,18 +68,6 @@ abstract class WorkFolderTaskObjectsApi extends Api
         if (!$task->getFolder()->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new NotFoundException(param: 'id');
         }
-
-        // Checked on the task's own folder (29/10): any member of the space
-        // used to change or delete a task in a folder they cannot see. The
-        // person given the task only needs to see the folder to move it on.
-        $user = $request->getAttribute(UserEntity::class);
-        $isAssignee = $user instanceof UserEntity
-            && $task->getAssignee()?->getId()->equals($user->getId()) === true;
-        if ($assigneeMayEdit && $isAssignee && $permission === Permission::WORK_FOLDER_EDIT) {
-            $permission = Permission::WORK_FOLDER_READ;
-        }
-
-        $this->denyUnlessWorkFolderGranted($permission, $request, $task->getFolder());
 
         return $task;
     }

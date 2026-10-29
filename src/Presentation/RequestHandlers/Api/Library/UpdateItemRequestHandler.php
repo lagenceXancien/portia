@@ -12,6 +12,7 @@ use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\ValueObjects\SpeakerNames;
 use Ai\Infrastructure\Services\LegacyContentMigrator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMetadataPolicy;
 use Ai\Domain\Entities\ImageEntity;
@@ -121,7 +122,7 @@ class UpdateItemRequestHandler extends LibraryApi implements
         if (property_exists($payload, 'meta')) {
             foreach ($payload->meta as $key => $value) {
                 if ($key === 'speakers') {
-                    $cmd->addMeta($key, self::speakerNames($value));
+                    $cmd->addMeta($key, SpeakerNames::from($value));
                     continue;
                 }
 
@@ -220,25 +221,6 @@ class UpdateItemRequestHandler extends LibraryApi implements
         };
 
         return new JsonResponse($resource);
-    }
-
-    /**
-     * The names given to a meeting's voices, A => "Awa" (27/10). The only
-     * meta value kept as an object: it used to be dropped, silently.
-     *
-     * @return array<string,string>
-     */
-    private static function speakerNames(mixed $value): array
-    {
-        $names = [];
-        foreach (is_array($value) || is_object($value) ? (array) $value : [] as $voice => $name) {
-            $name = is_string($name) ? mb_substr(trim($name), 0, 120) : '';
-            if ($name !== '' && mb_strlen((string) $voice) <= 16 && count($names) < 50) {
-                $names[(string) $voice] = $name;
-            }
-        }
-
-        return $names;
     }
 
     private function keptByAuthor(string $id): bool
