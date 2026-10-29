@@ -120,6 +120,11 @@ class UpdateItemRequestHandler extends LibraryApi implements
 
         if (property_exists($payload, 'meta')) {
             foreach ($payload->meta as $key => $value) {
+                if ($key === 'speakers') {
+                    $cmd->addMeta($key, self::speakerNames($value));
+                    continue;
+                }
+
                 if (!is_string($key) || !is_string($value)) {
                     continue;
                 }
@@ -215,6 +220,25 @@ class UpdateItemRequestHandler extends LibraryApi implements
         };
 
         return new JsonResponse($resource);
+    }
+
+    /**
+     * The names given to a meeting's voices, A => "Awa" (27/10). The only
+     * meta value kept as an object: it used to be dropped, silently.
+     *
+     * @return array<string,string>
+     */
+    private static function speakerNames(mixed $value): array
+    {
+        $names = [];
+        foreach (is_array($value) || is_object($value) ? (array) $value : [] as $voice => $name) {
+            $name = is_string($name) ? mb_substr(trim($name), 0, 120) : '';
+            if ($name !== '' && mb_strlen((string) $voice) <= 16 && count($names) < 50) {
+                $names[(string) $voice] = $name;
+            }
+        }
+
+        return $names;
     }
 
     private function keptByAuthor(string $id): bool

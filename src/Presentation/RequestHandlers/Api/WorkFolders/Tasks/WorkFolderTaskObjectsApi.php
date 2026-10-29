@@ -11,6 +11,7 @@ use Presentation\RequestHandlers\Api\Api;
 use Presentation\RequestHandlers\Api\WorkFolders\AuthorizesWorkFolderAccess;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderTaskNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
@@ -24,7 +25,8 @@ abstract class WorkFolderTaskObjectsApi extends Api
     protected function findTask(
         ServerRequestInterface $request,
         WorkFolderTaskRepositoryInterface $tasks,
-        Permission $permission = Permission::WORK_FOLDER_READ
+        Permission $permission = Permission::WORK_FOLDER_READ,
+        bool $assigneeMayEdit = false,
     ): WorkFolderTaskEntity {
         try {
             $task = $tasks->ofId(new Id((string) $request->getAttribute('id')));
@@ -38,7 +40,17 @@ abstract class WorkFolderTaskObjectsApi extends Api
             throw new NotFoundException(param: 'id');
         }
 
-        $this->denyUnlessWorkFolderGranted($permission, $request, $workspace);
+        // Checked on the task's own folder (29/10): any member of the space
+        // used to change or delete a task in a folder they cannot see. The
+        // person given the task only needs to see the folder to move it on.
+        $user = $request->getAttribute(UserEntity::class);
+        $isAssignee = $user instanceof UserEntity
+            && $task->getAssignee()?->getId()->equals($user->getId()) === true;
+        if ($assigneeMayEdit && $isAssignee && $permission === Permission::WORK_FOLDER_EDIT) {
+            $permission = Permission::WORK_FOLDER_READ;
+        }
+
+        $this->denyUnlessWorkFolderGranted($permission, $request, $task->getFolder());
 
         return $task;
     }

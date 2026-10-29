@@ -21,6 +21,22 @@ final class TranscriptionActionDocumentIdentity
             $transcription->getId(),
             $action->value,
             $user->getId()
-        ));
+        ) . self::names($transcription));
+    }
+
+    /**
+     * Renaming a voice makes the next click write a new page with the names,
+     * the older one staying as it was edited (27/10).
+     */
+    private static function names(TranscriptionEntity $transcription): string
+    {
+        $names = $transcription->getMeta('speakers');
+        if (!is_array($names) || $names === []) {
+            return '';
+        }
+
+        ksort($names);
+
+        return ':names:' . substr(sha1((string) json_encode($names)), 0, 12);
     }
 }

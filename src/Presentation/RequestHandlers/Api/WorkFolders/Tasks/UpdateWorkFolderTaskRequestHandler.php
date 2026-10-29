@@ -54,7 +54,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             'metadata' => 'sometimes|array',
         ]);
 
-        $task = $this->findTask($request, $this->tasks, Permission::WORK_FOLDER_EDIT);
+        $task = $this->findTask($request, $this->tasks, Permission::WORK_FOLDER_EDIT, assigneeMayEdit: true);
         $payload = (object) $request->getParsedBody();
 
         if (property_exists($payload, 'title') && $payload->title) {
