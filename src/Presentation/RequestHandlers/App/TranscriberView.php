@@ -92,7 +92,9 @@ class TranscriberView extends AppView implements
     private function people(ServerRequestInterface $request, UserEntity $user): array
     {
         $workspace = $request->getAttribute(WorkspaceEntity::class);
-        $members = $workspace instanceof WorkspaceEntity ? [$workspace->getOwner(), ...$workspace->getUsers()] : [$user];
+        $members = $workspace instanceof WorkspaceEntity
+            ? [$workspace->getOwner(), ...$workspace->getUsers()]
+            : [$user];
         $people = [];
         foreach ($members as $member) {
             $name = trim($member->getFirstName()->value . ' ' . $member->getLastName()->value);
