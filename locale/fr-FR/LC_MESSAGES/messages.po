@@ -47990,3 +47990,17 @@ msgstr "Création suivante"
 
 msgid "Fit to screen"
 msgstr "Ajuster à l’écran"
+
+msgctxt "heading"
+msgid "Speakers"
+msgstr "Intervenants"
+
+msgid "Linked to a member of the space"
+msgstr "Relié à un membre de l’espace"
+
+msgctxt "button"
+msgid "It's me"
+msgstr "C’est moi"
+
+msgid "Share of the speaking time"
+msgstr "Part du temps de parole"

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ai\Domain\ValueObjects;
 
 /**
- * The names given to a meeting's voices, A => "Awa" (27/10): the only meta
- * value kept as an object, it used to be dropped, silently.
+ * The names given to a meeting's voices, A => "Awa" (27/10), and the members
+ * they are (A => user id, 29/10): the meta values kept as objects.
  */
 final class SpeakerNames
 {
