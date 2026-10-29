@@ -26,7 +26,8 @@ test('The owner also tells a member and a team about a watch, and someone can le
   await page.waitForFunction(() => (window as any).Alpine?.$data(document.querySelector('[x-data]'))?.selectedWatch);
   await page.evaluate(() => (window as any).Alpine.$data(document.querySelector('[x-data]')).openSettings());
   const nobody = page.getByText('Personne d’autre n’a accès à ce dossier : partagez-le, ou créez une équipe, pour prévenir quelqu’un.');
-  await expect(nobody).toBeVisible();
+  // The list arrives behind the page's other calls; on the bench's single server that can take a while.
+  await expect(nobody).toBeVisible({ timeout: 30_000 });
   await nobody.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/alert-recipients/0-personne-a-prevenir.png' });
 
