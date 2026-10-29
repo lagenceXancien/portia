@@ -57,6 +57,22 @@ export function transcriptionToSrt(transcription) {
     return `${cues.join('\n\n')}${cues.length ? '\n' : ''}`;
 }
 
+function clock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+    return (parts[0] ? parts : parts.slice(1)).map((part) => String(part).padStart(2, '0')).join(':');
+}
+
+/** A meeting reads as who said what and when; a single voice stays plain text (27/10). */
+export function transcriptionToText(transcription) {
+    const lines = segments(transcription);
+    if (!lines.some((segment) => segment?.speaker)) return String(transcription?.content?.text ?? '');
+
+    return lines
+        .map((segment) => `[${clock(segment?.start)}] ${cueText(segment, transcription)}`)
+        .join('\n') + (lines.length ? '\n' : '');
+}
+
 export function buildTranscriptionExport(transcription, format) {
     switch (format) {
         case 'vtt':
@@ -75,7 +91,7 @@ export function buildTranscriptionExport(transcription, format) {
 
         case 'text':
             return {
-                content: String(transcription?.content?.text ?? ''),
+                content: transcriptionToText(transcription),
                 extension: 'txt',
                 mimeType: 'text/plain',
             };
