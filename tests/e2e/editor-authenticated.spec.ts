@@ -46,6 +46,18 @@ test.describe('document editor', () => {
     await mkdir(outputDir, { recursive: true });
   });
 
+  // The account's language is shared with the French scenarios that run
+  // before: these checks ask for English first.
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.goto('/app/library/documents', { waitUntil: 'domcontentloaded' });
+    const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+    const response = await page.request.put('/api/account', {
+      headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf },
+      data: { language: 'en-US' },
+    });
+    expect(response.ok()).toBe(true);
+  });
+
   test('writes, formats, comments and saves a document on the new engine', async ({ page }) => {
     test.setTimeout(180_000);
     const errors: string[] = [];
