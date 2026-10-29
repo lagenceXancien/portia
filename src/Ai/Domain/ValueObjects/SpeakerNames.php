@@ -10,8 +10,10 @@ namespace Ai\Domain\ValueObjects;
  */
 final class SpeakerNames
 {
-    /** @return array<string,string> */
-    public static function from(mixed $value): array
+    /** @var array<string,string> */
+    public readonly array $names;
+
+    public function __construct(mixed $value)
     {
         $names = [];
         foreach (is_array($value) || is_object($value) ? (array) $value : [] as $voice => $name) {
@@ -21,6 +23,6 @@ final class SpeakerNames
             }
         }
 
-        return $names;
+        $this->names = $names;
     }
 }

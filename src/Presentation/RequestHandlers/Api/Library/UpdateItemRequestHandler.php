@@ -122,7 +122,7 @@ class UpdateItemRequestHandler extends LibraryApi implements
         if (property_exists($payload, 'meta')) {
             foreach ($payload->meta as $key => $value) {
                 if ($key === 'speakers') {
-                    $cmd->addMeta($key, SpeakerNames::from($value));
+                    $cmd->addMeta($key, (new SpeakerNames($value))->names);
                     continue;
                 }
 
