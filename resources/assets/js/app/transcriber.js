@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
+import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -10,7 +11,10 @@ import { __ } from '../base/translate';
 export function transcriberView() {
     // `embedded` (t24): the capture box hosted by another page (the edit editor's sound). It keeps out of
     // the backup of an interrupted meeting, which it would otherwise offer, overwrite or clear.
-    Alpine.data('transcriber', (transcription = null, maxBytes = 25 * 1024 * 1024, creditsPerMinute = null, { embedded = false } = {}) => ({
+    Alpine.data('transcriber', (transcription = null, maxBytes = 25 * 1024 * 1024, creditsPerMinute = null, { embedded = false, people = [] } = {}) => ({
+        /** The members of the space a voice can be linked to (29/10). */
+        people,
+        speakerMenu: null,
         maxBytes,
         creditsPerMinute,
         /** Length of the chosen file, read from its metadata, for the estimate shown before sending (t05). */
@@ -42,11 +46,41 @@ export function transcriberView() {
             const name = speakerName(this.preview, speaker);
             return name === speaker ? __('Speaker :name').replace(':name', speaker) : name;
         },
-        async renameSpeaker(speaker, name) {
+        /** The member a voice was linked to, if any (29/10). */
+        speakerMember(speaker) {
+            const id = this.preview?.meta?.speaker_members?.[speaker];
+            return id ? this.people.find((person) => person.id === id) || null : null;
+        },
+        talkShare(speaker) {
+            return Math.round((talkShares(this.preview?.content?.segments)[speaker] || 0) * 100);
+        },
+        speakerChoices() {
+            return this.speakerMenu ? matchingPeople(this.people, this.speakerMenu.query) : [];
+        },
+        /** « C'est moi », once: the person recording is one voice at most. */
+        canSayItsMe(speaker) {
+            const me = this.people.find((person) => person.me);
+            const members = this.preview?.meta?.speaker_members || {};
+            return Boolean(me) && !Object.entries(members).some(([voice, id]) => id === me.id && voice !== speaker)
+                && members[speaker] !== me?.id;
+        },
+        itsMe(speaker) {
+            const me = this.people.find((person) => person.me);
+            if (me) this.renameSpeaker(speaker, me.name, me);
+        },
+        pickSpeakerPerson(speaker, person) {
+            this.speakerMenu = null;
+            this.renameSpeaker(speaker, person.name, person);
+        },
+        /** A name typed exactly as a member's links the voice to them; two voices given one name are one person. */
+        async renameSpeaker(speaker, name, member = undefined) {
             if (!this.preview?.id) return;
-            const speakers = { ...(this.preview.meta?.speakers || {}), [speaker]: String(name || '').trim() };
-            this.preview.meta = { ...(this.preview.meta || {}), speakers };
-            try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers } }); }
+            const clean = String(name || '').trim();
+            const person = member === undefined ? memberNamed(this.people, clean) : member;
+            const speakers = { ...(this.preview.meta?.speakers || {}), [speaker]: clean };
+            const speaker_members = { ...(this.preview.meta?.speaker_members || {}), [speaker]: person?.id || '' };
+            this.preview.meta = { ...(this.preview.meta || {}), speakers, speaker_members };
+            try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers, speaker_members } }); }
             catch { toast.error(__('The name could not be saved.')); }
         },
         guardLeaving() {

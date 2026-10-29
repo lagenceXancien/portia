@@ -46,7 +46,10 @@ final class SpeakerNamesUpdateTest extends TestCase
             ->createServerRequest('POST', '/api/library/transcriptions/' . $id)
             ->withAttribute('id', $id)
             ->withAttribute(UserEntity::class, $this->createMock(UserEntity::class))
-            ->withParsedBody((object) ['meta' => (object) ['speakers' => $speakers]]);
+            ->withParsedBody((object) ['meta' => (object) [
+                'speakers' => $speakers,
+                'speaker_members' => (object) ['A' => '22222222-2222-4222-8222-222222222222', 'B' => ''],
+            ]]);
 
         try {
             $handler->handle($request);
@@ -54,6 +57,9 @@ final class SpeakerNamesUpdateTest extends TestCase
         }
 
         self::assertInstanceOf(UpdateLibraryItemCommand::class, $sent);
-        self::assertSame(['speakers' => ['A' => 'Awa']], $sent->meta);
+        self::assertSame([
+            'speakers' => ['A' => 'Awa'],
+            'speaker_members' => ['A' => '22222222-2222-4222-8222-222222222222'],
+        ], $sent->meta);
     }
 }

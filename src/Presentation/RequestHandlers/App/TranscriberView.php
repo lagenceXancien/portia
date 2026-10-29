@@ -20,6 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/transcriber/[uuid:id]?', method: RequestMethod::GET)]
 class TranscriberView extends AppView implements
@@ -55,6 +56,8 @@ class TranscriberView extends AppView implements
                 ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
                 : null];
 
+        $data['people'] = $this->people($request, $user);
+
         if ($id) {
             $cmd = new ReadLibraryItemCommand($id);
 
@@ -78,5 +81,30 @@ class TranscriberView extends AppView implements
             '/templates/app/transcriber.twig',
             $data
         );
+    }
+
+    /**
+     * The members of the space a voice can be (29/10): naming one links the
+     * voice to them, so a task can later be given to that person.
+     *
+     * @return list<array{id:string,name:string,me:bool}>
+     */
+    private function people(ServerRequestInterface $request, UserEntity $user): array
+    {
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $members = $workspace instanceof WorkspaceEntity
+            ? [$workspace->getOwner(), ...$workspace->getUsers()]
+            : [$user];
+        $people = [];
+        foreach ($members as $member) {
+            $name = trim($member->getFirstName()->value . ' ' . $member->getLastName()->value);
+            $people[(string) $member->getId()] = [
+                'id' => (string) $member->getId(),
+                'name' => $name !== '' ? $name : (string) $member->getEmail()?->value,
+                'me' => $member->getId()->equals($user->getId()),
+            ];
+        }
+
+        return array_values($people);
     }
 }
