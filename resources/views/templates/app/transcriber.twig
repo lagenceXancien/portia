@@ -6,6 +6,7 @@
 
 {% set active_menu = '/app/transcriber' %}
 {# Wide enough for a meeting's report beside its transcript; the rest keeps the usual width (29/10). #}
+{% set main_container_class = 'w-full mx-auto px-4 lg:px-8' %}
 {% set main_content_max_width = 'max-w-6xl' %}
 {% set head = {
 	delete_modal: 'delete-modal',
@@ -239,7 +240,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					{# A meeting reads as its report; the transcript stays beside it as the proof (lot 2, 29/10). #}
 					<div class="grid gap-4 items-start" :class="kind() === 'meeting' ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''">
 					<template x-if="kind() === 'meeting'">
-						<section class="flex flex-col gap-4 min-w-0 box" data-density="comfortable" aria-labelledby="meeting-report-heading">
+						<section class="flex flex-col gap-4 min-w-0 box sm:p-8" aria-labelledby="meeting-report-heading">
 							<div class="flex gap-2 items-center">
 								<h2 id="meeting-report-heading" class="text-base font-semibold me-auto">{{ p__('heading', 'Meeting report') }}</h2>
 								<template x-if="report">
@@ -290,7 +291,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</template>
 
 					<template x-if="viewSegments">
-						<div class="flex flex-col gap-4 box" data-density="comfortable">
+						<div class="flex flex-col gap-4 box" :data-density="kind() === 'meeting' ? null : 'comfortable'">
 							{# Name the voices once; the notes and exports use the names (t05). A voice
 							   linked to a member can be given a task (29/10). #}
 							<div class="flex flex-col gap-3 pb-4 mb-2 border-b border-line-dimmed" x-show="speakers().length">
@@ -298,7 +299,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 								<template x-for="speaker in speakers()" :key="speaker">
 									<div class="flex flex-wrap gap-3 items-center">
 										<x-avatar class="avatar-sm" :title="preview.meta?.speakers?.[speaker] || speaker"></x-avatar>
-										<div class="relative w-56" @click.outside="speakerMenu?.speaker === speaker && (speakerMenu = null)">
+										<div class="relative w-56 max-w-full" @click.outside="speakerMenu?.speaker === speaker && (speakerMenu = null)">
 											<label class="sr-only" :for="`speaker-${speaker}`" x-text="`{{ __('Speaker :name')|e('js') }}`.replace(':name', speaker)"></label>
 											<input type="text" class="w-full input input-sm" maxlength="60" autocomplete="off" :id="`speaker-${speaker}`"
 												:value="preview.meta?.speakers?.[speaker] || ''"
@@ -358,7 +359,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</template>
 
 					<template x-if="!viewSegments">
-						<div class="flex flex-col gap-4 box" data-density="comfortable">
+						<div class="flex flex-col gap-4 box" :data-density="kind() === 'meeting' ? null : 'comfortable'">
 							<div class="editor" x-text="preview.content.text"></div>
 
 							<div class="flex">

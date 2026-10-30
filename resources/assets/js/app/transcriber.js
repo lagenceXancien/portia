@@ -120,6 +120,7 @@ export function transcriberView() {
             if (!link) return;
             event.preventDefault();
             this.$refs.previewWave?.seekTo(Number(link.getAttribute('href').slice(3)));
+            this.$refs.previewWave?.wave?.play();
         },
         async loadReport() {
             const id = this.preview?.id;
