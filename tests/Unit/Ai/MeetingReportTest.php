@@ -80,6 +80,23 @@ final class MeetingReportTest extends TestCase
         self::assertStringContainsString('Koffi Yao envoie le devis. [00:09]', $payload['markdown']);
     }
 
+    public function testWrittenAgainInTheLanguageOfTheMeeting(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $meeting = $this->meeting($workspace, $user);
+        $prompt = '';
+        $handler = $this->handler($meeting, new InMemoryLibraryItemRepository(), 2, $prompt);
+
+        $handler->handle($this->request($workspace, $user, $meeting, 'POST'));
+        self::assertStringEndsWith('never in the language of these instructions.', $prompt);
+        self::assertStringContainsString('« Bonjour. Merci Koffi. »', $prompt);
+
+        $again = $handler->handle(
+            $this->request($workspace, $user, $meeting, 'POST')->withParsedBody(['rewrite' => true])
+        );
+        self::assertSame(200, $again->getStatusCode());
+    }
+
     public function testEveryAccessDecisionOnTheReportIsTheMeetingsOne(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
@@ -105,10 +122,15 @@ final class MeetingReportTest extends TestCase
         TranscriptionEntity $meeting,
         InMemoryLibraryItemRepository $repo,
         int $completions,
+        string &$prompt = '',
     ): MeetingReportRequestHandler {
         $completion = $this->createMock(CompletionServiceInterface::class);
         $completion->expects(self::exactly($completions))->method('generateCompletion')
-            ->willReturnCallback(fn (): Generator => $this->completion(self::REPORT));
+            ->willReturnCallback(function (Model $model, array $params) use (&$prompt): Generator {
+                $prompt = (string) ($params['prompt'] ?? '');
+
+                return $this->completion(self::REPORT);
+            });
         $factory = $this->createMock(AiServiceFactoryInterface::class);
         $factory->method('create')->willReturn($completion);
 
@@ -133,6 +155,7 @@ final class MeetingReportTest extends TestCase
                     $em,
                     new WorkspaceCreditRecorder($this->createMock(EventDispatcherInterface::class))
                 ),
+                $formatter,
             ),
         );
     }

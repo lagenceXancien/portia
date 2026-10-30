@@ -48070,3 +48070,21 @@ msgstr "Le texte, à remettre au propre à la demande"
 
 msgid "The transcript only"
 msgstr "La transcription seule"
+
+msgctxt "heading"
+msgid "Write the report again"
+msgstr "Réécrire le compte rendu"
+
+msgctxt "button"
+msgid "Write the report again"
+msgstr "Réécrire le compte rendu"
+
+msgctxt "button"
+msgid "Write again"
+msgstr "Réécrire"
+
+msgid "Do you really want to write the report again?"
+msgstr "Voulez-vous vraiment réécrire le compte rendu ?"
+
+msgid "Portia writes it anew from the transcript, for everyone who sees this meeting. The edits made to it are replaced, and it is charged like a new report."
+msgstr "Portia le réécrit à partir de la transcription, pour tous ceux qui voient la réunion. Les modifications apportées sont remplacées, et il est facturé comme un nouveau compte rendu."

@@ -6,6 +6,7 @@ namespace Ai\Application\Services;
 
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -18,23 +19,33 @@ final class MeetingReportWriter
         private TranscriptionActionPromptBuilder $prompts,
         private TranscriptionActionDocumentFactory $factory,
         private TranscriptionActionDocumentWriter $writer,
+        private EditorDocumentFormatter $formatter,
     ) {
     }
 
-    public function write(TranscriptionEntity $meeting, WorkspaceEntity $workspace): DocumentEntity
+    /** The report asked for: written if there is none, again if so asked. */
+    public function ensure(
+        ?DocumentEntity $report,
+        TranscriptionEntity $meeting,
+        WorkspaceEntity $workspace,
+        bool $again,
+    ): ?DocumentEntity {
+        if ($report !== null) {
+            return $again ? $this->rewrite($report, $meeting, $workspace) : $report;
+        }
+
+        // A private-mode meeting leaves no shared report behind.
+        return $meeting->isTemporary() ? null : $this->write($meeting, $workspace);
+    }
+
+    private function write(TranscriptionEntity $meeting, WorkspaceEntity $workspace): DocumentEntity
     {
-        $action = TranscriptionWorkspaceAction::MEETING_REPORT;
-        $generation = $this->generator->generate(
-            $workspace,
-            $this->prompts->build($meeting, $action),
-            0.3,
-            'The AI provider returned an empty meeting report.',
-        );
+        $generation = $this->generate($meeting, $workspace);
         [$text, $suggestions] = self::splitSuggestions($generation->text);
 
         $report = $this->factory->create(
             $meeting,
-            $action,
+            TranscriptionWorkspaceAction::MEETING_REPORT,
             $workspace,
             $meeting->getUser(),
             new TranscriptionGenerationResult($generation->model, $text, $generation->cost),
@@ -45,13 +56,47 @@ final class MeetingReportWriter
         $report->addMeta(MeetingReportService::META, (string) $meeting->getId());
         $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
 
-        // Suggestions only for the voices nobody named yet.
-        $names = is_array($meeting->getMeta('speakers')) ? $meeting->getMeta('speakers') : [];
-        $meeting->addMeta('speaker_suggestions', array_diff_key($suggestions, array_filter($names)));
+        $this->suggest($meeting, $suggestions);
 
         $this->writer->save($report, $workspace, $generation);
 
         return $report;
+    }
+
+    /** The same report written again, the people's edits replaced: the page asks first (30/10). */
+    private function rewrite(
+        DocumentEntity $report,
+        TranscriptionEntity $meeting,
+        WorkspaceEntity $workspace,
+    ): DocumentEntity {
+        $generation = $this->generate($meeting, $workspace);
+        [$text, $suggestions] = self::splitSuggestions($generation->text);
+
+        $report->setContent(new Content($text));
+        $report->setEditorValue($this->formatter->markdownToEditorValue($text));
+        $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
+        $this->suggest($meeting, $suggestions);
+
+        $this->writer->charge($workspace, $generation);
+
+        return $report;
+    }
+
+    private function generate(TranscriptionEntity $meeting, WorkspaceEntity $workspace): TranscriptionGenerationResult
+    {
+        return $this->generator->generate(
+            $workspace,
+            $this->prompts->build($meeting, TranscriptionWorkspaceAction::MEETING_REPORT),
+            0.3,
+            'The AI provider returned an empty meeting report.',
+        );
+    }
+
+    /** Suggestions only for the voices nobody named yet. */
+    private function suggest(TranscriptionEntity $meeting, array $suggestions): void
+    {
+        $names = is_array($meeting->getMeta('speakers')) ? $meeting->getMeta('speakers') : [];
+        $meeting->addMeta('speaker_suggestions', array_diff_key($suggestions, array_filter($names)));
     }
 
     /**

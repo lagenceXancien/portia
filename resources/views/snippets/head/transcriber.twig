@@ -46,6 +46,15 @@
 	</li>
 {% endfor %}
 
+<template x-if="report">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); window.modal.open('rewrite-report-modal')">
+			<i class="ti ti-refresh"></i>
+			{{ p__('button', 'Write the report again') }}
+		</button>
+	</li>
+</template>
+
 <template x-if="kind() === 'dictation'">
 	<li>
 		<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, 'clean_text')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === 'clean_text'">
