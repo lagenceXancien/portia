@@ -86,8 +86,9 @@ PROMPT;
         $spoken = $content->language ? 'Language spoken: ' . $content->language . '. ' : '';
 
         return sprintf(
-            "\n%sThe people speak the language of this excerpt: « %s ». "
+            "\nThe meeting took place on %s. %sThe people speak the language of this excerpt: « %s ». "
             . 'Write every word, headings included, in that language, never in the language of these instructions.',
+            $transcription->getCreatedAt()->format('Y-m-d'),
             $spoken,
             mb_substr(trim($content->text), 0, 200)
         );

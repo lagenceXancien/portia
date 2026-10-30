@@ -86,7 +86,10 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             ->setDueAt($this->date(property_exists($payload, 'due_at') ? $payload->due_at : null, 'due_at'))
             ->setRemindAt($this->date(property_exists($payload, 'remind_at') ? $payload->remind_at : null, 'remind_at'))
             ->setSortOrder(property_exists($payload, 'sort_order') ? (int) $payload->sort_order : 0)
-            ->setMetadata(property_exists($payload, 'metadata') ? $payload->metadata : null);
+            // The body comes as objects, the entity keeps arrays (lot 3, 30/10).
+            ->setMetadata(property_exists($payload, 'metadata')
+                ? json_decode((string) json_encode($payload->metadata), true)
+                : null);
         if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
             $task->setAssignee($this->assignees->resolve($payload->assignee_id, $folder));
         }

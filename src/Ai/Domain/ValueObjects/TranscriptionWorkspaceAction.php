@@ -117,6 +117,11 @@ enum TranscriptionWorkspaceAction: string
                     . 'belong to an unnamed voice because someone addresses it by that name or it introduces itself: '
                     . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. '
                     . 'Write <!-- speakers: {} --> when none is certain.',
+                'On one more line, add an HTML comment listing the actions, in the language of the meeting: '
+                    . '<!-- actions: [{"title": "Send the quote", "who": "Speaker B", "due": "2026-11-07", '
+                    . '"at": "00:32"}] -->. "who" is the person who commits to it, written exactly as the '
+                    . 'transcription names them, or null. "due" is the date if one is said, worked out from '
+                    . 'the date of the meeting, or null. Write <!-- actions: [] --> when there is none.',
             ]),
 
             self::CLEAN_TEXT => implode("\n", [

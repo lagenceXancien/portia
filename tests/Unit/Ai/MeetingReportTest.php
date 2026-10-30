@@ -42,15 +42,22 @@ use Generator;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Presentation\RequestHandlers\Api\Library\ListMeetingTasksRequestHandler;
 use Presentation\RequestHandlers\Api\Library\MeetingReportRequestHandler;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
+use Tests\Support\InMemoryWorkFolderTaskRepository;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** The meeting's one shared report (lot 2, 29/10). */
@@ -58,7 +65,9 @@ final class MeetingReportTest extends TestCase
 {
     private const REPORT = "## En bref\n\nSpeaker A présente le budget, Koffi valide. [00:04]\n\n"
         . "## Actions\n\n- Koffi envoie le devis. [00:09]\n\n"
-        . "<!-- speakers: {\"A\": {\"name\": \"Awa\", \"at\": \"00:04\"}, \"B\": {\"name\": \"Kofi\", \"at\": \"00:09\"}} -->";
+        . "<!-- speakers: {\"A\": {\"name\": \"Awa\", \"at\": \"00:04\"}, \"B\": {\"name\": \"Kofi\", \"at\": \"00:09\"}} -->\n"
+        . "<!-- actions: [{\"title\": \"Envoyer le devis\", \"who\": \"Koffi\", \"due\": \"2026-11-07\", \"at\": \"00:09\"}, "
+        . "{\"title\": \"Relire\", \"who\": \"Personne\", \"due\": \"vendredi\", \"at\": \"\"}, {\"who\": \"Koffi\"}] -->";
 
     public function testWrittenOnceThenRenamedWithoutBeingWrittenAgain(): void
     {
@@ -71,6 +80,17 @@ final class MeetingReportTest extends TestCase
 
         self::assertSame(200, $created->getStatusCode());
         self::assertStringNotContainsString('speakers:', $payload['markdown']);
+        self::assertStringNotContainsString('actions:', $payload['markdown']);
+        // The voice behind the name, a due date only when it is one, no action without a title.
+        self::assertCount(2, $payload['actions']);
+        self::assertSame(['Envoyer le devis', 'B', '2026-11-07', '00:09'], [
+            $payload['actions'][0]['title'],
+            $payload['actions'][0]['voice'],
+            $payload['actions'][0]['due'],
+            $payload['actions'][0]['at'],
+        ]);
+        self::assertNull($payload['actions'][1]['voice']);
+        self::assertNull($payload['actions'][1]['due']);
         self::assertStringContainsString('Speaker A présente', $payload['markdown']);
         // Only the voice nobody named gets a suggestion.
         self::assertSame(['A' => ['name' => 'Awa', 'at' => '00:04']], $meeting->getMeta('speaker_suggestions'));
@@ -100,6 +120,47 @@ final class MeetingReportTest extends TestCase
             $this->request($workspace, $user, $meeting, 'POST')->withParsedBody(['rewrite' => true])
         );
         self::assertSame(200, $again->getStatusCode());
+    }
+
+    public function testATaskInAFolderTheReaderCannotSeeOnlySaysItExists(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $meeting = $this->meeting($workspace, $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Hidden', $user);
+        $task = new WorkFolderTaskEntity($folder, 'Secret title', Fixtures::document($workspace, $user, 'Page'), $user);
+        $task->setMetadata(['meeting_id' => (string) $meeting->getId(), 'meeting_action' => 'k1']);
+        $other = new WorkFolderTaskEntity($folder, 'Elsewhere', Fixtures::document($workspace, $user, 'Page'), $user);
+        $tasks = new InMemoryWorkFolderTaskRepository();
+        $tasks->add($task)->add($other);
+
+        $repo = new InMemoryLibraryItemRepository();
+        $repo->add($meeting);
+        $hidden = new class extends WorkFolderAccessControl {
+            public function isGranted(Permission $permission, UserEntity $user, WorkspaceEntity|WorkFolderEntity $subject): bool
+            {
+                return false;
+            }
+        };
+        $handler = new ListMeetingTasksRequestHandler(
+            new LibraryItemAccessControl($this->createMock(Dispatcher::class)),
+            new MeetingReportService(
+                $repo,
+                new EditorDocumentFormatter(),
+                $this->createMock(EntityManagerInterface::class)
+            ),
+            $tasks,
+            $hidden,
+        );
+
+        $body = (string) $handler->handle($this->request($workspace, $user, $meeting, 'GET'))->getBody();
+        $payload = json_decode($body, true);
+
+        self::assertStringNotContainsString('Secret title', $body);
+        self::assertCount(1, $payload['data']);
+        self::assertSame('k1', $payload['data'][0]['action']);
+        self::assertFalse($payload['data'][0]['readable']);
+        self::assertNull($payload['data'][0]['document_id']);
+        self::assertSame([(string) $user->getId()], $payload['seeing']);
     }
 
     public function testTheFollowUpEmailStartsFromTheReport(): void
