@@ -46,6 +46,16 @@
 	</li>
 {% endfor %}
 
+<template x-if="kind() === 'dictation'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, 'clean_text')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === 'clean_text'">
+			{% include "/snippets/spinner.twig" with { size: '16px' } %}
+			<i class="ti ti-text-recognition" x-show="activeTranscriptionAction !== 'clean_text'"></i>
+			{{ p__('button', 'Clean text') }}
+		</button>
+	</li>
+</template>
+
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); openInEditor(item)" :disabled="isOpeningEditor">
 		<i class="ti ti-file-text-spark"></i>

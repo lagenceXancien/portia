@@ -48025,9 +48025,6 @@ msgctxt "button"
 msgid "Write the report"
 msgstr "Écrire le compte rendu"
 
-msgid "A dictated note: Portia can turn it into clean text, with punctuation and paragraphs."
-msgstr "Une note dictée : Portia peut en faire un texte propre, ponctué et en paragraphes."
-
 msgctxt "button"
 msgid "Clean text"
 msgstr "Texte propre"
@@ -48064,3 +48061,12 @@ msgstr "C’est :name ? (:time)"
 
 msgid "The report could not be written."
 msgstr "Le compte rendu n’a pas pu être écrit."
+
+msgid "A report written for everyone who sees it"
+msgstr "Un compte rendu écrit pour tous ceux qui la voient"
+
+msgid "The text, to clean up on demand"
+msgstr "Le texte, à remettre au propre à la demande"
+
+msgid "The transcript only"
+msgstr "La transcription seule"
