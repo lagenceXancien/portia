@@ -8,8 +8,11 @@ use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Application\Commands\ReadLibraryItemCommand;
+use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Visibility;
@@ -48,6 +51,12 @@ class LibraryItemAccessControl
         // it, whatever the permission and whoever asks -- the owner included.
         if (!$this->isInSession($item)) {
             return false;
+        }
+
+        // A meeting's shared report is read and written with the meeting's rights (29/10).
+        $meeting = $this->meetingOf($item);
+        if ($meeting !== null) {
+            return $this->isGranted($permission, $user, $meeting);
         }
 
         $capability = match ($permission) {
@@ -130,6 +139,25 @@ class LibraryItemAccessControl
 
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
+    }
+
+    private function meetingOf(AbstractLibraryItemEntity $item): ?TranscriptionEntity
+    {
+        $id = $item instanceof DocumentEntity ? $item->getMeta(MeetingReportService::META) : null;
+        if (!is_string($id) || $id === '') {
+            return null;
+        }
+
+        try {
+            $meeting = $this->dispatcher->dispatch(new ReadLibraryItemCommand($id));
+        } catch (LibraryItemNotFoundException) {
+            return null;
+        }
+
+        return $meeting instanceof TranscriptionEntity
+            && $meeting->getWorkspace()->getId()->equals($item->getWorkspace()->getId())
+            ? $meeting
+            : null;
     }
 
     private function isListedInCommunity(AbstractLibraryItemEntity $item): bool

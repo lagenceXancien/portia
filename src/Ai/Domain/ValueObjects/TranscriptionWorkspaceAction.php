@@ -10,6 +10,10 @@ enum TranscriptionWorkspaceAction: string
     case ACTION_ITEMS = 'action_items';
     case MEETING_NOTES = 'meeting_notes';
     case FOLLOW_UP_EMAIL = 'follow_up_email';
+    /** The meeting's one shared report (29/10), written once for everyone who sees the meeting. */
+    case MEETING_REPORT = 'meeting_report';
+    /** A dictated note as clean text: punctuation, paragraphs, no hesitations (29/10). */
+    case CLEAN_TEXT = 'clean_text';
 
     /**
      * @return array<int,string>
@@ -29,6 +33,8 @@ enum TranscriptionWorkspaceAction: string
             self::ACTION_ITEMS => 'Action items',
             self::MEETING_NOTES => 'Meeting notes',
             self::FOLLOW_UP_EMAIL => 'Follow-up email',
+            self::MEETING_REPORT => 'Meeting report',
+            self::CLEAN_TEXT => 'Clean text',
         };
 
         return function_exists('__') ? __($label) : $label;
@@ -89,6 +95,31 @@ enum TranscriptionWorkspaceAction: string
                 '## Corps',
                 'Si le destinataire, l’expéditeur ou la relation exacte ne sont pas clairs, garde une formulation générique.',
                 'N’invente aucun nom, délai, offre ou engagement.',
+            ]),
+
+            self::MEETING_REPORT => implode("\n", [
+                'Write the meeting report in the language spoken in the transcription, headings included.',
+                'Use this structure, with these headings translated into that language:',
+                '## In brief (two or three sentences: what was discussed and what came out of it)',
+                '## Decisions (one bullet per decision)',
+                '## Actions (one bullet per action: what, who, when if said)',
+                '## Discussion (the main topics, short paragraphs)',
+                '## Open questions',
+                'Leave out a section that would be empty, except « In brief ».',
+                'End each decision, action and important claim with the time it is said, in square brackets, '
+                    . 'exactly as written in the transcription, e.g. [12:34] or [01:02:03].',
+                'Refer to a voice exactly as the transcription names it (« Speaker A » stays « Speaker A »); '
+                    . 'never guess a name in the report itself.',
+                'After the report, on a last line of its own, add an HTML comment listing the first names that clearly '
+                    . 'belong to an unnamed voice because someone addresses it by that name or it introduces itself: '
+                    . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. Write <!-- speakers: {} --> when none is certain.',
+            ]),
+
+            self::CLEAN_TEXT => implode("\n", [
+                'Rewrite this dictated note as clean text, in the language it was dictated in.',
+                'Add punctuation and paragraphs, remove hesitations, repetitions and filler words.',
+                'Keep every idea and the speaker’s wording; add nothing, summarise nothing.',
+                'No timestamps, no headings unless the speaker dictated them.',
             ]),
         };
     }
