@@ -151,7 +151,7 @@ export function transcriberView() {
             this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost } : null;
             this.reportState = this.report ? 'idle' : 'none';
             // The meeting as the server has it now: the first names heard come with the report.
-            if (data?.transcription?.meta) this.preview.meta = { ...(this.preview.meta || {}), ...data.transcription.meta };
+            if (data?.meta) this.preview.meta = { ...(this.preview.meta || {}), ...data.meta };
         },
         guardLeaving() {
             // Hosted, the page around it guards leaving, for its own work and this recording alike (t24).

@@ -64,7 +64,7 @@ final class MeetingReportTest extends TestCase
         $created = $handler->handle($this->request($workspace, $user, $meeting, 'POST'));
         $payload = json_decode((string) $created->getBody(), true);
 
-        self::assertSame(201, $created->getStatusCode());
+        self::assertSame(200, $created->getStatusCode());
         self::assertStringNotContainsString('speakers:', $payload['markdown']);
         self::assertStringContainsString('Speaker A présente', $payload['markdown']);
         // Only the voice nobody named gets a suggestion.

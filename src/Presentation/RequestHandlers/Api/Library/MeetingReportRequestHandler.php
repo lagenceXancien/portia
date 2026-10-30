@@ -7,12 +7,10 @@ namespace Presentation\RequestHandlers\Api\Library;
 use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\MeetingReportWriter;
 use Easy\Http\Message\RequestMethod;
-use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\NotFoundException;
-use Presentation\Resources\Api\TranscriptionResource;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -56,11 +54,9 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
         );
 
         $report = $this->reports->find($meeting);
-        $created = false;
         // A private-mode meeting leaves no shared report behind.
         if ($report === null && $write && !$meeting->isTemporary()) {
             $report = $this->writer->write($meeting, $workspace);
-            $created = true;
         }
 
         if ($report === null) {
@@ -72,8 +68,8 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
             'id' => $report->getId(),
             'markdown' => $this->reports->markdown($report),
             'cost' => $report->getCost(),
-            // The meeting as it is now, with the first names heard.
-            'transcription' => new TranscriptionResource($meeting),
-        ], $created ? StatusCode::CREATED : StatusCode::OK);
+            // The meeting's meta as it is now, with the first names heard.
+            'meta' => $meeting->getMeta(),
+        ]);
     }
 }
