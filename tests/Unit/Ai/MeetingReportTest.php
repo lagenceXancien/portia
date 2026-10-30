@@ -13,6 +13,8 @@ use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\MeetingReportWriter;
+use Ai\Application\Services\TranscriptionActionDocumentLookup;
+use Ai\Application\Services\TranscriptionActionDocumentService;
 use Ai\Application\Services\TranscriptionActionDocumentFactory;
 use Ai\Application\Services\TranscriptionActionDocumentIdentity;
 use Ai\Application\Services\TranscriptionActionDocumentWriter;
@@ -23,10 +25,12 @@ use Ai\Application\Services\WorkspaceCreditRecorder;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Services\AiServiceFactoryInterface;
+use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Transcription;
+use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
 use File\Domain\Entities\FileEntity;
@@ -96,6 +100,51 @@ final class MeetingReportTest extends TestCase
             $this->request($workspace, $user, $meeting, 'POST')->withParsedBody(['rewrite' => true])
         );
         self::assertSame(200, $again->getStatusCode());
+    }
+
+    public function testTheFollowUpEmailStartsFromTheReport(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $meeting = $this->meeting($workspace, $user);
+        $repo = new InMemoryLibraryItemRepository();
+        $prompt = '';
+        $this->handler($meeting, $repo, 1, $prompt)->handle($this->request($workspace, $user, $meeting, 'POST'));
+
+        $formatter = new EditorDocumentFormatter();
+        $prompts = new TranscriptionActionPromptBuilder(new TranscriptionContentContextBuilder());
+        $em = $this->createMock(EntityManagerInterface::class);
+        $completion = $this->createMock(CompletionServiceInterface::class);
+        $completion->method('generateCompletion')
+            ->willReturnCallback(function (Model $model, array $params) use (&$prompt): Generator {
+                $prompt = (string) ($params['prompt'] ?? '');
+
+                return $this->completion('Objet : suivi');
+            });
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($completion);
+        $identity = new TranscriptionActionDocumentIdentity();
+        $writer = new TranscriptionActionDocumentWriter(
+            $repo,
+            $em,
+            new WorkspaceCreditRecorder($this->createMock(EventDispatcherInterface::class))
+        );
+        $service = new TranscriptionActionDocumentService(
+            new LibraryItemReadPolicy(),
+            new TranscriptionActionDocumentLookup($repo, $em, $formatter, $identity),
+            new TranscriptionAiGenerator($factory),
+            $prompts,
+            new TranscriptionActionDocumentFactory($formatter, $identity, $prompts),
+            $writer,
+            new MeetingReportService($repo, $formatter, $em),
+        );
+
+        $service->createOrFind($meeting, TranscriptionWorkspaceAction::FOLLOW_UP_EMAIL, $workspace, $user);
+        self::assertStringContainsString('Koffi envoie le devis.', $prompt);
+        self::assertStringContainsString('in the language of the meeting', $prompt);
+        self::assertStringNotContainsString('Réponds en français', $prompt);
+
+        $service->createOrFind($meeting, TranscriptionWorkspaceAction::ACTION_ITEMS, $workspace, $user);
+        self::assertStringContainsString('[00:06] Koffi: Merci Koffi.', $prompt);
     }
 
     public function testEveryAccessDecisionOnTheReportIsTheMeetingsOne(): void

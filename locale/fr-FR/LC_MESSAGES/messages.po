@@ -48088,3 +48088,7 @@ msgstr "Voulez-vous vraiment réécrire le compte rendu ?"
 
 msgid "Portia writes it anew from the transcript, for everyone who sees this meeting. The edits made to it are replaced, and it is charged like a new report."
 msgstr "Portia le réécrit à partir de la transcription, pour tous ceux qui voient la réunion. Les modifications apportées sont remplacées, et il est facturé comme un nouveau compte rendu."
+
+msgctxt "button"
+msgid "Open the transcript in the editor"
+msgstr "Ouvrir la transcription dans l’éditeur"

@@ -9,6 +9,15 @@ use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 
 final class TranscriptionActionPromptBuilder
 {
+    /** A meeting's follow-up email starts from its shared report (30/10), given in place of the transcription. */
+    private const FROM_REPORT = <<<'TASK'
+    The text given below as the transcription is the meeting's report, with the names the team confirmed.
+    Write a practical follow-up email based only on this report, in the language of the meeting.
+    Give the subject line first, then the body, both labelled in that language.
+    Leave out the times in square brackets. Keep to the decisions and actions that matter to the recipients.
+    If the recipient or the sender is unclear, stay generic. Invent no name, deadline, offer or commitment.
+    TASK;
+
     public function __construct(
         private TranscriptionContentContextBuilder $context,
     ) {
@@ -17,6 +26,7 @@ final class TranscriptionActionPromptBuilder
     public function build(
         TranscriptionEntity $transcription,
         TranscriptionWorkspaceAction $action,
+        ?string $report = null,
     ): string {
         $captureContext = $this->context->liveCapture($transcription);
         $template = <<<'PROMPT'
@@ -50,10 +60,10 @@ PROMPT;
             $template,
             $transcription->getTitle()->value ?? 'Untitled transcription',
             $action->value,
-            $action->promptTask(),
+            $report === null ? $action->promptTask() : self::FROM_REPORT,
             $captureContext !== '' ? $captureContext : 'None.',
-            $this->context->transcription($transcription),
-            $this->languageReminder($transcription, $action)
+            $report ?? $this->context->transcription($transcription),
+            $this->languageReminder($transcription, $action, $report !== null)
         ));
     }
 
@@ -65,9 +75,10 @@ PROMPT;
     private function languageReminder(
         TranscriptionEntity $transcription,
         TranscriptionWorkspaceAction $action,
+        bool $fromReport,
     ): string {
         $own = [TranscriptionWorkspaceAction::MEETING_REPORT, TranscriptionWorkspaceAction::CLEAN_TEXT];
-        if (!in_array($action, $own, true)) {
+        if (!$fromReport && !in_array($action, $own, true)) {
             return '';
         }
 
