@@ -92,9 +92,9 @@
 										</button>
 										{% if kinds %}
 											{# What is recorded decides what its page shows first; remembered for next time (29/10). #}
-											<div class="flex gap-1 p-1 rounded-xl border border-line shrink-0" role="group" aria-label="{{ __('What you record')|e('html_attr') }}">
-												<button type="button" @click="setMicKind('meeting')" class="px-2.5 py-1 text-sm rounded-lg transition-colors" :aria-pressed="micKind === 'meeting'" :class="micKind === 'meeting' ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'">{{ p__('button', 'Meeting') }}</button>
-												<button type="button" @click="setMicKind('dictation')" class="px-2.5 py-1 text-sm rounded-lg transition-colors" :aria-pressed="micKind === 'dictation'" :class="micKind === 'dictation' ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'">{{ p__('button', 'Dictated note') }}</button>
+											<div class="tabs tabs-sm" role="radiogroup" aria-label="{{ __('What you record')|e('html_attr') }}">
+												<button type="button" role="radio" :aria-checked="micKind === 'meeting'" :class="{ 'active': micKind === 'meeting' }" @click="setMicKind('meeting')">{{ p__('button', 'Meeting') }}</button>
+												<button type="button" role="radio" :aria-checked="micKind === 'dictation'" :class="{ 'active': micKind === 'dictation' }" @click="setMicKind('dictation')">{{ p__('button', 'Dictated note') }}</button>
 											</div>
 										{% endif %}
 									</div>

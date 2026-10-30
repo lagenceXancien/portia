@@ -4,7 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { linkTimes, recordingKind } from './meeting-report.js';
+import { linkTimes, openTab, recordingKind } from './meeting-report.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -110,6 +110,18 @@ export function transcriberView() {
             this.preview.meta = { ...(this.preview.meta || {}), kind };
             api.post(`/library/transcriptions/${this.preview.id}`, { meta: { kind } });
             if (kind === 'meeting' && !this.report) this.loadReport();
+        },
+        /** The tab picked on the page, while it still applies; a meeting opens on its report. */
+        tab: null,
+        hasNotes() {
+            return this.transcriptionMarkers(this.preview).length > 0 || this.transcriptionNotes(this.preview).trim() !== '';
+        },
+        currentTab() {
+            return openTab(this.tab, {
+                report: this.kind() === 'meeting',
+                speakers: this.speakers().length > 0,
+                notes: this.hasNotes(),
+            });
         },
         reportHtml() {
             return linkTimes(this.report?.markdown);
@@ -239,6 +251,7 @@ export function transcriberView() {
                 }
                 if (value?.id !== shown) {
                     shown = value?.id;
+                    this.tab = null;
                     this.report = null;
                     this.reportState = 'idle';
                     if (!embedded) this.loadReport();

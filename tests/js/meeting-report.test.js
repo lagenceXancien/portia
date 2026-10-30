@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkTimes, recordingKind, secondsOf } from '../../resources/assets/js/app/meeting-report.js';
+import { linkTimes, openTab, recordingKind, secondsOf } from '../../resources/assets/js/app/meeting-report.js';
 
 describe('meeting report (29/10)', () => {
     it('keeps the chosen kind, else guesses it from the voices', () => {
@@ -15,5 +15,13 @@ describe('meeting report (29/10)', () => {
         expect(linkTimes('Budget validé. [12:34] Voir [01:02:03].'))
             .toBe('Budget validé. [12:34](#t=754) Voir [01:02:03](#t=3723).');
         expect(linkTimes('Déjà [12:34](#t=754), pas [A] ni [123:45].')).toBe('Déjà [12:34](#t=754), pas [A] ni [123:45].');
+    });
+
+    it('opens a meeting on its report and leaves a tab that no longer applies', () => {
+        expect(openTab(null, { report: true })).toBe('report');
+        expect(openTab(null, { report: false })).toBe('transcript');
+        expect(openTab('transcript', { report: true })).toBe('transcript');
+        expect(openTab('notes', { report: true, notes: false })).toBe('report');
+        expect(openTab('report', { report: false })).toBe('transcript');
     });
 });

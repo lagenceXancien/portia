@@ -28,3 +28,10 @@ export function linkTimes(markdown) {
         (match, time) => `[${time}](#t=${secondsOf(time)})`,
     );
 }
+
+/** The tab to show: the one picked while it applies, else the report, else the transcript. */
+export function openTab(picked, open) {
+    if (picked === 'transcript' || open[picked]) return picked;
+
+    return open.report ? 'report' : 'transcript';
+}
