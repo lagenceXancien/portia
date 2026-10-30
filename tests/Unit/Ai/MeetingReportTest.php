@@ -9,10 +9,10 @@ use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessRole;
-use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\MeetingReportService;
+use Ai\Application\Services\MeetingReportWriter;
 use Ai\Application\Services\TranscriptionActionDocumentFactory;
 use Ai\Application\Services\TranscriptionActionDocumentIdentity;
 use Ai\Application\Services\TranscriptionActionDocumentWriter;
@@ -27,7 +27,6 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Transcription;
-use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
 use File\Domain\Entities\FileEntity;
@@ -39,7 +38,6 @@ use Generator;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
-use Presentation\AccessControls\Permission;
 use Presentation\RequestHandlers\Api\Library\MeetingReportRequestHandler;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -80,29 +78,6 @@ final class MeetingReportTest extends TestCase
         self::assertStringContainsString('Awa Diop présente le budget, Koffi valide. [00:04]', $payload['markdown']);
     }
 
-    public function testTheReportFollowsTheMeetingsRights(): void
-    {
-        [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $colleague = new UserEntity(new Email('colleague@example.test'), new FirstName('Col'), new LastName('League'));
-        $workspace->addUser($colleague);
-        $colleague->setCurrentWorkspace($workspace);
-
-        $meeting = $this->meeting($workspace, $owner);
-        $report = Fixtures::document($workspace, $owner, 'Report');
-        $report->setVisibility(Visibility::WORKSPACE);
-        $dispatcher = $this->createMock(Dispatcher::class);
-        $dispatcher->method('dispatch')->willReturn($meeting);
-        $access = new LibraryItemAccessControl($dispatcher);
-
-        self::assertTrue($access->isGranted(Permission::LIBRARY_ITEM_READ, $colleague, $report));
-
-        $report->addMeta(MeetingReportService::META, (string) $meeting->getId());
-        self::assertFalse($access->isGranted(Permission::LIBRARY_ITEM_READ, $colleague, $report));
-
-        $meeting->setVisibility(Visibility::WORKSPACE);
-        self::assertTrue($access->isGranted(Permission::LIBRARY_ITEM_READ, $colleague, $report));
-    }
-
     public function testEveryAccessDecisionOnTheReportIsTheMeetingsOne(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
@@ -129,11 +104,6 @@ final class MeetingReportTest extends TestCase
         InMemoryLibraryItemRepository $repo,
         int $completions,
     ): MeetingReportRequestHandler {
-        $dispatcher = $this->createMock(Dispatcher::class);
-        $dispatcher->method('dispatch')
-            ->with(self::isInstanceOf(ReadLibraryItemCommand::class))
-            ->willReturn($meeting);
-
         $completion = $this->createMock(CompletionServiceInterface::class);
         $completion->expects(self::exactly($completions))->method('generateCompletion')
             ->willReturnCallback(fn (): Generator => $this->completion(self::REPORT));
@@ -145,11 +115,14 @@ final class MeetingReportTest extends TestCase
         $prompts = new TranscriptionActionPromptBuilder(new TranscriptionContentContextBuilder());
         $em = $this->createMock(EntityManagerInterface::class);
 
+        $repo->add($meeting);
+        $reports = new MeetingReportService($repo, $formatter, $em);
+
         return new MeetingReportRequestHandler(
-            new LibraryItemAccessControl($dispatcher),
-            $dispatcher,
-            new MeetingReportService(
-                $repo,
+            new LibraryItemAccessControl($this->createMock(Dispatcher::class)),
+            $reports,
+            new MeetingReportWriter(
+                $reports,
                 new TranscriptionAiGenerator($factory),
                 $prompts,
                 new TranscriptionActionDocumentFactory($formatter, $identity, $prompts),
@@ -158,8 +131,6 @@ final class MeetingReportTest extends TestCase
                     $em,
                     new WorkspaceCreditRecorder($this->createMock(EventDispatcherInterface::class))
                 ),
-                $formatter,
-                $em,
             ),
         );
     }

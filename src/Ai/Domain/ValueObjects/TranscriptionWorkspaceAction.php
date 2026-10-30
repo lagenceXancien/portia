@@ -112,7 +112,8 @@ enum TranscriptionWorkspaceAction: string
                     . 'never guess a name in the report itself.',
                 'After the report, on a last line of its own, add an HTML comment listing the first names that clearly '
                     . 'belong to an unnamed voice because someone addresses it by that name or it introduces itself: '
-                    . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. Write <!-- speakers: {} --> when none is certain.',
+                    . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. '
+                    . 'Write <!-- speakers: {} --> when none is certain.',
             ]),
 
             self::CLEAN_TEXT => implode("\n", [

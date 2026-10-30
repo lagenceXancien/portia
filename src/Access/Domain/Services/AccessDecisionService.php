@@ -46,13 +46,13 @@ final class AccessDecisionService
     /** A meeting's shared report is decided as its meeting is (29/10). */
     private function governing(object $resource): object
     {
-        $id = $resource instanceof DocumentEntity ? $resource->getMeta(MeetingReportService::META) : null;
-        if (!is_string($id) || $id === '' || $this->items === null) {
+        $meetingId = $resource instanceof DocumentEntity ? $resource->getMeta(MeetingReportService::META) : null;
+        if (!is_string($meetingId) || $meetingId === '' || $this->items === null) {
             return $resource;
         }
 
         try {
-            $meeting = $this->items->ofId(new Id($id));
+            $meeting = $this->items->ofId(new Id($meetingId));
         } catch (\Throwable) {
             return $resource;
         }

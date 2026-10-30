@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Library;
 
-use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Application\Services\MeetingReportService;
-use Ai\Domain\Entities\DocumentEntity;
-use Ai\Domain\Entities\TranscriptionEntity;
-use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Application\Services\MeetingReportWriter;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -20,7 +17,6 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -35,8 +31,8 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
 {
     public function __construct(
         private LibraryItemAccessControl $accessControl,
-        private Dispatcher $dispatcher,
         private MeetingReportService $reports,
+        private MeetingReportWriter $writer,
     ) {
     }
 
@@ -48,7 +44,11 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
         $user = $request->getAttribute(UserEntity::class);
         $write = $request->getMethod() === RequestMethod::POST->value;
 
-        $meeting = $this->meeting((string) $request->getAttribute('id'), $workspace);
+        $meeting = $this->reports->meeting((string) $request->getAttribute('id'), $workspace);
+        if ($meeting === null) {
+            throw new NotFoundException(param: 'id');
+        }
+
         $this->accessControl->denyUnlessGranted(
             $write ? Permission::LIBRARY_ITEM_EDIT : Permission::LIBRARY_ITEM_READ,
             $user,
@@ -57,13 +57,9 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
 
         $report = $this->reports->find($meeting);
         $created = false;
-        if ($report === null && $write) {
-            // A private-mode meeting leaves no shared report behind.
-            if ($meeting->isTemporary()) {
-                throw new NotFoundException(param: 'id');
-            }
-
-            $report = $this->reports->create($meeting, $workspace);
+        // A private-mode meeting leaves no shared report behind.
+        if ($report === null && $write && !$meeting->isTemporary()) {
+            $report = $this->writer->write($meeting, $workspace);
             $created = true;
         }
 
@@ -71,33 +67,13 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
             throw new NotFoundException(param: 'id');
         }
 
-        return new JsonResponse($this->body($report, $meeting), $created ? StatusCode::CREATED : StatusCode::OK);
-    }
-
-    private function body(DocumentEntity $report, TranscriptionEntity $meeting): array
-    {
-        return [
+        return new JsonResponse([
             'object' => 'meeting_report',
             'id' => $report->getId(),
             'markdown' => $this->reports->markdown($report),
             'cost' => $report->getCost(),
-            // The meeting as it is now, with the first names heard (lot 2).
+            // The meeting as it is now, with the first names heard.
             'transcription' => new TranscriptionResource($meeting),
-        ];
-    }
-
-    private function meeting(string $id, WorkspaceEntity $workspace): TranscriptionEntity
-    {
-        try {
-            $item = $this->dispatcher->dispatch(new ReadLibraryItemCommand($id));
-        } catch (LibraryItemNotFoundException) {
-            throw new NotFoundException(param: 'id');
-        }
-
-        if (!$item instanceof TranscriptionEntity || !$item->getWorkspace()->getId()->equals($workspace->getId())) {
-            throw new NotFoundException(param: 'id');
-        }
-
-        return $item;
+        ], $created ? StatusCode::CREATED : StatusCode::OK);
     }
 }
