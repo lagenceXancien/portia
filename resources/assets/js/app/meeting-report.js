@@ -1,0 +1,30 @@
+'use strict';
+
+/** What a recording is (29/10): it decides what its page shows first. */
+export const KINDS = ['meeting', 'dictation', 'other'];
+
+/**
+ * The recording's kind: the one chosen, else guessed from the voices, several
+ * being a meeting and one a dictated note.
+ */
+export function recordingKind(transcription) {
+    const chosen = transcription?.meta?.kind;
+    if (KINDS.includes(chosen)) return chosen;
+
+    const voices = new Set((transcription?.content?.segments || []).map((segment) => segment.speaker).filter(Boolean));
+
+    return voices.size > 1 ? 'meeting' : 'dictation';
+}
+
+/** « 12:34 » or « 1:02:03 » in seconds. */
+export function secondsOf(time) {
+    return String(time).split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+/** The report's times, [12:34], as links that play the moment: [12:34](#t=754). */
+export function linkTimes(markdown) {
+    return String(markdown || '').replace(
+        /\[(\d{1,2}:\d{2}(?::\d{2})?)\](?!\()/g,
+        (match, time) => `[${time}](#t=${secondsOf(time)})`,
+    );
+}

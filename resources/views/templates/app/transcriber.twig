@@ -5,6 +5,8 @@
 } %}
 
 {% set active_menu = '/app/transcriber' %}
+{# Wide enough for a meeting's report beside its transcript; the rest keeps the usual width (29/10). #}
+{% set main_content_max_width = 'max-w-6xl' %}
 {% set head = {
 	delete_modal: 'delete-modal',
 	own_delete_modal: false,
@@ -131,7 +133,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 				</template>
 
 				<template x-if="isProcessing">
-				<div class="flex flex-col gap-4">
+				<div class="flex flex-col gap-4 mx-auto w-full max-w-4xl">
 					<div class="flex flex-col gap-3 grow">
 						<div class="w-2/3 h-6 loading"></div>
 
@@ -195,7 +197,13 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 			</template>
 
 			<template x-if="preview && !isProcessing">
-				<div class="flex flex-col gap-2">
+				<div class="flex flex-col gap-2" :class="kind() === 'meeting' ? '' : 'mx-auto w-full max-w-4xl'">
+					{# What the recording is, changed in one click: it decides what shows first (29/10). #}
+					<div class="flex gap-1 self-end p-1 rounded-xl border border-line" role="group" aria-label="{{ __('What was recorded')|e('html_attr') }}">
+						<template x-for="[value, label] in [['meeting', `{{ p__('button', 'Meeting')|e('js') }}`], ['dictation', `{{ p__('button', 'Dictated note')|e('js') }}`], ['other', `{{ p__('button', 'Other')|e('js') }}`]]" :key="value">
+							<button type="button" class="px-2.5 py-1 text-xs rounded-lg transition-colors" @click="setKind(value)" :aria-pressed="kind() === value" :class="kind() === value ? 'bg-button text-button-content' : 'text-content-dimmed hover:text-content'" x-text="label"></button>
+						</template>
+					</div>
 					{% include "snippets/audio.twig" with {src: 'preview.input_file.url', attributes: 'x-ref="previewWave" @audioprocess="previewTime = $event.detail.time"'} %}
 
 						<template x-if="transcriptionMarkers(preview).length || transcriptionNotes(preview).trim()">
@@ -227,6 +235,59 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 								</template>
 							</div>
 						</template>
+
+					{# A meeting reads as its report; the transcript stays beside it as the proof (lot 2, 29/10). #}
+					<div class="grid gap-4 items-start" :class="kind() === 'meeting' ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''">
+					<template x-if="kind() === 'meeting'">
+						<section class="flex flex-col gap-4 min-w-0 box" data-density="comfortable" aria-labelledby="meeting-report-heading">
+							<div class="flex gap-2 items-center">
+								<h2 id="meeting-report-heading" class="text-base font-semibold me-auto">{{ p__('heading', 'Meeting report') }}</h2>
+								<template x-if="report">
+									<a :href="`/app/editor/${report.id}`" class="button button-xs button-outline">
+										<i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}
+									</a>
+								</template>
+							</div>
+
+							<template x-if="report">
+								<div class="flex flex-col gap-3">
+									<x-markdown class="block markdown-content" @click="playReportTime($event)" x-effect="$el.setContent?.(reportHtml())"></x-markdown>
+									<p class="text-xs text-content-dimmed" x-show="report.cost" x-text="`{{ __('Written once for everyone who sees this meeting · :credits credits')|e('js') }}`.replace(':credits', report.cost)"></p>
+								</div>
+							</template>
+
+							<template x-if="!report && (reportState === 'loading' || writingReport === preview.id)">
+								<div class="flex flex-col gap-2" role="status">
+									<p class="text-sm text-content-dimmed" x-show="writingReport === preview.id">{{ __('Portia is writing the report…') }}</p>
+									<div class="h-4 loading"></div>
+									<div class="h-4 loading"></div>
+									<div class="w-2/3 h-4 loading"></div>
+								</div>
+							</template>
+
+							<template x-if="!report && reportState === 'none' && writingReport !== preview.id">
+								<div class="flex flex-col gap-3 items-start">
+									<p class="text-sm text-content-dimmed">{{ __('No report yet. Portia writes one report, shared with everyone who sees this meeting. Its cost shows once it is written.') }}</p>
+									<button type="button" class="button button-sm button-accent" @click="writeReport()">
+										<i class="ti ti-sparkles"></i>{{ p__('button', 'Write the report') }}
+									</button>
+								</div>
+							</template>
+						</section>
+					</template>
+
+					<div class="flex flex-col gap-2 min-w-0" :class="kind() === 'meeting' ? 'lg:sticky lg:top-4 lg:overflow-y-auto lg:max-h-[calc(100vh-12rem)]' : ''">
+					{# A dictated note reads better as clean text (lot 2, 29/10). #}
+					<template x-if="kind() === 'dictation'">
+						<div class="flex flex-wrap gap-3 items-center p-4 box">
+							<i class="text-xl ti ti-text-recognition text-content-dimmed"></i>
+							<p class="text-sm grow">{{ __('A dictated note: Portia can turn it into clean text, with punctuation and paragraphs.') }}</p>
+							<button type="button" class="button button-sm button-outline" :processing="activeTranscriptionAction === 'clean_text'" @click="runTranscriptionAction(preview, 'clean_text')">
+								{% include "/snippets/spinner.twig" %}
+								<span>{{ p__('button', 'Clean text') }}</span>
+							</button>
+						</div>
+					</template>
 
 					<template x-if="viewSegments">
 						<div class="flex flex-col gap-4 box" data-density="comfortable">
@@ -263,6 +324,13 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 										<button type="button" class="button button-xs button-outline" x-show="canSayItsMe(speaker)" @click="itsMe(speaker)">
 											{{ p__('button', "It's me") }}
 										</button>
+										{# A first name heard in the meeting, applied only once confirmed (29/10). #}
+										<template x-if="speakerSuggestion(speaker)">
+											<button type="button" class="button button-xs button-outline" @click="renameSpeaker(speaker, speakerSuggestion(speaker).name)" x-tooltip.raw="{{ __('Heard in the meeting: click to confirm')|e('html_attr') }}">
+												<i class="ti ti-ear"></i>
+												<span x-text="`{{ __('Is it :name? (:time)')|e('js') }}`.replace(':name', speakerSuggestion(speaker).name).replace(':time', speakerSuggestion(speaker).at)"></span>
+											</button>
+										</template>
 										<div class="flex gap-2 items-center ms-auto" x-tooltip.raw="{{ __('Share of the speaking time')|e('html_attr') }}">
 											<div class="overflow-hidden w-24 h-1.5 rounded-full bg-line-dimmed">
 												<div class="h-full rounded-full bg-content" :style="`width: ${talkShare(speaker)}%`"></div>
@@ -312,6 +380,8 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 							<span class="font-normal select-none">{{ p__('button', 'View segments') }}</span>
 						</label>
+					</div>
+					</div>
 					</div>
 				</div>
 			</template>
@@ -442,7 +512,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 				<button type="button" class="button button-outline button-sm" @click="discardRecovered()">{{ __('Delete') }}</button>
 				<button type="button" class="button button-accent button-sm" @click="recover()">{{ __('Recover') }}</button>
 			</div>
-			{% include "/snippets/audio-capture.twig" %}
+			{% include "/snippets/audio-capture.twig" with {kinds: true} %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

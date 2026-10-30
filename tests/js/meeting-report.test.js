@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { linkTimes, recordingKind, secondsOf } from '../../resources/assets/js/app/meeting-report.js';
+
+describe('meeting report (29/10)', () => {
+    it('keeps the chosen kind, else guesses it from the voices', () => {
+        expect(recordingKind({ meta: { kind: 'other' } })).toBe('other');
+        expect(recordingKind({ meta: { kind: 'nonsense' }, content: { segments: [{ speaker: 'A' }, { speaker: 'B' }] } })).toBe('meeting');
+        expect(recordingKind({ content: { segments: [{ speaker: 'A' }, { speaker: 'A' }] } })).toBe('dictation');
+        expect(recordingKind(null)).toBe('dictation');
+    });
+
+    it('turns the times of the report into links to the moment', () => {
+        expect(secondsOf('12:34')).toBe(754);
+        expect(secondsOf('01:02:03')).toBe(3723);
+        expect(linkTimes('Budget validé. [12:34] Voir [01:02:03].'))
+            .toBe('Budget validé. [12:34](#t=754) Voir [01:02:03](#t=3723).');
+        expect(linkTimes('Déjà [12:34](#t=754), pas [A] ni [123:45].')).toBe('Déjà [12:34](#t=754), pas [A] ni [123:45].');
+    });
+});
