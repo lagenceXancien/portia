@@ -55,6 +55,11 @@ export function transcriberView() {
         talkShare(speaker) {
             return Math.round((talkShares(this.preview?.content?.segments)[speaker] || 0) * 100);
         },
+        /** The list opens downwards, over the capture box, as tall as the screen leaves room for. */
+        openSpeakerMenu(speaker, input) {
+            const room = window.innerHeight - input.getBoundingClientRect().bottom - 16;
+            this.speakerMenu = { speaker, query: input.value, room: Math.min(256, Math.max(120, room)) };
+        },
         speakerChoices() {
             return this.speakerMenu ? matchingPeople(this.people, this.speakerMenu.query) : [];
         },

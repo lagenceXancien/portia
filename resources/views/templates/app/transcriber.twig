@@ -336,11 +336,11 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 											<input type="text" class="w-full input input-sm" maxlength="60" autocomplete="off" :id="`speaker-${speaker}`"
 												:value="preview.meta?.speakers?.[speaker] || ''"
 												:placeholder="`{{ __('Speaker :name')|e('js') }}`.replace(':name', speaker)"
-												@focus="speakerMenu = { speaker, query: $event.target.value }"
-												@input="speakerMenu = { speaker, query: $event.target.value }"
+												@focus="openSpeakerMenu(speaker, $event.target)"
+												@input="openSpeakerMenu(speaker, $event.target)"
 												@keydown.escape="speakerMenu = null"
 												@change="renameSpeaker(speaker, $event.target.value)">
-											<ul class="menu w-full max-h-64 overflow-y-auto" :data-open="speakerMenu?.speaker === speaker && speakerChoices().length ? true : null">
+											<ul class="menu z-50 w-full overflow-y-auto" :style="`max-height: ${speakerMenu?.room || 256}px`" :data-open="speakerMenu?.speaker === speaker && speakerChoices().length ? true : null">
 												<template x-for="person in speakerChoices()" :key="person.id">
 													<li>
 														<button type="button" class="w-full menu-item" @pointerdown.prevent @click="pickSpeakerPerson(speaker, person)">
