@@ -14,7 +14,12 @@ use Access\Domain\ValueObjects\AccessScope;
 use Access\Domain\ValueObjects\PrincipalType;
 use Access\Domain\ValueObjects\PublicationState;
 use Access\Domain\ValueObjects\ResourceType;
+use Ai\Application\Services\MeetingReportService;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Psr\Log\LoggerInterface;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role as PlatformRole;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -34,7 +39,28 @@ final class AccessDecisionService
         private ?AdminOverrideAuditService $adminAudit = null,
         private ?LoggerInterface $logger = null,
         private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private ?LibraryItemRepositoryInterface $items = null,
     ) {
+    }
+
+    /** A meeting's shared report is decided as its meeting is (29/10). */
+    private function governing(object $resource): object
+    {
+        $meetingId = $resource instanceof DocumentEntity ? $resource->getMeta(MeetingReportService::META) : null;
+        if (!is_string($meetingId) || $meetingId === '' || $this->items === null) {
+            return $resource;
+        }
+
+        try {
+            $meeting = $this->items->ofId(new Id($meetingId));
+        } catch (\Throwable) {
+            return $resource;
+        }
+
+        return $meeting instanceof TranscriptionEntity
+            && $meeting->getWorkspace()->getId()->equals($resource->getWorkspace()->getId())
+            ? $meeting
+            : $resource;
     }
 
     public function beginRequest(): void
@@ -61,6 +87,7 @@ final class AccessDecisionService
         ?ResourceType $type = null,
         ?AccessCapability $requestedCapability = null,
     ): AccessDecision {
+        $resource = $this->governing($resource);
         $descriptor = $this->descriptors->describe($resource, $type);
 
         $isAdmin = $user->getRole() === PlatformRole::ADMIN;

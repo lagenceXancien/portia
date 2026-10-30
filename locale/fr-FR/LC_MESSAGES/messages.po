@@ -48004,3 +48004,63 @@ msgstr "C’est moi"
 
 msgid "Share of the speaking time"
 msgstr "Part du temps de parole"
+
+msgctxt "heading"
+msgid "Meeting report"
+msgstr "Compte rendu"
+
+msgid "Meeting report"
+msgstr "Compte rendu"
+
+msgid "Written once for everyone who sees this meeting · :credits credits"
+msgstr "Écrit une fois pour tous ceux qui voient la réunion · :credits crédits"
+
+msgid "Portia is writing the report…"
+msgstr "Portia écrit le compte rendu…"
+
+msgid "No report yet. Portia writes one report, shared with everyone who sees this meeting. Its cost shows once it is written."
+msgstr "Pas encore de compte rendu. Portia en écrit un seul, partagé avec tous ceux qui voient la réunion. Son coût s’affiche une fois écrit."
+
+msgctxt "button"
+msgid "Write the report"
+msgstr "Écrire le compte rendu"
+
+msgid "A dictated note: Portia can turn it into clean text, with punctuation and paragraphs."
+msgstr "Une note dictée : Portia peut en faire un texte propre, ponctué et en paragraphes."
+
+msgctxt "button"
+msgid "Clean text"
+msgstr "Texte propre"
+
+msgid "Clean text"
+msgstr "Texte propre"
+
+msgid "A note you dictate alone"
+msgstr "Une note que vous dictez seul"
+
+msgid "What you record"
+msgstr "Ce que vous enregistrez"
+
+msgctxt "button"
+msgid "Meeting"
+msgstr "Réunion"
+
+msgctxt "button"
+msgid "Dictated note"
+msgstr "Note dictée"
+
+msgctxt "button"
+msgid "Other"
+msgstr "Autre"
+
+msgid "What was recorded"
+msgstr "Ce qui a été enregistré"
+
+msgid "Heard in the meeting: click to confirm"
+msgstr "Entendu pendant la réunion : cliquez pour confirmer"
+
+msgid "Is it :name? (:time)"
+msgstr "C’est :name ? (:time)"
+
+msgid "The report could not be written."
+msgstr "Le compte rendu n’a pas pu être écrit."

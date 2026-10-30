@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
+import { linkTimes, recordingKind } from './meeting-report.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -81,7 +82,76 @@ export function transcriberView() {
             const speaker_members = { ...(this.preview.meta?.speaker_members || {}), [speaker]: person?.id || '' };
             this.preview.meta = { ...(this.preview.meta || {}), speakers, speaker_members };
             try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers, speaker_members } }); }
-            catch { toast.error(__('The name could not be saved.')); }
+            catch { toast.error(__('The name could not be saved.')); return; }
+            // The report takes the new name without being written again.
+            if (this.report) this.loadReport();
+        },
+        /** A first name Portia heard for a voice nobody named yet, to confirm (29/10). */
+        speakerSuggestion(speaker) {
+            return this.preview?.meta?.speakers?.[speaker] ? null : this.preview?.meta?.speaker_suggestions?.[speaker] || null;
+        },
+
+        /** The meeting's shared report (29/10): null, or {id, markdown, cost}. */
+        report: null,
+        reportState: 'idle', // 'idle' | 'loading' | 'none'
+        /** The meeting whose report is being written, so that it is paid once. */
+        writingReport: null,
+        /** The kind the microphone records, remembered for next time. */
+        micKind: (() => { try { return localStorage.getItem('meetings.micKind') || 'meeting'; } catch { return 'meeting'; } })(),
+        setMicKind(kind) {
+            this.micKind = kind;
+            try { localStorage.setItem('meetings.micKind', kind); } catch { /* private window */ }
+        },
+        kind() {
+            return recordingKind(this.preview);
+        },
+        setKind(kind) {
+            if (!this.preview?.id) return;
+            this.preview.meta = { ...(this.preview.meta || {}), kind };
+            api.post(`/library/transcriptions/${this.preview.id}`, { meta: { kind } });
+            if (kind === 'meeting' && !this.report) this.loadReport();
+        },
+        reportHtml() {
+            return linkTimes(this.report?.markdown);
+        },
+        /** A time in the report plays its moment. */
+        playReportTime(event) {
+            const link = event.target.closest('a[href^="#t="]');
+            if (!link) return;
+            event.preventDefault();
+            this.$refs.previewWave?.seekTo(Number(link.getAttribute('href').slice(3)));
+        },
+        async loadReport() {
+            const id = this.preview?.id;
+            if (!id || this.kind() !== 'meeting' || this.writingReport === id) return;
+            if (!this.report) this.reportState = 'loading';
+            try {
+                const response = await api.get(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch {
+                if (this.preview?.id === id) { this.report = null; this.reportState = 'none'; }
+            }
+        },
+        /** Written once for everyone who sees the meeting; its cost shows once written. */
+        async writeReport() {
+            const id = this.preview?.id;
+            if (!id || this.writingReport === id) return;
+            this.writingReport = id;
+            try {
+                const response = await api.post(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch {
+                if (this.preview?.id === id) this.reportState = 'none';
+                toast.error(__('The report could not be written.'));
+            } finally {
+                this.writingReport = null;
+            }
+        },
+        showReport(data) {
+            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost } : null;
+            this.reportState = this.report ? 'idle' : 'none';
+            // The meeting as the server has it now: the first names heard come with the report.
+            if (data?.meta) this.preview.meta = { ...(this.preview.meta || {}), ...data.meta };
         },
         guardLeaving() {
             // Hosted, the page around it guards leaving, for its own work and this recording alike (t24).
@@ -160,12 +230,20 @@ export function transcriberView() {
 
         init() {
             if (!transcription && !embedded) { readBackup().then((backup) => { this.recovered = backup; }); }
+            let shown = this.preview?.id;
             this.$watch('preview', (value) => {
                 // Update the item in the history list
                 if (value) {
                     this.$store.recents.upsert(value);
                 }
+                if (value?.id !== shown) {
+                    shown = value?.id;
+                    this.report = null;
+                    this.reportState = 'idle';
+                    if (!embedded) this.loadReport();
+                }
             });
+            if (!embedded) this.loadReport();
         },
 
         /** @param {File} file */
@@ -758,9 +836,13 @@ export function transcriberView() {
                 if (this.backupId !== undefined) clearBackup(this.backupId);
                 this.backupId = undefined;
                 let captureMetaSaved = true;
+                // An online meeting is a meeting; the microphone records what was chosen; an import is guessed (29/10).
+                const kind = this.captureMode === 'online' ? 'meeting'
+                    : (this.captureMode === 'mic' ? this.micKind : recordingKind(transcription));
 
-                if (this.captureMarkers.length || this.captureNotes.trim()) {
+                if (this.captureMarkers.length || this.captureNotes.trim() || typeof this.onGenerated !== 'function') {
                     const meta = {
+                        kind,
                         notes: this.captureNotes,
                         markers: JSON.stringify(this.captureMarkers),
                     };
@@ -792,6 +874,8 @@ export function transcriberView() {
                 } else {
                     this.$store.recents.add(transcription);
                     this.select(transcription);
+                    // A meeting's report is written as soon as it is transcribed (decision 1, 29/10).
+                    if (kind === 'meeting' && !transcription.is_temporary) this.writeReport();
                 }
 
                 if (el?.reset) {
