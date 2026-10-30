@@ -90,6 +90,7 @@ final class MeetingReportTest extends TestCase
         $handler->handle($this->request($workspace, $user, $meeting, 'POST'));
         self::assertStringEndsWith('never in the language of these instructions.', $prompt);
         self::assertStringContainsString('« Bonjour. Merci Koffi. »', $prompt);
+        self::assertStringContainsString('In French: En bref, Décisions', $prompt);
 
         $again = $handler->handle(
             $this->request($workspace, $user, $meeting, 'POST')->withParsedBody(['rewrite' => true])

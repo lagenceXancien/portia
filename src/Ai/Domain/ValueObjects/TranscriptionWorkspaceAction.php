@@ -99,13 +99,16 @@ enum TranscriptionWorkspaceAction: string
 
             self::MEETING_REPORT => implode("\n", [
                 'Write the meeting report in the language spoken in the transcription, headings included.',
-                'Use this structure, with these headings translated into that language:',
-                '## In brief (two or three sentences: what was discussed and what came out of it)',
-                '## Decisions (one bullet per decision)',
-                '## Actions (one bullet per action: what, who, when if said)',
-                '## Discussion (the main topics, short paragraphs)',
-                '## Open questions',
-                'Leave out a section that would be empty, except « In brief ».',
+                'Use five sections with a ## heading each, in this order:',
+                '1. two or three sentences: what was discussed and what came out of it;',
+                '2. the decisions, one bullet each;',
+                '3. the actions, one bullet each: what, who, when if said;',
+                '4. the main topics, in short paragraphs;',
+                '5. the open questions.',
+                'Name the sections in the language of the meeting. In French: En bref, Décisions, Actions, '
+                    . 'Discussion, Questions ouvertes. In English: In brief, Decisions, Actions, Discussion, '
+                    . 'Open questions. In any other language: the same words, translated.',
+                'Leave out a section that would be empty, except the first.',
                 'End each decision, action and important claim with the time it is said, in square brackets, '
                     . 'exactly as written in the transcription, e.g. [12:34] or [01:02:03].',
                 'Refer to a voice exactly as the transcription names it (« Speaker A » stays « Speaker A »); '
