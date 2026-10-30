@@ -43,6 +43,7 @@ Transcription:
 <<<TRANSCRIPTION
 %s
 TRANSCRIPTION>>>
+%s
 PROMPT;
 
         return trim(sprintf(
@@ -51,8 +52,34 @@ PROMPT;
             $action->value,
             $action->promptTask(),
             $captureContext !== '' ? $captureContext : 'None.',
-            $this->context->transcription($transcription)
+            $this->context->transcription($transcription),
+            $this->languageReminder($transcription, $action)
         ));
+    }
+
+    /**
+     * Meetings separated by voice come back without a language, and these
+     * instructions are in English: the model then sometimes follows them
+     * rather than the meeting. The last word goes to the meeting (30/10).
+     */
+    private function languageReminder(
+        TranscriptionEntity $transcription,
+        TranscriptionWorkspaceAction $action,
+    ): string {
+        $own = [TranscriptionWorkspaceAction::MEETING_REPORT, TranscriptionWorkspaceAction::CLEAN_TEXT];
+        if (!in_array($action, $own, true)) {
+            return '';
+        }
+
+        $content = $transcription->getContent();
+        $spoken = $content->language ? 'Language spoken: ' . $content->language . '. ' : '';
+
+        return sprintf(
+            "\n%sThe people speak the language of this excerpt: « %s ». "
+            . 'Write every word, headings included, in that language, never in the language of these instructions.',
+            $spoken,
+            mb_substr(trim($content->text), 0, 200)
+        );
     }
 
     public function title(

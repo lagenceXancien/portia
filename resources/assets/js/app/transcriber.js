@@ -126,13 +126,47 @@ export function transcriberView() {
         reportHtml() {
             return linkTimes(this.report?.markdown);
         },
-        /** A time in the report plays its moment. */
+        /** The time in the report that is playing, and what it reads at rest. */
+        playingTime: null,
+        /** A time in the report plays its moment; clicked again, it stops. */
         playReportTime(event) {
             const link = event.target.closest('a[href^="#t="]');
             if (!link) return;
             event.preventDefault();
-            this.$refs.previewWave?.seekTo(Number(link.getAttribute('href').slice(3)));
-            this.$refs.previewWave?.wave?.play();
+            const wave = this.$refs.previewWave;
+            if (this.playingTime?.link === link) {
+                wave?.wave?.pause();
+                return;
+            }
+            this.stopReportTime();
+            this.playingTime = { link, label: link.textContent };
+            link.toggleAttribute('data-playing', true);
+            wave?.seekTo(Number(link.getAttribute('href').slice(3)));
+            wave?.wave?.play();
+        },
+        stopReportTime() {
+            if (!this.playingTime) return;
+            this.playingTime.link.toggleAttribute('data-playing', false);
+            this.playingTime.link.textContent = this.playingTime.label;
+            this.playingTime = null;
+        },
+        /** Wrong report? Written again, over the edits: the page has asked first. */
+        async rewriteReport() {
+            const id = this.preview?.id;
+            if (!id || this.writingReport === id) return;
+            window.modal.close();
+            this.tab = 'report';
+            this.report = null;
+            this.writingReport = id;
+            try {
+                const response = await api.post(`/library/transcriptions/${id}/report`, { rewrite: true }, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch {
+                toast.error(__('The report could not be written.'));
+                if (this.preview?.id === id) this.loadReport();
+            } finally {
+                this.writingReport = null;
+            }
         },
         async loadReport() {
             const id = this.preview?.id;

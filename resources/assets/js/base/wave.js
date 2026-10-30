@@ -195,6 +195,7 @@ export class WaveElement extends HTMLElement {
 
         this.wave.on('pause', () => {
             this.setAttribute('state', "paused");
+            this.dispatchEvent(new CustomEvent('paused'));
 
             if (!WaveElement.nowPlaying && WaveElement.audioContext) {
                 WaveElement.audioContext.suspend().catch(() => { });

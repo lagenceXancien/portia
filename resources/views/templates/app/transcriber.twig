@@ -197,7 +197,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 			<template x-if="preview && !isProcessing">
 				<div class="flex flex-col gap-4">
-					{% include "snippets/audio.twig" with {src: 'preview.input_file.url', attributes: 'x-ref="previewWave" @audioprocess="previewTime = $event.detail.time"'} %}
+					{% include "snippets/audio.twig" with {src: 'preview.input_file.url', attributes: 'x-ref="previewWave" @paused="stopReportTime()" @audioprocess="previewTime = $event.detail.time; if (playingTime) playingTime.link.textContent = getReadableDuration(previewTime)"'} %}
 
 					{# One thing at a time, as in Folders: the report first for a meeting (30/10). #}
 					<div class="flex gap-4 justify-between items-center">
@@ -405,6 +405,17 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	</div>
 
 	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
+
+	{% include "sections/delete-modal.twig" with {
+		name: 'rewrite-report-modal',
+		heading: p__('heading', 'Write the report again'),
+		resource: 'preview',
+		action: 'rewriteReport()',
+		processing: 'false',
+		confirm_label: p__('button', 'Write again'),
+		message: __('Do you really want to write the report again?'),
+		details: __('Portia writes it anew from the transcript, for everyone who sees this meeting. The edits made to it are replaced, and it is charged like a new report.')
+	} %}
 
 	{% include "sections/delete-modal.twig" with {
 		heading: p__('heading', 'Delete transcription'),

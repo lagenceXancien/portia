@@ -19,7 +19,8 @@ use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * The meeting's shared report (29/10): GET reads it, POST writes it once.
+ * The meeting's shared report (29/10): GET reads it, POST writes it once,
+ * or again with `rewrite`.
  * Whoever sees the meeting sees the report; writing it needs the right to
  * edit the meeting, as it is paid once for everyone.
  */
@@ -54,9 +55,9 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
         );
 
         $report = $this->reports->find($meeting);
-        // A private-mode meeting leaves no shared report behind.
-        if ($report === null && $write && !$meeting->isTemporary()) {
-            $report = $this->writer->write($meeting, $workspace);
+        if ($write) {
+            $again = !empty(((object) $request->getParsedBody())->rewrite);
+            $report = $this->writer->ensure($report, $meeting, $workspace, $again);
         }
 
         if ($report === null) {
