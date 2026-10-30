@@ -131,7 +131,8 @@ final class MeetingReportService
 
         $value = $this->formatter->ensureEditorValue($report->getEditorValue(), $report->getContent()->value ?? '');
         array_walk_recursive($value, static function (mixed &$leaf, mixed $key) use ($replace): void {
-            if ($key === 'text' && is_string($leaf)) {
+            // Paragraphs keep their text under « text », list items under a number.
+            if (is_string($leaf) && $key !== 'id' && $key !== 'type') {
                 $leaf = $replace($leaf);
             }
         });

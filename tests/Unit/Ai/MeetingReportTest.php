@@ -53,6 +53,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 final class MeetingReportTest extends TestCase
 {
     private const REPORT = "## En bref\n\nSpeaker A présente le budget, Koffi valide. [00:04]\n\n"
+        . "## Actions\n\n- Koffi envoie le devis. [00:09]\n\n"
         . "<!-- speakers: {\"A\": {\"name\": \"Awa\", \"at\": \"00:04\"}, \"B\": {\"name\": \"Kofi\", \"at\": \"00:09\"}} -->";
 
     public function testWrittenOnceThenRenamedWithoutBeingWrittenAgain(): void
@@ -70,12 +71,13 @@ final class MeetingReportTest extends TestCase
         // Only the voice nobody named gets a suggestion.
         self::assertSame(['A' => ['name' => 'Awa', 'at' => '00:04']], $meeting->getMeta('speaker_suggestions'));
 
-        $meeting->addMeta('speakers', ['A' => 'Awa Diop', 'B' => 'Koffi']);
+        $meeting->addMeta('speakers', ['A' => 'Awa Diop', 'B' => 'Koffi Yao']);
         $read = $handler->handle($this->request($workspace, $user, $meeting, 'GET'));
         $payload = json_decode((string) $read->getBody(), true);
 
         self::assertSame(200, $read->getStatusCode());
-        self::assertStringContainsString('Awa Diop présente le budget, Koffi valide. [00:04]', $payload['markdown']);
+        self::assertStringContainsString('Awa Diop présente le budget, Koffi Yao valide. [00:04]', $payload['markdown']);
+        self::assertStringContainsString('Koffi Yao envoie le devis. [00:09]', $payload['markdown']);
     }
 
     public function testEveryAccessDecisionOnTheReportIsTheMeetingsOne(): void
