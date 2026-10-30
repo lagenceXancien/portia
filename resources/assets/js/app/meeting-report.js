@@ -29,6 +29,18 @@ export function linkTimes(markdown) {
     );
 }
 
+/** A task made from an action comes back to it by its key. */
+export function taskForAction(tasks, action) {
+    return (tasks || []).find((task) => task.action === action.key) || null;
+}
+
+/** The meeting's tasks that no longer match an action, after the report was written again. */
+export function otherTasks(tasks, actions) {
+    const keys = new Set((actions || []).map((action) => action.key));
+
+    return (tasks || []).filter((task) => task.readable && !keys.has(task.action));
+}
+
 /** The tab to show: the one picked while it applies, else the report, else the transcript. */
 export function openTab(picked, open) {
     if (picked === 'transcript' || open[picked]) return picked;

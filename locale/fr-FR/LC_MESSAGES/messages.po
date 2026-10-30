@@ -48092,3 +48092,58 @@ msgstr "Portia le réécrit à partir de la transcription, pour tous ceux qui vo
 msgctxt "button"
 msgid "Open the transcript in the editor"
 msgstr "Ouvrir la transcription dans l’éditeur"
+
+msgctxt "heading"
+msgid "Actions"
+msgstr "Actions"
+
+msgctxt "button"
+msgid "Create the task"
+msgstr "Créer la tâche"
+
+msgctxt "heading"
+msgid "Create the task"
+msgstr "Créer la tâche"
+
+msgctxt "heading"
+msgid "Other tasks from this meeting"
+msgstr "Autres tâches issues de la réunion"
+
+msgctxt "input-value"
+msgid "Choose a project"
+msgstr "Choisir un projet"
+
+msgctxt "input-value"
+msgid "Nobody yet"
+msgstr "Personne pour l’instant"
+
+msgctxt "label"
+msgid "Project"
+msgstr "Projet"
+
+msgid "Play this moment"
+msgstr "Écouter ce moment"
+
+msgid "Task created"
+msgstr "Tâche créée"
+
+msgid "Owner to be set"
+msgstr "Responsable à préciser"
+
+msgid "From the meeting “:title”"
+msgstr "Issue de la réunion « :title »"
+
+msgid "This report was written before the actions were picked out. Write it again to list them here."
+msgstr "Ce compte rendu a été écrit avant le repérage des actions. Réécrivez-le pour les afficher ici."
+
+msgid "No action in this meeting."
+msgstr "Aucune action dans cette réunion."
+
+msgid "Create a project folder before adding a task."
+msgstr "Créez un dossier projet avant d’ajouter une tâche."
+
+msgid ":name cannot see this project. Share it with them, or choose someone else."
+msgstr ":name ne voit pas ce projet. Partagez-le avec cette personne, ou choisissez quelqu’un d’autre."
+
+msgid "This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them."
+msgstr "Cette personne ne voit pas la réunion : elle recevra la tâche, mais le lien vers la réunion restera fermé pour elle."

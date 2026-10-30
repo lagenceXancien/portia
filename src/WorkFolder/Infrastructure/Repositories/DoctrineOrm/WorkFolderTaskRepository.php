@@ -114,6 +114,16 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         });
     }
 
+    /** ponytail: a scan within the workspace's tasks; an indexed column if they ever number in the tens of thousands. */
+    #[Override]
+    public function filterByMeeting(string $meetingId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($meetingId) {
+            $qb->andWhere(self::ALIAS . '.metadata LIKE :meeting')
+                ->setParameter(':meeting', '%' . $meetingId . '%');
+        });
+    }
+
     #[Override]
     public function withOverviewRelations(): static
     {

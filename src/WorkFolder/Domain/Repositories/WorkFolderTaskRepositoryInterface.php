@@ -37,6 +37,9 @@ interface WorkFolderTaskRepositoryInterface extends RepositoryInterface
     /** The tasks someone must do (trou n°8). */
     public function filterByAssignee(Id $userId): static;
 
+    /** The tasks created from a meeting (lot 3, 30/10): metadata.meeting_id. */
+    public function filterByMeeting(string $meetingId): static;
+
     public function withOverviewRelations(): static;
 
     public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static;

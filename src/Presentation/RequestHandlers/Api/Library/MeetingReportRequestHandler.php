@@ -69,6 +69,7 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
             'id' => $report->getId(),
             'markdown' => $this->reports->markdown($report),
             'cost' => $report->getCost(),
+            'actions' => $report->getMeta(MeetingReportService::ACTIONS),
             // The meeting's meta as it is now, with the first names heard.
             'meta' => $meeting->getMeta(),
         ]);

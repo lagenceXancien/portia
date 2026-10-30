@@ -28,6 +28,9 @@ final class MeetingReportService
     /** On the report: how each voice was written in it, A => "Speaker A". */
     public const LABELS = 'speaker_labels';
 
+    /** On the report: its actions, {key, title, voice, due, at} (lot 3, 30/10). */
+    public const ACTIONS = 'actions';
+
     public function __construct(
         private LibraryItemRepositoryInterface $items,
         private EditorDocumentFormatter $formatter,
@@ -130,16 +133,25 @@ final class MeetingReportService
         };
 
         $value = $this->formatter->ensureEditorValue($report->getEditorValue(), $report->getContent()->value ?? '');
-        array_walk_recursive($value, static function (mixed &$leaf, mixed $key) use ($replace): void {
-            // Paragraphs keep their text under « text », list items under a number.
-            if (is_string($leaf) && !in_array($key, ['id', 'type'], true)) {
-                $leaf = $replace($leaf);
-            }
-        });
-        $report->setEditorValue($value);
+        $report->setEditorValue(self::renamed($value, $replace));
+        $report->addMeta(self::ACTIONS, self::renamed($report->getMeta(self::ACTIONS), $replace));
         $report->setContent(new Content($replace((string) ($report->getContent()->value ?? ''))));
         $report->addMeta(self::LABELS, $after);
 
         return true;
+    }
+
+    /** Paragraphs keep their text under « text », list items under a number. */
+    private static function renamed(mixed $value, callable $replace): mixed
+    {
+        if (is_array($value)) {
+            array_walk_recursive($value, static function (mixed &$leaf, mixed $key) use ($replace): void {
+                if (is_string($leaf) && !in_array($key, ['id', 'type', 'key', 'voice', 'due', 'at'], true)) {
+                    $leaf = $replace($leaf);
+                }
+            });
+        }
+
+        return $value;
     }
 }

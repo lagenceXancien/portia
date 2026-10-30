@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkTimes, openTab, recordingKind, secondsOf } from '../../resources/assets/js/app/meeting-report.js';
+import { linkTimes, openTab, otherTasks, recordingKind, secondsOf, taskForAction } from '../../resources/assets/js/app/meeting-report.js';
 
 describe('meeting report (29/10)', () => {
     it('keeps the chosen kind, else guesses it from the voices', () => {
@@ -15,6 +15,13 @@ describe('meeting report (29/10)', () => {
         expect(linkTimes('Budget validé. [12:34] Voir [01:02:03].'))
             .toBe('Budget validé. [12:34](#t=754) Voir [01:02:03](#t=3723).');
         expect(linkTimes('Déjà [12:34](#t=754), pas [A] ni [123:45].')).toBe('Déjà [12:34](#t=754), pas [A] ni [123:45].');
+    });
+
+    it('finds the task of an action, and the tasks left without one', () => {
+        const tasks = [{ action: 'k1', readable: true }, { action: 'gone', readable: true }, { action: 'hid', readable: false }];
+        expect(taskForAction(tasks, { key: 'k1' })).toBe(tasks[0]);
+        expect(taskForAction(tasks, { key: 'k2' })).toBeNull();
+        expect(otherTasks(tasks, [{ key: 'k1' }])).toEqual([tasks[1]]);
     });
 
     it('opens a meeting on its report and leaves a tab that no longer applies', () => {

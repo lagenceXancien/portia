@@ -4,7 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { linkTimes, openTab, recordingKind } from './meeting-report.js';
+import { linkTimes, openTab, otherTasks, recordingKind, secondsOf, taskForAction } from './meeting-report.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -124,9 +124,104 @@ export function transcriberView() {
         currentTab() {
             return openTab(this.tab, {
                 report: this.kind() === 'meeting',
+                actions: this.kind() === 'meeting' && Boolean(this.report),
                 speakers: this.speakers().length > 0,
                 notes: this.hasNotes(),
             });
+        },
+        /** The tasks made from this meeting (lot 3), and who sees it. */
+        meetingTasks: [],
+        meetingSeeing: [],
+        taskDraft: null,
+        taskAssignees: [],
+        isCreatingTask: false,
+        async loadMeetingTasks() {
+            const id = this.preview?.id;
+            if (!id) return;
+            try {
+                const response = await api.get(`/library/transcriptions/${id}/tasks`, {}, { errorHandler: false });
+                if (this.preview?.id !== id) return;
+                this.meetingTasks = response.data.data || [];
+                this.meetingSeeing = response.data.seeing || [];
+            } catch { /* the actions stay usable */ }
+        },
+        actionTask(action) {
+            return taskForAction(this.meetingTasks, action);
+        },
+        tasksWithoutAction() {
+            return otherTasks(this.meetingTasks, this.report?.actions);
+        },
+        taskStatus(status) {
+            return { todo: __('To do'), in_progress: __('In progress'), waiting: __('Waiting'), done: __('Done'), cancelled: __('Cancelled') }[status] || status;
+        },
+        actionMeta(action) {
+            const due = action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : null;
+
+            return [action.voice ? this.speakerLabel(action.voice) : __('Owner to be set'), due].filter(Boolean).join(' · ');
+        },
+        projects() {
+            return this.workFolders.filter((folder) => folder.type === 'project');
+        },
+        /** The window of a new task, with who the meeting says it falls to. */
+        openMeetingTask(action) {
+            this.taskDraft = {
+                action: action.key,
+                at: action.at,
+                title: action.title,
+                due_at: action.due || '',
+                priority: 'normal',
+                folder_id: '',
+                assignee_id: '',
+                wanted: (action.voice && this.speakerMember(action.voice)) || null,
+            };
+            this.taskAssignees = [];
+            this.fetchWorkFolders();
+            window.modal.open('meeting-task-modal');
+        },
+        /** Only the people who see the project can be given the task. */
+        async pickTaskFolder() {
+            const draft = this.taskDraft;
+            draft.assignee_id = '';
+            this.taskAssignees = [];
+            if (!draft.folder_id) return;
+            const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
+            this.taskAssignees = response.data.data || [];
+            if (this.taskAssignees.some((person) => person.id === draft.wanted?.id)) draft.assignee_id = draft.wanted.id;
+        },
+        /** The linked member cannot see the project: the page says so rather than dropping them. */
+        taskWantedHidden() {
+            const draft = this.taskDraft;
+
+            return Boolean(draft?.folder_id && draft.wanted && this.taskAssignees.length
+                && !this.taskAssignees.some((person) => person.id === draft.wanted.id));
+        },
+        /** Decision 5: the task keeps its text, the link to the meeting stays closed to them. */
+        taskMeetingClosed() {
+            const id = this.taskDraft?.assignee_id;
+
+            return Boolean(id && !this.meetingSeeing.includes(id));
+        },
+        async createMeetingTask() {
+            const draft = this.taskDraft;
+            if (!draft?.folder_id || !draft.title.trim() || this.isCreatingTask) return;
+            this.isCreatingTask = true;
+            const source = __('From the meeting “:title”').replace(':title', this.preview.title || '');
+            try {
+                await api.post(`/work-folders/${draft.folder_id}/tasks`, {
+                    title: draft.title.trim(),
+                    description: `[${source}${draft.at ? ` · ${draft.at}` : ''}](/app/transcriber/${this.preview.id})`,
+                    priority: draft.priority,
+                    due_at: draft.due_at || null,
+                    assignee_id: draft.assignee_id || null,
+                    metadata: { meeting_id: this.preview.id, meeting_action: draft.action, meeting_at: draft.at },
+                });
+                window.modal.close();
+                toast.success(__('Task created.'));
+                this.taskDraft = null;
+                this.loadMeetingTasks();
+            } finally {
+                this.isCreatingTask = false;
+            }
         },
         reportHtml() {
             return linkTimes(this.report?.markdown);
@@ -154,6 +249,13 @@ export function transcriberView() {
             this.playingTime.link.toggleAttribute('data-playing', false);
             this.playingTime.link.textContent = this.playingTime.label;
             this.playingTime = null;
+        },
+        /** An action's moment, « 12:34 », from its row. */
+        playAt(time) {
+            const wave = this.$refs.previewWave;
+            this.stopReportTime();
+            wave?.seekTo(secondsOf(time));
+            wave?.wave?.play();
         },
         /** Wrong report? Written again, over the edits: the page has asked first. */
         async rewriteReport() {
@@ -200,7 +302,8 @@ export function transcriberView() {
             }
         },
         showReport(data) {
-            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost } : null;
+            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost, actions: data.actions } : null;
+            if (this.report) this.loadMeetingTasks();
             this.reportState = this.report ? 'idle' : 'none';
             // The meeting as the server has it now: the first names heard come with the report.
             if (data?.meta) this.preview.meta = { ...(this.preview.meta || {}), ...data.meta };
@@ -292,6 +395,7 @@ export function transcriberView() {
                     shown = value?.id;
                     this.tab = null;
                     this.report = null;
+                    this.meetingTasks = [];
                     this.reportState = 'idle';
                     if (!embedded) this.loadReport();
                 }

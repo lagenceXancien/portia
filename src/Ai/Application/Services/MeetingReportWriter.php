@@ -41,7 +41,7 @@ final class MeetingReportWriter
     private function write(TranscriptionEntity $meeting, WorkspaceEntity $workspace): DocumentEntity
     {
         $generation = $this->generate($meeting, $workspace);
-        [$text, $suggestions] = self::splitSuggestions($generation->text);
+        [$text, $suggestions, $actions] = $this->split($generation->text, $meeting);
 
         $report = $this->factory->create(
             $meeting,
@@ -55,6 +55,7 @@ final class MeetingReportWriter
         $report->setVisibility($meeting->getVisibility());
         $report->addMeta(MeetingReportService::META, (string) $meeting->getId());
         $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
+        $report->addMeta(MeetingReportService::ACTIONS, $actions);
 
         $this->suggest($meeting, $suggestions);
 
@@ -70,11 +71,12 @@ final class MeetingReportWriter
         WorkspaceEntity $workspace,
     ): DocumentEntity {
         $generation = $this->generate($meeting, $workspace);
-        [$text, $suggestions] = self::splitSuggestions($generation->text);
+        [$text, $suggestions, $actions] = $this->split($generation->text, $meeting);
 
         $report->setContent(new Content($text));
         $report->setEditorValue($this->formatter->markdownToEditorValue($text));
         $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
+        $report->addMeta(MeetingReportService::ACTIONS, $actions);
         $this->suggest($meeting, $suggestions);
 
         $this->writer->charge($workspace, $generation);
@@ -100,27 +102,67 @@ final class MeetingReportWriter
     }
 
     /**
-     * The report without its closing list of heard first names, and that list:
-     * A => {name, at}.
+     * The report without its closing lists, and those lists: the first names
+     * heard, A => {name, at}, and the actions.
      *
-     * @return array{0:string,1:array<string,array{name:string,at:string}>}
+     * @return array{0:string,1:array<string,array{name:string,at:string}>,2:list<array<string,?string>>}
      */
-    private static function splitSuggestions(string $text): array
+    private function split(string $text, TranscriptionEntity $meeting): array
+    {
+        $heard = self::take($text, 'speakers');
+        $actions = self::take($text, 'actions');
+
+        return [trim($text), self::suggestions($heard), $this->actions($actions, $meeting)];
+    }
+
+    /** Takes a closing comment out of the text, and gives what it held. */
+    private static function take(string &$text, string $name): array
+    {
+        if (preg_match('/<!--\s*' . $name . ':\s*(.*?)\s*-->/s', $text, $match) !== 1) {
+            return [];
+        }
+        $text = str_replace($match[0], '', $text);
+
+        return (array) json_decode($match[1], true);
+    }
+
+    private static function suggestions(array $heard): array
     {
         $found = [];
-        if (preg_match('/<!--\s*speakers:\s*(\{.*?\})\s*-->/s', $text, $match) === 1) {
-            $text = str_replace($match[0], '', $text);
-            foreach ((array) json_decode($match[1], true) as $voice => $heard) {
-                $name = is_array($heard) ? trim((string) ($heard['name'] ?? '')) : '';
-                if ($name !== '' && mb_strlen((string) $voice) <= 16) {
-                    $found[(string) $voice] = [
-                        'name' => mb_substr($name, 0, 60),
-                        'at' => mb_substr(trim((string) ($heard['at'] ?? '')), 0, 8),
-                    ];
-                }
+        foreach ($heard as $voice => $person) {
+            $name = is_array($person) ? trim((string) ($person['name'] ?? '')) : '';
+            if ($name !== '' && mb_strlen((string) $voice) <= 16) {
+                $found[(string) $voice] = [
+                    'name' => mb_substr($name, 0, 60),
+                    'at' => mb_substr(trim((string) ($person['at'] ?? '')), 0, 8),
+                ];
             }
         }
 
-        return [trim($text), $found];
+        return $found;
+    }
+
+    /** The key follows the title, so that a task stays on its action when the report is written again. */
+    private function actions(array $listed, TranscriptionEntity $meeting): array
+    {
+        $labels = $this->reports->labels($meeting);
+        $actions = [];
+        foreach ($listed as $action) {
+            $title = is_array($action) ? mb_substr(trim((string) ($action['title'] ?? '')), 0, 255) : '';
+            if ($title === '') {
+                continue;
+            }
+
+            $due = (string) ($action['due'] ?? '');
+            $actions[] = [
+                'key' => substr(md5(mb_strtolower($title)), 0, 12),
+                'title' => $title,
+                'voice' => array_search($action['who'] ?? null, $labels, true) ?: null,
+                'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1 ? $due : null,
+                'at' => mb_substr(trim((string) ($action['at'] ?? '')), 0, 8),
+            ];
+        }
+
+        return $actions;
     }
 }
