@@ -24,8 +24,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * a task given to anyone else keeps its text, its link stays closed to them.
  * A task in a folder the reader cannot see says only that it exists.
  */
-#[Route(path: '/[uuid:id]/tasks', method: RequestMethod::GET)]
-class ListMeetingTasksRequestHandler extends LibraryApi implements RequestHandlerInterface
+#[Route(path: '/library/transcriptions/[uuid:id]/tasks', method: RequestMethod::GET)]
+class ListMeetingTasksRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(
         private LibraryItemAccessControl $accessControl,
