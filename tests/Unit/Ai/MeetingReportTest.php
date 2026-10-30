@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
+use Access\Domain\Services\AccessDecisionService;
+use Access\Domain\Services\AccessResourceDescriptorFactory;
+use Access\Domain\ValueObjects\AccessCapability;
+use Access\Domain\ValueObjects\AccessRole;
 use Ai\Application\Commands\ReadLibraryItemCommand;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\TranscriptionActionDocumentFactory;
@@ -95,6 +101,27 @@ final class MeetingReportTest extends TestCase
 
         $meeting->setVisibility(Visibility::WORKSPACE);
         self::assertTrue($access->isGranted(Permission::LIBRARY_ITEM_READ, $colleague, $report));
+    }
+
+    public function testEveryAccessDecisionOnTheReportIsTheMeetingsOne(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $writer = new UserEntity(new Email('writer@example.test'), new FirstName('Wri'), new LastName('Ter'));
+        $workspace->addUser($writer);
+        $meeting = $this->meeting($workspace, $owner);
+        $report = Fixtures::document($workspace, $writer, 'Report');
+
+        $items = $this->createMock(LibraryItemRepositoryInterface::class);
+        $items->method('ofId')->willReturn($meeting);
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
+        $grants->method('ofResource')->willReturn([]);
+        $grants->method('ofWorkspace')->willReturn([]);
+        $access = new AccessDecisionService($grants, new AccessResourceDescriptorFactory(), items: $items);
+
+        self::assertFalse($access->isGranted(AccessCapability::EDIT, $owner, $report));
+
+        $report->addMeta(MeetingReportService::META, (string) $meeting->getId());
+        self::assertSame(AccessRole::OWNER, $access->decide($owner, $report)->role);
     }
 
     private function handler(
