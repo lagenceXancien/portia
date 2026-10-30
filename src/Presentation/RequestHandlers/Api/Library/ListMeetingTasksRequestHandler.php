@@ -11,6 +11,7 @@ use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
