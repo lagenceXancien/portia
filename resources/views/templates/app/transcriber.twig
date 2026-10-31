@@ -466,6 +466,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
 
+	{% import "/snippets/task-fields.twig" as taskFields %}
 	<modal-element name="meeting-task-modal">
 		<template x-if="taskDraft">
 			<x-form>
@@ -513,67 +514,9 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 							</div>
 						</div>
 
-						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
-							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-user"></i>{{ p__('label', 'Assignee') }}</span>
-							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" @click.stop="taskMenu = taskMenu === 'assignee' ? null : 'assignee'">
-								<template x-if="taskAssigneeName()">
-									<x-avatar class="avatar-xs" :title="taskAssigneeName()"></x-avatar>
-								</template>
-								<span class="truncate" x-text="taskAssigneeName() || `{{ p__('input-value', 'Nobody yet')|e('js') }}`"></span>
-								<i class="text-xs ti ti-chevron-down"></i>
-							</button>
-							<div class="w-72 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'assignee'">
-								<ul>
-									<li>
-										<button type="button" class="menu-item" @click="taskDraft.assignee_id = ''">
-											{{ p__('input-value', 'Nobody yet') }}
-											<i class="ti ti-check ms-auto text-success" x-show="!taskDraft.assignee_id"></i>
-										</button>
-									</li>
-									<template x-for="person in taskAssignees" :key="person.id">
-										<li>
-											<button type="button" class="menu-item" @click="taskDraft.assignee_id = person.id">
-												<x-avatar class="avatar-xs" :title="person.name || person.email"></x-avatar>
-												<span class="truncate" x-text="person.name || person.email"></span>
-												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.assignee_id === person.id"></i>
-											</button>
-										</li>
-									</template>
-								</ul>
-							</div>
-						</div>
-
-						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
-							<label class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed" for="meeting-task-due"><i class="text-lg ti ti-calendar"></i>{{ __('Due date') }}</label>
-							<div class="w-60 max-w-full [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
-								<x-datepicker id="meeting-task-due" placeholder="{{ p__('input-value', 'None') }}" :data-value="taskDraft.due_at || null" @change="taskDraft.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
-							</div>
-						</div>
-
-						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
-							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-flag"></i>{{ p__('label', 'Priority') }}</span>
-							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" @click.stop="taskMenu = taskMenu === 'priority' ? null : 'priority'">
-								<span x-text="{ normal: `{{ p__('input-value', 'Normal priority')|e('js') }}`, urgent: `{{ p__('input-value', 'Urgent priority')|e('js') }}`, high: `{{ p__('input-value', 'High priority')|e('js') }}`, low: `{{ p__('input-value', 'Low priority')|e('js') }}` }[taskDraft.priority]"></span>
-								<i class="text-xs ti ti-chevron-down"></i>
-							</button>
-							<div class="w-56 menu menu-tr" :data-open="taskMenu === 'priority'">
-								<ul>
-									{% for choice in [
-										{value: 'urgent', label: p__('input-value', 'Urgent priority')},
-										{value: 'high', label: p__('input-value', 'High priority')},
-										{value: 'normal', label: p__('input-value', 'Normal priority')},
-										{value: 'low', label: p__('input-value', 'Low priority')},
-									] %}
-										<li>
-											<button type="button" class="menu-item" @click="taskDraft.priority = '{{ choice.value }}'">
-												{{ choice.label }}
-												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.priority === '{{ choice.value }}'"></i>
-											</button>
-										</li>
-									{% endfor %}
-								</ul>
-							</div>
-						</div>
+						{{ taskFields.person('user', p__('label', 'Assignee'), 'taskDraft.assignee_id', 'taskAssignees', 'taskAssigneeName()', p__('input-value', 'Nobody yet'), '!taskDraft.folder_id') }}
+						{{ taskFields.date('meeting-task-due', 'calendar', __('Due date'), 'taskDraft.due_at', p__('input-value', 'None')) }}
+						{{ taskFields.priority('taskDraft.priority', true) }}
 					</div>
 
 					{# Said only when it changes something. #}

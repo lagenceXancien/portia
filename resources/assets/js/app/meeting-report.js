@@ -29,6 +29,25 @@ export function linkTimes(markdown) {
     );
 }
 
+/**
+ * A task from a meeting opens its text on the link to it (lot 3): the window
+ * shows that link on its own, and gives it back when it saves.
+ */
+export function taskOrigin(description) {
+    const text = String(description || '');
+    const found = text.match(/^\[([^\]]+)\]\((\/app\/transcriber\/[^)\s]+)\)\s*/);
+
+    return found
+        ? { link: { label: found[1], href: found[2] }, text: text.slice(found[0].length) }
+        : { link: null, text };
+}
+
+export function withTaskOrigin(link, text) {
+    const rest = String(text || '').trim();
+
+    return link ? `[${link.label}](${link.href})${rest ? `\n\n${rest}` : ''}` : String(text || '');
+}
+
 /** A task made from an action comes back to it by its key. */
 export function taskForAction(tasks, action) {
     return (tasks || []).find((task) => task.action === action.key) || null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkTimes, openTab, otherTasks, recordingKind, secondsOf, taskForAction } from '../../resources/assets/js/app/meeting-report.js';
+import { linkTimes, openTab, otherTasks, recordingKind, secondsOf, taskForAction, taskOrigin, withTaskOrigin } from '../../resources/assets/js/app/meeting-report.js';
 
 describe('meeting report (29/10)', () => {
     it('keeps the chosen kind, else guesses it from the voices', () => {
@@ -22,6 +22,19 @@ describe('meeting report (29/10)', () => {
         expect(taskForAction(tasks, { key: 'k1' })).toBe(tasks[0]);
         expect(taskForAction(tasks, { key: 'k2' })).toBeNull();
         expect(otherTasks(tasks, [{ key: 'k1' }])).toEqual([tasks[1]]);
+    });
+
+    it('shows a task\'s origin apart from its text, and keeps it on saving', () => {
+        const description = '[Issue de la réunion « Budget » · 00:45](/app/transcriber/abc)\n\nRelire avant vendredi';
+        const origin = taskOrigin(description);
+
+        expect(origin.link).toEqual({ label: 'Issue de la réunion « Budget » · 00:45', href: '/app/transcriber/abc' });
+        expect(origin.text).toBe('Relire avant vendredi');
+        expect(withTaskOrigin(origin.link, origin.text)).toBe(description);
+        expect(withTaskOrigin(origin.link, '')).toBe('[Issue de la réunion « Budget » · 00:45](/app/transcriber/abc)');
+
+        expect(taskOrigin('Un texte [avec](lien)')).toEqual({ link: null, text: 'Un texte [avec](lien)' });
+        expect(taskOrigin(null)).toEqual({ link: null, text: '' });
     });
 
     it('opens a meeting on its report and leaves a tab that no longer applies', () => {

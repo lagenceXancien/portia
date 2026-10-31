@@ -816,85 +816,55 @@
 		</modal-element>
 
 		<template x-if="folder.type === 'project'">
+		{% import "/snippets/task-fields.twig" as taskFields %}
 		<modal-element name="work-folder-task-edit">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveTask()">
-					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__('heading', 'Edit task') }}</h2>
+				{# A task reads as an object: its title and text first, then its properties (31/10). #}
+				<form class="flex flex-col gap-6 modal" @submit.prevent="saveTask()" @click="taskMenu = null">
+					<div class="flex gap-3 items-center">
+						<x-avatar icon="list-check"></x-avatar>
+						<div class="min-w-0 grow">
+							<h2 class="text-base font-semibold">{{ p__('heading', 'Edit task') }}</h2>
+							<template x-if="taskEditOrigin">
+								<a class="block text-xs truncate text-content-dimmed hover:text-content" :href="taskEditOrigin.href" x-text="taskEditOrigin.label"></a>
+							</template>
+						</div>
+
+						<a class="flex justify-center items-center rounded-full border border-transparent shrink-0 size-8 bg-line-dimmed hover:border-line" :href="currentTask?.document_href || '#'" x-show="currentTask?.document_href" aria-label="{{ p__('button', 'Open document')|e('html_attr') }}" x-tooltip.raw="{{ p__('button', 'Open document')|e('html_attr') }}">
+							<i class="text-lg ti ti-file-text"></i>
+						</a>
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
-					<div class="grid gap-4">
-						<div>
-							<label for="work-folder-task-edit-title">{{ p__('label', 'Title') }}</label>
-							<input id="work-folder-task-edit-title" type="text" class="mt-2 input" required x-model="taskEditModel.title" placeholder="{{ __('e.g. Approve the first mockup') }}">
-						</div>
+					<div class="flex flex-col gap-2">
+						<label class="sr-only" for="work-folder-task-edit-title">{{ p__('label', 'Title') }}</label>
+						<textarea id="work-folder-task-edit-title" rows="1" required maxlength="255" class="block p-0 w-full text-xl font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed" placeholder="{{ __('e.g. Approve the first mockup') }}" x-model="taskEditModel.title" @keydown.enter.prevent="saveTask()"></textarea>
 
-						<div>
-							<label for="work-folder-task-edit-assignee">{{ p__('label', 'Assignee') }}</label>
-							<select id="work-folder-task-edit-assignee" class="mt-2 input" x-model="taskEditModel.assignee_id">
-								<template x-for="person in taskAssignees" :key="person.id">
-									<option :value="person.id" :selected="person.id === taskEditModel.assignee_id" x-text="person.name || person.email" :data-avatar="''" :data-description="person.name && person.email ? person.email : ''"></option>
-								</template>
-							</select>
-						</div>
-
-						<div>
-							<label for="work-folder-task-edit-description">{{ p__('label', 'Description') }}</label>
-							<textarea id="work-folder-task-edit-description" class="mt-2 input" rows="3" x-model="taskEditModel.description" placeholder="{{ __('Add context, success criteria or blockers') }}"></textarea>
-						</div>
-
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								<label for="work-folder-task-edit-status">{{ p__('label', 'State') }}</label>
-								<select id="work-folder-task-edit-status" class="mt-2 input" x-model="taskEditModel.status">
-									<option value="todo">{{ p__('input-value', 'To do') }}</option>
-									<option value="in_progress">{{ p__('input-value', 'In progress') }}</option>
-									<option value="waiting">{{ p__('input-value', 'Pending') }}</option>
-									<option value="done">{{ p__('input-value', 'Done') }}</option>
-									<option value="cancelled">{{ p__('input-value', 'Canceled') }}</option>
-								</select>
-							</div>
-
-							<div>
-								<label for="work-folder-task-edit-priority">{{ p__('label', 'Priority') }}</label>
-								<select id="work-folder-task-edit-priority" class="mt-2 input" x-model="taskEditModel.priority">
-									<option value="normal">{{ p__('input-value', 'Normal') }}</option>
-									<option value="urgent">{{ p__('input-value', 'Urgent') }}</option>
-									<option value="high">{{ p__('input-value', 'Major') }}</option>
-									<option value="low">{{ p__('input-value', 'Minor') }}</option>
-								</select>
-							</div>
-						</div>
-
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								<label for="work-folder-task-edit-due">{{ p__('label', 'Due date') }}</label>
-								<x-datepicker class="mt-2 block" id="work-folder-task-edit-due" placeholder="{{ __('No date') }}" :data-value="taskEditModel.due_at || null" @change="taskEditModel.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
-							</div>
-
-							<div>
-								<label for="work-folder-task-edit-remind">{{ p__('label', 'Reminder') }}</label>
-								<x-datepicker class="mt-2 block" id="work-folder-task-edit-remind" placeholder="{{ __('No reminder') }}" with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}" :data-value="taskEditModel.remind_at || null" @change="taskEditModel.remind_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
-							</div>
-						</div>
+						<label class="sr-only" for="work-folder-task-edit-description">{{ p__('label', 'Description') }}</label>
+						<textarea id="work-folder-task-edit-description" rows="1" class="block overflow-y-auto p-0 w-full max-h-32 text-sm bg-transparent border-0 outline-hidden resize-none [field-sizing:content] text-content-dimmed placeholder:text-content-super-dimmed" placeholder="{{ __('Add context, success criteria or blockers') }}" x-model="taskEditModel.description"></textarea>
 					</div>
 
-					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-						<a class="button button-outline justify-center w-full sm:w-auto" :href="currentTask?.document_href || '#'" x-show="currentTask?.document_href">
-							<i class="ti ti-file-text"></i>
-							{{ p__('button', 'Open document') }}
-						</a>
+					<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
+						{{ taskFields.person('user', p__('label', 'Assignee'), 'taskEditModel.assignee_id', 'taskAssignees', 'taskEditAssigneeName()', p__('input-value', 'Nobody yet')) }}
+						{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'taskEditModel.status', [
+							{value: 'todo', label: p__('input-value', 'To do')},
+							{value: 'in_progress', label: p__('input-value', 'In progress')},
+							{value: 'waiting', label: p__('input-value', 'Pending')},
+							{value: 'done', label: p__('input-value', 'Done')},
+							{value: 'cancelled', label: p__('input-value', 'Canceled')},
+						]) }}
+						{{ taskFields.priority('taskEditModel.priority') }}
+						{{ taskFields.date('work-folder-task-edit-due', 'calendar', p__('label', 'Due date'), 'taskEditModel.due_at', __('No date')) }}
+						{{ taskFields.date('work-folder-task-edit-remind', 'bell', p__('label', 'Reminder'), 'taskEditModel.remind_at', __('No reminder'), true) }}
+					</div>
 
-						<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-							<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
-								{{ p__('button', 'Cancel') }}
-							</button>
-							<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
-								{% include"/snippets/spinner.twig" %}
-								{{ p__('button', 'Save') }}
-							</button>
-						</div>
+					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<button type="button" class="justify-center button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+
+						<button type="submit" class="justify-center button" :processing="isProcessing">
+							{% include "/snippets/spinner.twig" %}
+							<span>{{ p__('button', 'Save') }}</span>
+						</button>
 					</div>
 				</form>
 			</x-form>

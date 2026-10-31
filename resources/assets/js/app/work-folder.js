@@ -9,6 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
+import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { BLOCKS, blockTitle } from './process-blocks.js';
 
 const blankFolder = () => ({
@@ -1698,6 +1699,8 @@ export function workFolderView() {
       return Alpine.store('workspace')?.owner?.id === Alpine.store('user')?.id;
     },
     taskComposerOpen: false,
+    taskMenu: null,
+    taskEditOrigin: null,
     taskFilter: 'open',
     // Who a task can be given to: members who see this folder (trou n°8).
     taskAssignees: [],
@@ -3089,10 +3092,13 @@ export function workFolderView() {
         return;
       }
 
+      const origin = taskOrigin(task.description);
       this.currentTask = task;
+      this.taskMenu = null;
+      this.taskEditOrigin = origin.link;
       this.taskEditModel = {
         title: task.title || '',
-        description: task.description || '',
+        description: origin.text,
         status: task.status || 'todo',
         priority: task.priority || 'normal',
         due_at: this.dateInputValue(task.due_at),
@@ -3103,6 +3109,12 @@ export function workFolderView() {
       window.modal.open('work-folder-task-edit');
     },
 
+    taskEditAssigneeName() {
+      const person = this.taskAssignees.find((candidate) => candidate.id === this.taskEditModel.assignee_id);
+
+      return person ? person.name || person.email : '';
+    },
+
     saveTask() {
       if (this.isProcessing || !this.currentTask?.id) {
         return;
@@ -3110,15 +3122,13 @@ export function workFolderView() {
 
       const payload = {
         title: String(this.taskEditModel.title || '').trim(),
-        description: this.taskEditModel.description || '',
+        description: withTaskOrigin(this.taskEditOrigin, this.taskEditModel.description),
         status: this.taskEditModel.status || 'todo',
         priority: this.taskEditModel.priority || 'normal',
         due_at: this.taskEditModel.due_at || '',
         remind_at: this.taskEditModel.remind_at || '',
+        assignee_id: this.taskEditModel.assignee_id || null,
       };
-      if (this.taskEditModel.assignee_id) {
-        payload.assignee_id = this.taskEditModel.assignee_id;
-      }
 
       if (!payload.title) {
         toast.error(__('The task title is required.'));
