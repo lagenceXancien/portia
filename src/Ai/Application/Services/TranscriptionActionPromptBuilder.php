@@ -62,9 +62,16 @@ PROMPT;
             $action->value,
             $report === null ? $action->promptTask() : self::FROM_REPORT,
             $captureContext !== '' ? $captureContext : 'None.',
-            $report ?? $this->context->transcription($transcription),
+            $report ?? $this->context->transcription($transcription, $this->limit($action)),
             $this->languageReminder($transcription, $action, $report !== null)
         ));
+    }
+
+    private function limit(TranscriptionWorkspaceAction $action): int
+    {
+        return $action === TranscriptionWorkspaceAction::MEETING_REPORT
+            ? TranscriptionContentContextBuilder::WHOLE_MEETING
+            : 35000;
     }
 
     /**

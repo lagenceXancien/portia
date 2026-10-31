@@ -12,7 +12,10 @@ final class TranscriptionContentContextBuilder
 
     private const CONTEXT_LIMIT = 35000;
 
-    public function transcription(TranscriptionEntity $transcription): string
+    /** A report reads the meeting whole: a 47-minute one holds 63 000 characters (31/10). */
+    public const WHOLE_MEETING = 800000;
+
+    public function transcription(TranscriptionEntity $transcription, int $limit = self::CONTEXT_LIMIT): string
     {
         $content = $transcription->getContent();
         // Names given on the page to Speaker A, B… (t05, 28/09).
@@ -37,7 +40,8 @@ final class TranscriptionContentContextBuilder
 
         $context = trim(implode("\n", $lines));
         return $this->limitContext(
-            $context === '' ? trim($content->text) : $context
+            $context === '' ? trim($content->text) : $context,
+            $limit
         );
     }
 
@@ -46,14 +50,14 @@ final class TranscriptionContentContextBuilder
         return $this->liveCaptureContext($transcription);
     }
 
-    private function limitContext(string $context): string
+    private function limitContext(string $context, int $limit): string
     {
-        if (mb_strlen($context) <= self::CONTEXT_LIMIT) {
+        if (mb_strlen($context) <= $limit) {
             return $context;
         }
 
-        $headLength = (int) floor(self::CONTEXT_LIMIT * 0.55);
-        $tailLength = self::CONTEXT_LIMIT - $headLength;
+        $headLength = (int) floor($limit * 0.55);
+        $tailLength = $limit - $headLength;
 
         return trim(mb_substr($context, 0, $headLength))
             . "\n\n[Middle of the transcription omitted because it exceeded the context limit.]\n\n"

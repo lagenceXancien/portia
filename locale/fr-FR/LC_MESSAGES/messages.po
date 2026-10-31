@@ -48147,3 +48147,6 @@ msgstr ":name ne voit pas ce projet. Partagez-le avec cette personne, ou choisis
 
 msgid "This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them."
 msgstr "Cette personne ne voit pas la réunion : elle recevra la tâche, mais le lien vers la réunion restera fermé pour elle."
+
+msgid "This meeting has :count actions."
+msgstr "Cette réunion compte :count actions."

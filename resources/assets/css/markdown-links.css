@@ -28,7 +28,8 @@ x-markdown a[href^='/api/library/documents/'][href*='/files/'][href$='/content']
 }
 
 /* A time in a meeting's report: a play button; while it plays, stop and the time (30/10). */
-x-markdown a[href^='#t='] {
+x-markdown a[href^='#t='],
+a.report-time {
   @apply inline-flex items-center gap-1 rounded-md bg-line-dimmed px-1 text-content-dimmed no-underline transition-colors;
   height: 1.25rem;
   min-width: 1.25rem;

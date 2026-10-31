@@ -6,7 +6,6 @@ namespace Ai\Application\Services;
 
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
-use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -19,7 +18,7 @@ final class MeetingReportWriter
         private TranscriptionActionPromptBuilder $prompts,
         private TranscriptionActionDocumentFactory $factory,
         private TranscriptionActionDocumentWriter $writer,
-        private EditorDocumentFormatter $formatter,
+        private MeetingReportParser $parser = new MeetingReportParser(),
     ) {
     }
 
@@ -41,23 +40,20 @@ final class MeetingReportWriter
     private function write(TranscriptionEntity $meeting, WorkspaceEntity $workspace): DocumentEntity
     {
         $generation = $this->generate($meeting, $workspace);
-        [$text, $suggestions, $actions] = $this->split($generation->text, $meeting);
+        $written = $this->parser->parse($generation->text, $this->reports->labels($meeting));
 
         $report = $this->factory->create(
             $meeting,
             TranscriptionWorkspaceAction::MEETING_REPORT,
             $workspace,
             $meeting->getUser(),
-            new TranscriptionGenerationResult($generation->model, $text, $generation->cost),
+            new TranscriptionGenerationResult($generation->model, $written['text'], $generation->cost),
         );
         $report->setExternalId($this->reports->externalId($meeting));
         $report->setWorkFolder($meeting->getWorkFolder());
         $report->setVisibility($meeting->getVisibility());
         $report->addMeta(MeetingReportService::META, (string) $meeting->getId());
-        $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
-        $report->addMeta(MeetingReportService::ACTIONS, $actions);
-
-        $this->suggest($meeting, $suggestions);
+        $this->keep($report, $meeting, $written);
 
         $this->writer->save($report, $workspace, $generation);
 
@@ -71,13 +67,10 @@ final class MeetingReportWriter
         WorkspaceEntity $workspace,
     ): DocumentEntity {
         $generation = $this->generate($meeting, $workspace);
-        [$text, $suggestions, $actions] = $this->split($generation->text, $meeting);
+        $written = $this->parser->parse($generation->text, $this->reports->labels($meeting));
 
-        $report->setContent(new Content($text));
-        $report->setEditorValue($this->formatter->markdownToEditorValue($text));
-        $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
-        $report->addMeta(MeetingReportService::ACTIONS, $actions);
-        $this->suggest($meeting, $suggestions);
+        $this->reports->replaceText($report, $written['text']);
+        $this->keep($report, $meeting, $written);
 
         $this->writer->charge($workspace, $generation);
 
@@ -94,75 +87,14 @@ final class MeetingReportWriter
         );
     }
 
-    /** Suggestions only for the voices nobody named yet. */
-    private function suggest(TranscriptionEntity $meeting, array $suggestions): void
+    /** What the page needs of the report; suggestions only for the voices nobody named yet. */
+    private function keep(DocumentEntity $report, TranscriptionEntity $meeting, array $written): void
     {
+        $report->addMeta(MeetingReportService::LABELS, $this->reports->labels($meeting));
+        $report->addMeta(MeetingReportService::ACTIONS, $written['actions']);
+        $report->addMeta(MeetingReportService::ACTIONS_HEADING, $written['heading']);
+
         $names = is_array($meeting->getMeta('speakers')) ? $meeting->getMeta('speakers') : [];
-        $meeting->addMeta('speaker_suggestions', array_diff_key($suggestions, array_filter($names)));
-    }
-
-    /**
-     * The report without its closing lists, and those lists: the first names
-     * heard, A => {name, at}, and the actions.
-     *
-     * @return array{0:string,1:array<string,array{name:string,at:string}>,2:list<array<string,?string>>}
-     */
-    private function split(string $text, TranscriptionEntity $meeting): array
-    {
-        $heard = self::take($text, 'speakers');
-        $actions = self::take($text, 'actions');
-
-        return [trim($text), self::suggestions($heard), $this->actions($actions, $meeting)];
-    }
-
-    /** Takes a closing comment out of the text, and gives what it held. */
-    private static function take(string &$text, string $name): array
-    {
-        if (preg_match('/<!--\s*' . $name . ':\s*(.*?)\s*-->/s', $text, $match) !== 1) {
-            return [];
-        }
-        $text = str_replace($match[0], '', $text);
-
-        return (array) json_decode($match[1], true);
-    }
-
-    private static function suggestions(array $heard): array
-    {
-        $found = [];
-        foreach ($heard as $voice => $person) {
-            $name = is_array($person) ? trim((string) ($person['name'] ?? '')) : '';
-            if ($name !== '' && mb_strlen((string) $voice) <= 16) {
-                $found[(string) $voice] = [
-                    'name' => mb_substr($name, 0, 60),
-                    'at' => mb_substr(trim((string) ($person['at'] ?? '')), 0, 8),
-                ];
-            }
-        }
-
-        return $found;
-    }
-
-    /** The key follows the title, so that a task stays on its action when the report is written again. */
-    private function actions(array $listed, TranscriptionEntity $meeting): array
-    {
-        $labels = $this->reports->labels($meeting);
-        $actions = [];
-        foreach ($listed as $action) {
-            $title = is_array($action) ? mb_substr(trim((string) ($action['title'] ?? '')), 0, 255) : '';
-            if ($title === '') {
-                continue;
-            }
-
-            $due = (string) ($action['due'] ?? '');
-            $actions[] = [
-                'key' => substr(md5(mb_strtolower($title)), 0, 12),
-                'title' => $title,
-                'voice' => array_search($action['who'] ?? null, $labels, true) ?: null,
-                'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1 ? $due : null,
-                'at' => mb_substr(trim((string) ($action['at'] ?? '')), 0, 8),
-            ];
-        }
-
-        return $actions;
+        $meeting->addMeta('speaker_suggestions', array_diff_key($written['suggestions'], array_filter($names)));
     }
 }
