@@ -11,6 +11,7 @@ use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessRole;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Application\Services\MeetingReportComposer;
 use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\MeetingReportWriter;
 use Ai\Application\Services\TranscriptionActionDocumentLookup;
@@ -111,6 +112,53 @@ final class MeetingReportTest extends TestCase
         self::assertSame(200, $read->getStatusCode());
         self::assertStringContainsString('Awa Diop présente le budget, Koffi Yao valide. [00:04]', $payload['markdown']);
         self::assertStringContainsString('### Koffi Yao', $payload['markdown']);
+    }
+
+    public function testALongMeetingIsNotedSliceBySliceThenAssembled(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $meeting = new TranscriptionEntity(
+            $workspace,
+            $user,
+            new FileEntity(
+                new Storage('local'),
+                new ObjectKey('tests/audio.wav'),
+                new Url('https://example.test/audio.wav'),
+                new Size(128)
+            ),
+            new Title('Longue'),
+            new Transcription('Bonjour. Merci.', 'fr', 900.0, [
+                ['text' => 'DEBUT', 'start' => 0.0, 'end' => 6.0, 'speaker' => 'A'],
+                ['text' => 'SUITE', 'start' => 700.0, 'end' => 706.0, 'speaker' => 'B'],
+            ]),
+            new Model('whisper-1')
+        );
+        $prompts = [];
+        $completion = $this->createMock(CompletionServiceInterface::class);
+        $completion->expects(self::exactly(3))->method('generateCompletion')
+            ->willReturnCallback(function (Model $model, array $params) use (&$prompts): Generator {
+                $prompts[] = (string) ($params['prompt'] ?? '');
+
+                return $this->completion(self::REPORT);
+            });
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($completion);
+        $context = new TranscriptionContentContextBuilder();
+
+        $result = (new MeetingReportComposer(
+            new TranscriptionAiGenerator($factory),
+            new TranscriptionActionPromptBuilder($context),
+            $context,
+        ))->compose($meeting, $workspace);
+
+        self::assertStringContainsString('DEBUT', $prompts[0]);
+        self::assertStringNotContainsString('SUITE', $prompts[0]);
+        self::assertStringContainsString('SUITE', $prompts[1]);
+        self::assertStringContainsString('Assemble them into one document', $prompts[2]);
+        self::assertStringContainsString('Envoyer le devis', $prompts[2]);
+        self::assertSame(self::REPORT, $result->text);
+        // The three calls are paid together.
+        self::assertSame(3.75, (float) $result->cost->value);
     }
 
     public function testTheReportReadsALongMeetingWhole(): void
@@ -301,8 +349,11 @@ final class MeetingReportTest extends TestCase
             $reports,
             new MeetingReportWriter(
                 $reports,
-                new TranscriptionAiGenerator($factory),
-                $prompts,
+                new MeetingReportComposer(
+                    new TranscriptionAiGenerator($factory),
+                    $prompts,
+                    new TranscriptionContentContextBuilder()
+                ),
                 new TranscriptionActionDocumentFactory($formatter, $identity, $prompts),
                 new TranscriptionActionDocumentWriter(
                     $repo,

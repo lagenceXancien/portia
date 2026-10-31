@@ -14,8 +14,7 @@ final class MeetingReportWriter
 {
     public function __construct(
         private MeetingReportService $reports,
-        private TranscriptionAiGenerator $generator,
-        private TranscriptionActionPromptBuilder $prompts,
+        private MeetingReportComposer $composer,
         private TranscriptionActionDocumentFactory $factory,
         private TranscriptionActionDocumentWriter $writer,
         private MeetingReportParser $parser = new MeetingReportParser(),
@@ -39,7 +38,7 @@ final class MeetingReportWriter
 
     private function write(TranscriptionEntity $meeting, WorkspaceEntity $workspace): DocumentEntity
     {
-        $generation = $this->generate($meeting, $workspace);
+        $generation = $this->composer->compose($meeting, $workspace);
         $written = $this->parser->parse($generation->text, $this->reports->labels($meeting));
 
         $report = $this->factory->create(
@@ -66,7 +65,7 @@ final class MeetingReportWriter
         TranscriptionEntity $meeting,
         WorkspaceEntity $workspace,
     ): DocumentEntity {
-        $generation = $this->generate($meeting, $workspace);
+        $generation = $this->composer->compose($meeting, $workspace);
         $written = $this->parser->parse($generation->text, $this->reports->labels($meeting));
 
         $this->reports->replaceText($report, $written['text']);
@@ -75,16 +74,6 @@ final class MeetingReportWriter
         $this->writer->charge($workspace, $generation);
 
         return $report;
-    }
-
-    private function generate(TranscriptionEntity $meeting, WorkspaceEntity $workspace): TranscriptionGenerationResult
-    {
-        return $this->generator->generate(
-            $workspace,
-            $this->prompts->build($meeting, TranscriptionWorkspaceAction::MEETING_REPORT),
-            0.3,
-            'The AI provider returned an empty meeting report.',
-        );
     }
 
     /** What the page needs of the report; suggestions only for the voices nobody named yet. */

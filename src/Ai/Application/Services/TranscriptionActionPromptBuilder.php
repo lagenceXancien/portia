@@ -9,6 +9,23 @@ use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 
 final class TranscriptionActionPromptBuilder
 {
+    private const SLICE = <<<'TASK'
+    This is ten minutes of a longer meeting. List EVERY subject discussed, even briefly.
+    One bullet per point: a short factual phrase ending with the time it starts, in square brackets, as written below.
+    Under it, two to four sub-bullets with the concrete facts: who, what, figures, reasons, what was decided
+    or left open.
+    Then a line ACTIONS and one line per task, commitment or follow-up someone takes on or is asked to do, the small
+    ones too: who | short title starting with a verb | due date if said | time.
+    Write only what is said. Refer to a voice exactly as written below.
+    TASK;
+
+    private const ASSEMBLE = <<<'TASK'
+    You receive the notes taken on a meeting, slice by slice, in order. Assemble them into one document.
+    Regroup the points by subject across the whole meeting, whatever their time: four to eight themes.
+    A theme's heading names the subject and holds no time. A subject that came back several times stays under one theme.
+    Keep every point and every action with their times: merge only true duplicates, never summarise or drop one.
+    TASK;
+
     /** A meeting's follow-up email starts from its shared report (30/10), given in place of the transcription. */
     private const FROM_REPORT = <<<'TASK'
     The text given below as the transcription is the meeting's report, with the names the team confirmed.
@@ -65,6 +82,34 @@ PROMPT;
             $report ?? $this->context->transcription($transcription, $this->limit($action)),
             $this->languageReminder($transcription, $action, $report !== null)
         ));
+    }
+
+    /** The notes on ten minutes of a long meeting (31/10). */
+    public function slice(string $lines): string
+    {
+        return sprintf(
+            "%s\n\nMeeting excerpt:\n%s\n\nThe people speak the language of this excerpt: « %s ». "
+            . 'Write every word in that language, never in the language of these instructions.',
+            self::SLICE,
+            $lines,
+            mb_substr(str_replace("\n", ' ', $lines), 0, 240)
+        );
+    }
+
+    /**
+     * The report, from the notes taken slice by slice.
+     *
+     * @param list<string> $notes
+     */
+    public function assemble(TranscriptionEntity $meeting, array $notes): string
+    {
+        return sprintf(
+            "%s\n\nTask:\n%s\n\nNotes:\n<<<NOTES\n%s\nNOTES>>>\n%s",
+            self::ASSEMBLE,
+            TranscriptionWorkspaceAction::MEETING_REPORT->promptTask(),
+            implode("\n\n---\n\n", $notes),
+            trim($this->languageReminder($meeting, TranscriptionWorkspaceAction::MEETING_REPORT, false))
+        );
     }
 
     private function limit(TranscriptionWorkspaceAction $action): int
