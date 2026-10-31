@@ -168,7 +168,8 @@ export function transcriberView() {
                 action: action.key,
                 at: action.at,
                 title: action.title,
-                due_at: action.due || '',
+                // The date picker holds a timestamp.
+                due_at: action.due ? String(Date.parse(`${action.due}T00:00:00Z`) / 1000) : '',
                 priority: 'normal',
                 folder_id: '',
                 assignee_id: '',
@@ -262,7 +263,6 @@ export function transcriberView() {
             const id = this.preview?.id;
             if (!id || this.writingReport === id) return;
             window.modal.close();
-            this.tab = 'report';
             this.report = null;
             this.writingReport = id;
             try {
