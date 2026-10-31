@@ -469,68 +469,129 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	<modal-element name="meeting-task-modal">
 		<template x-if="taskDraft">
 			<x-form>
-				<form class="flex flex-col gap-6 modal" @submit.prevent="createMeetingTask()">
-					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__('heading', 'Create the task') }}</h2>
+				{# A task reads as an object, not a form: its title first, then its properties (31/10). #}
+				<form class="flex flex-col gap-6 modal" @submit.prevent="createMeetingTask()" @click="taskMenu = null">
+					<div class="flex gap-3 items-center">
+						<x-avatar icon="list-check"></x-avatar>
+						<div class="min-w-0 grow">
+							<h2 class="text-base font-semibold">{{ p__('heading', 'Create the task') }}</h2>
+							<p class="flex gap-1 text-xs text-content-dimmed">
+								<span class="truncate" x-text="`{{ __('From the meeting “:title”')|e('js') }}`.replace(':title', preview.title || '')"></span>
+								<span class="tabular-nums shrink-0" x-show="taskDraft.at" x-text="`· ${taskDraft.at}`"></span>
+							</p>
+						</div>
 
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
-					<div class="grid gap-4">
-						<div>
-							<label for="meeting-task-title">{{ p__('label', 'Title') }}</label>
-							<input id="meeting-task-title" type="text" class="mt-2 input" required maxlength="255" x-model="taskDraft.title">
-						</div>
+					<div>
+						<label class="sr-only" for="meeting-task-title">{{ p__('label', 'Title') }}</label>
+						<textarea id="meeting-task-title" rows="1" required maxlength="255" class="block p-0 w-full text-xl font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed" placeholder="{{ p__('label', 'Title') }}" x-model="taskDraft.title" @keydown.enter.prevent="createMeetingTask()"></textarea>
+					</div>
 
-						<div>
-							<label for="meeting-task-folder">{{ p__('label', 'Project') }}</label>
-							<select id="meeting-task-folder" class="mt-2 input" required x-model="taskDraft.folder_id" @change="pickTaskFolder()" :disabled="isLoadingWorkFolders || projects().length === 0">
-								<option value="">{{ p__('input-value', 'Choose a project') }}</option>
-
-								<template x-for="folder in projects()" :key="folder.id">
-									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>
-								</template>
-							</select>
-
-							<p class="mt-2 text-sm text-content-dimmed" x-show="!isLoadingWorkFolders && projects().length === 0">{{ __('Create a project folder before adding a task.') }}</p>
-						</div>
-
-						<div>
-							<label for="meeting-task-assignee">{{ p__('label', 'Assignee') }}</label>
-							<select id="meeting-task-assignee" class="mt-2 input" x-model="taskDraft.assignee_id" :disabled="!taskDraft.folder_id">
-								<option value="">{{ p__('input-value', 'Nobody yet') }}</option>
-
-								<template x-for="person in taskAssignees" :key="person.id">
-									<option :value="person.id" :selected="person.id === taskDraft.assignee_id" x-text="person.name || person.email"></option>
-								</template>
-							</select>
-
-							<p class="mt-2 text-sm text-content-dimmed" x-show="taskWantedHidden()" x-text="`{{ __(':name cannot see this project. Share it with them, or choose someone else.')|e('js') }}`.replace(':name', taskDraft.wanted?.name || '')"></p>
-							<p class="mt-2 text-sm text-content-dimmed" x-show="taskMeetingClosed()">{{ __('This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them.') }}</p>
-						</div>
-
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								<label for="meeting-task-due">{{ __('Due date') }}</label>
-								<x-datepicker class="mt-2" id="meeting-task-due" placeholder="{{ __('Due date') }}" :data-value="taskDraft.due_at || null" @change="taskDraft.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
+					<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
+						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
+							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-folder"></i>{{ p__('label', 'Project') }}</span>
+							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.folder_id ? '' : 'text-content-dimmed'" :disabled="isLoadingWorkFolders || projects().length === 0" @click.stop="taskMenu = taskMenu === 'project' ? null : 'project'">
+								<span class="truncate" x-text="taskProjectName() || `{{ p__('input-value', 'Choose a project')|e('js') }}`"></span>
+								<i class="text-xs ti ti-chevron-down"></i>
+							</button>
+							<div class="w-80 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'project'">
+								<ul>
+									<template x-for="folder in projects()" :key="folder.id">
+										<li>
+											<button type="button" class="menu-item" @click="pickTaskFolder(folder.id)">
+												<span class="flex flex-col min-w-0">
+													<span class="truncate" x-text="folder.name"></span>
+													<span class="text-xs truncate text-content-dimmed" x-show="folder.ancestors?.length" x-text="(folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')"></span>
+												</span>
+												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.folder_id === folder.id"></i>
+											</button>
+										</li>
+									</template>
+								</ul>
 							</div>
+						</div>
 
-							<div>
-								<label for="meeting-task-priority">{{ p__('label', 'Priority') }}</label>
-								<select id="meeting-task-priority" class="mt-2 input" x-model="taskDraft.priority">
-									<option value="normal">{{ p__('input-value', 'Normal priority') }}</option>
-									<option value="urgent">{{ p__('input-value', 'Urgent priority') }}</option>
-									<option value="high">{{ p__('input-value', 'High priority') }}</option>
-									<option value="low">{{ p__('input-value', 'Low priority') }}</option>
-								</select>
+						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
+							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-user"></i>{{ p__('label', 'Assignee') }}</span>
+							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" @click.stop="taskMenu = taskMenu === 'assignee' ? null : 'assignee'">
+								<template x-if="taskAssigneeName()">
+									<x-avatar class="avatar-xs" :title="taskAssigneeName()"></x-avatar>
+								</template>
+								<span class="truncate" x-text="taskAssigneeName() || `{{ p__('input-value', 'Nobody yet')|e('js') }}`"></span>
+								<i class="text-xs ti ti-chevron-down"></i>
+							</button>
+							<div class="w-72 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'assignee'">
+								<ul>
+									<li>
+										<button type="button" class="menu-item" @click="taskDraft.assignee_id = ''">
+											{{ p__('input-value', 'Nobody yet') }}
+											<i class="ti ti-check ms-auto text-success" x-show="!taskDraft.assignee_id"></i>
+										</button>
+									</li>
+									<template x-for="person in taskAssignees" :key="person.id">
+										<li>
+											<button type="button" class="menu-item" @click="taskDraft.assignee_id = person.id">
+												<x-avatar class="avatar-xs" :title="person.name || person.email"></x-avatar>
+												<span class="truncate" x-text="person.name || person.email"></span>
+												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.assignee_id === person.id"></i>
+											</button>
+										</li>
+									</template>
+								</ul>
+							</div>
+						</div>
+
+						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
+							<label class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed" for="meeting-task-due"><i class="text-lg ti ti-calendar"></i>{{ __('Due date') }}</label>
+							<div class="w-44 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
+								<x-datepicker id="meeting-task-due" placeholder="{{ p__('input-value', 'None') }}" :data-value="taskDraft.due_at || null" @change="taskDraft.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
+							</div>
+						</div>
+
+						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
+							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-flag"></i>{{ p__('label', 'Priority') }}</span>
+							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" @click.stop="taskMenu = taskMenu === 'priority' ? null : 'priority'">
+								<span x-text="{ normal: `{{ p__('input-value', 'Normal priority')|e('js') }}`, urgent: `{{ p__('input-value', 'Urgent priority')|e('js') }}`, high: `{{ p__('input-value', 'High priority')|e('js') }}`, low: `{{ p__('input-value', 'Low priority')|e('js') }}` }[taskDraft.priority]"></span>
+								<i class="text-xs ti ti-chevron-down"></i>
+							</button>
+							<div class="w-56 menu menu-tr" :data-open="taskMenu === 'priority'">
+								<ul>
+									{% for choice in [
+										{value: 'urgent', label: p__('input-value', 'Urgent priority')},
+										{value: 'high', label: p__('input-value', 'High priority')},
+										{value: 'normal', label: p__('input-value', 'Normal priority')},
+										{value: 'low', label: p__('input-value', 'Low priority')},
+									] %}
+										<li>
+											<button type="button" class="menu-item" @click="taskDraft.priority = '{{ choice.value }}'">
+												{{ choice.label }}
+												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.priority === '{{ choice.value }}'"></i>
+											</button>
+										</li>
+									{% endfor %}
+								</ul>
 							</div>
 						</div>
 					</div>
 
-					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-						<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
+					{# Said only when it changes something. #}
+					<template x-if="(!isLoadingWorkFolders && projects().length === 0) || taskWantedHidden() || taskMeetingClosed()">
+						<div class="flex gap-2.5 items-start p-3 text-sm rounded-xl bg-line-super-dimmed text-content-dimmed" role="status">
+							<i class="text-lg ti ti-info-circle"></i>
+							<div class="flex flex-col gap-1">
+								<p x-show="!isLoadingWorkFolders && projects().length === 0">{{ __('Create a project folder before adding a task.') }}</p>
+								<p x-show="taskWantedHidden()" x-text="`{{ __(':name cannot see this project. Share it with them, or choose someone else.')|e('js') }}`.replace(':name', taskDraft.wanted?.name || '')"></p>
+								<p x-show="taskMeetingClosed()">{{ __('This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them.') }}</p>
+							</div>
+						</div>
+					</template>
 
-						<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !taskDraft.title.trim()">
+					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<button type="button" class="justify-center button button-outline" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
+
+						<button type="submit" class="justify-center button" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !taskDraft.title.trim()">
 							{% include "/snippets/spinner.twig" %}
 							<span>{{ p__('button', 'Create the task') }}</span>
 						</button>
