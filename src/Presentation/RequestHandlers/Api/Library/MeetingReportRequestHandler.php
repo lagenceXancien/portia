@@ -56,6 +56,8 @@ class MeetingReportRequestHandler extends LibraryApi implements RequestHandlerIn
 
         $report = $this->reports->find($meeting);
         if ($write) {
+            // Paid once and longer than the web server waits: it ends even if the page stops listening.
+            ignore_user_abort(true);
             $again = !empty(((object) $request->getParsedBody())->rewrite);
             $report = $this->writer->ensure($report, $meeting, $workspace, $again);
         }

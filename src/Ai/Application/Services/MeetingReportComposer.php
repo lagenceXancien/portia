@@ -7,6 +7,7 @@ namespace Ai\Application\Services;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\ValueObjects\TranscriptionWorkspaceAction;
 use Billing\Domain\ValueObjects\CreditCount;
+use Easy\Container\Attributes\Inject;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -22,6 +23,8 @@ final class MeetingReportComposer
         private TranscriptionAiGenerator $generator,
         private TranscriptionActionPromptBuilder $prompts,
         private TranscriptionContentContextBuilder $context,
+        #[Inject('option.features.meeting_report.model')]
+        private ?string $assemblyModel = null,
     ) {
     }
 
@@ -31,7 +34,7 @@ final class MeetingReportComposer
         if (count($slices) < 2) {
             $whole = $this->prompts->build($meeting, TranscriptionWorkspaceAction::MEETING_REPORT);
 
-            return $this->ask($workspace, $whole);
+            return $this->ask($workspace, $whole, $this->assemblyModel);
         }
 
         $notes = [];
@@ -42,7 +45,8 @@ final class MeetingReportComposer
             $cost += (float) $note->cost->value;
         }
 
-        $report = $this->ask($workspace, $this->prompts->assemble($meeting, $notes));
+        // The assembly is what people read: the model that writes it can be set apart.
+        $report = $this->ask($workspace, $this->prompts->assemble($meeting, $notes), $this->assemblyModel);
 
         return new TranscriptionGenerationResult(
             $report->model,
@@ -51,8 +55,11 @@ final class MeetingReportComposer
         );
     }
 
-    private function ask(WorkspaceEntity $workspace, string $prompt): TranscriptionGenerationResult
-    {
-        return $this->generator->generate($workspace, $prompt, 0.2, self::EMPTY);
+    private function ask(
+        WorkspaceEntity $workspace,
+        string $prompt,
+        ?string $model = null,
+    ): TranscriptionGenerationResult {
+        return $this->generator->generate($workspace, $prompt, 0.2, self::EMPTY, $model);
     }
 }

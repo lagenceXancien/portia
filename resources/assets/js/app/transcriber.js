@@ -269,17 +269,39 @@ export function transcriberView() {
             const id = this.preview?.id;
             if (!id || this.writingReport === id) return;
             window.modal.close();
+            const before = this.report?.markdown;
             this.report = null;
             this.writingReport = id;
             try {
                 const response = await api.post(`/library/transcriptions/${id}/report`, { rewrite: true }, { errorHandler: false });
                 if (this.preview?.id === id) this.showReport(response.data);
-            } catch {
+            } catch (error) {
+                if (await this.reportArrives(id, error, before)) return;
                 toast.error(__('The report could not be written.'));
                 if (this.preview?.id === id) this.loadReport();
             } finally {
                 this.writingReport = null;
             }
+        },
+        /**
+         * A long meeting takes longer than the web server waits, which then
+         * answers 504 while the report goes on being written: wait for it.
+         */
+        async reportArrives(id, error, before) {
+            if (![502, 504].includes(error?.response?.status)) return false;
+            for (let attempt = 0; attempt < 48; attempt += 1) {
+                await new Promise((resolve) => { setTimeout(resolve, 5000); });
+                if (this.preview?.id !== id) return true;
+                try {
+                    const response = await api.get(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                    if (response.data?.markdown !== before) {
+                        this.showReport(response.data);
+                        return true;
+                    }
+                } catch { /* not written yet */ }
+            }
+
+            return false;
         },
         async loadReport() {
             const id = this.preview?.id;
@@ -300,7 +322,8 @@ export function transcriberView() {
             try {
                 const response = await api.post(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
                 if (this.preview?.id === id) this.showReport(response.data);
-            } catch {
+            } catch (error) {
+                if (await this.reportArrives(id, error, undefined)) return;
                 if (this.preview?.id === id) this.reportState = 'none';
                 toast.error(__('The report could not be written.'));
             } finally {

@@ -22,6 +22,7 @@ use Ai\Application\Services\TranscriptionActionDocumentWriter;
 use Ai\Application\Services\TranscriptionActionPromptBuilder;
 use Ai\Application\Services\TranscriptionAiGenerator;
 use Ai\Application\Services\TranscriptionContentContextBuilder;
+use Ai\Application\Services\TranscriptionGenerationPolicy;
 use Ai\Application\Services\WorkspaceCreditRecorder;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Entities\TranscriptionEntity;
@@ -134,10 +135,12 @@ final class MeetingReportTest extends TestCase
             new Model('whisper-1')
         );
         $prompts = [];
+        $models = [];
         $completion = $this->createMock(CompletionServiceInterface::class);
         $completion->expects(self::exactly(3))->method('generateCompletion')
-            ->willReturnCallback(function (Model $model, array $params) use (&$prompts): Generator {
+            ->willReturnCallback(function (Model $model, array $params) use (&$prompts, &$models): Generator {
                 $prompts[] = (string) ($params['prompt'] ?? '');
+                $models[] = $model->value;
 
                 return $this->completion(self::REPORT);
             });
@@ -149,6 +152,7 @@ final class MeetingReportTest extends TestCase
             new TranscriptionAiGenerator($factory),
             new TranscriptionActionPromptBuilder($context),
             $context,
+            'strong-model',
         ))->compose($meeting, $workspace);
 
         self::assertStringContainsString('DEBUT', $prompts[0]);
@@ -157,8 +161,24 @@ final class MeetingReportTest extends TestCase
         self::assertStringContainsString('Assemble them into one document', $prompts[2]);
         self::assertStringContainsString('Envoyer le devis', $prompts[2]);
         self::assertSame(self::REPORT, $result->text);
+        // The notes keep the usual model, the assembly the one set for reports.
+        self::assertNotSame('strong-model', $models[0]);
+        self::assertSame('strong-model', $models[2]);
         // The three calls are paid together.
         self::assertSame(3.75, (float) $result->cost->value);
+    }
+
+    public function testAModelNotGrantedGivesWayToTheUsualOne(): void
+    {
+        $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->method('getTotalCreditCount')->willReturn(new CreditCount(10));
+        $workspace->method('isModelGranted')->willReturnCallback(
+            static fn (Model $model): bool => $model->value === 'usual-model'
+        );
+
+        $model = (new TranscriptionGenerationPolicy('usual-model'))->modelFor($workspace, 'strong-model');
+
+        self::assertSame('usual-model', $model->value);
     }
 
     public function testTheReportReadsALongMeetingWhole(): void
