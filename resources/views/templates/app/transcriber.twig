@@ -545,7 +545,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
 							<label class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed" for="meeting-task-due"><i class="text-lg ti ti-calendar"></i>{{ __('Due date') }}</label>
-							<div class="w-44 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
+							<div class="w-60 max-w-full [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
 								<x-datepicker id="meeting-task-due" placeholder="{{ p__('input-value', 'None') }}" :data-value="taskDraft.due_at || null" @change="taskDraft.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 							</div>
 						</div>
