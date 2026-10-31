@@ -134,6 +134,7 @@ export function transcriberView() {
         meetingSeeing: [],
         taskDraft: null,
         taskAssignees: [],
+        taskMenu: null,
         isCreatingTask: false,
         async loadMeetingTasks() {
             const id = this.preview?.id;
@@ -176,18 +177,27 @@ export function transcriberView() {
                 wanted: (action.voice && this.speakerMember(action.voice)) || null,
             };
             this.taskAssignees = [];
+            this.taskMenu = null;
             this.fetchWorkFolders();
             window.modal.open('meeting-task-modal');
         },
         /** Only the people who see the project can be given the task. */
-        async pickTaskFolder() {
+        async pickTaskFolder(id) {
             const draft = this.taskDraft;
+            draft.folder_id = id;
             draft.assignee_id = '';
             this.taskAssignees = [];
-            if (!draft.folder_id) return;
             const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
             this.taskAssignees = response.data.data || [];
             if (this.taskAssignees.some((person) => person.id === draft.wanted?.id)) draft.assignee_id = draft.wanted.id;
+        },
+        taskProjectName() {
+            return this.workFolders.find((folder) => folder.id === this.taskDraft?.folder_id)?.name || '';
+        },
+        taskAssigneeName() {
+            const person = this.taskAssignees.find((candidate) => candidate.id === this.taskDraft?.assignee_id);
+
+            return person ? person.name || person.email : '';
         },
         /** The linked member cannot see the project: the page says so rather than dropping them. */
         taskWantedHidden() {
