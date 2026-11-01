@@ -297,7 +297,7 @@ export function transcriberView() {
                 __('Do this action from the meeting “:title”: :action').replace(':title', this.preview?.title || '').replace(':action', action.title),
                 ...(action.details || []),
                 [person, due].filter(Boolean).join(' · '),
-                __('Work from the report and the transcript. Put what you make in a new document, not in the report. If part of it takes a person or a tool you do not have, say so and prepare the rest.'),
+                __('Work from the report and the transcript. Put what you make in a new document, not in the report. Invent no address, price or name: leave a mark to fill in. If part of it takes a person or a tool you do not have, say so and prepare the rest.'),
             ].filter(Boolean).join('\n\n'));
         },
         shownSegments() {

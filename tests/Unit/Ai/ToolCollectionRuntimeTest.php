@@ -431,6 +431,7 @@ final class ToolCollectionRuntimeTest extends TestCase
             WorkFolderContext::LOOKUP_KEY => new RuntimeFakeTool('folder'),
             EditorDocumentContext::LOOKUP_KEY => new RuntimeFakeTool('document'),
             MeetingTranscript::LOOKUP_KEY => new RuntimeFakeTool('transcript'),
+            'search_workspace_knowledge' => new RuntimeFakeTool('knowledge'),
         ]);
 
         $withoutContext = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
@@ -453,6 +454,7 @@ final class ToolCollectionRuntimeTest extends TestCase
         self::assertNotContains(EditorDocumentContext::LOOKUP_KEY, $documentDisabled);
         self::assertNotContains(MeetingTranscript::LOOKUP_KEY, $withContext);
         self::assertContains(MeetingTranscript::LOOKUP_KEY, $onAReport);
+        self::assertNotContains('search_workspace_knowledge', $onAReport);
         self::assertNotContains(MeetingTranscript::LOOKUP_KEY, $documentDisabled);
     }
 
