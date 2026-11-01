@@ -4,7 +4,9 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { actionGroups, linkTimes, openTab, otherTasks, recordingKind, reportNotes, secondsOf, taskForAction } from './meeting-report.js';
+import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
+import sidebar from '../base/sidebar.js';
+import { resizablePanel } from '../base/panel-resize.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -124,7 +126,8 @@ export function transcriberView() {
         currentTab() {
             return openTab(this.tab, {
                 report: this.kind() === 'meeting',
-                speakers: this.speakers().length > 0,
+                transcript: this.kind() !== 'meeting',
+                speakers: this.kind() !== 'meeting' && this.speakers().length > 0,
                 notes: this.hasNotes(),
             });
         },
@@ -252,14 +255,72 @@ export function transcriberView() {
             this.stopReportTime();
             this.playingTime = { link, label: link.textContent };
             link.toggleAttribute('data-playing', true);
-            wave?.seekTo(Number(link.getAttribute('href').slice(3)));
+            const seconds = Number(link.getAttribute('href').slice(3));
+            wave?.seekTo(seconds);
             wave?.wave?.play();
+            this.revealMoment(seconds);
+        },
+        /** The meeting's panel (31/10): the transcript beside the report, opened on a meeting. */
+        panelTab: 'transcript',
+        transcriptSearch: '',
+        meetingPanelOpen: false,
+        audioSpeed: 1,
+        shownSegments() {
+            return matchingSegments(this.preview?.content?.segments, this.transcriptSearch);
+        },
+        showPlayer() {
+            return Boolean(this.preview) && !this.isProcessing && !this.isRecording && !this.file;
+        },
+        wideScreen() {
+            return window.matchMedia('(min-width: 64rem)').matches;
+        },
+        toggleMeetingPanel() {
+            sidebar.toggle('meeting');
+        },
+        closeMeetingPanel() {
+            sidebar.close();
+        },
+        /** Opens the panel on a meeting, unless the person closed it. */
+        followMeeting() {
+            let closed = false;
+            try { closed = localStorage.getItem('meetings.panel') === 'closed'; } catch { /* no storage */ }
+            if (this.preview && this.kind() === 'meeting') {
+                if (!closed && this.wideScreen()) sidebar.open('meeting');
+            } else if (sidebar.isOpen('meeting')) {
+                sidebar.close();
+            }
+        },
+        /** The transcript comes to the moment asked for. */
+        revealMoment(seconds) {
+            this.panelTab = 'transcript';
+            this.transcriptSearch = '';
+            if (this.wideScreen()) sidebar.open('meeting');
+            this.$nextTick(() => {
+                const list = this.$refs.transcriptList;
+                const rows = [...(list?.querySelectorAll('[data-start]') || [])];
+                const start = segmentAt(rows.map((row) => Number(row.dataset.start)), seconds);
+                rows.find((row) => Number(row.dataset.start) === start)?.scrollIntoView({ block: 'center' });
+            });
+        },
+        skipAudio(seconds) {
+            this.$refs.previewWave?.wave?.skip(seconds);
+        },
+        cycleSpeed() {
+            const speeds = [1, 1.25, 1.5, 2];
+            this.audioSpeed = speeds[(speeds.indexOf(this.audioSpeed) + 1) % speeds.length];
+            this.$refs.previewWave?.wave?.setPlaybackRate(this.audioSpeed);
         },
         stopReportTime() {
             if (!this.playingTime) return;
             this.playingTime.link.toggleAttribute('data-playing', false);
             this.playingTime.link.textContent = this.playingTime.label;
             this.playingTime = null;
+        },
+        playAt(seconds) {
+            const wave = this.$refs.previewWave;
+            this.stopReportTime();
+            wave?.seekTo(seconds);
+            wave?.wave?.play();
         },
         toSeconds(time) {
             return secondsOf(time);
@@ -426,10 +487,35 @@ export function transcriberView() {
                     this.report = null;
                     this.meetingTasks = [];
                     this.reportState = 'idle';
-                    if (!embedded) this.loadReport();
+                    this.transcriptSearch = '';
+                    if (!embedded) {
+                        this.loadReport();
+                        this.followMeeting();
+                    }
                 }
             });
-            if (!embedded) this.loadReport();
+            if (!embedded) {
+                this.loadReport();
+                this.meetingPanelOpen = sidebar.isOpen('meeting');
+                window.addEventListener('sidebar-change', (event) => {
+                    this.meetingPanelOpen = event.detail.open && event.detail.key === 'meeting';
+                    try {
+                        if (this.meetingPanelOpen) localStorage.removeItem('meetings.panel');
+                        else if (!event.detail.open && this.preview && this.kind() === 'meeting') localStorage.setItem('meetings.panel', 'closed');
+                    } catch { /* no storage */ }
+                });
+                if (sidebar.hasPane('meeting')) {
+                    resizablePanel({
+                        handle: document.getElementById('sidebar-resizer'),
+                        property: '--sidebar-width',
+                        key: 'avatawork:meetings:panel-width',
+                        min: 360,
+                        free: 640,
+                        initial: 460,
+                    });
+                }
+                this.followMeeting();
+            }
         },
 
         /** @param {File} file */

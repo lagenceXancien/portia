@@ -48161,3 +48161,18 @@ msgstr "Même modèle que le générateur de titres"
 
 msgid "Writes the report people read, from the notes taken on each ten minutes of the meeting. A stronger model gives a richer, cleaner text, and takes longer."
 msgstr "Écrit le compte rendu que les personnes lisent, à partir des notes prises sur chaque tranche de dix minutes. Un modèle plus puissant donne un texte plus riche et plus propre, mais prend plus de temps."
+
+msgid "Search the transcript"
+msgstr "Rechercher dans la transcription"
+
+msgid ":count passages"
+msgstr ":count passages"
+
+msgid "Back 10 seconds"
+msgstr "Reculer de 10 secondes"
+
+msgid "Forward 10 seconds"
+msgstr "Avancer de 10 secondes"
+
+msgid "Playback speed"
+msgstr "Vitesse de lecture"
