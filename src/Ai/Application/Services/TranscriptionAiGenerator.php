@@ -30,8 +30,9 @@ final class TranscriptionAiGenerator
         string $prompt,
         float $temperature,
         string $emptyResponseMessage,
+        ?string $preferredModel = null,
     ): TranscriptionGenerationResult {
-        $model = $this->policy->modelFor($workspace);
+        $model = $this->policy->modelFor($workspace, $preferredModel);
         $service = $this->factory->create(CompletionServiceInterface::class, $model);
         $generator = $service->generateCompletion($model, [
             'prompt' => $prompt,

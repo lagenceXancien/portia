@@ -28,8 +28,11 @@ final class MeetingReportService
     /** On the report: how each voice was written in it, A => "Speaker A". */
     public const LABELS = 'speaker_labels';
 
-    /** On the report: its actions, {key, title, voice, due, at} (lot 3, 30/10). */
+    /** On the report: its actions, {key, title, voice, who, due, at, details} (lot 3, 30/10). */
     public const ACTIONS = 'actions';
+
+    /** On the report: the heading of its closing list of actions, in the meeting's language. */
+    public const ACTIONS_HEADING = 'actions_heading';
 
     public function __construct(
         private LibraryItemRepositoryInterface $items,
@@ -70,6 +73,12 @@ final class MeetingReportService
         }
 
         return $report;
+    }
+
+    public function replaceText(DocumentEntity $report, string $text): void
+    {
+        $report->setContent(new Content($text));
+        $report->setEditorValue($this->formatter->markdownToEditorValue($text));
     }
 
     /** The report as text to show on the meeting's page. */

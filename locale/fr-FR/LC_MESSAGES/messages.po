@@ -48147,3 +48147,17 @@ msgstr ":name ne voit pas ce projet. Partagez-le avec cette personne, ou choisis
 
 msgid "This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them."
 msgstr "Cette personne ne voit pas la réunion : elle recevra la tâche, mais le lien vers la réunion restera fermé pour elle."
+
+msgid "This meeting has :count actions."
+msgstr "Cette réunion compte :count actions."
+
+msgctxt "heading"
+msgid "Meeting reports"
+msgstr "Comptes rendus de réunion"
+
+msgctxt "input-value"
+msgid "Same model as the title generator"
+msgstr "Même modèle que le générateur de titres"
+
+msgid "Writes the report people read, from the notes taken on each ten minutes of the meeting. A stronger model gives a richer, cleaner text, and takes longer."
+msgstr "Écrit le compte rendu que les personnes lisent, à partir des notes prises sur chaque tranche de dix minutes. Un modèle plus puissant donne un texte plus riche et plus propre, mais prend plus de temps."

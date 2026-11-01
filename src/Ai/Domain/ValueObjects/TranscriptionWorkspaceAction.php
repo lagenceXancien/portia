@@ -98,30 +98,31 @@ enum TranscriptionWorkspaceAction: string
             ]),
 
             self::MEETING_REPORT => implode("\n", [
-                'Write the meeting report in the language spoken in the transcription, headings included.',
-                'Use five sections with a ## heading each, in this order:',
-                '1. two or three sentences: what was discussed and what came out of it;',
-                '2. the decisions, one bullet each;',
-                '3. the actions, one bullet each: what, who, when if said;',
-                '4. the main topics, in short paragraphs;',
-                '5. the open questions.',
-                'Name the sections in the language of the meeting. In French: En bref, Décisions, Actions, '
-                    . 'Discussion, Questions ouvertes. In English: In brief, Decisions, Actions, Discussion, '
-                    . 'Open questions. In any other language: the same words, translated.',
-                'Leave out a section that would be empty, except the first.',
-                'End each decision, action and important claim with the time it is said, in square brackets, '
-                    . 'exactly as written in the transcription, e.g. [12:34] or [01:02:03].',
+                'Write the notes of this meeting in the language spoken in the transcription.',
+                'Read the whole transcription, from its first line to its last, and cover every subject, '
+                    . 'even one discussed briefly near the end or between two others.',
+                'Group the notes by theme, with no introduction: one ## heading per theme actually discussed, '
+                    . 'four to eight for a long meeting, the last one for the decisions and next steps.',
+                'Under each theme, one bullet per point: a short factual phrase ending with the time it starts, '
+                    . 'in square brackets, exactly as written in the transcription, e.g. [12:34] or [01:02:03].',
+                'Under each point, two to four indented sub-bullets with the concrete facts: who, what, '
+                    . 'figures, reasons, what was decided or left open. No filler, no general remark.',
                 'Refer to a voice exactly as the transcription names it (« Speaker A » stays « Speaker A »); '
-                    . 'never guess a name in the report itself.',
-                'After the report, on a last line of its own, add an HTML comment listing the first names that clearly '
+                    . 'never guess a name in the notes.',
+                'Do not list the actions in the notes: they go in the comment below.',
+                'After the notes, on a line of its own, add an HTML comment with the first names that clearly '
                     . 'belong to an unnamed voice because someone addresses it by that name or it introduces itself: '
                     . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. '
                     . 'Write <!-- speakers: {} --> when none is certain.',
-                'On one more line, add an HTML comment listing the actions, in the language of the meeting: '
-                    . '<!-- actions: [{"title": "Send the quote", "who": "Speaker B", "due": "2026-11-07", '
-                    . '"at": "00:32"}] -->. "who" is the person who commits to it, written exactly as the '
-                    . 'transcription names them, or null. "due" is the date if one is said, worked out from '
-                    . 'the date of the meeting, or null. Write <!-- actions: [] --> when there is none.',
+                'On one more line, add an HTML comment with every task, commitment or follow-up that someone '
+                    . 'takes on or is asked to do, the small ones too; a long meeting usually has ten or more: '
+                    . '<!-- actions: {"heading": "Action items", "unassigned": "Unassigned", "items": [{"title": '
+                    . '"Send the quote", "who": "Speaker B", "due": "2026-11-07", "at": "00:32", "details": []}]} -->.',
+                '"heading" and "unassigned" are in the language of the meeting. "title" is short and starts with '
+                    . 'a verb, in that language. "who" is the person who must do it, written exactly as the '
+                    . 'transcription names them, or their name if they are only mentioned, or null. "due" is the '
+                    . 'date if one is said, worked out from the date of the meeting, or null. "details" holds up '
+                    . 'to four short sentences only when the action needs explaining, else stays empty.',
             ]),
 
             self::CLEAN_TEXT => implode("\n", [

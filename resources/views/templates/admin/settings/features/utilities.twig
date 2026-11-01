@@ -98,6 +98,35 @@
 				</section>
 
 				<section class="flex flex-col gap-6 box" data-density="comfortable">
+					<h2 class="col-span-2">{{ p__('heading', 'Meeting reports') }}</h2>
+
+					<div>
+						<div>
+							<label>{{ p__('label', 'Model') }}</label>
+
+							<select name="features[meeting_report][model]" class="mt-2 input">
+								<option value="">{{ p__('input-value', 'Same model as the title generator') }}</option>
+								{% for service in services %}
+									{% for model in service.models|filter(model => model.type == 'llm' and model.enabled|default(false)) %}
+										<option value="{{ model.key }}" {{ option.features.meeting_report.model|default('') == model.key ? 'selected' : '' }}>
+											{{ service.name }}
+											/
+											{{ model.name }}
+										</option>
+									{% endfor %}
+								{% endfor %}
+							</select>
+						</div>
+
+						<ul class="info mt-2">
+							<li>
+								{{ __('Writes the report people read, from the notes taken on each ten minutes of the meeting. A stronger model gives a richer, cleaner text, and takes longer.') }}
+							</li>
+						</ul>
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-6 box" data-density="comfortable">
 					<h2 class="col-span-2">{{ p__('heading', 'Title generator') }}</h2>
 
 					<div>

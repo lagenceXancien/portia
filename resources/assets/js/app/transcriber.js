@@ -4,7 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { linkTimes, openTab, otherTasks, recordingKind, secondsOf, taskForAction } from './meeting-report.js';
+import { actionGroups, linkTimes, openTab, otherTasks, recordingKind, reportNotes, secondsOf, taskForAction } from './meeting-report.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -124,7 +124,6 @@ export function transcriberView() {
         currentTab() {
             return openTab(this.tab, {
                 report: this.kind() === 'meeting',
-                actions: this.kind() === 'meeting' && Boolean(this.report),
                 speakers: this.speakers().length > 0,
                 notes: this.hasNotes(),
             });
@@ -155,10 +154,11 @@ export function transcriberView() {
         taskStatus(status) {
             return { todo: __('To do'), in_progress: __('In progress'), waiting: __('Waiting'), done: __('Done'), cancelled: __('Cancelled') }[status] || status;
         },
-        actionMeta(action) {
-            const due = action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : null;
-
-            return [action.voice ? this.speakerLabel(action.voice) : __('Owner to be set'), due].filter(Boolean).join(' · ');
+        reportActionGroups() {
+            return actionGroups(this.report?.actions, (voice) => this.speakerLabel(voice), __('Unassigned'));
+        },
+        actionDue(action) {
+            return action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : '';
         },
         projects() {
             return this.workFolders.filter((folder) => folder.type === 'project');
@@ -235,7 +235,7 @@ export function transcriberView() {
             }
         },
         reportHtml() {
-            return linkTimes(this.report?.markdown);
+            return linkTimes(reportNotes(this.report?.markdown, this.report?.heading));
         },
         /** The time in the report that is playing, and what it reads at rest. */
         playingTime: null,
@@ -261,29 +261,47 @@ export function transcriberView() {
             this.playingTime.link.textContent = this.playingTime.label;
             this.playingTime = null;
         },
-        /** An action's moment, « 12:34 », from its row. */
-        playAt(time) {
-            const wave = this.$refs.previewWave;
-            this.stopReportTime();
-            wave?.seekTo(secondsOf(time));
-            wave?.wave?.play();
+        toSeconds(time) {
+            return secondsOf(time);
         },
         /** Wrong report? Written again, over the edits: the page has asked first. */
         async rewriteReport() {
             const id = this.preview?.id;
             if (!id || this.writingReport === id) return;
             window.modal.close();
+            const before = this.report?.markdown;
             this.report = null;
             this.writingReport = id;
             try {
                 const response = await api.post(`/library/transcriptions/${id}/report`, { rewrite: true }, { errorHandler: false });
                 if (this.preview?.id === id) this.showReport(response.data);
-            } catch {
+            } catch (error) {
+                if (await this.reportArrives(id, error, before)) return;
                 toast.error(__('The report could not be written.'));
                 if (this.preview?.id === id) this.loadReport();
             } finally {
                 this.writingReport = null;
             }
+        },
+        /**
+         * A long meeting takes longer than the web server waits, which then
+         * answers 504 while the report goes on being written: wait for it.
+         */
+        async reportArrives(id, error, before) {
+            if (![502, 504].includes(error?.response?.status)) return false;
+            for (let attempt = 0; attempt < 48; attempt += 1) {
+                await new Promise((resolve) => { setTimeout(resolve, 5000); });
+                if (this.preview?.id !== id) return true;
+                try {
+                    const response = await api.get(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                    if (response.data?.markdown !== before) {
+                        this.showReport(response.data);
+                        return true;
+                    }
+                } catch { /* not written yet */ }
+            }
+
+            return false;
         },
         async loadReport() {
             const id = this.preview?.id;
@@ -304,7 +322,8 @@ export function transcriberView() {
             try {
                 const response = await api.post(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
                 if (this.preview?.id === id) this.showReport(response.data);
-            } catch {
+            } catch (error) {
+                if (await this.reportArrives(id, error, undefined)) return;
                 if (this.preview?.id === id) this.reportState = 'none';
                 toast.error(__('The report could not be written.'));
             } finally {
@@ -312,7 +331,7 @@ export function transcriberView() {
             }
         },
         showReport(data) {
-            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost, actions: data.actions } : null;
+            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost, actions: data.actions, heading: data.actions_heading } : null;
             if (this.report) this.loadMeetingTasks();
             this.reportState = this.report ? 'idle' : 'none';
             // The meeting as the server has it now: the first names heard come with the report.

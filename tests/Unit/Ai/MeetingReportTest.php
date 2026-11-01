@@ -11,6 +11,7 @@ use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessRole;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Application\Services\MeetingReportComposer;
 use Ai\Application\Services\MeetingReportService;
 use Ai\Application\Services\MeetingReportWriter;
 use Ai\Application\Services\TranscriptionActionDocumentLookup;
@@ -21,6 +22,7 @@ use Ai\Application\Services\TranscriptionActionDocumentWriter;
 use Ai\Application\Services\TranscriptionActionPromptBuilder;
 use Ai\Application\Services\TranscriptionAiGenerator;
 use Ai\Application\Services\TranscriptionContentContextBuilder;
+use Ai\Application\Services\TranscriptionGenerationPolicy;
 use Ai\Application\Services\WorkspaceCreditRecorder;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Entities\TranscriptionEntity;
@@ -63,11 +65,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /** The meeting's one shared report (lot 2, 29/10). */
 final class MeetingReportTest extends TestCase
 {
-    private const REPORT = "## En bref\n\nSpeaker A présente le budget, Koffi valide. [00:04]\n\n"
-        . "## Actions\n\n- Koffi envoie le devis. [00:09]\n\n"
+    private const REPORT = "## Budget\n\n- Speaker A présente le budget, Koffi valide. [00:04]\n\n"
         . "<!-- speakers: {\"A\": {\"name\": \"Awa\", \"at\": \"00:04\"}, \"B\": {\"name\": \"Kofi\", \"at\": \"00:09\"}} -->\n"
-        . "<!-- actions: [{\"title\": \"Envoyer le devis\", \"who\": \"Koffi\", \"due\": \"2026-11-07\", \"at\": \"00:09\"}, "
-        . "{\"title\": \"Relire\", \"who\": \"Personne\", \"due\": \"vendredi\", \"at\": \"\"}, {\"who\": \"Koffi\"}] -->";
+        . "<!-- actions: {\"heading\": \"Actions à faire\", \"unassigned\": \"Non attribué\", \"items\": ["
+        . "{\"title\": \"Envoyer le devis\", \"who\": \"Koffi\", \"due\": \"2026-11-07\", \"at\": \"00:09\", \"details\": [\"Avant vendredi\", \"\"]}, "
+        . "{\"title\": \"Relire\", \"who\": null, \"due\": \"vendredi\", \"at\": \"\"}, "
+        . "{\"title\": \"Appeler Maria\", \"who\": \"Ismaël\", \"due\": null, \"at\": \"00:11\"}, {\"who\": \"Koffi\"}]} -->";
 
     public function testWrittenOnceThenRenamedWithoutBeingWrittenAgain(): void
     {
@@ -82,7 +85,13 @@ final class MeetingReportTest extends TestCase
         self::assertStringNotContainsString('speakers:', $payload['markdown']);
         self::assertStringNotContainsString('actions:', $payload['markdown']);
         // The voice behind the name, a due date only when it is one, no action without a title.
-        self::assertCount(2, $payload['actions']);
+        self::assertCount(3, $payload['actions']);
+        self::assertSame('Actions à faire', $payload['actions_heading']);
+        // Written at the end of the report, by person, those left to no one last.
+        self::assertStringContainsString(
+            "## Actions à faire\n### Koffi\n- Envoyer le devis [00:09]\n- Avant vendredi\n### Ismaël\n- Appeler Maria [00:11]\n### Non attribué\n- Relire",
+            preg_replace('/\n\s*/', "\n", str_replace(['\\[', '\\]'], ['[', ']'], (string) $payload['markdown']))
+        );
         self::assertSame(['Envoyer le devis', 'B', '2026-11-07', '00:09'], [
             $payload['actions'][0]['title'],
             $payload['actions'][0]['voice'],
@@ -91,6 +100,8 @@ final class MeetingReportTest extends TestCase
         ]);
         self::assertNull($payload['actions'][1]['voice']);
         self::assertNull($payload['actions'][1]['due']);
+        self::assertNull($payload['actions'][2]['voice']);
+        self::assertSame('Ismaël', $payload['actions'][2]['who']);
         self::assertStringContainsString('Speaker A présente', $payload['markdown']);
         // Only the voice nobody named gets a suggestion.
         self::assertSame(['A' => ['name' => 'Awa', 'at' => '00:04']], $meeting->getMeta('speaker_suggestions'));
@@ -101,7 +112,107 @@ final class MeetingReportTest extends TestCase
 
         self::assertSame(200, $read->getStatusCode());
         self::assertStringContainsString('Awa Diop présente le budget, Koffi Yao valide. [00:04]', $payload['markdown']);
-        self::assertStringContainsString('Koffi Yao envoie le devis. [00:09]', $payload['markdown']);
+        self::assertStringContainsString('### Koffi Yao', $payload['markdown']);
+    }
+
+    public function testALongMeetingIsNotedSliceBySliceThenAssembled(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $meeting = new TranscriptionEntity(
+            $workspace,
+            $user,
+            new FileEntity(
+                new Storage('local'),
+                new ObjectKey('tests/audio.wav'),
+                new Url('https://example.test/audio.wav'),
+                new Size(128)
+            ),
+            new Title('Longue'),
+            new Transcription('Bonjour. Merci.', 'fr', 900.0, [
+                ['text' => 'DEBUT', 'start' => 0.0, 'end' => 6.0, 'speaker' => 'A'],
+                ['text' => 'SUITE', 'start' => 700.0, 'end' => 706.0, 'speaker' => 'B'],
+            ]),
+            new Model('whisper-1')
+        );
+        $prompts = [];
+        $models = [];
+        $completion = $this->createMock(CompletionServiceInterface::class);
+        $completion->expects(self::exactly(3))->method('generateCompletion')
+            ->willReturnCallback(function (Model $model, array $params) use (&$prompts, &$models): Generator {
+                $prompts[] = (string) ($params['prompt'] ?? '');
+                $models[] = $model->value;
+
+                return $this->completion(self::REPORT);
+            });
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($completion);
+        $context = new TranscriptionContentContextBuilder();
+
+        $result = (new MeetingReportComposer(
+            new TranscriptionAiGenerator($factory),
+            new TranscriptionActionPromptBuilder($context),
+            $context,
+            'strong-model',
+        ))->compose($meeting, $workspace);
+
+        self::assertStringContainsString('DEBUT', $prompts[0]);
+        self::assertStringNotContainsString('SUITE', $prompts[0]);
+        self::assertStringContainsString('SUITE', $prompts[1]);
+        self::assertStringContainsString('Assemble them into one document', $prompts[2]);
+        self::assertStringContainsString('Envoyer le devis', $prompts[2]);
+        self::assertSame(self::REPORT, $result->text);
+        // The notes keep the usual model, the assembly the one set for reports.
+        self::assertNotSame('strong-model', $models[0]);
+        self::assertSame('strong-model', $models[2]);
+        // The three calls are paid together.
+        self::assertSame(3.75, (float) $result->cost->value);
+    }
+
+    public function testAModelNotGrantedGivesWayToTheUsualOne(): void
+    {
+        $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->method('getTotalCreditCount')->willReturn(new CreditCount(10));
+        $workspace->method('isModelGranted')->willReturnCallback(
+            static fn (Model $model): bool => $model->value === 'usual-model'
+        );
+
+        $model = (new TranscriptionGenerationPolicy('usual-model'))->modelFor($workspace, 'strong-model');
+
+        self::assertSame('usual-model', $model->value);
+    }
+
+    public function testTheReportReadsALongMeetingWhole(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $words = str_repeat('mot ', 11000) . 'FINDELAREUNION';
+        $meeting = new TranscriptionEntity(
+            $workspace,
+            $user,
+            new FileEntity(
+                new Storage('local'),
+                new ObjectKey('tests/audio.wav'),
+                new Url('https://example.test/audio.wav'),
+                new Size(128)
+            ),
+            new Title('Longue'),
+            new Transcription($words, 'fr', 12.0, [
+                ['text' => str_repeat('mot ', 5500) . 'MILIEUDELAREUNION', 'start' => 0.0, 'end' => 6.0],
+                ['text' => str_repeat('mot ', 5500), 'start' => 6.0, 'end' => 12.0],
+                ['text' => 'FINDELAREUNION', 'start' => 12.0, 'end' => 13.0],
+            ]),
+            new Model('whisper-1')
+        );
+        $prompts = new TranscriptionActionPromptBuilder(new TranscriptionContentContextBuilder());
+
+        $report = $prompts->build($meeting, TranscriptionWorkspaceAction::MEETING_REPORT);
+        self::assertStringContainsString('MILIEUDELAREUNION', $report);
+        self::assertStringContainsString('FINDELAREUNION', $report);
+
+        // The other actions keep their limit.
+        self::assertStringNotContainsString(
+            'MILIEUDELAREUNION',
+            $prompts->build($meeting, TranscriptionWorkspaceAction::SUMMARY)
+        );
     }
 
     public function testWrittenAgainInTheLanguageOfTheMeeting(): void
@@ -114,7 +225,7 @@ final class MeetingReportTest extends TestCase
         $handler->handle($this->request($workspace, $user, $meeting, 'POST'));
         self::assertStringEndsWith('never in the language of these instructions.', $prompt);
         self::assertStringContainsString('« Bonjour. Merci Koffi. »', $prompt);
-        self::assertStringContainsString('In French: En bref, Décisions', $prompt);
+        self::assertStringContainsString('Read the whole transcription', $prompt);
 
         $again = $handler->handle(
             $this->request($workspace, $user, $meeting, 'POST')->withParsedBody(['rewrite' => true])
@@ -200,7 +311,7 @@ final class MeetingReportTest extends TestCase
         );
 
         $service->createOrFind($meeting, TranscriptionWorkspaceAction::FOLLOW_UP_EMAIL, $workspace, $user);
-        self::assertStringContainsString('Koffi envoie le devis.', $prompt);
+        self::assertStringContainsString('Envoyer le devis', $prompt);
         self::assertStringContainsString('in the language of the meeting', $prompt);
         self::assertStringNotContainsString('Réponds en français', $prompt);
 
@@ -258,15 +369,17 @@ final class MeetingReportTest extends TestCase
             $reports,
             new MeetingReportWriter(
                 $reports,
-                new TranscriptionAiGenerator($factory),
-                $prompts,
+                new MeetingReportComposer(
+                    new TranscriptionAiGenerator($factory),
+                    $prompts,
+                    new TranscriptionContentContextBuilder()
+                ),
                 new TranscriptionActionDocumentFactory($formatter, $identity, $prompts),
                 new TranscriptionActionDocumentWriter(
                     $repo,
                     $em,
                     new WorkspaceCreditRecorder($this->createMock(EventDispatcherInterface::class))
                 ),
-                $formatter,
             ),
         );
     }

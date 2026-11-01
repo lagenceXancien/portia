@@ -29,6 +29,48 @@ export function linkTimes(markdown) {
     );
 }
 
+/**
+ * A task from a meeting opens its text on the link to it (lot 3): the window
+ * shows that link on its own, and gives it back when it saves.
+ */
+export function taskOrigin(description) {
+    const text = String(description || '');
+    const found = text.match(/^\[([^\]]+)\]\((\/app\/transcriber\/[^)\s]+)\)\s*/);
+
+    return found
+        ? { link: { label: found[1], href: found[2] }, text: text.slice(found[0].length) }
+        : { link: null, text };
+}
+
+export function withTaskOrigin(link, text) {
+    const rest = String(text || '').trim();
+
+    return link ? `[${link.label}](${link.href})${rest ? `\n\n${rest}` : ''}` : String(text || '');
+}
+
+/** The report's text without its closing list of actions, which the page draws with its buttons. */
+export function reportNotes(markdown, heading) {
+    const text = String(markdown || '');
+    const end = heading ? text.lastIndexOf(`## ${heading}`) : -1;
+
+    return end > 0 ? text.slice(0, end).trimEnd() : text;
+}
+
+/** The actions by person, in order of appearance, those left to no one last. */
+export function actionGroups(actions, nameOf, unassigned) {
+    const groups = new Map();
+    for (const action of actions || []) {
+        const label = action.voice ? nameOf(action.voice) : action.who || '';
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(action);
+    }
+    const open = groups.get('');
+    groups.delete('');
+    const list = [...groups].map(([label, items]) => ({ label, items }));
+
+    return open ? [...list, { label: unassigned, items: open }] : list;
+}
+
 /** A task made from an action comes back to it by its key. */
 export function taskForAction(tasks, action) {
     return (tasks || []).find((task) => task.action === action.key) || null;
