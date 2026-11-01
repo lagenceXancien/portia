@@ -26,11 +26,40 @@ final class MeetingReportParser
         $unassigned = trim((string) ($listed['unassigned'] ?? '')) ?: '—';
 
         return [
-            'text' => self::withActions(trim($text), $actions, $heading, $unassigned),
+            'text' => self::withActions(self::points(trim($text)), $actions, $heading, $unassigned),
             'suggestions' => self::suggestions($heard),
             'actions' => $actions,
             'heading' => $heading,
         ];
+    }
+
+    /**
+     * The editor's lists have one level, and nested bullets would come out flat:
+     * a point becomes a bold line with its time, its facts the list under it.
+     */
+    private static function points(string $text): string
+    {
+        $lines = [];
+        foreach (explode("\n", $text) as $line) {
+            if (preg_match('/^[*-]\s+(.*)$/', $line, $point) === 1) {
+                array_push($lines, '', self::pointLine($point[1]), '');
+                continue;
+            }
+
+            $lines[] = (string) preg_replace('/^\s+[*-]\s+/', '- ', $line);
+        }
+
+        return trim((string) preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+    }
+
+    private static function pointLine(string $point): string
+    {
+        $point = trim(str_replace('**', '', $point));
+        if (preg_match('/^(.*?)\s*(\[[\d:]+\])\.?$/', $point, $timed) === 1) {
+            return '**' . rtrim($timed[1], ' .') . '** ' . $timed[2];
+        }
+
+        return '**' . $point . '**';
     }
 
     /** Takes a closing comment out of the text, and gives what it held. */
@@ -118,9 +147,10 @@ final class MeetingReportParser
             $lines[] = '';
             $lines[] = '### ' . $who;
             foreach ($list as $action) {
-                $lines[] = '- ' . $action['title'] . ($action['at'] !== '' ? ' [' . $action['at'] . ']' : '');
+                $title = $action['title'] . ($action['at'] !== '' ? ' [' . $action['at'] . ']' : '');
+                array_push($lines, '', self::pointLine($title), '');
                 foreach ($action['details'] as $detail) {
-                    $lines[] = '  - ' . $detail;
+                    $lines[] = '- ' . $detail;
                 }
             }
         }
