@@ -265,6 +265,41 @@ export function transcriberView() {
         transcriptSearch: '',
         meetingPanelOpen: false,
         audioSpeed: 1,
+        /** The panel's chat (01/11): the report's own conversation, with what it is to send once it is there. */
+        meetingChat: null,
+        chatRequest: null,
+        async openMeetingChat(request = null) {
+            if (!this.report) return;
+            this.panelTab = 'portia';
+            sidebar.open('meeting');
+            if (request) this.chatRequest = request;
+            if (this.meetingChat) {
+                this.sendChatRequest();
+                return;
+            }
+            const report = this.report.id;
+            const response = await api.post(`/editor/documents/${report}/conversation`, {});
+            if (this.report?.id === report) this.meetingChat = response.data;
+        },
+        sendChatRequest() {
+            if (!this.chatRequest) return;
+            window.dispatchEvent(new CustomEvent('editor-ask-chat', { detail: { prompt: this.chatRequest, send: true } }));
+            this.chatRequest = null;
+        },
+        portiaActions() {
+            return (this.report?.actions || []).filter((action) => action.portia !== false);
+        },
+        /** Fireflies' Create: the action, written out for the assistant, the meeting in its context. */
+        handToPortia(action) {
+            const person = action.who ? __('For: :who').replace(':who', action.who) : '';
+            const due = action.due ? __('Due: :date').replace(':date', this.actionDue(action)) : '';
+            this.openMeetingChat([
+                __('Do this action from the meeting “:title”: :action').replace(':title', this.preview?.title || '').replace(':action', action.title),
+                ...(action.details || []),
+                [person, due].filter(Boolean).join(' · '),
+                __('Work from the report and the transcript. Put what you make in a new document, not in the report. If part of it takes a person or a tool you do not have, say so and prepare the rest.'),
+            ].filter(Boolean).join('\n\n'));
+        },
         shownSegments() {
             return matchingSegments(this.preview?.content?.segments, this.transcriptSearch);
         },
@@ -485,6 +520,8 @@ export function transcriberView() {
                     shown = value?.id;
                     this.tab = null;
                     this.report = null;
+                    this.meetingChat = null;
+                    if (this.panelTab === 'portia') this.panelTab = 'transcript';
                     this.meetingTasks = [];
                     this.reportState = 'idle';
                     this.transcriptSearch = '';
@@ -497,6 +534,9 @@ export function transcriberView() {
             if (!embedded) {
                 this.loadReport();
                 this.meetingPanelOpen = sidebar.isOpen('meeting');
+                window.addEventListener('editor-document-agent-edit', (event) => {
+                    if (event.detail?.success && String(event.detail.document_id) === String(this.report?.id)) this.loadReport();
+                });
                 window.addEventListener('sidebar-change', (event) => {
                     this.meetingPanelOpen = event.detail.open && event.detail.key === 'meeting';
                     try {

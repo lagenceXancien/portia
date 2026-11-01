@@ -242,6 +242,7 @@ class ToolCollection implements IteratorAggregate
             WorkFolderContext::LOOKUP_KEY,
             EditorDocumentContext::LOOKUP_KEY,
             EditorDocumentEdit::LOOKUP_KEY,
+            MeetingTranscript::LOOKUP_KEY,
             SideDiscussionContext::LOOKUP_KEY,
             'search_workspace_knowledge',
 
@@ -441,6 +442,16 @@ class ToolCollection implements IteratorAggregate
             if (
                 in_array($key, [EditorDocumentContext::LOOKUP_KEY, EditorDocumentEdit::LOOKUP_KEY], true)
                 && $this->hasEditorDocumentContext($message)
+                && !isset($yielded[$key])
+            ) {
+                $yielded[$key] = true;
+                yield $key => $tool;
+            }
+
+            if (
+                $key === MeetingTranscript::LOOKUP_KEY
+                && $this->hasEditorDocumentContext($message)
+                && is_string($message->getConversation()->getMeta(MeetingTranscript::META))
                 && !isset($yielded[$key])
             ) {
                 $yielded[$key] = true;
@@ -917,6 +928,7 @@ class ToolCollection implements IteratorAggregate
             WorkFolderContext::LOOKUP_KEY,
             EditorDocumentContext::LOOKUP_KEY,
             EditorDocumentEdit::LOOKUP_KEY,
+            MeetingTranscript::LOOKUP_KEY,
             SideDiscussionContext::LOOKUP_KEY,
         ];
     }

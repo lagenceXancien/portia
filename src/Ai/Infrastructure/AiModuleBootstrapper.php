@@ -40,6 +40,7 @@ use Ai\Infrastructure\Services\Tools\CanvasUpdate;
 use Ai\Infrastructure\Services\Tools\ChatHistory;
 use Ai\Infrastructure\Services\Tools\EditorDocumentContext;
 use Ai\Infrastructure\Services\Tools\EditorDocumentEdit;
+use Ai\Infrastructure\Services\Tools\MeetingTranscript;
 use Ai\Infrastructure\Services\Tools\SideDiscussionContext;
 use Ai\Infrastructure\Services\Tools\KnowledgeBase;
 use Ai\Infrastructure\Services\Tools\PickVoice;
@@ -333,6 +334,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         $collection->add(
             EditorDocumentEdit::LOOKUP_KEY,
             EditorDocumentEdit::class
+        );
+
+        $collection->add(
+            MeetingTranscript::LOOKUP_KEY,
+            MeetingTranscript::class
         );
 
         $collection->add(

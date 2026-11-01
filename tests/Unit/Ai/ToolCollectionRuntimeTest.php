@@ -17,6 +17,7 @@ use Ai\Infrastructure\Services\Tools\GetMemory;
 use Ai\Infrastructure\Services\Tools\GoogleSearch;
 use Ai\Infrastructure\Services\Tools\KeyFacts;
 use Ai\Infrastructure\Services\Tools\KnowledgeBase;
+use Ai\Infrastructure\Services\Tools\MeetingTranscript;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Ai\Infrastructure\Services\Tools\WebExtract;
@@ -429,6 +430,7 @@ final class ToolCollectionRuntimeTest extends TestCase
         $collection = $this->toolCollection([
             WorkFolderContext::LOOKUP_KEY => new RuntimeFakeTool('folder'),
             EditorDocumentContext::LOOKUP_KEY => new RuntimeFakeTool('document'),
+            MeetingTranscript::LOOKUP_KEY => new RuntimeFakeTool('transcript'),
         ]);
 
         $withoutContext = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
@@ -437,6 +439,8 @@ final class ToolCollectionRuntimeTest extends TestCase
         $message->getConversation()->addMeta('editor_document_id', '019e83d8-bd16-7058-9b6b-127134288b4f');
         $message->getConversation()->addMeta('editor_document_context_enabled', true);
         $withContext = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+        $message->getConversation()->addMeta(MeetingTranscript::META, '019e83d8-bd16-7058-9b6b-127134288b50');
+        $onAReport = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
 
         $message->getConversation()->addMeta('editor_document_context_enabled', false);
         $documentDisabled = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
@@ -447,6 +451,9 @@ final class ToolCollectionRuntimeTest extends TestCase
         self::assertContains(EditorDocumentContext::LOOKUP_KEY, $withContext);
         self::assertContains(WorkFolderContext::LOOKUP_KEY, $documentDisabled);
         self::assertNotContains(EditorDocumentContext::LOOKUP_KEY, $documentDisabled);
+        self::assertNotContains(MeetingTranscript::LOOKUP_KEY, $withContext);
+        self::assertContains(MeetingTranscript::LOOKUP_KEY, $onAReport);
+        self::assertNotContains(MeetingTranscript::LOOKUP_KEY, $documentDisabled);
     }
 
     public function testKnowledgeBaseRequiresAssistantContext(): void

@@ -48,10 +48,14 @@ final readonly class BrainstormChatContext
             'brainstorm_module' => $module,
             'brainstorm_title' => $title,
             'chat_services' => $this->models->services($workspace),
-            'chat_file_types' => $this->embeddingEnabled($workspace)
-                ? self::EMBEDDING_FILE_TYPES
-                : [],
+            'chat_file_types' => $this->fileTypes($workspace),
         ];
+    }
+
+    /** @return list<string> */
+    public function fileTypes(?WorkspaceEntity $workspace): array
+    {
+        return $this->embeddingEnabled($workspace) ? self::EMBEDDING_FILE_TYPES : [];
     }
 
     private function embeddingEnabled(?WorkspaceEntity $workspace): bool

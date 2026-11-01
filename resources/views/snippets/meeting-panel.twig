@@ -11,6 +11,9 @@
 				{{ p__('heading', 'Speakers') }}
 				<span class="ms-1 opacity-75" x-text="speakers().length"></span>
 			</button>
+			{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
+				<button type="button" role="tab" :aria-selected="panelTab === 'portia'" :class="{ 'active': panelTab === 'portia' }" @click="openMeetingChat()" x-show="report">Portia</button>
+			{% endif %}
 		</div>
 
 		<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 ms-auto hover:bg-intermediate hover:text-intermediate-content" aria-label="{{ p__('label', 'Close') }}" @click="closeMeetingPanel()">
@@ -52,6 +55,16 @@
 					{% include "/snippets/meeting-speakers.twig" %}
 				</div>
 			</template>
+
+			{# Kept when another tab is read: an answer on its way keeps coming. #}
+			<div class="flex flex-col min-h-0 grow" x-show="panelTab === 'portia'">
+				<template x-if="meetingChat">
+					{% include "/snippets/meeting-chat.twig" %}
+				</template>
+				<template x-if="!meetingChat">
+					<div class="flex justify-center items-center grow">{% include "/snippets/spinner.twig" %}</div>
+				</template>
+			</div>
 		</div>
 	</template>
 </div>
