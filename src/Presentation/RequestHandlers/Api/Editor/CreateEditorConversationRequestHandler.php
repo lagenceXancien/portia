@@ -98,11 +98,12 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
 
     private function linkMeeting(ConversationEntity $conversation, \Ai\Domain\Entities\DocumentEntity $document): bool
     {
+        $key = \Ai\Infrastructure\Services\Tools\MeetingTranscript::META;
         $meeting = $document->getMeta(\Ai\Application\Services\MeetingReportService::META);
-        if (!is_string($meeting) || $conversation->getMeta(\Ai\Infrastructure\Services\Tools\MeetingTranscript::META) === $meeting) {
+        if (!is_string($meeting) || $conversation->getMeta($key) === $meeting) {
             return false;
         }
-        $conversation->addMeta(\Ai\Infrastructure\Services\Tools\MeetingTranscript::META, $meeting);
+        $conversation->addMeta($key, $meeting);
 
         return true;
     }

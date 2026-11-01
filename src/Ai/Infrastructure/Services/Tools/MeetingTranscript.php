@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Tools;
 
+use Ai\Application\Services\AiContextAccessService;
 use Ai\Application\Services\TranscriptionContentContextBuilder;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
@@ -12,8 +13,6 @@ use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Billing\Domain\ValueObjects\CreditCount;
 use Override;
-use Presentation\AccessControls\LibraryItemAccessControl;
-use Presentation\AccessControls\Permission;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -31,7 +30,7 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
 
     public function __construct(
         private LibraryItemRepositoryInterface $libraryItems,
-        private LibraryItemAccessControl $access,
+        private AiContextAccessService $access,
         private TranscriptionContentContextBuilder $context,
     ) {
     }
@@ -56,7 +55,7 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
             'properties' => [
                 'from_minute' => [
                     'type' => 'integer',
-                    'description' => 'Where to start reading. A long transcript comes back cut: call again from the last time received.',
+                    'description' => 'Where to start. A long transcript comes back cut: call again from its last time.',
                 ],
             ],
         ];
@@ -80,17 +79,17 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
     ): CallResponse {
         unset($assistant);
 
-        $id = $conversation->getMeta(self::META);
+        $linked = $conversation->getMeta(self::META);
 
         try {
-            $meeting = is_string($id) ? $this->libraryItems->ofId(new Id($id)) : null;
+            $meeting = is_string($linked) ? $this->libraryItems->ofId(new Id($linked)) : null;
         } catch (LibraryItemNotFoundException) {
             $meeting = null;
         }
 
         if (
             !$meeting instanceof TranscriptionEntity
-            || !$this->access->isGranted(Permission::LIBRARY_ITEM_READ, $user, $meeting)
+            || !$this->access->canReadLibraryItem($user, $workspace, $meeting)
         ) {
             return new CallResponse('{"error":"The meeting could not be found."}', new CreditCount(0));
         }
