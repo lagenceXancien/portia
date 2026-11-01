@@ -537,11 +537,26 @@ export function transcriberView() {
                 window.addEventListener('editor-document-agent-edit', (event) => {
                     if (event.detail?.success && String(event.detail.document_id) === String(this.report?.id)) this.loadReport();
                 });
+                // A document or the details take the panel's place; closed, they give it back (01/11).
+                let shownPane = sidebar.isOpen() ? sidebar.key : null;
+                let goesBack = false;
                 window.addEventListener('sidebar-change', (event) => {
-                    this.meetingPanelOpen = event.detail.open && event.detail.key === 'meeting';
+                    const left = shownPane;
+                    shownPane = event.detail.open ? event.detail.key : null;
+                    this.meetingPanelOpen = shownPane === 'meeting';
+                    if (left === 'meeting' && shownPane && shownPane !== 'meeting') goesBack = true;
+                    if (left && left !== 'meeting' && !shownPane) {
+                        if (goesBack) sidebar.open('meeting');
+                        goesBack = false;
+                        return;
+                    }
+                    if (this.meetingPanelOpen) {
+                        goesBack = false;
+                        window.dispatchEvent(new Event('resize'));
+                    }
                     try {
                         if (this.meetingPanelOpen) localStorage.removeItem('meetings.panel');
-                        else if (!event.detail.open && this.preview && this.kind() === 'meeting') localStorage.setItem('meetings.panel', 'closed');
+                        else if (!shownPane && this.preview && this.kind() === 'meeting') localStorage.setItem('meetings.panel', 'closed');
                     } catch { /* no storage */ }
                 });
                 if (sidebar.hasPane('meeting')) {
@@ -552,6 +567,7 @@ export function transcriberView() {
                         min: 360,
                         free: 640,
                         initial: 460,
+                        active: () => sidebar.isOpen('meeting'),
                     });
                 }
                 this.followMeeting();

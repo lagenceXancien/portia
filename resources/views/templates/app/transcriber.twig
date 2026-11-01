@@ -33,6 +33,9 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 		insights: '/snippets/details/transcriber.twig',
 	} %}
 	{% include "/snippets/meeting-panel.twig" %}
+	{% if option.features.tools.canvas.is_enabled|default(false) and workspace.subscription.plan.config.tools.canvas|default(false) %}
+		{% include "/snippets/canvas.twig" %}
+	{% endif %}
 {% endblock %}
 
 {% block template %}
@@ -277,16 +280,16 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 											<div class="flex flex-col gap-1">
 												<h3 class="mb-1 text-sm font-semibold" x-text="group.label"></h3>
 												<template x-for="action in group.items" :key="action.key">
-													<div class="flex gap-4 justify-between items-start py-1 group/action">
-														<div class="min-w-0">
-															<div class="flex flex-wrap gap-x-1.5 gap-y-1 items-center">
-																<i class="text-xs ti ti-point-filled text-content-super-dimmed"></i>
+													<div class="flex gap-2 items-start py-1 group/action">
+														<i class="mt-1.5 text-xs shrink-0 ti ti-point-filled text-content-super-dimmed"></i>
+														<div class="min-w-0 grow">
+															<div>
 																<span x-text="action.title"></span>
 																<a class="report-time" :href="`#t=${toSeconds(action.at)}`" x-show="action.at" x-text="action.at"></a>
-																<span class="text-xs text-content-dimmed" x-show="action.due" x-text="actionDue(action)"></span>
+																<span class="text-xs whitespace-nowrap ms-1 text-content-dimmed" x-show="action.due" x-text="actionDue(action)"></span>
 															</div>
 															<template x-if="action.details?.length">
-																<ul class="mt-1 text-sm list-disc ms-8 text-content-dimmed">
+																<ul class="mt-1 text-sm list-disc ms-4 text-content-dimmed">
 																	<template x-for="detail in action.details" :key="detail">
 																		<li x-text="detail"></li>
 																	</template>
@@ -299,17 +302,17 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 																<span x-text="actionTask(action).readable ? taskStatus(actionTask(action).status) : `{{ __('Task created')|e('js') }}`"></span>
 															</a>
 														</template>
-														<div class="flex gap-3 items-center shrink-0">
+														<div class="flex gap-1 items-center shrink-0">
 															{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 																<template x-if="action.portia !== false">
-																	<button type="button" class="text-sm transition-opacity text-content-dimmed hover:text-content lg:opacity-0 lg:group-hover/action:opacity-100 focus-visible:opacity-100" @click="handToPortia(action)">
-																		<i class="ti ti-sparkles"></i> {{ p__('button', 'Hand to Portia') }}
+																	<button type="button" class="flex justify-center items-center rounded-lg transition-opacity size-7 text-content-dimmed hover:bg-intermediate hover:text-intermediate-content lg:opacity-0 lg:group-hover/action:opacity-100 focus-visible:opacity-100" aria-label="{{ p__('button', 'Hand to Portia')|e('html_attr') }}" x-tooltip.raw="{{ p__('button', 'Hand to Portia')|e('html_attr') }}" @click="handToPortia(action)">
+																		<i class="text-lg ti ti-sparkles"></i>
 																	</button>
 																</template>
 															{% endif %}
 															<template x-if="!actionTask(action)">
-																<button type="button" class="text-sm transition-opacity text-content-dimmed hover:text-content lg:opacity-0 lg:group-hover/action:opacity-100 focus-visible:opacity-100" @click="openMeetingTask(action)">
-																	<i class="ti ti-plus"></i> {{ p__('button', 'Create the task') }}
+																<button type="button" class="flex justify-center items-center rounded-lg transition-opacity size-7 text-content-dimmed hover:bg-intermediate hover:text-intermediate-content lg:opacity-0 lg:group-hover/action:opacity-100 focus-visible:opacity-100" aria-label="{{ p__('button', 'Create the task')|e('html_attr') }}" x-tooltip.raw="{{ p__('button', 'Create the task')|e('html_attr') }}" @click="openMeetingTask(action)">
+																	<i class="text-lg ti ti-plus"></i>
 																</button>
 															</template>
 														</div>
