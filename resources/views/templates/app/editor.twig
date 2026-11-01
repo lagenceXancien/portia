@@ -110,7 +110,7 @@ conversation,
 {% block footer %}{% endblock %}
 
 {% block template %}
-	<div class="avata-editor flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_var(--editor-chat-width,min(32rem,40%))]">
+	<div class="avata-editor flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--editor-chat-width,min(32rem,40%)),100%)]">
 		<div class="flex min-h-0 min-w-0 grow flex-col overflow-hidden">
 			<section class="grow min-h-0 min-w-0 overflow-hidden bg-main">
 				<div class="avata-editor-document-scroll h-full min-h-0 overflow-x-hidden overflow-y-auto">
