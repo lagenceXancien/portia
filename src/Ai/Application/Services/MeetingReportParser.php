@@ -109,6 +109,7 @@ final class MeetingReportParser
                 'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1 ? $due : null,
                 'at' => mb_substr(trim((string) ($action['at'] ?? '')), 0, 8),
                 'details' => self::details($action['details'] ?? []),
+                'portia' => ($action['portia'] ?? true) !== false,
             ];
         }
 

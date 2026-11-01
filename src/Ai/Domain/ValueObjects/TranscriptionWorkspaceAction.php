@@ -117,12 +117,16 @@ enum TranscriptionWorkspaceAction: string
                 'On one more line, add an HTML comment with every task, commitment or follow-up that someone '
                     . 'takes on or is asked to do, the small ones too; a long meeting usually has ten or more: '
                     . '<!-- actions: {"heading": "Action items", "unassigned": "Unassigned", "items": [{"title": '
-                    . '"Send the quote", "who": "Speaker B", "due": "2026-11-07", "at": "00:32", "details": []}]} -->.',
+                    . '"Send the quote", "who": "Speaker B", "due": "2026-11-07", "at": "00:32", "details": [], '
+                    . '"portia": true}]} -->.',
                 '"heading" and "unassigned" are in the language of the meeting. "title" is short and starts with '
                     . 'a verb, in that language. "who" is the person who must do it, written exactly as the '
                     . 'transcription names them, or their name if they are only mentioned, or null. "due" is the '
                     . 'date if one is said, worked out from the date of the meeting, or null. "details" holds up '
-                    . 'to four short sentences only when the action needs explaining, else stays empty.',
+                    . 'to four short sentences only when the action needs explaining, else stays empty. '
+                    . '"portia" is true when an assistant could do the work from what was said, by writing, '
+                    . 'summarising or researching (a draft, an email, a plan, a comparison), and false when it '
+                    . 'takes a person: calling someone, deciding, attending, or a tool it has no access to.',
             ]),
 
             self::CLEAN_TEXT => implode("\n", [

@@ -70,7 +70,7 @@ final class MeetingReportTest extends TestCase
         . "<!-- actions: {\"heading\": \"Actions à faire\", \"unassigned\": \"Non attribué\", \"items\": ["
         . "{\"title\": \"Envoyer le devis\", \"who\": \"Koffi\", \"due\": \"2026-11-07\", \"at\": \"00:09\", \"details\": [\"Avant vendredi\", \"\"]}, "
         . "{\"title\": \"Relire\", \"who\": null, \"due\": \"vendredi\", \"at\": \"\"}, "
-        . "{\"title\": \"Appeler Maria\", \"who\": \"Ismaël\", \"due\": null, \"at\": \"00:11\"}, {\"who\": \"Koffi\"}]} -->";
+        . "{\"title\": \"Appeler Maria\", \"who\": \"Ismaël\", \"due\": null, \"at\": \"00:11\", \"portia\": false}, {\"who\": \"Koffi\"}]} -->";
 
     public function testWrittenOnceThenRenamedWithoutBeingWrittenAgain(): void
     {
@@ -86,6 +86,9 @@ final class MeetingReportTest extends TestCase
         self::assertStringNotContainsString('actions:', $payload['markdown']);
         // The voice behind the name, a due date only when it is one, no action without a title.
         self::assertCount(3, $payload['actions']);
+        // What Portia cannot do says so; an older report offers everything to her.
+        self::assertTrue($payload['actions'][0]['portia']);
+        self::assertFalse($payload['actions'][2]['portia']);
         self::assertSame('Actions à faire', $payload['actions_heading']);
         // Written at the end of the report, by person, those left to no one last.
         self::assertStringContainsString(

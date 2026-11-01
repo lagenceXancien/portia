@@ -34,6 +34,8 @@ class TranscriberView extends AppView implements
         private bool $isEnabled = false,
         private ?\Ai\Infrastructure\Services\AudioPreparation $preparation = null,
         private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
+        private ?\Presentation\Services\ChatModelDirectory $models = null,
+        private ?\Presentation\Services\BrainstormChatContext $chat = null,
     ) {
     }
 
@@ -57,6 +59,10 @@ class TranscriberView extends AppView implements
                 : null];
 
         $data['people'] = $this->people($request, $user);
+        // The chat of the meeting's panel (01/11), the document's own.
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $data['chat_services'] = $this->models?->services($workspace) ?? [];
+        $data['chat_file_types'] = $this->chat?->fileTypes($workspace) ?? [];
 
         if ($id) {
             $cmd = new ReadLibraryItemCommand($id);

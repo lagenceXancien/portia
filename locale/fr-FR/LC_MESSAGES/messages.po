@@ -48176,3 +48176,34 @@ msgstr "Avancer de 10 secondes"
 
 msgid "Playback speed"
 msgstr "Vitesse de lecture"
+
+msgid "Portia can do :count."
+msgstr "Portia peut en faire :count."
+
+msgctxt "button"
+msgid "Hand to Portia"
+msgstr "Confier à Portia"
+
+msgid "For: :who"
+msgstr "Pour : :who"
+
+msgid "Due: :date"
+msgstr "Échéance : :date"
+
+msgid "Do this action from the meeting “:title”: :action"
+msgstr "Fais cette action issue de la réunion « :title » : :action"
+
+msgid "Work from the report and the transcript. Put what you make in a new document, not in the report. If part of it takes a person or a tool you do not have, say so and prepare the rest."
+msgstr "Appuie-toi sur le compte rendu et la transcription. Mets ce que tu produis dans un nouveau document, pas dans le compte rendu. Si une partie demande une personne ou un outil que tu n’as pas, dis-le et prépare le reste."
+
+msgid "Ask about this meeting"
+msgstr "Posez une question sur cette réunion"
+
+msgid "What was decided, and who does what?"
+msgstr "Qu’a-t-on décidé, et qui fait quoi ?"
+
+msgid "Write the follow-up email"
+msgstr "Rédige le mail de suivi"
+
+msgid "What stayed open?"
+msgstr "Qu’est-ce qui reste en suspens ?"
