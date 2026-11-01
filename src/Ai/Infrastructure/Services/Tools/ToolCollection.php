@@ -298,6 +298,12 @@ class ToolCollection implements IteratorAggregate
                 continue;
             }
 
+            // A meeting's chat works from its report and transcript: a search of the
+            // workspace finding nothing would replace the whole answer with the abstention.
+            if ($key === 'search_workspace_knowledge' && is_string($conversation->getMeta(MeetingTranscript::META))) {
+                continue;
+            }
+
             if (
                 $allowedTools !== null
                 && $key !== KnowledgeBase::LOOKUP_KEY

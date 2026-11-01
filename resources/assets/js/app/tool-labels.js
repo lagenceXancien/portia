@@ -57,6 +57,7 @@ export const TOOLS = {
     client_context: tool('ti-building', __('Retrieved client context'), __('Retrieving client context...')),
     work_folder_context: tool('ti-folder', __('Retrieved work folder context'), __('Retrieving work folder context...')),
     editor_document_context: tool('ti-file-text-spark', __('Document context'), __('Reading document...')),
+    meeting_transcript: tool('ti-text-recognition', __('Read the transcript'), __('Reading the transcript...')),
     editor_document_edit: tool('ti-file-pencil', __('Edited the document'), __('Editing the document...'), 'summary'),
     side_discussion_context: tool('ti-messages', __('Retrieved source conversation'), __('Reading the source conversation...')),
 };
