@@ -65,7 +65,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /** The meeting's one shared report (lot 2, 29/10). */
 final class MeetingReportTest extends TestCase
 {
-    private const REPORT = "## Budget\n\n- Speaker A présente le budget, Koffi valide. [00:04]\n\n"
+    private const REPORT = "## Budget\n\n* Speaker A présente le budget, Koffi valide. [00:04]\n    * Deux mille euros pour la musique.\n\n"
         . "<!-- speakers: {\"A\": {\"name\": \"Awa\", \"at\": \"00:04\"}, \"B\": {\"name\": \"Kofi\", \"at\": \"00:09\"}} -->\n"
         . "<!-- actions: {\"heading\": \"Actions à faire\", \"unassigned\": \"Non attribué\", \"items\": ["
         . "{\"title\": \"Envoyer le devis\", \"who\": \"Koffi\", \"due\": \"2026-11-07\", \"at\": \"00:09\", \"details\": [\"Avant vendredi\", \"\"]}, "
@@ -89,7 +89,7 @@ final class MeetingReportTest extends TestCase
         self::assertSame('Actions à faire', $payload['actions_heading']);
         // Written at the end of the report, by person, those left to no one last.
         self::assertStringContainsString(
-            "## Actions à faire\n### Koffi\n- Envoyer le devis [00:09]\n- Avant vendredi\n### Ismaël\n- Appeler Maria [00:11]\n### Non attribué\n- Relire",
+            "## Actions à faire\n### Koffi\n**Envoyer le devis** [00:09]\n- Avant vendredi\n### Ismaël\n**Appeler Maria** [00:11]\n### Non attribué\n**Relire**",
             preg_replace('/\n\s*/', "\n", str_replace(['\\[', '\\]'], ['[', ']'], (string) $payload['markdown']))
         );
         self::assertSame(['Envoyer le devis', 'B', '2026-11-07', '00:09'], [
@@ -103,6 +103,9 @@ final class MeetingReportTest extends TestCase
         self::assertNull($payload['actions'][2]['voice']);
         self::assertSame('Ismaël', $payload['actions'][2]['who']);
         self::assertStringContainsString('Speaker A présente', $payload['markdown']);
+        // A point and its facts keep their two levels through the editor's format.
+        self::assertStringContainsString("**Speaker A présente le budget, Koffi valide** [00:04]", (string) preg_replace('/\\\\([\[\]])/', '$1', $payload['markdown']));
+        self::assertStringContainsString('- Deux mille euros pour la musique.', $payload['markdown']);
         // Only the voice nobody named gets a suggestion.
         self::assertSame(['A' => ['name' => 'Awa', 'at' => '00:04']], $meeting->getMeta('speaker_suggestions'));
 
