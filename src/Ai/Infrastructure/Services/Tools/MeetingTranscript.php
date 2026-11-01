@@ -99,8 +99,7 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
         $from = (int) floor(max(0, (int) ($params['from_minute'] ?? 0)) / 10);
 
         return new CallResponse(
-            implode("
-", array_slice($this->context->slices($meeting), $from)),
+            implode(PHP_EOL, array_slice($this->context->slices($meeting), $from)) ?: $meeting->getContent()->text,
             new CreditCount(0)
         );
     }
