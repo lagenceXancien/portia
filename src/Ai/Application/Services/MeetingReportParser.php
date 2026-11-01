@@ -43,11 +43,10 @@ final class MeetingReportParser
         foreach (explode("\n", $text) as $line) {
             if (preg_match('/^[*-]\s+(.*)$/', $line, $point) === 1) {
                 array_push($lines, '', self::pointLine($point[1]), '');
-            } elseif (preg_match('/^\s+[*-]\s+(.*)$/', $line, $fact) === 1) {
-                $lines[] = '- ' . $fact[1];
-            } else {
-                $lines[] = $line;
+                continue;
             }
+
+            $lines[] = (string) preg_replace('/^\s+[*-]\s+/', '- ', $line);
         }
 
         return trim((string) preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));

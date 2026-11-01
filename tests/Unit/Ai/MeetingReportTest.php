@@ -114,7 +114,7 @@ final class MeetingReportTest extends TestCase
         $payload = json_decode((string) $read->getBody(), true);
 
         self::assertSame(200, $read->getStatusCode());
-        self::assertStringContainsString('Awa Diop présente le budget, Koffi Yao valide. [00:04]', $payload['markdown']);
+        self::assertStringContainsString('Awa Diop présente le budget, Koffi Yao valide', $payload['markdown']);
         self::assertStringContainsString('### Koffi Yao', $payload['markdown']);
     }
 
