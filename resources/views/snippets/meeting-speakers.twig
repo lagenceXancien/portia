@@ -22,3 +22,26 @@
 													</li>
 												</template>
 											</ul>
+										</div>
+										<span class="badge w-fit" x-show="speakerMember(speaker)" x-tooltip.raw="{{ __('Linked to a member of the space')|e('html_attr') }}">
+											<i class="ti ti-user-check"></i>{{ p__('role', 'Member') }}
+										</span>
+										<button type="button" class="button button-xs button-outline" x-show="canSayItsMe(speaker)" @click="itsMe(speaker)">
+											{{ p__('button', "It's me") }}
+										</button>
+										{# A first name heard in the meeting, applied only once confirmed (29/10). #}
+										<template x-if="speakerSuggestion(speaker)">
+											<button type="button" class="button button-xs button-outline" @click="renameSpeaker(speaker, speakerSuggestion(speaker).name)" x-tooltip.raw="{{ __('Heard in the meeting: click to confirm')|e('html_attr') }}">
+												<i class="ti ti-ear"></i>
+												<span x-text="`{{ __('Is it :name? (:time)')|e('js') }}`.replace(':name', speakerSuggestion(speaker).name).replace(':time', speakerSuggestion(speaker).at)"></span>
+											</button>
+										</template>
+										<div class="flex gap-2 items-center ms-auto" x-tooltip.raw="{{ __('Share of the speaking time')|e('html_attr') }}">
+											<div class="overflow-hidden w-24 h-1.5 rounded-full bg-line-dimmed">
+												<div class="h-full rounded-full bg-content" :style="`width: ${talkShare(speaker)}%`"></div>
+											</div>
+											<span class="w-9 text-xs tabular-nums text-end text-content-dimmed" x-text="`${talkShare(speaker)} %`"></span>
+										</div>
+									</li>
+								</template>
+						</ul>
