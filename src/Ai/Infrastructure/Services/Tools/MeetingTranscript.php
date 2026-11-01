@@ -44,7 +44,9 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
     #[Override]
     public function getDescription(): string
     {
-        return 'Reads the whole transcript of the meeting, line by line with times and speakers.';
+        return 'Reads the whole transcript of the meeting, with times and speakers. The linked document is its '
+            . 'report: answer from it, and call this when the question needs what was said exactly, or a detail '
+            . 'the report leaves out. Give the times of the passages you rely on, as [12:34].';
     }
 
     #[Override]
@@ -59,14 +61,6 @@ class MeetingTranscript extends AbstractTool implements ToolInterface
                 ],
             ],
         ];
-    }
-
-    #[Override]
-    public function getSystemInstructions(?\Ai\Domain\Entities\MessageEntity $message = null): ?string
-    {
-        return 'The linked document is the report of a meeting. Answer from the report; call '
-            . self::LOOKUP_KEY . ' when the question needs what was said exactly, or a detail the report leaves out. '
-            . 'Give the times of the passages you rely on, as [12:34]. Answer in the language of the question.';
     }
 
     #[Override]
