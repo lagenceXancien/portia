@@ -832,7 +832,8 @@ export function canvasView() {
         init() {
             const stored = localStorage.getItem(WIDTH_KEY);
 
-            if (stored) {
+            // The variable belongs to the pane on screen: a meeting's panel keeps its width.
+            if (stored && (!sidebar.isOpen() || sidebar.isOpen('canvas'))) {
                 document.documentElement.style.setProperty(
                     '--sidebar-width',
                     stored
@@ -869,17 +870,19 @@ export function canvasView() {
             const resizer = document.getElementById('sidebar-resizer');
 
             resizer?.addEventListener('mousedown', (e) => {
+                if (!sidebar.isOpen('canvas')) return;
                 e.preventDefault();
                 this.startResize(e);
             });
 
             resizer?.addEventListener('touchstart', (e) => {
+                if (!sidebar.isOpen('canvas')) return;
                 e.preventDefault();
                 this.startResize(e);
             }, { passive: false });
 
             resizer?.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sidebar.isOpen('canvas')) {
                     e.preventDefault();
                     this.nudge(e.key === 'ArrowLeft' ? -32 : 32);
                 }

@@ -102,6 +102,9 @@ conversation,
 		insights: '/snippets/details/editor.twig',
 	} %}
 	{% include "/snippets/details/editor-activity.twig" %}
+	{% if option.features.tools.canvas.is_enabled|default(false) and workspace.subscription.plan.config.tools.canvas|default(false) %}
+		{% include "/snippets/canvas.twig" %}
+	{% endif %}
 {% endblock %}
 
 {% block footer %}{% endblock %}
