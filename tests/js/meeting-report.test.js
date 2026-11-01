@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionGroups, linkTimes, openTab, otherTasks, recordingKind, reportNotes, secondsOf, taskForAction, taskOrigin, withTaskOrigin } from '../../resources/assets/js/app/meeting-report.js';
+import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction, taskOrigin, withTaskOrigin } from '../../resources/assets/js/app/meeting-report.js';
 
 describe('meeting report (29/10)', () => {
     it('keeps the chosen kind, else guesses it from the voices', () => {
@@ -58,9 +58,22 @@ describe('meeting report (29/10)', () => {
 
     it('opens a meeting on its report and leaves a tab that no longer applies', () => {
         expect(openTab(null, { report: true })).toBe('report');
-        expect(openTab(null, { report: false })).toBe('transcript');
-        expect(openTab('transcript', { report: true })).toBe('transcript');
+        expect(openTab(null, { report: false, transcript: true })).toBe('transcript');
+        expect(openTab('transcript', { report: false, transcript: true })).toBe('transcript');
+        // A meeting's transcript lives in the panel.
+        expect(openTab('transcript', { report: true, transcript: false })).toBe('report');
         expect(openTab('notes', { report: true, notes: false })).toBe('report');
         expect(openTab('report', { report: false })).toBe('transcript');
+    });
+
+    it('finds the passages of a search and the passage of a moment', () => {
+        const segments = [{ text: 'Le budget validé' }, { text: 'La sécurité' }];
+        expect(matchingSegments(segments, 'securite')).toEqual([segments[1]]);
+        expect(matchingSegments(segments, ' ')).toBe(segments);
+        expect(matchingSegments(undefined, 'a')).toEqual([]);
+
+        expect(segmentAt([0, 12.5, 40], 20)).toBe(12.5);
+        expect(segmentAt([0, 12.5, 40], 40)).toBe(40);
+        expect(segmentAt([5], 1)).toBeNull();
     });
 });

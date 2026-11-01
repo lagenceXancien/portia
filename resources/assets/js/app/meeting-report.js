@@ -1,5 +1,7 @@
 'use strict';
 
+import { fold } from './meeting-speakers.js';
+
 /** What a recording is (29/10): it decides what its page shows first. */
 export const KINDS = ['meeting', 'dictation', 'other'];
 
@@ -19,6 +21,19 @@ export function recordingKind(transcription) {
 /** « 12:34 » or « 1:02:03 » in seconds. */
 export function secondsOf(time) {
     return String(time).split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+/** The passages that hold the search, accents aside; all of them without one. */
+export function matchingSegments(segments, query) {
+    const wanted = fold(query);
+    const all = segments || [];
+
+    return wanted ? all.filter((segment) => fold(segment.text).includes(wanted)) : all;
+}
+
+/** The passage a moment falls in: the last one to start before it. */
+export function segmentAt(starts, seconds) {
+    return starts.reduce((found, start) => (start <= seconds && start > (found ?? -1) ? start : found), null);
 }
 
 /** The report's times, [12:34], as links that play the moment: [12:34](#t=754). */
@@ -85,7 +100,7 @@ export function otherTasks(tasks, actions) {
 
 /** The tab to show: the one picked while it applies, else the report, else the transcript. */
 export function openTab(picked, open) {
-    if (picked === 'transcript' || open[picked]) return picked;
+    if (open[picked]) return picked;
 
     return open.report ? 'report' : 'transcript';
 }

@@ -14,7 +14,7 @@ export function talkShares(segments) {
     return Object.fromEntries(Object.entries(seconds).map(([speaker, value]) => [speaker, total ? value / total : 0]));
 }
 
-const fold = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const fold = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** The members whose name holds what is typed, at most `limit`. */
 export function matchingPeople(people, query, limit = 6) {
