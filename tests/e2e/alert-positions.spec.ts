@@ -47,4 +47,9 @@ test('A watch can also tell a position, chosen in the list of positions', async 
   expect(body.alert_recipients).toHaveLength(1);
   expect(body.alert_recipients[0]).toMatch(/^position:[a-z0-9-]{8,64}$/);
   expect(errors).toEqual([]);
+
+  // The bench's workspace is shared: the journeys after this one start with no position.
+  const access = await (await page.request.get('/api/missions/agent-access')).json();
+  const positionsLeft = access.positions.filter((position: { name: string }) => position.name !== positionName);
+  await api(page, baseURL, 'post', '/api/missions/agent-access', { positions: positionsLeft, members: access.members, agents: access.agents });
 });
