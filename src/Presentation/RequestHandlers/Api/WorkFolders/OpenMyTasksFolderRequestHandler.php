@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\WorkFolders;
 
 use Easy\Http\Message\RequestMethod;
-use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\RequestHandlers\Api\Api;
 use Presentation\Resources\Api\WorkFolderResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
@@ -16,22 +17,17 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Application\Services\WorkFolderService;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
-use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
-use WorkFolder\Domain\ValueObjects\WorkFolderStatus;
-use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/**
- * The person's own project, made the first time a task is put in it (Yves, 29/10).
- * It is found by its owner and its name: renamed, a new one is made.
- */
+/** The person's own project, made the first time a task is put in it (Yves, 29/10). */
+#[Path('/work-folders')]
 #[Route(path: '/my-tasks', method: RequestMethod::POST)]
-class OpenMyTasksFolderRequestHandler extends WorkFoldersApi implements RequestHandlerInterface
+class OpenMyTasksFolderRequestHandler extends Api implements RequestHandlerInterface
 {
+    use AuthorizesWorkFolderAccess;
+
     public function __construct(
         private Validator $validator,
-        private WorkFolderRepositoryInterface $folders,
         private WorkFolderService $service,
     ) {
     }
@@ -48,33 +44,6 @@ class OpenMyTasksFolderRequestHandler extends WorkFoldersApi implements RequestH
         $user = $request->getAttribute(UserEntity::class);
         $name = (string) ((object) $request->getParsedBody())->name;
 
-        $folder = $this->existing($workspace, $user, $name);
-        if ($folder instanceof WorkFolderEntity) {
-            return new JsonResponse(new WorkFolderResource($folder));
-        }
-
-        return new JsonResponse(
-            new WorkFolderResource($this->service->create($workspace, WorkFolderType::PROJECT, $name, $user)),
-            StatusCode::CREATED
-        );
-    }
-
-    private function existing(WorkspaceEntity $workspace, UserEntity $user, string $name): ?WorkFolderEntity
-    {
-        $found = $this->folders
-            ->filterByWorkspace($workspace)
-            ->filterByType(WorkFolderType::PROJECT)
-            ->filterByStatus(WorkFolderStatus::ACTIVE)
-            ->filterNotTrashed()
-            ->filterRoot()
-            ->search($name);
-
-        foreach ($found as $folder) {
-            if ($folder->getName() === $name && $folder->getOwner()?->getId()->equals($user->getId())) {
-                return $folder;
-            }
-        }
-
-        return null;
+        return new JsonResponse(new WorkFolderResource($this->service->ownProject($workspace, $user, $name)));
     }
 }

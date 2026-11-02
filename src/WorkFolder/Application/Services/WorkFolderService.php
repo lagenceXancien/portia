@@ -56,6 +56,26 @@ class WorkFolderService
         return $folder;
     }
 
+    /** A person's own project, found by its owner and name: renamed, a new one is made. */
+    public function ownProject(WorkspaceEntity $workspace, UserEntity $owner, string $name): WorkFolderEntity
+    {
+        $found = $this->folders
+            ->filterByWorkspace($workspace)
+            ->filterByType(WorkFolderType::PROJECT)
+            ->filterByStatus(WorkFolderStatus::ACTIVE)
+            ->filterNotTrashed()
+            ->filterRoot()
+            ->search($name);
+
+        foreach ($found as $folder) {
+            if ($folder->getName() === $name && $folder->getOwner()?->getId()->equals($owner->getId())) {
+                return $folder;
+            }
+        }
+
+        return $this->create($workspace, WorkFolderType::PROJECT, $name, $owner);
+    }
+
     public function assertCanDelete(WorkFolderEntity $folder): void
     {
         if ($this->folders->filterByParent($folder)->count() > 0) {

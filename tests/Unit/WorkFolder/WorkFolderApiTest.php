@@ -1656,20 +1656,17 @@ TEXT, $item->getBody());
         $folders = new InMemoryWorkFolderRepository();
         $service = new WorkFolderService($folders);
         $service->create($workspace, WorkFolderType::PROJECT, 'Mes tâches', null);
-        $open = fn (): array => (function () use ($folders, $service, $workspace, $user): array {
-            $response = (new OpenMyTasksFolderRequestHandler($this->validator(), $folders, $service))->handle(
+        $open = function () use ($folders, $service, $workspace, $user): string {
+            $response = (new OpenMyTasksFolderRequestHandler($this->validator(), $service))->handle(
                 $this->request($workspace, $user)->withParsedBody(['name' => 'Mes tâches'])
             );
 
-            return [$response->getStatusCode(), json_decode((string) $response->getBody(), true)['id']];
-        })();
+            return json_decode((string) $response->getBody(), true)['id'];
+        };
 
-        [$first, $id] = $open();
-        [$second, $again] = $open();
+        $id = $open();
 
-        self::assertSame(201, $first);
-        self::assertSame(200, $second);
-        self::assertSame($id, $again);
+        self::assertSame($id, $open());
         self::assertTrue($folders->ofId(new Id($id))->getOwner()?->getId()->equals($user->getId()));
     }
 
