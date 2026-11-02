@@ -374,48 +374,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</section>
 
 					<section class="flex flex-col gap-2" x-show="currentTab() === 'transcript'">
-						<template x-if="viewSegments">
-							<div class="flex flex-col gap-4 box" data-density="comfortable">
-								<template x-for="segment in preview.content.segments">
-								<div class="flex gap-4 items-start group" :selected="previewTime >= segment.start && previewTime <= segment.end">
-									<button type="button" class="w-10 mt-1 text-xs text-end text-content-dimmed hover:text-content group-[[selected]]:text-content" @click="$refs.previewWave.seekTo(segment.start)" x-text="getReadableDuration(segment.start)">
-										00:00
-									</button>
-
-									<div class="grow">
-										<div class="text-xs font-semibold text-content-dimmed" x-show="segment.speaker" x-text="speakerLabel(segment.speaker)"></div>
-										<x-copy :data-copy="segment.text" class="cursor-pointer hover:text-content-dimmed active:text-content-super-dimmed">
-											<mark class="group-[[selected]]:bg-content group-[[selected]]:text-main bg-transparent text-content p-1" x-text="segment.text"></mark>
-										</x-copy>
-									</div>
-								</div>
-							</template>
-							</div>
-						</template>
-
-						<template x-if="!viewSegments">
-							<div class="flex flex-col gap-4 box" data-density="comfortable">
-							<div class="editor" x-text="preview.content.text"></div>
-
-							<div class="flex">
-								<x-copy :data-copy="preview.content.text" class="flex gap-1 items-center text-sm transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] text-content-dimmed hover:text-content">
-									<i class="text-xl ti ti-copy"></i>
-
-									<span class="hidden md:inline">{{ p__('button', 'Copy') }}</span>
-								</x-copy>
-							</div>
-							</div>
-						</template>
+						{% include "/snippets/transcript-view.twig" with {frame: 'box'} %}
 
 						<div>
-							<label class="flex gap-1 items-center text-content-dimmed">
-							<input type="checkbox" class="hidden peer" x-model="viewSegments">
-
-							<i class="text-xl ti ti-square-rounded peer-checked:hidden"></i>
-							<i class="hidden text-xl ti ti-square-rounded-check-filled peer-checked:block"></i>
-
-							<span class="font-normal select-none">{{ p__('button', 'View segments') }}</span>
-						</label>
+							{% include "/snippets/transcript-view-toggle.twig" %}
 						</div>
 					</section>
 
