@@ -1,0 +1,29 @@
+{# The project of a task, one's own « My tasks » first: it belongs to the transcriber component. #}
+<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
+	<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-folder"></i>{{ p__('label', 'Project') }}</span>
+	<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.folder_id ? '' : 'text-content-dimmed'" :disabled="isLoadingWorkFolders" @click.stop="taskMenu = taskMenu === 'project' ? null : 'project'">
+		<span class="truncate" x-text="taskProjectName() || `{{ p__('input-value', 'Choose a project')|e('js') }}`"></span>
+		<i class="text-xs ti ti-chevron-down"></i>
+	</button>
+	<div class="w-80 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'project'">
+		<ul>
+			<li>
+				<button type="button" class="menu-item" @click="pickMyTasks(`{{ p__('heading', 'My tasks')|e('js') }}`)">
+					<i class="ti ti-user"></i>
+					<span class="truncate">{{ p__('heading', 'My tasks') }}</span>
+				</button>
+			</li>
+			<template x-for="folder in otherProjects(`{{ p__('heading', 'My tasks')|e('js') }}`)" :key="folder.id">
+				<li>
+					<button type="button" class="menu-item" @click="pickTaskFolder(folder.id)">
+						<span class="flex flex-col min-w-0">
+							<span class="truncate" x-text="folder.name"></span>
+							<span class="text-xs truncate text-content-dimmed" x-show="folder.ancestors?.length" x-text="(folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')"></span>
+						</span>
+						<i class="ti ti-check ms-auto text-success" x-show="taskDraft.folder_id === folder.id"></i>
+					</button>
+				</li>
+			</template>
+		</ul>
+	</div>
+</div>

@@ -48213,3 +48213,25 @@ msgstr "Rédige le mail de suivi"
 
 msgid "What stayed open?"
 msgstr "Qu’est-ce qui reste en suspens ?"
+
+msgctxt "button"
+msgid "Create all the tasks…"
+msgstr "Créer toutes les tâches…"
+
+msgctxt "heading"
+msgid "Create all the tasks"
+msgstr "Créer toutes les tâches"
+
+msgctxt "button"
+msgid "Create :count tasks"
+msgstr "Créer :count tâches"
+
+msgctxt "button"
+msgid "Create a task"
+msgstr "Créer une tâche"
+
+msgid ":count tasks created."
+msgstr ":count tâches créées."
+
+msgid "Some of these people do not see the meeting: they will get their task, but its link to the meeting stays closed to them."
+msgstr "Certaines de ces personnes ne voient pas la réunion : elles recevront leur tâche, mais le lien vers la réunion leur restera fermé."
