@@ -79,7 +79,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 							</button>
 
 							<button type="button" class="button button-sm button-outline disabled:opacity-50 disabled:cursor-not-allowed" @click="addMarker('action')" :disabled="isPaused">
-								<i class="ti ti-list-check"></i>
+								<i class="ti ti-bolt"></i>
 								{{ __('Action') }}
 							</button>
 

@@ -15845,7 +15845,7 @@ msgstr "Enregistrement en cours"
 
 #: /resources/views/templates/app/transcriber.twig:93
 msgid "Add markers and take notes — they’ll be linked to the transcript."
-msgstr "Posez des marqueurs et prenez des notes — ils seront reliés à la transcription."
+msgstr "Posez des repères et prenez des notes — ils seront reliés à la transcription."
 
 #: /resources/views/templates/app/transcriber.twig:101
 msgid "Décision"
@@ -15879,7 +15879,7 @@ msgstr "En écoute…"
 #: /resources/views/templates/app/transcriber.twig:243
 msgctxt "heading"
 msgid "Notes & markers"
-msgstr "Notes & marqueurs"
+msgstr "Notes & repères"
 
 #: /resources/views/templates/app/transcriber.twig:284
 #: /resources/views/templates/app/library/transcriptions.twig:102
@@ -36460,7 +36460,7 @@ msgid "Capture canceled or denied."
 msgstr "Capture annulée ou refusée."
 
 msgid "The transcription was created, but the notes and markers couldn’t be saved. They remain visible in this session."
-msgstr "La transcription est créée, mais les notes et marqueurs n’ont pas pu être sauvegardés. Ils restent visibles dans cette session."
+msgstr "La transcription est créée, mais les notes et repères n’ont pas pu être sauvegardés. Ils restent visibles dans cette session."
 
 msgid "Summary saved to the folder’s memory."
 msgstr "Synthèse enregistrée dans la mémoire du dossier."

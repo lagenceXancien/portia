@@ -1198,7 +1198,7 @@ export function transcriberView() {
         markerMeta(type) {
             const map = {
                 decision: { icon: 'ti-flag-3', label: __('Decision') },
-                action: { icon: 'ti-list-check', label: __('Action') },
+                action: { icon: 'ti-bolt', label: __('Action') },
                 important: { icon: 'ti-star', label: __('Important') },
                 comment: { icon: 'ti-message-circle', label: __('Comment') },
             };
