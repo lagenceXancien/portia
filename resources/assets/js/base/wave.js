@@ -133,6 +133,29 @@ export class WaveElement extends HTMLElement {
         this.wave.seekTo(duration / total);
     }
 
+    /** Plays from a moment. Asked before the audio has loaded, the moment waits for it (02/11). */
+    playAt(seconds = 0) {
+        if (!this.wave.getDuration()) {
+            this.pendingMoment = seconds;
+            this.wave.once('ready', () => this.playPending());
+            return;
+        }
+
+        this.seekTo(seconds);
+        this.wave.play();
+    }
+
+    /** The last moment asked for: a second click while loading replaces the first. */
+    playPending() {
+        if (this.pendingMoment === undefined) {
+            return;
+        }
+
+        const seconds = this.pendingMoment;
+        this.pendingMoment = undefined;
+        this.playAt(seconds);
+    }
+
     render() {
         if (this.wave) {
             this.wave.destroy();

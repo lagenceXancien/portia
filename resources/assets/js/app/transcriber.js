@@ -256,8 +256,7 @@ export function transcriberView() {
             this.playingTime = { link, label: link.textContent };
             link.toggleAttribute('data-playing', true);
             const seconds = Number(link.getAttribute('href').slice(3));
-            wave?.seekTo(seconds);
-            wave?.wave?.play();
+            wave?.playAt(seconds);
             this.revealMoment(seconds);
         },
         /** The meeting's panel (31/10): the transcript beside the report, opened on a meeting. */
@@ -353,10 +352,8 @@ export function transcriberView() {
             this.playingTime = null;
         },
         playAt(seconds) {
-            const wave = this.$refs.previewWave;
             this.stopReportTime();
-            wave?.seekTo(seconds);
-            wave?.wave?.play();
+            this.$refs.previewWave?.playAt(seconds);
         },
         toSeconds(time) {
             return secondsOf(time);
