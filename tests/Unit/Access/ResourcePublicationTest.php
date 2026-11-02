@@ -100,7 +100,6 @@ final class ResourcePublicationTest extends TestCase
         // The share path embeds the project id, so it has to exist even when
         // the rest of the entity is irrelevant here.
         $id = $reflection->getProperty('id');
-        $id->setAccessible(true);
         $id->setValue($project, new Id());
 
         return $project;

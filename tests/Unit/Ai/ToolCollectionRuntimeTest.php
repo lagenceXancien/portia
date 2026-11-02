@@ -744,7 +744,6 @@ final class ToolCollectionRuntimeTest extends TestCase
         $subscription->method('getPlan')->willReturn($plan);
 
         $property = new ReflectionProperty($workspace, 'subscription');
-        $property->setAccessible(true);
         $property->setValue($workspace, $subscription);
     }
 

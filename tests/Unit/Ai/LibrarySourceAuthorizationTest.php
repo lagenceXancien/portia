@@ -368,7 +368,6 @@ final class LibrarySourceAuthorizationTest extends TestCase
             new UploadedFileFactory(), $this->createStub(PresetAccessControl::class), $this->createStub(PresetRequestComposer::class),
         );
         $method = new \ReflectionMethod($handler, 'resolveSourceImage');
-        $method->setAccessible(true);
         $cmd = new GenerateImageCommand($workspace, $owner, 'test');
         $payload = (object) ['source_image_id' => (string) $source->getId(), 'source_image_file_id' => (string) $file->getId()];
         $method->invoke($handler, $cmd, $payload, $workspace, $owner);

@@ -28,7 +28,7 @@ final class ImageMultipleOutputsTest extends TestCase
     {
         // Use GD to produce a known-valid PNG on every supported runtime.
         $image = imagecreatetruecolor(1, 1);
-        ob_start(); imagepng($image); $bytes = ob_get_clean(); imagedestroy($image);
+        ob_start(); imagepng($image); $bytes = ob_get_clean();
         $url = 'data:image/png;base64,' . base64_encode($bytes);
         return (object) ['status' => 'COMPLETED', 'billable_units' => 3,
             'payload' => (object) ['images' => array_fill(0, 3, (object) ['url' => $url])]];
@@ -133,7 +133,6 @@ final class ImageMultipleOutputsTest extends TestCase
     {
         $service = (new \ReflectionClass(ImageGeneratorService::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod($service, 'normalizeParamValue');
-        $method->setAccessible(true);
         $this->expectException(DomainException::class);
         $method->invoke($service, $count, ['key' => 'num_images', 'type' => 'integer', 'min' => 1, 'max' => 4]);
     }

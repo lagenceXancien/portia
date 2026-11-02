@@ -1433,7 +1433,6 @@ class GenerateMessageCommandHandler
             ob_start();
             $encoded = imagewebp($gdimg, null, 85);
             $webp = ob_get_clean();
-            imagedestroy($gdimg);
             if (!$encoded || !is_string($webp) || $webp === '') {
                 throw new InvalidArgumentException('Couldn’t secure the uploaded image.');
             }

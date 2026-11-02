@@ -19,7 +19,7 @@ RUN npm run build
 # ==============================================================================
 # Stage 2: Production PHP Application with Nginx & Supervisor
 # ==============================================================================
-FROM php:8.2.34-fpm-bookworm@sha256:76ba16ca0fa4b202b57299d3bd96672c0ddc98fa81dc95fd495696723b52584a
+FROM php:8.5.12-fpm-bookworm@sha256:75dc898a8861a777f14c57b2afbb811a848735701593cbc354e4194807a88f3e
 
 # Runtime system packages only: no git, no build headers (US-051). unzip is
 # kept for Composer archive extraction; curl serves the HEALTHCHECK.

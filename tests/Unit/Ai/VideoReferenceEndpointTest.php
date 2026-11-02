@@ -31,7 +31,6 @@ final class VideoReferenceEndpointTest extends TestCase
     private function resolve(array $params, array $framesConfig = self::SEEDANCE_FRAMES): string
     {
         $method = new ReflectionMethod(VideoService::class, 'resolveFrameType');
-        $method->setAccessible(true);
 
         /** @var VideoService $service */
         $service = (new \ReflectionClass(VideoService::class))->newInstanceWithoutConstructor();

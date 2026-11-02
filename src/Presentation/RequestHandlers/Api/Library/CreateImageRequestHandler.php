@@ -103,7 +103,6 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
             new Height($height),
             $this->generateBlurHash($gdImage, $width, $height),
         );
-        imagedestroy($gdImage);
 
         $payload = (array) $request->getParsedBody();
         $title = trim((string) ($payload['title'] ?? pathinfo($filename, PATHINFO_FILENAME)));

@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class DockerImageExtensionsContractTest extends TestCase
 {
-    /** Compiled into php:8.2-fpm-bookworm. */
+    /** Compiled into php:8.5-fpm-bookworm. */
     private const BUILT_IN = [
         'ctype', 'curl', 'date', 'dom', 'fileinfo', 'filter', 'hash', 'iconv', 'json',
         'libxml', 'mbstring', 'mysqlnd', 'openssl', 'pcre', 'pdo', 'pdo_sqlite', 'phar',

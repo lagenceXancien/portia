@@ -95,7 +95,6 @@ final class ProgressionContainerWiringTest extends TestCase
     private function property(object $object, string $property): mixed
     {
         $reflection = new ReflectionProperty($object, $property);
-        $reflection->setAccessible(true);
 
         return $reflection->getValue($object);
     }

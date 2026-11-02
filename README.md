@@ -11,7 +11,7 @@ Avatawork est la base de code locale de reference du projet.
 
 ## Stack technique
 
-- PHP 8.2
+- PHP 8.5
 - Composer
 - Node.js / npm
 - Vite
@@ -76,7 +76,7 @@ http://localhost:8000 et se connecter avec `ADMIN_EMAIL` et `ADMIN_PASSWORD`.
 phpMyAdmin est disponible sur http://127.0.0.1:8080 (identifiants `DB_USER` /
 `DB_PASSWORD` du `.env`).
 
-Sans PHP local, le script genere les secrets avec `docker run php:8.2-cli` ;
+Sans PHP local, le script genere les secrets avec `docker run php:8.5-cli` ;
 la procedure manuelle reste possible : `cp .env.example .env`, puis
 `php scripts/generate-env-secrets.php >> .env`, puis
 `docker compose up -d --build`.

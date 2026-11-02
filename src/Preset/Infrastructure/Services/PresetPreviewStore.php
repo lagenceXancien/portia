@@ -187,7 +187,6 @@ final class PresetPreviewStore
         }
 
         $mime = finfo_buffer($finfo, $contents);
-        finfo_close($finfo);
 
         if (!is_string($mime) || !isset($allowed[$mime])) {
             throw new InvalidArgumentException(

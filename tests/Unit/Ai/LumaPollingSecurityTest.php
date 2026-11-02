@@ -467,7 +467,6 @@ final class LumaPollingSecurityTest extends TestCase
         ob_start();
         imagepng($image);
         $contents = ob_get_clean();
-        imagedestroy($image);
         if (!is_string($contents)) {
             self::fail('Could not create a PNG fixture.');
         }

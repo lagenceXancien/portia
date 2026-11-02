@@ -10,7 +10,7 @@
         }
     ],
     "require": {
-        "php": "^8.2",
+        "php": "~8.5.12",
         "ext-intl": "*",
         "ext-gd": "*",
         "ext-bcmath": "*",
@@ -120,7 +120,8 @@
             "avatawork/composer": true
         },
         "platform": {
-            "ext-sodium": "8.3.0"
+            "php": "8.5.12",
+            "ext-sodium": "8.5.12"
         }
     },
     "repositories": [

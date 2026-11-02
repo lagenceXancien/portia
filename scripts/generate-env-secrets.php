@@ -7,7 +7,7 @@
  * Usage (append to your local .env, never commit the output):
  *   php scripts/generate-env-secrets.php >> .env
  * Without a local PHP, through Docker:
- *   docker run --rm -v "${PWD}:/app" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env
+ *   docker run --rm -v "${PWD}:/app" php:8.5-cli php /app/scripts/generate-env-secrets.php >> .env
  *
  * The script is dependency-free on purpose so it can run before the
  * application is installed. Each run produces new values: run it once per

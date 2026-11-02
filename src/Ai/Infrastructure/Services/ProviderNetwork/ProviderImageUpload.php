@@ -200,7 +200,6 @@ final readonly class ProviderImageUpload
         if (!$image instanceof GdImage) {
             throw new ApiException('The provider image could not be decoded safely.');
         }
-        imagedestroy($image);
     }
 
     private function withoutGdWarnings(callable $operation): mixed

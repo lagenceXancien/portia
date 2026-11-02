@@ -176,7 +176,6 @@ class ImageService implements ImageServiceInterface
         $width = imagesx($img);
         $height = imagesy($img);
         $blurHash = BlurhashGenerator::generateBlurHash($img, $width, $height);
-        imagedestroy($img);
 
         // Validate the decoded bitmap before it is made publicly available.
         $name = $this->cdn->generatePath(

@@ -151,7 +151,6 @@ final class XAiVideoInputSecurityTest extends TestCase
             true,
         );
         $models = new ReflectionProperty(AbstractBaseService::class, 'models');
-        $models->setAccessible(true);
         $models->setValue($service, [$model->value => []]);
 
         return $service;

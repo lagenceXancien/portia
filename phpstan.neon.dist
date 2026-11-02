@@ -13,3 +13,10 @@ parameters:
     excludePaths:
         analyse:
             - src/Presentation
+    # PHPStan 1.12 run on PHP 8.5 reads the attribute flags wrong and calls the repeatable
+    # attributes (Doctrine Index and UniqueConstraint, the router's Route, the dispatcher's
+    # Listener) non repeatable. PHP itself accepts them. To drop with PHPStan 2.
+    ignoreErrors:
+        -
+            identifier: attribute.nonRepeatable
+            reportUnmatched: false

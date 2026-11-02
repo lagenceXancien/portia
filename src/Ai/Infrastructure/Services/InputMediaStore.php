@@ -94,7 +94,9 @@ final class InputMediaStore
                 }
 
                 try {
-                    $files[] = $this->store($file, $workspace, $user)->addMeta('slot', $key);
+                    $stored = $this->store($file, $workspace, $user);
+                    $stored->addMeta('slot', $key);
+                    $files[] = $stored;
                 } catch (Throwable) {
                     // Unsupported or unreadable upload. The provider will
                     // decide for itself whether it can use the file; all we
