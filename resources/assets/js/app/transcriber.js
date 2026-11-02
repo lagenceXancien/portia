@@ -6,6 +6,7 @@ import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
 import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
 import { taskWindow } from './task-window.js';
+import { copyTextToClipboard } from '../base/helpers.js';
 import sidebar from '../base/sidebar.js';
 import { resizablePanel } from '../base/panel-resize.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
@@ -211,9 +212,41 @@ export function transcriberView() {
             this.selectionTask = {
                 text,
                 at: row ? this.getReadableDuration(Number(row.dataset.start)) : place?.closest('li, p')?.querySelector('a[href^="#t="]')?.textContent || '',
+                start: row ? Number(row.dataset.start) : Number(place?.closest('li, p')?.querySelector('a[href^="#t="]')?.getAttribute('href').slice(3) ?? NaN),
+                comment: null,
                 top: Math.max(8, box.top - 44),
                 left: box.left + box.width / 2,
             };
+        },
+        /** A marker or a comment on the passage: it stays on the transcript, for all who see the meeting. */
+        async keepPassage(type, text = '') {
+            const passage = this.selectionTask;
+            const id = this.preview.id;
+            this.selectionTask = null;
+            const response = await api.post(`/library/transcriptions/${id}/passages`, { type, t: passage.start, text });
+            if (this.preview?.id === id) this.preview.meta = { ...this.preview.meta, markers: response.data.data };
+        },
+        async removePassage(marker) {
+            const id = this.preview.id;
+            const response = await api.post(`/library/transcriptions/${id}/passages/remove`, { id: marker.id });
+            if (this.preview?.id === id) this.preview.meta = { ...this.preview.meta, markers: response.data.data };
+        },
+        passagesOf(segment) {
+            return this.transcriptionMarkers(this.preview).filter((marker) => marker.t >= segment.start && marker.t < segment.end);
+        },
+        sortedPassages() {
+            return [...this.transcriptionMarkers(this.preview)].sort((one, other) => one.t - other.t);
+        },
+        async copyPassageLink() {
+            const { start } = this.selectionTask;
+            this.selectionTask = null;
+            await copyTextToClipboard(`${window.location.origin}/app/transcriber/${this.preview.id}#t=${Math.floor(start)}`);
+            toast.success(__('Link copied.'));
+        },
+        /** A link to a passage opens the meeting on it. */
+        openLinkedMoment() {
+            const moment = /^#t=(\d+)$/.exec(window.location.hash);
+            if (moment && this.preview) this.revealMoment(Number(moment[1]));
         },
         openSelectionTask() {
             const { text, at } = this.selectionTask;
@@ -383,6 +416,7 @@ export function transcriberView() {
             try { closed = localStorage.getItem('meetings.panel') === 'closed'; } catch { /* no storage */ }
             if (this.preview && this.kind() === 'meeting') {
                 if (!closed && this.wideScreen()) sidebar.open('meeting');
+                this.openLinkedMoment();
             } else if (sidebar.isOpen('meeting')) {
                 sidebar.close();
             }
@@ -1166,6 +1200,7 @@ export function transcriberView() {
                 decision: { icon: 'ti-flag-3', label: __('Decision') },
                 action: { icon: 'ti-list-check', label: __('Action') },
                 important: { icon: 'ti-star', label: __('Important') },
+                comment: { icon: 'ti-message-circle', label: __('Comment') },
             };
 
             return map[type] || { icon: 'ti-bookmark', label: type };

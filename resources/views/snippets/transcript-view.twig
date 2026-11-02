@@ -15,6 +15,15 @@
 					<x-copy :data-copy="segment.text" class="cursor-pointer hover:text-content-dimmed active:text-content-super-dimmed">
 						<mark class="group-[[selected]]:bg-content group-[[selected]]:text-main bg-transparent text-content p-1" x-text="segment.text"></mark>
 					</x-copy>
+					<template x-for="marker in passagesOf(segment)" :key="marker.id">
+						<p class="flex gap-1.5 items-start mt-1 text-xs text-content-dimmed">
+							<i class="mt-0.5 ti" :class="markerMeta(marker.type).icon"></i>
+							<span class="min-w-0">
+								<span class="font-semibold" x-show="marker.author" x-text="marker.author"></span>
+								<span x-text="marker.text || markerMeta(marker.type).label"></span>
+							</span>
+						</p>
+					</template>
 				</div>
 			</div>
 		</template>

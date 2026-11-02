@@ -48241,3 +48241,7 @@ msgstr "Issue du document « :title »"
 
 msgid "Create a task"
 msgstr "Créer une tâche"
+
+msgctxt "heading"
+msgid "Markers"
+msgstr "Repères"

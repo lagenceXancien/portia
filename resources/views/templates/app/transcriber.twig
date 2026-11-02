@@ -553,10 +553,36 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 	{# Offered on a passage selected in the report or the transcript. #}
 	<template x-teleport="body">
-		<button type="button" class="fixed z-50 gap-1.5 -translate-x-1/2 button button-sm" x-show="selectionTask" :style="selectionTask && `top: ${selectionTask.top}px; left: ${selectionTask.left}px`" @mousedown.prevent.stop @click="openSelectionTask()" @mousedown.window="selectionTask = null">
-			<i class="ti ti-list-check"></i>
-			{{ p__('button', 'Create a task') }}
-		</button>
+		<div class="flex fixed z-50 gap-0.5 items-center p-1 rounded-xl border shadow-xl -translate-x-1/2 border-line-dimmed bg-main shadow-content/10" x-show="selectionTask" :style="selectionTask && `top: ${selectionTask.top}px; left: ${selectionTask.left}px`" @mousedown.stop @mousedown.window="selectionTask = null">
+			<template x-if="selectionTask && selectionTask.comment === null">
+				<div class="flex gap-0.5 items-center">
+					<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm whitespace-nowrap rounded-lg hover:bg-line-dimmed" @mousedown.prevent @click="openSelectionTask()">
+						<i class="text-lg ti ti-list-check"></i>{{ p__('button', 'Create a task') }}
+					</button>
+					<template x-if="!Number.isNaN(selectionTask.start)">
+						<div class="flex gap-0.5 items-center ps-0.5 border-s border-line-dimmed">
+							{% for type in ['decision', 'action', 'important'] %}
+								<button type="button" class="flex justify-center items-center rounded-lg size-8 hover:bg-line-dimmed" :aria-label="markerMeta('{{ type }}').label" x-tooltip="markerMeta('{{ type }}').label" @mousedown.prevent @click="keepPassage('{{ type }}')">
+									<i class="text-lg ti" :class="markerMeta('{{ type }}').icon"></i>
+								</button>
+							{% endfor %}
+							<button type="button" class="flex justify-center items-center rounded-lg size-8 hover:bg-line-dimmed" aria-label="{{ __('Comment')|e('html_attr') }}" x-tooltip.raw="{{ __('Comment')|e('html_attr') }}" @mousedown.prevent @click="selectionTask.comment = ''">
+								<i class="text-lg ti ti-message-circle"></i>
+							</button>
+							<button type="button" class="flex justify-center items-center rounded-lg size-8 hover:bg-line-dimmed" aria-label="{{ p__('button', 'Copy link')|e('html_attr') }}" x-tooltip.raw="{{ p__('button', 'Copy link')|e('html_attr') }}" @mousedown.prevent @click="copyPassageLink()">
+								<i class="text-lg ti ti-link"></i>
+							</button>
+						</div>
+					</template>
+				</div>
+			</template>
+			<template x-if="selectionTask && selectionTask.comment !== null">
+				<form class="flex gap-1 items-center w-80 max-w-[90vw]" @submit.prevent="selectionTask.comment.trim() && keepPassage('comment', selectionTask.comment)">
+					<input type="text" class="min-w-0 h-8 text-sm bg-transparent border-0 outline-hidden grow ps-2" maxlength="2000" aria-label="{{ __('Comment')|e('html_attr') }}" placeholder="{{ p__('placeholder', 'Add a comment')|e('html_attr') }}" x-model="selectionTask.comment" x-init="$nextTick(() => $el.focus())" @keydown.escape="selectionTask = null">
+					<button type="submit" class="button button-sm" :disabled="!selectionTask.comment.trim()">{{ p__('button', 'Send') }}</button>
+				</form>
+			</template>
+		</div>
 	</template>
 
 	{% include "sections/delete-modal.twig" with {
