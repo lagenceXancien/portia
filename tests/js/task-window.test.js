@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../resources/assets/js/app/api';
 import { taskWindow } from '../../resources/assets/js/app/task-window.js';
