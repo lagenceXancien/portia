@@ -6,7 +6,7 @@ import { taskWindow } from '../../resources/assets/js/app/task-window.js';
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
 
 describe('suggestTaskTitle', () => {
-    beforeEach(() => api.post.mockReset());
+    beforeEach(() => { api.post.mockReset(); });
 
     it('replaces the first words with the title proposed', async () => {
         api.post.mockResolvedValue({ data: { title: 'Envoyer le devis' } });
