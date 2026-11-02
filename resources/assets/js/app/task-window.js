@@ -54,6 +54,8 @@ export function taskWindow() {
         async suggestTaskTitle(draft, text) {
             const first = selectionTitle(text);
             draft.title = first;
+            // On a word or two the AI invents a subject: the words themselves are better.
+            if (first.split(' ').length < 4) return;
             try {
                 const response = await api.post('/work-folders/task-title', { text }, { errorHandler: false });
                 if (response.data.title && draft.title === first) draft.title = response.data.title;

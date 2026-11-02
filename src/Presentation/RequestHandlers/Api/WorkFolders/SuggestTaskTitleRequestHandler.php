@@ -29,6 +29,10 @@ class SuggestTaskTitleRequestHandler extends Api implements RequestHandlerInterf
 
     private const MAX_CHARS = 4000;
 
+    /** The titler names documents: without this, a task comes back as a subject. */
+    private const AS_A_TASK = 'Task to do, as a short phrase starting with a verb in the infinitive, '
+        . 'in the language of this passage: ';
+
     public function __construct(
         private Validator $validator,
         private OptionalTitleGenerator $titles,
@@ -48,7 +52,7 @@ class SuggestTaskTitleRequestHandler extends Api implements RequestHandlerInterf
         $user = $request->getAttribute(UserEntity::class);
         $text = mb_substr((string) ((object) $request->getParsedBody())->text, 0, self::MAX_CHARS);
 
-        $result = $this->titles->generate($workspace, new Content($text), $user->getLanguage());
+        $result = $this->titles->generate($workspace, new Content(self::AS_A_TASK . $text), $user->getLanguage());
         if ($result !== null) {
             $this->credits->record($workspace, $result->cost);
         }

@@ -19,7 +19,7 @@ describe('suggestTaskTitle', () => {
         let answer;
         api.post.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
         const typed = {};
-        const asked = taskWindow().suggestTaskTitle(typed, 'un passage');
+        const asked = taskWindow().suggestTaskTitle(typed, 'un passage assez long ici');
         typed.title = 'Mon titre';
         answer({ data: { title: 'Autre titre' } });
         await asked;
@@ -29,7 +29,14 @@ describe('suggestTaskTitle', () => {
     it('keeps the first words on a failure', async () => {
         api.post.mockImplementation(() => Promise.reject(new Error('no model')));
         const failed = {};
-        await taskWindow().suggestTaskTitle(failed, 'un passage');
-        expect(failed.title).toBe('un passage');
+        await taskWindow().suggestTaskTitle(failed, 'un passage assez long ici');
+        expect(failed.title).toBe('un passage assez long ici');
+    });
+
+    it('asks nothing for a word or two', async () => {
+        const short = {};
+        await taskWindow().suggestTaskTitle(short, 'sécurité');
+        expect(short.title).toBe('sécurité');
+        expect(api.post).not.toHaveBeenCalled();
     });
 });
