@@ -37,6 +37,6 @@ final class MeetingPassagesTest extends TestCase
         self::assertSame((string) $user->getId(), $markers[1]['author_id']);
 
         self::assertCount(1, $passages->remove($meeting, $markers[1]['id']));
-        self::assertSame('old', MeetingPassages::of($meeting)[0]['id']);
+        self::assertSame('old', $passages->forMeeting($meeting)[0]['id']);
     }
 }

@@ -6,13 +6,10 @@ namespace Presentation\RequestHandlers\Api\Library;
 
 use Ai\Application\Services\MeetingPassages;
 use Ai\Application\Services\MeetingReportService;
-use Ai\Domain\Entities\TranscriptionEntity;
 use Easy\Http\Message\RequestMethod;
-use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
-use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
@@ -23,12 +20,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/**
- * A marker or a comment on a passage of a meeting: whoever may comment on the meeting
- * adds one, and takes back their own; removing another's takes the right to edit it.
- */
+/** A marker or a comment on a passage of a meeting, by whoever may comment on it. */
 #[Route(path: '/library/transcriptions/[uuid:id]/passages', method: RequestMethod::POST)]
-#[Route(path: '/library/transcriptions/[uuid:id]/passages/remove', method: RequestMethod::POST)]
 class MeetingPassagesRequestHandler extends Api implements RequestHandlerInterface
 {
     private const MAX_CHARS = 2000;
@@ -54,19 +47,6 @@ class MeetingPassagesRequestHandler extends Api implements RequestHandlerInterfa
         $this->access->denyUnlessGranted(Permission::LIBRARY_ITEM_COMMENT, $user, $meeting);
 
         $body = (array) $request->getParsedBody();
-        $markers = str_ends_with($request->getUri()->getPath(), '/remove')
-            ? $this->remove($meeting, $user, (string) ($body['id'] ?? ''))
-            : $this->add($meeting, $user, $body);
-
-        return new JsonResponse(['object' => 'list', 'data' => $markers]);
-    }
-
-    /**
-     * @param array<string,mixed> $body
-     * @return list<array<string,mixed>>
-     */
-    private function add(TranscriptionEntity $meeting, UserEntity $user, array $body): array
-    {
         $type = (string) ($body['type'] ?? '');
         $text = mb_substr(trim((string) ($body['text'] ?? '')), 0, self::MAX_CHARS);
         $moment = $body['t'] ?? null;
@@ -81,24 +61,9 @@ class MeetingPassagesRequestHandler extends Api implements RequestHandlerInterfa
             throw new ValidationException('A comment needs its text.', 'text');
         }
 
-        return $this->passages->add($meeting, $user, $type, (float) $moment, $text);
-    }
-
-    /** @return list<array<string,mixed>> */
-    private function remove(TranscriptionEntity $meeting, UserEntity $user, string $id): array
-    {
-        foreach (MeetingPassages::of($meeting) as $marker) {
-            if (($marker['id'] ?? null) !== $id) {
-                continue;
-            }
-            $own = ($marker['author_id'] ?? null) === (string) $user->getId();
-            if (!$own && !$this->access->isGranted(Permission::LIBRARY_ITEM_EDIT, $user, $meeting)) {
-                throw new HttpException(statusCode: StatusCode::FORBIDDEN);
-            }
-
-            return $this->passages->remove($meeting, $id);
-        }
-
-        throw new NotFoundException(param: 'id');
+        return new JsonResponse([
+            'object' => 'list',
+            'data' => $this->passages->add($meeting, $user, $type, (float) $moment, $text),
+        ]);
     }
 }

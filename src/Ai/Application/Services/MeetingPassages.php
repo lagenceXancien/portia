@@ -26,7 +26,7 @@ class MeetingPassages
     }
 
     /** @return list<array<string,mixed>> */
-    public static function of(TranscriptionEntity $meeting): array
+    public function forMeeting(TranscriptionEntity $meeting): array
     {
         $raw = $meeting->getMeta(self::META);
         $markers = is_string($raw) ? json_decode($raw, true) : $raw;
@@ -41,8 +41,7 @@ class MeetingPassages
         string $type,
         float $moment,
         string $text,
-    ): array
-    {
+    ): array {
         return $this->change($meeting, static function (array $markers) use ($author, $type, $moment, $text): array {
             $markers[] = [
                 'id' => (string) new Id(),
@@ -59,11 +58,11 @@ class MeetingPassages
     }
 
     /** @return list<array<string,mixed>> */
-    public function remove(TranscriptionEntity $meeting, string $id): array
+    public function remove(TranscriptionEntity $meeting, string $passage): array
     {
         return $this->change($meeting, static fn (array $markers): array => array_values(array_filter(
             $markers,
-            static fn (array $marker): bool => ($marker['id'] ?? null) !== $id,
+            static fn (array $marker): bool => ($marker['id'] ?? null) !== $passage,
         )));
     }
 
@@ -73,7 +72,7 @@ class MeetingPassages
         return $this->entityManager->wrapInTransaction(function () use ($meeting, $edit): array {
             $this->entityManager->lock($meeting, LockMode::PESSIMISTIC_WRITE);
             $this->entityManager->refresh($meeting);
-            $markers = $edit(self::of($meeting));
+            $markers = $edit($this->forMeeting($meeting));
             $meeting->addMeta(self::META, $markers);
 
             return $markers;
