@@ -125,19 +125,19 @@ export class WaveElement extends HTMLElement {
         return date.toISOString().substring(14, 19)
     }
 
+    /** By time, not by share of the length: a recording has no length until it is decoded. */
     seekTo(duration = 0) {
-        const total = this.wave.getDuration();
-        if (!total || !isFinite(duration) || !isFinite(total)) {
-            return;
+        if (isFinite(duration)) {
+            this.wave.setTime(duration);
         }
-        this.wave.seekTo(duration / total);
     }
 
-    /** Plays from a moment. Asked before the audio has loaded, the moment waits for it (02/11). */
+    /** Plays from a moment. Asked before the audio can be read, the moment waits for it (02/11). */
     playAt(seconds = 0) {
-        if (!this.wave.getDuration()) {
+        const media = this.wave.getMediaElement();
+        if (!media.readyState) {
             this.pendingMoment = seconds;
-            this.wave.once('ready', () => this.playPending());
+            media.addEventListener('loadedmetadata', () => this.playPending(), { once: true });
             return;
         }
 
