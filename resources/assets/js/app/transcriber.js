@@ -222,7 +222,9 @@ export function transcriberView() {
             if (!this.workFolders.some((known) => known.id === folder.id)) this.workFolders = [...this.workFolders, folder];
             await this.pickTaskFolder(folder.id);
             const me = this.people.find((person) => person.me);
-            if (me && !draft.rows && !draft.assignee_id) draft.assignee_id = me.id;
+            (draft.rows || [draft]).forEach((task) => {
+                if (me && !task.assignee_id) task.assignee_id = me.id;
+            });
         },
         /** A passage selected in the report or the transcript offers to make a task of it. */
         selectionTask: null,
@@ -314,7 +316,7 @@ export function transcriberView() {
                     row.checked = false;
                 }
                 window.modal.close();
-                toast.success(__(':count tasks created.').replace(':count', rows.length));
+                toast.success(rows.length === 1 ? __('Task created.') : __(':count tasks created.').replace(':count', rows.length));
                 this.taskDraft = null;
             } finally {
                 this.isCreatingTask = false;

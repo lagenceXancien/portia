@@ -48223,8 +48223,8 @@ msgid "Create all the tasks"
 msgstr "Créer toutes les tâches"
 
 msgctxt "button"
-msgid "Create :count tasks"
-msgstr "Créer :count tâches"
+msgid "Create the tasks (:count)"
+msgstr "Créer les tâches (:count)"
 
 msgctxt "button"
 msgid "Create a task"

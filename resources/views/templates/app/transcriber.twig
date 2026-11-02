@@ -268,7 +268,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 									<div class="flex flex-col gap-4 mt-10" @click="playReportTime($event)">
 										<h2 class="text-xl font-semibold" x-text="report.heading"></h2>
 
-										<div class="flex gap-2 items-center p-3 text-sm rounded-xl bg-line-super-dimmed">
+										<div class="flex flex-wrap gap-x-2 gap-y-1 items-center p-3 text-sm rounded-xl bg-line-super-dimmed">
 											<i class="text-lg ti ti-list-check text-content-dimmed"></i>
 											<span x-text="`{{ __('This meeting has :count actions.')|e('js') }}`.replace(':count', report.actions.length)"></span>
 											{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
@@ -481,7 +481,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	<modal-element name="meeting-tasks-modal">
 		<template x-if="taskDraft?.rows">
 			<x-form>
-				<form class="flex flex-col gap-6 modal md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
+				<form class="flex flex-col gap-6 modal min-h-96 md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
 					<div class="flex gap-3 items-center">
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
@@ -502,7 +502,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 								<input type="checkbox" class="checkbox shrink-0" x-model="row.checked" :aria-label="row.title">
 								<input type="text" class="min-w-0 text-sm bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
 								<div class="relative shrink-0">
-									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-44 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
+									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-52 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
 										<template x-if="row.assignee_id">
 											<x-avatar class="avatar-xs" :title="taskPersonName(row.assignee_id)"></x-avatar>
 										</template>
@@ -526,7 +526,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 										</ul>
 									</div>
 								</div>
-								<div class="w-32 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
+								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
 									<x-datepicker placeholder="{{ __('Due date')|e('html_attr') }}" :data-value="row.due_at || null" @change="row.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 								</div>
 							</li>
@@ -543,7 +543,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 						<button type="submit" class="justify-center button" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !chosenRows().length">
 							{% include "/snippets/spinner.twig" %}
-							<span x-text="`{{ p__('button', 'Create :count tasks')|e('js') }}`.replace(':count', chosenRows().length)"></span>
+							<span x-text="`{{ p__('button', 'Create the tasks (:count)')|e('js') }}`.replace(':count', chosenRows().length)"></span>
 						</button>
 					</div>
 				</form>
