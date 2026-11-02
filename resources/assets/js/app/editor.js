@@ -20,6 +20,7 @@ import { assetIcon } from './asset-card';
 import { inlineAiStreamDelta, normalizeInlineAiOutput } from './editor-inline-ai';
 import { resizablePanel } from '../base/panel-resize.js';
 import { applyStudioAnnotations } from './studio-handoff.js';
+import { taskWindow } from './task-window.js';
 
 const AUTOSAVE_DELAY = 900;
 const AUTOSAVE_MAX_DELAY = 30000;
@@ -795,6 +796,13 @@ export function editorView() {
         document: initialDocument,
         services,
         model,
+        ...taskWindow(),
+        taskDraft: null,
+        taskAssignees: [],
+        taskMenu: null,
+        isCreatingTask: false,
+        workFolders: [],
+        isLoadingWorkFolders: false,
         // The server's rule for resolving a thread (r10): a manager, when access is enforced.
         canModerateComments: options.canModerateComments !== false,
         editingCommentId: null,
@@ -1960,6 +1968,12 @@ export function editorView() {
                 label: __('Copy'),
                 contexts: ['selection'],
                 run: run('copy_selection'),
+            }, {
+                id: 'create_task',
+                icon: 'ti-list-check',
+                label: __('Create a task'),
+                contexts: ['selection'],
+                run: (context) => this.openPassageTask(context),
             });
 
             return commands;
@@ -2490,6 +2504,44 @@ export function editorView() {
 
             if (command === 'download') {
                 await this.downloadMarkdown();
+            }
+        },
+
+        /** A task from the passage selected: it keeps the passage and the way back here. */
+        openPassageTask(context = {}) {
+            const text = this.selectionSnapshot(context).text?.trim();
+            if (!text) return;
+            this.taskDraft = { excerpt: text, title: '', due_at: '', priority: 'normal', folder_id: '', assignee_id: '', wanted: null };
+            this.taskAssignees = [];
+            this.taskMenu = null;
+            window.modal.open('editor-task-modal');
+            this.suggestTaskTitle(this.taskDraft, text);
+            if (this.workFolders.length || this.isLoadingWorkFolders) return;
+            this.isLoadingWorkFolders = true;
+            api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active' })
+                .then((response) => { this.workFolders = response.data.data || []; })
+                .finally(() => { this.isLoadingWorkFolders = false; });
+        },
+
+        async createPassageTask() {
+            const draft = this.taskDraft;
+            if (!draft?.folder_id || !draft.title.trim() || this.isCreatingTask) return;
+            this.isCreatingTask = true;
+            const source = __('From the document “:title”').replace(':title', this.document?.title || '');
+            try {
+                await api.post(`/work-folders/${draft.folder_id}/tasks`, {
+                    title: draft.title.trim(),
+                    description: `> ${draft.excerpt.replace(/\s*\n\s*/g, ' ')}\n\n[${source}](/app/editor/${this.document.id})`,
+                    priority: draft.priority,
+                    due_at: draft.due_at || null,
+                    assignee_id: draft.assignee_id || null,
+                    metadata: { document_id: this.document.id },
+                });
+                window.modal.close();
+                toast.success(__('Task created.'));
+                this.taskDraft = null;
+            } finally {
+                this.isCreatingTask = false;
             }
         },
 

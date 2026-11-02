@@ -48235,3 +48235,9 @@ msgstr ":count tâches créées."
 
 msgid "Some of these people do not see the meeting: they will get their task, but its link to the meeting stays closed to them."
 msgstr "Certaines de ces personnes ne voient pas la réunion : elles recevront leur tâche, mais le lien vers la réunion leur restera fermé."
+
+msgid "From the document “:title”"
+msgstr "Issue du document « :title »"
+
+msgid "Create a task"
+msgstr "Créer une tâche"
