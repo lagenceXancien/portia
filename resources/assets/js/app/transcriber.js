@@ -329,6 +329,7 @@ export function transcriberView() {
         revealMoment(seconds) {
             this.panelTab = 'transcript';
             this.transcriptSearch = '';
+            this.viewSegments = true;
             if (this.wideScreen()) sidebar.open('meeting');
             this.$nextTick(() => {
                 const list = this.$refs.transcriptList;

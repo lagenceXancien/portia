@@ -26,26 +26,18 @@
 			<template x-if="panelTab === 'transcript'">
 				<div class="flex flex-col min-h-0 grow">
 					<div class="p-4 shrink-0">
-						<div class="relative">
+						<div class="relative" x-show="viewSegments">
 							<i class="absolute start-3 top-1/2 text-lg -translate-y-1/2 pointer-events-none ti ti-search text-content-dimmed"></i>
 							<input type="search" class="w-full input input-sm ps-9" autocomplete="off" aria-label="{{ __('Search the transcript')|e('html_attr') }}" placeholder="{{ __('Search the transcript')|e('html_attr') }}" x-model.debounce.200ms="transcriptSearch">
 						</div>
-						<p class="mt-2 text-xs text-content-dimmed" x-show="transcriptSearch.trim()" x-text="`{{ __(':count passages')|e('js') }}`.replace(':count', shownSegments().length)"></p>
+						<div class="flex gap-4 justify-between items-center mt-2 text-sm">
+							<p class="text-xs text-content-dimmed" x-text="viewSegments && transcriptSearch.trim() ? `{{ __(':count passages')|e('js') }}`.replace(':count', shownSegments().length) : ''"></p>
+							{% include "/snippets/transcript-view-toggle.twig" %}
+						</div>
 					</div>
 
-					<div class="overflow-y-auto px-2 pb-4 min-h-0 grow scrollbar-hairline" x-ref="transcriptList">
-						<template x-for="segment in shownSegments()">
-							<div class="flex flex-col gap-1 px-2 py-2 rounded-xl" :data-start="segment.start" :class="previewTime >= segment.start && previewTime <= segment.end ? 'bg-line-dimmed' : ''">
-								<div class="flex gap-2 items-center text-xs">
-									<template x-if="segment.speaker">
-										<x-avatar class="avatar-xs" :title="speakerLabel(segment.speaker)"></x-avatar>
-									</template>
-									<span class="font-semibold truncate" x-show="segment.speaker" x-text="speakerLabel(segment.speaker)"></span>
-									<button type="button" class="tabular-nums shrink-0 text-content-dimmed hover:text-content" @click="playAt(segment.start)" x-text="getReadableDuration(segment.start)"></button>
-								</div>
-								<p class="text-sm" x-text="segment.text"></p>
-							</div>
-						</template>
+					<div class="overflow-y-auto px-4 pb-4 min-h-0 grow scrollbar-hairline" x-ref="transcriptList">
+						{% include "/snippets/transcript-view.twig" %}
 					</div>
 				</div>
 			</template>
