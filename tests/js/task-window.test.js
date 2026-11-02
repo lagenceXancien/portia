@@ -15,7 +15,7 @@ describe('suggestTaskTitle', () => {
         expect(draft.title).toBe('Envoyer le devis');
     });
 
-    it('keeps what the person typed meanwhile, and the first words on a failure', async () => {
+    it('keeps what the person typed meanwhile', async () => {
         let answer;
         api.post.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
         const typed = {};
@@ -24,8 +24,10 @@ describe('suggestTaskTitle', () => {
         answer({ data: { title: 'Autre titre' } });
         await asked;
         expect(typed.title).toBe('Mon titre');
+    });
 
-        api.post.mockRejectedValue(new Error('no model'));
+    it('keeps the first words on a failure', async () => {
+        api.post.mockImplementation(() => Promise.reject(new Error('no model')));
         const failed = {};
         await taskWindow().suggestTaskTitle(failed, 'un passage');
         expect(failed.title).toBe('un passage');
