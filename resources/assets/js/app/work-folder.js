@@ -589,7 +589,12 @@ export function workFolderView() {
     busy: false,
 
     init() {
-      api.get('/work-folder-tasks/mine')
+      this.load();
+    },
+
+    // Read again after each answer: a process's step that closes can open the next one, for me too.
+    load() {
+      return api.get('/work-folder-tasks/mine')
         .then((response) => {
           this.tasks = response.data.data || [];
         })
@@ -603,6 +608,7 @@ export function workFolderView() {
         .then(() => {
           this.tasks = this.tasks.filter((current) => current.id !== task.id);
           toast.success(__('Task completed.'));
+          this.load();
         });
     },
 
@@ -618,6 +624,7 @@ export function workFolderView() {
         await api.post(`/processes/runs/${task.metadata.process_run}/choose`, body, { errorHandler: false });
         this.tasks = this.tasks.filter((current) => current.id !== task.id);
         toast.success(__('Answered. The process follows this answer.'));
+        this.load();
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
       } finally {
@@ -643,6 +650,7 @@ export function workFolderView() {
         await api.post(`/processes/runs/${task.metadata.process_run}/${action}`, body, { errorHandler: false });
         this.tasks = this.tasks.filter((current) => current.id !== task.id);
         toast.success(action === 'approve' ? __('Approved.') : __('Refused. The process follows the refusal arrow.'));
+        this.load();
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
       } finally {
