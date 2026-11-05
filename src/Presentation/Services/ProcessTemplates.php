@@ -12,14 +12,15 @@ use Throwable;
 /**
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
  * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
- * notify, wait, end. Checked here before it is saved, so a launched run never meets a broken drawing.
+ * choice (a person picks one of named answers, 05/11), notify, wait, end. Checked here before it is saved,
+ * so a launched run never meets a broken drawing.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 class ProcessTemplates
 {
     public const KIND = 'process';
-    public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
+    public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
     private const WAIT_EVENTS = [
@@ -27,7 +28,10 @@ class ProcessTemplates
         RoutineEvents::FOLDER_CREATED,
     ];
     /** The blocks that answer yes or no: the only way a process may loop back. */
-    public const GATES = ['approval', 'client'];
+    public const GATES = ['approval', 'client', 'choice'];
+    /** A choice holds 2 to 8 named answers; an arrow leaves each by its port, option-0 to option-7. */
+    public const CHOICE = 'choice';
+    private const MAX_OPTIONS = 8;
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher'];
 
@@ -146,6 +150,7 @@ class ProcessTemplates
         return match ($type) {
             'task', 'approval' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))],
+            self::CHOICE => self::choiceConfig($config, $label),
             'agent' => self::agentConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
@@ -170,6 +175,39 @@ class ProcessTemplates
         }
 
         return ['type' => $type, 'id' => $type === 'launcher' ? null : (string) $who['id']];
+    }
+
+    private static function choiceConfig(array $config, string $label): array
+    {
+        $options = [];
+        foreach (array_slice((array) ($config['options'] ?? []), 0, self::MAX_OPTIONS) as $option) {
+            $option = mb_substr(trim((string) $option), 0, 60);
+            if ($option !== '' && !in_array($option, $options, true)) {
+                $options[] = $option;
+            }
+        }
+        if (count($options) < 2) {
+            throw new ValidationException(__('Give “:label” at least two answers.', [':label' => $label]), 'nodes');
+        }
+
+        return [
+            'who' => self::who($config['who'] ?? null, $label),
+            'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'options' => $options,
+        ];
+    }
+
+    /** The ports an arrow may leave a block by. */
+    private static function ports(array $node): array
+    {
+        return match (true) {
+            $node['type'] === self::CHOICE => array_map(
+                static fn (int $index): string => 'option-' . $index,
+                array_keys($node['config']['options']),
+            ),
+            in_array($node['type'], self::GATES, true) => ['yes', 'no'],
+            default => ['next'],
+        };
     }
 
     private static function agentConfig(array $config, string $label): array
@@ -218,12 +256,15 @@ class ProcessTemplates
             if (!isset($nodes[$from], $nodes[$target]) || $from === $target) {
                 throw new ValidationException(__('An arrow joins nothing.'), 'edges');
             }
-            $gate = in_array($nodes[$from]['type'], self::GATES, true);
-            $port = $gate ? (string) ($edge['port'] ?? '') : 'next';
-            if ($gate && !in_array($port, ['yes', 'no'], true)) {
+            $ports = self::ports($nodes[$from]);
+            $port = count($ports) === 1 ? $ports[0] : (string) ($edge['port'] ?? '');
+            if (!in_array($port, $ports, true)) {
                 throw new ValidationException(__('An arrow leaving a yes / no block must say yes or no.'), 'edges');
             }
             $kept = ['from' => $from, 'to' => $target, 'port' => $port];
+            if ($nodes[$from]['type'] === self::CHOICE) {
+                $kept['label'] = $nodes[$from]['config']['options'][(int) substr($port, 7)];
+            }
             // A block not built yet keeps the names of its answers on its arrows.
             $label = mb_substr(trim((string) ($edge['label'] ?? '')), 0, 60);
             if ($nodes[$from]['type'] === self::TODO && $label !== '') {
@@ -282,7 +323,11 @@ class ProcessTemplates
     {
         $plain = array_filter(
             $edges,
-            static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], [...self::GATES, self::TODO], true),
+            static fn (array $edge): bool => !in_array(
+                $nodes[$edge['from']]['type'],
+                [...self::GATES, self::TODO],
+                true,
+            ),
         );
         $incoming = array_fill_keys(array_keys($nodes), 0);
         foreach ($plain as $edge) {

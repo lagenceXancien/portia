@@ -14,10 +14,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * opens it for a person to read and save, with what Portia understood. Tags are applied as written
  * (ProcessTags); free sentences go to the AI. Positions, people and Agents are matched by name to the
  * workspace's own; a name that matches nothing becomes « whoever launches », and the notes say so.
+ *
+ * @SuppressWarnings(PHPMD.StaticAccess)
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+ * @SuppressWarnings(PHPMD.NPathComplexity)
  */
 class ProcessDrafts
 {
-    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
+    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
     /** @var list<array{level: string, text: string}> what shaping the drawing noticed */
@@ -50,14 +55,19 @@ class ProcessDrafts
                 $translated = $this->generator->json($workspace, $prompt);
             } catch (Throwable $error) {
                 error_log('process draft prose: ' . $error->getMessage());
-                $notes[] = ['level' => 'warn', 'text' => __('The AI could not read the free sentences: only the tags are drawn.')];
+                $notes[] = [
+                    'level' => 'warn',
+                    'text' => __('The AI could not read the free sentences: only the tags are drawn.'),
+                ];
             }
         }
         $steps = self::spliced($read['segments'], (array) ($translated['chunks'] ?? []));
         $fromTags = count(array_filter(array_column($read['segments'], 'step')));
         $answer = [
             'name' => $read['name'] !== '' ? $read['name'] : (string) ($translated['name'] ?? ''),
-            'description' => $read['description'] !== '' ? $read['description'] : (string) ($translated['description'] ?? ''),
+            'description' => $read['description'] !== ''
+                ? $read['description']
+                : (string) ($translated['description'] ?? ''),
             'steps' => $steps,
         ];
         $drawing = $this->shape($answer, $positions, $agents, $people);
@@ -102,8 +112,14 @@ class ProcessDrafts
         ];
     }
 
-    private function config(string $type, array $step, string $label, array $positions, array $agents, array $people): array
-    {
+    private function config(
+        string $type,
+        array $step,
+        string $label,
+        array $positions,
+        array $agents,
+        array $people,
+    ): array {
         $named = (string) ($step['who'] ?? $step['position'] ?? '');
 
         return match ($type) {
@@ -114,6 +130,14 @@ class ProcessDrafts
             'notify' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'message' => mb_substr(trim((string) ($step['message'] ?? '')), 0, 1000),
+            ],
+            'choice' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'options' => array_slice(array_values(array_unique(array_map(
+                    static fn (array $branch): string => mb_substr(trim((string) $branch[0]), 0, 60),
+                    (array) ($step['branches'] ?? []),
+                ))), 0, 8),
             ],
             'agent' => $this->agent($step, $label, $agents),
             // Or an event of the folder, as the editor offers (27/10).
@@ -145,10 +169,14 @@ class ProcessDrafts
             $agentId = $agents[0]['id'] ?? '';
             if ($name !== '' || $agentId === '') {
                 $this->notes[] = ['level' => 'warn', 'text' => $agentId === ''
-                    ? __('No Agent may work on its own yet for “:label”: choose one before saving.', [':label' => $label])
-                    : __('“:name” is not an Agent that may work on its own: “:label” got the first one, change it if needed.', [
-                        ':name' => $name, ':label' => $label,
-                    ])];
+                    ? __('No Agent may work on its own yet for “:label”: choose one before saving.', [
+                        ':label' => $label,
+                    ])
+                    : __(
+                        '“:name” is not an Agent that may work on its own: '
+                            . '“:label” got the first one, change it if needed.',
+                        [':name' => $name, ':label' => $label],
+                    )];
             }
         }
         $cap = (float) ($step['credit_cap'] ?? 0);
@@ -174,9 +202,10 @@ class ProcessDrafts
         if ($personId !== null) {
             return ['type' => 'user', 'id' => $personId];
         }
-        $this->notes[] = ['level' => 'warn', 'text' => __('“:name” is not a position or a person of the workspace: “:label” goes to whoever launches.', [
-            ':name' => $name, ':label' => $label,
-        ])];
+        $this->notes[] = ['level' => 'warn', 'text' => __(
+            '“:name” is not a position or a person of the workspace: “:label” goes to whoever launches.',
+            [':name' => $name, ':label' => $label],
+        )];
 
         return ['type' => 'launcher', 'id' => null];
     }
@@ -205,9 +234,10 @@ class ProcessDrafts
         $count = count($nodes);
         $target = function (string $named, ?string $otherwise, string $label) use ($byKey): ?string {
             if ($named !== '' && !isset($byKey[$named])) {
-                $this->notes[] = ['level' => 'warn', 'text' => __('“#:ref” is not a mark of this text: “:label” goes on to the next block.', [
-                    ':ref' => $named, ':label' => $label,
-                ])];
+                $this->notes[] = ['level' => 'warn', 'text' => __(
+                    '“#:ref” is not a mark of this text: “:label” goes on to the next block.',
+                    [':ref' => $named, ':label' => $label],
+                )];
             }
 
             return $byKey[$named] ?? $otherwise;
@@ -219,11 +249,14 @@ class ProcessDrafts
             }
             $following = $nodes[$index + 1]['id'] ?? null;
             $step = (array) ($steps[(int) substr($node['id'], 1)] ?? []);
-            if ($node['type'] === 'todo' && !empty($step['branches'])) {
+            if (in_array($node['type'], ['todo', 'choice'], true) && !empty($step['branches'])) {
+                $options = $node['config']['options'] ?? [];
                 foreach ($step['branches'] as [$answer, $ref]) {
-                    $to = $target((string) $ref, $following, $node['label']);
-                    if ($to !== null && $to !== $node['id']) {
-                        $edges[] = ['from' => $node['id'], 'to' => $to, 'port' => 'next', 'label' => mb_substr((string) $answer, 0, 60)];
+                    $goal = $target((string) $ref, $following, $node['label']);
+                    $answer = mb_substr(trim((string) $answer), 0, 60);
+                    $port = $node['type'] === 'choice' ? 'option-' . array_search($answer, $options, true) : 'next';
+                    if ($goal !== null && $goal !== $node['id']) {
+                        $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port, 'label' => $answer];
                     }
                 }
                 continue;
@@ -231,9 +264,9 @@ class ProcessDrafts
             $ports = in_array($node['type'], ProcessTemplates::GATES, true) ? ['yes', 'no'] : ['next'];
             foreach ($ports as $port) {
                 $named = (string) ($step[$port === 'next' ? 'then' : $port] ?? '');
-                $to = $target($named, $port === 'no' ? null : $following, $node['label']);
-                if ($to !== null && $to !== $node['id']) {
-                    $edges[] = ['from' => $node['id'], 'to' => $to, 'port' => $port];
+                $goal = $target($named, $port === 'no' ? null : $following, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
         }
@@ -241,7 +274,13 @@ class ProcessDrafts
         return $edges;
     }
 
-    /** Left to right by distance from the start; a branch sits under the main line. */
+    /** Blocks per line: a long process wraps instead of shrinking to fit a narrow canvas. */
+    private const PER_LINE = 4;
+
+    /**
+     * Left to right by distance from the start; a branch sits under the main line. Every PER_LINE
+     * columns the process goes on under the previous line, like text.
+     */
     private static function laidOut(array $nodes, array $edges): array
     {
         $depth = ['start' => 0];
@@ -256,10 +295,17 @@ class ProcessDrafts
             }
         }
         $rows = [];
-        foreach ($nodes as &$node) {
+        $places = [];
+        foreach ($nodes as $index => $node) {
             $column = $depth[$node['id']] ?? count($depth);
             $rows[$column] = ($rows[$column] ?? -1) + 1;
-            $node += ['x' => $column * 300, 'y' => $rows[$column] * 150];
+            $places[$index] = [$column, $rows[$column]];
+        }
+        $lineHeight = (max([0, ...$rows]) + 2) * 150;
+        foreach ($nodes as $index => &$node) {
+            [$column, $row] = $places[$index];
+            $line = intdiv($column, self::PER_LINE);
+            $node += ['x' => ($column % self::PER_LINE) * 300, 'y' => $line * $lineHeight + $row * 150];
             unset($node['key']);
         }
 
@@ -272,6 +318,10 @@ class ProcessDrafts
      */
     private static function spliced(array $segments, array $chunks): array
     {
+        // The AI may draw a tagged step again (seen on the recette, 05/11): a tag is never doubled.
+        $fixed = array_column(array_filter(array_column($segments, 'step')), 'label');
+        $fixed = array_map(ProcessTags::plain(...), $fixed);
+        $hasEnd = in_array('end', array_column(array_filter(array_column($segments, 'step')), 'type'), true);
         $steps = [];
         $chunk = 0;
         foreach ($segments as $segment) {
@@ -279,9 +329,17 @@ class ProcessDrafts
                 $steps[] = $segment['step'];
                 continue;
             }
-            $drawn = array_values(array_filter((array) ($chunks[$chunk] ?? []), 'is_array'));
+            $drawn = array_values(array_filter(
+                (array) ($chunks[$chunk] ?? []),
+                static fn (mixed $step): bool => is_array($step)
+                    && !in_array(ProcessTags::plain((string) ($step['label'] ?? '')), $fixed, true)
+                    && ($step['type'] ?? '') !== 'todo'
+                    && !($hasEnd && ($step['type'] ?? '') === 'end'),
+            ));
             $own = array_filter(array_map(static fn (array $step): string => (string) ($step['id'] ?? ''), $drawn));
-            $rename = static fn (mixed $ref): string => in_array((string) $ref, $own, true) ? 'p' . $chunk . '-' . $ref : (string) $ref;
+            $rename = static fn (mixed $ref): string => in_array((string) $ref, $own, true)
+                ? 'p' . $chunk . '-' . $ref
+                : (string) $ref;
             foreach ($drawn as $step) {
                 foreach (['id', 'then', 'yes', 'no'] as $key) {
                     if (isset($step[$key])) {
@@ -323,6 +381,8 @@ class ProcessDrafts
             - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
+            - "choice": a person picks one of several named answers. Add "position" and "branches":
+              [["answer", "id of the step to go to"], ...], at least two.
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").
@@ -377,7 +437,8 @@ class ProcessDrafts
 
         return <<<PROMPT
             A person writes a work process as text. Some steps are already fixed; never change, repeat or
-            remove them. Turn only each group of SENTENCES into the steps it describes, as JSON only, no prose.
+            remove them, and never draw a step that a FIXED STEP already does. Turn only each group of
+            SENTENCES into the steps it describes, as JSON only, no prose.
             Write every label, message and instruction in this language: {$locale}.
 
             {$text}

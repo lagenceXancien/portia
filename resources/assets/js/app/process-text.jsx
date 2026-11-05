@@ -7,10 +7,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle } from './process-blocks.js';
 
-const KINDS = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+const KINDS = ['task', 'agent', 'approval', 'choice', 'client', 'notify', 'wait', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
 };
@@ -30,6 +30,7 @@ export function words() {
         for: p__('process-tag', 'for'),
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
+        if: p__('process-tag', 'if'),
         launcher: p__('process-tag', 'launcher'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
@@ -266,7 +267,7 @@ export function toText(process, choices, agents) {
         let title = blockTitle(node.type) + (mark[node.id] ? ' #' + mark[node.id] : '');
         if (node.label) title += ' : ' + node.label;
         const parts = [title];
-        if (['task', 'approval', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
+        if (['task', 'approval', 'choice', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
         if (config.due_days) parts.push(`${w.due} : ${w.days(config.due_days)}`);
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);
@@ -282,7 +283,10 @@ export function toText(process, choices, agents) {
         }
         out(node.id).forEach((edge) => {
             if (!mark[edge.to] && edge.port === 'next') return;
-            if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
+            if (edge.port.startsWith('option-')) {
+                const answer = (config.options || [])[Number(edge.port.slice(7))] || edge.label || '';
+                parts.push(`${w.if} ${quote(answer)}` + (mark[edge.to] ? ` → #${mark[edge.to]}` : ''));
+            } else if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
             else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
             else if (following[node.id] !== edge.to) parts.push(`→ #${mark[edge.to]}`);
         });

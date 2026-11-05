@@ -161,6 +161,7 @@ test('A process written with tags is drawn as written, with what Portia understo
   await brief.fill([
     `[Processus : ${name}]`,
     '[Tâche #dossier : Créer le dossier ; qui : @lanceur ; délai : 1 jour]',
+    '[Désigner : Qui mène la reco ? ; parmi : @lanceur]',
     '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
     '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; relance : tous les 3 jours]',
     '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
@@ -172,11 +173,14 @@ test('A process written with tags is drawn as written, with what Portia understo
   for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
     await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
-  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).toContainText('Pas encore construit');
+  // Lot 2: a choice is built, one exit per answer; « Désigner » is not yet.
+  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
+  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('Pas encore construit');
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
-  await expect(page.getByText('6 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Le bloc « Choix » n’est pas encore construit.' })).toBeVisible();
+  await expect(page.getByText('7 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Le bloc « Désigner » n’est pas encore construit.' })).toBeVisible();
   await expect(page.getByText('Le réglage « relance » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
@@ -199,5 +203,69 @@ test('A process written with tags is drawn as written, with what Portia understo
   // Reopened after saving, « See as text » shows the text it was written with.
   await page.getByRole('button', { name: 'Voir en texte' }).click();
   await expect(page.locator('textarea')).toHaveValue(/\[Choix : Quelle BU \?/);
+  expect(errors).toEqual([]);
+});
+
+// 05/11, lot 2: a choice asks a person to pick one of named answers; the run follows that answer's arrow.
+test('A choice is answered with one button per answer, and the process follows the answer picked', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Choix de BU ${Date.now()}`;
+
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'bu', type: 'choice', label: 'Quelle BU ?', config: { who: launcher, options: ['Corporate', 'Pas de suite'] }, x: 300, y: 0 },
+      { id: 'brief', type: 'task', label: 'Lire le brief', config: { who: launcher }, x: 600, y: 0 },
+      { id: 'end', type: 'end', x: 600, y: 200 },
+    ],
+    edges: [
+      { from: 'start', to: 'bu' },
+      { from: 'bu', to: 'brief', port: 'option-0' },
+      { from: 'bu', to: 'end', port: 'option-1' },
+      { from: 'brief', to: 'end' },
+    ],
+  });
+
+  // The drawing: one exit per answer, each arrow named by its answer.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const node = page.locator('.react-flow__node', { hasText: 'Quelle BU ?' });
+  await expect(node).toContainText('Corporate', { timeout: 30000 });
+  await expect(node.locator('.react-flow__handle.source')).toHaveCount(2);
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'Pas de suite' })).toBeVisible();
+  await node.click();
+  await expect(page.getByRole('button', { name: 'Ajouter une réponse' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/10-choix-dessin.png' });
+
+  // In « My tasks », the choice shows its answers as buttons.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
+  });
+  expect(launched.ok()).toBe(true);
+  await page.goto('/app/tasks');
+  const mine = page.locator('li', { hasText: 'Quelle BU ?' }).filter({ hasText: name });
+  await expect(mine.getByRole('button', { name: 'Pas de suite' })).toBeVisible({ timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/11-choix-mes-taches.png', fullPage: true });
+
+  // Answered from the folder's tab: « Pas de suite » goes straight to the end.
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run.getByRole('button', { name: 'Corporate' })).toBeVisible({ timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/12-choix-dossier.png', fullPage: true });
+  await run.getByRole('button', { name: 'Pas de suite' }).click();
+  await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
+
+  const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(state.history.map((entry: { node: string; port: string }) => `${entry.node}:${entry.port}`)).toEqual([
+    'start:next', 'bu:option-1', 'end:end',
+  ]);
+  expect(state.steps.brief).toBeUndefined();
   expect(errors).toEqual([]);
 });
