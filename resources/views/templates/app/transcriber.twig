@@ -261,19 +261,20 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 									<p class="text-sm text-content-dimmed" x-show="speakers().length" x-text="speakers().map((speaker) => speakerLabel(speaker)).join(', ')"></p>
 								</div>
 
-								<x-markdown class="block markdown-content [&_h2:first-child]:!mt-0" @click="playReportTime($event)" x-effect="$el.setContent?.(reportHtml())"></x-markdown>
+								<x-markdown class="block markdown-content [&_h2:first-child]:!mt-0" @click="playReportTime($event)" @mouseup="offerSelectionTask()" x-effect="$el.setContent?.(reportHtml())"></x-markdown>
 
 								{# The actions close the report, by person, each one a task to make (31/10). #}
 								<template x-if="report.actions?.length">
 									<div class="flex flex-col gap-4 mt-10" @click="playReportTime($event)">
 										<h2 class="text-xl font-semibold" x-text="report.heading"></h2>
 
-										<div class="flex gap-2 items-center p-3 text-sm rounded-xl bg-line-super-dimmed">
+										<div class="flex flex-wrap gap-x-2 gap-y-1 items-center p-3 text-sm rounded-xl bg-line-super-dimmed">
 											<i class="text-lg ti ti-list-check text-content-dimmed"></i>
 											<span x-text="`{{ __('This meeting has :count actions.')|e('js') }}`.replace(':count', report.actions.length)"></span>
 											{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 												<span x-show="portiaActions().length" x-text="`{{ __('Portia can do :count.')|e('js') }}`.replace(':count', portiaActions().length)"></span>
 											{% endif %}
+											<button type="button" class="font-medium ms-auto shrink-0 text-content-dimmed hover:text-content" x-show="missingActions().length" @click="openMeetingTasks()">{{ p__('button', 'Create all the tasks…') }}</button>
 										</div>
 
 										<template x-for="group in reportActionGroups()" :key="group.label">
@@ -420,7 +421,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 	{% import "/snippets/task-fields.twig" as taskFields %}
 	<modal-element name="meeting-task-modal">
-		<template x-if="taskDraft">
+		<template x-if="taskDraft && !taskDraft.rows">
 			<x-form>
 				{# A task reads as an object, not a form: its title first, then its properties (31/10). #}
 				<form class="flex flex-col gap-6 modal" @submit.prevent="createMeetingTask()" @click="taskMenu = null">
@@ -442,29 +443,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<textarea id="meeting-task-title" rows="1" required maxlength="255" class="block p-0 w-full text-xl font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed" placeholder="{{ p__('label', 'Title') }}" x-model="taskDraft.title" @keydown.enter.prevent="createMeetingTask()"></textarea>
 					</div>
 
+					<blockquote class="text-sm border-s-2 ps-3 line-clamp-3 border-line text-content-dimmed" x-show="taskDraft.excerpt" x-text="taskDraft.excerpt"></blockquote>
+
 					<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
-						<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
-							<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-folder"></i>{{ p__('label', 'Project') }}</span>
-							<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.folder_id ? '' : 'text-content-dimmed'" :disabled="isLoadingWorkFolders || projects().length === 0" @click.stop="taskMenu = taskMenu === 'project' ? null : 'project'">
-								<span class="truncate" x-text="taskProjectName() || `{{ p__('input-value', 'Choose a project')|e('js') }}`"></span>
-								<i class="text-xs ti ti-chevron-down"></i>
-							</button>
-							<div class="w-80 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'project'">
-								<ul>
-									<template x-for="folder in projects()" :key="folder.id">
-										<li>
-											<button type="button" class="menu-item" @click="pickTaskFolder(folder.id)">
-												<span class="flex flex-col min-w-0">
-													<span class="truncate" x-text="folder.name"></span>
-													<span class="text-xs truncate text-content-dimmed" x-show="folder.ancestors?.length" x-text="(folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')"></span>
-												</span>
-												<i class="ti ti-check ms-auto text-success" x-show="taskDraft.folder_id === folder.id"></i>
-											</button>
-										</li>
-									</template>
-								</ul>
-							</div>
-						</div>
+						{% include "/snippets/meeting-task-project.twig" %}
 
 						{{ taskFields.person('user', p__('label', 'Assignee'), 'taskDraft.assignee_id', 'taskAssignees', 'taskAssigneeName()', p__('input-value', 'Nobody yet'), '!taskDraft.folder_id') }}
 						{{ taskFields.date('meeting-task-due', 'calendar', __('Due date'), 'taskDraft.due_at', p__('input-value', 'None')) }}
@@ -472,11 +454,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</div>
 
 					{# Said only when it changes something. #}
-					<template x-if="(!isLoadingWorkFolders && projects().length === 0) || taskWantedHidden() || taskMeetingClosed()">
+					<template x-if="taskWantedHidden() || taskMeetingClosed()">
 						<div class="flex gap-2.5 items-start p-3 text-sm rounded-xl bg-line-super-dimmed text-content-dimmed" role="status">
 							<i class="text-lg ti ti-info-circle"></i>
 							<div class="flex flex-col gap-1">
-								<p x-show="!isLoadingWorkFolders && projects().length === 0">{{ __('Create a project folder before adding a task.') }}</p>
 								<p x-show="taskWantedHidden()" x-text="`{{ __(':name cannot see this project. Share it with them, or choose someone else.')|e('js') }}`.replace(':name', taskDraft.wanted?.name || '')"></p>
 								<p x-show="taskMeetingClosed()">{{ __('This person does not see the meeting: they will get the task, but its link to the meeting stays closed to them.') }}</p>
 							</div>
@@ -495,6 +476,88 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 			</x-form>
 		</template>
 	</modal-element>
+
+	{# The actions of the meeting, to check and correct before they are made (étude, lot 3). #}
+	<modal-element name="meeting-tasks-modal">
+		<template x-if="taskDraft?.rows">
+			<x-form>
+				<form class="flex flex-col gap-6 modal min-h-96 md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
+					<div class="flex gap-3 items-center">
+						<x-avatar icon="list-check"></x-avatar>
+						<div class="min-w-0 grow">
+							<h2 class="text-base font-semibold">{{ p__('heading', 'Create all the tasks') }}</h2>
+							<p class="text-xs truncate text-content-dimmed" x-text="`{{ __('From the meeting “:title”')|e('js') }}`.replace(':title', preview.title || '')"></p>
+						</div>
+
+						{% include "snippets/modal-close.twig" %}
+					</div>
+
+					<div class="rounded-2xl border border-line-dimmed">
+						{% include "/snippets/meeting-task-project.twig" %}
+					</div>
+
+					<ul class="flex flex-col gap-1">
+						<template x-for="row in taskDraft.rows" :key="row.action">
+							<li class="flex flex-wrap gap-x-3 gap-y-1 items-center py-1 sm:flex-nowrap">
+								<input type="checkbox" class="checkbox shrink-0" x-model="row.checked" :aria-label="row.title">
+								<input type="text" class="min-w-0 text-sm bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
+								<div class="relative shrink-0">
+									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-52 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
+										<template x-if="row.assignee_id">
+											<x-avatar class="avatar-xs" :title="taskPersonName(row.assignee_id)"></x-avatar>
+										</template>
+										<span class="truncate" x-text="taskPersonName(row.assignee_id) || `{{ p__('input-value', 'Nobody yet')|e('js') }}`"></span>
+										<i class="text-xs ti ti-chevron-down"></i>
+									</button>
+									<div class="overflow-y-auto w-72 menu max-h-64" :data-open="taskMenu === row.action">
+										<ul>
+											<li>
+												<button type="button" class="menu-item" @click="row.assignee_id = ''">{{ p__('input-value', 'Nobody yet') }}</button>
+											</li>
+											<template x-for="person in taskAssignees" :key="person.id">
+												<li>
+													<button type="button" class="menu-item" @click="row.assignee_id = person.id">
+														<x-avatar class="avatar-xs" :title="person.name || person.email"></x-avatar>
+														<span class="truncate" x-text="person.name || person.email"></span>
+														<i class="ti ti-check ms-auto text-success" x-show="row.assignee_id === person.id"></i>
+													</button>
+												</li>
+											</template>
+										</ul>
+									</div>
+								</div>
+								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
+									<x-datepicker placeholder="{{ __('Due date')|e('html_attr') }}" :data-value="row.due_at || null" @change="row.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
+								</div>
+							</li>
+						</template>
+					</ul>
+
+					<div class="flex gap-2.5 items-start p-3 text-sm rounded-xl bg-line-super-dimmed text-content-dimmed" role="status" x-show="rowsMeetingClosed()">
+						<i class="text-lg ti ti-info-circle"></i>
+						<p>{{ __('Some of these people do not see the meeting: they will get their task, but its link to the meeting stays closed to them.') }}</p>
+					</div>
+
+					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<button type="button" class="justify-center button button-outline" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
+
+						<button type="submit" class="justify-center button" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !chosenRows().length">
+							{% include "/snippets/spinner.twig" %}
+							<span x-text="`{{ p__('button', 'Create the tasks (:count)')|e('js') }}`.replace(':count', chosenRows().length)"></span>
+						</button>
+					</div>
+				</form>
+			</x-form>
+		</template>
+	</modal-element>
+
+	{# Offered on a passage selected in the report or the transcript. #}
+	<template x-teleport="body">
+		<button type="button" class="fixed z-50 gap-1.5 -translate-x-1/2 button button-sm" x-show="selectionTask" :style="selectionTask && `top: ${selectionTask.top}px; left: ${selectionTask.left}px`" @mousedown.prevent.stop @click="openSelectionTask()" @mousedown.window="selectionTask = null">
+			<i class="ti ti-list-check"></i>
+			{{ p__('button', 'Create a task') }}
+		</button>
+	</template>
 
 	{% include "sections/delete-modal.twig" with {
 		name: 'rewrite-report-modal',

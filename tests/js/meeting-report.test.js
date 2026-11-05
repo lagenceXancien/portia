@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction, taskOrigin, withTaskOrigin } from '../../resources/assets/js/app/meeting-report.js';
+import { actionGroups, linkTimes, matchingSegments, selectionTitle, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction, taskOrigin, withTaskOrigin } from '../../resources/assets/js/app/meeting-report.js';
 
 describe('meeting report (29/10)', () => {
     it('keeps the chosen kind, else guesses it from the voices', () => {
@@ -75,5 +75,13 @@ describe('meeting report (29/10)', () => {
         expect(segmentAt([0, 12.5, 40], 20)).toBe(12.5);
         expect(segmentAt([0, 12.5, 40], 40)).toBe(40);
         expect(segmentAt([5], 1)).toBeNull();
+    });
+});
+
+describe('selectionTitle', () => {
+    it('keeps a short passage and cuts a long one on a word', () => {
+        expect(selectionTitle('  Envoyer\n le devis ')).toBe('Envoyer le devis');
+        expect(selectionTitle('un deux trois quatre', 10)).toBe('un deux…');
+        expect(selectionTitle('')).toBe('');
     });
 });

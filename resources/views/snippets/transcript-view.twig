@@ -5,7 +5,7 @@
 <template x-if="viewSegments">
 	<div class="flex flex-col gap-4 {{ frame|default('') }}" data-density="comfortable">
 		<template x-for="segment in shownSegments()">
-			<div class="flex gap-4 items-start group" :data-start="segment.start" :selected="previewTime >= segment.start && previewTime <= segment.end">
+			<div class="flex gap-4 items-start group" :data-start="segment.start" :selected="previewTime >= segment.start && previewTime <= segment.end" @click.capture="window.getSelection().isCollapsed || $event.stopPropagation()">
 				<button type="button" class="mt-1 w-12 text-xs shrink-0 text-end text-content-dimmed hover:text-content group-[[selected]]:text-content" @click="playAt(segment.start)" x-text="getReadableDuration(segment.start)">
 					00:00
 				</button>

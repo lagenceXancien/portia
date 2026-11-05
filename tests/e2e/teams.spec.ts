@@ -60,7 +60,10 @@ test('The owner creates a team, files a client in it and moves another one there
   await row.getByRole('button', { name: 'Actions' }).click();
   await row.getByRole('button', { name: 'Déplacer…' }).click();
   const destination = page.locator('#work-folder-move-destination, form select').filter({ has: page.locator('option', { hasText: 'Équipe Nord' }) }).first();
-  await expect(destination.locator('option')).toHaveText(['Tout en haut, non classé', 'Équipe Nord']);
+  // Other journeys leave teams in the bench's workspace: a client is never a destination.
+  await expect(destination.locator('option').first()).toHaveText('Tout en haut, non classé');
+  await expect(destination.locator('option', { hasText: 'Équipe Nord' })).toHaveCount(1);
+  await expect(destination.locator('option', { hasText: 'Beta' })).toHaveCount(0);
   await destination.selectOption({ label: 'Équipe Nord' }, { force: true });
   const moved = page.waitForResponse((r) => r.url().endsWith(`/api/access/work_folder/${beta.id}/move`));
   await page.getByRole('button', { name: 'Déplacer', exact: true }).click();

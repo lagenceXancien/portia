@@ -34,6 +34,7 @@ use Presentation\RequestHandlers\Api\WorkFolders\Links\CreateWorkFolderLinkReque
 use Presentation\RequestHandlers\Api\WorkFolders\Links\ListWorkFolderLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Links\UpdateWorkFolderLinkRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\ListWorkFolderChildrenRequestHandler;
+use Presentation\RequestHandlers\Api\WorkFolders\OpenMyTasksFolderRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\UpdateWorkFolderRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\CreateWorkFolderTaskLinkRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\CreateWorkFolderTaskRequestHandler;
@@ -1647,6 +1648,26 @@ TEXT, $item->getBody());
         ))->handle(
             $this->request($workspace, $user)->withAttribute('id', (string) $clientFolder->getId())
         );
+    }
+
+    public function testMyTasksIsMadeOnceForEachPerson(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folders = new InMemoryWorkFolderRepository();
+        $service = new WorkFolderService($folders);
+        $service->create($workspace, WorkFolderType::PROJECT, 'Mes tâches', null);
+        $open = function () use ($folders, $service, $workspace, $user): string {
+            $response = (new OpenMyTasksFolderRequestHandler($this->validator(), $service))->handle(
+                $this->request($workspace, $user)->withParsedBody(['name' => 'Mes tâches'])
+            );
+
+            return json_decode((string) $response->getBody(), true)['id'];
+        };
+
+        $id = $open();
+
+        self::assertSame($id, $open());
+        self::assertTrue($folders->ofId(new Id($id))->getOwner()?->getId()->equals($user->getId()));
     }
 
     private function request(WorkspaceEntity $workspace, UserEntity $user): ServerRequest

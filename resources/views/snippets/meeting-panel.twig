@@ -36,7 +36,7 @@
 						</div>
 					</div>
 
-					<div class="overflow-y-auto px-4 pb-4 min-h-0 grow scrollbar-hairline" x-ref="transcriptList">
+					<div class="overflow-y-auto px-4 pb-4 min-h-0 grow scrollbar-hairline" x-ref="transcriptList" @mouseup="offerSelectionTask()" @scroll.passive="selectionTask = null">
 						{% include "/snippets/transcript-view.twig" %}
 					</div>
 				</div>

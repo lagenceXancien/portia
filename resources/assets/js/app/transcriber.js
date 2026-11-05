@@ -4,7 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
+import { actionGroups, linkTimes, matchingSegments, selectionTitle, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
 import sidebar from '../base/sidebar.js';
 import { resizablePanel } from '../base/panel-resize.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
@@ -166,33 +166,97 @@ export function transcriberView() {
         projects() {
             return this.workFolders.filter((folder) => folder.type === 'project');
         },
-        /** The window of a new task, with who the meeting says it falls to. */
-        openMeetingTask(action) {
-            this.taskDraft = {
+        /** The projects to choose from, « My tasks » having its own line at the top. */
+        otherProjects(mine) {
+            return this.projects().filter((folder) => folder.name !== mine);
+        },
+        /** A task to write, from an action of the report, with who the meeting says it falls to. */
+        actionDraft(action) {
+            return {
                 action: action.key,
                 at: action.at,
                 title: action.title,
                 // The date picker holds a timestamp.
                 due_at: action.due ? String(Date.parse(`${action.due}T00:00:00Z`) / 1000) : '',
                 priority: 'normal',
-                folder_id: '',
                 assignee_id: '',
                 wanted: (action.voice && this.speakerMember(action.voice)) || null,
             };
+        },
+        openTaskWindow(draft, name) {
+            this.taskDraft = { folder_id: '', ...draft };
             this.taskAssignees = [];
             this.taskMenu = null;
             this.fetchWorkFolders();
-            window.modal.open('meeting-task-modal');
+            window.modal.open(name);
+        },
+        openMeetingTask(action) {
+            this.openTaskWindow(this.actionDraft(action), 'meeting-task-modal');
+        },
+        /** The actions without a task, to read over before they are made. */
+        missingActions() {
+            return (this.report?.actions || []).filter((action) => !this.actionTask(action));
+        },
+        openMeetingTasks() {
+            const rows = this.missingActions().map((action) => ({ ...this.actionDraft(action), checked: true }));
+            this.openTaskWindow({ rows }, 'meeting-tasks-modal');
         },
         /** Only the people who see the project can be given the task. */
         async pickTaskFolder(id) {
             const draft = this.taskDraft;
+            const tasks = draft.rows || [draft];
             draft.folder_id = id;
-            draft.assignee_id = '';
+            tasks.forEach((task) => { task.assignee_id = ''; });
             this.taskAssignees = [];
             const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
             this.taskAssignees = response.data.data || [];
-            if (this.taskAssignees.some((person) => person.id === draft.wanted?.id)) draft.assignee_id = draft.wanted.id;
+            tasks.forEach((task) => {
+                if (this.taskAssignees.some((person) => person.id === task.wanted?.id)) task.assignee_id = task.wanted.id;
+            });
+        },
+        /** The person's own project, made the first time (decision 2). */
+        async pickMyTasks(name) {
+            const draft = this.taskDraft;
+            const response = await api.post('/work-folders/my-tasks', { name });
+            const folder = response.data;
+            if (!this.workFolders.some((known) => known.id === folder.id)) this.workFolders = [...this.workFolders, folder];
+            await this.pickTaskFolder(folder.id);
+            const me = this.people.find((person) => person.me);
+            (draft.rows || [draft]).forEach((task) => {
+                if (me && !task.assignee_id) task.assignee_id = me.id;
+            });
+        },
+        /** A passage selected in the report or the transcript offers to make a task of it. */
+        selectionTask: null,
+        offerSelectionTask() {
+            const selection = window.getSelection();
+            const text = selection?.toString().trim();
+            if (!text || !selection.rangeCount) {
+                this.selectionTask = null;
+                return;
+            }
+            const box = selection.getRangeAt(0).getBoundingClientRect();
+            const place = selection.anchorNode?.parentElement;
+            const row = place?.closest('[data-start]');
+            this.selectionTask = {
+                text,
+                at: row ? this.getReadableDuration(Number(row.dataset.start)) : place?.closest('li, p')?.querySelector('a[href^="#t="]')?.textContent || '',
+                top: Math.max(8, box.top - 44),
+                left: box.left + box.width / 2,
+            };
+        },
+        openSelectionTask() {
+            const { text, at } = this.selectionTask;
+            this.selectionTask = null;
+            this.openTaskWindow({
+                excerpt: text,
+                at,
+                title: selectionTitle(text),
+                due_at: '',
+                priority: 'normal',
+                assignee_id: '',
+                wanted: null,
+            }, 'meeting-task-modal');
         },
         taskProjectName() {
             return this.workFolders.find((folder) => folder.id === this.taskDraft?.folder_id)?.name || '';
@@ -215,20 +279,56 @@ export function transcriberView() {
 
             return Boolean(id && !this.meetingSeeing.includes(id));
         },
+        taskPersonName(id) {
+            const person = this.taskAssignees.find((candidate) => candidate.id === id);
+
+            return person ? person.name || person.email : '';
+        },
+        chosenRows() {
+            return (this.taskDraft?.rows || []).filter((row) => row.checked && row.title.trim());
+        },
+        /** Decision 5, said once for the whole list. */
+        rowsMeetingClosed() {
+            return this.chosenRows().some((row) => row.assignee_id && !this.meetingSeeing.includes(row.assignee_id));
+        },
+        postMeetingTask(folderId, task) {
+            const source = __('From the meeting “:title”').replace(':title', this.preview.title || '');
+            const link = `[${source}${task.at ? ` · ${task.at}` : ''}](/app/transcriber/${this.preview.id})`;
+
+            return api.post(`/work-folders/${folderId}/tasks`, {
+                title: task.title.trim(),
+                description: task.excerpt ? `> ${task.excerpt.replace(/\s*\n\s*/g, ' ')}\n\n${link}` : link,
+                priority: task.priority,
+                due_at: task.due_at || null,
+                assignee_id: task.assignee_id || null,
+                metadata: { meeting_id: this.preview.id, meeting_action: task.action, meeting_at: task.at },
+            });
+        },
+        /** One by one: a row made is unchecked, so trying again never makes it twice. */
+        async createMeetingTasks() {
+            const draft = this.taskDraft;
+            const rows = this.chosenRows();
+            if (!draft?.folder_id || !rows.length || this.isCreatingTask) return;
+            this.isCreatingTask = true;
+            try {
+                for (const row of rows) {
+                    await this.postMeetingTask(draft.folder_id, row);
+                    row.checked = false;
+                }
+                window.modal.close();
+                toast.success(rows.length === 1 ? __('Task created.') : __(':count tasks created.').replace(':count', rows.length));
+                this.taskDraft = null;
+            } finally {
+                this.isCreatingTask = false;
+                this.loadMeetingTasks();
+            }
+        },
         async createMeetingTask() {
             const draft = this.taskDraft;
             if (!draft?.folder_id || !draft.title.trim() || this.isCreatingTask) return;
             this.isCreatingTask = true;
-            const source = __('From the meeting “:title”').replace(':title', this.preview.title || '');
             try {
-                await api.post(`/work-folders/${draft.folder_id}/tasks`, {
-                    title: draft.title.trim(),
-                    description: `[${source}${draft.at ? ` · ${draft.at}` : ''}](/app/transcriber/${this.preview.id})`,
-                    priority: draft.priority,
-                    due_at: draft.due_at || null,
-                    assignee_id: draft.assignee_id || null,
-                    metadata: { meeting_id: this.preview.id, meeting_action: draft.action, meeting_at: draft.at },
-                });
+                await this.postMeetingTask(draft.folder_id, draft);
                 window.modal.close();
                 toast.success(__('Task created.'));
                 this.taskDraft = null;

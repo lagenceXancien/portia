@@ -31,6 +31,15 @@ export function matchingSegments(segments, query) {
     return wanted ? all.filter((segment) => fold(segment.text).includes(wanted)) : all;
 }
 
+/** A task's title from a selected passage: its first words, whole. */
+export function selectionTitle(text, room = 80) {
+    const line = String(text || '').replace(/\s+/g, ' ').trim();
+    if (line.length <= room) return line;
+    const cut = line.slice(0, room);
+
+    return `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : room)}…`;
+}
+
 /** The passage a moment falls in: the last one to start before it. */
 export function segmentAt(starts, seconds) {
     return starts.reduce((found, start) => (start <= seconds && start > (found ?? -1) ? start : found), null);

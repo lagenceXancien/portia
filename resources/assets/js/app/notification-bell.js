@@ -14,6 +14,8 @@ const ICONS = {
     routine: 'ti-repeat',
     watch: 'ti-radar',
     budget: 'ti-wallet',
+    task: 'ti-list-check',
+    task_reminder: 'ti-alarm',
 };
 
 export function notificationBellView() {
