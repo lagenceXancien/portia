@@ -428,6 +428,25 @@ export function workFolderView() {
       }
     },
 
+    canDesignate(run, item) {
+      return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
+        && (item.step.assignee === this.me || run.launcher_id === this.me);
+    },
+
+    /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
+    async designate(run, nodeId, person) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/designate`, { node: nodeId, person }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     canAnswer(run, item) {
       return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
         && (item.step.assignee === this.me || run.launcher_id === this.me);
@@ -624,6 +643,26 @@ export function workFolderView() {
         await api.post(`/processes/runs/${task.metadata.process_run}/choose`, body, { errorHandler: false });
         this.tasks = this.tasks.filter((current) => current.id !== task.id);
         toast.success(__('Answered. The process follows this answer.'));
+        this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    isDesignate(task) {
+      return task.metadata?.process_kind === 'designate' && Boolean(task.metadata?.process_run);
+    },
+
+    async designate(task, person) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const body = { node: task.metadata.process_node, person };
+        await api.post(`/processes/runs/${task.metadata.process_run}/designate`, body, { errorHandler: false });
+        this.tasks = this.tasks.filter((current) => current.id !== task.id);
+        toast.success(__('Done. The blocks of this role go to the person you chose.'));
         this.load();
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));

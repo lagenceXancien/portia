@@ -49,6 +49,9 @@ function BlockNode({ data, selected }) {
             <div className="mt-1 font-medium break-words">{data.label || blockTitle(data.kind)}</div>
             {todo && data.config.why && <div className="mt-1 text-xs">{data.config.why}</div>}
             {data.who && <div className="mt-1 text-xs text-content-dimmed">{data.who}</div>}
+            {data.kind === 'designate' && data.config.becomes && (
+                <div className="mt-1 text-xs text-content-dimmed">→ @{data.config.becomes}</div>
+            )}
             {gate && (
                 <>
                     <Handle id="yes" type="source" position={Position.Right} style={{ top: '35%' }} />
@@ -123,17 +126,21 @@ const blank = () => ({
     edges: [],
 });
 
-/** Who handles a block: a position, a named person, or whoever launches the process. */
-function WhoField({ who, choices, onChange }) {
+/**
+ * Who handles a block: a position, a named person, whoever launches the process, or the person
+ * a « Designate » block of the drawing names (its roles).
+ */
+function WhoField({ who, choices, roles = [], label = p__('label', 'Who'), onChange }) {
     const type = who?.type || 'launcher';
-    const list = type === 'position' ? choices.positions : type === 'user' ? choices.people : [];
+    const list = type === 'position' ? choices.positions : type === 'user' ? choices.people : type === 'role' ? roles.map((role) => ({ id: role, name: '@' + role })) : [];
     return (
         <div className="flex flex-col gap-2">
-            <label className="label">{p__('label', 'Who')}</label>
+            {label && <label className="label">{label}</label>}
             <select className="input nodrag" value={type} onChange={(event) => onChange({ type: event.target.value, id: null })}>
                 <option value="launcher">{__('Whoever launches the process')}</option>
                 <option value="position">{__('A position')}</option>
                 <option value="user">{__('A person')}</option>
+                {(roles.length > 0 || type === 'role') && <option value="role">{__('The person a Designate block names')}</option>}
             </select>
             {type !== 'launcher' && (
                 <select className="input nodrag" value={who?.id || ''} onChange={(event) => onChange({ type, id: event.target.value })}>
@@ -186,8 +193,33 @@ function OptionsField({ options, onChange, onRemove }) {
     );
 }
 
+/** The people a « Designate » block offers (05/11): positions, people or the launcher, 1 to 12. */
+function AmongField({ among, choices, onChange }) {
+    const set = (index, who) => onChange(among.map((current, at) => (at === index ? who : current)));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{p__('label', 'Among')}</label>
+            {among.map((who, index) => (
+                <div key={index} className="flex gap-2 items-start">
+                    <div className="grow"><WhoField who={who} choices={choices} label={null} onChange={(next) => set(index, next)} /></div>
+                    {among.length > 1 && (
+                        <button type="button" className="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(among.filter((_, at) => at !== index))}>
+                            <i className="ti ti-x"></i>
+                        </button>
+                    )}
+                </div>
+            ))}
+            {among.length < 12 && (
+                <button type="button" className="button button-outline button-sm" onClick={() => onChange([...among, { type: 'position', id: null }])}>
+                    <i className="ti ti-plus"></i> {p__('button', 'Add someone')}
+                </button>
+            )}
+        </div>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
-function BlockPanel({ node, choices, agents, onChange, onRemove, onRemoveOption }) {
+function BlockPanel({ node, choices, roles, agents, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
     const set = (changes) => onChange({ config: { ...config, ...changes } });
     return (
@@ -209,11 +241,21 @@ function BlockPanel({ node, choices, agents, onChange, onRemove, onRemoveOption 
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />
                 </div>
             )}
-            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'notify') && (
-                <WhoField who={config.who} choices={choices} onChange={(who) => set({ who })} />
+            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate' || kind === 'notify') && (
+                <WhoField who={config.who} choices={choices} roles={kind === 'designate' ? [] : roles} onChange={(who) => set({ who })} />
             )}
             {kind === 'choice' && <OptionsField options={config.options || []} onChange={(options) => set({ options })} onRemove={onRemoveOption} />}
-            {(kind === 'task' || kind === 'approval' || kind === 'choice') && (
+            {kind === 'designate' && (
+                <>
+                    <AmongField among={config.among || []} choices={choices} onChange={(among) => set({ among })} />
+                    <div className="flex flex-col gap-2">
+                        <label className="label">{p__('label', 'Becomes')}</label>
+                        <input className="input nodrag" value={config.becomes || ''} maxLength={60} placeholder={__('e.g. lead of the proposal')} onChange={(event) => set({ becomes: event.target.value.replace(/^@/, '') })} />
+                        <p className="text-xs text-content-dimmed">{__('The name of the role. Later blocks may be given to it in « Who ».')}</p>
+                    </div>
+                </>
+            )}
+            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate') && (
                 <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0 })} />
             )}
             {kind === 'notify' && (
@@ -288,6 +330,8 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
     const [selectedId, setSelectedId] = useState(null);
     const [saving, setSaving] = useState(false);
     const selected = nodes.find((node) => node.id === selectedId);
+    // The roles the « Designate » blocks give: later blocks may be handed to them.
+    const roles = useMemo(() => [...new Set(nodes.filter((node) => node.data.kind === 'designate').map((node) => (node.data.config.becomes || '').trim()).filter(Boolean))], [nodes]);
     // A choice's arrows read its answers as they are now, renamed or not.
     const shownEdges = useMemo(() => edges.map((edge) => (edge.sourceHandle?.startsWith('option-')
         ? { ...edge, label: edgeLabel(edge.sourceHandle, nodes.find((node) => node.id === edge.source)) }
@@ -304,7 +348,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
         const count = nodes.length;
         const node = {
             id: newId(kind), type: 'block', position: { x: 240 + (count % 4) * 40, y: 40 + (count % 6) * 50 },
-            data: { kind, label: '', config: { wait: { days: 1, hours: 0 }, choice: { options: ['', ''] } }[kind] || {}, who: null },
+            data: { kind, label: '', config: { wait: { days: 1, hours: 0 }, choice: { options: ['', ''] }, designate: { among: [{ type: 'launcher' }], becomes: '' } }[kind] || {}, who: null },
         };
         setNodes((current) => [...current, node]);
         setSelectedId(node.id);
@@ -451,7 +495,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-80 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} agents={agents} onChange={change} onRemove={remove} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} onChange={change} onRemove={remove} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

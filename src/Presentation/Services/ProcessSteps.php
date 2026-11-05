@@ -70,9 +70,9 @@ class ProcessSteps
     public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         return match ($node['type']) {
-            'task', 'approval', 'choice' => $this->task($run, $node, $folder, $launcher),
+            'task', 'approval', 'choice', 'designate' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
-            'notify' => $this->notify($node, $folder, $launcher),
+            'notify' => $this->notify($run, $node, $folder, $launcher),
             'wait' => isset($node['config']['event'])
                 ? []
                 : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
@@ -85,7 +85,10 @@ class ProcessSteps
     {
         $folder = $folders[0];
         return match ($node['type']) {
-            'task', 'approval', 'choice' => $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
+            'task', 'approval', 'choice', 'designate' => $this->taskOutcome(
+                $node['type'],
+                (string) ($step['task_id'] ?? ''),
+            ),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'client' => $this->clientOutcome($folders, (int) $step['started_at']),
             'wait' => isset($node['config']['event'])
@@ -102,31 +105,65 @@ class ProcessSteps
         $this->notices->notice($person, $folder, 'process', $line);
     }
 
-    /** The person behind « who »: the launcher, a named member, or whoever holds the position. */
-    public function person(array $who, WorkFolderEntity $folder, UserEntity $launcher): UserEntity
+    /**
+     * The person behind « who »: the launcher, a named member, whoever holds the position, or the person
+     * a Designate step of the run chose for the role ($roles: role => user id).
+     */
+    public function person(array $who, WorkFolderEntity $folder, UserEntity $launcher, array $roles = []): UserEntity
     {
-        if ($who['type'] === 'launcher') {
-            return $launcher;
-        }
-        $members = $who['type'] === 'position'
-            ? ($this->agents?->audience()->settings($folder->getWorkspace())['members'] ?? [])
-            : [];
-        foreach ($this->assignees->candidates($folder) as $candidate) {
-            $candidateId = (string) $candidate->getId();
-            $match = $who['type'] === 'user'
-                ? $candidateId === $who['id']
-                : ($members[$candidateId] ?? null) === $who['id'];
-            if ($match) {
-                return $candidate;
+        return $this->people([$who], $folder, $launcher, $roles)[0] ?? throw new RuntimeException('no_one');
+    }
+
+    /**
+     * Everyone behind these « who », each once: every holder of a position, not only the first.
+     *
+     * @return list<UserEntity>
+     */
+    public function people(array $whos, WorkFolderEntity $folder, UserEntity $launcher, array $roles = []): array
+    {
+        $members = $this->agents?->audience()->settings($folder->getWorkspace())['members'] ?? [];
+        $found = [];
+        foreach ($whos as $who) {
+            if ($who['type'] === 'launcher') {
+                $found[(string) $launcher->getId()] = $launcher;
+                continue;
+            }
+            $wanted = $who['type'] === 'role' ? ($roles[mb_strtolower((string) $who['id'])] ?? null) : $who['id'];
+            foreach ($this->assignees->candidates($folder) as $candidate) {
+                $candidateId = (string) $candidate->getId();
+                $match = $who['type'] === 'position'
+                    ? ($members[$candidateId] ?? null) === $wanted
+                    : $candidateId === $wanted;
+                if ($match) {
+                    $found[$candidateId] = $candidate;
+                }
             }
         }
-        throw new RuntimeException('no_one');
+
+        return array_values($found);
     }
 
     /** @return array{task_id: string, assignee: string, assignee_name: string} */
     private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
-        $assignee = $this->person($node['config']['who'], $folder, $launcher);
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $assignee = $this->person($node['config']['who'], $folder, $launcher, $roles);
+        $kind = [];
+        if ($node['type'] === 'choice') {
+            $kind = ['process_options' => $node['config']['options']];
+        }
+        if ($node['type'] === 'designate') {
+            $people = $this->people($node['config']['among'], $folder, $launcher, $roles);
+            if ($people === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $people,
+            )];
+        }
         $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
         $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
         $document->setContent(new Content(''));
@@ -136,7 +173,7 @@ class ProcessSteps
         $task->setAssignee($assignee)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + ($node['type'] === 'choice' ? ['process_options' => $node['config']['options']] : []));
+        ] + $kind);
         if ($node['config']['due_days'] > 0) {
             $task->setDueAt(new DateTime('+' . $node['config']['due_days'] . ' days'));
         }
@@ -152,7 +189,7 @@ class ProcessSteps
 
         return [
             'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
-        ];
+        ] + (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : []);
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
@@ -184,9 +221,10 @@ class ProcessSteps
         return (string) $mission['id'];
     }
 
-    private function notify(array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    private function notify(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
-        $person = $this->person($node['config']['who'], $folder, $launcher);
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $person = $this->person($node['config']['who'], $folder, $launcher, $roles);
         $message = $node['config']['message'] !== '' ? $node['config']['message'] : $node['label'];
         $this->tell($person, $folder, static fn (): string => $message);
 
@@ -209,17 +247,19 @@ class ProcessSteps
         if ($status !== WorkFolderTaskStatus::DONE && $status !== WorkFolderTaskStatus::CANCELLED) {
             return null;
         }
-        if ($type === 'task') {
-            return 'next';
-        }
-        // A choice is answered by one of its buttons; a task closed by hand chose nothing.
-        if ($type === 'choice') {
-            $chosen = $task->getMetadata()['process_choice'] ?? null;
+        $done = $status === WorkFolderTaskStatus::DONE;
+        $metadata = $task->getMetadata();
 
-            return is_int($chosen) && $status === WorkFolderTaskStatus::DONE ? 'option-' . $chosen : '!no_choice';
-        }
-
-        return $status === WorkFolderTaskStatus::DONE ? 'yes' : 'no';
+        // A choice is answered by one of its buttons, a designation names a person (05/11):
+        // a task closed by hand chose no one.
+        return match ($type) {
+            'task' => 'next',
+            'choice' => $done && is_int($metadata['process_choice'] ?? null)
+                ? 'option-' . $metadata['process_choice']
+                : '!no_choice',
+            'designate' => $done && is_string($metadata['process_designated'] ?? null) ? 'next' : '!no_choice',
+            default => $done ? 'yes' : 'no',
+        };
     }
 
     private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string

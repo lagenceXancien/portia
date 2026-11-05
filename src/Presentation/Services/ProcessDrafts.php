@@ -22,11 +22,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 class ProcessDrafts
 {
-    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
+    private const TYPES = [
+        'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
+    ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
     /** @var list<array{level: string, text: string}> what shaping the drawing noticed */
     private array $notes = [];
+    /** @var array<string, string> the roles the Designate steps give, plain name => name as written */
+    private array $roles = [];
 
     public function __construct(
         private WorkSystemBlueprintGenerator $generator,
@@ -83,6 +87,13 @@ class ProcessDrafts
     public function shape(array $answer, array $positions, array $agents, array $people = []): array
     {
         $this->notes = [];
+        $this->roles = [];
+        foreach ((array) ($answer['steps'] ?? []) as $step) {
+            $becomes = trim(ltrim(trim((string) (((array) $step)['becomes'] ?? '')), '@'));
+            if ((((array) $step)['type'] ?? '') === 'designate' && $becomes !== '') {
+                $this->roles[ProcessTags::plain($becomes)] = $becomes;
+            }
+        }
         $nodes = [['id' => 'start', 'type' => 'start', 'label' => '', 'config' => []]];
         foreach (array_slice((array) ($answer['steps'] ?? []), 0, 59) as $index => $step) {
             $step = (array) $step;
@@ -139,6 +150,15 @@ class ProcessDrafts
                     (array) ($step['branches'] ?? []),
                 ))), 0, 8),
             ],
+            'designate' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'among' => array_map(
+                    fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people),
+                    array_slice((array) ($step['among'] ?? []), 0, 12),
+                ),
+                'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
+            ],
             'agent' => $this->agent($step, $label, $agents),
             // Or an event of the folder, as the editor offers (27/10).
             'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
@@ -193,6 +213,10 @@ class ProcessDrafts
         $name = trim(ltrim(trim($name), '@'));
         if ($name === '' || $name === 'launcher') {
             return ['type' => 'launcher', 'id' => null];
+        }
+        // The person a Designate step of this process will name (05/11).
+        if (isset($this->roles[ProcessTags::plain($name)])) {
+            return ['type' => 'role', 'id' => $this->roles[ProcessTags::plain($name)]];
         }
         $positionId = self::named($name, $positions);
         if ($positionId !== null) {
@@ -383,6 +407,8 @@ class ProcessDrafts
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.
+            - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of
+              positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").

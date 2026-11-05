@@ -48427,3 +48427,57 @@ msgstr "La tâche a été fermée sans choisir de réponse."
 
 msgid "Answered. The process follows this answer."
 msgstr "Répondu. Le Processus suit cette réponse."
+
+msgid "Say among whom “:label” chooses."
+msgstr "Dites parmi qui « :label » choisit."
+
+msgid "Name the role “:label” gives."
+msgstr "Nommez le rôle que donne « :label »."
+
+msgid "No Designate block gives the role “:role”."
+msgstr "Aucun bloc Désigner ne donne le rôle « :role »."
+
+msgid "This person is not one of the step’s."
+msgstr "Cette personne ne fait pas partie de l’étape."
+
+msgid "“:tag” needs « among : » and « becomes : »."
+msgstr "« :tag » demande « parmi : » et « devient : »."
+
+msgid "A person picks who does what follows, among the people you name. The blocks given to the role then go to that person."
+msgstr "Une personne choisit qui fera la suite, parmi les personnes que vous nommez. Les blocs donnés au rôle vont ensuite à cette personne."
+
+msgctxt "process-block"
+msgid "Designate"
+msgstr "Désigner"
+
+msgctxt "process-tag"
+msgid "among"
+msgstr "parmi"
+
+msgctxt "process-tag"
+msgid "becomes"
+msgstr "devient"
+
+msgid "The person a Designate block names"
+msgstr "La personne qu’un bloc Désigner nomme"
+
+msgctxt "label"
+msgid "Among"
+msgstr "Parmi"
+
+msgctxt "button"
+msgid "Add someone"
+msgstr "Ajouter quelqu’un"
+
+msgctxt "label"
+msgid "Becomes"
+msgstr "Devient"
+
+msgid "e.g. lead of the proposal"
+msgstr "ex. responsable reco"
+
+msgid "The name of the role. Later blocks may be given to it in « Who »."
+msgstr "Le nom du rôle. Les blocs suivants peuvent lui être donnés dans « Qui »."
+
+msgid "Done. The blocks of this role go to the person you chose."
+msgstr "C’est fait. Les blocs de ce rôle vont à la personne choisie."

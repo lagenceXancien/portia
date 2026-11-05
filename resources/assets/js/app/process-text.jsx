@@ -7,10 +7,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle } from './process-blocks.js';
 
-const KINDS = ['task', 'agent', 'approval', 'choice', 'client', 'notify', 'wait', 'end'];
+const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'client', 'notify', 'wait', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
 };
@@ -31,6 +31,8 @@ export function words() {
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
         if: p__('process-tag', 'if'),
+        among: p__('process-tag', 'among'),
+        becomes: p__('process-tag', 'becomes'),
         launcher: p__('process-tag', 'launcher'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
@@ -247,6 +249,7 @@ export function toText(process, choices, agents) {
     const mark = marks(order.filter((node) => jumpedTo.has(node.id)), preset);
     const named = (who) => {
         if (!who || who.type === 'launcher') return '@' + w.launcher;
+        if (who.type === 'role') return '@' + who.id;
         const list = who.type === 'position' ? choices.positions : choices.people;
         return '@' + (list.find((item) => item.id === who.id)?.name || w.launcher);
     };
@@ -267,7 +270,11 @@ export function toText(process, choices, agents) {
         let title = blockTitle(node.type) + (mark[node.id] ? ' #' + mark[node.id] : '');
         if (node.label) title += ' : ' + node.label;
         const parts = [title];
-        if (['task', 'approval', 'choice', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
+        if (['task', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
+        if (node.type === 'designate') {
+            parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
+            if (config.becomes) parts.push(`${w.becomes} : @${config.becomes}`);
+        }
         if (config.due_days) parts.push(`${w.due} : ${w.days(config.due_days)}`);
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);

@@ -46,6 +46,26 @@ describe('process text', () => {
         expect(lines[lines.length - 1]).toBe('[End #stop]');
     });
 
+    it('writes a designation with whom it picks among and the role it gives (lot 2)', () => {
+        const text = toText({
+            name: 'Reco',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'd', type: 'designate', label: 'Qui mène la reco ?', config: { who: { type: 'position', id: 'pos-bum' }, among: [{ type: 'position', id: 'pos-bum' }, { type: 'launcher' }], becomes: 'responsable reco' } },
+                { id: 't', type: 'task', label: 'Envoyer le brief', config: { who: { type: 'role', id: 'responsable reco' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'd', port: 'next' },
+                { from: 'd', to: 't', port: 'next' },
+                { from: 't', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        expect(text).toContain('[Designate : Qui mène la reco ? ; who : @BUM ; among : @BUM, @launcher ; becomes : @responsable reco]');
+        expect(text).toContain('[Task : Envoyer le brief ; who : @responsable reco]');
+    });
+
     it('writes a choice with one « if » per answer (lot 2)', () => {
         const text = toText({
             name: 'BU',

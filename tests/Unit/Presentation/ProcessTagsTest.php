@@ -117,6 +117,49 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('todo', $one['nodes'][1]['type']);
     }
 
+    public function testADesignationGivesARoleThatLaterBlocksAreGivenTo(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Prospect]
+            [Désigner : Qui mène la reco ? ; qui : @BUM ; parmi : @Strategic Planner, @lanceur ; devient : @responsable reco]
+            [Tâche : Envoyer le brief ; qui : @responsable reco]
+            TEXT;
+
+        $kept = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($kept['nodes'], null, 'label');
+
+        $designate = $nodes['Qui mène la reco ?'];
+        self::assertSame('designate', $designate['type']);
+        self::assertSame(['type' => 'position', 'id' => 'pos-bum'], $designate['config']['who']);
+        self::assertSame(
+            [['type' => 'position', 'id' => 'pos-sp'], ['type' => 'launcher', 'id' => null]],
+            $designate['config']['among'],
+        );
+        self::assertSame('responsable reco', $designate['config']['becomes']);
+        self::assertSame(['type' => 'role', 'id' => 'responsable reco'], $nodes['Envoyer le brief']['config']['who']);
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
+
+        // Without « becomes », nobody would know who the role is: kept in red.
+        $half = $this->drawn('[Désigner : Qui ? ; parmi : @BUM]');
+        self::assertSame('todo', $half['nodes'][1]['type']);
+    }
+
+    public function testARoleNoDesignationGivesIsRefused(): void
+    {
+        $this->expectException(ValidationException::class);
+        ProcessTemplates::checked([
+            'name' => 'P',
+            'nodes' => [
+                ['id' => 'start', 'type' => 'start'],
+                ['id' => 'brief', 'type' => 'task', 'label' => 'Brief', 'config' => [
+                    'who' => ['type' => 'role', 'id' => 'responsable reco'],
+                ]],
+                ['id' => 'end', 'type' => 'end'],
+            ],
+            'edges' => [['from' => 'start', 'to' => 'brief'], ['from' => 'brief', 'to' => 'end']],
+        ]);
+    }
+
     public function testAnArrowLeavingAChoiceNamesOneOfItsAnswers(): void
     {
         $this->expectException(ValidationException::class);
@@ -233,7 +276,7 @@ final class ProcessTagsTest extends TestCase
 
     public function testAProcessWithARedBlockIsNotLaunched(): void
     {
-        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Désigner : Qui ? ; parmi : @BUM]"));
+        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Réunion : Éclaircir le brief ; qui : @BUM]"));
 
         self::assertTrue(ProcessTemplates::hasTodo($kept));
         $this->expectException(ValidationException::class);
