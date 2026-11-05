@@ -207,6 +207,82 @@ final class ProcessesTest extends TestCase
         self::assertSame('!no_choice', $real->outcome($node, ['task_id' => $taskId], [$folder]));
     }
 
+    public function testADesignatedPersonGetsTheBlocksGivenToTheirRole(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $picked = false;
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$picked): ?string {
+            return match ($node['type']) {
+                'start' => 'next',
+                'designate' => $picked ? 'next' : null,
+                default => null,
+            };
+        });
+        $started = [];
+        $steps->method('start')->willReturnCallback(static function (array $run, array $node) use (&$started): array {
+            $started[$node['id']] = $run['payload']['roles'] ?? [];
+
+            return ['task_id' => '00000000-0000-0000-0000-00000000000' . count($started)];
+        });
+        $ownerId = (string) $owner->getId();
+        $role = ['type' => 'role', 'id' => 'Responsable reco'];
+        $drawing = [
+            'name' => 'Reco',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('pick', 'designate', [
+                    'who' => ['type' => 'launcher'], 'among' => [['type' => 'user', 'id' => $ownerId]],
+                    'becomes' => '@Responsable reco',
+                ]),
+                self::node('write', 'task', ['who' => $role]),
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'pick'], ['from' => 'pick', 'to' => 'write'],
+                ['from' => 'write', 'to' => 'end'],
+            ],
+        ];
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), $ownerId, $drawing);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('Responsable reco', $run['payload']['nodes']['pick']['config']['becomes']);
+
+        $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+        $task->method('getMetadata')->willReturn(['process_candidates' => [['id' => $ownerId, 'name' => 'Owner']]]);
+        $task->method('setMetadata')->willReturnSelf();
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        (new \ReflectionProperty($runs, 'tasks'))->setValue($runs, $tasks);
+
+        try {
+            $runs->designate($run, 'pick', $owner, 'someone-else', '');
+            self::fail('A person the step did not offer was accepted.');
+        } catch (ValidationException) {
+        }
+        $picked = true;
+        $run = $runs->designate($run, 'pick', $owner, $ownerId, '');
+
+        self::assertSame(['responsable reco' => $ownerId], $run['payload']['roles']);
+        self::assertSame(['responsable reco' => $ownerId], $started['write']);
+        self::assertSame('active', $run['payload']['steps']['write']['status']);
+    }
+
+    public function testARoleIsThePersonTheRunDesignated(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner]);
+        $real = new ProcessSteps($this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class), $assignees,
+            $this->createMock(TaskNotices::class), $store,
+            $this->createMock(EntityManagerInterface::class));
+        $role = ['type' => 'role', 'id' => 'Responsable reco'];
+
+        self::assertSame($owner, $real->person($role, $folder, $owner, ['responsable reco' => (string) $owner->getId()]));
+        $this->expectException(RuntimeException::class);
+        $real->person($role, $folder, $owner);
+    }
+
     private function engine(): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);

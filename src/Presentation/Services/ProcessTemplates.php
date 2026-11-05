@@ -12,15 +12,18 @@ use Throwable;
 /**
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
  * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
- * choice (a person picks one of named answers, 05/11), notify, wait, end. Checked here before it is saved,
- * so a launched run never meets a broken drawing.
+ * choice (a person picks one of named answers, 05/11), designate (a person picks who does what follows: that
+ * person becomes a role later blocks give their work to, 05/11), notify, wait, end. Checked here before it is
+ * saved, so a launched run never meets a broken drawing.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 class ProcessTemplates
 {
     public const KIND = 'process';
-    public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
+    public const TYPES = [
+        'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
+    ];
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
     private const WAIT_EVENTS = [
@@ -32,8 +35,11 @@ class ProcessTemplates
     /** A choice holds 2 to 8 named answers; an arrow leaves each by its port, option-0 to option-7. */
     public const CHOICE = 'choice';
     private const MAX_OPTIONS = 8;
+    /** A designate step names the role its answer fills; later blocks may give their work to « role ». */
+    public const DESIGNATE = 'designate';
+    private const MAX_CANDIDATES = 12;
     private const MAX_NODES = 60;
-    private const WHO = ['position', 'user', 'launcher'];
+    private const WHO = ['position', 'user', 'launcher', 'role'];
 
     public function __construct(private MissionStore $store)
     {
@@ -107,6 +113,7 @@ class ProcessTemplates
             throw new ValidationException(__('Give the process a name.'), 'name');
         }
         $nodes = self::nodes(is_array($input['nodes'] ?? null) ? $input['nodes'] : []);
+        self::assertRoles($nodes);
         $edges = self::edges(is_array($input['edges'] ?? null) ? $input['edges'] : [], $nodes);
         self::assertShape($nodes, $edges);
 
@@ -151,6 +158,7 @@ class ProcessTemplates
             'task', 'approval' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))],
             self::CHOICE => self::choiceConfig($config, $label),
+            self::DESIGNATE => self::designateConfig($config, $label),
             'agent' => self::agentConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
@@ -175,6 +183,49 @@ class ProcessTemplates
         }
 
         return ['type' => $type, 'id' => $type === 'launcher' ? null : (string) $who['id']];
+    }
+
+    private static function designateConfig(array $config, string $label): array
+    {
+        $among = [];
+        foreach (array_slice((array) ($config['among'] ?? []), 0, self::MAX_CANDIDATES) as $who) {
+            $who = self::who($who, $label);
+            if ($who['type'] !== 'role' && !in_array($who, $among, true)) {
+                $among[] = $who;
+            }
+        }
+        if ($among === []) {
+            throw new ValidationException(__('Say among whom “:label” chooses.', [':label' => $label]), 'nodes');
+        }
+        $becomes = mb_substr(trim(ltrim(trim((string) ($config['becomes'] ?? '')), '@')), 0, 60);
+        if ($becomes === '') {
+            throw new ValidationException(__('Name the role “:label” gives.', [':label' => $label]), 'nodes');
+        }
+
+        return [
+            'who' => self::who($config['who'] ?? null, $label),
+            'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'among' => $among,
+            'becomes' => $becomes,
+        ];
+    }
+
+    /** A block given to a role needs a Designate block that names it. */
+    private static function assertRoles(array $nodes): void
+    {
+        $roles = [];
+        foreach ($nodes as $node) {
+            if ($node['type'] === self::DESIGNATE) {
+                $roles[] = mb_strtolower($node['config']['becomes']);
+            }
+        }
+        foreach ($nodes as $node) {
+            $who = $node['config']['who'] ?? null;
+            if (($who['type'] ?? '') === 'role' && !in_array(mb_strtolower((string) $who['id']), $roles, true)) {
+                $message = __('No Designate block gives the role “:role”.', [':role' => $who['id']]);
+                throw new ValidationException($message, 'nodes');
+            }
+        }
     }
 
     private static function choiceConfig(array $config, string $label): array

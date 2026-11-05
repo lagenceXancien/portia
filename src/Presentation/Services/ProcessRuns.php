@@ -136,6 +136,30 @@ class ProcessRuns
         return $this->advance($run);
     }
 
+    /**
+     * The person a designate step picks (05/11), among the people it offered: from now on the run gives
+     * the role's blocks to that person.
+     */
+    public function designate(array $run, string $nodeId, UserEntity $user, string $personId, string $reason): array
+    {
+        $task = $this->waitingTask($run, $nodeId, ProcessTemplates::DESIGNATE, $user);
+        $metadata = (array) $task->getMetadata();
+        $offered = array_column((array) ($metadata['process_candidates'] ?? []), 'id');
+        if (!in_array($personId, $offered, true)) {
+            throw new ValidationException(__('This person is not one of the step’s.'), 'person');
+        }
+        $task->setMetadata($metadata + [
+            'process_designated' => $personId, 'process_reason' => mb_substr(trim($reason), 0, 1000),
+            'process_by' => (string) $user->getId(),
+        ])->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
+        $role = mb_strtolower((string) $run['payload']['nodes'][$nodeId]['config']['becomes']);
+        $run['payload']['roles'][$role] = $personId;
+
+        return $this->advance($run);
+    }
+
     /** A task given by a run changed: the run moves on at once. Its trouble is never the task's. */
     public function taskChanged(WorkFolderTaskEntity $task): void
     {

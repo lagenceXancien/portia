@@ -54,6 +54,13 @@
 							</template>
 						</div>
 					</template>
+					<template x-if="canDesignate(run, item)">
+						<div class="flex flex-wrap gap-2 items-center ps-8">
+							<template x-for="person in item.step.candidates || []" :key="person.id">
+								<button type="button" class="button button-sm button-outline" :disabled="busy" @click="designate(run, item.node.id, person.id)" x-text="person.name"></button>
+							</template>
+						</div>
+					</template>
 					<template x-if="canAnswer(run, item)">
 						<div class="flex flex-wrap gap-2 items-center ps-8">
 							<input type="text" class="input grow" maxlength="1000"
