@@ -409,6 +409,25 @@ export function workFolderView() {
       return node.label || blockTitle(node.type);
     },
 
+    canChoose(run, item) {
+      return run.status === 'active' && item.node.type === 'choice' && item.step?.status === 'active'
+        && (item.step.assignee === this.me || run.launcher_id === this.me);
+    },
+
+    /** One of the named answers of a choice (05/11): the process follows that answer's arrow. */
+    async choose(run, nodeId, option) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/choose`, { node: nodeId, option }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     canAnswer(run, item) {
       return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
         && (item.step.assignee === this.me || run.launcher_id === this.me);
@@ -436,6 +455,7 @@ export function workFolderView() {
         agent_unavailable: __('Agents are not available in this workspace.'),
         task_missing: __('The step’s task was deleted.'),
         loop_limit: __('This step came back too many times.'),
+        no_choice: __('The task was closed without picking an answer.'),
       }[code] || __('The process stopped here.');
     },
 
@@ -584,6 +604,25 @@ export function workFolderView() {
           this.tasks = this.tasks.filter((current) => current.id !== task.id);
           toast.success(__('Task completed.'));
         });
+    },
+
+    isChoice(task) {
+      return task.metadata?.process_kind === 'choice' && Boolean(task.metadata?.process_run);
+    },
+
+    async choose(task, option) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const body = { node: task.metadata.process_node, option };
+        await api.post(`/processes/runs/${task.metadata.process_run}/choose`, body, { errorHandler: false });
+        this.tasks = this.tasks.filter((current) => current.id !== task.id);
+        toast.success(__('Answered. The process follows this answer.'));
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
     },
 
     isApproval(task) {

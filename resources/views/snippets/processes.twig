@@ -47,6 +47,13 @@
 						<span class="grow min-w-0 break-words" x-text="title(item.node)"></span>
 						<span class="text-xs text-end text-content-dimmed" x-text="stateLabel(item)"></span>
 					</div>
+					<template x-if="canChoose(run, item)">
+						<div class="flex flex-wrap gap-2 items-center ps-8">
+							<template x-for="(option, index) in item.node.config.options" :key="index">
+								<button type="button" class="button button-sm button-outline" :disabled="busy" @click="choose(run, item.node.id, index)" x-text="option"></button>
+							</template>
+						</div>
+					</template>
 					<template x-if="canAnswer(run, item)">
 						<div class="flex flex-wrap gap-2 items-center ps-8">
 							<input type="text" class="input grow" maxlength="1000"

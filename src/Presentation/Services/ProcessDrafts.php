@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 class ProcessDrafts
 {
-    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
+    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
     /** @var list<array{level: string, text: string}> what shaping the drawing noticed */
@@ -130,6 +130,14 @@ class ProcessDrafts
             'notify' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'message' => mb_substr(trim((string) ($step['message'] ?? '')), 0, 1000),
+            ],
+            'choice' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'options' => array_slice(array_values(array_unique(array_map(
+                    static fn (array $branch): string => mb_substr(trim((string) $branch[0]), 0, 60),
+                    (array) ($step['branches'] ?? []),
+                ))), 0, 8),
             ],
             'agent' => $this->agent($step, $label, $agents),
             // Or an event of the folder, as the editor offers (27/10).
@@ -241,14 +249,14 @@ class ProcessDrafts
             }
             $following = $nodes[$index + 1]['id'] ?? null;
             $step = (array) ($steps[(int) substr($node['id'], 1)] ?? []);
-            if ($node['type'] === 'todo' && !empty($step['branches'])) {
+            if (in_array($node['type'], ['todo', 'choice'], true) && !empty($step['branches'])) {
+                $options = $node['config']['options'] ?? [];
                 foreach ($step['branches'] as [$answer, $ref]) {
                     $goal = $target((string) $ref, $following, $node['label']);
+                    $answer = mb_substr(trim((string) $answer), 0, 60);
+                    $port = $node['type'] === 'choice' ? 'option-' . array_search($answer, $options, true) : 'next';
                     if ($goal !== null && $goal !== $node['id']) {
-                        $edges[] = [
-                            'from' => $node['id'], 'to' => $goal, 'port' => 'next',
-                            'label' => mb_substr((string) $answer, 0, 60),
-                        ];
+                        $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port, 'label' => $answer];
                     }
                 }
                 continue;
@@ -266,7 +274,13 @@ class ProcessDrafts
         return $edges;
     }
 
-    /** Left to right by distance from the start; a branch sits under the main line. */
+    /** Blocks per line: a long process wraps instead of shrinking to fit a narrow canvas. */
+    private const PER_LINE = 4;
+
+    /**
+     * Left to right by distance from the start; a branch sits under the main line. Every PER_LINE
+     * columns the process goes on under the previous line, like text.
+     */
     private static function laidOut(array $nodes, array $edges): array
     {
         $depth = ['start' => 0];
@@ -281,10 +295,17 @@ class ProcessDrafts
             }
         }
         $rows = [];
-        foreach ($nodes as &$node) {
+        $places = [];
+        foreach ($nodes as $index => $node) {
             $column = $depth[$node['id']] ?? count($depth);
             $rows[$column] = ($rows[$column] ?? -1) + 1;
-            $node += ['x' => $column * 300, 'y' => $rows[$column] * 150];
+            $places[$index] = [$column, $rows[$column]];
+        }
+        $lineHeight = (max([0, ...$rows]) + 2) * 150;
+        foreach ($nodes as $index => &$node) {
+            [$column, $row] = $places[$index];
+            $line = intdiv($column, self::PER_LINE);
+            $node += ['x' => ($column % self::PER_LINE) * 300, 'y' => $line * $lineHeight + $row * 150];
             unset($node['key']);
         }
 
@@ -360,6 +381,8 @@ class ProcessDrafts
             - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
+            - "choice": a person picks one of several named answers. Add "position" and "branches":
+              [["answer", "id of the step to go to"], ...], at least two.
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").

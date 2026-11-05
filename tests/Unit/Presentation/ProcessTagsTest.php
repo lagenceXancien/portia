@@ -75,20 +75,65 @@ final class ProcessTagsTest extends TestCase
         $nodes = array_column($drawing['nodes'], null, 'label');
         $notes = array_column($drawing['notes'], 'level');
 
-        self::assertSame('todo', $nodes['Quelle BU ?']['type']);
-        self::assertStringContainsString('si « Corporate » → #brief', $nodes['Quelle BU ?']['config']['tag']);
-        self::assertContains('Quelle BU ?>Lire le brief:next', self::arrows($drawing));
-        self::assertContains('Corporate', array_column($drawing['edges'], 'label'));
+        self::assertSame('choice', $nodes['Quelle BU ?']['type']);
         self::assertSame('task', $nodes['Lire le brief']['type']);
         self::assertSame('todo', $nodes['Les visuels']['type']);
         self::assertSame('todo', $nodes['En même temps']['type']);
-        self::assertSame(3, count(array_keys($notes, 'todo', true)));
+        self::assertSame(2, count(array_keys($notes, 'todo', true)));
         // lancé par, avec, relance: noted, left out.
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));
 
-        $kept = ProcessTemplates::checked($drawing);
-        self::assertTrue(ProcessTemplates::hasTodo($kept));
-        self::assertSame('Corporate', array_values(array_filter($kept['edges'], static fn (array $edge): bool => isset($edge['label'])))[0]['label']);
+        self::assertTrue(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+    }
+
+    /** 05/11, lot 2: a choice is a person's pick among named answers, each with its own arrow. */
+    public function testAChoiceHasOneArrowPerAnswer(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Prospect]
+            [Choix : Quelle BU ? ; qui : @BUM ; délai : 2 jours ; si « Corporate » → #brief ; si « Grande conso » → #brief ; si « Pas de suite » → #stop]
+            [Tâche #brief : Lire le brief]
+            [Fin #stop]
+            TEXT;
+
+        $kept = ProcessTemplates::checked($this->drawn($text));
+        $choice = array_column($kept['nodes'], null, 'label')['Quelle BU ?'];
+
+        self::assertSame(['Corporate', 'Grande conso', 'Pas de suite'], $choice['config']['options']);
+        self::assertSame(['type' => 'position', 'id' => 'pos-bum'], $choice['config']['who']);
+        self::assertSame(2, $choice['config']['due_days']);
+        $arrows = self::arrows($kept);
+        self::assertContains('Quelle BU ?>Lire le brief:option-0', $arrows);
+        self::assertContains('Quelle BU ?>Lire le brief:option-1', $arrows);
+        self::assertContains('Quelle BU ?>:option-2', $arrows);
+        self::assertSame(['Corporate', 'Grande conso', 'Pas de suite'], array_column(array_filter(
+            $kept['edges'],
+            static fn (array $edge): bool => $edge['from'] === $choice['id'],
+        ), 'label'));
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
+
+        // One answer only is not a choice: kept in red.
+        $one = $this->drawn('[Choix : Quoi ? ; si « A »]');
+        self::assertSame('todo', $one['nodes'][1]['type']);
+    }
+
+    public function testAnArrowLeavingAChoiceNamesOneOfItsAnswers(): void
+    {
+        $this->expectException(ValidationException::class);
+        ProcessTemplates::checked([
+            'name' => 'P',
+            'nodes' => [
+                ['id' => 'start', 'type' => 'start'],
+                ['id' => 'c', 'type' => 'choice', 'label' => 'Q', 'config' => [
+                    'who' => ['type' => 'launcher'], 'options' => ['A', 'B'],
+                ]],
+                ['id' => 'end', 'type' => 'end'],
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'c', 'port' => 'next'],
+                ['from' => 'c', 'to' => 'end', 'port' => 'option-2'],
+            ],
+        ]);
     }
 
     public function testANameThatMatchesNothingIsSaid(): void
@@ -160,6 +205,25 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['Ouvrir le dossier', 'Écrire la reco', 'Quelle BU ?', ''], array_column($steps, 'label'));
     }
 
+    /** A long process wraps onto several lines: with the text open, the drawing stays readable. */
+    public function testALongProcessWrapsOntoSeveralLines(): void
+    {
+        $text = implode("
+", array_map(static fn (int $i): string => "[Tâche : Étape $i]", range(1, 10)));
+        $nodes = $this->drawn($text . "
+[Fin]")['nodes'];
+        $xs = array_column($nodes, 'x');
+        $ys = array_column($nodes, 'y');
+
+        self::assertLessThanOrEqual(900, max($xs));
+        self::assertCount(count($nodes), array_unique(array_map(
+            static fn (int $x, int $y): string => $x . ',' . $y,
+            $xs,
+            $ys,
+        )));
+        self::assertGreaterThan(0, max($ys));
+    }
+
     public function testTextWithoutTagsStillGoesToTheAi(): void
     {
         self::assertFalse(ProcessTags::has('Quand un client signe, le chef de projet ouvre le projet.'));
@@ -169,7 +233,7 @@ final class ProcessTagsTest extends TestCase
 
     public function testAProcessWithARedBlockIsNotLaunched(): void
     {
-        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Choix : Quoi ? ; si « A » ; si « B »]"));
+        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Désigner : Qui ? ; parmi : @BUM]"));
 
         self::assertTrue(ProcessTemplates::hasTodo($kept));
         $this->expectException(ValidationException::class);

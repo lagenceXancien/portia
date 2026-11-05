@@ -22,6 +22,7 @@ final class ProcessTags
         'tache' => 'task', 'task' => 'task',
         'agent' => 'agent',
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
+        'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',
@@ -241,7 +242,13 @@ final class ProcessTags
         if ($type === 'start') {
             return null;
         }
-        if ($branches !== [] && $type !== null) {
+        if ($type === 'choice') {
+            // A choice is its named answers (05/11): each « si « … » » is a button with its arrow.
+            $step['branches'] = $branches;
+            if (count($branches) < 2) {
+                $todo ??= __('“:tag” needs at least two answers, written if « … ».', [':tag' => $title]);
+            }
+        } elseif ($branches !== [] && $type !== null) {
             $todo ??= __('Several named answers (“:tag”) are not built yet.', [':tag' => $title]);
         }
         if ($todo !== null) {

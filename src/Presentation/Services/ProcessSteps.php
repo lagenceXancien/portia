@@ -34,6 +34,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
  * null while it waits, the arrow to follow (next, yes, no), or « !reason » when the run must stop.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.StaticAccess)
  */
 class ProcessSteps
@@ -69,7 +70,7 @@ class ProcessSteps
     public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         return match ($node['type']) {
-            'task', 'approval' => $this->task($run, $node, $folder, $launcher),
+            'task', 'approval', 'choice' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($node, $folder, $launcher),
             'wait' => isset($node['config']['event'])
@@ -84,7 +85,7 @@ class ProcessSteps
     {
         $folder = $folders[0];
         return match ($node['type']) {
-            'task', 'approval' => $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
+            'task', 'approval', 'choice' => $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'client' => $this->clientOutcome($folders, (int) $step['started_at']),
             'wait' => isset($node['config']['event'])
@@ -135,7 +136,7 @@ class ProcessSteps
         $task->setAssignee($assignee)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ]);
+        ] + ($node['type'] === 'choice' ? ['process_options' => $node['config']['options']] : []));
         if ($node['config']['due_days'] > 0) {
             $task->setDueAt(new DateTime('+' . $node['config']['due_days'] . ' days'));
         }
@@ -210,6 +211,12 @@ class ProcessSteps
         }
         if ($type === 'task') {
             return 'next';
+        }
+        // A choice is answered by one of its buttons; a task closed by hand chose nothing.
+        if ($type === 'choice') {
+            $chosen = $task->getMetadata()['process_choice'] ?? null;
+
+            return is_int($chosen) && $status === WorkFolderTaskStatus::DONE ? 'option-' . $chosen : '!no_choice';
         }
 
         return $status === WorkFolderTaskStatus::DONE ? 'yes' : 'no';
