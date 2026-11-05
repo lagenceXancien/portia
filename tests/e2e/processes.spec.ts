@@ -267,5 +267,15 @@ test('A choice is answered with one button per answer, and the process follows t
     'start:next', 'bu:option-1', 'end:end',
   ]);
   expect(state.steps.brief).toBeUndefined();
+
+  // Answered from « My tasks »: the step the answer opens shows there without reloading the page.
+  const again = await page.request.post(`/api/work-folders/${client.id}/processes`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
+  });
+  expect(again.ok()).toBe(true);
+  await page.goto('/app/tasks');
+  await page.locator('li', { hasText: 'Quelle BU ?' }).filter({ hasText: name })
+    .getByRole('button', { name: 'Corporate' }).click({ timeout: 30000 });
+  await expect(page.locator('li', { hasText: 'Lire le brief' }).filter({ hasText: name })).toBeVisible();
   expect(errors).toEqual([]);
 });
