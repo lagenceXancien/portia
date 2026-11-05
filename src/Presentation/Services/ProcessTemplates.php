@@ -282,7 +282,11 @@ class ProcessTemplates
     {
         $plain = array_filter(
             $edges,
-            static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], [...self::GATES, self::TODO], true),
+            static fn (array $edge): bool => !in_array(
+                $nodes[$edge['from']]['type'],
+                [...self::GATES, self::TODO],
+                true,
+            ),
         );
         $incoming = array_fill_keys(array_keys($nodes), 0);
         foreach ($plain as $edge) {
