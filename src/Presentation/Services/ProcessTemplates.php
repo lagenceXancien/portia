@@ -19,7 +19,9 @@ use Throwable;
 class ProcessTemplates
 {
     public const KIND = 'process';
-    public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+    public const TYPES = ['start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
+    /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
+    public const TODO = 'todo';
     private const WAIT_EVENTS = [
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING, RoutineEvents::TASK_COMPLETED,
         RoutineEvents::FOLDER_CREATED,
@@ -82,6 +84,12 @@ class ProcessTemplates
         $this->store->save($row);
     }
 
+    /** Whether a process still holds blocks not built yet: it is kept, but not launched. */
+    public static function hasTodo(array $process): bool
+    {
+        return in_array(self::TODO, array_column($process['nodes'] ?? [], 'type'), true);
+    }
+
     public static function view(array $row): array
     {
         return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at']] + $row['payload'];
@@ -103,6 +111,8 @@ class ProcessTemplates
             'description' => mb_substr(trim((string) ($input['description'] ?? '')), 0, 500),
             'nodes' => array_values($nodes),
             'edges' => $edges,
+            // The text it was written from (05/11), while the drawing still matches it.
+            'source' => mb_substr((string) ($input['source'] ?? ''), 0, 8000),
         ];
     }
 
@@ -142,6 +152,11 @@ class ProcessTemplates
                 'message' => mb_substr(trim((string) ($config['message'] ?? '')), 0, 1000),
             ],
             'wait' => self::waitConfig($config, $label),
+            self::TODO => [
+                'title' => mb_substr(trim((string) ($config['title'] ?? '')), 0, 60),
+                'tag' => mb_substr((string) ($config['tag'] ?? ''), 0, 2000),
+                'why' => mb_substr((string) ($config['why'] ?? ''), 0, 300),
+            ],
             default => [],
         };
     }
@@ -208,7 +223,13 @@ class ProcessTemplates
             if ($gate && !in_array($port, ['yes', 'no'], true)) {
                 throw new ValidationException(__('An arrow leaving a yes / no block must say yes or no.'), 'edges');
             }
-            $edges[$from . '|' . $target . '|' . $port] = ['from' => $from, 'to' => $target, 'port' => $port];
+            $kept = ['from' => $from, 'to' => $target, 'port' => $port];
+            // A block not built yet keeps the names of its answers on its arrows.
+            $label = mb_substr(trim((string) ($edge['label'] ?? '')), 0, 60);
+            if ($nodes[$from]['type'] === self::TODO && $label !== '') {
+                $kept['label'] = $label;
+            }
+            $edges[$from . '|' . $target . '|' . $port] = $kept;
         }
 
         return array_values($edges);
@@ -261,7 +282,7 @@ class ProcessTemplates
     {
         $plain = array_filter(
             $edges,
-            static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], self::GATES, true),
+            static fn (array $edge): bool => !in_array($nodes[$edge['from']]['type'], [...self::GATES, self::TODO], true),
         );
         $incoming = array_fill_keys(array_keys($nodes), 0);
         foreach ($plain as $edge) {

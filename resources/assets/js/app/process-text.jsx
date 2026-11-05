@@ -1,0 +1,292 @@
+'use strict';
+
+// A process written as text with tags (05/11, lot 1): the text box that colours the tags and
+// suggests blocks, people and marks, and the way back from a drawing to its text.
+
+import React, { useMemo, useRef, useState } from 'react';
+import { __, p__ } from '../base/translate';
+import { BLOCKS, blockTitle } from './process-blocks.js';
+
+const KINDS = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+const KIND_CLASS = {
+    task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
+    notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed',
+    end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
+};
+
+const plain = (text) => (text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").trim();
+
+/** The words a tag is read with, in the person's language: the same the server reads. */
+export function words() {
+    return {
+        process: p__('process-tag', 'Process'),
+        who: p__('process-tag', 'who'),
+        due: p__('process-tag', 'due'),
+        agent: p__('process-tag', 'agent'),
+        instruction: p__('process-tag', 'instruction'),
+        message: p__('process-tag', 'message'),
+        description: p__('process-tag', 'description'),
+        for: p__('process-tag', 'for'),
+        yes: p__('process-tag', 'if yes'),
+        no: p__('process-tag', 'if no'),
+        launcher: p__('process-tag', 'launcher'),
+        days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
+        hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
+    };
+}
+
+function kindOf(name) {
+    const wanted = plain(name);
+    if (wanted === plain(words().process) || wanted === 'processus' || wanted === 'process') return 'process';
+    return KINDS.find((kind) => plain(blockTitle(kind)) === wanted || kind === wanted) || null;
+}
+
+const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The text as HTML: each tag's name coloured by its block (red when not built), @names, #marks, arrows. */
+export function highlighted(text) {
+    return escape(text)
+        .replace(/\[(\s*)([^\[\]:#;\n]+?)(?=\s*[:#;\]\n]|$)/g, (match, space, name) => {
+            const kind = kindOf(name);
+            const tone = kind ? KIND_CLASS[kind] : 'text-failure bg-failure/10';
+            return `<span class="rounded ${tone}">[${space}${name}</span>`;
+        })
+        .replace(/(^|[\s,(:])@([^;,\]\n]+?)(?=\s*[;,\]\n]|\s→|$)/gu, '$1<span class="font-semibold text-blue-600">@$2</span>')
+        .replace(/(^|[\s(])#([\p{L}\p{N}_-]+)/gu, '$1<span class="font-semibold text-teal-700">#$2</span>')
+        .replace(/(→|-&gt;)/g, '<span class="font-bold text-failure">$1</span>')
+        + '\n';
+}
+
+/** What to suggest for the word being typed: blocks after « [ » or « / », people after « @ », marks after « # ». */
+function suggestions(text, caret, choices, agents) {
+    const before = text.slice(0, caret);
+    const block = before.match(/(^|\s)([[/])([\p{L} ’']{0,20})$/u);
+    if (block) {
+        return {
+            from: caret - block[2].length - block[3].length,
+            items: KINDS.filter((kind) => plain(blockTitle(kind)).startsWith(plain(block[3])))
+                .map((kind) => ({ key: kind, label: blockTitle(kind), hint: BLOCKS[kind].help(), insert: `[${blockTitle(kind)} : ` })),
+        };
+    }
+    const who = before.match(/@([\p{L}\p{N} ’'-]{0,30})$/u);
+    if (who) {
+        const people = [
+            { name: words().launcher, hint: __('Whoever launches the process') },
+            ...choices.positions.map((item) => ({ name: item.name, hint: __('A position') })),
+            ...choices.people.map((item) => ({ name: item.name, hint: __('A person') })),
+            ...agents.map((item) => ({ name: item.name, hint: p__('process-block', 'Agent') })),
+        ];
+        return {
+            from: caret - who[0].length,
+            items: people.filter((item) => plain(item.name).includes(plain(who[1])))
+                .slice(0, 8).map((item, index) => ({ key: index + item.name, label: item.name, hint: item.hint, insert: '@' + item.name })),
+        };
+    }
+    const mark = before.match(/(^|\s)#([\p{L}\p{N}_-]{0,30})$/u);
+    if (mark) {
+        const marks = [...new Set([...text.matchAll(/\[[^\]#\n]*#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]))];
+        return {
+            from: caret - mark[2].length - 1,
+            items: marks.filter((name) => plain(name).startsWith(plain(mark[2])))
+                .map((name) => ({ key: name, label: '#' + name, hint: __('A mark set in the text'), insert: '#' + name })),
+        };
+    }
+    return null;
+}
+
+/** The text box: coloured tags under a transparent textarea, and the suggestions below it. */
+export function TagEditor({ value, onChange, choices, agents, rows = 10, placeholder, id, readOnly = false }) {
+    const area = useRef(null);
+    const layer = useRef(null);
+    const [menu, setMenu] = useState(null);
+    const [active, setActive] = useState(0);
+    const html = useMemo(() => highlighted(value), [value]);
+
+    const look = (target) => {
+        const found = suggestions(target.value, target.selectionStart, choices, agents);
+        setMenu(found && found.items.length ? found : null);
+        setActive(0);
+    };
+    const pick = (item) => {
+        const caret = area.current.selectionStart;
+        const next = value.slice(0, menu.from) + item.insert + value.slice(caret);
+        onChange(next);
+        setMenu(null);
+        const at = menu.from + item.insert.length;
+        requestAnimationFrame(() => { area.current.focus(); area.current.setSelectionRange(at, at); });
+    };
+    const keys = (event) => {
+        if (!menu) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            setActive((current) => (current + step + menu.items.length) % menu.items.length);
+        } else if (event.key === 'Enter' || event.key === 'Tab') {
+            event.preventDefault();
+            pick(menu.items[active]);
+        } else if (event.key === 'Escape') {
+            setMenu(null);
+        }
+    };
+    const shared = 'px-3 py-2 font-mono text-sm leading-6 whitespace-pre-wrap break-words';
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="relative">
+                <div ref={layer} aria-hidden="true" className={`overflow-hidden absolute inset-0 rounded-lg border border-transparent pointer-events-none ${shared}`} dangerouslySetInnerHTML={{ __html: html }} />
+                <textarea
+                    ref={area} id={id} rows={rows} value={value} placeholder={placeholder} readOnly={readOnly} spellCheck={false}
+                    className={`input relative w-full bg-transparent text-transparent caret-content resize-y ${shared}`}
+                    style={{ WebkitTextFillColor: 'transparent' }}
+                    onChange={(event) => { onChange(event.target.value); look(event.target); }}
+                    onKeyDown={keys}
+                    onClick={(event) => look(event.target)}
+                    onBlur={() => setTimeout(() => setMenu(null), 150)}
+                    onScroll={(event) => { layer.current.scrollTop = event.target.scrollTop; }}
+                />
+            </div>
+            {menu && (
+                <div className="overflow-hidden text-sm box" role="listbox">
+                    {menu.items.map((item, index) => (
+                        <button
+                            key={item.key} type="button" role="option" aria-selected={index === active}
+                            className={`flex gap-3 justify-between items-baseline px-3 py-1.5 w-full text-start ${index === active ? 'bg-line-dimmed' : ''}`}
+                            onMouseDown={(event) => { event.preventDefault(); pick(item); }}
+                        >
+                            <span className="font-medium">{item.label}</span>
+                            <span className="text-xs truncate text-content-dimmed">{item.hint}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+            <p className="text-xs text-content-dimmed">
+                {__('Write in sentences; where you want to be exact, add a tag: [ or / for a block, @ for who, # for a mark to come back to. A tag is applied as written.')}
+            </p>
+        </div>
+    );
+}
+
+/** What Portia understood: what was read, what it was unsure of, what is not built yet. */
+export function Notes({ notes }) {
+    if (!notes?.length) return null;
+    const icon = { ok: ['ti-check', 'text-success'], warn: ['ti-alert-triangle', 'text-amber-600'], todo: ['ti-hammer', 'text-failure'] };
+    return (
+        <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">{__('What Portia understood')}</span>
+            <ul className="flex flex-col gap-1.5 text-sm">
+                {notes.map((note, index) => (
+                    <li key={index} className="flex gap-2 items-start">
+                        <i className={`ti ${icon[note.level]?.join(' ') || 'ti-point'} mt-0.5`}></i>
+                        <span>{note.text}</span>
+                    </li>
+                ))}
+            </ul>
+            {notes.some((note) => note.level === 'todo') && (
+                <p className="text-xs text-content-dimmed">{__('Blocks in red are not built yet: the process can be saved, not launched, until they are replaced or removed.')}</p>
+            )}
+        </div>
+    );
+}
+
+/** A mark to come back to: the one already written, else the label's first words, made unique. */
+function marks(nodes, preset) {
+    const taken = new Set(Object.values(preset));
+    const result = { ...preset };
+    nodes.forEach((node) => {
+        if (result[node.id]) return;
+        let base = plain(node.label || node.type).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 2).join('-') || node.type;
+        let name = base;
+        for (let count = 2; taken.has(name); count += 1) name = base + '-' + count;
+        taken.add(name);
+        result[node.id] = name;
+    });
+    return result;
+}
+
+/** A drawing back to text: one tag per block, in reading order, arrows written only where they jump. */
+export function toText(process, choices, agents) {
+    const w = words();
+    const nodes = process.nodes || [];
+    const edges = process.edges || [];
+    const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
+    const out = (id) => edges.filter((edge) => edge.from === id);
+
+    // Reading order: the main line first (next, then yes), branches after.
+    const order = [];
+    const seen = new Set(['start']);
+    const walk = (id) => {
+        const late = (edge) => (edge.port === 'no' ? 1 : 0) + (byId[edge.to]?.type === 'end' ? 2 : 0);
+        [...out(id)].sort((left, right) => late(left) - late(right)).forEach((edge) => {
+            if (seen.has(edge.to) || !byId[edge.to]) return;
+            seen.add(edge.to);
+            order.push(byId[edge.to]);
+            walk(edge.to);
+        });
+    };
+    walk('start');
+    nodes.forEach((node) => { if (!seen.has(node.id) && node.type !== 'start') order.push(node); });
+
+    const following = Object.fromEntries(order.map((node, index) => [node.id, order[index + 1]?.id]));
+    const jumpedTo = new Set(edges.filter((edge) => edge.from !== 'start' && (edge.port !== 'next' || following[edge.from] !== edge.to)).map((edge) => edge.to));
+    // A block not built yet is written back as it was typed: the marks its arrows name are kept.
+    const preset = {};
+    order.filter((node) => node.type === 'todo').forEach((node) => {
+        const tag = node.config?.tag || '';
+        const own = tag.match(/^\[[^\]#:;]*#([\p{L}\p{N}_-]+)/u);
+        if (own) preset[node.id] = own[1];
+        out(node.id).forEach((edge) => {
+            const label = (edge.label || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const ref = label
+                ? tag.match(new RegExp(`«\\s*${label}\\s*»\\s*(?:→|->)\\s*#([\\p{L}\\p{N}_-]+)`, 'u'))
+                : tag.match(/(?:→|->)\s*#([\p{L}\p{N}_-]+)\s*\]?\s*$/u);
+            if (ref && !preset[edge.to]) preset[edge.to] = ref[1];
+        });
+    });
+    const mark = marks(order.filter((node) => jumpedTo.has(node.id)), preset);
+    const named = (who) => {
+        if (!who || who.type === 'launcher') return '@' + w.launcher;
+        const list = who.type === 'position' ? choices.positions : choices.people;
+        return '@' + (list.find((item) => item.id === who.id)?.name || w.launcher);
+    };
+    const quote = (text) => `« ${(text || '').replace(/«\s*/g, '"').replace(/\s*»/g, '"')} »`;
+
+    const lines = [];
+    const head = [`${w.process} : ${process.name || ''}`];
+    if (process.description) head.push(`${w.description} : ${process.description}`);
+    lines.push(`[${head.join(' ; ')}]`, '');
+    order.forEach((node) => {
+        if (node.type === 'todo') {
+            const tag = node.config?.tag || `[${node.config?.title || node.label}]`;
+            const needsMark = mark[node.id] && !/^\[[^\]#:;]*#/.test(tag);
+            lines.push(needsMark ? tag.replace(/^\[([^\]#:;]*?)(\s*[:;\]])/, `[$1 #${mark[node.id]}$2`) : tag);
+            return;
+        }
+        const config = node.config || {};
+        let title = blockTitle(node.type) + (mark[node.id] ? ' #' + mark[node.id] : '');
+        if (node.label) title += ' : ' + node.label;
+        const parts = [title];
+        if (['task', 'approval', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
+        if (config.due_days) parts.push(`${w.due} : ${w.days(config.due_days)}`);
+        if (node.type === 'agent') {
+            const agent = agents.find((item) => item.id === config.agent_id);
+            if (agent) parts.push(`${w.agent} : @${agent.name}`);
+            if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
+        }
+        if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (node.type === 'wait') {
+            const what = config.event
+                ? ({ 'folder.document_added': __('a document added'), 'meeting.transcribed': __('a meeting transcribed'), 'task.completed': __('a task completed'), 'folder.created': __('a folder created') })[config.event]
+                : config.hours ? w.hours((config.days || 0) * 24 + config.hours) : w.days(config.days || 1);
+            parts.push(`${w.for} : ${what}`);
+        }
+        out(node.id).forEach((edge) => {
+            if (!mark[edge.to] && edge.port === 'next') return;
+            if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
+            else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
+            else if (following[node.id] !== edge.to) parts.push(`→ #${mark[edge.to]}`);
+        });
+        lines.push(`[${parts.join(' ; ')}]`);
+    });
+    return lines.join('\n');
+}

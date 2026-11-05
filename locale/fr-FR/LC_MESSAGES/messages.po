@@ -48245,3 +48245,158 @@ msgstr "Créer une tâche"
 msgctxt "heading"
 msgid "Markers"
 msgstr "Repères"
+
+msgid "The AI could not read the free sentences: only the tags are drawn."
+msgstr "L’IA n’a pas pu lire les phrases libres : seules les balises sont dessinées."
+
+msgid ":tags blocks read from the tags, :ai drawn by the AI from the sentences."
+msgstr ":tags blocs lus dans les balises, :ai dessinés par l’IA à partir des phrases."
+
+msgid "No Agent may work on its own yet for “:label”: choose one before saving."
+msgstr "Aucun Agent ne peut encore travailler seul pour « :label » : choisissez-en un avant d’enregistrer."
+
+msgid "“:name” is not an Agent that may work on its own: “:label” got the first one, change it if needed."
+msgstr "« :name » n’est pas un Agent qui peut travailler seul : « :label » a reçu le premier, changez-le si besoin."
+
+msgid "“:name” is not a position or a person of the workspace: “:label” goes to whoever launches."
+msgstr "« :name » n’est ni un poste ni une personne de l’espace : « :label » revient à celui qui lance."
+
+msgid "“#:ref” is not a mark of this text: “:label” goes on to the next block."
+msgstr "« #:ref » n’est pas un repère de ce texte : « :label » mène au bloc suivant."
+
+msgid "This tag could not be read."
+msgstr "Cette balise n’a pas pu être lue."
+
+msgid "“:tag” holds other blocks: not built yet."
+msgstr "« :tag » contient d’autres blocs : pas encore construit."
+
+msgid "The block “:tag” is not built yet."
+msgstr "Le bloc « :tag » n’est pas encore construit."
+
+msgid "“:part” in “:tag” was not understood: left out."
+msgstr "« :part » dans « :tag » n’a pas été compris : laissé de côté."
+
+msgid "Several named answers (“:tag”) are not built yet."
+msgstr "Plusieurs réponses nommées (« :tag ») ne sont pas encore construites."
+
+msgid "The setting “:key” is not built yet."
+msgstr "Le réglage « :key » n’est pas encore construit."
+
+msgid "Several people in “who” is not built yet."
+msgstr "Plusieurs personnes dans « qui » n’est pas encore construit."
+
+msgid "“:value” is not a length of time: no due date."
+msgstr "« :value » n’est pas une durée : pas d’échéance."
+
+msgid "The approval type “:value” is not built yet."
+msgstr "Le type de Validation « :value » n’est pas encore construit."
+
+msgid "The setting “:key” of “:tag” is not built yet: left out."
+msgstr "Le réglage « :key » de « :tag » n’est pas encore construit : laissé de côté."
+
+msgid "“:label” waits in the whole folder: a precise sub-folder is not built yet."
+msgstr "« :label » attend dans tout le dossier : un sous-dossier précis n’est pas encore construit."
+
+msgid "Waiting for “:label” is not built yet."
+msgstr "Attendre « :label » n’est pas encore construit."
+
+msgid "This process still has blocks that are not built yet, in red. Replace or remove them before launching it."
+msgstr "Ce Processus contient encore des blocs pas encore construits, en rouge. Remplacez-les ou retirez-les avant de le lancer."
+
+msgid "This block is not built yet. Change it in the text, or remove it, before launching the process."
+msgstr "Ce bloc n’est pas encore construit. Changez-le dans le texte, ou retirez-le, avant de lancer le Processus."
+
+msgctxt "process-block"
+msgid "Not built yet"
+msgstr "Pas encore construit"
+
+msgctxt "process-tag"
+msgid "Process"
+msgstr "Processus"
+
+msgctxt "process-tag"
+msgid "who"
+msgstr "qui"
+
+msgctxt "process-tag"
+msgid "due"
+msgstr "délai"
+
+msgctxt "process-tag"
+msgid "agent"
+msgstr "agent"
+
+msgctxt "process-tag"
+msgid "instruction"
+msgstr "consigne"
+
+msgctxt "process-tag"
+msgid "message"
+msgstr "message"
+
+msgctxt "process-tag"
+msgid "description"
+msgstr "description"
+
+msgctxt "process-tag"
+msgid "for"
+msgstr "pendant"
+
+msgctxt "process-tag"
+msgid "if yes"
+msgstr "si oui"
+
+msgctxt "process-tag"
+msgid "if no"
+msgstr "si non"
+
+msgctxt "process-tag"
+msgid "launcher"
+msgstr "lanceur"
+
+msgid "1 day"
+msgstr "1 jour"
+
+msgid ":count days"
+msgstr ":count jours"
+
+msgid "1 hour"
+msgstr "1 heure"
+
+msgid ":count hours"
+msgstr ":count heures"
+
+msgid "A mark set in the text"
+msgstr "Un repère posé dans le texte"
+
+msgid "Write in sentences; where you want to be exact, add a tag: [ or / for a block, @ for who, # for a mark to come back to. A tag is applied as written."
+msgstr "Écrivez en phrases ; là où vous voulez être précis, posez une balise : [ ou / pour un bloc, @ pour qui, # pour un repère où revenir. Une balise est appliquée telle quelle."
+
+msgid "What Portia understood"
+msgstr "Ce que Portia a compris"
+
+msgid "Blocks in red are not built yet: the process can be saved, not launched, until they are replaced or removed."
+msgstr "Les blocs en rouge ne sont pas encore construits : le Processus s’enregistre, mais ne se lance pas tant qu’ils ne sont pas remplacés ou retirés."
+
+msgid "a document added"
+msgstr "un document ajouté"
+
+msgid "a meeting transcribed"
+msgstr "une réunion transcrite"
+
+msgid "a task completed"
+msgstr "une tâche terminée"
+
+msgid "a folder created"
+msgstr "un dossier créé"
+
+msgid "The drawing was changed by hand since it was drawn. Redraw it from the text anyway?"
+msgstr "Le dessin a été modifié à la main depuis. Le redessiner quand même à partir du texte ?"
+
+msgctxt "button"
+msgid "See as text"
+msgstr "Voir en texte"
+
+msgctxt "button"
+msgid "Redraw"
+msgstr "Redessiner"

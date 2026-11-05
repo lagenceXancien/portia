@@ -39,7 +39,7 @@ final class DrawProcessRequestHandler extends ProcessesApi implements RequestHan
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $body = json_decode(json_encode($request->getParsedBody() ?? []), true);
-        $description = mb_substr(trim((string) ($body['description'] ?? '')), 0, 2000);
+        $description = mb_substr(trim((string) ($body['description'] ?? '')), 0, 8000);
         if ($description === '') {
             throw new ValidationException(__('Describe the process to draw.'), 'description');
         }

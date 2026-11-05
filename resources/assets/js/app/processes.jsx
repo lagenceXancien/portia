@@ -26,6 +26,7 @@ import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
+import { Notes, TagEditor, toText } from './process-text.jsx';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -35,14 +36,17 @@ const newId = (kind) => kind + '-' + Math.random().toString(36).slice(2, 8);
 function BlockNode({ data, selected }) {
     const block = BLOCKS[data.kind];
     const gate = data.kind === 'approval' || data.kind === 'client';
+    const todo = data.kind === 'todo';
+    const frame = todo ? 'border-dashed border-failure bg-failure/10 text-failure' : 'bg-main';
     return (
-        <div className={`box px-3 py-2 w-56 text-sm bg-main ${selected ? 'border-content' : ''}`}>
+        <div className={`box px-3 py-2 w-56 text-sm ${frame} ${selected ? 'border-content' : ''}`}>
             {data.kind !== 'start' && <Handle type="target" position={Position.Left} />}
             <div className="flex gap-2 items-center text-content-dimmed text-xs">
                 <i className={`ti ti-${block.icon}`}></i>
-                <span>{blockTitle(data.kind)}</span>
+                <span>{todo ? `${data.config.title} · ${blockTitle(data.kind)}` : blockTitle(data.kind)}</span>
             </div>
             <div className="mt-1 font-medium break-words">{data.label || blockTitle(data.kind)}</div>
+            {todo && data.config.why && <div className="mt-1 text-xs">{data.config.why}</div>}
             {data.who && <div className="mt-1 text-xs text-content-dimmed">{data.who}</div>}
             {gate && (
                 <>
@@ -77,7 +81,8 @@ function toFlow(process, choices) {
         source: edge.from,
         target: edge.to,
         sourceHandle: edge.port === 'next' ? null : edge.port,
-        label: edgeLabel(edge.port),
+        label: edge.label || edgeLabel(edge.port),
+        data: edge.label ? { label: edge.label } : undefined,
         markerEnd: { type: MarkerType.ArrowClosed },
     }));
     return { nodes, edges };
@@ -89,7 +94,10 @@ function fromFlow(nodes, edges) {
             id: node.id, type: node.data.kind, label: node.data.label || '', config: node.data.config || {},
             x: Math.round(node.position.x), y: Math.round(node.position.y),
         })),
-        edges: edges.map((edge) => ({ from: edge.source, to: edge.target, port: edge.sourceHandle || 'next' })),
+        edges: edges.map((edge) => ({
+            from: edge.source, to: edge.target, port: edge.sourceHandle || 'next',
+            ...(edge.data?.label ? { label: edge.data.label } : {}),
+        })),
     };
 }
 
@@ -151,7 +159,13 @@ function BlockPanel({ node, choices, agents, onChange, onRemove }) {
                 <span>{blockTitle(kind)}</span>
             </div>
             <p className="text-xs text-content-dimmed">{BLOCKS[kind].help()}</p>
-            {kind !== 'start' && kind !== 'end' && (
+            {kind === 'todo' && (
+                <div className="flex flex-col gap-2">
+                    <p className="text-failure">{config.why}</p>
+                    <code className="p-2 text-xs whitespace-pre-wrap break-words rounded-lg bg-line-super-dimmed">{config.tag}</code>
+                </div>
+            )}
+            {kind !== 'start' && kind !== 'end' && kind !== 'todo' && (
                 <div className="flex flex-col gap-2">
                     <label className="label">{p__('label', 'Name')}</label>
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />
@@ -212,15 +226,31 @@ function BlockPanel({ node, choices, agents, onChange, onRemove }) {
 
 function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
     const initial = useMemo(() => toFlow(process, choices), [process, choices]);
-    const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
-    const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
+    const [nodes, setNodes, onNodesChangeBase] = useNodesState(initial.nodes);
+    const [edges, setEdges, onEdgesChangeBase] = useEdgesState(initial.edges);
+    // The text the drawing was made from (05/11): kept while the drawing still matches it.
+    const [source, setSource] = useState(process.source || '');
+    const [stale, setStale] = useState(false);
+    const [notes, setNotes] = useState(process.notes || []);
+    const [textOpen, setTextOpen] = useState(Boolean(process.notes?.length));
+    const [text, setText] = useState(process.notes?.length ? process.source || '' : '');
+    const [redrawing, setRedrawing] = useState(false);
+    const edited = () => setStale(true);
+    const onNodesChange = (changes) => {
+        if (changes.some((change) => change.type === 'remove' || change.type === 'add')) edited();
+        onNodesChangeBase(changes);
+    };
+    const onEdgesChange = (changes) => {
+        if (changes.some((change) => change.type === 'remove' || change.type === 'add')) edited();
+        onEdgesChangeBase(changes);
+    };
     const [name, setName] = useState(process.name || '');
     const [description, setDescription] = useState(process.description || '');
     const [selectedId, setSelectedId] = useState(null);
     const [saving, setSaving] = useState(false);
     const selected = nodes.find((node) => node.id === selectedId);
 
-    const onConnect = useCallback((connection) => setEdges((current) => addEdge({
+    const onConnect = useCallback((connection) => setStale(true) || setEdges((current) => addEdge({
         ...connection,
         id: `${connection.source}-${connection.sourceHandle || 'next'}-${connection.target}`,
         label: edgeLabel(connection.sourceHandle),
@@ -235,9 +265,10 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
         };
         setNodes((current) => [...current, node]);
         setSelectedId(node.id);
+        edited();
     };
 
-    const change = (changes) => setNodes((current) => current.map((node) => {
+    const change = (changes) => edited() || setNodes((current) => current.map((node) => {
         if (node.id !== selectedId) return node;
         const data = { ...node.data, ...changes };
         return { ...node, data: { ...data, who: whoText(data.config?.who, choices) } };
@@ -247,12 +278,45 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
         setNodes((current) => current.filter((node) => node.id !== selectedId));
         setEdges((current) => current.filter((edge) => edge.source !== selectedId && edge.target !== selectedId));
         setSelectedId(null);
+        edited();
+    };
+
+    // « See as text »: the text it was written with, or the drawing written back as tags.
+    const openText = () => {
+        if (!textOpen) {
+            const drawing = { name, description, ...fromFlow(nodes, edges) };
+            setText(source && !stale ? source : toText(drawing, choices, agents));
+        }
+        setTextOpen(!textOpen);
+    };
+
+    const redraw = async () => {
+        if (text.trim() === '' || redrawing) return;
+        if (stale && !window.confirm(__('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'))) return;
+        setRedrawing(true);
+        try {
+            const body = { description: text, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
+            const drawing = (await api.post('/processes/drafts', body, quiet)).data;
+            const flow = toFlow(drawing, choices);
+            setNodes(flow.nodes);
+            setEdges(flow.edges);
+            if (drawing.name) setName(drawing.name);
+            if (drawing.description) setDescription(drawing.description);
+            setNotes(drawing.notes || []);
+            setSource(text);
+            setStale(false);
+            setSelectedId(null);
+        } catch (error) {
+            toast.error(errorText(error));
+        } finally {
+            setRedrawing(false);
+        }
     };
 
     const save = async () => {
         setSaving(true);
         try {
-            const body = { id: process.id || undefined, name, description, ...fromFlow(nodes, edges) };
+            const body = { id: process.id || undefined, name, description, source: stale ? '' : source, ...fromFlow(nodes, edges) };
             const saved = (await api.post('/processes', body, quiet)).data;
             toast.success(__('The process is saved.'));
             onSaved(saved);
@@ -271,6 +335,9 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                 </button>
                 <input className="input flex-1 min-w-0" placeholder={__('Name of the process')} value={name} readOnly={!canManage} onChange={(event) => setName(event.target.value)} />
                 <input className="hidden flex-1 min-w-0 md:block input" placeholder={__('What it is for (optional)')} value={description} readOnly={!canManage} onChange={(event) => setDescription(event.target.value)} />
+                <button type="button" className={`button button-sm button-outline shrink-0 ${textOpen ? 'border-content' : ''}`} onClick={openText}>
+                    <i className="ti ti-file-text"></i> {p__('button', 'See as text')}
+                </button>
                 {canManage && (
                     <button type="button" className="button button-sm shrink-0" disabled={saving} onClick={save}>
                         {saving ? __('Saving…') : p__('button', 'Save')}
@@ -278,10 +345,24 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                 )}
             </div>
             <div className="flex min-h-0 grow">
-                {canManage && (
+                {textOpen && (
+                    <div className="flex overflow-y-auto flex-col gap-4 p-4 w-[30rem] max-w-[50%] border-e border-line-dimmed shrink-0">
+                        <TagEditor value={text} onChange={setText} choices={choices} agents={agents} rows={16} readOnly={!canManage} />
+                        {canManage && (
+                            <div className="flex gap-3 justify-end items-center">
+                                {redrawing && <span className="text-xs text-content-dimmed">{__('The AI is drawing the process…')}</span>}
+                                <button type="button" className="button button-sm" disabled={redrawing || text.trim() === ''} onClick={redraw}>
+                                    <i className="ti ti-refresh"></i> {p__('button', 'Redraw')}
+                                </button>
+                            </div>
+                        )}
+                        <Notes notes={notes} />
+                    </div>
+                )}
+                {canManage && !textOpen && (
                     <div className="flex flex-col gap-1 p-3 w-44 border-e border-line-dimmed shrink-0">
                         <span className="px-2 pb-1 text-xs text-content-dimmed">{__('Add a block')}</span>
-                        {Object.keys(BLOCKS).filter((kind) => kind !== 'start').map((kind) => (
+                        {Object.keys(BLOCKS).filter((kind) => kind !== 'start' && kind !== 'todo').map((kind) => (
                             <button key={kind} type="button" className="flex gap-2 items-center px-2 py-1.5 text-sm rounded-lg text-start hover:bg-line-dimmed" onClick={() => add(kind)}>
                                 <i className={`ti ti-${BLOCKS[kind].icon} text-content-dimmed`}></i>
                                 <span>{blockTitle(kind)}</span>
@@ -335,7 +416,7 @@ function ProcessesRoot() {
         setDrawing(true);
         try {
             const body = { description: brief, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
-            setOpen((await api.post('/processes/drafts', body, quiet)).data);
+            setOpen({ ...(await api.post('/processes/drafts', body, quiet)).data, source: brief });
             setStarting(false);
             setBrief('');
         } catch (error) {
@@ -418,10 +499,9 @@ function ProcessesRoot() {
                     </div>
                     <div className="flex flex-col gap-2">
                         <label className="label" htmlFor="process-brief">{__('Or describe it, and the AI draws it')}</label>
-                        <textarea
-                            id="process-brief" className="input" rows={3} maxLength={2000} value={brief}
+                        <TagEditor
+                            id="process-brief" rows={6} value={brief} onChange={setBrief} choices={choices} agents={agents}
                             placeholder={__('For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told.')}
-                            onChange={(event) => setBrief(event.target.value)}
                         />
                         <div className="flex gap-3 justify-end items-center">
                             {drawing && <span className="text-xs text-content-dimmed">{__('The AI is drawing the process…')}</span>}
