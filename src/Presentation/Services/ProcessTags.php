@@ -72,7 +72,7 @@ final class ProcessTags
                 $prose .= $piece['prose'];
                 continue;
             }
-            if (trim($prose) !== '') {
+            if (self::says($prose)) {
                 $read['segments'][] = ['prose' => trim($prose)];
             }
             $prose = '';
@@ -81,11 +81,17 @@ final class ProcessTags
                 $read['segments'][] = ['step' => $step];
             }
         }
-        if (trim($prose) !== '') {
+        if (self::says($prose)) {
             $read['segments'][] = ['prose' => trim($prose)];
         }
 
         return $read;
+    }
+
+    /** Free text worth reading: a word of three letters at least, not a stray « @ » or bracket. */
+    private static function says(string $prose): bool
+    {
+        return preg_match('/\p{L}{3}/u', $prose) === 1;
     }
 
     /** Lower case, no accents, straight apostrophes: how names and keys are compared. */

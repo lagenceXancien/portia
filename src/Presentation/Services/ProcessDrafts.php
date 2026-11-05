@@ -272,6 +272,10 @@ class ProcessDrafts
      */
     private static function spliced(array $segments, array $chunks): array
     {
+        // The AI may draw a tagged step again (seen on the recette, 05/11): a tag is never doubled.
+        $fixed = array_column(array_filter(array_column($segments, 'step')), 'label');
+        $fixed = array_map(ProcessTags::plain(...), $fixed);
+        $hasEnd = in_array('end', array_column(array_filter(array_column($segments, 'step')), 'type'), true);
         $steps = [];
         $chunk = 0;
         foreach ($segments as $segment) {
@@ -279,7 +283,13 @@ class ProcessDrafts
                 $steps[] = $segment['step'];
                 continue;
             }
-            $drawn = array_values(array_filter((array) ($chunks[$chunk] ?? []), 'is_array'));
+            $drawn = array_values(array_filter(
+                (array) ($chunks[$chunk] ?? []),
+                static fn (mixed $step): bool => is_array($step)
+                    && !in_array(ProcessTags::plain((string) ($step['label'] ?? '')), $fixed, true)
+                    && ($step['type'] ?? '') !== 'todo'
+                    && !($hasEnd && ($step['type'] ?? '') === 'end'),
+            ));
             $own = array_filter(array_map(static fn (array $step): string => (string) ($step['id'] ?? ''), $drawn));
             $rename = static fn (mixed $ref): string => in_array((string) $ref, $own, true) ? 'p' . $chunk . '-' . $ref : (string) $ref;
             foreach ($drawn as $step) {
@@ -377,7 +387,8 @@ class ProcessDrafts
 
         return <<<PROMPT
             A person writes a work process as text. Some steps are already fixed; never change, repeat or
-            remove them. Turn only each group of SENTENCES into the steps it describes, as JSON only, no prose.
+            remove them, and never draw a step that a FIXED STEP already does. Turn only each group of
+            SENTENCES into the steps it describes, as JSON only, no prose.
             Write every label, message and instruction in this language: {$locale}.
 
             {$text}
