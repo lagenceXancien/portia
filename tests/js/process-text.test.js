@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../../resources/assets/js/base/translate', () => {
+    const fill = (text, values = {}) => Object.entries(values).reduce((out, [key, value]) => out.replace(key, value), text);
+    return { __: fill, p__: (context, text, values) => fill(text, values) };
+});
+
+import { highlighted, toText } from '../../resources/assets/js/app/process-text.jsx';
+
+// 05/11, lot 1: a drawing written back as tags, read again by the server the same way.
+describe('process text', () => {
+    const choices = { positions: [{ id: 'pos-bum', name: 'BUM' }], people: [] };
+    const agents = [{ id: 'agent-1', name: 'Lecteur' }];
+
+    it('writes each block as a tag, with marks only where an arrow jumps', () => {
+        const text = toText({
+            name: 'Prospect',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'a', type: 'agent', label: 'Lire le brief', config: { agent_id: 'agent-1', prompt: 'Liste « ce qui » manque' } },
+                { id: 'v', type: 'approval', label: 'La Big Idea', config: { who: { type: 'position', id: 'pos-bum' }, due_days: 2 } },
+                { id: 'w', type: 'wait', label: '', config: { days: 1, hours: 2 } },
+                { id: 'c', type: 'todo', label: 'Quelle BU ?', config: { title: 'Choix', tag: '[Choix : Quelle BU ? ; si « Stop » → #stop ; si « Go » → #go]' } },
+                { id: 'g', type: 'task', label: 'Suite', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'a', port: 'next' },
+                { from: 'a', to: 'v', port: 'next' },
+                { from: 'v', to: 'w', port: 'yes' },
+                { from: 'v', to: 'a', port: 'no' },
+                { from: 'w', to: 'c', port: 'next' },
+                { from: 'c', to: 'e', port: 'next', label: 'Stop' },
+                { from: 'c', to: 'g', port: 'next', label: 'Go' },
+                { from: 'g', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        const lines = text.split('\n');
+        expect(lines[0]).toBe('[Process : Prospect]');
+        expect(lines).toContain('[Agent #lire-le : Lire le brief ; agent : @Lecteur ; instruction : « Liste "ce qui" manque »]');
+        expect(lines).toContain('[Approval : La Big Idea ; who : @BUM ; due : 2 days ; if yes → #wait ; if no → #lire-le]');
+        expect(lines).toContain('[Wait #wait ; for : 26 hours]');
+        expect(lines).toContain('[Choix : Quelle BU ? ; si « Stop » → #stop ; si « Go » → #go]');
+        expect(lines).toContain('[Task #go : Suite ; who : @launcher]');
+        expect(lines[lines.length - 1]).toBe('[End #stop]');
+    });
+
+    it('colours a known block, and an unknown one in red', () => {
+        expect(highlighted('[Task : x]')).toContain('text-blue-600');
+        expect(highlighted('[Choix : x]')).toContain('text-failure');
+        expect(highlighted('a <b>')).toContain('&lt;b&gt;');
+    });
+});

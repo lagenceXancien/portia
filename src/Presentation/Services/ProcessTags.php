@@ -1,0 +1,372 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\Services;
+
+/**
+ * A process written as text with tags (05/11, lot 1): `[Task #ref : label ; who : @Position ; due : 3 days]`.
+ * What a tag says is applied as written, never reinterpreted; only the free sentences between tags go
+ * to the AI. Tags are read in French or in English, accents and case aside. A block or a setting the
+ * engine cannot run yet becomes a « todo » block (drawn in red, launching refused) or a note: never
+ * dropped in silence.
+ *
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ */
+final class ProcessTags
+{
+    private const BLOCKS = [
+        'tache' => 'task', 'task' => 'task',
+        'agent' => 'agent',
+        'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
+        'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
+        'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
+        'attendre' => 'wait', 'wait' => 'wait',
+        'fin' => 'end', 'end' => 'end',
+        'depart' => 'start', 'start' => 'start',
+        'processus' => 'process', 'process' => 'process',
+    ];
+    private const KEYS = [
+        'qui' => 'who', 'who' => 'who',
+        'delai' => 'due', 'due' => 'due', 'echeance' => 'due',
+        'agent' => 'agent',
+        'consigne' => 'instruction', 'instruction' => 'instruction',
+        'plafond' => 'cap', 'cap' => 'cap', 'credit limit' => 'cap',
+        'message' => 'message',
+        'type' => 'type',
+        'description' => 'description',
+        'pendant' => 'for', 'duree' => 'for', 'for' => 'for', 'evenement' => 'for', 'event' => 'for',
+    ];
+    /** Settings that change what a block does: without them the block would do something else. */
+    private const CHANGES_MEANING = [
+        'seulement si', 'only if', 'si pas de reponse', 'if no answer', 'interdit', 'forbidden',
+        'facultatif', 'optional', 'quand', 'when', 'parmi', 'among', 'devient', 'becomes',
+    ];
+    private const SINGLE_APPROVER = ['', 'une personne', 'un', 'simple', 'one person', 'one', 'single'];
+    private const LAUNCHER = ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'];
+    private const EVENTS = [
+        'document' => 'folder.document_added', 'fichier' => 'folder.document_added', 'file' => 'folder.document_added',
+        'reunion' => 'meeting.transcribed', 'meeting' => 'meeting.transcribed',
+        'tache' => 'task.completed', 'task' => 'task.completed',
+        'dossier' => 'folder.created', 'folder' => 'folder.created',
+    ];
+    private const REF = '[\p{L}\p{N}_-]+';
+    private const ARROW = '(?:→|->)';
+
+    /** Whether the text holds at least one tag of a block Portia knows or plans. */
+    public static function has(string $text): bool
+    {
+        return preg_match('/\[\s*\p{L}[^\]\n]{0,40}(?:[:#;\]])/u', $text) === 1;
+    }
+
+    /**
+     * @return array{name: string, description: string, segments: list<array{step?: array, prose?: string}>,
+     *     notes: list<array{level: string, text: string}>}
+     */
+    public static function read(string $text): array
+    {
+        $read = ['name' => '', 'description' => '', 'segments' => [], 'notes' => []];
+        $prose = '';
+        foreach (self::pieces($text) as $piece) {
+            if (isset($piece['prose'])) {
+                $prose .= $piece['prose'];
+                continue;
+            }
+            if (trim($prose) !== '') {
+                $read['segments'][] = ['prose' => trim($prose)];
+            }
+            $prose = '';
+            $step = self::step($piece['tag'], $piece['then'], $read);
+            if ($step !== null) {
+                $read['segments'][] = ['step' => $step];
+            }
+        }
+        if (trim($prose) !== '') {
+            $read['segments'][] = ['prose' => trim($prose)];
+        }
+
+        return $read;
+    }
+
+    /** Lower case, no accents, straight apostrophes: how names and keys are compared. */
+    public static function plain(string $text): string
+    {
+        return strtr(mb_strtolower(trim($text)), [
+            'à' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i',
+            'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'œ' => 'oe',
+            '’' => "'",
+        ]);
+    }
+
+    /** « 3 jours », « 2 weeks », « 4 h »: [days, hours], or null when it is not a length of time. */
+    public static function duration(string $text): ?array
+    {
+        $units = [
+            'jours?' => [1, 0], 'j' => [1, 0], 'days?' => [1, 0], 'd' => [1, 0],
+            'semaines?' => [7, 0], 'weeks?' => [7, 0], 'mois' => [30, 0], 'months?' => [30, 0],
+            'heures?' => [0, 1], 'h' => [0, 1], 'hours?' => [0, 1],
+        ];
+        foreach ($units as $unit => [$days, $hours]) {
+            if (preg_match('/^(\d{1,3})\s*' . $unit . '$/u', self::plain($text), $match)) {
+                $count = (int) $match[1];
+
+                return [$count * $days + intdiv($count * $hours, 24), ($count * $hours) % 24];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The text cut into free prose and top-level tags, with the arrow that may follow a tag on its line.
+     *
+     * @return list<array{prose: string}|array{tag: string, then: string}>
+     */
+    private static function pieces(string $text): array
+    {
+        $pieces = [];
+        $chars = mb_str_split($text);
+        $count = count($chars);
+        $prose = '';
+        for ($index = 0; $index < $count; ++$index) {
+            if ($chars[$index] !== '[') {
+                $prose .= $chars[$index];
+                continue;
+            }
+            $end = self::closing($chars, $index);
+            if ($end === null) {
+                $prose .= implode('', array_slice($chars, $index));
+                break;
+            }
+            $pieces[] = ['prose' => $prose];
+            $prose = '';
+            $tag = implode('', array_slice($chars, $index + 1, $end - $index - 1));
+            $rest = implode('', array_slice($chars, $end + 1, 80));
+            $then = '';
+            if (preg_match('/^[ \t]*' . self::ARROW . '\s*#(' . self::REF . ')/u', $rest, $match)) {
+                $then = $match[1];
+                $end += mb_strlen($match[0]);
+            }
+            $pieces[] = ['tag' => $tag, 'then' => $then];
+            $index = $end;
+        }
+        $pieces[] = ['prose' => $prose];
+
+        return $pieces;
+    }
+
+    /** Where the tag opened at $start closes, nested tags and « quoted text » aside. */
+    private static function closing(array $chars, int $start): ?int
+    {
+        $depth = 0;
+        $quoted = false;
+        $count = count($chars);
+        for ($index = $start; $index < $count; ++$index) {
+            $char = $chars[$index];
+            if ($char === '«' || $char === '»') {
+                $quoted = $char === '«';
+            } elseif (!$quoted && $char === '[') {
+                ++$depth;
+            } elseif (!$quoted && $char === ']' && --$depth === 0) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private static function step(string $tag, string $then, array &$read): ?array
+    {
+        $raw = '[' . $tag . ']' . ($then !== '' ? ' → #' . $then : '');
+        $parts = self::split($tag);
+        if (!preg_match('/^\s*([^:#]+?)\s*(?:#(' . self::REF . '))?\s*(?::\s*(.*))?$/su', array_shift($parts), $head)) {
+            return self::todo($raw, trim($tag), '', $then, [], __('This tag could not be read.'), $read);
+        }
+        $title = trim($head[1]);
+        $ref = $head[2] ?? '';
+        $label = trim($head[3] ?? '');
+        $type = self::BLOCKS[self::plain($title)] ?? null;
+        if (str_contains($tag, '[')) {
+            return self::todo($raw, $title, $ref, $then, [], __('“:tag” holds other blocks: not built yet.', [':tag' => $title]), $read);
+        }
+        if ($label !== '' && preg_match('/^([^:«]{1,40}?)\s*:\s*(.*)$/su', $label, $setting) && self::isKey($setting[1])) {
+            array_unshift($parts, $label);
+            $label = '';
+        }
+        $step = ['id' => $ref, 'type' => $type, 'label' => self::unquote($label), 'then' => $then, 'tag' => $raw];
+        $branches = [];
+        $todo = $type === null ? __('The block “:tag” is not built yet.', [':tag' => $title]) : null;
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+            if (preg_match('/^(?:si|if)\s+(oui|non|yes|no)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu', $part, $match)) {
+                $step[in_array(mb_strtolower($match[1]), ['oui', 'yes'], true) ? 'yes' : 'no'] = $match[2];
+            } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
+                $step['then'] = $match[1];
+            } elseif (preg_match('/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su', $part, $match)) {
+                $branches[] = [$match[1], $match[2] ?? ''];
+            } elseif (preg_match('/^([^:«]{1,40}?)\s*:\s*(.*)$/su', $part, $match)) {
+                $todo ??= self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
+            } else {
+                $read['notes'][] = ['level' => 'warn', 'text' => __('“:part” in “:tag” was not understood: left out.', [':part' => $part, ':tag' => $title])];
+            }
+        }
+        if ($type === 'process') {
+            $read['name'] = $step['label'];
+            $read['description'] = $step['description'] ?? $read['description'];
+
+            return null;
+        }
+        if ($type === 'start') {
+            return null;
+        }
+        if ($branches !== [] && $type !== null) {
+            $todo ??= __('Several named answers (“:tag”) are not built yet.', [':tag' => $title]);
+        }
+        if ($todo !== null) {
+            return self::todo($raw, $title, $ref, $step['then'], $branches, $todo, $read, $step['label']);
+        }
+
+        return $type === 'wait' ? self::waited($step, $raw, $title, $read) : $step;
+    }
+
+    /** Reads one `key : value` into the step; returns why the block cannot run, if it cannot. */
+    private static function setting(array &$step, string $key, string $value, string $title, array &$read): ?string
+    {
+        $written = trim($key);
+        $plainKey = self::plain($key);
+        if (in_array($plainKey, self::CHANGES_MEANING, true)) {
+            return __('The setting “:key” is not built yet.', [':key' => $written]);
+        }
+        $key = self::KEYS[$plainKey] ?? null;
+        $names = array_values(array_filter(array_map(
+            static fn (string $name): string => trim(ltrim(trim($name), '@')),
+            preg_split('/,|\bet\b|\band\b/u', $value) ?: [],
+        )));
+        switch ($key) {
+            case 'who':
+                if (count($names) > 1) {
+                    return __('Several people in “who” is not built yet.');
+                }
+                $step['who'] = $names[0] ?? '';
+                if (in_array(self::plain($step['who']), self::LAUNCHER, true)) {
+                    $step['who'] = '@launcher';
+                }
+                break;
+            case 'due':
+                $length = self::duration($value);
+                $step['due_days'] = $length === null ? 0 : $length[0];
+                if ($length === null) {
+                    $read['notes'][] = ['level' => 'warn', 'text' => __('“:value” is not a length of time: no due date.', [':value' => $value])];
+                }
+                break;
+            case 'agent':
+                $step['agent'] = $names[0] ?? '';
+                break;
+            case 'instruction':
+                $step['instruction'] = $value;
+                break;
+            case 'cap':
+                $step['credit_cap'] = (float) preg_replace('/[^\d.]/', '', $value);
+                break;
+            case 'message':
+                $step['message'] = $value;
+                break;
+            case 'description':
+                $step['description'] = $value;
+                break;
+            case 'for':
+                $step['wait_for'] = $value;
+                break;
+            case 'type':
+                if (!in_array(self::plain($value), self::SINGLE_APPROVER, true)) {
+                    return __('The approval type “:value” is not built yet.', [':value' => $value]);
+                }
+                break;
+            default:
+                $read['notes'][] = ['level' => 'warn', 'text' => __('The setting “:key” of “:tag” is not built yet: left out.', [':key' => $written, ':tag' => $title])];
+        }
+
+        return null;
+    }
+
+    /** A wait reads its label: a length of time, or an event of the folder. */
+    private static function waited(array $step, string $raw, string $title, array &$read): array
+    {
+        $what = $step['wait_for'] ?? $step['label'];
+        $length = self::duration($what);
+        if ($length !== null) {
+            return $step + ['days' => $length[0], 'hours' => $length[1]];
+        }
+        $plain = self::plain($what);
+        foreach (self::EVENTS as $word => $event) {
+            if (preg_match('/\b' . $word . '/u', $plain)) {
+                if (preg_match('/\b(dans|in)\b/u', $plain)) {
+                    $read['notes'][] = ['level' => 'warn', 'text' => __('“:label” waits in the whole folder: a precise sub-folder is not built yet.', [':label' => $what])];
+                }
+
+                return $step + ['event' => $event];
+            }
+        }
+
+        return self::todo($raw, $title, $step['id'], $step['then'], [], __('Waiting for “:label” is not built yet.', [':label' => $what]), $read, $what);
+    }
+
+    private static function todo(
+        string $raw,
+        string $title,
+        string $ref,
+        string $then,
+        array $branches,
+        string $why,
+        array &$read,
+        string $label = '',
+    ): array {
+        $read['notes'][] = ['level' => 'todo', 'text' => $why];
+
+        return [
+            'id' => $ref, 'type' => 'todo', 'label' => $label !== '' ? $label : $title, 'title' => $title,
+            'tag' => $raw, 'then' => $then, 'branches' => $branches, 'why' => $why,
+        ];
+    }
+
+    private static function isKey(string $key): bool
+    {
+        $plain = self::plain($key);
+
+        return isset(self::KEYS[$plain]) || in_array($plain, self::CHANGES_MEANING, true)
+            || in_array($plain, ['etape du dossier', 'folder stage', 'relance', 'si retard', 'avec', 'joindre', 'sur'], true);
+    }
+
+    /** `;` outside « quoted text » and outside nested tags. */
+    private static function split(string $tag): array
+    {
+        $parts = [''];
+        $quoted = false;
+        $depth = 0;
+        foreach (mb_str_split($tag) as $char) {
+            if ($char === '«' || $char === '»') {
+                $quoted = $char === '«';
+            } elseif (!$quoted && $char === '[') {
+                ++$depth;
+            } elseif (!$quoted && $char === ']') {
+                --$depth;
+            } elseif (!$quoted && $depth === 0 && $char === ';') {
+                $parts[] = '';
+                continue;
+            }
+            $parts[count($parts) - 1] .= $char;
+        }
+
+        return $parts;
+    }
+
+    private static function unquote(string $value): string
+    {
+        $value = trim($value);
+
+        return preg_match('/^«\s*(.*?)\s*»$/su', $value, $match) ? $match[1] : $value;
+    }
+}
