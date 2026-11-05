@@ -160,6 +160,25 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['Ouvrir le dossier', 'Écrire la reco', 'Quelle BU ?', ''], array_column($steps, 'label'));
     }
 
+    /** A long process wraps onto several lines: with the text open, the drawing stays readable. */
+    public function testALongProcessWrapsOntoSeveralLines(): void
+    {
+        $text = implode("
+", array_map(static fn (int $i): string => "[Tâche : Étape $i]", range(1, 10)));
+        $nodes = $this->drawn($text . "
+[Fin]")['nodes'];
+        $xs = array_column($nodes, 'x');
+        $ys = array_column($nodes, 'y');
+
+        self::assertLessThanOrEqual(900, max($xs));
+        self::assertCount(count($nodes), array_unique(array_map(
+            static fn (int $x, int $y): string => $x . ',' . $y,
+            $xs,
+            $ys,
+        )));
+        self::assertGreaterThan(0, max($ys));
+    }
+
     public function testTextWithoutTagsStillGoesToTheAi(): void
     {
         self::assertFalse(ProcessTags::has('Quand un client signe, le chef de projet ouvre le projet.'));

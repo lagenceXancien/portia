@@ -266,7 +266,13 @@ class ProcessDrafts
         return $edges;
     }
 
-    /** Left to right by distance from the start; a branch sits under the main line. */
+    /** Blocks per line: a long process wraps instead of shrinking to fit a narrow canvas. */
+    private const PER_LINE = 4;
+
+    /**
+     * Left to right by distance from the start; a branch sits under the main line. Every PER_LINE
+     * columns the process goes on under the previous line, like text.
+     */
     private static function laidOut(array $nodes, array $edges): array
     {
         $depth = ['start' => 0];
@@ -281,10 +287,17 @@ class ProcessDrafts
             }
         }
         $rows = [];
-        foreach ($nodes as &$node) {
+        $places = [];
+        foreach ($nodes as $index => $node) {
             $column = $depth[$node['id']] ?? count($depth);
             $rows[$column] = ($rows[$column] ?? -1) + 1;
-            $node += ['x' => $column * 300, 'y' => $rows[$column] * 150];
+            $places[$index] = [$column, $rows[$column]];
+        }
+        $lineHeight = (max([0, ...$rows]) + 2) * 150;
+        foreach ($nodes as $index => &$node) {
+            [$column, $row] = $places[$index];
+            $line = intdiv($column, self::PER_LINE);
+            $node += ['x' => ($column % self::PER_LINE) * 300, 'y' => $line * $lineHeight + $row * 150];
             unset($node['key']);
         }
 
