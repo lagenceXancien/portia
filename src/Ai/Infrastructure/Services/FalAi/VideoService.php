@@ -69,7 +69,8 @@ class VideoService implements VideoServiceInterface
 
         // Un lipsync, des bruitages, un agrandissement se paient selon la vidéo fournie.
         $inputSeconds = $this->inputSeconds($params);
-        $estimate = $this->calc->estimate($model, params: $params + ($inputSeconds !== null ? ['input_seconds' => $inputSeconds] : []));
+        $seconds = $inputSeconds !== null ? ['input_seconds' => $inputSeconds] : [];
+        $estimate = $this->calc->estimate($model, params: $params + $seconds);
         if ($this->billing !== null) {
             $this->billing->reserve($workspace, $estimate, $model);
         } else {
@@ -177,7 +178,8 @@ class VideoService implements VideoServiceInterface
 
             // 23/10: a card may send its default when nothing is chosen, where the provider's own
             // differs and costs more (FLUX Video Upscale: Faithful, fal applies Creative).
-            if (!array_key_exists($p['key'], $params) && !(($p['send_default'] ?? false) && array_key_exists('default', $p))) {
+            $sendsDefault = ($p['send_default'] ?? false) && array_key_exists('default', $p);
+            if (!array_key_exists($p['key'], $params) && !$sendsDefault) {
                 continue;
             }
 
@@ -385,7 +387,8 @@ class VideoService implements VideoServiceInterface
         $endpoint = $framesConfig['endpoint_reference'] ?? null;
         foreach ($card['config']['media_inputs'] ?? [] as $input) {
             $mimes = (array) ($input['mime'] ?? []);
-            $timed = $mimes !== [] && !array_filter($mimes, fn ($m) => !preg_match('#^(video|audio)/#', (string) $m));
+            $untimed = array_filter($mimes, fn ($mime) => !preg_match('#^(video|audio)/#', (string) $mime));
+            $timed = $mimes !== [] && !$untimed;
             if (
                 $timed
                 && $endpoint !== null
@@ -428,7 +431,7 @@ class VideoService implements VideoServiceInterface
             $prompt = preg_replace('/[@#]image(\d+)/i', '@Image$1', $prompt) ?? $prompt;
             $prompt = preg_replace_callback(
                 '/[@#](video|audio)(\d+)/i',
-                fn (array $m): string => '@' . ucfirst(strtolower($m[1])) . $m[2],
+                fn (array $match): string => '@' . ucfirst(strtolower($match[1])) . $match[2],
                 $prompt
             ) ?? $prompt;
         }
