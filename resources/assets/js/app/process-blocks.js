@@ -13,6 +13,8 @@ export const BLOCKS = {
     notify: { icon: 'bell', help: () => __('Tells a person, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
     end: { icon: 'flag', help: () => __('The process ends here.') },
+    // Written as a tag the engine cannot run yet (05/11): kept, in red, launching refused.
+    todo: { icon: 'hammer', help: () => __('This block is not built yet. Change it in the text, or remove it, before launching the process.') },
 };
 
 export function blockTitle(kind) {
@@ -25,6 +27,7 @@ export function blockTitle(kind) {
         notify: p__('process-block', 'Notify'),
         wait: p__('process-block', 'Wait'),
         end: p__('process-block', 'End'),
+        todo: p__('process-block', 'Not built yet'),
     }[kind] || kind;
 }
 
