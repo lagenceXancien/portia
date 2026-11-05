@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace Presentation\Services;
 
 use AgentWork\Application\AgentAudience;
+use Throwable;
 use WorkFolder\Application\WorkSystems\WorkSystemBlueprintGenerator;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * A process drawn by the AI from a sentence (trou n°13, lot 4). The drawing comes back unsaved:
- * the editor opens it for a person to read and save. Positions and Agents are named by the AI
- * and matched here to the workspace's own; a name it invents becomes « whoever launches ».
+ * A process drawn from text (trou n°13, lot 4; tags 05/11). The drawing comes back unsaved: the editor
+ * opens it for a person to read and save, with what Portia understood. Tags are applied as written
+ * (ProcessTags); free sentences go to the AI. Positions, people and Agents are matched by name to the
+ * workspace's own; a name that matches nothing becomes « whoever launches », and the notes say so.
  */
 class ProcessDrafts
 {
-    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end'];
+    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
+
+    /** @var list<array{level: string, text: string}> what shaping the drawing noticed */
+    private array $notes = [];
 
     public function __construct(
         private WorkSystemBlueprintGenerator $generator,
@@ -28,75 +33,159 @@ class ProcessDrafts
     public function draw(WorkspaceEntity $workspace, string $description, array $agents, string $locale): array
     {
         $positions = $this->audience->settings($workspace)['positions'] ?? [];
-        $answer = $this->generator->json($workspace, self::prompt($description, $positions, $agents, $locale));
+        $people = self::people($workspace);
+        if (!ProcessTags::has($description)) {
+            $answer = $this->generator->json($workspace, self::prompt($description, $positions, $agents, $locale));
 
-        return $this->shape($answer, $positions, $agents);
+            return $this->shape($answer, $positions, $agents, $people) + ['source' => $description];
+        }
+
+        $read = ProcessTags::read($description);
+        $notes = $read['notes'];
+        $proses = array_values(array_filter(array_column($read['segments'], 'prose')));
+        $translated = [];
+        if ($proses !== []) {
+            try {
+                $prompt = self::prosePrompt($read['segments'], $positions, $agents, $locale);
+                $translated = $this->generator->json($workspace, $prompt);
+            } catch (Throwable $error) {
+                error_log('process draft prose: ' . $error->getMessage());
+                $notes[] = ['level' => 'warn', 'text' => __('The AI could not read the free sentences: only the tags are drawn.')];
+            }
+        }
+        $steps = self::spliced($read['segments'], (array) ($translated['chunks'] ?? []));
+        $fromTags = count(array_filter(array_column($read['segments'], 'step')));
+        $answer = [
+            'name' => $read['name'] !== '' ? $read['name'] : (string) ($translated['name'] ?? ''),
+            'description' => $read['description'] !== '' ? $read['description'] : (string) ($translated['description'] ?? ''),
+            'steps' => $steps,
+        ];
+        $drawing = $this->shape($answer, $positions, $agents, $people);
+        $summary = __(':tags blocks read from the tags, :ai drawn by the AI from the sentences.', [
+            ':tags' => $fromTags, ':ai' => count($steps) - $fromTags,
+        ]);
+        $drawing['notes'] = [['level' => 'ok', 'text' => $summary], ...$notes, ...$drawing['notes']];
+
+        return $drawing + ['source' => $description];
     }
 
-    /** The AI's answer as a drawing: known blocks only, joined arrows, people matched, laid out left to right. */
-    public function shape(array $answer, array $positions, array $agents): array
+    /** The AI's answer (or the tags read) as a drawing: known blocks, joined arrows, people matched, laid out. */
+    public function shape(array $answer, array $positions, array $agents, array $people = []): array
     {
+        $this->notes = [];
         $nodes = [['id' => 'start', 'type' => 'start', 'label' => '', 'config' => []]];
-        foreach (array_slice((array) ($answer['steps'] ?? []), 0, 40) as $index => $step) {
+        foreach (array_slice((array) ($answer['steps'] ?? []), 0, 59) as $index => $step) {
             $step = (array) $step;
             $type = (string) ($step['type'] ?? '');
             if (!in_array($type, self::TYPES, true)) {
                 continue;
             }
+            $label = mb_substr(trim((string) ($step['label'] ?? '')), 0, 120);
             $nodes[] = [
-                'id' => 's' . $index, 'type' => $type,
-                'label' => mb_substr(trim((string) ($step['label'] ?? '')), 0, 120),
-                'config' => self::config($type, $step, $positions, $agents), 'key' => (string) ($step['id'] ?? $index),
+                'id' => 's' . $index, 'type' => $type, 'label' => $label,
+                'config' => $this->config($type, $step, $label, $positions, $agents, $people),
+                'key' => (string) (($step['id'] ?? '') !== '' ? $step['id'] : $index),
             ];
         }
         if (!in_array('end', array_column($nodes, 'type'), true)) {
             $nodes[] = ['id' => 'end', 'type' => 'end', 'label' => '', 'config' => [], 'key' => 'end'];
         }
 
-        $edges = self::edges($nodes, (array) ($answer['steps'] ?? []));
+        $edges = $this->edges($nodes, (array) ($answer['steps'] ?? []));
 
         return [
             'name' => mb_substr(trim((string) ($answer['name'] ?? '')), 0, 120),
             'description' => mb_substr(trim((string) ($answer['description'] ?? '')), 0, 500),
             'nodes' => self::laidOut($nodes, $edges),
             'edges' => $edges,
+            'notes' => $this->notes,
         ];
     }
 
-    private static function config(string $type, array $step, array $positions, array $agents): array
+    private function config(string $type, array $step, string $label, array $positions, array $agents, array $people): array
     {
-        $who = self::who((string) ($step['position'] ?? ''), $positions);
+        $named = (string) ($step['who'] ?? $step['position'] ?? '');
 
         return match ($type) {
-            'task', 'approval' => ['who' => $who, 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0)))],
-            'notify' => ['who' => $who, 'message' => mb_substr(trim((string) ($step['message'] ?? '')), 0, 1000)],
-            'agent' => [
-                'agent_id' => self::named((string) ($step['agent'] ?? ''), $agents) ?? ($agents[0]['id'] ?? ''),
-                'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
-                'credit_cap' => null,
+            'task', 'approval' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
             ],
+            'notify' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'message' => mb_substr(trim((string) ($step['message'] ?? '')), 0, 1000),
+            ],
+            'agent' => $this->agent($step, $label, $agents),
             // Or an event of the folder, as the editor offers (27/10).
             'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
                 ? ['event' => $step['event']]
-                : ['days' => max(0, min(365, (int) ($step['days'] ?? 1))), 'hours' => 0],
+                : self::waitTime($step),
+            'todo' => [
+                'title' => mb_substr((string) ($step['title'] ?? $label), 0, 60),
+                'tag' => mb_substr((string) ($step['tag'] ?? ''), 0, 2000),
+                'why' => mb_substr((string) ($step['why'] ?? ''), 0, 300),
+            ],
             default => [],
         };
     }
 
-    private static function who(string $position, array $positions): array
+    private static function waitTime(array $step): array
     {
-        $positionId = self::named($position, $positions);
+        $days = max(0, min(365, (int) ($step['days'] ?? 1)));
+        $hours = max(0, min(23, (int) ($step['hours'] ?? 0)));
 
-        return $positionId === null
-            ? ['type' => 'launcher', 'id' => null]
-            : ['type' => 'position', 'id' => $positionId];
+        return $days === 0 && $hours === 0 ? ['days' => 1, 'hours' => 0] : ['days' => $days, 'hours' => $hours];
+    }
+
+    private function agent(array $step, string $label, array $agents): array
+    {
+        $name = trim((string) ($step['agent'] ?? ''));
+        $agentId = self::named($name, $agents);
+        if ($agentId === null) {
+            $agentId = $agents[0]['id'] ?? '';
+            if ($name !== '' || $agentId === '') {
+                $this->notes[] = ['level' => 'warn', 'text' => $agentId === ''
+                    ? __('No Agent may work on its own yet for “:label”: choose one before saving.', [':label' => $label])
+                    : __('“:name” is not an Agent that may work on its own: “:label” got the first one, change it if needed.', [
+                        ':name' => $name, ':label' => $label,
+                    ])];
+            }
+        }
+        $cap = (float) ($step['credit_cap'] ?? 0);
+
+        return [
+            'agent_id' => $agentId,
+            'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
+            'credit_cap' => $cap > 0 ? $cap : null,
+        ];
+    }
+
+    private function who(string $name, string $label, array $positions, array $people): array
+    {
+        $name = trim(ltrim(trim($name), '@'));
+        if ($name === '' || $name === 'launcher') {
+            return ['type' => 'launcher', 'id' => null];
+        }
+        $positionId = self::named($name, $positions);
+        if ($positionId !== null) {
+            return ['type' => 'position', 'id' => $positionId];
+        }
+        $personId = self::named($name, $people);
+        if ($personId !== null) {
+            return ['type' => 'user', 'id' => $personId];
+        }
+        $this->notes[] = ['level' => 'warn', 'text' => __('“:name” is not a position or a person of the workspace: “:label” goes to whoever launches.', [
+            ':name' => $name, ':label' => $label,
+        ])];
+
+        return ['type' => 'launcher', 'id' => null];
     }
 
     private static function named(string $name, array $list): ?string
     {
-        $wanted = mb_strtolower(trim($name));
+        $wanted = ProcessTags::plain($name);
         foreach ($list as $item) {
-            if ($wanted !== '' && mb_strtolower(trim((string) $item['name'])) === $wanted) {
+            if ($wanted !== '' && ProcessTags::plain((string) $item['name']) === $wanted) {
                 return (string) $item['id'];
             }
         }
@@ -106,13 +195,23 @@ class ProcessDrafts
 
     /**
      * Each step leads to the next one unless it names where it goes; a yes / no step names
-     * both (« yes » and « no »), the « no » usually going back to an earlier step.
+     * both (« yes » and « no »), the « no » usually going back to an earlier step. A block not
+     * built yet keeps its named answers as labelled arrows.
      */
-    private static function edges(array $nodes, array $steps): array
+    private function edges(array $nodes, array $steps): array
     {
         $byKey = array_column($nodes, 'id', 'key');
         $edges = [['from' => 'start', 'to' => $nodes[1]['id'] ?? 'end', 'port' => 'next']];
         $count = count($nodes);
+        $target = function (string $named, ?string $otherwise, string $label) use ($byKey): ?string {
+            if ($named !== '' && !isset($byKey[$named])) {
+                $this->notes[] = ['level' => 'warn', 'text' => __('“#:ref” is not a mark of this text: “:label” goes on to the next block.', [
+                    ':ref' => $named, ':label' => $label,
+                ])];
+            }
+
+            return $byKey[$named] ?? $otherwise;
+        };
         for ($index = 1; $index < $count; ++$index) {
             $node = $nodes[$index];
             if ($node['type'] === 'end') {
@@ -120,12 +219,21 @@ class ProcessDrafts
             }
             $following = $nodes[$index + 1]['id'] ?? null;
             $step = (array) ($steps[(int) substr($node['id'], 1)] ?? []);
+            if ($node['type'] === 'todo' && !empty($step['branches'])) {
+                foreach ($step['branches'] as [$answer, $ref]) {
+                    $to = $target((string) $ref, $following, $node['label']);
+                    if ($to !== null && $to !== $node['id']) {
+                        $edges[] = ['from' => $node['id'], 'to' => $to, 'port' => 'next', 'label' => mb_substr((string) $answer, 0, 60)];
+                    }
+                }
+                continue;
+            }
             $ports = in_array($node['type'], ProcessTemplates::GATES, true) ? ['yes', 'no'] : ['next'];
             foreach ($ports as $port) {
                 $named = (string) ($step[$port === 'next' ? 'then' : $port] ?? '');
-                $target = $byKey[$named] ?? ($port === 'no' ? null : $following);
-                if ($target !== null && $target !== $node['id']) {
-                    $edges[] = ['from' => $node['id'], 'to' => $target, 'port' => $port];
+                $to = $target($named, $port === 'no' ? null : $following, $node['label']);
+                if ($to !== null && $to !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $to, 'port' => $port];
                 }
             }
         }
@@ -158,13 +266,75 @@ class ProcessDrafts
         return $nodes;
     }
 
-    private static function prompt(string $description, array $positions, array $agents, string $locale): string
+    /**
+     * The steps in the order of the text: the tags' as read, each sentence's as the AI drew them. The
+     * AI's ids are prefixed so they never take a tag's mark; its arrows to a tag's mark are kept.
+     */
+    private static function spliced(array $segments, array $chunks): array
     {
-        $names = static fn (array $list): string => $list === []
+        $steps = [];
+        $chunk = 0;
+        foreach ($segments as $segment) {
+            if (isset($segment['step'])) {
+                $steps[] = $segment['step'];
+                continue;
+            }
+            $drawn = array_values(array_filter((array) ($chunks[$chunk] ?? []), 'is_array'));
+            $own = array_filter(array_map(static fn (array $step): string => (string) ($step['id'] ?? ''), $drawn));
+            $rename = static fn (mixed $ref): string => in_array((string) $ref, $own, true) ? 'p' . $chunk . '-' . $ref : (string) $ref;
+            foreach ($drawn as $step) {
+                foreach (['id', 'then', 'yes', 'no'] as $key) {
+                    if (isset($step[$key])) {
+                        $step[$key] = $rename($step[$key]);
+                    }
+                }
+                $steps[] = $step;
+            }
+            ++$chunk;
+        }
+
+        return $steps;
+    }
+
+    private static function people(WorkspaceEntity $workspace): array
+    {
+        $people = [];
+        foreach ([$workspace->getOwner(), ...$workspace->getUsers()] as $person) {
+            $people[] = [
+                'id' => (string) $person->getId(),
+                'name' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value),
+            ];
+        }
+
+        return $people;
+    }
+
+    private static function names(array $list): string
+    {
+        return $list === []
             ? '(none)'
             : implode(', ', array_map(static fn (array $item): string => (string) $item['name'], $list));
-        $positionNames = $names($positions);
-        $agentNames = $names($agents);
+    }
+
+    private static function types(): string
+    {
+        return <<<TYPES
+            - "task": a person does something. Add "position" (one of the positions below, or "") and "due_days".
+            - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
+            - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
+            - "client": wait for the client's answer to a presentation. Add "yes" and "no".
+            - "notify": tell a person. Add "position" and "message".
+            - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
+              "meeting.transcribed", "folder.document_added" or "folder.created").
+            - "end": the process ends.
+            TYPES;
+    }
+
+    private static function prompt(string $description, array $positions, array $agents, string $locale): string
+    {
+        $positionNames = self::names($positions);
+        $agentNames = self::names($agents);
+        $types = self::types();
 
         return <<<PROMPT
             You draw a work process for an agency, as JSON only, no prose.
@@ -175,16 +345,50 @@ class ProcessDrafts
             Return {"name": "...", "description": "one sentence", "steps": [...]}, the steps in order.
             Each step: {"id": "short-id", "type": "...", "label": "a few words", ...}.
             Types:
-            - "task": a person does something. Add "position" (one of the positions below, or "") and "due_days".
-            - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
-            - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
-            - "client": wait for the client's answer to a presentation. Add "yes" and "no".
-            - "notify": tell a person. Add "position" and "message".
-            - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
-              "meeting.transcribed", "folder.document_added" or "folder.created").
-            - "end": the process ends.
+            {$types}
             A step goes on to the next one, unless it says "then": "id". A refusal ("no") usually goes back
             to the step that must be redone. Keep it short: 4 to 12 steps.
+
+            Positions of the workspace: {$positionNames}
+            Agents that may work alone: {$agentNames}
+            PROMPT;
+    }
+
+    /** The free sentences only: the tagged steps are fixed, shown for context and as targets of arrows. */
+    private static function prosePrompt(array $segments, array $positions, array $agents, string $locale): string
+    {
+        $lines = [];
+        $chunk = 0;
+        foreach ($segments as $segment) {
+            if (isset($segment['step'])) {
+                $step = $segment['step'];
+                $lines[] = 'FIXED STEP ' . json_encode(
+                    ['id' => $step['id'] ?: null, 'type' => $step['type'], 'label' => $step['label']],
+                    JSON_UNESCAPED_UNICODE,
+                );
+                continue;
+            }
+            $lines[] = 'SENTENCES #' . $chunk++ . ': ' . $segment['prose'];
+        }
+        $text = implode("\n", $lines);
+        $positionNames = self::names($positions);
+        $agentNames = self::names($agents);
+        $types = self::types();
+
+        return <<<PROMPT
+            A person writes a work process as text. Some steps are already fixed; never change, repeat or
+            remove them. Turn only each group of SENTENCES into the steps it describes, as JSON only, no prose.
+            Write every label, message and instruction in this language: {$locale}.
+
+            {$text}
+
+            Return {"name": "...", "description": "one sentence", "chunks": [[...], [...]]}: one list of steps
+            per group of SENTENCES, in order ({$chunk} lists). A group that only gives context, or repeats a
+            fixed step, gets an empty list. Each step: {"id": "short-id", "type": "...", "label": "a few words", ...}.
+            Types:
+            {$types}
+            A step goes on to the next one in the text, unless it says "then": "id"; an id may be a fixed
+            step's id.
 
             Positions of the workspace: {$positionNames}
             Agents that may work alone: {$agentNames}
