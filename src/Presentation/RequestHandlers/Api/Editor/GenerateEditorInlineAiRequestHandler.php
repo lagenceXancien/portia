@@ -21,6 +21,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 
+/**
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ */
 #[Route(path: '/[uuid:id]/inline-ai', method: RequestMethod::POST)]
 class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestHandlerInterface
 {
@@ -29,6 +32,7 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
     /** The page's text the AI reads for reference: cut past this, never refused (same cap as an import). */
     private const DOCUMENT_CONTEXT_MAX = 200_000;
 
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) one service per concern */
     public function __construct(
         private LibraryItemAccessControl $accessControl,
         private Dispatcher $dispatcher,
@@ -74,7 +78,8 @@ class GenerateEditorInlineAiRequestHandler extends EditorApi implements RequestH
             'action' => (string) $payload->action,
             'selection' => (string) ($payload->selection ?? ''),
             'block' => (string) ($payload->block_markdown ?? ''),
-            // ponytail: cut from the start; a target past the cap loses its surroundings. Keep the passage around it if that matters.
+            // ponytail: cut from the start; a target past the cap loses its surroundings.
+            // Keep the passage around it if that matters.
             'document' => mb_substr(
                 (string) ($payload->document_context ?? $document->getContent()->value ?? ''),
                 0,
