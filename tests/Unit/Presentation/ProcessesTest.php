@@ -159,6 +159,54 @@ final class ProcessesTest extends TestCase
         self::assertSame((string) $owner->getId(), $step['assignee']);
     }
 
+    /** 05/11: a choice follows the arrow of the answer picked; closed by hand without one, the run stops. */
+    public function testAChoiceFollowsTheArrowOfTheAnswerPicked(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'start' => 'next',
+            'end' => 'end',
+            'choice' => 'option-1',
+            default => 'next',
+        });
+        $drawing = [
+            'name' => 'BU',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('bu', 'choice', ['who' => ['type' => 'launcher'], 'options' => ['Corporate', 'Pas de suite']]),
+                self::node('brief', 'task'),
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'bu'],
+                ['from' => 'bu', 'to' => 'brief', 'port' => 'option-0'],
+                ['from' => 'bu', 'to' => 'end', 'port' => 'option-1'],
+                ['from' => 'brief', 'to' => 'end'],
+            ],
+        ];
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), $drawing);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame('done', $run['status']);
+        self::assertArrayNotHasKey('brief', $run['payload']['steps']);
+        self::assertSame('Pas de suite', $run['payload']['edges'][2]['label']);
+
+        $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+        $task->method('getStatus')->willReturn(\WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus::DONE);
+        $task->method('getMetadata')->willReturnOnConsecutiveCalls(['process_choice' => 1], []);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $real = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class), $this->createMock(TaskNotices::class), $store,
+            $this->createMock(EntityManagerInterface::class));
+        $node = ['type' => 'choice'];
+        $taskId = '00000000-0000-0000-0000-000000000001';
+        self::assertSame('option-1', $real->outcome($node, ['task_id' => $taskId], [$folder]));
+        self::assertSame('!no_choice', $real->outcome($node, ['task_id' => $taskId], [$folder]));
+    }
+
     private function engine(): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);

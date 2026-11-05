@@ -26,6 +26,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  * Branches run side by side; a block reached again (a « no » looping back) starts again.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 class ProcessRuns
 {
@@ -103,19 +104,8 @@ class ProcessRuns
     /** Yes or no on an approval step: by the person it was given to, or whoever launched the run. */
     public function decide(array $run, string $nodeId, UserEntity $user, bool $approve, string $reason): array
     {
-        $step = $run['payload']['steps'][$nodeId] ?? null;
-        $node = $run['payload']['nodes'][$nodeId] ?? null;
-        $waiting = $run['status'] === 'active'
-            && ($node['type'] ?? '') === 'approval'
-            && ($step['status'] ?? '') === 'active';
-        if (!$waiting) {
-            throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
-        }
-        $task = $this->tasks->ofId(new Id((string) $step['task_id']));
+        $task = $this->waitingTask($run, $nodeId, 'approval', $user);
         $userId = (string) $user->getId();
-        if ((string) $task->getAssignee()?->getId() !== $userId && $run['payload']['launcher_id'] !== $userId) {
-            throw new ValidationException(__('Only the person this step was given to answers it.'), 'node');
-        }
         $metadata = (array) $task->getMetadata();
         $task->setMetadata($metadata + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
@@ -124,6 +114,24 @@ class ProcessRuns
         if ($approve) {
             $this->missionEvents?->taskCompleted($task);
         }
+
+        return $this->advance($run);
+    }
+
+    /** One of the named answers of a choice step (05/11), by the same people as an approval. */
+    public function choose(array $run, string $nodeId, UserEntity $user, int $option, string $reason): array
+    {
+        $task = $this->waitingTask($run, $nodeId, ProcessTemplates::CHOICE, $user);
+        if (!isset($run['payload']['nodes'][$nodeId]['config']['options'][$option])) {
+            throw new ValidationException(__('This answer is not one of the step’s.'), 'option');
+        }
+        $metadata = (array) $task->getMetadata();
+        $task->setMetadata($metadata + [
+            'process_choice' => $option, 'process_reason' => mb_substr(trim($reason), 0, 1000),
+            'process_by' => (string) $user->getId(),
+        ])->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
 
         return $this->advance($run);
     }
@@ -213,6 +221,26 @@ class ProcessRuns
         $this->missionEvents?->folderCreated($project);
 
         return $project;
+    }
+
+    /** The task of a step that waits for this person's answer. */
+    private function waitingTask(array $run, string $nodeId, string $type, UserEntity $user): WorkFolderTaskEntity
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? null;
+        $node = $run['payload']['nodes'][$nodeId] ?? null;
+        $waiting = $run['status'] === 'active'
+            && ($node['type'] ?? '') === $type
+            && ($step['status'] ?? '') === 'active';
+        if (!$waiting) {
+            throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
+        }
+        $task = $this->tasks->ofId(new Id((string) $step['task_id']));
+        $userId = (string) $user->getId();
+        if ((string) $task->getAssignee()?->getId() !== $userId && $run['payload']['launcher_id'] !== $userId) {
+            throw new ValidationException(__('Only the person this step was given to answers it.'), 'node');
+        }
+
+        return $task;
     }
 
     /** @return array{0: WorkFolderEntity, 1: WorkFolderEntity, 2: UserEntity} */

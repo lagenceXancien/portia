@@ -36,6 +36,7 @@ const newId = (kind) => kind + '-' + Math.random().toString(36).slice(2, 8);
 function BlockNode({ data, selected }) {
     const block = BLOCKS[data.kind];
     const gate = data.kind === 'approval' || data.kind === 'client';
+    const options = data.kind === 'choice' ? (data.config.options || []) : [];
     const todo = data.kind === 'todo';
     const frame = todo ? 'border-dashed border-failure bg-failure/10 text-failure' : 'bg-main';
     return (
@@ -58,14 +59,25 @@ function BlockNode({ data, selected }) {
                     </div>
                 </>
             )}
-            {!gate && data.kind !== 'end' && <Handle type="source" position={Position.Right} />}
+            {options.length > 0 && (
+                <div className="flex flex-col gap-1 mt-2">
+                    {options.map((option, index) => (
+                        <div key={index} className="relative pe-3 text-xs text-end text-content-dimmed truncate">
+                            {option}
+                            <Handle id={`option-${index}`} type="source" position={Position.Right} style={{ top: '50%', right: -13 }} />
+                        </div>
+                    ))}
+                </div>
+            )}
+            {!gate && data.kind !== 'end' && data.kind !== 'choice' && <Handle type="source" position={Position.Right} />}
         </div>
     );
 }
 
 const nodeTypes = { block: BlockNode };
 
-function edgeLabel(port) {
+function edgeLabel(port, node) {
+    if (port?.startsWith('option-')) return node?.data.config.options?.[Number(port.slice(7))];
     return port === 'yes' ? p__('process', 'Yes') : port === 'no' ? p__('process', 'No') : undefined;
 }
 
@@ -148,8 +160,34 @@ function NumberField({ label, value, min = 0, max, onChange }) {
     );
 }
 
+/** The answers of a choice (05/11): 2 to 8, each one an exit of the block. */
+function OptionsField({ options, onChange, onRemove }) {
+    const set = (index, value) => onChange(options.map((option, at) => (at === index ? value : option)));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{p__('label', 'Answers')}</label>
+            {options.map((option, index) => (
+                <div key={index} className="flex gap-2 items-center">
+                    <input className="input nodrag grow" value={option} maxLength={60} onChange={(event) => set(index, event.target.value)} />
+                    {options.length > 2 && (
+                        <button type="button" className="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onRemove(index)}>
+                            <i className="ti ti-x"></i>
+                        </button>
+                    )}
+                </div>
+            ))}
+            {options.length < 8 && (
+                <button type="button" className="button button-outline button-sm" onClick={() => onChange([...options, ''])}>
+                    <i className="ti ti-plus"></i> {p__('button', 'Add an answer')}
+                </button>
+            )}
+            <p className="text-xs text-content-dimmed">{__('Join each answer to the block it leads to.')}</p>
+        </div>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
-function BlockPanel({ node, choices, agents, onChange, onRemove }) {
+function BlockPanel({ node, choices, agents, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
     const set = (changes) => onChange({ config: { ...config, ...changes } });
     return (
@@ -171,10 +209,11 @@ function BlockPanel({ node, choices, agents, onChange, onRemove }) {
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />
                 </div>
             )}
-            {(kind === 'task' || kind === 'approval' || kind === 'notify') && (
+            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'notify') && (
                 <WhoField who={config.who} choices={choices} onChange={(who) => set({ who })} />
             )}
-            {(kind === 'task' || kind === 'approval') && (
+            {kind === 'choice' && <OptionsField options={config.options || []} onChange={(options) => set({ options })} onRemove={onRemoveOption} />}
+            {(kind === 'task' || kind === 'approval' || kind === 'choice') && (
                 <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0 })} />
             )}
             {kind === 'notify' && (
@@ -249,19 +288,23 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
     const [selectedId, setSelectedId] = useState(null);
     const [saving, setSaving] = useState(false);
     const selected = nodes.find((node) => node.id === selectedId);
+    // A choice's arrows read its answers as they are now, renamed or not.
+    const shownEdges = useMemo(() => edges.map((edge) => (edge.sourceHandle?.startsWith('option-')
+        ? { ...edge, label: edgeLabel(edge.sourceHandle, nodes.find((node) => node.id === edge.source)) }
+        : edge)), [edges, nodes]);
 
     const onConnect = useCallback((connection) => setStale(true) || setEdges((current) => addEdge({
         ...connection,
         id: `${connection.source}-${connection.sourceHandle || 'next'}-${connection.target}`,
-        label: edgeLabel(connection.sourceHandle),
+        label: edgeLabel(connection.sourceHandle, nodes.find((node) => node.id === connection.source)),
         markerEnd: { type: MarkerType.ArrowClosed },
-    }, current)), [setEdges]);
+    }, current)), [setEdges, nodes]);
 
     const add = (kind) => {
         const count = nodes.length;
         const node = {
             id: newId(kind), type: 'block', position: { x: 240 + (count % 4) * 40, y: 40 + (count % 6) * 50 },
-            data: { kind, label: '', config: kind === 'wait' ? { days: 1, hours: 0 } : {}, who: null },
+            data: { kind, label: '', config: { wait: { days: 1, hours: 0 }, choice: { options: ['', ''] } }[kind] || {}, who: null },
         };
         setNodes((current) => [...current, node]);
         setSelectedId(node.id);
@@ -273,6 +316,20 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
         const data = { ...node.data, ...changes };
         return { ...node, data: { ...data, who: whoText(data.config?.who, choices) } };
     }));
+
+    // An answer removed takes its arrow with it; the answers after it move up, and their arrows too.
+    const removeOption = (index) => {
+        const options = (selected.data.config.options || []).filter((_, at) => at !== index);
+        change({ config: { ...selected.data.config, options } });
+        setEdges((current) => current.flatMap((edge) => {
+            if (edge.source !== selectedId || !edge.sourceHandle?.startsWith('option-')) return [edge];
+            const at = Number(edge.sourceHandle.slice(7));
+            if (at === index) return [];
+            if (at < index) return [edge];
+            const port = `option-${at - 1}`;
+            return [{ ...edge, sourceHandle: port, id: `${edge.source}-${port}-${edge.target}` }];
+        }));
+    };
 
     const remove = () => {
         setNodes((current) => current.filter((node) => node.id !== selectedId));
@@ -373,7 +430,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                 <div className="min-w-0 grow process-canvas">
                     <ReactFlow
                         nodes={nodes}
-                        edges={edges}
+                        edges={shownEdges}
                         nodeTypes={nodeTypes}
                         onNodesChange={canManage ? onNodesChange : undefined}
                         onEdgesChange={canManage ? onEdgesChange : undefined}
@@ -394,7 +451,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-80 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} agents={agents} onChange={change} onRemove={remove} />
+                        <BlockPanel node={selected} choices={choices} agents={agents} onChange={change} onRemove={remove} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

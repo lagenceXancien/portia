@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 class ProcessDrafts
 {
-    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo'];
+    private const TYPES = ['task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice'];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
     /** @var list<array{level: string, text: string}> what shaping the drawing noticed */
@@ -130,6 +130,14 @@ class ProcessDrafts
             'notify' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'message' => mb_substr(trim((string) ($step['message'] ?? '')), 0, 1000),
+            ],
+            'choice' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'options' => array_slice(array_values(array_unique(array_map(
+                    static fn (array $branch): string => mb_substr(trim((string) $branch[0]), 0, 60),
+                    (array) ($step['branches'] ?? []),
+                ))), 0, 8),
             ],
             'agent' => $this->agent($step, $label, $agents),
             // Or an event of the folder, as the editor offers (27/10).
@@ -241,14 +249,14 @@ class ProcessDrafts
             }
             $following = $nodes[$index + 1]['id'] ?? null;
             $step = (array) ($steps[(int) substr($node['id'], 1)] ?? []);
-            if ($node['type'] === 'todo' && !empty($step['branches'])) {
+            if (in_array($node['type'], ['todo', 'choice'], true) && !empty($step['branches'])) {
+                $options = $node['config']['options'] ?? [];
                 foreach ($step['branches'] as [$answer, $ref]) {
                     $goal = $target((string) $ref, $following, $node['label']);
+                    $answer = mb_substr(trim((string) $answer), 0, 60);
+                    $port = $node['type'] === 'choice' ? 'option-' . array_search($answer, $options, true) : 'next';
                     if ($goal !== null && $goal !== $node['id']) {
-                        $edges[] = [
-                            'from' => $node['id'], 'to' => $goal, 'port' => 'next',
-                            'label' => mb_substr((string) $answer, 0, 60),
-                        ];
+                        $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port, 'label' => $answer];
                     }
                 }
                 continue;
@@ -373,6 +381,8 @@ class ProcessDrafts
             - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
+            - "choice": a person picks one of several named answers. Add "position" and "branches":
+              [["answer", "id of the step to go to"], ...], at least two.
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").

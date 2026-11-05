@@ -49,6 +49,13 @@
 				</a>
 
 				{# A process's approval (trou n°13): answered here too, with the reason the folder's tab asks for. #}
+				<template x-if="isChoice(task)">
+					<div class="flex flex-wrap gap-2 items-center basis-full ps-9">
+						<template x-for="(option, index) in task.metadata.process_options" :key="index">
+							<button type="button" class="button button-sm button-outline" :disabled="busy" @click="choose(task, index)" x-text="option"></button>
+						</template>
+					</div>
+				</template>
 				<template x-if="isApproval(task)">
 					<div class="flex flex-wrap gap-2 items-center basis-full ps-9">
 						<input type="text" class="input grow" maxlength="1000"

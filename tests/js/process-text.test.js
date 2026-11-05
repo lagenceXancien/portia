@@ -46,6 +46,27 @@ describe('process text', () => {
         expect(lines[lines.length - 1]).toBe('[End #stop]');
     });
 
+    it('writes a choice with one « if » per answer (lot 2)', () => {
+        const text = toText({
+            name: 'BU',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'c', type: 'choice', label: 'Quelle BU ?', config: { who: { type: 'position', id: 'pos-bum' }, options: ['Corporate', 'Pas de suite'] } },
+                { id: 'b', type: 'task', label: 'Lire le brief', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'c', port: 'next' },
+                { from: 'c', to: 'b', port: 'option-0' },
+                { from: 'c', to: 'e', port: 'option-1' },
+                { from: 'b', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        expect(text).toContain('[Choice : Quelle BU ? ; who : @BUM ; if « Corporate » → #lire-le ; if « Pas de suite » → #');
+        expect(text).toContain('[Task #lire-le : Lire le brief');
+    });
+
     it('colours a known block, and an unknown one in red', () => {
         expect(highlighted('[Task : x]')).toContain('text-blue-600');
         expect(highlighted('[Choix : x]')).toContain('text-failure');
