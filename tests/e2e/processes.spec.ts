@@ -136,3 +136,68 @@ test('A new process can start from the lead-to-kick-off model, which asks for it
   await expect(page.getByText('Choisissez l’Agent et sa consigne pour « Préparer la note de découverte ».')).toBeVisible({ timeout: 30000 });
   expect(errors).toEqual([]);
 });
+
+// 05/11, lot 1 : un processus écrit en balises est dessiné tel qu'écrit ; un bloc pas encore construit
+// reste en rouge, s'enregistre, mais ne se lance pas.
+test('A process written with tags is drawn as written, with what Portia understood, and a red block refuses the launch', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect balisé ${Date.now()}`;
+
+  await page.goto('/app/processes');
+  await page.getByRole('button', { name: 'Nouveau processus' }).click({ timeout: 30000 });
+  const brief = page.locator('#process-brief');
+
+  // Typing « [ » suggests the blocks; choosing one writes its tag.
+  await brief.click();
+  await brief.pressSequentially('[Vali');
+  await expect(page.getByRole('option', { name: /Validation/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/8-suggestions.png', fullPage: true });
+  await page.keyboard.press('Enter');
+  await expect(brief).toHaveValue('[Validation : ');
+
+  await brief.fill([
+    `[Processus : ${name}]`,
+    '[Tâche #dossier : Créer le dossier ; qui : @lanceur ; délai : 1 jour]',
+    '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
+    '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; relance : tous les 3 jours]',
+    '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
+    '[Attendre : 2 jours]',
+    '[Fin #stop]',
+  ].join('\n'));
+  await page.getByRole('button', { name: 'Dessiner' }).click();
+
+  for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
+    await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
+  }
+  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).toContainText('Pas encore construit');
+  await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
+  await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
+  await expect(page.getByText('6 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Le bloc « Choix » n’est pas encore construit.' })).toBeVisible();
+  await expect(page.getByText('Le réglage « relance » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
+
+  // Saved with its red block and its text.
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Le processus est enregistré.')).toBeVisible({ timeout: 30000 });
+  const saved = (await (await page.request.get('/api/processes')).json()).data.find((item: { name: string }) => item.name === name);
+  expect(saved.source).toContain('[Choix : Quelle BU ?');
+  expect(saved.edges.filter((edge: { label?: string }) => edge.label).map((edge: { label: string }) => edge.label).sort()).toEqual(['Corporate', 'Pas de suite']);
+
+  // Not launched while a red block remains.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const launch = await page.request.post(`/api/work-folders/${client.id}/processes`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: saved.id },
+  });
+  expect(launch.status()).toBe(400);
+  expect((await launch.json()).message).toBe('Ce Processus contient encore des blocs pas encore construits, en rouge. Remplacez-les ou retirez-les avant de le lancer.');
+
+  // Reopened after saving, « See as text » shows the text it was written with.
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Choix : Quelle BU \?/);
+  expect(errors).toEqual([]);
+});
