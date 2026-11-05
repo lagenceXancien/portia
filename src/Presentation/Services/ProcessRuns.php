@@ -49,8 +49,11 @@ class ProcessRuns
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $process = $this->templates->get($processId, $workspaceId)['payload'];
-        if (ProcessTemplates::hasTodo($process)) {
-            $message = __('This process still has blocks that are not built yet, in red. Replace or remove them before launching it.');
+        if (in_array(ProcessTemplates::TODO, array_column($process['nodes'] ?? [], 'type'), true)) {
+            $message = __(
+                'This process still has blocks that are not built yet, in red. '
+                    . 'Replace or remove them before launching it.',
+            );
             throw new ValidationException($message, 'id');
         }
         try {

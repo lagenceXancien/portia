@@ -12,6 +12,9 @@ namespace Presentation\Services;
  * dropped in silence.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+ * @SuppressWarnings(PHPMD.NPathComplexity)
+ * @SuppressWarnings(PHPMD.ElseExpression)
  */
 final class ProcessTags
 {
@@ -51,6 +54,9 @@ final class ProcessTags
         'dossier' => 'folder.created', 'folder' => 'folder.created',
     ];
     private const REF = '[\p{L}\p{N}_-]+';
+    private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
+    /** Settings planned for later lots: read as settings, noted, left out. */
+    private const LATER_KEYS = ['etape du dossier', 'folder stage', 'relance', 'si retard', 'avec', 'joindre', 'sur'];
     private const ARROW = '(?:→|->)';
 
     /** Whether the text holds at least one tag of a block Portia knows or plans. */
@@ -72,7 +78,7 @@ final class ProcessTags
                 $prose .= $piece['prose'];
                 continue;
             }
-            if (trim($prose) !== '') {
+            if (self::says($prose)) {
                 $read['segments'][] = ['prose' => trim($prose)];
             }
             $prose = '';
@@ -81,11 +87,17 @@ final class ProcessTags
                 $read['segments'][] = ['step' => $step];
             }
         }
-        if (trim($prose) !== '') {
+        if (self::says($prose)) {
             $read['segments'][] = ['prose' => trim($prose)];
         }
 
         return $read;
+    }
+
+    /** Free text worth reading: a word of three letters at least, not a stray « @ » or bracket. */
+    private static function says(string $prose): bool
+    {
+        return preg_match('/\p{L}{3}/u', $prose) === 1;
     }
 
     /** Lower case, no accents, straight apostrophes: how names and keys are compared. */
@@ -187,9 +199,12 @@ final class ProcessTags
         $label = trim($head[3] ?? '');
         $type = self::BLOCKS[self::plain($title)] ?? null;
         if (str_contains($tag, '[')) {
-            return self::todo($raw, $title, $ref, $then, [], __('“:tag” holds other blocks: not built yet.', [':tag' => $title]), $read);
+            $why = __('“:tag” holds other blocks: not built yet.', [':tag' => $title]);
+
+            return self::todo($raw, $title, $ref, $then, [], $why, $read);
         }
-        if ($label !== '' && preg_match('/^([^:«]{1,40}?)\s*:\s*(.*)$/su', $label, $setting) && self::isKey($setting[1])) {
+        $setting = [];
+        if ($label !== '' && preg_match(self::SETTING, $label, $setting) && self::isKey($setting[1])) {
             array_unshift($parts, $label);
             $label = '';
         }
@@ -201,16 +216,20 @@ final class ProcessTags
             if ($part === '') {
                 continue;
             }
-            if (preg_match('/^(?:si|if)\s+(oui|non|yes|no)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu', $part, $match)) {
+            $answer = '/^(?:si|if)\s+(oui|non|yes|no)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
+            $named = '/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su';
+            if (preg_match($answer, $part, $match)) {
                 $step[in_array(mb_strtolower($match[1]), ['oui', 'yes'], true) ? 'yes' : 'no'] = $match[2];
             } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
                 $step['then'] = $match[1];
-            } elseif (preg_match('/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su', $part, $match)) {
+            } elseif (preg_match($named, $part, $match)) {
                 $branches[] = [$match[1], $match[2] ?? ''];
-            } elseif (preg_match('/^([^:«]{1,40}?)\s*:\s*(.*)$/su', $part, $match)) {
+            } elseif (preg_match(self::SETTING, $part, $match)) {
                 $todo ??= self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
             } else {
-                $read['notes'][] = ['level' => 'warn', 'text' => __('“:part” in “:tag” was not understood: left out.', [':part' => $part, ':tag' => $title])];
+                self::warn($read, __('“:part” in “:tag” was not understood: left out.', [
+                    ':part' => $part, ':tag' => $title,
+                ]));
             }
         }
         if ($type === 'process') {
@@ -259,7 +278,7 @@ final class ProcessTags
                 $length = self::duration($value);
                 $step['due_days'] = $length === null ? 0 : $length[0];
                 if ($length === null) {
-                    $read['notes'][] = ['level' => 'warn', 'text' => __('“:value” is not a length of time: no due date.', [':value' => $value])];
+                    self::warn($read, __('“:value” is not a length of time: no due date.', [':value' => $value]));
                 }
                 break;
             case 'agent':
@@ -286,7 +305,9 @@ final class ProcessTags
                 }
                 break;
             default:
-                $read['notes'][] = ['level' => 'warn', 'text' => __('The setting “:key” of “:tag” is not built yet: left out.', [':key' => $written, ':tag' => $title])];
+                self::warn($read, __('The setting “:key” of “:tag” is not built yet: left out.', [
+                    ':key' => $written, ':tag' => $title,
+                ]));
         }
 
         return null;
@@ -304,14 +325,19 @@ final class ProcessTags
         foreach (self::EVENTS as $word => $event) {
             if (preg_match('/\b' . $word . '/u', $plain)) {
                 if (preg_match('/\b(dans|in)\b/u', $plain)) {
-                    $read['notes'][] = ['level' => 'warn', 'text' => __('“:label” waits in the whole folder: a precise sub-folder is not built yet.', [':label' => $what])];
+                    self::warn($read, __(
+                        '“:label” waits in the whole folder: a precise sub-folder is not built yet.',
+                        [':label' => $what],
+                    ));
                 }
 
                 return $step + ['event' => $event];
             }
         }
 
-        return self::todo($raw, $title, $step['id'], $step['then'], [], __('Waiting for “:label” is not built yet.', [':label' => $what]), $read, $what);
+        $why = __('Waiting for “:label” is not built yet.', [':label' => $what]);
+
+        return self::todo($raw, $title, $step['id'], $step['then'], [], $why, $read, $what);
     }
 
     private static function todo(
@@ -332,12 +358,17 @@ final class ProcessTags
         ];
     }
 
+    private static function warn(array &$read, string $text): void
+    {
+        $read['notes'][] = ['level' => 'warn', 'text' => $text];
+    }
+
     private static function isKey(string $key): bool
     {
         $plain = self::plain($key);
 
         return isset(self::KEYS[$plain]) || in_array($plain, self::CHANGES_MEANING, true)
-            || in_array($plain, ['etape du dossier', 'folder stage', 'relance', 'si retard', 'avec', 'joindre', 'sur'], true);
+            || in_array($plain, self::LATER_KEYS, true);
     }
 
     /** `;` outside « quoted text » and outside nested tags. */

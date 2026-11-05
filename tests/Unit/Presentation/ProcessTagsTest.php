@@ -143,6 +143,23 @@ final class ProcessTagsTest extends TestCase
         self::assertSame([], array_filter($drawing['notes'], static fn (array $note): bool => $note['level'] !== 'ok'));
     }
 
+    /** Seen on the recette (05/11): for a stray « @ » the AI drew the tagged steps again. */
+    public function testTheAiNeverDoublesATaggedStep(): void
+    {
+        $read = ProcessTags::read("Quand un prospect arrive, on ouvre son dossier.\n[Tâche #reco : Écrire la reco]\n[Choix : Quelle BU ?]\n[Fin #fin]\n@");
+        self::assertCount(1, array_filter(array_column($read['segments'], 'prose')));
+
+        $spliced = (new ReflectionClass(ProcessDrafts::class))->getMethod('spliced');
+        $steps = $spliced->invoke(null, $read['segments'], [[
+            ['id' => 'open', 'type' => 'task', 'label' => 'Ouvrir le dossier'],
+            ['id' => 'again', 'type' => 'task', 'label' => 'écrire la reco'],
+            ['id' => 'bu', 'type' => 'todo', 'label' => 'Autre chose'],
+            ['id' => 'end', 'type' => 'end', 'label' => 'Fin'],
+        ]]);
+
+        self::assertSame(['Ouvrir le dossier', 'Écrire la reco', 'Quelle BU ?', ''], array_column($steps, 'label'));
+    }
+
     public function testTextWithoutTagsStillGoesToTheAi(): void
     {
         self::assertFalse(ProcessTags::has('Quand un client signe, le chef de projet ouvre le projet.'));
