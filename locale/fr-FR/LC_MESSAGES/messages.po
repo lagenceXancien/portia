@@ -48400,3 +48400,40 @@ msgstr "Voir en texte"
 msgctxt "button"
 msgid "Redraw"
 msgstr "Redessiner"
+
+msgid "Give “:label” at least two answers."
+msgstr "Donnez au moins deux réponses à « :label »."
+
+msgid "This answer is not one of the step’s."
+msgstr "Cette réponse ne fait pas partie de l’étape."
+
+msgid "“:tag” needs at least two answers, written if « … »."
+msgstr "« :tag » demande au moins deux réponses, écrites si « … »."
+
+msgid "A person picks one of the answers you name. Each answer has its own arrow."
+msgstr "Une personne choisit parmi les réponses que vous nommez. Chaque réponse a sa flèche."
+
+msgctxt "process-block"
+msgid "Choice"
+msgstr "Choix"
+
+msgctxt "process-tag"
+msgid "if"
+msgstr "si"
+
+msgctxt "label"
+msgid "Answers"
+msgstr "Réponses"
+
+msgctxt "button"
+msgid "Add an answer"
+msgstr "Ajouter une réponse"
+
+msgid "Join each answer to the block it leads to."
+msgstr "Reliez chaque réponse au bloc où elle mène."
+
+msgid "The task was closed without picking an answer."
+msgstr "La tâche a été fermée sans choisir de réponse."
+
+msgid "Answered. The process follows this answer."
+msgstr "Répondu. Le Processus suit cette réponse."

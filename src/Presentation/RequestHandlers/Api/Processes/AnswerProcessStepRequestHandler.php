@@ -21,7 +21,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * A run's step answered (trou n°13): « approve » or « refuse » with its reason on an approval,
  * or « cancel » for the whole run, by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|cancel:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|cancel:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -47,6 +47,12 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             return new JsonResponse($this->runs->view($this->runs->cancel($run)));
         }
         $nodeId = (string) ($body['node'] ?? '');
+        if ($action === 'choose') {
+            $option = (int) ($body['option'] ?? -1);
+            $run = $this->runs->choose($run, $nodeId, $user, $option, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
         $run = $this->runs->decide($run, $nodeId, $user, $action === 'approve', (string) ($body['reason'] ?? ''));
 
         return new JsonResponse($this->runs->view($run));
