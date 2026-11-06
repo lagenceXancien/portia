@@ -23,7 +23,13 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
+        'race',
     ];
+    /**
+     * « The first to come » (06/11): its arrows all start at once; the first block among them to end
+     * goes on, the others close. Two waits racing, for example: a signed document, or seven days.
+     */
+    public const RACE = 'race';
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
     private const WAIT_EVENTS = [
@@ -374,7 +380,22 @@ class ProcessTemplates
         if (!in_array('end', array_column($nodes, 'type'), true)) {
             throw new ValidationException(__('A process needs an end.'), 'nodes');
         }
+        self::assertRaces($nodes, $edges);
         self::assertLoopsThroughGates($nodes, $edges);
+    }
+
+    /** « The first to come » races at least two blocks. */
+    private static function assertRaces(array $nodes, array $edges): void
+    {
+        foreach ($nodes as $nodeId => $node) {
+            $leaving = array_filter($edges, static fn (array $edge): bool => $edge['from'] === $nodeId);
+            if ($node['type'] === self::RACE && count($leaving) < 2) {
+                $message = __('Give “:label” at least two arrows: one for each thing it waits for.', [
+                    ':label' => $node['label'] !== '' ? $node['label'] : __('The first to come'),
+                ]);
+                throw new ValidationException($message, 'edges');
+            }
+        }
     }
 
     /** @return array<string, true> */

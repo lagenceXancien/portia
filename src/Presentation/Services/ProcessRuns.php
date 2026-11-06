@@ -326,6 +326,10 @@ class ProcessRuns
         WorkFolderEntity $taskFolder,
         UserEntity $launcher,
     ): array {
+        // A rival of a « first to come » block may have been closed earlier in this round.
+        if (($run['payload']['steps'][$nodeId]['status'] ?? '') !== 'active') {
+            return $run;
+        }
         if (str_starts_with($port, '!')) {
             return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
         }
@@ -344,6 +348,7 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['port'] = $port;
         $run['payload']['steps'][$nodeId]['ended_at'] = time();
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
+        $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === $port) {
                 $run = $this->activate($run, $edge['to'], $folder, $taskFolder, $launcher);
@@ -376,6 +381,49 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId] += $started;
 
         return $run;
+    }
+
+    /**
+     * The first block of a « first to come » to end (06/11): the other blocks it started stop waiting,
+     * and their open tasks close.
+     */
+    private function closeRivals(array $run, string $nodeId): array
+    {
+        $payload = $run['payload'];
+        foreach ($payload['edges'] as $edge) {
+            if ($edge['to'] !== $nodeId || $payload['nodes'][$edge['from']]['type'] !== ProcessTemplates::RACE) {
+                continue;
+            }
+            foreach ($payload['edges'] as $rival) {
+                $step = $payload['steps'][$rival['to']] ?? [];
+                $other = $rival['from'] === $edge['from'] && $rival['to'] !== $nodeId;
+                if (!$other || ($step['status'] ?? '') !== 'active') {
+                    continue;
+                }
+                // ponytail: an Agent already at work keeps working; only tasks are closed.
+                $run['payload']['steps'][$rival['to']]['status'] = 'skipped';
+                $run['payload']['steps'][$rival['to']]['ended_at'] = time();
+                $run['payload']['history'][] = ['node' => $rival['to'], 'port' => 'skipped', 'at' => time()];
+                $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+            }
+        }
+
+        return $run;
+    }
+
+    private function closeTasks(array $taskIds): void
+    {
+        foreach ($taskIds as $taskId) {
+            try {
+                $task = $this->tasks->ofId(new Id((string) $taskId));
+            } catch (Throwable) {
+                continue;
+            }
+            if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                $task->setStatus(WorkFolderTaskStatus::CANCELLED);
+            }
+        }
+        $this->tasks->flush();
     }
 
     /** The run stops on this step; whoever launched it hears why. */

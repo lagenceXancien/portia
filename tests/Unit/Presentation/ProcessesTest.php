@@ -24,6 +24,7 @@ use Tests\Support\Fixtures;
 use User\Domain\Repositories\UserRepositoryInterface;
 use WorkFolder\Application\Services\WorkFolderService;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
@@ -418,6 +419,64 @@ final class ProcessesTest extends TestCase
             ['start:next', 'brief:next', 'check:yes', 'end:end'],
             array_map(static fn (array $entry): string => $entry['node'] . ':' . $entry['port'], $run['payload']['history']),
         );
+    }
+
+    /** 06/11: « the first to come » starts both blocks; the first to end goes on and closes the other. */
+    public function testTheFirstToComeClosesTheOtherBlock(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturnCallback(
+            static fn (array $run, array $node): array => $node['type'] === 'task'
+                ? ['task_id' => '01a1aff4-3c04-7092-bfe8-637f62923640']
+                : [],
+        );
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'task' => null,
+            'end' => 'end',
+            default => 'next',
+        });
+        $task = $this->createMock(WorkFolderTaskEntity::class);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->expects(self::once())->method('setStatus')->with(WorkFolderTaskStatus::CANCELLED);
+        $tasks = (new \ReflectionProperty($runs, 'tasks'))->getValue($runs);
+        $tasks->method('ofId')->willReturn($task);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Promesse',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('race', 'race'),
+                self::node('signed', 'task'),
+                ['id' => 'week', 'type' => 'wait', 'label' => '7 jours', 'config' => ['days' => 7]],
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'race'],
+                ['from' => 'race', 'to' => 'signed'],
+                ['from' => 'race', 'to' => 'week'],
+                ['from' => 'signed', 'to' => 'end'],
+                ['from' => 'week', 'to' => 'end'],
+            ],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame('done', $run['status']);
+        self::assertSame('skipped', $run['payload']['steps']['signed']['status']);
+        self::assertSame(
+            ['start:next', 'race:next', 'week:next', 'signed:skipped', 'end:end'],
+            array_map(
+                static fn (array $entry): string => $entry['node'] . ':' . $entry['port'],
+                $run['payload']['history'],
+            ),
+        );
+
+        // One arrow only: there is nothing to race.
+        $this->expectExceptionMessage('at least two arrows');
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Seul',
+            'nodes' => [self::node('start', 'start'), self::node('race', 'race'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'race'], ['from' => 'race', 'to' => 'end']],
+        ]);
     }
 
     private function engine(): array

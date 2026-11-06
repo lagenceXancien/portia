@@ -48532,3 +48532,23 @@ msgstr "La première réponse"
 
 msgid "All get it at once: the first answer decides, the other tasks close."
 msgstr "Toutes la reçoivent en même temps : la première réponse décide, les autres tâches se ferment."
+
+msgid "Starts at once every block its arrows lead to. The first one to end goes on; the others close."
+msgstr "Lance en même temps chaque bloc où mènent ses flèches. Le premier qui se termine continue ; les autres se ferment."
+
+msgctxt "process-block"
+msgid "The first to come"
+msgstr "Le premier qui arrive"
+
+msgid "The first to come"
+msgstr "Le premier qui arrive"
+
+msgctxt "process"
+msgid "No longer needed"
+msgstr "Plus utile"
+
+msgid "Give “:label” at least two arrows: one for each thing it waits for."
+msgstr "Donnez au moins deux flèches à « :label » : une pour chaque chose qu’il attend."
+
+msgid "“:tag” holds the blocks it waits for, at least two, each written as a tag inside it."
+msgstr "« :tag » contient les blocs qu’il attend, au moins deux, chacun écrit comme une balise à l’intérieur."
