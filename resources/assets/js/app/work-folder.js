@@ -409,9 +409,17 @@ export function workFolderView() {
       return node.label || blockTitle(node.type);
     },
 
+    /**
+     * Whoever launched answers in another's place, unless the block forbids them (06/11): the server
+     * refuses it, so the buttons are not offered.
+     */
+    stands(run, item) {
+      return run.launcher_id === this.me && !(item.step?.forbidden || []).includes(this.me);
+    },
+
     canChoose(run, item) {
       return run.status === 'active' && item.node.type === 'choice' && item.step?.status === 'active'
-        && (item.step.assignee === this.me || run.launcher_id === this.me);
+        && (item.step.assignee === this.me || this.stands(run, item));
     },
 
     /** One of the named answers of a choice (05/11): the process follows that answer's arrow. */
@@ -430,7 +438,7 @@ export function workFolderView() {
 
     canDesignate(run, item) {
       return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
-        && (item.step.assignee === this.me || run.launcher_id === this.me);
+        && (item.step.assignee === this.me || this.stands(run, item));
     },
 
     /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
@@ -451,7 +459,7 @@ export function workFolderView() {
       // Given to several people (06/11): each still waited for answers their own.
       const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
       return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
-        && (waits || run.launcher_id === this.me);
+        && (waits || this.stands(run, item));
     },
 
     stateLabel(item) {
