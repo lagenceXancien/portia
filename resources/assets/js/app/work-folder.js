@@ -458,6 +458,8 @@ export function workFolderView() {
       const step = item.step;
       if (!step) return p__('process', 'Not reached');
       if (step.status === 'blocked') return this.reason(step.reason);
+      // Another block of a « first to come » ended first (06/11).
+      if (step.status === 'skipped') return p__('process', 'No longer needed');
       if (step.status === 'active') {
         if (item.node.type === 'client') return p__('process', 'Waiting for the client');
         if (item.node.type === 'agent') return p__('process', 'The Agent is working');

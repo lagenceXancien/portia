@@ -23,7 +23,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class ProcessDrafts
 {
     private const TYPES = [
-        'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
+        'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -278,13 +278,33 @@ class ProcessDrafts
 
             return $byKey[$named] ?? $otherwise;
         };
+        $stepOf = static fn (array $node): array => (array) ($steps[(int) substr($node['id'], 1)] ?? []);
+        // The blocks of a « first to come » go on, by default, to the block after the last of them (06/11).
+        $afterRace = [];
+        for ($index = 1; $index < $count; ++$index) {
+            $group = (string) ($stepOf($nodes[$index])['in_race'] ?? '');
+            if ($group !== '') {
+                $afterRace[$group] = $nodes[$index + 1]['id'] ?? null;
+            }
+        }
         for ($index = 1; $index < $count; ++$index) {
             $node = $nodes[$index];
             if ($node['type'] === 'end') {
                 continue;
             }
-            $following = $nodes[$index + 1]['id'] ?? null;
-            $step = (array) ($steps[(int) substr($node['id'], 1)] ?? []);
+            $step = $stepOf($node);
+            $following = array_key_exists((string) ($step['in_race'] ?? ''), $afterRace)
+                ? $afterRace[$step['in_race']]
+                : ($nodes[$index + 1]['id'] ?? null);
+            if ($node['type'] === 'race') {
+                foreach ((array) ($step['rivals'] ?? []) as $rival) {
+                    $goal = $byKey[(string) $rival] ?? null;
+                    if ($goal !== null) {
+                        $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => 'next'];
+                    }
+                }
+                continue;
+            }
             if (in_array($node['type'], ['todo', 'choice'], true) && !empty($step['branches'])) {
                 $options = $node['config']['options'] ?? [];
                 foreach ($step['branches'] as [$answer, $ref]) {

@@ -375,3 +375,56 @@ test('An approval by everyone is set in the drawing and answered from « My task
   expect(run.status).toBe('done');
   expect(errors).toEqual([]);
 });
+
+// 06/11, lot 2: « the first to come » starts its blocks at once; the first to end goes on, the others close.
+test('The first to come goes on with the block that ends first and closes the other', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Promesse ou relance ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'race', type: 'race', label: 'Promesse ou relance', x: 300, y: 0 },
+      { id: 'signed', type: 'task', label: 'Recevoir la promesse signée', config: { who: launcher }, x: 600, y: 0 },
+      { id: 'week', type: 'wait', label: 'Une semaine', config: { days: 7 }, x: 600, y: 150 },
+      { id: 'end', type: 'end', x: 900, y: 0 },
+    ],
+    edges: [
+      { from: 'start', to: 'race' }, { from: 'race', to: 'signed' }, { from: 'race', to: 'week' },
+      { from: 'signed', to: 'end' }, { from: 'week', to: 'end' },
+    ],
+  });
+
+  // The drawing, then the same written as tags: the block holds the two it waits for.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await expect(page.locator('.react-flow__node', { hasText: 'Promesse ou relance' })).toContainText('Le premier qui arrive', { timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/16-premier-qui-arrive-dessin.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Le premier qui arrive : Promesse ou relance\n {2}\[Tâche : Recevoir la promesse signée/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(started.steps.signed.status).toBe('active');
+  expect(started.steps.week.status).toBe('active');
+
+  // The signed promise comes first: the run goes on, the week no longer counts.
+  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.signed.task_id}`, { status: 'done' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
+  await expect(run).toContainText('Plus utile');
+  await page.screenshot({ path: 'test-results/processes/17-premier-qui-arrive-dossier.png', fullPage: true });
+
+  const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(state.steps.week.status).toBe('skipped');
+  expect(state.history.map((entry: { node: string; port: string }) => `${entry.node}:${entry.port}`)).toEqual([
+    'start:next', 'race:next', 'signed:next', 'week:skipped', 'end:end',
+  ]);
+  expect(errors).toEqual([]);
+});

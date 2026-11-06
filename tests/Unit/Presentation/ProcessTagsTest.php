@@ -179,6 +179,65 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('todo', $half['nodes'][1]['type']);
     }
 
+    /** 06/11, lot 2: « the first to come » holds the blocks it waits for, each with its own arrow. */
+    public function testTheFirstToComeStartsItsBlocksAndEachGoesItsOwnWay(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Recrutement]
+            [Tâche : Envoyer la promesse ; qui : @lanceur]
+            [Le premier qui arrive : Promesse ou relance
+              [Attendre : un document ajouté] → #arrivee
+              [Attendre : 7 jours] → #relance
+            ]
+            [Tâche #relance : Relancer la recrue ; qui : @lanceur ; → #arrivee]
+            [Tâche #arrivee : Préparer l'arrivée ; qui : @lanceur]
+            TEXT;
+
+        $kept = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($kept['nodes'], null, 'label');
+
+        self::assertSame('race', $nodes['Promesse ou relance']['type']);
+        self::assertSame(['event' => 'folder.document_added'], $nodes['un document ajouté']['config']);
+        self::assertSame(['days' => 7, 'hours' => 0], $nodes['7 jours']['config']);
+        $arrows = self::arrows($kept);
+        self::assertContains('Envoyer la promesse>Promesse ou relance:next', $arrows);
+        self::assertContains('Promesse ou relance>un document ajouté:next', $arrows);
+        self::assertContains('Promesse ou relance>7 jours:next', $arrows);
+        self::assertContains("un document ajouté>Préparer l'arrivée:next", $arrows);
+        self::assertContains('7 jours>Relancer la recrue:next', $arrows);
+        self::assertNotContains('un document ajouté>7 jours:next', $arrows);
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
+
+        // Without an arrow, a block goes on to what is written after the whole tag.
+        $plain = self::arrows(ProcessTemplates::checked($this->drawn(
+            "[Processus : P]\n[Le premier qui arrive : [Attendre : 2 jours] ; [Attendre : une tâche terminée]]\n"
+                . '[Tâche : Suite]',
+        )));
+        self::assertContains('2 jours>Suite:next', $plain);
+        self::assertContains('une tâche terminée>Suite:next', $plain);
+
+        // As the drawing is written back to text (process-text.test.js), read again the same way.
+        $back = self::arrows(ProcessTemplates::checked($this->drawn(implode("\n", [
+            '[Process : Promesse]', '',
+            '[The first to come : Promesse ou relance',
+            '  [Wait ; for : a document added ; → #preparer-l]',
+            '  [Wait ; for : 7 days ; → #relancer]',
+            ']',
+            '[Task #relancer : Relancer ; who : @launcher ; → #preparer-l]',
+            '[Task #preparer-l : Préparer l’arrivée ; who : @launcher]',
+            '[End]',
+        ]))));
+        // The two waits have no title of their own: their arrows read « >… ».
+        self::assertSame(
+            ['Promesse ou relance>:next', 'Promesse ou relance>:next', '>Préparer l’arrivée:next', '>Relancer:next',
+                'Relancer>Préparer l’arrivée:next', 'Préparer l’arrivée>:next'],
+            array_values($back),
+        );
+
+        // One block only is no race: kept in red.
+        self::assertSame('todo', $this->drawn('[Le premier qui arrive : [Attendre : 2 jours]]')['nodes'][1]['type']);
+    }
+
     public function testARoleNoDesignationGivesIsRefused(): void
     {
         $this->expectException(ValidationException::class);

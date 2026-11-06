@@ -27,6 +27,8 @@ final class ProcessTags
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',
+        'le premier qui arrive' => 'race', 'premier qui arrive' => 'race', 'le premier arrive' => 'race',
+        'the first to come' => 'race', 'first to come' => 'race', 'first come' => 'race',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -97,7 +99,12 @@ final class ProcessTags
             $prose = '';
             $step = self::step($piece['tag'], $piece['then'], $read);
             if ($step !== null) {
-                $read['segments'][] = ['step' => $step];
+                // « The first to come » (06/11): the block, then the blocks it holds, each a step of its own.
+                $children = $step['children'] ?? [];
+                unset($step['children']);
+                foreach ([$step, ...$children] as $one) {
+                    $read['segments'][] = ['step' => $one];
+                }
             }
         }
         if (self::says($prose)) {
@@ -211,6 +218,10 @@ final class ProcessTags
         $ref = $head[2] ?? '';
         $label = trim($head[3] ?? '');
         $type = self::BLOCKS[self::plain($title)] ?? null;
+        if ($type === 'race') {
+            // The blocks inside may be split by « ; » too: read all that follows the first « : ».
+            return self::race($raw, $title, $ref, $then, (string) preg_replace('/^[^:\[]*:/u', '', $tag, 1), $read);
+        }
         if (str_contains($tag, '[')) {
             $why = __('“:tag” holds other blocks: not built yet.', [':tag' => $title]);
 
@@ -275,6 +286,51 @@ final class ProcessTags
         }
 
         return $type === 'wait' ? self::waited($step, $raw, $title, $read) : $step;
+    }
+
+    /**
+     * « The first to come » holds the blocks it waits for, each a tag of its own with its arrow (06/11):
+     * `[Le premier qui arrive : [Attendre : un document ajouté] → #signe ; [Attendre : 7 jours] → #relance]`.
+     * A block without an arrow goes on to the block written after the whole tag.
+     */
+    private static function race(
+        string $raw,
+        string $title,
+        string $ref,
+        string $then,
+        string $inside,
+        array &$read,
+    ): array {
+        static $count = 0;
+        $group = $ref !== '' ? $ref : 'race-' . ++$count;
+        $label = '';
+        $children = [];
+        foreach (self::pieces($inside) as $piece) {
+            if (isset($piece['prose'])) {
+                $label .= $children === [] ? trim($piece['prose'], " \t\n\r;") : '';
+                continue;
+            }
+            $child = self::step($piece['tag'], $piece['then'], $read);
+            if ($child === null) {
+                continue;
+            }
+            unset($child['children']);
+            $child['id'] = $child['id'] !== '' ? $child['id'] : $group . '-' . count($children);
+            $child['in_race'] = $group;
+            $children[] = $child;
+        }
+        if (count($children) < 2) {
+            $why = __('“:tag” holds the blocks it waits for, at least two, each written as a tag inside it.', [
+                ':tag' => $title,
+            ]);
+
+            return self::todo($raw, $title, $ref, $then, [], $why, $read, self::unquote($label));
+        }
+
+        return [
+            'id' => $group, 'type' => 'race', 'label' => self::unquote($label), 'then' => '', 'tag' => $raw,
+            'rivals' => array_column($children, 'id'), 'children' => $children,
+        ];
     }
 
     /** Reads one `key : value` into the step; returns why the block cannot run, if it cannot. */

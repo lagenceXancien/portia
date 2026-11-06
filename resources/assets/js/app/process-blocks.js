@@ -14,6 +14,8 @@ export const BLOCKS = {
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
     notify: { icon: 'bell', help: () => __('Tells a person, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
+    // 06/11: two waits racing, for example a signed document or seven days, whichever comes first.
+    race: { icon: 'run', help: () => __('Starts at once every block its arrows lead to. The first one to end goes on; the others close.') },
     end: { icon: 'flag', help: () => __('The process ends here.') },
     // Written as a tag the engine cannot run yet (05/11): kept, in red, launching refused.
     todo: { icon: 'hammer', help: () => __('This block is not built yet. Change it in the text, or remove it, before launching the process.') },
@@ -30,6 +32,7 @@ export function blockTitle(kind) {
         client: p__('process-block', 'Client’s answer'),
         notify: p__('process-block', 'Notify'),
         wait: p__('process-block', 'Wait'),
+        race: p__('process-block', 'The first to come'),
         end: p__('process-block', 'End'),
         todo: p__('process-block', 'Not built yet'),
     }[kind] || kind;
