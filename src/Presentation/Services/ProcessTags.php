@@ -45,10 +45,13 @@ final class ProcessTags
         'pendant' => 'for', 'duree' => 'for', 'for' => 'for', 'evenement' => 'for', 'event' => 'for',
         'parmi' => 'among', 'among' => 'among',
         'devient' => 'becomes', 'becomes' => 'becomes',
+        'relance' => 'remind', 'relancer' => 'remind', 'reminder' => 'remind', 'remind' => 'remind',
+        'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
+        'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
-        'seulement si', 'only if', 'si pas de reponse', 'if no answer', 'interdit', 'forbidden',
+        'seulement si', 'only if', 'si pas de reponse', 'if no answer',
         'facultatif', 'optional', 'quand', 'when',
     ];
     /** The approval types (06/11): one person, one after the other, everyone, the first answer. */
@@ -71,7 +74,7 @@ final class ProcessTags
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
-    private const LATER_KEYS = ['etape du dossier', 'folder stage', 'relance', 'si retard', 'avec', 'joindre', 'sur'];
+    private const LATER_KEYS = ['etape du dossier', 'folder stage', 'avec', 'joindre', 'sur'];
     private const ARROW = '(?:→|->)';
 
     /** Whether the text holds at least one tag of a block Portia knows or plans. */
@@ -274,7 +277,7 @@ final class ProcessTags
         } elseif ($type === 'designate' && (empty($step['among']) || ($step['becomes'] ?? '') === '')) {
             // A designation offers people and names the role it fills (05/11).
             $todo ??= __('“:tag” needs « among : » and « becomes : ».', [':tag' => $title]);
-        } elseif (!empty($step['others']) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one')) {
+        } elseif (!empty($step['others']) && self::cannotHaveOthers($type, $step)) {
             $todo ??= $type === 'approval'
                 ? __('“:tag” has several people: say how they answer with « type : ».', [':tag' => $title])
                 : __('Several people in “who” is not built yet.');
@@ -333,6 +336,12 @@ final class ProcessTags
         ];
     }
 
+    /** Several people in « who »: told by a Notify block, or approving by a type (06/11). */
+    private static function cannotHaveOthers(?string $type, array $step): bool
+    {
+        return $type !== 'notify' && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
+    }
+
     /** Reads one `key : value` into the step; returns why the block cannot run, if it cannot. */
     private static function setting(array &$step, string $key, string $value, string $title, array &$read): ?string
     {
@@ -383,6 +392,32 @@ final class ProcessTags
                 break;
             case 'for':
                 $step['wait_for'] = $value;
+                break;
+            case 'remind':
+                // « tous les 3 jours », « every 2 days », « 3 jours → @lanceur » (06/11).
+                [$every, $whom] = array_pad(preg_split('/' . self::ARROW . '/u', $value, 2) ?: [], 2, '');
+                $every = (string) preg_replace(
+                    '/^(?:tous les|toutes les|chaque|every|each)\s+/u',
+                    '',
+                    self::plain($every),
+                );
+                $length = self::duration($every) ?? (in_array($every, ['jour', 'day'], true) ? [1, 0] : null);
+                if ($length === null || $length[0] < 1) {
+                    self::warn($read, __('“:value” is not a number of days: no reminder.', [':value' => $value]));
+                    break;
+                }
+                $step['remind_days'] = $length[0];
+                $whom = trim(ltrim(trim((string) $whom), '@'));
+                if ($whom !== '') {
+                    $step['remind_who'] = self::launched([$whom])[0];
+                }
+                break;
+            case 'late':
+                $whom = (string) preg_replace('/^' . self::ARROW . '/u', '', trim($value));
+                $step['late_who'] = self::launched([trim(ltrim(trim($whom), '@'))])[0];
+                break;
+            case 'forbidden':
+                $step['forbidden'] = self::launched($names);
                 break;
             case 'type':
                 $step['mode'] = self::APPROVAL_TYPES[self::plain($value)] ?? null;

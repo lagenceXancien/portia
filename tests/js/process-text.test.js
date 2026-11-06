@@ -115,6 +115,29 @@ describe('process text', () => {
         expect(text).toContain('[Task #relancer : Relancer');
     });
 
+    it('writes a reminder, who is told when late, the people forbidden, and several people told (lot 2)', () => {
+        const text = toText({
+            name: 'Poste',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'v', type: 'approval', label: 'Ouvrir le poste', config: { who: { type: 'position', id: 'pos-bum' }, due_days: 2, remind_days: 3, late_who: { type: 'launcher' }, forbidden: [{ type: 'launcher' }] } },
+                { id: 'w', type: 'wait', label: '', config: { event: 'folder.document_added', remind_days: 1, remind_who: { type: 'position', id: 'pos-bum' } } },
+                { id: 'n', type: 'notify', label: 'Ouvert', config: { who: { type: 'launcher' }, others: [{ type: 'position', id: 'pos-bum' }], message: 'Le poste est ouvert.' } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'v', port: 'next' },
+                { from: 'v', to: 'w', port: 'yes' },
+                { from: 'w', to: 'n', port: 'next' },
+                { from: 'n', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        expect(text).toContain('[Approval : Ouvrir le poste ; who : @BUM ; due : 2 days ; reminder : every 3 days ; if late : → @launcher ; forbidden : @launcher');
+        expect(text).toContain('[Wait #wait ; reminder : every 1 day → @BUM ; for : a document added]');
+        expect(text).toContain('[Notify : Ouvert ; who : @launcher, @BUM ; message : « Le poste est ouvert. »]');
+    });
+
     it('writes a choice with one « if » per answer (lot 2)', () => {
         const text = toText({
             name: 'BU',
