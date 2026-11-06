@@ -189,10 +189,13 @@ class ProcessSteps
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
         $whos = [$node['config']['who'], ...$node['config']['others']];
-        $people = $this->people($whos, $folder, $launcher, $roles);
-        if ($people === []) {
-            throw new RuntimeException('no_one');
+        // Each name must reach someone: a person who cannot see the folder blocks the step, never drops silently.
+        foreach ($whos as $who) {
+            if ($this->people([$who], $folder, $launcher, $roles) === []) {
+                throw new RuntimeException('no_one');
+            }
         }
+        $people = $this->people($whos, $folder, $launcher, $roles);
         $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
         $taskIds = [];
         foreach ($given as $person) {
