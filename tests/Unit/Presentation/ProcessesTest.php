@@ -21,6 +21,7 @@ use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
 use WorkFolder\Application\Services\WorkFolderService;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -389,6 +390,101 @@ final class ProcessesTest extends TestCase
             ]], $folder, $owner);
     }
 
+    /** 06/11: « forbidden » leaves people out of a block; when nobody is left, the step stops. */
+    public function testAForbiddenPersonIsNeverGivenTheBlock(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner, $other]);
+        $steps = $this->steps($runs, $assignees);
+        $run = ['id' => 'run-1', 'payload' => ['name' => 'Poste']];
+        $launcher = ['type' => 'launcher'];
+        $node = static fn (string $mode): array => ['id' => 'ok', 'type' => 'approval', 'label' => 'Ouvrir le poste',
+            'config' => [
+                'who' => $launcher, 'due_days' => 0, 'mode' => $mode, 'forbidden' => [$launcher],
+                'others' => [['type' => 'user', 'id' => (string) $other->getId()]],
+            ]];
+
+        $all = $steps->start($run, $node('all'), $folder, $owner);
+        self::assertSame([(string) $other->getId()], $all['assignees']);
+        self::assertSame([(string) $owner->getId()], $all['forbidden']);
+
+        $this->expectExceptionMessage('forbidden');
+        $steps->start($run, $node('one'), $folder, $owner);
+    }
+
+    /** 06/11: whoever launched cannot answer in another's place a block that forbids them. */
+    public function testTheLauncherDoesNotAnswerABlockThatForbidsThem(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $taskId = '01a1aff4-3c04-7092-bfe8-637f62923640';
+        $steps->method('start')->willReturn(['task_id' => $taskId, 'forbidden' => [(string) $owner->getId()]]);
+        $steps->method('outcome')->willReturnCallback(
+            static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null,
+        );
+        $task = $this->createMock(WorkFolderTaskEntity::class);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->method('getAssignee')->willReturn($other);
+        $tasks = (new \ReflectionProperty($runs, 'tasks'))->getValue($runs);
+        $tasks->method('ofId')->willReturn($task);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $process = $templates->save($workspaceId, (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $run['payload']['steps']['check'] = [
+            'status' => 'active', 'task_id' => $taskId, 'forbidden' => [(string) $owner->getId()],
+        ];
+        $run['payload']['nodes']['check']['type'] = 'approval';
+
+        $this->expectException(ValidationException::class);
+        $runs->decide($run, 'check', $owner, true, '');
+    }
+
+    /** 06/11: a block told to several people tells each; a waiting block reminds, then says it is late. */
+    public function testNotifyRemindAndLate(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner, $other]);
+        $notices = $this->createMock(TaskNotices::class);
+        $told = [];
+        $notices->method('notice')->willReturnCallback(
+            static function (UserEntity $person, $folder, string $kind, callable $line) use (&$told): void {
+                $told[] = (string) $person->getId() . ' ' . $line();
+            },
+        );
+        $steps = $this->steps($runs, $assignees, $notices);
+        $run = ['id' => 'run-1', 'payload' => ['name' => 'Poste']];
+        $ownerId = (string) $owner->getId();
+        $otherId = (string) $other->getId();
+
+        $steps->start($run, ['id' => 'n', 'type' => 'notify', 'label' => 'Ouvert', 'config' => [
+            'who' => ['type' => 'launcher'], 'message' => 'Le poste est ouvert.',
+            'others' => [['type' => 'user', 'id' => $otherId]],
+        ]], $folder, $owner);
+        self::assertSame([$ownerId . ' Le poste est ouvert.', $otherId . ' Le poste est ouvert.'], $told);
+
+        $told = [];
+        $node = ['id' => 't', 'type' => 'task', 'label' => 'Publier', 'config' => [
+            'who' => ['type' => 'launcher'], 'due_days' => 1, 'remind_days' => 1,
+            'late_who' => ['type' => 'user', 'id' => $ownerId],
+        ]];
+        $waiting = ['started_at' => time() - 90000, 'assignee' => $otherId];
+        $kept = $steps->followUp($run, $node, $waiting, $folder, $owner);
+        self::assertCount(2, $told);
+        self::assertStringStartsWith($otherId . ' ', $told[0]);
+        self::assertStringStartsWith($ownerId . ' ', $told[1]);
+        self::assertArrayHasKey('reminded_at', $kept);
+        self::assertArrayHasKey('late_told', $kept);
+
+        // Told once each: the reminder waits another day, lateness is never said twice.
+        $told = [];
+        $steps->followUp($run, $node, $waiting + $kept, $folder, $owner);
+        self::assertSame([], $told);
+    }
+
     /** 06/11: a chain gives the next person their task after a yes, then the run goes on. */
     public function testAChainApprovalPassesOnToTheNextPerson(): void
     {
@@ -477,6 +573,22 @@ final class ProcessesTest extends TestCase
             'nodes' => [self::node('start', 'start'), self::node('race', 'race'), self::node('end', 'end')],
             'edges' => [['from' => 'start', 'to' => 'race'], ['from' => 'race', 'to' => 'end']],
         ]);
+    }
+
+    /** The real steps, on the engine's store, with these people and notices. */
+    private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
+    {
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('add')->willReturnSelf();
+
+        return new ProcessSteps(
+            $tasks,
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $assignees,
+            $notices ?? $this->createMock(TaskNotices::class),
+            (new \ReflectionProperty($runs, 'store'))->getValue($runs),
+            $this->createMock(EntityManagerInterface::class),
+        );
     }
 
     private function engine(): array

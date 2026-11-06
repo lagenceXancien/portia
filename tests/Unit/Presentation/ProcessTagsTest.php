@@ -80,7 +80,7 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('todo', $nodes['Les visuels']['type']);
         self::assertSame('todo', $nodes['En même temps']['type']);
         self::assertSame(2, count(array_keys($notes, 'todo', true)));
-        // lancé par, avec, relance: noted, left out.
+        // lancé par, avec: noted, left out (relance is read since 06/11).
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));
 
         self::assertTrue(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
@@ -236,6 +236,38 @@ final class ProcessTagsTest extends TestCase
 
         // One block only is no race: kept in red.
         self::assertSame('todo', $this->drawn('[Le premier qui arrive : [Attendre : 2 jours]]')['nodes'][1]['type']);
+    }
+
+    /** 06/11, lot 2: a reminder, someone told when late, people forbidden, several people told. */
+    public function testRemindersLatenessAndForbiddenPeopleAreRead(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Ouvrir le poste]
+            [Validation : Ouvrir le poste ; qui : @BUM ; délai : 2 jours ; relance : tous les 3 jours ;
+              si retard : → @Awa Koné ; interdit : @lanceur]
+            [Attendre : un document ajouté ; relance : chaque jour → @lanceur]
+            [Prévenir : C'est ouvert ; qui : @BUM, @Strategic Planner ; message : « Le poste est ouvert. »]
+            [Tâche : Publier ; qui : @lanceur ; si retard : → @BUM ; relance : chaque lundi]
+            TEXT;
+
+        $drawing = $this->drawn($text);
+        $kept = ProcessTemplates::checked($drawing);
+        $nodes = array_column($kept['nodes'], null, 'label');
+
+        $open = $nodes['Ouvrir le poste']['config'];
+        self::assertSame(3, $open['remind_days']);
+        self::assertArrayNotHasKey('remind_who', $open);
+        self::assertSame(['type' => 'user', 'id' => 'user-awa'], $open['late_who']);
+        self::assertSame([['type' => 'launcher', 'id' => null]], $open['forbidden']);
+        self::assertSame(1, $nodes['un document ajouté']['config']['remind_days']);
+        self::assertSame(['type' => 'launcher', 'id' => null], $nodes['un document ajouté']['config']['remind_who']);
+        self::assertSame([['type' => 'position', 'id' => 'pos-sp']], $nodes["C'est ouvert"]['config']['others']);
+        // No due date: « if late » is left out and said; « every Monday » is not a number of days.
+        self::assertArrayNotHasKey('late_who', $nodes['Publier']['config']);
+        self::assertArrayNotHasKey('remind_days', $nodes['Publier']['config']);
+        $warnings = array_filter($drawing['notes'], static fn (array $note): bool => $note['level'] === 'warn');
+        self::assertCount(2, $warnings);
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
     }
 
     public function testARoleNoDesignationGivesIsRefused(): void

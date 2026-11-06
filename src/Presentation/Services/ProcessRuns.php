@@ -95,6 +95,7 @@ class ProcessRuns
                 $run = $this->leave($run, $nodeId, $port, $folder, $taskFolder, $launcher);
             }
         }
+        $run = $this->followUps($run, $taskFolder, $launcher);
         $run['status'] = self::status($run);
         $run['next_at'] = time() + 60;
 
@@ -253,6 +254,25 @@ class ProcessRuns
         return $project;
     }
 
+    /** Reminders and lateness of the steps still waiting (06/11): their trouble never stops the run. */
+    private function followUps(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    {
+        foreach ($run['payload']['steps'] as $nodeId => $step) {
+            if ($step['status'] !== 'active') {
+                continue;
+            }
+            try {
+                $node = $run['payload']['nodes'][$nodeId];
+                $run['payload']['steps'][$nodeId] = $this->steps->followUp($run, $node, $step, $taskFolder, $launcher)
+                    + $step;
+            } catch (Throwable $error) {
+                error_log('process follow-up ' . $run['id'] . ': ' . $error->getMessage());
+            }
+        }
+
+        return $run;
+    }
+
     /** The task of a step that waits for this person's answer. */
     private function waitingTask(array $run, string $nodeId, string $type, UserEntity $user): WorkFolderTaskEntity
     {
@@ -282,7 +302,9 @@ class ProcessRuns
                 return $task;
             }
         }
-        if ($open === [] || $run['payload']['launcher_id'] !== $userId) {
+        // Whoever launched answers in another's place, unless the block forbids them (06/11).
+        $forbidden = in_array($userId, (array) ($step['forbidden'] ?? []), true);
+        if ($open === [] || $run['payload']['launcher_id'] !== $userId || $forbidden) {
             throw new ValidationException(__('Only the person this step was given to answers it.'), 'node');
         }
 

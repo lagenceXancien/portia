@@ -223,6 +223,20 @@ function AmongField({ among, choices, onChange, label = p__('label', 'Among'), m
     );
 }
 
+/** A « who » that may be nobody (06/11): who is told when a block is late, or reminded while it waits. */
+function OptionalWho({ who, choices, roles, label, nobody, onChange }) {
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{label}</label>
+            <select className="input nodrag" value={who ? 'someone' : ''} onChange={(event) => onChange(event.target.value ? { type: 'launcher' } : null)}>
+                <option value="">{nobody}</option>
+                <option value="someone">{__('Someone')}</option>
+            </select>
+            {who && <WhoField who={who} choices={choices} roles={roles} label={null} onChange={onChange} />}
+        </div>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
 function BlockPanel({ node, choices, roles, agents, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
@@ -275,7 +289,27 @@ function BlockPanel({ node, choices, roles, agents, onChange, onRemove, onRemove
                 </>
             )}
             {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate') && (
-                <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0 })} />
+                <>
+                    <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0, ...(value ? {} : { late_who: null }) })} />
+                    {config.due_days > 0 && (
+                        <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={__('No one')} onChange={(late_who) => set({ late_who })} />
+                    )}
+                    <NumberField label={__('Remind every (days, 0 = never)')} value={config.remind_days ?? 0} max={30} onChange={(value) => set({ remind_days: value ?? 0 })} />
+                    {config.remind_days > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
+                    <AmongField among={config.forbidden || []} choices={choices} label={p__('label', 'Never given to')} min={0} onChange={(forbidden) => set({ forbidden })} />
+                    {(config.forbidden || []).length > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('Not even whoever launches may answer in their place.')}</p>}
+                </>
+            )}
+            {kind === 'notify' && (
+                <AmongField among={config.others || []} choices={choices} label={p__('label', 'And')} min={0} max={11} onChange={(others) => set({ others })} />
+            )}
+            {(kind === 'wait' || kind === 'client') && (
+                <>
+                    <NumberField label={__('Remind every (days, 0 = never)')} value={config.remind_days ?? 0} max={30} onChange={(value) => set({ remind_days: value ?? 0 })} />
+                    {config.remind_days > 0 && (
+                        <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />
+                    )}
+                </>
             )}
             {kind === 'notify' && (
                 <div className="flex flex-col gap-2">
