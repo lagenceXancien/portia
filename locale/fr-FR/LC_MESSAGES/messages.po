@@ -48562,3 +48562,61 @@ msgstr "Donnez au moins deux flèches à « :label » : une pour chaque chose qu
 
 msgid "“:tag” holds the blocks it waits for, at least two, each written as a tag inside it."
 msgstr "« :tag » contient les blocs qu’il attend, au moins deux, chacun écrit comme une balise à l’intérieur."
+
+msgid "Reminder: “:step” of the process “:name” is still waiting."
+msgstr "Relance : « :step » du processus « :name » attend toujours."
+
+msgid "“:step” of the process “:name” is late."
+msgstr "« :step » du processus « :name » est en retard."
+
+msgid "“:value” is not a number of days: no reminder."
+msgstr "« :value » n’est pas un nombre de jours : pas de relance."
+
+msgid "“:label” has no due date: « if late » is left out."
+msgstr "« :label » n’a pas de délai : « si retard » est laissé de côté."
+
+msgid "Everyone who could take this step is forbidden from it."
+msgstr "Toutes les personnes qui pourraient prendre cette étape en sont exclues."
+
+msgid "No one"
+msgstr "Personne"
+
+msgid "Someone"
+msgstr "Quelqu’un"
+
+msgid "Remind every (days, 0 = never)"
+msgstr "Relancer tous les (jours, 0 = jamais)"
+
+msgid "The reminder goes to the people it still waits for."
+msgstr "La relance va aux personnes dont il attend encore la réponse."
+
+msgid "Not even whoever launches may answer in their place."
+msgstr "Même la personne qui lance le processus ne peut pas répondre à leur place."
+
+msgctxt "label"
+msgid "If late, tell"
+msgstr "Si retard, prévenir"
+
+msgctxt "label"
+msgid "Never given to"
+msgstr "Jamais confié à"
+
+msgctxt "label"
+msgid "Who is reminded"
+msgstr "Qui est relancé"
+
+msgctxt "process-tag"
+msgid "reminder"
+msgstr "relance"
+
+msgctxt "process-tag"
+msgid "every"
+msgstr "tous les"
+
+msgctxt "process-tag"
+msgid "if late"
+msgstr "si retard"
+
+msgctxt "process-tag"
+msgid "forbidden"
+msgstr "interdit"

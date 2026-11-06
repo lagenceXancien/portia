@@ -131,6 +131,49 @@ class ProcessDrafts
         array $agents,
         array $people,
     ): array {
+        return $this->block($type, $step, $label, $positions, $agents, $people)
+            + $this->followUps($type, $step, $label, $positions, $people);
+    }
+
+    /** Reminder, lateness, people forbidden (06/11): only the ones written. */
+    private function followUps(string $type, array $step, string $label, array $positions, array $people): array
+    {
+        $who = fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people);
+        $kept = [];
+        if ((int) ($step['remind_days'] ?? 0) > 0) {
+            $kept['remind_days'] = min(30, (int) $step['remind_days']);
+            if (($step['remind_who'] ?? '') !== '') {
+                $kept['remind_who'] = $who($step['remind_who']);
+            }
+        }
+        $late = (string) ($step['late_who'] ?? '');
+        if ($late !== '' && (int) ($step['due_days'] ?? 0) > 0) {
+            $kept['late_who'] = $who($late);
+        }
+        if ($late !== '' && (int) ($step['due_days'] ?? 0) === 0) {
+            $this->notes[] = ['level' => 'warn', 'text' => __(
+                '“:label” has no due date: « if late » is left out.',
+                [':label' => $label],
+            )];
+        }
+        if (!empty($step['forbidden'])) {
+            $kept['forbidden'] = array_map($who, array_slice((array) $step['forbidden'], 0, 12));
+        }
+        if ($type === 'notify' && !empty($step['others'])) {
+            $kept['others'] = array_map($who, array_slice((array) $step['others'], 0, 11));
+        }
+
+        return $kept;
+    }
+
+    private function block(
+        string $type,
+        array $step,
+        string $label,
+        array $positions,
+        array $agents,
+        array $people,
+    ): array {
         $named = (string) ($step['who'] ?? $step['position'] ?? '');
 
         return match ($type) {

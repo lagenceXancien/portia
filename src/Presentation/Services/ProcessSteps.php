@@ -36,6 +36,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.StaticAccess)
+ * @SuppressWarnings(PHPMD.TooManyMethods)
  */
 class ProcessSteps
 {
@@ -71,6 +72,15 @@ class ProcessSteps
 
     /** @return array<string, mixed> what the step keeps; a RuntimeException names why it cannot start */
     public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $started = $this->begin($run, $node, $folder, $launcher);
+        // « Forbidden » (06/11): kept on the step, so that no one answers in their place either.
+        $forbidden = $this->forbidden($run, $node, $folder, $launcher);
+
+        return $forbidden === [] ? $started : $started + ['forbidden' => self::ids($forbidden)];
+    }
+
+    private function begin(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         return match ($node['type']) {
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
@@ -156,7 +166,7 @@ class ProcessSteps
     private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
-        $assignee = $this->person($node['config']['who'], $folder, $launcher, $roles);
+        $assignee = $this->allowed($run, $node, [$node['config']['who']], $folder, $launcher)[0];
         $kind = [];
         if ($node['type'] === 'choice') {
             $kind = ['process_options' => $node['config']['options']];
@@ -195,7 +205,7 @@ class ProcessSteps
                 throw new RuntimeException('no_one');
             }
         }
-        $people = $this->people($whos, $folder, $launcher, $roles);
+        $people = $this->allowed($run, $node, $whos, $folder, $launcher);
         $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
         $taskIds = [];
         foreach ($given as $person) {
@@ -222,6 +232,104 @@ class ProcessSteps
             'assignee' => (string) $person->getId(), 'assignees' => [(string) $person->getId()],
             'assignee_name' => self::name($person),
         ];
+    }
+
+    /**
+     * The people behind these « who » that the block does not forbid (06/11). Someone must be left:
+     * « forbidden » when all of them are, « no_one » when nobody holds the position or sees the folder.
+     *
+     * @return non-empty-list<UserEntity>
+     */
+    private function allowed(
+        array $run,
+        array $node,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $people = $this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? []));
+        if ($people === []) {
+            throw new RuntimeException('no_one');
+        }
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
+        $people = array_values(array_filter(
+            $people,
+            static fn (UserEntity $person): bool => !in_array((string) $person->getId(), $banned, true),
+        ));
+
+        return $people !== [] ? $people : throw new RuntimeException('forbidden');
+    }
+
+    /** @return list<UserEntity> */
+    private function forbidden(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $whos = (array) ($node['config']['forbidden'] ?? []);
+
+        return $whos === [] ? [] : $this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? []));
+    }
+
+    /**
+     * While a step waits (06/11): a reminder every « remind_days » to the people it waits for (or to
+     * « remind_who »), and « late_who » told once its due date has passed. Returns what the step keeps.
+     */
+    public function followUp(
+        array $run,
+        array $node,
+        array $step,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $config = $node['config'];
+        $now = time();
+        $started = (int) ($step['started_at'] ?? $now);
+        $process = (string) $run['payload']['name'];
+        $label = $node['label'] !== '' ? $node['label'] : $process;
+        $kept = [];
+        $days = (int) ($config['remind_days'] ?? 0);
+        if ($days > 0 && $now >= (int) ($step['reminded_at'] ?? $started) + 86400 * $days) {
+            $this->tellAll($run, self::reminded($config, $step), $folder, $launcher, static fn (): string => __(
+                'Reminder: “:step” of the process “:name” is still waiting.',
+                [':step' => $label, ':name' => $process],
+            ));
+            $kept['reminded_at'] = $now;
+        }
+        $due = (int) ($config['due_days'] ?? 0) * 86400;
+        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $started + $due) {
+            $this->tellAll($run, [$config['late_who']], $folder, $launcher, static fn (): string => __(
+                '“:step” of the process “:name” is late.',
+                [':step' => $label, ':name' => $process],
+            ));
+            $kept['late_told'] = $now;
+        }
+
+        return $kept;
+    }
+
+    /** Who a reminder goes to: « remind_who », else the people the step waits for, else whoever launched. */
+    private static function reminded(array $config, array $step): array
+    {
+        if (isset($config['remind_who'])) {
+            return [$config['remind_who']];
+        }
+        $waiting = (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null]));
+
+        return $waiting === [] ? [['type' => 'launcher']] : array_map(
+            static fn (string $userId): array => ['type' => 'user', 'id' => $userId],
+            $waiting,
+        );
+    }
+
+    /** @param callable():string $line */
+    private function tellAll(
+        array $run,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        callable $line,
+    ): void {
+        foreach ($this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? [])) as $person) {
+            $this->tell($person, $folder, $line);
+        }
     }
 
     /** @param list<UserEntity> $people */
@@ -295,11 +403,18 @@ class ProcessSteps
     private function notify(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
-        $person = $this->person($node['config']['who'], $folder, $launcher, $roles);
+        // Several people (06/11): each is told once.
+        $whos = [$node['config']['who'], ...($node['config']['others'] ?? [])];
+        $people = $this->people($whos, $folder, $launcher, $roles);
+        if ($people === []) {
+            throw new RuntimeException('no_one');
+        }
         $message = $node['config']['message'] !== '' ? $node['config']['message'] : $node['label'];
-        $this->tell($person, $folder, static fn (): string => $message);
+        foreach ($people as $person) {
+            $this->tell($person, $folder, static fn (): string => $message);
+        }
 
-        return ['assignee_name' => self::name($person)];
+        return ['assignee_name' => implode(', ', array_map(self::name(...), $people))];
     }
 
     private static function name(UserEntity $person): string

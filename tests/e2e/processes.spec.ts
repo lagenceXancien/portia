@@ -164,7 +164,7 @@ test('A process written with tags is drawn as written, with what Portia understo
     '[Désigner : Qui mène la reco ? ; qui : @lanceur ; parmi : @lanceur ; devient : @responsable reco]',
     '[Réunion : Éclaircir le brief ; qui : @lanceur]',
     '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
-    '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; relance : tous les 3 jours]',
+    '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; avec : @lanceur]',
     '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
     '[Attendre : 2 jours]',
     '[Fin #stop]',
@@ -184,7 +184,7 @@ test('A process written with tags is drawn as written, with what Portia understo
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
   await expect(page.getByText('8 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
   await expect(page.locator('li', { hasText: 'Le bloc « Réunion » n’est pas encore construit.' })).toBeVisible();
-  await expect(page.getByText('Le réglage « relance » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
+  await expect(page.getByText('Le réglage « avec » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
   // Saved with its red block and its text.
@@ -309,7 +309,7 @@ test('A designation picks a person, and the blocks given to that role go to them
   await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('→ @Responsable reco', { timeout: 30000 });
   await expect(page.locator('.react-flow__node', { hasText: 'Écrire la reco' })).toContainText('@Responsable reco');
   await page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' }).click();
-  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/13-designer-dessin.png' });
 
   // Launched: « My tasks » offers the people as buttons; the one picked gets the role's task.
@@ -355,7 +355,7 @@ test('An approval by everyone is set in the drawing and answered from « My task
   const block = page.locator('.react-flow__node', { hasText: 'Les visuels' });
   await expect(block).toContainText('Toutes les personnes', { timeout: 30000 });
   await block.click();
-  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/15-validation-tous-dessin.png' });
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
@@ -426,5 +426,45 @@ test('The first to come goes on with the block that ends first and closes the ot
   expect(state.history.map((entry: { node: string; port: string }) => `${entry.node}:${entry.port}`)).toEqual([
     'start:next', 'race:next', 'signed:next', 'week:skipped', 'end:end',
   ]);
+  expect(errors).toEqual([]);
+});
+
+// 06/11, lot 2: a reminder, someone told when late, and people forbidden, set in the panel and in the text.
+test('A block forbidden to whoever launches is never given to them, and its reminder and lateness are set', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Ouvrir le poste ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'open', type: 'approval', label: 'Ouvrir le poste', config: {
+        who: launcher, due_days: 2, remind_days: 3, late_who: launcher, forbidden: [launcher],
+      }, x: 300, y: 0 },
+      { id: 'end', type: 'end', x: 600, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'open' }, { from: 'open', to: 'end', port: 'yes' }],
+  });
+  expect(process.nodes[1].config.forbidden).toEqual([{ type: 'launcher', id: null }]);
+
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await page.locator('.react-flow__node', { hasText: 'Ouvrir le poste' }).click({ timeout: 30000 });
+  await expect(page.getByText('Si retard, prévenir')).toBeVisible();
+  await expect(page.getByText('Jamais confié à')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/18-relance-retard-interdit.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/relance : tous les 3 jours ; si retard : → @lanceur ; interdit : @lanceur/);
+
+  // Only the launcher could take it, and the launcher is forbidden: the run stops and says why.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Toutes les personnes qui pourraient prendre cette étape en sont exclues.', { timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/19-interdit-arrete.png', fullPage: true });
   expect(errors).toEqual([]);
 });

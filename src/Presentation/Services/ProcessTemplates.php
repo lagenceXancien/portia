@@ -47,6 +47,8 @@ class ProcessTemplates
     public const APPROVAL_MODES = ['one', 'chain', 'all', 'first'];
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher', 'role'];
+    /** The blocks a person answers with a task. */
+    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE];
 
     public function __construct(private MissionStore $store)
     {
@@ -161,6 +163,41 @@ class ProcessTemplates
 
     private static function config(string $type, array $config, string $label): array
     {
+        return self::block($type, $config, $label) + self::followUps($type, $config, $label);
+    }
+
+    /**
+     * What a block does besides its own work (06/11): a reminder every few days while it waits, someone
+     * told once it is late, and the people never given it (« forbidden »). Only the settings given are kept.
+     */
+    private static function followUps(string $type, array $config, string $label): array
+    {
+        $kept = [];
+        if (in_array($type, [...self::ANSWERED, 'wait', 'client'], true)) {
+            $days = max(0, min(30, (int) ($config['remind_days'] ?? 0)));
+            if ($days > 0) {
+                $kept['remind_days'] = $days;
+                if (!empty($config['remind_who'])) {
+                    $kept['remind_who'] = self::who($config['remind_who'], $label);
+                }
+            }
+        }
+        $due = (int) ($config['due_days'] ?? 0);
+        if (in_array($type, self::ANSWERED, true) && !empty($config['late_who']) && $due > 0) {
+            $kept['late_who'] = self::who($config['late_who'], $label);
+        }
+        if (in_array($type, self::ANSWERED, true) && !empty($config['forbidden'])) {
+            $kept['forbidden'] = array_values(array_unique(array_map(
+                static fn (mixed $who): array => self::who($who, $label),
+                array_slice((array) $config['forbidden'], 0, self::MAX_CANDIDATES),
+            ), SORT_REGULAR));
+        }
+
+        return $kept;
+    }
+
+    private static function block(string $type, array $config, string $label): array
+    {
         return match ($type) {
             'task' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))],
@@ -171,7 +208,7 @@ class ProcessTemplates
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
                 'message' => mb_substr(trim((string) ($config['message'] ?? '')), 0, 1000),
-            ],
+            ] + self::others($config, $label),
             'wait' => self::waitConfig($config, $label),
             self::TODO => [
                 'title' => mb_substr(trim((string) ($config['title'] ?? '')), 0, 60),
@@ -180,6 +217,21 @@ class ProcessTemplates
             ],
             default => [],
         };
+    }
+
+    /** The other people a block tells (06/11), each once and never « who » again; only when there are any. */
+    private static function others(array $config, string $label): array
+    {
+        $who = self::who($config['who'] ?? null, $label);
+        $others = [];
+        foreach (array_slice((array) ($config['others'] ?? []), 0, self::MAX_CANDIDATES - 1) as $other) {
+            $other = self::who($other, $label);
+            if ($other !== $who && !in_array($other, $others, true)) {
+                $others[] = $other;
+            }
+        }
+
+        return $others === [] ? [] : ['others' => $others];
     }
 
     private static function who(mixed $who, string $label): array
@@ -251,7 +303,9 @@ class ProcessTemplates
             }
         }
         foreach ($nodes as $node) {
-            foreach ([$node['config']['who'] ?? null, ...($node['config']['others'] ?? [])] as $who) {
+            $config = $node['config'];
+            $named = [$config['who'] ?? null, $config['late_who'] ?? null, $config['remind_who'] ?? null];
+            foreach ([...$named, ...($config['others'] ?? []), ...($config['forbidden'] ?? [])] as $who) {
                 if (($who['type'] ?? '') === 'role' && !in_array(mb_strtolower((string) $who['id']), $roles, true)) {
                     $message = __('No Designate block gives the role “:role”.', [':role' => $who['id']]);
                     throw new ValidationException($message, 'nodes');

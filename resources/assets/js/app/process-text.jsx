@@ -36,6 +36,10 @@ export function words() {
         type: p__('process-tag', 'type'),
         modes: { chain: p__('process-tag', 'in turn'), all: p__('process-tag', 'everyone'), first: p__('process-tag', 'first') },
         launcher: p__('process-tag', 'launcher'),
+        remind: p__('process-tag', 'reminder'),
+        every: p__('process-tag', 'every'),
+        late: p__('process-tag', 'if late'),
+        forbidden: p__('process-tag', 'forbidden'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
     };
@@ -278,13 +282,18 @@ export function toText(process, choices, agents) {
         const several = node.type === 'approval' && config.mode && config.mode !== 'one';
         if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
         if (['task', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
-            parts.push(`${w.who} : ${[config.who, ...(several ? config.others || [] : [])].map(named).join(', ')}`);
+            const others = several || node.type === 'notify' ? config.others || [] : [];
+            parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
             if (config.becomes) parts.push(`${w.becomes} : @${config.becomes}`);
         }
         if (config.due_days) parts.push(`${w.due} : ${w.days(config.due_days)}`);
+        // Reminder, lateness and people forbidden (06/11).
+        if (config.remind_days) parts.push(`${w.remind} : ${w.every} ${w.days(config.remind_days)}` + (config.remind_who ? ` → ${named(config.remind_who)}` : ''));
+        if (config.late_who && config.due_days) parts.push(`${w.late} : → ${named(config.late_who)}`);
+        if (config.forbidden?.length) parts.push(`${w.forbidden} : ${config.forbidden.map(named).join(', ')}`);
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
