@@ -332,3 +332,46 @@ test('A designation picks a person, and the blocks given to that role go to them
   expect(run.steps.write.assignee).toBe(run.launcher_id);
   expect(errors).toEqual([]);
 });
+
+test('An approval by everyone is set in the drawing and answered from « My tasks »', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Visuels par tous ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'check', type: 'approval', label: 'Les visuels', config: { who: launcher, mode: 'all', others: [] }, x: 300, y: 0 },
+      { id: 'end', type: 'end', x: 600, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'check' }, { from: 'check', to: 'end', port: 'yes' }],
+  });
+
+  // The drawing says how they answer; the panel offers the others to add.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const block = page.locator('.react-flow__node', { hasText: 'Les visuels' });
+  await expect(block).toContainText('Toutes les personnes', { timeout: 30000 });
+  await block.click();
+  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/15-validation-tous-dessin.png' });
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
+  });
+  expect(launched.ok()).toBe(true);
+  await page.goto('/app/tasks');
+  const approval = page.locator('li', { hasText: 'Les visuels' }).filter({ hasText: name });
+  await approval.getByRole('button', { name: 'Approuver' }).click({ timeout: 30000 });
+  await expect(approval).toBeHidden();
+
+  const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(run.steps.check.port).toBe('yes');
+  expect(run.steps.check.task_ids).toHaveLength(1);
+  expect(run.status).toBe('done');
+  expect(errors).toEqual([]);
+});

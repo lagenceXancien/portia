@@ -110,6 +110,12 @@ class ProcessRuns
         $task->setMetadata($metadata + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
         $this->tasks->flush();
+        // Given to several people (06/11): whoever answered no longer waits on this step.
+        $waiting = $run['payload']['steps'][$nodeId]['assignees'] ?? null;
+        if (is_array($waiting)) {
+            $answered = (string) $task->getAssignee()?->getId();
+            $run['payload']['steps'][$nodeId]['assignees'] = array_values(array_diff($waiting, [$answered]));
+        }
         // An approval given is a task done, for the routines too (27/10).
         if ($approve) {
             $this->missionEvents?->taskCompleted($task);
@@ -258,13 +264,29 @@ class ProcessRuns
         if (!$waiting) {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
-        $task = $this->tasks->ofId(new Id((string) $step['task_id']));
         $userId = (string) $user->getId();
-        if ((string) $task->getAssignee()?->getId() !== $userId && $run['payload']['launcher_id'] !== $userId) {
+        // One task, or one for each person of an approval given to several (06/11).
+        $open = array_values(array_filter(
+            array_map(
+                fn (mixed $taskId): WorkFolderTaskEntity => $this->tasks->ofId(new Id((string) $taskId)),
+                (array) ($step['task_ids'] ?? [$step['task_id']]),
+            ),
+            static fn (WorkFolderTaskEntity $task): bool => !in_array(
+                $task->getStatus(),
+                [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED],
+                true,
+            ),
+        ));
+        foreach ($open as $task) {
+            if ((string) $task->getAssignee()?->getId() === $userId) {
+                return $task;
+            }
+        }
+        if ($open === [] || $run['payload']['launcher_id'] !== $userId) {
             throw new ValidationException(__('Only the person this step was given to answers it.'), 'node');
         }
 
-        return $task;
+        return $open[0];
     }
 
     /** @return array{0: WorkFolderEntity, 1: WorkFolderEntity, 2: UserEntity} */
@@ -306,6 +328,17 @@ class ProcessRuns
     ): array {
         if (str_starts_with($port, '!')) {
             return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
+        }
+        if ($port === ProcessSteps::PASS_ON) {
+            $node = $run['payload']['nodes'][$nodeId];
+            try {
+                $passed = $this->steps->passOn($run, $node, $run['payload']['steps'][$nodeId], $taskFolder, $launcher);
+            } catch (RuntimeException $error) {
+                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+            }
+            $run['payload']['steps'][$nodeId] = $passed + $run['payload']['steps'][$nodeId];
+
+            return $run;
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;

@@ -47587,8 +47587,8 @@ msgstr "Une tâche confiée à une personne. Le processus continue quand elle es
 msgid "An Agent works on the folder with this instruction. The process goes on when it has finished."
 msgstr "Un Agent travaille sur le dossier avec cette consigne. Le processus continue quand il a fini."
 
-msgid "A person approves or refuses, with a reason. Each answer has its own arrow."
-msgstr "Une personne approuve ou refuse, avec une raison. Chaque réponse a sa flèche."
+msgid "One or several people approve or refuse, with a reason. Each answer has its own arrow."
+msgstr "Une ou plusieurs personnes approuvent ou refusent, avec une raison. Chaque réponse a sa flèche."
 
 msgid "Waits for the client’s answer to a presentation of the folder: approved, or changes asked for."
 msgstr "Attend la réponse du client à une présentation du dossier : approuvée, ou modifications demandées."
@@ -48491,3 +48491,54 @@ msgstr "Le nom du rôle. Les blocs suivants peuvent lui être donnés dans « Qu
 
 msgid "Done. The blocks of this role go to the person you chose."
 msgstr "C’est fait. Les blocs de ce rôle vont à la personne choisie."
+
+msgid "“:tag” has several people: say how they answer with « type : »."
+msgstr "« :tag » a plusieurs personnes : dites comment elles répondent avec « type : »."
+
+msgid "One person"
+msgstr "Une personne"
+
+
+
+
+msgctxt "label"
+msgid "How they answer"
+msgstr "Comment elles répondent"
+
+msgctxt "label"
+msgid "And"
+msgstr "Et aussi"
+
+msgctxt "process-tag"
+msgid "type"
+msgstr "type"
+
+msgctxt "process-tag"
+msgid "in turn"
+msgstr "en chaîne"
+
+msgctxt "process-tag"
+msgid "everyone"
+msgstr "tous"
+
+msgctxt "process-tag"
+msgid "first"
+msgstr "premier"
+
+msgid "In turn"
+msgstr "En chaîne"
+
+msgid "One after the other: the next one gets it after a yes. A refusal stops everything."
+msgstr "L’une après l’autre : la suivante la reçoit après un oui. Un refus arrête tout."
+
+msgid "Everyone"
+msgstr "Toutes les personnes"
+
+msgid "All get it at once: yes when everyone said yes, no at the first refusal."
+msgstr "Toutes la reçoivent en même temps : oui quand toutes ont dit oui, non au premier refus."
+
+msgid "The first answer"
+msgstr "La première réponse"
+
+msgid "All get it at once: the first answer decides, the other tasks close."
+msgstr "Toutes la reçoivent en même temps : la première réponse décide, les autres tâches se ferment."

@@ -38,6 +38,7 @@ class ProcessTemplates
     /** A designate step names the role its answer fills; later blocks may give their work to « role ». */
     public const DESIGNATE = 'designate';
     private const MAX_CANDIDATES = 12;
+    public const APPROVAL_MODES = ['one', 'chain', 'all', 'first'];
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher', 'role'];
 
@@ -155,8 +156,9 @@ class ProcessTemplates
     private static function config(string $type, array $config, string $label): array
     {
         return match ($type) {
-            'task', 'approval' => ['who' => self::who($config['who'] ?? null, $label)]
+            'task' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))],
+            'approval' => self::approvalConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
             'agent' => self::agentConfig($config, $label),
@@ -183,6 +185,29 @@ class ProcessTemplates
         }
 
         return ['type' => $type, 'id' => $type === 'launcher' ? null : (string) $who['id']];
+    }
+
+    /**
+     * An approval by one person, or by several (06/11): « chain » one after the other, « all » at once
+     * (yes when everyone said yes), « first » at once (the first answer decides). The others follow « who ».
+     */
+    private static function approvalConfig(array $config, string $label): array
+    {
+        $who = self::who($config['who'] ?? null, $label);
+        $mode = in_array($config['mode'] ?? null, self::APPROVAL_MODES, true) ? $config['mode'] : 'one';
+        $others = [];
+        $listed = $mode === 'one' ? [] : array_slice((array) ($config['others'] ?? []), 0, self::MAX_CANDIDATES - 1);
+        foreach ($listed as $other) {
+            $other = self::who($other, $label);
+            if ($other !== $who && !in_array($other, $others, true)) {
+                $others[] = $other;
+            }
+        }
+
+        return [
+            'who' => $who, 'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'mode' => $mode, 'others' => $others,
+        ];
     }
 
     private static function designateConfig(array $config, string $label): array
@@ -220,10 +245,11 @@ class ProcessTemplates
             }
         }
         foreach ($nodes as $node) {
-            $who = $node['config']['who'] ?? null;
-            if (($who['type'] ?? '') === 'role' && !in_array(mb_strtolower((string) $who['id']), $roles, true)) {
-                $message = __('No Designate block gives the role “:role”.', [':role' => $who['id']]);
-                throw new ValidationException($message, 'nodes');
+            foreach ([$node['config']['who'] ?? null, ...($node['config']['others'] ?? [])] as $who) {
+                if (($who['type'] ?? '') === 'role' && !in_array(mb_strtolower((string) $who['id']), $roles, true)) {
+                    $message = __('No Designate block gives the role “:role”.', [':role' => $who['id']]);
+                    throw new ValidationException($message, 'nodes');
+                }
             }
         }
     }

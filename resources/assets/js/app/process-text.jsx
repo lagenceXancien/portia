@@ -33,6 +33,8 @@ export function words() {
         if: p__('process-tag', 'if'),
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
+        type: p__('process-tag', 'type'),
+        modes: { chain: p__('process-tag', 'in turn'), all: p__('process-tag', 'everyone'), first: p__('process-tag', 'first') },
         launcher: p__('process-tag', 'launcher'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
@@ -270,7 +272,11 @@ export function toText(process, choices, agents) {
         let title = blockTitle(node.type) + (mark[node.id] ? ' #' + mark[node.id] : '');
         if (node.label) title += ' : ' + node.label;
         const parts = [title];
-        if (['task', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) parts.push(`${w.who} : ${named(config.who)}`);
+        const several = node.type === 'approval' && config.mode && config.mode !== 'one';
+        if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
+        if (['task', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
+            parts.push(`${w.who} : ${[config.who, ...(several ? config.others || [] : [])].map(named).join(', ')}`);
+        }
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
             if (config.becomes) parts.push(`${w.becomes} : @${config.becomes}`);

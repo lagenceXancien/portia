@@ -66,6 +66,23 @@ describe('process text', () => {
         expect(text).toContain('[Task : Envoyer le brief ; who : @responsable reco]');
     });
 
+    it('writes an approval by several people with its type (lot 2)', () => {
+        const text = toText({
+            name: 'Visuels',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'v', type: 'approval', label: 'Les visuels', config: { who: { type: 'position', id: 'pos-bum' }, mode: 'chain', others: [{ type: 'launcher' }] } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'v', port: 'next' },
+                { from: 'v', to: 'e', port: 'yes' },
+            ],
+        }, choices, agents);
+
+        expect(text).toContain('[Approval : Les visuels ; type : in turn ; who : @BUM, @launcher');
+    });
+
     it('writes a choice with one « if » per answer (lot 2)', () => {
         const text = toText({
             name: 'BU',

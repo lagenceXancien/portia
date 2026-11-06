@@ -25,7 +25,7 @@ import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
+import { BLOCKS, approvalModes, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
 
 const quiet = { errorHandler: false };
@@ -48,7 +48,12 @@ function BlockNode({ data, selected }) {
             </div>
             <div className="mt-1 font-medium break-words">{data.label || blockTitle(data.kind)}</div>
             {todo && data.config.why && <div className="mt-1 text-xs">{data.config.why}</div>}
-            {data.who && <div className="mt-1 text-xs text-content-dimmed">{data.who}</div>}
+            {data.who && (
+                <div className="mt-1 text-xs text-content-dimmed">
+                    {data.who}
+                    {data.kind === 'approval' && data.config.mode && data.config.mode !== 'one' && `${(data.config.others || []).length ? ` +${data.config.others.length}` : ''} · ${approvalModes()[data.config.mode][0]}`}
+                </div>
+            )}
             {data.kind === 'designate' && data.config.becomes && (
                 <div className="mt-1 text-xs text-content-dimmed">→ @{data.config.becomes}</div>
             )}
@@ -193,23 +198,23 @@ function OptionsField({ options, onChange, onRemove }) {
     );
 }
 
-/** The people a « Designate » block offers (05/11): positions, people or the launcher, 1 to 12. */
-function AmongField({ among, choices, onChange }) {
+/** The people a « Designate » block offers (05/11), or the others who approve (06/11): 1 to 12. */
+function AmongField({ among, choices, onChange, label = p__('label', 'Among'), min = 1, max = 12 }) {
     const set = (index, who) => onChange(among.map((current, at) => (at === index ? who : current)));
     return (
         <div className="flex flex-col gap-2">
-            <label className="label">{p__('label', 'Among')}</label>
+            <label className="label">{label}</label>
             {among.map((who, index) => (
                 <div key={index} className="flex gap-2 items-start">
                     <div className="grow"><WhoField who={who} choices={choices} label={null} onChange={(next) => set(index, next)} /></div>
-                    {among.length > 1 && (
+                    {among.length > min && (
                         <button type="button" className="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(among.filter((_, at) => at !== index))}>
                             <i className="ti ti-x"></i>
                         </button>
                     )}
                 </div>
             ))}
-            {among.length < 12 && (
+            {among.length < max && (
                 <button type="button" className="button button-outline button-sm" onClick={() => onChange([...among, { type: 'position', id: null }])}>
                     <i className="ti ti-plus"></i> {p__('button', 'Add someone')}
                 </button>
@@ -243,6 +248,20 @@ function BlockPanel({ node, choices, roles, agents, onChange, onRemove, onRemove
             )}
             {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate' || kind === 'notify') && (
                 <WhoField who={config.who} choices={choices} roles={kind === 'designate' ? [] : roles} onChange={(who) => set({ who })} />
+            )}
+            {kind === 'approval' && (
+                <>
+                    <div className="flex flex-col gap-2">
+                        <label className="label">{p__('label', 'How they answer')}</label>
+                        <select className="input nodrag" value={config.mode || 'one'} onChange={(event) => set({ mode: event.target.value, others: event.target.value === 'one' ? [] : config.others || [] })}>
+                            {Object.entries(approvalModes()).map(([mode, [text]]) => <option key={mode} value={mode}>{text}</option>)}
+                        </select>
+                        {config.mode && config.mode !== 'one' && <p className="text-xs text-content-dimmed">{approvalModes()[config.mode][1]}</p>}
+                    </div>
+                    {config.mode && config.mode !== 'one' && (
+                        <AmongField among={config.others || []} choices={choices} label={p__('label', 'And')} min={0} max={11} onChange={(others) => set({ others })} />
+                    )}
+                </>
             )}
             {kind === 'choice' && <OptionsField options={config.options || []} onChange={(options) => set({ options })} onRemove={onRemoveOption} />}
             {kind === 'designate' && (
