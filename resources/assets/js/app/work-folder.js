@@ -448,8 +448,10 @@ export function workFolderView() {
     },
 
     canAnswer(run, item) {
+      // Given to several people (06/11): each still waited for answers their own.
+      const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
       return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
-        && (item.step.assignee === this.me || run.launcher_id === this.me);
+        && (waits || run.launcher_id === this.me);
     },
 
     stateLabel(item) {

@@ -49,7 +49,16 @@ final class ProcessTags
         'seulement si', 'only if', 'si pas de reponse', 'if no answer', 'interdit', 'forbidden',
         'facultatif', 'optional', 'quand', 'when',
     ];
-    private const SINGLE_APPROVER = ['', 'une personne', 'un', 'simple', 'one person', 'one', 'single'];
+    /** The approval types (06/11): one person, one after the other, everyone, the first answer. */
+    private const APPROVAL_TYPES = [
+        '' => 'one', 'une personne' => 'one', 'un' => 'one', 'simple' => 'one', 'one person' => 'one', 'one' => 'one',
+        'single' => 'one',
+        'en chaine' => 'chain', 'chaine' => 'chain', 'chain' => 'chain', 'in turn' => 'chain',
+        'tous' => 'all', 'toutes les personnes' => 'all', 'tout le monde' => 'all', 'all' => 'all',
+        'everyone' => 'all',
+        'premier' => 'first', 'la premiere reponse' => 'first', 'premiere reponse' => 'first', 'first' => 'first',
+        'first answer' => 'first',
+    ];
     private const LAUNCHER = ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'];
     private const EVENTS = [
         'document' => 'folder.document_added', 'fichier' => 'folder.document_added', 'file' => 'folder.document_added',
@@ -254,6 +263,10 @@ final class ProcessTags
         } elseif ($type === 'designate' && (empty($step['among']) || ($step['becomes'] ?? '') === '')) {
             // A designation offers people and names the role it fills (05/11).
             $todo ??= __('“:tag” needs « among : » and « becomes : ».', [':tag' => $title]);
+        } elseif (!empty($step['others']) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one')) {
+            $todo ??= $type === 'approval'
+                ? __('“:tag” has several people: say how they answer with « type : ».', [':tag' => $title])
+                : __('Several people in “who” is not built yet.');
         } elseif ($branches !== [] && $type !== null) {
             $todo ??= __('Several named answers (“:tag”) are not built yet.', [':tag' => $title]);
         }
@@ -279,21 +292,13 @@ final class ProcessTags
         )));
         switch ($key) {
             case 'who':
-                if (count($names) > 1) {
-                    return __('Several people in “who” is not built yet.');
-                }
-                $step['who'] = $names[0] ?? '';
-                if (in_array(self::plain($step['who']), self::LAUNCHER, true)) {
-                    $step['who'] = '@launcher';
-                }
+                // Several names (06/11): for an approval of a given type, checked once the tag is read.
+                $whos = self::launched($names);
+                $step['who'] = array_shift($whos) ?? '';
+                $step['others'] = $whos;
                 break;
             case 'among':
-                $step['among'] = array_map(
-                    static fn (string $name): string => in_array(self::plain($name), self::LAUNCHER, true)
-                        ? '@launcher'
-                        : $name,
-                    $names,
-                );
+                $step['among'] = self::launched($names);
                 break;
             case 'becomes':
                 $step['becomes'] = $names[0] ?? '';
@@ -324,7 +329,8 @@ final class ProcessTags
                 $step['wait_for'] = $value;
                 break;
             case 'type':
-                if (!in_array(self::plain($value), self::SINGLE_APPROVER, true)) {
+                $step['mode'] = self::APPROVAL_TYPES[self::plain($value)] ?? null;
+                if ($step['mode'] === null) {
                     return __('The approval type “:value” is not built yet.', [':value' => $value]);
                 }
                 break;
@@ -335,6 +341,17 @@ final class ProcessTags
         }
 
         return null;
+    }
+
+    /** @return list<string> the names, « lanceur » written as @launcher */
+    private static function launched(array $names): array
+    {
+        return array_map(
+            static fn (string $name): string => in_array(self::plain($name), self::LAUNCHER, true)
+                ? '@launcher'
+                : $name,
+            $names,
+        );
     }
 
     /** A wait reads its label: a length of time, or an event of the folder. */

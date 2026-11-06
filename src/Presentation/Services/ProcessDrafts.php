@@ -134,9 +134,21 @@ class ProcessDrafts
         $named = (string) ($step['who'] ?? $step['position'] ?? '');
 
         return match ($type) {
-            'task', 'approval' => [
+            'task' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+            ],
+            // By one person, or by several in turn, all, or the first to answer (06/11).
+            'approval' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'mode' => in_array($step['mode'] ?? null, ProcessTemplates::APPROVAL_MODES, true)
+                    ? $step['mode']
+                    : 'one',
+                'others' => array_map(
+                    fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people),
+                    array_slice((array) ($step['others'] ?? []), 0, 11),
+                ),
             ],
             'notify' => [
                 'who' => $this->who($named, $label, $positions, $people),
@@ -404,6 +416,8 @@ class ProcessDrafts
             - "task": a person does something. Add "position" (one of the positions below, or "") and "due_days".
             - "agent": an AI Agent works on the folder. Add "agent" (one of the Agents below) and "instruction".
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
+              When several people approve, add "others" (more positions) and "mode": "chain" (one after the
+              other), "all" (everyone must approve) or "first" (the first answer decides).
             - "client": wait for the client's answer to a presentation. Add "yes" and "no".
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.

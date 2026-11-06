@@ -8,7 +8,7 @@ export const BLOCKS = {
     start: { icon: 'player-play', help: () => __('Where the process begins, once launched on a folder.') },
     task: { icon: 'checkbox', help: () => __('A task given to a person. The process goes on when it is done.') },
     agent: { icon: 'sparkles', help: () => __('An Agent works on the folder with this instruction. The process goes on when it has finished.') },
-    approval: { icon: 'circle-check', help: () => __('A person approves or refuses, with a reason. Each answer has its own arrow.') },
+    approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
     designate: { icon: 'user-check', help: () => __('A person picks who does what follows, among the people you name. The blocks given to the role then go to that person.') },
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
@@ -85,6 +85,16 @@ export function leadStarter(agents = []) {
             { from: 'won', to: 'kickoff', port: 'next' },
             { from: 'kickoff', to: 'end', port: 'next' },
         ],
+    };
+}
+
+/** How several people answer an approval (06/11): its short name, and what it does. */
+export function approvalModes() {
+    return {
+        one: [__('One person'), ''],
+        chain: [__('In turn'), __('One after the other: the next one gets it after a yes. A refusal stops everything.')],
+        all: [__('Everyone'), __('All get it at once: yes when everyone said yes, no at the first refusal.')],
+        first: [__('The first answer'), __('All get it at once: the first answer decides, the other tasks close.')],
     };
 }
 
