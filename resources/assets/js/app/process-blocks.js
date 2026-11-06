@@ -12,7 +12,7 @@ export const BLOCKS = {
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
     designate: { icon: 'user-check', help: () => __('A person picks who does what follows, among the people you name. The blocks given to the role then go to that person.') },
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
-    notify: { icon: 'bell', help: () => __('Tells a person, in the bell and by e-mail, then goes on at once.') },
+    notify: { icon: 'bell', help: () => __('Tells one or several people, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
     // 06/11: two waits racing, for example a signed document or seven days, whichever comes first.
     race: { icon: 'run', help: () => __('Starts at once every block its arrows lead to. The first one to end goes on; the others close.') },
