@@ -367,6 +367,27 @@ final class ProcessesTest extends TestCase
         self::assertSame([], $next['queue']);
     }
 
+    /** 06/11 on the recette: someone who cannot see the folder stops the step instead of being left out. */
+    public function testAnApprovalStopsWhenOneOfItsPeopleCannotSeeTheFolder(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner]);
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->expects(self::never())->method('add');
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class), $assignees,
+            $this->createMock(TaskNotices::class), $store, $this->createMock(EntityManagerInterface::class));
+
+        $this->expectExceptionMessage('no_one');
+        $steps->start(['id' => 'run-1', 'payload' => ['name' => 'Visuels']], ['id' => 'ok', 'type' => 'approval',
+            'label' => 'Les visuels', 'config' => [
+                'who' => ['type' => 'launcher'], 'due_days' => 0, 'mode' => 'chain',
+                'others' => [['type' => 'user', 'id' => (string) $other->getId()]],
+            ]], $folder, $owner);
+    }
+
     /** 06/11: a chain gives the next person their task after a yes, then the run goes on. */
     public function testAChainApprovalPassesOnToTheNextPerson(): void
     {
