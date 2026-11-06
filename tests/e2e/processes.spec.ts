@@ -161,7 +161,8 @@ test('A process written with tags is drawn as written, with what Portia understo
   await brief.fill([
     `[Processus : ${name}]`,
     '[Tâche #dossier : Créer le dossier ; qui : @lanceur ; délai : 1 jour]',
-    '[Désigner : Qui mène la reco ? ; parmi : @lanceur]',
+    '[Désigner : Qui mène la reco ? ; qui : @lanceur ; parmi : @lanceur ; devient : @responsable reco]',
+    '[Réunion : Éclaircir le brief ; qui : @lanceur]',
     '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
     '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; relance : tous les 3 jours]',
     '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
@@ -173,14 +174,16 @@ test('A process written with tags is drawn as written, with what Portia understo
   for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
     await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
-  // Lot 2: a choice is built, one exit per answer; « Désigner » is not yet.
+  // Lot 2: a choice and a designation are built; « Réunion » is not yet.
   await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
   await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
-  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('→ @responsable reco');
+  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).not.toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node', { hasText: 'Éclaircir le brief' })).toContainText('Pas encore construit');
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
-  await expect(page.getByText('7 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Le bloc « Désigner » n’est pas encore construit.' })).toBeVisible();
+  await expect(page.getByText('8 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Le bloc « Réunion » n’est pas encore construit.' })).toBeVisible();
   await expect(page.getByText('Le réglage « relance » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
@@ -277,5 +280,55 @@ test('A choice is answered with one button per answer, and the process follows t
   await page.locator('li', { hasText: 'Quelle BU ?' }).filter({ hasText: name })
     .getByRole('button', { name: 'Corporate' }).click({ timeout: 30000 });
   await expect(page.locator('li', { hasText: 'Lire le brief' }).filter({ hasText: name })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// 05/11, lot 2: « Designate » makes someone the role later blocks are given to.
+test('A designation picks a person, and the blocks given to that role go to them', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Reco désignée ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'pick', type: 'designate', label: 'Qui mène la reco ?', config: { who: launcher, among: [launcher], becomes: 'Responsable reco' }, x: 300, y: 0 },
+      { id: 'write', type: 'task', label: 'Écrire la reco', config: { who: { type: 'role', id: 'Responsable reco' } }, x: 600, y: 0 },
+      { id: 'end', type: 'end', x: 900, y: 0 },
+    ],
+    edges: [
+      { from: 'start', to: 'pick' }, { from: 'pick', to: 'write' }, { from: 'write', to: 'end' },
+    ],
+  });
+
+  // The drawing: the role under the designation, and « Who » of the task set to that role.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('→ @Responsable reco', { timeout: 30000 });
+  await expect(page.locator('.react-flow__node', { hasText: 'Écrire la reco' })).toContainText('@Responsable reco');
+  await page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' }).click();
+  await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/13-designer-dessin.png' });
+
+  // Launched: « My tasks » offers the people as buttons; the one picked gets the role's task.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
+  });
+  expect(launched.ok()).toBe(true);
+  await page.goto('/app/tasks');
+  const pick = page.locator('li', { hasText: 'Qui mène la reco ?' }).filter({ hasText: name });
+  await expect(pick.getByRole('button').last()).toBeVisible({ timeout: 30000 });
+  await expect(pick.getByRole('button', { name: 'Terminer' })).toBeHidden();
+  await page.screenshot({ path: 'test-results/processes/14-designer-mes-taches.png', fullPage: true });
+  await pick.getByRole('button').last().click();
+  await expect(page.locator('li', { hasText: 'Écrire la reco' }).filter({ hasText: name })).toBeVisible();
+
+  const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(run.steps.pick.status).toBe('done');
+  expect(run.steps.write.assignee).toBe(run.launcher_id);
   expect(errors).toEqual([]);
 });

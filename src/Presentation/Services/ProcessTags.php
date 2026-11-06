@@ -23,6 +23,7 @@ final class ProcessTags
         'agent' => 'agent',
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
+        'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',
@@ -40,11 +41,13 @@ final class ProcessTags
         'type' => 'type',
         'description' => 'description',
         'pendant' => 'for', 'duree' => 'for', 'for' => 'for', 'evenement' => 'for', 'event' => 'for',
+        'parmi' => 'among', 'among' => 'among',
+        'devient' => 'becomes', 'becomes' => 'becomes',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
         'seulement si', 'only if', 'si pas de reponse', 'if no answer', 'interdit', 'forbidden',
-        'facultatif', 'optional', 'quand', 'when', 'parmi', 'among', 'devient', 'becomes',
+        'facultatif', 'optional', 'quand', 'when',
     ];
     private const SINGLE_APPROVER = ['', 'une personne', 'un', 'simple', 'one person', 'one', 'single'];
     private const LAUNCHER = ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'];
@@ -248,6 +251,9 @@ final class ProcessTags
             if (count($branches) < 2) {
                 $todo ??= __('“:tag” needs at least two answers, written if « … ».', [':tag' => $title]);
             }
+        } elseif ($type === 'designate' && (empty($step['among']) || ($step['becomes'] ?? '') === '')) {
+            // A designation offers people and names the role it fills (05/11).
+            $todo ??= __('“:tag” needs « among : » and « becomes : ».', [':tag' => $title]);
         } elseif ($branches !== [] && $type !== null) {
             $todo ??= __('Several named answers (“:tag”) are not built yet.', [':tag' => $title]);
         }
@@ -280,6 +286,17 @@ final class ProcessTags
                 if (in_array(self::plain($step['who']), self::LAUNCHER, true)) {
                     $step['who'] = '@launcher';
                 }
+                break;
+            case 'among':
+                $step['among'] = array_map(
+                    static fn (string $name): string => in_array(self::plain($name), self::LAUNCHER, true)
+                        ? '@launcher'
+                        : $name,
+                    $names,
+                );
+                break;
+            case 'becomes':
+                $step['becomes'] = $names[0] ?? '';
                 break;
             case 'due':
                 $length = self::duration($value);
