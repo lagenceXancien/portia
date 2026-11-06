@@ -52,6 +52,7 @@ function BlockNode({ data, selected }) {
                 <div className="mt-1 text-xs text-content-dimmed">
                     {data.who}
                     {data.kind === 'approval' && data.config.mode && data.config.mode !== 'one' && `${(data.config.others || []).length ? ` +${data.config.others.length}` : ''} · ${approvalModes()[data.config.mode][0]}`}
+                    {data.kind === 'notify' && (data.config.others || []).length > 0 && ` +${data.config.others.length}`}
                 </div>
             )}
             {data.kind === 'designate' && data.config.becomes && (

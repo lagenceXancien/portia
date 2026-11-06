@@ -48610,3 +48610,6 @@ msgstr "si retard"
 msgctxt "process-tag"
 msgid "forbidden"
 msgstr "interdit"
+
+msgid "Tells one or several people, in the bell and by e-mail, then goes on at once."
+msgstr "Prévient une ou plusieurs personnes, dans la cloche et par e-mail, puis continue aussitôt."
