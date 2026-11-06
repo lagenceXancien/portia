@@ -39,6 +39,9 @@ use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
  */
 class ProcessSteps
 {
+    /** The port a chain approval answers while people are still to come: not an arrow, the next task. */
+    public const PASS_ON = '~pass_on';
+
     public function __construct(
         private WorkFolderTaskRepositoryInterface $tasks,
         private LibraryItemRepositoryInterface $documents,
@@ -70,7 +73,10 @@ class ProcessSteps
     public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         return match ($node['type']) {
-            'task', 'approval', 'choice', 'designate' => $this->task($run, $node, $folder, $launcher),
+            'approval' => ($node['config']['mode'] ?? 'one') === 'one'
+                ? $this->task($run, $node, $folder, $launcher)
+                : $this->approvals($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'wait' => isset($node['config']['event'])
@@ -85,7 +91,10 @@ class ProcessSteps
     {
         $folder = $folders[0];
         return match ($node['type']) {
-            'task', 'approval', 'choice', 'designate' => $this->taskOutcome(
+            'approval' => isset($step['task_ids'])
+                ? $this->approvalOutcome((string) $node['config']['mode'], $step)
+                : $this->taskOutcome('approval', (string) ($step['task_id'] ?? '')),
+            'task', 'choice', 'designate' => $this->taskOutcome(
                 $node['type'],
                 (string) ($step['task_id'] ?? ''),
             ),
@@ -164,6 +173,68 @@ class ProcessSteps
                 $people,
             )];
         }
+        $task = $this->giveTask($run, $node, $folder, $launcher, $assignee, $kind);
+        $name = self::name($assignee);
+
+        return [
+            'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
+        ] + (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : []);
+    }
+
+    /**
+     * An approval by several people (06/11): a task for each at once, or for the first of a chain.
+     * The step keeps every task given and, for a chain, the people still to come.
+     */
+    private function approvals(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $whos = [$node['config']['who'], ...$node['config']['others']];
+        $people = $this->people($whos, $folder, $launcher, $roles);
+        if ($people === []) {
+            throw new RuntimeException('no_one');
+        }
+        $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
+        $taskIds = [];
+        foreach ($given as $person) {
+            $taskIds[] = (string) $this->giveTask($run, $node, $folder, $launcher, $person)->getId();
+        }
+
+        return [
+            'task_id' => $taskIds[0], 'task_ids' => $taskIds,
+            'assignee' => (string) $given[0]->getId(), 'assignees' => self::ids($given),
+            'assignee_name' => implode(', ', array_map(self::name(...), $given)),
+            'queue' => self::ids(array_slice($people, count($given))),
+        ];
+    }
+
+    /** The next person of a chain approval, once the one before said yes. */
+    public function passOn(array $run, array $node, array $step, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $queue = $step['queue'];
+        $person = $this->person(['type' => 'user', 'id' => array_shift($queue)], $folder, $launcher);
+        $taskId = (string) $this->giveTask($run, $node, $folder, $launcher, $person)->getId();
+
+        return [
+            'task_id' => $taskId, 'task_ids' => [...$step['task_ids'], $taskId], 'queue' => $queue,
+            'assignee' => (string) $person->getId(), 'assignees' => [(string) $person->getId()],
+            'assignee_name' => self::name($person),
+        ];
+    }
+
+    /** @param list<UserEntity> $people */
+    private static function ids(array $people): array
+    {
+        return array_map(static fn (UserEntity $person): string => (string) $person->getId(), $people);
+    }
+
+    private function giveTask(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        UserEntity $assignee,
+        array $kind = [],
+    ): WorkFolderTaskEntity {
         $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
         $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
         $document->setContent(new Content(''));
@@ -185,11 +256,8 @@ class ProcessSteps
         $this->tasks->add($task)->flush();
         // Told even when it is the launcher's own task: the process gives it, at its turn (27/10).
         $this->notices->fromProcess($task, (string) $run['payload']['name']);
-        $name = self::name($assignee);
 
-        return [
-            'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
-        ] + (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : []);
+        return $task;
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
@@ -260,6 +328,72 @@ class ProcessSteps
             'designate' => $done && is_string($metadata['process_designated'] ?? null) ? 'next' : '!no_choice',
             default => $done ? 'yes' : 'no',
         };
+    }
+
+    /**
+     * The answer of an approval given to several people: « chain » and « all » say no at the first refusal,
+     * yes when everyone said yes; « first » takes the first answer. The tasks still open then close.
+     * ponytail: « first » reads the tasks in the order given, not by time; the run moves on at each answer,
+     * so two answers are seen together only if they come within the same minute by another path.
+     */
+    private function approvalOutcome(string $mode, array $step): ?string
+    {
+        try {
+            [$closed, $open] = $this->taskStates($step['task_ids']);
+        } catch (Throwable) {
+            return '!task_missing';
+        }
+        $port = self::approvalPort($mode, $closed, $open !== [], ($step['queue'] ?? []) === []);
+        if ($port === 'yes' || $port === 'no') {
+            foreach ($open as $task) {
+                $task->setStatus(WorkFolderTaskStatus::CANCELLED);
+            }
+            $this->tasks->flush();
+        }
+
+        return $port;
+    }
+
+    /** @param list<WorkFolderTaskStatus> $closed */
+    private static function approvalPort(string $mode, array $closed, bool $waiting, bool $last): ?string
+    {
+        $refused = in_array(WorkFolderTaskStatus::CANCELLED, $closed, true);
+
+        return match ($mode) {
+            'chain' => self::chainPort($refused, $waiting, $last),
+            'all' => $refused ? 'no' : ($waiting ? null : 'yes'),
+            default => $closed === [] ? null : ($closed[0] === WorkFolderTaskStatus::DONE ? 'yes' : 'no'),
+        };
+    }
+
+    private static function chainPort(bool $refused, bool $waiting, bool $last): ?string
+    {
+        if ($waiting) {
+            return null;
+        }
+        if ($refused) {
+            return 'no';
+        }
+
+        return $last ? 'yes' : self::PASS_ON;
+    }
+
+    /** @return array{0: list<WorkFolderTaskStatus>, 1: list<WorkFolderTaskEntity>} answers given, tasks open */
+    private function taskStates(array $taskIds): array
+    {
+        $closed = [];
+        $open = [];
+        foreach ($taskIds as $taskId) {
+            $task = $this->tasks->ofId(new Id($taskId));
+            $status = $task->getStatus();
+            if ($status === WorkFolderTaskStatus::DONE || $status === WorkFolderTaskStatus::CANCELLED) {
+                $closed[] = $status;
+                continue;
+            }
+            $open[] = $task;
+        }
+
+        return [$closed, $open];
     }
 
     private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string

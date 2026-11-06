@@ -18,6 +18,8 @@ use Presentation\Services\ProcessTemplates;
 use Presentation\Services\TaskNotices;
 use Presentation\Validation\ValidationException;
 use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
+use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 use Tests\Support\Fixtures;
 use User\Domain\Repositories\UserRepositoryInterface;
 use WorkFolder\Application\Services\WorkFolderService;
@@ -248,6 +250,7 @@ final class ProcessesTest extends TestCase
 
         $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
         $task->method('getMetadata')->willReturn(['process_candidates' => [['id' => $ownerId, 'name' => 'Owner']]]);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
         $task->method('setMetadata')->willReturnSelf();
         $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
         $tasks->method('ofId')->willReturn($task);
@@ -281,6 +284,119 @@ final class ProcessesTest extends TestCase
         self::assertSame($owner, $real->person($role, $folder, $owner, ['responsable reco' => (string) $owner->getId()]));
         $this->expectException(RuntimeException::class);
         $real->person($role, $folder, $owner);
+    }
+
+    /** 06/11: chain and all say no at the first refusal, first takes the first answer; open tasks then close. */
+    public function testAnApprovalBySeveralPeopleAnswersByItsMode(): void
+    {
+        [$runs, , $folder] = $this->engine();
+        $status = [];
+        $cancelled = [];
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturnCallback(function (Id $taskId) use (&$status, &$cancelled) {
+            $key = (string) $taskId;
+            $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+            $task->method('getStatus')->willReturnCallback(static function () use (&$status, $key) {
+                return $status[$key];
+            });
+            $task->method('setStatus')->willReturnCallback(static function () use (&$cancelled, $key, $task) {
+                $cancelled[] = $key;
+
+                return $task;
+            });
+
+            return $task;
+        });
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class), $this->createMock(TaskNotices::class), $store,
+            $this->createMock(EntityManagerInterface::class));
+        $first = '00000000-0000-0000-0000-000000000001';
+        $second = '00000000-0000-0000-0000-000000000002';
+        $answer = static function (string $mode, array $given, array $queue = []) use ($steps, $folder, &$status) {
+            $status = $given;
+            $node = ['type' => 'approval', 'config' => ['mode' => $mode]];
+
+            return $steps->outcome($node, ['task_ids' => array_keys($given), 'queue' => $queue], [$folder]);
+        };
+        $done = WorkFolderTaskStatus::DONE;
+        $refused = WorkFolderTaskStatus::CANCELLED;
+        $open = WorkFolderTaskStatus::TODO;
+
+        self::assertNull($answer('all', [$first => $done, $second => $open]));
+        self::assertSame('yes', $answer('all', [$first => $done, $second => $done]));
+        self::assertSame('no', $answer('all', [$first => $refused, $second => $open]));
+        self::assertSame([$second], $cancelled);
+        self::assertSame('yes', $answer('first', [$first => $open, $second => $done]));
+        self::assertSame([$second, $first], $cancelled);
+        self::assertSame(ProcessSteps::PASS_ON, $answer('chain', [$first => $done], ['next-person']));
+        self::assertSame('yes', $answer('chain', [$first => $done, $second => $done]));
+        self::assertSame('no', $answer('chain', [$first => $refused]));
+    }
+
+    /** 06/11: everyone gets the task at once, or only the first of a chain while the others wait their turn. */
+    public function testAnApprovalBySeveralPeopleGivesATaskToEach(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner, $other]);
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('add')->willReturnSelf();
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class), $assignees,
+            $this->createMock(TaskNotices::class), $store, $this->createMock(EntityManagerInterface::class));
+        $run = ['id' => 'run-1', 'payload' => ['name' => 'Visuels']];
+        $node = static fn (string $mode): array => ['id' => 'ok', 'type' => 'approval', 'label' => 'Les visuels',
+            'config' => [
+                'who' => ['type' => 'launcher'], 'due_days' => 0, 'mode' => $mode,
+                'others' => [['type' => 'user', 'id' => (string) $other->getId()]],
+            ]];
+
+        $all = $steps->start($run, $node('all'), $folder, $owner);
+        self::assertCount(2, $all['task_ids']);
+        self::assertSame([(string) $owner->getId(), (string) $other->getId()], $all['assignees']);
+        self::assertSame([], $all['queue']);
+
+        $chain = $steps->start($run, $node('chain'), $folder, $owner);
+        self::assertCount(1, $chain['task_ids']);
+        self::assertSame([(string) $other->getId()], $chain['queue']);
+        $next = $steps->passOn($run, $node('chain'), $chain, $folder, $owner);
+        self::assertCount(2, $next['task_ids']);
+        self::assertSame([(string) $other->getId()], $next['assignees']);
+        self::assertSame([], $next['queue']);
+    }
+
+    /** 06/11: a chain gives the next person their task after a yes, then the run goes on. */
+    public function testAChainApprovalPassesOnToTheNextPerson(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $ports = [ProcessSteps::PASS_ON, 'yes'];
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$ports): ?string {
+            return match ($node['type']) {
+                'start' => 'next',
+                'end' => 'end',
+                'approval' => array_shift($ports),
+                default => 'next',
+            };
+        });
+        $steps->method('start')->willReturn(['task_id' => 'task-1', 'task_ids' => ['task-1'], 'queue' => ['u2']]);
+        $steps->expects(self::once())->method('passOn')
+            ->willReturn(['task_id' => 'task-2', 'task_ids' => ['task-1', 'task-2'], 'queue' => []]);
+        $drawing = self::drawing();
+        $drawing['nodes'][2]['config'] = [
+            'who' => ['type' => 'launcher'], 'mode' => 'chain', 'others' => [['type' => 'user', 'id' => 'u2']],
+        ];
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), $drawing);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame('done', $run['status']);
+        self::assertSame(['task-1', 'task-2'], $run['payload']['steps']['check']['task_ids']);
+        self::assertSame(
+            ['start:next', 'brief:next', 'check:yes', 'end:end'],
+            array_map(static fn (array $entry): string => $entry['node'] . ':' . $entry['port'], $run['payload']['history']),
+        );
     }
 
     private function engine(): array

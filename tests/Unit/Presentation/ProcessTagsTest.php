@@ -63,7 +63,7 @@ final class ProcessTagsTest extends TestCase
             [Processus : Prospect ; lancé par : @Business Developer]
             [Choix : Quelle BU ? ; qui : @DGA ; si « Corporate » → #brief ; si « Pas de suite » → #stop]
             [Tâche #brief : Lire le brief ; avec : @SP ; relance : tous les 3 jours]
-            [Validation : Les visuels ; type : en chaîne ; qui : @BUM, @DGA]
+            [Validation : Les visuels ; type : 2 sur 3 ; qui : @BUM, @DGA]
             [En même temps : attendre toutes
               [Tâche : Plan média]
               [Tâche : Visuels]
@@ -84,6 +84,41 @@ final class ProcessTagsTest extends TestCase
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));
 
         self::assertTrue(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+    }
+
+    /** 06/11, lot 2: an approval by several people says how they answer; without « type : » it stays red. */
+    public function testAnApprovalBySeveralPeopleSaysHowTheyAnswer(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Visuels]
+            [Validation : Les visuels ; type : en chaîne ; qui : @BUM, @Awa Koné, @lanceur ; si non → #fin]
+            [Validation : Le budget ; qui : @BUM ; type : premier]
+            [Fin #fin]
+            TEXT;
+
+        $kept = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($kept['nodes'], null, 'label');
+
+        self::assertSame('chain', $nodes['Les visuels']['config']['mode']);
+        self::assertSame(['type' => 'position', 'id' => 'pos-bum'], $nodes['Les visuels']['config']['who']);
+        self::assertSame(
+            [['type' => 'user', 'id' => 'user-awa'], ['type' => 'launcher', 'id' => null]],
+            $nodes['Les visuels']['config']['others'],
+        );
+        self::assertSame('first', $nodes['Le budget']['config']['mode']);
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
+
+        self::assertSame('todo', $this->drawn('[Validation : X ; qui : @BUM, @lanceur]')['nodes'][1]['type']);
+        self::assertSame('todo', $this->drawn('[Tâche : X ; qui : @BUM, @lanceur]')['nodes'][1]['type']);
+        // One person drops the others: nobody else is asked.
+        $one = ProcessTemplates::checked(['name' => 'P', 'nodes' => [
+            ['id' => 'start', 'type' => 'start'],
+            ['id' => 'ok', 'type' => 'approval', 'config' => [
+                'who' => ['type' => 'launcher'], 'mode' => 'one', 'others' => [['type' => 'user', 'id' => 'u2']],
+            ]],
+            ['id' => 'end', 'type' => 'end'],
+        ], 'edges' => [['from' => 'start', 'to' => 'ok'], ['from' => 'ok', 'to' => 'end', 'port' => 'yes']]]);
+        self::assertSame([], $one['nodes'][1]['config']['others']);
     }
 
     /** 05/11, lot 2: a choice is a person's pick among named answers, each with its own arrow. */
