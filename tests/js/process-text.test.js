@@ -83,6 +83,38 @@ describe('process text', () => {
         expect(text).toContain('[Approval : Les visuels ; type : in turn ; who : @BUM, @launcher');
     });
 
+    it('writes « the first to come » with the blocks it starts inside it, each with its arrow (lot 2)', () => {
+        const text = toText({
+            name: 'Promesse',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'r', type: 'race', label: 'Promesse ou relance', config: {} },
+                { id: 'doc', type: 'wait', label: '', config: { event: 'folder.document_added' } },
+                { id: 'week', type: 'wait', label: '', config: { days: 7, hours: 0 } },
+                { id: 'chase', type: 'task', label: 'Relancer', config: { who: { type: 'launcher' } } },
+                { id: 'go', type: 'task', label: 'Préparer l’arrivée', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'r', port: 'next' },
+                { from: 'r', to: 'doc', port: 'next' },
+                { from: 'r', to: 'week', port: 'next' },
+                { from: 'doc', to: 'go', port: 'next' },
+                { from: 'week', to: 'chase', port: 'next' },
+                { from: 'chase', to: 'go', port: 'next' },
+                { from: 'go', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        const lines = text.split('\n');
+        const at = lines.indexOf('[The first to come : Promesse ou relance');
+        expect(at).toBeGreaterThan(0);
+        expect(lines[at + 1]).toMatch(/^ {2}\[Wait ; for : a document added ; → #/);
+        expect(lines[at + 2]).toMatch(/^ {2}\[Wait ; for : 7 days ; → #relancer\]$/);
+        expect(lines[at + 3]).toBe(']');
+        expect(text).toContain('[Task #relancer : Relancer');
+    });
+
     it('writes a choice with one « if » per answer (lot 2)', () => {
         const text = toText({
             name: 'BU',
