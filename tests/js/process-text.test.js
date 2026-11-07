@@ -193,4 +193,13 @@ describe('process text', () => {
         expect(highlighted('[Choix : x]')).toContain('text-failure');
         expect(highlighted('a <b>')).toContain('&lt;b&gt;');
     });
+
+    it('writes the head: who launches and the process that follows (07/11)', () => {
+        const text = toText({
+            name: 'Prospect', launched_by: [{ type: 'position', id: 'pos-bum' }], then: 'p-quote',
+            nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: {} }],
+            edges: [{ from: 'start', to: 'e', port: 'next' }],
+        }, { ...choices, processes: [{ id: 'p-quote', name: 'Devis' }] }, agents);
+        expect(text.split('\n')[0]).toBe('[Process : Prospect ; launched by : @BUM ; next process : « Devis »]');
+    });
 });

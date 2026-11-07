@@ -27,12 +27,15 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  */
 class ProcessRuns
 {
     public const KIND = 'process_run';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
     private const MAX_REPEATS = 20;
+    /** Processes that start one another at their end (07/11): a chain this long is a loop, it stops. */
+    private const MAX_CHAIN = 10;
 
     public function __construct(
         private MissionStore $store,
@@ -46,10 +49,14 @@ class ProcessRuns
     ) {
     }
 
-    public function launch(string $processId, WorkFolderEntity $folder, UserEntity $launcher): array
+    public function launch(string $processId, WorkFolderEntity $folder, UserEntity $launcher, int $chain = 0): array
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $process = $this->templates->get($processId, $workspaceId)['payload'];
+        // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
+        if ($chain === 0 && !$this->mayLaunch($process, $folder, $launcher)) {
+            throw new ValidationException(__('This process is launched by other people.'), 'id');
+        }
         if (in_array(ProcessTemplates::TODO, array_column($process['nodes'] ?? [], 'type'), true)) {
             $message = __(
                 'This process still has blocks that are not built yet, in red. '
@@ -70,6 +77,7 @@ class ProcessRuns
             'process_id' => $processId, 'name' => $process['name'], 'folder_id' => (string) $folder->getId(),
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
+            'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
         ];
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
@@ -96,8 +104,40 @@ class ProcessRuns
             }
         }
         $run = $this->followUps($run, $taskFolder, $launcher);
+        $was = $run['status'];
         $run['status'] = self::status($run);
         $run['next_at'] = time() + 60;
+        $run = $this->store->save($run);
+
+        return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
+    }
+
+    /** Whether this person may launch the process: anyone, or only the positions and members it names. */
+    public function mayLaunch(array $process, WorkFolderEntity $folder, UserEntity $person): bool
+    {
+        $whos = (array) ($process['launched_by'] ?? []);
+        $allowed = $whos === [] ? [$person] : $this->steps->people($whos, $folder, $person);
+
+        $allowedIds = array_map(static fn (UserEntity $one): string => (string) $one->getId(), $allowed);
+
+        return in_array((string) $person->getId(), $allowedIds, true);
+    }
+
+    /** At its end, the process named as « then » starts on the same folder, by the same person (07/11). */
+    private function follow(array $run, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $then = (string) ($run['payload']['then'] ?? '');
+        $chain = (int) ($run['payload']['chain'] ?? 0) + 1;
+        if ($then === '' || $chain > self::MAX_CHAIN) {
+            return $run;
+        }
+        try {
+            $next = $this->launch($then, $folder, $launcher, $chain);
+            $run['payload']['followed_by'] = $next['id'];
+        } catch (Throwable $error) {
+            error_log('process run ' . $run['id'] . ' then: ' . $error->getMessage());
+            $run['payload']['followed_by'] = null;
+        }
 
         return $this->store->save($run);
     }

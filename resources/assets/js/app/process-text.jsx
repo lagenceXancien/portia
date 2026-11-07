@@ -28,6 +28,8 @@ export function words() {
         instruction: p__('process-tag', 'instruction'),
         message: p__('process-tag', 'message'),
         description: p__('process-tag', 'description'),
+        launchedBy: p__('process-tag', 'launched by'),
+        then: p__('process-tag', 'next process'),
         for: p__('process-tag', 'for'),
         waitAll: p__('process-tag', 'wait for all'),
         yes: p__('process-tag', 'if yes'),
@@ -272,6 +274,9 @@ export function toText(process, choices, agents) {
     const lines = [];
     const head = [`${w.process} : ${process.name || ''}`];
     if (process.description) head.push(`${w.description} : ${process.description}`);
+    if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
+    const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
+    if (next) head.push(`${w.then} : ${quote(next.name)}`);
     lines.push(`[${head.join(' ; ')}]`, '');
     const tagOf = (node) => {
         if (node.type === 'todo') {

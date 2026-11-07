@@ -49,6 +49,8 @@ final class ProcessTags
         'devient' => 'becomes', 'becomes' => 'becomes',
         'relance' => 'remind', 'relancer' => 'remind', 'reminder' => 'remind', 'remind' => 'remind',
         'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
+        'lance par' => 'launched_by', 'launched by' => 'launched_by',
+        'suite' => 'next', 'next process' => 'next',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
@@ -91,7 +93,7 @@ final class ProcessTags
      */
     public static function read(string $text): array
     {
-        $read = ['name' => '', 'description' => '', 'segments' => [], 'notes' => []];
+        $read = ['name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'segments' => [], 'notes' => []];
         $prose = '';
         foreach (self::pieces($text) as $piece) {
             if (isset($piece['prose'])) {
@@ -266,6 +268,9 @@ final class ProcessTags
         if ($type === 'process') {
             $read['name'] = $step['label'];
             $read['description'] = $step['description'] ?? $read['description'];
+            // The head (07/11): who may launch it, and the process that starts at its end.
+            $read['launched_by'] = $step['launched_by'] ?? $read['launched_by'];
+            $read['then'] = $step['next'] ?? $read['then'];
 
             return null;
         }
@@ -399,6 +404,12 @@ final class ProcessTags
                 break;
             case 'description':
                 $step['description'] = $value;
+                break;
+            case 'launched_by':
+                $step['launched_by'] = $names;
+                break;
+            case 'next':
+                $step['next'] = $value;
                 break;
             case 'for':
                 $step['wait_for'] = $value;

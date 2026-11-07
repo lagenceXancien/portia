@@ -36,6 +36,7 @@ class ProcessDrafts
     public function __construct(
         private WorkSystemBlueprintGenerator $generator,
         private AgentAudience $audience,
+        private ?ProcessTemplates $templates = null,
     ) {
     }
 
@@ -74,8 +75,11 @@ class ProcessDrafts
                 ? $read['description']
                 : (string) ($translated['description'] ?? ''),
             'steps' => $steps,
+            'launched_by' => $read['launched_by'],
+            'then' => $read['then'],
         ];
-        $drawing = $this->shape($answer, $positions, $agents, $people);
+        $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
+        $drawing = $this->shape($answer, $positions, $agents, $people, $processes);
         $summary = __(':tags blocks read from the tags, :ai drawn by the AI from the sentences.', [
             ':tags' => $fromTags, ':ai' => count($steps) - $fromTags,
         ]);
@@ -85,8 +89,13 @@ class ProcessDrafts
     }
 
     /** The AI's answer (or the tags read) as a drawing: known blocks, joined arrows, people matched, laid out. */
-    public function shape(array $answer, array $positions, array $agents, array $people = []): array
-    {
+    public function shape(
+        array $answer,
+        array $positions,
+        array $agents,
+        array $people = [],
+        array $processes = [],
+    ): array {
         $this->notes = [];
         $this->roles = [];
         foreach ((array) ($answer['steps'] ?? []) as $step) {
@@ -120,8 +129,49 @@ class ProcessDrafts
             'description' => mb_substr(trim((string) ($answer['description'] ?? '')), 0, 500),
             'nodes' => self::laidOut($nodes, $edges),
             'edges' => $edges,
+            'launched_by' => $this->launchers((array) ($answer['launched_by'] ?? []), $positions, $people),
+            'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
             'notes' => $this->notes,
         ];
+    }
+
+    /** « Launched by » (07/11): positions and members only; a name not found is left out, and said. */
+    private function launchers(array $names, array $positions, array $people): array
+    {
+        $whos = [];
+        foreach ($names as $name) {
+            $positionId = self::named((string) $name, $positions);
+            $personId = $positionId === null ? self::named((string) $name, $people) : null;
+            if ($positionId === null && $personId === null) {
+                $this->notes[] = ['level' => 'warn', 'text' => __(
+                    '“:name” is not a position or a person of the workspace: left out of who launches.',
+                    [':name' => $name],
+                )];
+                continue;
+            }
+            $whos[] = $positionId !== null
+                ? ['type' => 'position', 'id' => $positionId]
+                : ['type' => 'user', 'id' => $personId];
+        }
+
+        return $whos;
+    }
+
+    /** « Then » (07/11): the process of that name, or nothing, said. */
+    private function next(string $name, array $processes): string
+    {
+        if ($name === '') {
+            return '';
+        }
+        $found = self::named(trim($name, " «»\"“”"), $processes);
+        if ($found === null) {
+            $this->notes[] = ['level' => 'warn', 'text' => __(
+                'No process is called “:name”: nothing starts at the end.',
+                [':name' => $name],
+            )];
+        }
+
+        return $found ?? '';
     }
 
     private function config(
