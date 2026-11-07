@@ -421,7 +421,12 @@ export function workFolderView() {
       return order
         .map((id) => run.nodes.find((node) => node.id === id))
         .filter((node) => node && node.type !== 'start' && node.type !== 'end')
-        .map((node) => ({ node, step: run.steps[node.id] || null }));
+        // The name of its phase (07/11) on the first block of each run of the same phase.
+        .map((node, index, nodes) => ({
+          node,
+          step: run.steps[node.id] || null,
+          phase: node.config?.phase && node.config.phase !== nodes[index - 1]?.config?.phase ? node.config.phase : '',
+        }));
     },
 
     icon(node) {

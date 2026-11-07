@@ -93,7 +93,10 @@ function CardNode({ data }) {
             <Ends />
             <div className="flex gap-2.5 items-center px-3.5 pt-3 pb-1 process-card-head">
                 <KindIcon kind={todo ? 'todo' : kind} />
-                <span className="process-kind grow truncate">{kind === 'todo' ? `${node.config.title} · ${blockTitle(kind)}` : blockTitle(kind)}</span>
+                <span className="process-kind grow truncate" title={node.config?.phase ? __('Phase “:name”', { ':name': node.config.phase }) : undefined}>
+                    {kind === 'todo' ? `${node.config.title} · ${blockTitle(kind)}` : blockTitle(kind)}
+                    {node.config?.phase && <span className="process-phase"> · {node.config.phase}</span>}
+                </span>
                 {canManage && kind !== 'start' && (
                     <div className="relative nodrag">
                         <button type="button" className="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.stopPropagation(); onMenu(); }}>
@@ -385,7 +388,7 @@ function IfField({ config, ask, onChange }) {
 }
 
 /** The settings of the chosen block, beside the canvas. */
-function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRemove, onRemoveOption }) {
+function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
     const set = (changes) => onChange({ config: { ...config, ...changes } });
     return (
@@ -532,6 +535,14 @@ function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRe
                 <div className="grid grid-cols-2 gap-2">
                     <NumberField label={p__('label', 'Days')} value={config.days ?? 0} max={365} onChange={(value) => set({ days: value ?? 0 })} />
                     <NumberField label={p__('label', 'Hours')} value={config.hours ?? 0} max={23} onChange={(value) => set({ hours: value ?? 0 })} />
+                </div>
+            )}
+            {kind !== 'start' && kind !== 'todo' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Phase')}</label>
+                    <input className="input nodrag" list="process-phases" value={config.phase || ''} maxLength={60} placeholder={__('e.g. Recommendation (empty: none)')} onChange={(event) => set({ phase: event.target.value })} />
+                    <datalist id="process-phases">{phases.map((phase) => <option key={phase} value={phase} />)}</datalist>
+                    <p className="text-xs text-content-dimmed">{__('Blocks with the same phase are grouped under its name, in the folder and in the text.')}</p>
                 </div>
             )}
             {kind !== 'start' && kind !== 'todo' && (
@@ -849,7 +860,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} head={{ launched_by: launchedBy, then, ask, starts, stage, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, starts, stage, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

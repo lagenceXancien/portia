@@ -171,6 +171,27 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['Recommandation', 'Devis'], $stages);
     }
 
+    /** 07/11: « Phase » groups the blocks it holds under a name; they run as written, one after the other. */
+    public function testAPhaseGroupsTheBlocksItHolds(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : P]
+            [Tâche : Qualifier ; qui : @lanceur]
+            [Phase : Recommandation
+              [Tâche #ecrire : Écrire la reco ; qui : @lanceur]
+              [Validation : La reco ; qui : @lanceur ; si non → #ecrire]
+            ]
+            [Fin]
+            TEXT);
+        $checked = ProcessTemplates::checked($drawing);
+        $phases = array_map(
+            static fn (array $node): string => $node['label'] . '=' . ($node['config']['phase'] ?? ''),
+            array_slice($checked['nodes'], 1, 3),
+        );
+        self::assertSame(['Qualifier=', 'Écrire la reco=Recommandation', 'La reco=Recommandation'], $phases);
+        self::assertCount(5, $checked['nodes']);
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
