@@ -130,6 +130,7 @@ class ProcessTemplates
         self::assertRoles($nodes);
         $edges = self::edges(is_array($input['edges'] ?? null) ? $input['edges'] : [], $nodes);
         self::assertShape($nodes, $edges);
+        $then = mb_substr(trim((string) ($input['then'] ?? '')), 0, 64);
 
         return [
             'name' => $name,
@@ -138,7 +139,26 @@ class ProcessTemplates
             'edges' => $edges,
             // The text it was written from (05/11), while the drawing still matches it.
             'source' => mb_substr((string) ($input['source'] ?? ''), 0, 8000),
+            // The head of the process (07/11): who may launch it (nobody named: everyone), and the process
+            // that starts on its own once this one reaches its end.
+            'launched_by' => self::launchers($input['launched_by'] ?? null),
+            'then' => $then === (string) ($input['id'] ?? '') ? '' : $then,
         ];
+    }
+
+    /** @return list<array{type: string, id: string}> positions or members, each once */
+    private static function launchers(mixed $whos): array
+    {
+        $kept = [];
+        foreach (is_array($whos) ? $whos : [] as $who) {
+            $type = is_array($who) ? (string) ($who['type'] ?? '') : '';
+            $whoId = is_array($who) ? trim((string) ($who['id'] ?? '')) : '';
+            if (in_array($type, ['position', 'user'], true) && $whoId !== '') {
+                $kept[$type . ':' . $whoId] = ['type' => $type, 'id' => $whoId];
+            }
+        }
+
+        return array_values($kept);
     }
 
     /** @return array<string, array<string, mixed>> */

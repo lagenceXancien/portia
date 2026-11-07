@@ -180,6 +180,19 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
   await page.getByRole('menuitem', { name: 'Supprimer' }).click();
   await expect(page.locator('.process-card-todo')).toHaveCount(0);
 
+  // The head (07/11), on the start card: who launches, and the process that follows.
+  await page.locator('.react-flow__node-card', { hasText: 'Lancé sur un dossier' }).click();
+  await expect(page.getByText('Toute personne qui travaille sur le dossier peut le lancer.')).toBeVisible();
+  const then = page.locator('select', { has: page.locator('option', { hasText: 'Rien : il s’arrête' }) });
+  await expect(then).toHaveCount(1);
+  const next = (await then.locator('option').count()) > 1 ? await then.locator('option').nth(1).getAttribute('value') : null;
+  if (next) {
+    await page.getByRole('button', { name: /Rien : il s.arrête à sa fin/ }).click();
+    await page.locator('.select-enhanced-option:visible').nth(1).click();
+    await expect(then).toHaveValue(next);
+  }
+  await page.screenshot({ path: 'test-results/processes/22-entete-processus.png' });
+
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Le processus est enregistré.')).toBeVisible({ timeout: 30000 });
   const saved = (await (await page.request.get('/api/processes')).json()).data.find((process: { name: string }) => process.name === name);
@@ -188,6 +201,7 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
     return `${label(edge.from)}>${label(edge.to)}:${edge.port}`;
   });
   expect(arrows.sort()).toEqual(['approval>end:yes', 'approval>task:no', 'start>task:next', 'task>approval:next']);
+  expect(saved.then).toBe(next || '');
   expect(errors).toEqual([]);
 });
 
@@ -510,6 +524,10 @@ test('At the same time starts its blocks together and goes on once they are all 
   await page.getByText(name).click({ timeout: 30000 });
   await expect(page.locator('.react-flow__node-card', { hasText: 'Production' })).toContainText('En même temps', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-dessin.png' });
+  // The same drawing in the dark theme (07/11): the colours are mixed from the theme's.
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
+  await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-sombre.png' });
+  await page.evaluate(() => { delete document.documentElement.dataset.mode; });
   await page.getByRole('button', { name: 'Voir en texte' }).click();
   await expect(page.locator('textarea')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
 
