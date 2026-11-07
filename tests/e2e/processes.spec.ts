@@ -647,6 +647,10 @@ test('The form at launch is filled in the folder, and its answers fill the block
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
   await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
   const launch = page.getByRole('button', { name: 'Lancer', exact: true });
   await expect(launch).toBeDisabled({ timeout: 30000 });
   await page.locator('label', { hasText: /^Nom du prospect$/ }).locator('xpath=following-sibling::input').fill('Orange');
