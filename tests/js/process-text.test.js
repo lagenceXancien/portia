@@ -228,4 +228,13 @@ describe('process text', () => {
         }, choices, agents);
         expect(text).toMatch(/\[If : \{digital\} = yes ; if yes → #(\S+) ; if no → #(\S+)\]/);
     });
+
+    it('writes what starts the process alone in the head (07/11)', () => {
+        const text = toText({
+            name: 'Prospect', starts: { event: 'folder.created', folder_type: 'client' },
+            nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: {} }],
+            edges: [{ from: 'start', to: 'e', port: 'next' }],
+        }, choices, agents);
+        expect(text.split('\n')[0]).toBe('[Process : Prospect ; starts : when a client folder is created]');
+    });
 });

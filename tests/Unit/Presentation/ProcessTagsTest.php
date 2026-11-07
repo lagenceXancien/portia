@@ -140,6 +140,23 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('todo', $bad['nodes'][1]['type']);
     }
 
+    /** 07/11: « démarre : » says what starts the process alone; « à la main » is nothing. */
+    public function testStartsIsReadFromTheHead(): void
+    {
+        $starts = fn (string $value): ?array => ProcessTemplates::checked($this->drawn(
+            "[Processus : P ; démarre : {$value}]\n[Tâche : Appeler]",
+        ))['starts'];
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'client'], $starts('quand un dossier client est créé'));
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'project'], $starts('quand un projet est créé'));
+        self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
+        self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
+        self::assertNull($starts('à la main'));
+
+        $drawing = $this->drawn("[Processus : P ; démarre : quand un document arrive dans RH / Fiches]\n[Tâche : Lire]");
+        self::assertSame('folder.document_added', ProcessTemplates::checked($drawing)['starts']['event']);
+        self::assertContains('warn', array_column($drawing['notes'], 'level'));
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -547,6 +564,7 @@ final class ProcessTagsTest extends TestCase
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
+                'starts' => $read['starts'],
             ],
             self::POSITIONS,
             self::AGENTS,

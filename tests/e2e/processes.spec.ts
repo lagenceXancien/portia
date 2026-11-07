@@ -725,3 +725,37 @@ test('If decides from the form at launch, and only its way runs', async ({ page,
   expect(started.steps.print).toBeUndefined();
   expect(errors).toEqual([]);
 });
+
+// 07/11, lot 3: a process that starts alone says so on its start card, in its panel and in its text.
+test('A process that starts alone shows what starts it', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect seul ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    starts: { event: 'folder.created', folder_type: 'client' },
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler le prospect', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'call' }, { from: 'call', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const start = page.locator('.react-flow__node-card', { hasText: 'Départ' });
+  await expect(start).toContainText('Quand un dossier client est créé', { timeout: 30000 });
+  await start.click();
+  await expect(page.locator('label', { hasText: /^Démarre$/ })).toBeVisible();
+  await expect(page.getByText('Il démarre seul sur ce dossier')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/30-demarre-seul.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Processus : [^\]]*démarre : quand un dossier client est créé/);
+  // It would start on every client the next scenarios create: removed.
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
+  expect(removed.ok()).toBe(true);
+  expect(errors).toEqual([]);
+});

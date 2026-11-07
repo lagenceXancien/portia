@@ -78,6 +78,9 @@ final class MissionSourceEvents
     {
         $parent = $folder->getParent();
         if ($parent === null) {
+            // A client created at the top has no routine to tell: a process may still start on it (07/11).
+            $this->processEvent(RoutineEvents::FOLDER_CREATED, $folder, (string) $folder->getId(), 'top');
+
             return;
         }
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
@@ -116,6 +119,29 @@ final class MissionSourceEvents
         } catch (\Throwable $error) {
             // Telling the routines must never fail what the person just did.
             error_log('routine event ' . $type . ': ' . $error->getMessage());
+        }
+        // The processes that start alone (07/11) hear it on the folder it is about: the new one, when created.
+        $target = $type === RoutineEvents::FOLDER_CREATED ? (string) $source['id'] : (string) $folder->getId();
+        $this->processEvent($type, $folder, $target, $version);
+    }
+
+    /** An event a process may start on (07/11), heard once by the processes of the workspace. */
+    private function processEvent(string $type, WorkFolderEntity $folder, string $target, string $version): void
+    {
+        if (!in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING], true)) {
+            return;
+        }
+        $workspace = $folder->getWorkspace();
+        try {
+            $this->store->create(
+                'process_event',
+                (string) $workspace->getId(),
+                (string) $workspace->getOwner()->getId(),
+                $type . ':' . $target . ':' . $version,
+                ['type' => $type, 'folder_id' => $target],
+            );
+        } catch (\Throwable $error) {
+            error_log('process event ' . $type . ': ' . $error->getMessage());
         }
     }
 
