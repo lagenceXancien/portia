@@ -28,6 +28,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.TooManyPublicMethods)
+ * @SuppressWarnings(PHPMD.TooManyMethods)
  */
 class ProcessRuns
 {
@@ -49,8 +50,14 @@ class ProcessRuns
     ) {
     }
 
-    public function launch(string $processId, WorkFolderEntity $folder, UserEntity $launcher, int $chain = 0): array
-    {
+    /** @param array<string, string> $answers the form filled at launch, by question; or those of the run before */
+    public function launch(
+        string $processId,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        int $chain = 0,
+        array $answers = [],
+    ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $process = $this->templates->get($processId, $workspaceId)['payload'];
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
@@ -78,6 +85,7 @@ class ProcessRuns
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
+            'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0),
         ];
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
@@ -112,6 +120,32 @@ class ProcessRuns
         return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
     }
 
+    /**
+     * The answers of the form, checked: each question answered by hand; a process that follows another takes
+     * the answers of the same questions, and leaves the others empty.
+     *
+     * @return list<array{label: string, type: string, value: string}>
+     */
+    private static function answered(array $questions, array $answers, bool $byHand): array
+    {
+        $given = [];
+        foreach ($answers as $label => $value) {
+            $given[mb_strtolower(trim((string) $label))] = trim((string) $value);
+        }
+        $kept = [];
+        foreach ($questions as $question) {
+            $value = mb_substr($given[mb_strtolower($question['label'])] ?? '', 0, 500);
+            $wrong = $question['type'] === 'yesno' ? !in_array($value, ['yes', 'no'], true) : $value === '';
+            if ($byHand && $wrong) {
+                $message = __('Answer “:label” to launch the process.', [':label' => $question['label']]);
+                throw new ValidationException($message, 'answers');
+            }
+            $kept[] = $question + ['value' => $value];
+        }
+
+        return $kept;
+    }
+
     /** Whether this person may launch the process: anyone, or only the positions and members it names. */
     public function mayLaunch(array $process, WorkFolderEntity $folder, UserEntity $person): bool
     {
@@ -132,7 +166,8 @@ class ProcessRuns
             return $run;
         }
         try {
-            $next = $this->launch($then, $folder, $launcher, $chain);
+            $answers = array_column((array) ($run['payload']['answers'] ?? []), 'value', 'label');
+            $next = $this->launch($then, $folder, $launcher, $chain, $answers);
             $run['payload']['followed_by'] = $next['id'];
         } catch (Throwable $error) {
             error_log('process run ' . $run['id'] . ' then: ' . $error->getMessage());
@@ -255,6 +290,7 @@ class ProcessRuns
         return array_map($this->view(...), $runs);
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) */
     public function view(array $run): array
     {
         $payload = $run['payload'];
@@ -263,7 +299,11 @@ class ProcessRuns
             'id' => $run['id'], 'status' => $run['status'], 'name' => $payload['name'],
             'process_id' => $payload['process_id'], 'folder_id' => $payload['folder_id'],
             'task_folder_id' => $payload['task_folder_id'], 'launcher_id' => $payload['launcher_id'],
-            'nodes' => array_values($payload['nodes']), 'edges' => $payload['edges'],
+            'nodes' => array_values(array_map(
+                static fn (array $node): array => ProcessSteps::filled($node, (array) ($payload['answers'] ?? [])),
+                $payload['nodes'],
+            )),
+            'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [],
             'steps' => (object) $payload['steps'], 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
         ];

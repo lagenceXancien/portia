@@ -297,6 +297,34 @@ function OptionalWho({ who, choices, roles, label, nobody, onChange }) {
     );
 }
 
+/** The form filled at launch (07/11): its questions, each answered with words or yes / no. */
+function AskField({ ask, onChange }) {
+    const set = (index, changes) => onChange(ask.map((question, at) => (at === index ? { ...question, ...changes } : question)));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{p__('label', 'Asked at launch')}</label>
+            {ask.map((question, index) => (
+                <div key={index} className="flex gap-2 items-center">
+                    <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
+                    <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value })}>
+                        <option value="text">{__('Words')}</option>
+                        <option value="yesno">{__('Yes / no')}</option>
+                    </select>
+                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
+                        <i className="ti ti-x"></i>
+                    </button>
+                </div>
+            ))}
+            {ask.length < 12 && (
+                <button type="button" className="button button-outline button-sm" onClick={() => onChange([...ask, { label: '', type: 'text' }])}>
+                    <i className="ti ti-plus"></i> {p__('button', 'Add a question')}
+                </button>
+            )}
+            <p className="text-xs text-content-dimmed">{ask.length ? __('Write {the question} in a block: it becomes the answer.') : __('Nothing is asked: the process starts at once.')}</p>
+        </div>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
 function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
@@ -321,6 +349,7 @@ function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRe
                         onChange={(launched_by) => onHead({ launched_by })}
                     />
                     <p className="text-xs text-content-dimmed -mt-2">{head.launched_by.length ? __('Only they see this process in a folder.') : __('Anyone who works on the folder may launch it.')}</p>
+                    <AskField ask={head.ask} onChange={(ask) => onHead({ ask })} />
                     <div className="flex flex-col gap-2">
                         <label className="label">{p__('label', 'Then')}</label>
                         <select className="input nodrag" value={head.then} onChange={(event) => onHead({ then: event.target.value })}>
@@ -458,11 +487,13 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     // The head (07/11): who may launch it, and the process that follows it.
     const [launchedBy, setLaunchedBy] = useState(process.launched_by || []);
     const [then, setThen] = useState(process.then || '');
+    const [ask, setAsk] = useState(process.ask || []);
     const others = useMemo(() => processes.filter((other) => other.id !== process.id), [processes, process.id]);
     const onHead = (changes) => {
         setStale(true);
         if ('launched_by' in changes) setLaunchedBy(changes.launched_by);
         if ('then' in changes) setThen(changes.then);
+        if ('ask' in changes) setAsk(changes.ask);
     };
     const [selectedId, setSelectedId] = useState(null);
     const [menuId, setMenuId] = useState(null);
@@ -532,7 +563,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 width: card.compact ? LEAF.width : CARD.width, height: card.compact ? LEAF.height : CARD.height,
                 handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
                 data: {
-                    node: card.node, compact: card.compact, line: card.id === 'start' && launchedBy.length ? __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }) : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : summary(card.node, choices, agents), todo: unfinished(card.node),
+                    node: card.node, compact: card.compact, line: card.id === 'start' && (launchedBy.length || ask.length) ? [launchedBy.length && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : summary(card.node, choices, agents), todo: unfinished(card.node),
                     selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage,
                     onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
                     onAct: (action) => act(card.id, action),
@@ -570,7 +601,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
             selectable: false, focusable: false,
         }));
         return { nodes, edges };
-    }, [graph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others]);
+    }, [graph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others, ask]);
 
     // The whole drawing in view, from its laid-out bounds: nothing on the canvas is measured.
     // « See all » shows the whole drawing; on opening, a long one stays readable and starts from its top (07/11).
@@ -626,7 +657,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ...graph }, { ...choices, processes }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, ...graph }, { ...choices, processes }, agents));
         setTextOpen(!textOpen);
     };
 
@@ -644,6 +675,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
             if (drawing.name) setName(drawing.name);
             if (drawing.description) setDescription(drawing.description);
             setLaunchedBy(drawing.launched_by || []);
+            setAsk(drawing.ask || []);
             setThen(drawing.then || '');
             setNotes(drawing.notes || []);
             setSource(text);
@@ -659,7 +691,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     const save = async () => {
         setSaving(true);
         try {
-            const body = { id: process.id || undefined, name, description, launched_by: launchedBy, then, source: stale ? '' : source, ...graph };
+            const body = { id: process.id || undefined, name, description, launched_by: launchedBy, then, ask: ask.filter((question) => question.label.trim()), source: stale ? '' : source, ...graph };
             const saved = (await api.post('/processes', body, quiet)).data;
             toast.success(__('The process is saved.'));
             onSaved(saved);
@@ -731,7 +763,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} head={{ launched_by: launchedBy, then, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} head={{ launched_by: launchedBy, then, ask, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

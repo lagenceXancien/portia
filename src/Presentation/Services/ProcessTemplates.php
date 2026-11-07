@@ -17,6 +17,7 @@ use Throwable;
  * saved, so a launched run never meets a broken drawing.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.TooManyMethods)
  */
 class ProcessTemplates
 {
@@ -143,7 +144,24 @@ class ProcessTemplates
             // that starts on its own once this one reaches its end.
             'launched_by' => self::launchers($input['launched_by'] ?? null),
             'then' => $then === (string) ($input['id'] ?? '') ? '' : $then,
+            // The form filled at launch (07/11): its answers fill the {information} of the blocks.
+            'ask' => self::questions($input['ask'] ?? null),
         ];
+    }
+
+    /** @return list<array{label: string, type: string}> up to 12 questions, each label once */
+    public static function questions(mixed $asked): array
+    {
+        $kept = [];
+        foreach (array_slice(is_array($asked) ? $asked : [], 0, 12) as $question) {
+            $label = is_array($question) ? mb_substr(trim((string) ($question['label'] ?? '')), 0, 60) : '';
+            $type = is_array($question) && ($question['type'] ?? '') === 'yesno' ? 'yesno' : 'text';
+            if ($label !== '' && !isset($kept[mb_strtolower($label)])) {
+                $kept[mb_strtolower($label)] = ['label' => $label, 'type' => $type];
+            }
+        }
+
+        return array_values($kept);
     }
 
     /** @return list<array{type: string, id: string}> positions or members, each once */
