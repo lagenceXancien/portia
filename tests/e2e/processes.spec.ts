@@ -52,8 +52,10 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await expect(page.getByText(name)).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/1-liste.png', fullPage: true });
   await page.getByText(name).click();
-  await expect(page.locator('.react-flow__node', { hasText: 'Valider la proposition' })).toBeVisible({ timeout: 30000 });
-  await page.getByRole('button', { name: 'Attendre' }).click();
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Valider la proposition' })).toBeVisible({ timeout: 30000 });
+  // A block goes in by a « + » (07/11): here, between the start and the first task.
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).first().click();
+  await page.getByRole('menuitem', { name: 'Attendre' }).click();
   await expect(page.getByText('Attend le temps indiqué, ou un événement du dossier, puis continue.')).toBeVisible();
   // The new block waits a time by default; it may wait for an event of the folder instead (26/10).
   await page.getByRole('button', { name: 'Une durée' }).click();
@@ -126,7 +128,7 @@ test('A new process can start from the lead-to-kick-off model, which asks for it
   await page.getByRole('button', { name: /Nouveau prospect → lancement du projet/ }).click();
 
   for (const label of ['Qualifier le prospect', 'Préparer la note de découverte', 'Valider la proposition en interne', 'Réponse du client', 'Organiser la réunion de lancement']) {
-    await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.react-flow__node-card', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue('Nouveau prospect → lancement du projet');
   await page.screenshot({ path: 'test-results/processes/7-modele-prospect.png' });
@@ -134,6 +136,58 @@ test('A new process can start from the lead-to-kick-off model, which asks for it
   // This bench has no Agent that may work alone: saving says which block needs one.
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Choisissez l’Agent et sa consigne pour « Préparer la note de découverte ».')).toBeVisible({ timeout: 30000 });
+  expect(errors).toEqual([]);
+});
+
+// 07/11: the drawing lays itself out from top to bottom; blocks go in by « + », a loop back is « Go to ».
+test('An empty drawing is built with the « + »: a block on the line, a yes / no that goes back to it', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+
+  await page.goto('/app/processes');
+  await page.getByRole('button', { name: 'Nouveau processus' }).click({ timeout: 30000 });
+  await page.getByRole('button', { name: /Dessin vide/ }).click();
+  const name = `Dessin automatique ${Date.now()}`;
+  await page.getByPlaceholder('Nom du processus').fill(name);
+
+  // The « + » between the start and the end: a task, named in the panel.
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).first().click();
+  await page.getByRole('menuitem', { name: 'Tâche' }).click();
+  await page.locator('label', { hasText: /^Nom$/ }).locator('xpath=following-sibling::input').fill('Écrire la reco');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Écrire la reco' })).toBeVisible();
+
+  // Under it, an approval: « Yes » goes on to the end, « No » is left open…
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).nth(1).click();
+  await page.getByRole('menuitem', { name: 'Validation' }).click();
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'Oui' })).toBeVisible();
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'Non' })).toBeVisible();
+  // … until it goes back to the task.
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).last().click();
+  await page.getByRole('menuitem', { name: 'Aller à un bloc…' }).click();
+  await page.getByRole('menuitem', { name: 'Écrire la reco' }).click();
+  await expect(page.getByText('Aller à « Écrire la reco »')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/21-dessin-automatique.png' });
+
+  // A choice with no answers yet is « to set », hatched.
+  await page.locator('.react-flow__controls-fitview').click();
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).first().click();
+  await page.getByRole('menuitem', { name: 'Choix' }).click();
+  await expect(page.locator('.process-card-todo')).toHaveCount(1);
+  await expect(page.locator('.process-card-todo')).toContainText('À régler');
+  await page.locator('.process-card-todo').getByRole('button', { name: 'Options' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await expect(page.locator('.process-card-todo')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Le processus est enregistré.')).toBeVisible({ timeout: 30000 });
+  const saved = (await (await page.request.get('/api/processes')).json()).data.find((process: { name: string }) => process.name === name);
+  const arrows = saved.edges.map((edge: { from: string; to: string; port: string }) => {
+    const label = (id: string) => saved.nodes.find((node: { id: string }) => node.id === id).type;
+    return `${label(edge.from)}>${label(edge.to)}:${edge.port}`;
+  });
+  expect(arrows.sort()).toEqual(['approval>end:yes', 'approval>task:no', 'start>task:next', 'task>approval:next']);
   expect(errors).toEqual([]);
 });
 
@@ -172,14 +226,14 @@ test('A process written with tags is drawn as written, with what Portia understo
   await page.getByRole('button', { name: 'Dessiner' }).click();
 
   for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
-    await expect(page.locator('.react-flow__node', { hasText: label })).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.react-flow__node-card', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
   // Lot 2: a choice and a designation are built; « Réunion » is not yet.
-  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
-  await expect(page.locator('.react-flow__node', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
-  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('→ @responsable reco');
-  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).not.toContainText('Pas encore construit');
-  await expect(page.locator('.react-flow__node', { hasText: 'Éclaircir le brief' })).toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).toContainText('→ @responsable reco');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).not.toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Éclaircir le brief' })).toContainText('Pas encore construit');
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
   await expect(page.getByText('8 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
@@ -236,9 +290,9 @@ test('A choice is answered with one button per answer, and the process follows t
   // The drawing: one exit per answer, each arrow named by its answer.
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  const node = page.locator('.react-flow__node', { hasText: 'Quelle BU ?' });
+  const node = page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' });
   await expect(node).toContainText('Corporate', { timeout: 30000 });
-  await expect(node.locator('.react-flow__handle.source')).toHaveCount(2);
+  await expect(page.locator('.react-flow__edge-text', { hasText: 'Corporate' })).toBeVisible();
   await expect(page.locator('.react-flow__edge-text', { hasText: 'Pas de suite' })).toBeVisible();
   await node.click();
   await expect(page.getByRole('button', { name: 'Ajouter une réponse' })).toBeVisible();
@@ -306,9 +360,9 @@ test('A designation picks a person, and the blocks given to that role go to them
   // The drawing: the role under the designation, and « Who » of the task set to that role.
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  await expect(page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' })).toContainText('→ @Responsable reco', { timeout: 30000 });
-  await expect(page.locator('.react-flow__node', { hasText: 'Écrire la reco' })).toContainText('@Responsable reco');
-  await page.locator('.react-flow__node', { hasText: 'Qui mène la reco ?' }).click();
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).toContainText('→ @Responsable reco', { timeout: 30000 });
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Écrire la reco' })).toContainText('@Responsable reco');
+  await page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' }).click();
   await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/13-designer-dessin.png' });
 
@@ -352,7 +406,7 @@ test('An approval by everyone is set in the drawing and answered from « My task
   // The drawing says how they answer; the panel offers the others to add.
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  const block = page.locator('.react-flow__node', { hasText: 'Les visuels' });
+  const block = page.locator('.react-flow__node-card', { hasText: 'Les visuels' });
   await expect(block).toContainText('Toutes les personnes', { timeout: 30000 });
   await block.click();
   await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' }).first()).toBeVisible();
@@ -401,7 +455,7 @@ test('The first to come goes on with the block that ends first and closes the ot
   // The drawing, then the same written as tags: the block holds the two it waits for.
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  await expect(page.locator('.react-flow__node', { hasText: 'Promesse ou relance' })).toContainText('Le premier qui arrive', { timeout: 30000 });
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Promesse ou relance' })).toContainText('Le premier qui arrive', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/16-premier-qui-arrive-dessin.png' });
   await page.getByRole('button', { name: 'Voir en texte' }).click();
   await expect(page.locator('textarea')).toHaveValue(/\[Le premier qui arrive : Promesse ou relance\n {2}\[Tâche : Recevoir la promesse signée/);
@@ -454,7 +508,7 @@ test('At the same time starts its blocks together and goes on once they are all 
   // The drawing, then the same written as tags: the block holds the two it starts.
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  await expect(page.locator('.react-flow__node', { hasText: 'Production' })).toContainText('En même temps', { timeout: 30000 });
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Production' })).toContainText('En même temps', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-dessin.png' });
   await page.getByRole('button', { name: 'Voir en texte' }).click();
   await expect(page.locator('textarea')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
@@ -504,7 +558,7 @@ test('A block forbidden to whoever launches is never given to them, and its remi
 
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
-  await page.locator('.react-flow__node', { hasText: 'Ouvrir le poste' }).click({ timeout: 30000 });
+  await page.locator('.react-flow__node-card', { hasText: 'Ouvrir le poste' }).click({ timeout: 30000 });
   await expect(page.getByText('Si retard, prévenir')).toBeVisible();
   await expect(page.getByText('Jamais confié à')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/18-relance-retard-interdit.png' });

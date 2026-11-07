@@ -48639,3 +48639,42 @@ msgstr "attendre toutes"
 msgctxt "process"
 msgid "Waiting for all its blocks"
 msgstr "Attend la fin de tous ses blocs"
+
+msgctxt "button"
+msgid "Options"
+msgstr "Options"
+
+msgctxt "button"
+msgid "Put it here"
+msgstr "Le mettre ici"
+
+msgctxt "button"
+msgid "Add a block"
+msgstr "Ajouter un bloc"
+
+msgctxt "button"
+msgid "Go to a block…"
+msgstr "Aller à un bloc…"
+
+msgctxt "process"
+msgid "To set"
+msgstr "À régler"
+
+msgid "Launched on a folder"
+msgstr "Lancé sur un dossier"
+
+msgid "Go to “:name”"
+msgstr "Aller à « :name »"
+
+msgid "Its branches go with it: :count other blocks. Remove them all?"
+msgstr "Ses branches partent avec lui : :count autres blocs. Tout retirer ?"
+
+msgid "Pick a « + » to put “:name” there."
+msgstr "Choisissez un « + » pour y mettre « :name »."
+
+msgid "Each answer has its own branch in the drawing."
+msgstr "Chaque réponse a sa propre branche dans le dessin."
+
+msgctxt "process"
+msgid "Unnamed"
+msgstr "Sans nom"
