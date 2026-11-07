@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { copy, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
+
+const node = (id, type, config = {}) => ({ id, type, label: id, config });
+const loop = {
+    nodes: [node('start', 'start'), node('brief', 'task'), node('check', 'approval'), node('end', 'end')],
+    edges: [
+        { from: 'start', to: 'brief', port: 'next' },
+        { from: 'brief', to: 'check', port: 'next' },
+        { from: 'check', to: 'end', port: 'yes' },
+        { from: 'check', to: 'brief', port: 'no' },
+    ],
+};
+
+describe('the drawing laid out from top to bottom (07/11)', () => {
+    it('stacks the blocks, puts a yes / no side by side, and a loop back as « Go to »', () => {
+        const drawn = layout(loop);
+        const at = Object.fromEntries(drawn.cards.map((card) => [card.id, card]));
+        expect(at.brief.y).toBeGreaterThan(at.start.y);
+        expect(at.check.y).toBeGreaterThan(at.brief.y);
+        expect(at.end.y).toBeGreaterThan(at.check.y);
+        expect(drawn.jumps).toEqual([expect.objectContaining({ from: 'check', port: 'no', to: 'brief' })]);
+        // « Yes » left, « No » right.
+        expect(at.end.x + 110).toBeLessThan(drawn.jumps[0].x + 110);
+        // A « + » between each two blocks, and on the way to « Go to ».
+        expect(drawn.adds.map((add) => add.slot)).toEqual(expect.arrayContaining([
+            { from: 'start', port: 'next', to: 'brief' }, { from: 'check', port: 'no', to: 'brief' },
+        ]));
+    });
+
+    it('draws « at the same time » with its branches, then « Then » below them', () => {
+        const drawn = layout({
+            nodes: [node('start', 'start'), node('both', 'together'), node('a', 'task'), node('b', 'task'), node('end', 'end')],
+            edges: [
+                { from: 'start', to: 'both', port: 'next' }, { from: 'both', to: 'a', port: 'next' },
+                { from: 'both', to: 'b', port: 'next' }, { from: 'both', to: 'end', port: 'after' },
+            ],
+        });
+        const at = Object.fromEntries(drawn.cards.map((card) => [card.id, card]));
+        expect(at.a.y).toBe(at.b.y);
+        expect(at.end.y).toBeGreaterThan(at.a.y);
+        // One more « + » to add a branch, and the branches each have their own end « + ».
+        expect(drawn.adds.filter((add) => add.slot.from === 'both' && add.slot.to === null)).toHaveLength(1);
+        expect(drawn.lines.filter((line) => line.to === 'end' && line.dashed).map((line) => line.from).sort()).toEqual(['add:a:0', 'add:b:0']);
+    });
+});
+
+describe('the gestures', () => {
+    it('inserts a block on an arrow, which goes on to where the arrow led', () => {
+        const next = insert(loop, { from: 'brief', port: 'next', to: 'check' }, 'notify', 'n1');
+        expect(next.edges).toContainEqual({ from: 'brief', to: 'n1', port: 'next' });
+        expect(next.edges).toContainEqual({ from: 'n1', to: 'check', port: 'next' });
+        expect(next.edges).not.toContainEqual({ from: 'brief', to: 'check', port: 'next' });
+        // An approval put there goes on by « yes ».
+        expect(insert(loop, { from: 'start', port: 'next', to: 'brief' }, 'approval', 'v').edges).toContainEqual({ from: 'v', to: 'brief', port: 'yes' });
+    });
+
+    it('removes a block and joins what led to it to what followed; its own branches go with it', () => {
+        const { process, dropped } = remove(loop, 'brief');
+        expect(process.edges).toContainEqual({ from: 'start', to: 'check', port: 'next' });
+        expect(dropped).toEqual([]);
+        const gone = remove(loop, 'check');
+        expect(gone.process.edges).toContainEqual({ from: 'brief', to: 'end', port: 'next' });
+        const fork = {
+            nodes: [node('start', 'start'), node('c', 'choice', { options: ['A', 'B'] }), node('x', 'task'), node('y', 'task'), node('end', 'end')],
+            edges: [
+                { from: 'start', to: 'c', port: 'next' }, { from: 'c', to: 'x', port: 'option-0' },
+                { from: 'c', to: 'y', port: 'option-1' }, { from: 'x', to: 'end', port: 'next' }, { from: 'y', to: 'end', port: 'next' },
+            ],
+        };
+        expect(remove(fork, 'c').dropped).toEqual(['y']);
+    });
+
+    it('copies, moves, and goes to a block already drawn', () => {
+        expect(copy(loop, 'brief', 'b2').edges).toEqual(expect.arrayContaining([
+            { from: 'brief', to: 'b2', port: 'next' }, { from: 'b2', to: 'check', port: 'next' },
+        ]));
+        const moved = move(insert(loop, { from: 'start', port: 'next', to: 'brief' }, 'notify', 'n'), 'n', { from: 'brief', port: 'next', to: 'check' });
+        expect(moved.edges).toEqual(expect.arrayContaining([
+            { from: 'start', to: 'brief', port: 'next' }, { from: 'brief', to: 'n', port: 'next' }, { from: 'n', to: 'check', port: 'next' },
+        ]));
+        const open = { ...loop, edges: loop.edges.filter((edge) => edge.port !== 'no') };
+        expect(goTo(open, { from: 'check', port: 'no', to: null }, 'start').edges).toContainEqual({ from: 'check', to: 'start', port: 'no' });
+    });
+
+    it('says which blocks are still to set', () => {
+        expect(unfinished(node('c', 'choice', { options: ['', ''] }))).toBe(true);
+        expect(unfinished(node('a', 'agent'))).toBe(true);
+        expect(unfinished(node('t', 'task', { who: { type: 'position', id: null } }))).toBe(true);
+        expect(unfinished(node('t', 'task', { who: { type: 'launcher' } }))).toBe(false);
+    });
+});
