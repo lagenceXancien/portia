@@ -325,6 +325,18 @@ const blankInspector = () => ({
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
   // Trou n°13: the processes launched on the folder, step by step, and one to launch.
+  // Where the folder stands (07/11), as its processes last set it: shown under its name.
+  Alpine.data('folderStage', (folderId) => ({
+    stage: null,
+    async init() {
+      try {
+        this.stage = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data.stage || null;
+      } catch {
+        this.stage = null;
+      }
+    },
+  }));
+
   Alpine.data('folderProcesses', (folderId) => ({
     runs: [],
     processes: [],

@@ -157,6 +157,8 @@ class ProcessTemplates
             'ask' => $ask,
             // Starts alone (07/11): on an event of a folder, launched on that folder.
             'starts' => self::starts($input['starts'] ?? null),
+            // The stage of the folder (07/11): set at launch; a block may change it once it is over.
+            'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
         ];
     }
 
@@ -236,7 +238,10 @@ class ProcessTemplates
 
     private static function config(string $type, array $config, string $label): array
     {
-        return self::block($type, $config, $label) + self::followUps($type, $config, $label);
+        $stage = $type === 'start' ? '' : mb_substr(trim((string) ($config['stage'] ?? '')), 0, 60);
+
+        return self::block($type, $config, $label) + self::followUps($type, $config, $label)
+            + ($stage === '' ? [] : ['stage' => $stage]);
     }
 
     /**

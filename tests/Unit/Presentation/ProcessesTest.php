@@ -850,6 +850,39 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 07/11: the folder's stage is set at launch, then by each block that says one, once it is over. */
+    public function testTheFolderStageFollowsTheProcess(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $done = false;
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$done): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'task' => $done ? 'next' : null,
+                default => 'next',
+            };
+        });
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $process = $templates->save($workspaceId, (string) $owner->getId(), [
+            'name' => 'Prospect', 'stage' => 'Nouveau prospect',
+            'nodes' => [
+                self::node('start', 'start'),
+                ['id' => 'reco', 'type' => 'task', 'label' => 'Reco', 'config' => ['who' => ['type' => 'launcher'], 'stage' => 'Recommandation']],
+                ['id' => 'end', 'type' => 'end', 'config' => ['stage' => 'Devis']],
+            ],
+            'edges' => [['from' => 'start', 'to' => 'reco'], ['from' => 'reco', 'to' => 'end']],
+        ]);
+        $this->assertNull($runs->stageOf($folder));
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $this->assertSame('Nouveau prospect', $runs->stageOf($folder)['stage']);
+
+        $done = true;
+        $runs->advance($run);
+        $this->assertSame(['stage' => 'Devis', 'process' => 'Prospect'], array_slice($runs->stageOf($folder), 0, 2));
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

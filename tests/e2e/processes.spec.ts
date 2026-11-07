@@ -759,3 +759,48 @@ test('A process that starts alone shows what starts it', async ({ page, baseURL 
   expect(removed.ok()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// 07/11, lot 3: the folder stage, set at launch, shown under the folder's name.
+test('The folder stage is set by the process and shown on the folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect étape ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    stage: 'Nouveau prospect',
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'reco', type: 'task', label: 'Écrire la recommandation', config: { who: launcher, stage: 'Recommandation' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', config: { stage: 'Devis' }, x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'reco' }, { from: 'reco', to: 'end' }],
+  });
+
+  // In the editor: the stage at launch on the start, the stage once done on the task, and in the text.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await page.locator('.react-flow__node-card', { hasText: 'Écrire la recommandation' }).click({ timeout: 30000 });
+  await expect(page.locator('label', { hasText: /^Étape du dossier, une fois terminé$/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/31-etape-bloc.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  const text = page.locator('textarea');
+  await expect(text).toHaveValue(/étape du dossier : Nouveau prospect/);
+  await expect(text).toHaveValue(/Écrire la recommandation[^\]]*étape du dossier : Recommandation\]/);
+
+  // Launched on a folder: its stage shows under its name.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  await page.getByRole('button', { name: 'Lancer', exact: true }).click();
+  await expect(page.locator('section', { hasText: 'Lancé le' }).first()).toContainText('Écrire la recommandation', { timeout: 30000 });
+  await page.reload();
+  await expect(page.locator('.badge', { hasText: 'Nouveau prospect' })).toBeVisible({ timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/32-etape-dossier.png' });
+  expect(errors).toEqual([]);
+});
