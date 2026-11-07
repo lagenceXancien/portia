@@ -163,7 +163,7 @@ function JumpNode({ data }) {
             <Ends />
             <button type="button" className="flex gap-1 items-center min-w-0 grow text-start" onClick={(event) => { event.stopPropagation(); data.onShow(); }}>
                 <i className="ti ti-corner-down-left text-content-dimmed"></i>
-                <span className="truncate">{__('Go to “:name”', { ':name': data.name })}</span>
+                <span className="truncate" title={__('Go to “:name”', { ':name': data.name })}>{__('Go to “:name”', { ':name': data.name })}</span>
             </button>
             {data.canManage && (
                 <button type="button" className="flex justify-center items-center rounded-full size-6 text-content-dimmed hover:bg-intermediate shrink-0" aria-label={p__('button', 'Remove')} onClick={(event) => { event.stopPropagation(); data.onRemove(); }}>
