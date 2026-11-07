@@ -77,6 +77,7 @@ class ProcessDrafts
             'steps' => $steps,
             'launched_by' => $read['launched_by'],
             'then' => $read['then'],
+            'ask' => $read['ask'],
         ];
         $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
         $drawing = $this->shape($answer, $positions, $agents, $people, $processes);
@@ -131,6 +132,7 @@ class ProcessDrafts
             'edges' => $edges,
             'launched_by' => $this->launchers((array) ($answer['launched_by'] ?? []), $positions, $people),
             'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
+            'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'notes' => $this->notes,
         ];
     }

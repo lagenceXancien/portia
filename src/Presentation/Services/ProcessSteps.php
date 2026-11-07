@@ -73,6 +73,7 @@ class ProcessSteps
     /** @return array<string, mixed> what the step keeps; a RuntimeException names why it cannot start */
     public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
+        $node = self::filled($node, (array) ($run['payload']['answers'] ?? []));
         $started = $this->begin($run, $node, $folder, $launcher);
         // « Forbidden » (06/11): kept on the step, so that no one answers in their place either.
         $forbidden = $this->forbidden($run, $node, $folder, $launcher);
@@ -94,6 +95,38 @@ class ProcessSteps
                 : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
             default => [],
         };
+    }
+
+    /**
+     * The block with its {information} filled (07/11): each « {question} » of its name, message or instruction
+     * becomes the answer given at launch. One not asked stays as written.
+     */
+    public static function filled(array $node, array $answers): array
+    {
+        $values = [];
+        foreach ($answers as $answer) {
+            $value = (string) $answer['value'];
+            if ($answer['type'] === 'yesno') {
+                $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
+            }
+            $values[ProcessTags::plain((string) $answer['label'])] = $value;
+        }
+        if ($values === []) {
+            return $node;
+        }
+        $fill = static fn (string $text): string => (string) preg_replace_callback(
+            '/\{([^{}\n]{1,60})\}/u',
+            static fn (array $match): string => $values[ProcessTags::plain(trim($match[1]))] ?? $match[0],
+            $text,
+        );
+        $node['label'] = $fill((string) $node['label']);
+        foreach (['message', 'prompt'] as $key) {
+            if (is_string($node['config'][$key] ?? null)) {
+                $node['config'][$key] = $fill($node['config'][$key]);
+            }
+        }
+
+        return $node;
     }
 
     /** $folders: the run's folder, then the one its tasks go in when they differ. */

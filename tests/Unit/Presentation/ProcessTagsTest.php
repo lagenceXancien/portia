@@ -94,6 +94,21 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
     }
 
+    /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
+    public function testTheFormAtLaunchIsReadFromTheHead(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : Prospect ; au lancement, demander : nom du prospect, secteur, digital oui/non]
+            [Tâche : Appeler {nom du prospect}]
+            TEXT);
+
+        self::assertSame([
+            ['label' => 'nom du prospect', 'type' => 'text'], ['label' => 'secteur', 'type' => 'text'],
+            ['label' => 'digital', 'type' => 'yesno'],
+        ], ProcessTemplates::checked($drawing)['ask']);
+        self::assertSame('Appeler {nom du prospect}', array_column($drawing['nodes'], 'label')[1]);
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -500,7 +515,7 @@ final class ProcessTagsTest extends TestCase
         $drawing = $drafts->shape(
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
-                'launched_by' => $read['launched_by'], 'then' => $read['then'],
+                'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
             ],
             self::POSITIONS,
             self::AGENTS,

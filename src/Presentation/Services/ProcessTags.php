@@ -51,6 +51,8 @@ final class ProcessTags
         'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
         'lance par' => 'launched_by', 'launched by' => 'launched_by',
         'suite' => 'next', 'next process' => 'next',
+        'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
+        'ask at launch' => 'ask', 'at launch, ask' => 'ask',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
@@ -80,6 +82,8 @@ final class ProcessTags
     /** Settings planned for later lots: read as settings, noted, left out. */
     private const LATER_KEYS = ['etape du dossier', 'folder stage', 'avec', 'joindre', 'sur'];
     private const ARROW = '(?:→|->)';
+    /** A question of the form at launch answered yes or no: « digital oui/non ». */
+    private const YES_NO = '#^(.+?)\s*\(?\s*(?:oui\s*/\s*non|yes\s*/\s*no)\s*\)?\s*\??$#iu';
 
     /** Whether the text holds at least one tag of a block Portia knows or plans. */
     public static function has(string $text): bool
@@ -93,7 +97,10 @@ final class ProcessTags
      */
     public static function read(string $text): array
     {
-        $read = ['name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'segments' => [], 'notes' => []];
+        $read = [
+            'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [],
+            'segments' => [], 'notes' => [],
+        ];
         $prose = '';
         foreach (self::pieces($text) as $piece) {
             if (isset($piece['prose'])) {
@@ -271,6 +278,7 @@ final class ProcessTags
             // The head (07/11): who may launch it, and the process that starts at its end.
             $read['launched_by'] = $step['launched_by'] ?? $read['launched_by'];
             $read['then'] = $step['next'] ?? $read['then'];
+            $read['ask'] = $step['ask'] ?? $read['ask'];
 
             return null;
         }
@@ -414,6 +422,9 @@ final class ProcessTags
             case 'next':
                 $step['next'] = $value;
                 break;
+            case 'ask':
+                $step['ask'] = self::questions($value);
+                break;
             case 'for':
                 $step['wait_for'] = $value;
                 break;
@@ -467,6 +478,27 @@ final class ProcessTags
                 : $name,
             $names,
         );
+    }
+
+    /**
+     * The form at launch (07/11): « nom du prospect, secteur, digital oui/non ». A question ending in
+     * « oui/non » is answered yes or no; the others with words.
+     *
+     * @return list<array{label: string, type: string}>
+     */
+    private static function questions(string $value): array
+    {
+        $questions = [];
+        foreach (preg_split('/[,;]/u', $value) ?: [] as $question) {
+            $question = trim($question, " \t\n{}");
+            $yesNo = preg_match(self::YES_NO, $question, $match) === 1;
+            $label = trim($yesNo ? $match[1] : $question);
+            if ($label !== '') {
+                $questions[] = ['label' => $label, 'type' => $yesNo ? 'yesno' : 'text'];
+            }
+        }
+
+        return $questions;
     }
 
     /** A wait reads its label: a length of time, or an event of the folder. */

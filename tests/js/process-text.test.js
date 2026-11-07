@@ -202,4 +202,13 @@ describe('process text', () => {
         }, { ...choices, processes: [{ id: 'p-quote', name: 'Devis' }] }, agents);
         expect(text.split('\n')[0]).toBe('[Process : Prospect ; launched by : @BUM ; next process : « Devis »]');
     });
+
+    it('writes the form at launch in the head (07/11)', () => {
+        const text = toText({
+            name: 'Prospect', ask: [{ label: 'nom du prospect', type: 'text' }, { label: 'digital', type: 'yesno' }, { label: ' ', type: 'text' }],
+            nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: {} }],
+            edges: [{ from: 'start', to: 'e', port: 'next' }],
+        }, choices, agents);
+        expect(text.split('\n')[0]).toBe('[Process : Prospect ; ask at launch : nom du prospect, digital yes/no]');
+    });
 });

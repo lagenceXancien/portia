@@ -741,6 +741,45 @@ final class ProcessesTest extends TestCase
         $this->assertCount(2 + 11, $runs->ofFolder($folder));
     }
 
+    /** 07/11: the form filled at launch; its answers fill the {information} of the blocks, and go on to « then ». */
+    public function testTheFormAtLaunchFillsTheBlocks(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): string => $node['type'] === 'end' ? 'end' : 'next');
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $ask = [['label' => 'Nom du prospect', 'type' => 'text'], ['label' => 'Digital', 'type' => 'yesno'], ['label' => ' ', 'type' => 'text']];
+        $quote = $templates->save($workspaceId, (string) $owner->getId(), [
+            'name' => 'Devis', 'ask' => [['label' => 'nom du prospect', 'type' => 'text']],
+            'nodes' => [self::node('start', 'start'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'end']],
+        ]);
+        $prospect = $templates->save($workspaceId, (string) $owner->getId(), [
+            'name' => 'Prospect', 'ask' => $ask, 'then' => $quote['id'],
+            'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
+        ]);
+        $this->assertCount(2, $prospect['ask']);
+
+        try {
+            $runs->launch($prospect['id'], $folder, $owner, 0, ['Nom du prospect' => 'Orange', 'Digital' => 'peut-être']);
+            $this->fail('A form badly answered launched the process.');
+        } catch (ValidationException) {
+        }
+
+        $run = $runs->launch($prospect['id'], $folder, $owner, 0, ['nom du prospect' => ' Orange ', 'Digital' => 'yes']);
+        $this->assertSame(['Orange', 'yes'], array_column($run['payload']['answers'], 'value'));
+        $node = ['id' => 'n', 'type' => 'notify', 'label' => 'Appeler {Nom du prospect}', 'config' => [
+            'message' => 'Digital : {digital} ; {inconnu}',
+        ]];
+        $filled = ProcessSteps::filled($node, $run['payload']['answers']);
+        $this->assertSame('Appeler Orange', $filled['label']);
+        $this->assertSame('Digital : Yes ; {inconnu}', $filled['config']['message']);
+        // « Devis » follows and takes the answer of the same question.
+        $quoteRun = $runs->get($run['payload']['followed_by'], $workspaceId);
+        $this->assertSame([['label' => 'nom du prospect', 'type' => 'text', 'value' => 'Orange']], $quoteRun['payload']['answers']);
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

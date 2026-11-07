@@ -67,6 +67,11 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
   await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  // Other scenarios save processes at the same time: pick this one by its name.
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
   await page.getByRole('button', { name: 'Lancer', exact: true }).click();
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run.getByText('Rédiger la proposition')).toBeVisible({ timeout: 30000 });
@@ -607,5 +612,59 @@ test('A block forbidden to whoever launches is never given to them, and its remi
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Toutes les personnes qui pourraient prendre cette étape en sont exclues.', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-interdit-arrete.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+// 07/11, lot 3: the form filled at launch; its answers name the blocks, and show on the run.
+test('The form at launch is filled in the folder, and its answers fill the blocks', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect fiche ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    ask: [{ label: 'Nom du prospect', type: 'text' }, { label: 'Digital', type: 'yesno' }],
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler {nom du prospect}', config: { who: launcher }, x: 300, y: 0 },
+      { id: 'end', type: 'end', x: 600, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'call' }, { from: 'call', to: 'end' }],
+  });
+
+  // The start card says what it asks; written as tags, the head carries the form.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Départ' })).toContainText('Fiche : 2 questions', { timeout: 30000 });
+  await page.locator('.react-flow__node-card', { hasText: 'Départ' }).click();
+  await expect(page.locator('input[value="Nom du prospect"]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/25-fiche-depart.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/au lancement, demander : Nom du prospect, Digital oui\/non\]/);
+
+  // In the folder: the form, then the launch; the task is named from the answer.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  const launch = page.getByRole('button', { name: 'Lancer', exact: true });
+  await expect(launch).toBeDisabled({ timeout: 30000 });
+  await page.locator('label', { hasText: /^Nom du prospect$/ }).locator('xpath=following-sibling::input').fill('Orange');
+  await page.getByRole('radio', { name: 'Oui', exact: true }).click();
+  await page.screenshot({ path: 'test-results/processes/26-fiche-dossier.png' });
+  await launch.click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Appeler Orange', { timeout: 30000 });
+  await expect(run).toContainText('Digital :');
+  const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(started.process_id).toBe(process.id);
+  expect(started.answers.map((answer: { value: string }) => answer.value)).toEqual(['Orange', 'yes']);
+  const task = await (await page.request.get(`/api/work-folder-tasks/${started.steps.call.task_id}`)).json();
+  expect(JSON.stringify(task)).toContain('Appeler Orange');
+  await page.screenshot({ path: 'test-results/processes/27-fiche-lancee.png', fullPage: true });
   expect(errors).toEqual([]);
 });
