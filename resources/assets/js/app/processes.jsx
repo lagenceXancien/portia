@@ -1,23 +1,13 @@
 'use strict';
 
-// Trou n°13: the processes of a workspace, drawn as blocks joined by arrows (React Flow,
-// like the Canva). The owner and the managers draw them; everyone reads them, and launches
+// Trou n°13: the processes of a workspace, drawn as blocks from top to bottom (React Flow,
+// laid out by process-layout.js since 07/11). The owner and the managers draw them; everyone reads them, and launches
 // them from a folder's « Processes » tab.
 
 import Alpine from 'alpinejs';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { render, unmountComponentAtNode } from 'react-dom';
-import {
-    Background,
-    Controls,
-    Handle,
-    MarkerType,
-    Position,
-    ReactFlow,
-    addEdge,
-    useEdgesState,
-    useNodesState,
-} from '@xyflow/react';
+import { Background, Controls, Handle, Position, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './processes.css';
 
@@ -27,109 +17,178 @@ import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
+import { CARD, LEAF, copy, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
 const newId = (kind) => kind + '-' + Math.random().toString(36).slice(2, 8);
 
-/** A block on the canvas: its icon, its title, who does it; two exits for a yes / no block. */
-function BlockNode({ data, selected }) {
-    const block = BLOCKS[data.kind];
-    const gate = data.kind === 'approval' || data.kind === 'client';
-    const options = data.kind === 'choice' ? (data.config.options || []) : [];
-    const todo = data.kind === 'todo';
-    const frame = todo ? 'border-dashed border-failure bg-failure/10 text-failure' : 'bg-main';
-    return (
-        <div className={`box px-3 py-2 w-56 text-sm ${frame} ${selected ? 'border-content' : ''}`}>
-            {data.kind !== 'start' && <Handle type="target" position={Position.Left} />}
-            <div className="flex gap-2 items-center text-content-dimmed text-xs">
-                <i className={`ti ti-${block.icon}`}></i>
-                <span>{todo ? `${data.config.title} · ${blockTitle(data.kind)}` : blockTitle(data.kind)}</span>
+/** The colour of a block's icon, as its tag in the text (process-text.jsx). */
+const TONES = {
+    task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15',
+    client: 'text-teal-700 bg-teal-500/10', todo: 'text-failure bg-failure/10',
+};
+
+/** A block in one line of words: who, how long, which answers. */
+function summary(node, choices, agents) {
+    const config = node.config || {};
+    const who = whoText(config.who, choices);
+    const days = (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count }));
+    const others = (config.others || []).length ? ` +${config.others.length}` : '';
+    const due = config.due_days ? days(config.due_days) : null;
+    switch (node.type) {
+    case 'start': return __('Launched on a folder');
+    case 'task': return [who, due].filter(Boolean).join(' · ');
+    case 'notify': return who ? who + others : '';
+    case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
+    case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
+    case 'designate': return config.becomes ? '→ @' + config.becomes : '';
+    case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
+    case 'client': return p__('process', 'Waiting for the client');
+    case 'wait': {
+        if (config.event) return Object.fromEntries(waitEvents())[config.event] || '';
+        const hours = config.hours ? (config.hours === 1 ? __('1 hour') : __(':count hours', { ':count': config.hours })) : null;
+        return [config.days ? days(config.days) : null, hours].filter(Boolean).join(' ');
+    }
+    case 'todo': return config.why || '';
+    default: return '';
+    }
+}
+
+const hidden = { opacity: 0, pointerEvents: 'none' };
+/** Where lines meet a node, given rather than measured: top and bottom middle. */
+const handles = (width, height) => [
+    { type: 'target', position: Position.Top, x: width / 2, y: 0, width: 1, height: 1 },
+    { type: 'source', position: Position.Bottom, x: width / 2, y: height, width: 1, height: 1 },
+];
+const Ends = () => (
+    <>
+        <Handle type="target" position={Position.Top} style={hidden} isConnectable={false} />
+        <Handle type="source" position={Position.Bottom} style={hidden} isConnectable={false} />
+    </>
+);
+
+/** A block: its kind, its name, one line of what it does, and its menu. */
+function CardNode({ data }) {
+    const { node, line, todo, selected, moving, menuOpen, canManage, onMenu, onAct } = data;
+    const kind = node.type;
+    if (data.compact) {
+        return (
+            <div className={`flex gap-2 justify-center items-center px-3 text-sm rounded-full box process-node-compact ${selected ? 'border-content' : ''}`}>
+                <Ends />
+                <i className={`ti ti-${BLOCKS[kind].icon} text-content-dimmed`}></i>
+                <span>{node.label || blockTitle(kind)}</span>
             </div>
-            <div className="mt-1 font-medium break-words">{data.label || blockTitle(data.kind)}</div>
-            {todo && data.config.why && <div className="mt-1 text-xs">{data.config.why}</div>}
-            {data.who && (
-                <div className="mt-1 text-xs text-content-dimmed">
-                    {data.who}
-                    {data.kind === 'approval' && data.config.mode && data.config.mode !== 'one' && `${(data.config.others || []).length ? ` +${data.config.others.length}` : ''} · ${approvalModes()[data.config.mode][0]}`}
-                    {data.kind === 'notify' && (data.config.others || []).length > 0 && ` +${data.config.others.length}`}
-                </div>
-            )}
-            {data.kind === 'designate' && data.config.becomes && (
-                <div className="mt-1 text-xs text-content-dimmed">→ @{data.config.becomes}</div>
-            )}
-            {gate && (
-                <>
-                    <Handle id="yes" type="source" position={Position.Right} style={{ top: '35%' }} />
-                    <Handle id="no" type="source" position={Position.Right} style={{ top: '75%' }} />
-                    <div className="flex absolute top-0 flex-col justify-around h-full text-[10px] text-content-dimmed -end-8">
-                        <span>{p__('process', 'Yes')}</span>
-                        <span>{p__('process', 'No')}</span>
+        );
+    }
+    return (
+        <div className={`process-card box ${todo ? 'process-card-todo' : ''} ${selected ? 'border-content' : ''} ${moving ? 'opacity-50 border-dashed' : ''}`}>
+            <Ends />
+            <div className="flex gap-2 items-center px-3 pt-3 pb-2 process-card-head">
+                <span className={`flex justify-center items-center rounded-lg size-6 shrink-0 ${TONES[kind] || 'text-content-dimmed bg-line-dimmed'}`}>
+                    <i className={`ti ti-${BLOCKS[kind].icon} text-sm`}></i>
+                </span>
+                <span className="text-xs text-content-dimmed grow">{kind === 'todo' ? `${node.config.title} · ${blockTitle(kind)}` : blockTitle(kind)}</span>
+                {canManage && kind !== 'start' && (
+                    <div className="relative nodrag">
+                        <button type="button" className="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.stopPropagation(); onMenu(); }}>
+                            <i className="ti ti-dots-vertical"></i>
+                        </button>
+                        <ul className="menu" role="menu" data-open={menuOpen || undefined}>
+                            <li role="none"><button type="button" className="menu-item" role="menuitem" onClick={(event) => { event.stopPropagation(); onAct('edit'); }}><i className="ti ti-pencil"></i><span>{p__('button', 'Edit')}</span></button></li>
+                            {isLinear(kind) && <li role="none"><button type="button" className="menu-item" role="menuitem" onClick={(event) => { event.stopPropagation(); onAct('move'); }}><i className="ti ti-arrows-move"></i><span>{p__('button', 'Move')}</span></button></li>}
+                            {isLinear(kind) && <li role="none"><button type="button" className="menu-item" role="menuitem" onClick={(event) => { event.stopPropagation(); onAct('copy'); }}><i className="ti ti-copy"></i><span>{p__('button', 'Copy')}</span></button></li>}
+                            <li role="none"><button type="button" className="menu-item text-failure" role="menuitem" onClick={(event) => { event.stopPropagation(); onAct('remove'); }}><i className="ti ti-trash"></i><span>{p__('button', 'Remove')}</span></button></li>
+                        </ul>
                     </div>
-                </>
-            )}
-            {options.length > 0 && (
-                <div className="flex flex-col gap-1 mt-2">
-                    {options.map((option, index) => (
-                        <div key={index} className="relative pe-3 text-xs text-end text-content-dimmed truncate">
-                            {option}
-                            <Handle id={`option-${index}`} type="source" position={Position.Right} style={{ top: '50%', right: -13 }} />
-                        </div>
-                    ))}
-                </div>
-            )}
-            {!gate && data.kind !== 'end' && data.kind !== 'choice' && <Handle type="source" position={Position.Right} />}
+                )}
+            </div>
+            <div className="flex flex-col gap-0.5 px-3 pb-3 min-w-0">
+                {/* Unnamed, the block reads as what it does: never its kind twice. */}
+                <span className={`text-sm font-medium truncate ${node.label || line ? '' : 'text-content-dimmed'}`}>{node.label || line || p__('process', 'Unnamed')}</span>
+                <span className={`text-xs truncate ${todo ? 'text-failure' : 'text-content-dimmed'}`}>{todo && kind !== 'todo' ? p__('process', 'To set') : (node.label && line) || ' '}</span>
+            </div>
         </div>
     );
 }
 
-const nodeTypes = { block: BlockNode };
-
-function edgeLabel(port, node) {
-    if (port?.startsWith('option-')) return node?.data.config.options?.[Number(port.slice(7))];
-    return port === 'yes' ? p__('process', 'Yes') : port === 'no' ? p__('process', 'No') : undefined;
+/** A « + »: the blocks that may go there, or « Go to » a block already drawn. */
+function AddNode({ data }) {
+    const { open, slot, nodes, onOpen, onPick, onGoTo, moving, onPlace } = data;
+    const [going, setGoing] = useState(false);
+    const kinds = Object.keys(BLOCKS).filter((kind) => !['start', 'todo'].includes(kind) && (kind !== 'end' || slot.to === null));
+    return (
+        <div className="relative nodrag">
+            <Ends />
+            <button
+                type="button"
+                className={`flex justify-center items-center rounded-full border size-7 bg-main ${moving ? 'border-content text-content' : 'border-line-dimmed text-content-dimmed hover:border-line hover:text-content'}`}
+                aria-label={moving ? p__('button', 'Put it here') : p__('button', 'Add a block')}
+                onClick={(event) => { event.stopPropagation(); if (moving) onPlace(slot); else { setGoing(false); onOpen(); } }}
+            >
+                <i className={`ti ${moving ? 'ti-arrow-down-to-arc' : 'ti-plus'} text-sm`}></i>
+            </button>
+            <ul className={`menu menu-b ${going ? '' : 'data-open:grid grid-cols-2 w-80'}`} role="menu" data-open={open || undefined} onClick={(event) => event.stopPropagation()}>
+                {!going && kinds.map((kind) => (
+                    <li key={kind} role="none">
+                        <button type="button" className="menu-item" role="menuitem" onClick={() => onPick(slot, kind)}>
+                            <i className={`ti ti-${BLOCKS[kind].icon}`}></i><span className="truncate">{blockTitle(kind)}</span>
+                        </button>
+                    </li>
+                ))}
+                {!going && slot.to === null && (
+                    <li role="none" className="col-span-2 pt-1 mt-1 border-t border-line-dimmed">
+                        <button type="button" className="menu-item" role="menuitem" onClick={() => setGoing(true)}>
+                            <i className="ti ti-corner-down-left"></i><span>{p__('button', 'Go to a block…')}</span>
+                        </button>
+                    </li>
+                )}
+                {going && nodes.filter((node) => node.type !== 'start' && node.id !== slot.from).map((node) => (
+                    <li key={node.id} role="none">
+                        <button type="button" className="menu-item" role="menuitem" onClick={() => onGoTo(slot, node.id)}>
+                            <i className={`ti ti-${BLOCKS[node.type].icon}`}></i><span className="truncate max-w-56">{node.label || blockTitle(node.type)}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
 }
 
-function toFlow(process, choices) {
-    const nodes = (process.nodes || []).map((node) => ({
-        id: node.id,
-        type: 'block',
-        position: { x: node.x || 0, y: node.y || 0 },
-        data: { kind: node.type, label: node.label, config: node.config || {}, who: whoText(node.config?.who, choices) },
-    }));
-    const edges = (process.edges || []).map((edge) => ({
-        id: `${edge.from}-${edge.port}-${edge.to}`,
-        source: edge.from,
-        target: edge.to,
-        sourceHandle: edge.port === 'next' ? null : edge.port,
-        label: edge.label || edgeLabel(edge.port),
-        data: edge.label ? { label: edge.label } : undefined,
-        markerEnd: { type: MarkerType.ArrowClosed },
-    }));
-    return { nodes, edges };
+/** An arrow back to a block already drawn: « Go to “…” ». */
+function JumpNode({ data }) {
+    return (
+        <div className="flex gap-1 items-center ps-3 pe-1 text-xs rounded-full box process-node-compact">
+            <Ends />
+            <button type="button" className="flex gap-1 items-center min-w-0 grow text-start" onClick={(event) => { event.stopPropagation(); data.onShow(); }}>
+                <i className="ti ti-corner-down-left text-content-dimmed"></i>
+                <span className="truncate">{__('Go to “:name”', { ':name': data.name })}</span>
+            </button>
+            {data.canManage && (
+                <button type="button" className="flex justify-center items-center rounded-full size-6 text-content-dimmed hover:bg-intermediate shrink-0" aria-label={p__('button', 'Remove')} onClick={(event) => { event.stopPropagation(); data.onRemove(); }}>
+                    <i className="ti ti-x"></i>
+                </button>
+            )}
+        </div>
+    );
 }
 
-function fromFlow(nodes, edges) {
-    return {
-        nodes: nodes.map((node) => ({
-            id: node.id, type: node.data.kind, label: node.data.label || '', config: node.data.config || {},
-            x: Math.round(node.position.x), y: Math.round(node.position.y),
-        })),
-        edges: edges.map((edge) => ({
-            from: edge.source, to: edge.target, port: edge.sourceHandle || 'next',
-            ...(edge.data?.label ? { label: edge.data.label } : {}),
-        })),
-    };
+const nodeTypes = { card: CardNode, add: AddNode, jump: JumpNode };
+
+function portLabel(port, node) {
+    if (port?.startsWith('option-')) return node?.config?.options?.[Number(port.slice(7))] || '…';
+    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), after: p__('process', 'Then') }[port];
 }
 
 const blank = () => ({
     name: '',
     description: '',
     nodes: [
-        { id: 'start', type: 'start', label: '', config: {}, x: 0, y: 120 },
-        { id: 'end', type: 'end', label: '', config: {}, x: 720, y: 120 },
+        { id: 'start', type: 'start', label: '', config: {} },
+        { id: 'end', type: 'end', label: '', config: {} },
     ],
-    edges: [],
+    edges: [{ from: 'start', to: 'end', port: 'next' }],
 });
 
 /**
@@ -194,7 +253,7 @@ function OptionsField({ options, onChange, onRemove }) {
                     <i className="ti ti-plus"></i> {p__('button', 'Add an answer')}
                 </button>
             )}
-            <p className="text-xs text-content-dimmed">{__('Join each answer to the block it leads to.')}</p>
+            <p className="text-xs text-content-dimmed">{__('Each answer has its own branch in the drawing.')}</p>
         </div>
     );
 }
@@ -360,9 +419,11 @@ function BlockPanel({ node, choices, roles, agents, onChange, onRemove, onRemove
 }
 
 function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
-    const initial = useMemo(() => toFlow(process, choices), [process, choices]);
-    const [nodes, setNodes, onNodesChangeBase] = useNodesState(initial.nodes);
-    const [edges, setEdges, onEdgesChangeBase] = useEdgesState(initial.edges);
+    // The process as it is kept: blocks and arrows. The drawing is laid out from it (07/11).
+    const [graph, setGraph] = useState(() => ({
+        nodes: (process.nodes || []).map(({ id, type, label, config }) => ({ id, type, label: label || '', config: config || {} })),
+        edges: (process.edges || []).map(({ from, to, port, label }) => ({ from, to, port: port || 'next', ...(label ? { label } : {}) })),
+    }));
     // The text the drawing was made from (05/11): kept while the drawing still matches it.
     const [source, setSource] = useState(process.source || '');
     const [stale, setStale] = useState(false);
@@ -370,78 +431,141 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
     const [textOpen, setTextOpen] = useState(Boolean(process.notes?.length));
     const [text, setText] = useState(process.notes?.length ? process.source || '' : '');
     const [redrawing, setRedrawing] = useState(false);
-    const edited = () => setStale(true);
-    const onNodesChange = (changes) => {
-        if (changes.some((change) => change.type === 'remove' || change.type === 'add')) edited();
-        onNodesChangeBase(changes);
-    };
-    const onEdgesChange = (changes) => {
-        if (changes.some((change) => change.type === 'remove' || change.type === 'add')) edited();
-        onEdgesChangeBase(changes);
-    };
     const [name, setName] = useState(process.name || '');
     const [description, setDescription] = useState(process.description || '');
     const [selectedId, setSelectedId] = useState(null);
+    const [menuId, setMenuId] = useState(null);
+    const [pickerKey, setPickerKey] = useState(null);
+    const [movingId, setMovingId] = useState(null);
     const [saving, setSaving] = useState(false);
-    const selected = nodes.find((node) => node.id === selectedId);
+    const [view, setView] = useState(null);
+    const canvas = useRef(null);
+    const selectedNode = graph.nodes.find((node) => node.id === selectedId);
+    const selected = selectedNode && { data: { kind: selectedNode.type, label: selectedNode.label, config: selectedNode.config } };
+    const byId = useMemo(() => Object.fromEntries(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
     // The roles the « Designate » blocks give: later blocks may be handed to them.
-    const roles = useMemo(() => [...new Set(nodes.filter((node) => node.data.kind === 'designate').map((node) => (node.data.config.becomes || '').trim()).filter(Boolean))], [nodes]);
-    // A choice's arrows read its answers as they are now, renamed or not.
-    const shownEdges = useMemo(() => edges.map((edge) => (edge.sourceHandle?.startsWith('option-')
-        ? { ...edge, label: edgeLabel(edge.sourceHandle, nodes.find((node) => node.id === edge.source)) }
-        : edge)), [edges, nodes]);
+    const roles = useMemo(() => [...new Set(graph.nodes.filter((node) => node.type === 'designate').map((node) => (node.config.becomes || '').trim()).filter(Boolean))], [graph.nodes]);
 
-    const onConnect = useCallback((connection) => setStale(true) || setEdges((current) => addEdge({
-        ...connection,
-        id: `${connection.source}-${connection.sourceHandle || 'next'}-${connection.target}`,
-        label: edgeLabel(connection.sourceHandle, nodes.find((node) => node.id === connection.source)),
-        markerEnd: { type: MarkerType.ArrowClosed },
-    }, current)), [setEdges, nodes]);
-
-    const add = (kind) => {
-        const count = nodes.length;
-        const node = {
-            id: newId(kind), type: 'block', position: { x: 240 + (count % 4) * 40, y: 40 + (count % 6) * 50 },
-            data: { kind, label: '', config: { wait: { days: 1, hours: 0 }, choice: { options: ['', ''] }, designate: { among: [{ type: 'launcher' }], becomes: '' } }[kind] || {}, who: null },
-        };
-        setNodes((current) => [...current, node]);
-        setSelectedId(node.id);
-        edited();
+    const edit = (next) => {
+        setStale(true);
+        setGraph(next);
+        setPickerKey(null);
+        setMenuId(null);
+    };
+    const closeAll = () => {
+        setPickerKey(null);
+        setMenuId(null);
     };
 
-    const change = (changes) => edited() || setNodes((current) => current.map((node) => {
-        if (node.id !== selectedId) return node;
-        const data = { ...node.data, ...changes };
-        return { ...node, data: { ...data, who: whoText(data.config?.who, choices) } };
-    }));
+    const pick = (slot, kind) => {
+        const id = newId(kind);
+        edit(insert(graph, slot, kind, id));
+        setSelectedId(id);
+    };
+    const place = (slot) => {
+        edit(move(graph, movingId, slot));
+        setMovingId(null);
+    };
+    const removeNode = (id) => {
+        const { process: next, dropped } = remove(graph, id);
+        if (dropped.length && !window.confirm(__('Its branches go with it: :count other blocks. Remove them all?', { ':count': dropped.length }))) return;
+        edit(next);
+        if (selectedId === id || dropped.includes(selectedId)) setSelectedId(null);
+    };
+    const act = (id, action) => {
+        setMenuId(null);
+        if (action === 'edit') setSelectedId(id);
+        if (action === 'move') { setMovingId(id); setSelectedId(null); }
+        if (action === 'copy') edit(copy(graph, id, newId(byId[id].type)));
+        if (action === 'remove') removeNode(id);
+    };
+
+    const flow = useMemo(() => {
+        const drawn = layout(graph);
+        const cardKey = new Set(drawn.cards.map((card) => card.id));
+        const nodes = [
+            ...drawn.cards.map((card) => ({
+                id: card.id, type: 'card', position: { x: card.x, y: card.y }, zIndex: menuId === card.id ? 10 : 0,
+                // Sizes given, not measured: the layout already knows them, and the nodes show at once.
+                width: card.compact ? LEAF.width : CARD.width, height: card.compact ? LEAF.height : CARD.height,
+                handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
+                data: {
+                    node: card.node, compact: card.compact, line: summary(card.node, choices, agents), todo: unfinished(card.node),
+                    selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage,
+                    onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
+                    onAct: (action) => act(card.id, action),
+                },
+            })),
+            ...(canManage ? drawn.adds : []).map((add) => ({
+                id: add.key, type: 'add', position: { x: add.x, y: add.y }, zIndex: pickerKey === add.key ? 10 : 1, width: 28, height: 28, handles: handles(28, 28),
+                data: {
+                    slot: add.slot, nodes: graph.nodes, open: pickerKey === add.key, moving: Boolean(movingId),
+                    onOpen: () => {
+                        setMenuId(null);
+                        setPickerKey(pickerKey === add.key ? null : add.key);
+                        // As in the reference: the view comes to the « + », with room below it for its choices.
+                        if (pickerKey !== add.key) view?.setCenter(add.x + 14, add.y + 150, { zoom: view.getZoom(), duration: 250 });
+                    },
+                    onPick: pick, onPlace: place, onGoTo: (slot, target) => edit(goTo(graph, slot, target)),
+                },
+            })),
+            ...drawn.jumps.map((jump) => ({
+                id: jump.key, type: 'jump', position: { x: jump.x, y: jump.y }, width: LEAF.width, height: LEAF.height, handles: handles(LEAF.width, LEAF.height),
+                data: {
+                    name: byId[jump.to]?.label || blockTitle(byId[jump.to]?.type), canManage,
+                    onShow: () => setSelectedId(jump.to),
+                    onRemove: () => edit(removeArrow(graph, jump.from, jump.port, jump.to)),
+                },
+            })),
+        ];
+        // Leaves only exist with « + » shown: without them, lines to them are not drawn.
+        const shown = new Set(nodes.map((node) => node.id));
+        const edges = drawn.lines.filter((line) => shown.has(line.from) && shown.has(line.to)).map((line, index) => ({
+            id: `line-${index}`, source: line.from, target: line.to, type: 'smoothstep',
+            label: line.label && cardKey.has(line.from) ? portLabel(line.label, byId[line.from]) : undefined,
+            labelBgPadding: [6, 2], labelBgBorderRadius: 6,
+            className: line.dashed ? 'process-line-then' : 'process-line',
+            selectable: false, focusable: false,
+        }));
+        return { nodes, edges };
+    }, [graph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view]);
+
+    // The whole drawing in view, from its laid-out bounds: nothing on the canvas is measured.
+    const fit = (instance, animate = true) => {
+        if (!instance || !flow.nodes.length) return;
+        const right = Math.max(...flow.nodes.map((node) => node.position.x + node.width));
+        const bottom = Math.max(...flow.nodes.map((node) => node.position.y + node.height));
+        const left = Math.min(...flow.nodes.map((node) => node.position.x));
+        const top = Math.min(...flow.nodes.map((node) => node.position.y));
+        const box = canvas.current;
+        const zoom = Math.min(1, Math.max(0.2, Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2))));
+        instance.setCenter((left + right) / 2, (top + bottom) / 2, { zoom, duration: animate ? 250 : 0 });
+    };
+
+    const change = (changes) => edit({
+        ...graph,
+        nodes: graph.nodes.map((node) => (node.id === selectedId
+            ? { ...node, ...('label' in changes ? { label: changes.label } : {}), ...('config' in changes ? { config: changes.config } : {}) }
+            : node)),
+    });
 
     // An answer removed takes its arrow with it; the answers after it move up, and their arrows too.
     const removeOption = (index) => {
-        const options = (selected.data.config.options || []).filter((_, at) => at !== index);
-        change({ config: { ...selected.data.config, options } });
-        setEdges((current) => current.flatMap((edge) => {
-            if (edge.source !== selectedId || !edge.sourceHandle?.startsWith('option-')) return [edge];
-            const at = Number(edge.sourceHandle.slice(7));
-            if (at === index) return [];
-            if (at < index) return [edge];
-            const port = `option-${at - 1}`;
-            return [{ ...edge, sourceHandle: port, id: `${edge.source}-${port}-${edge.target}` }];
-        }));
-    };
-
-    const remove = () => {
-        setNodes((current) => current.filter((node) => node.id !== selectedId));
-        setEdges((current) => current.filter((edge) => edge.source !== selectedId && edge.target !== selectedId));
-        setSelectedId(null);
-        edited();
+        const options = (selectedNode.config.options || []).filter((_, at) => at !== index);
+        edit({
+            nodes: graph.nodes.map((node) => (node.id === selectedId ? { ...node, config: { ...node.config, options } } : node)),
+            edges: graph.edges.flatMap((edge) => {
+                if (edge.from !== selectedId || !edge.port.startsWith('option-')) return [edge];
+                const at = Number(edge.port.slice(7));
+                if (at === index) return [];
+                return [at < index ? edge : { ...edge, port: `option-${at - 1}` }];
+            }),
+        });
     };
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) {
-            const drawing = { name, description, ...fromFlow(nodes, edges) };
-            setText(source && !stale ? source : toText(drawing, choices, agents));
-        }
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, ...graph }, choices, agents));
         setTextOpen(!textOpen);
     };
 
@@ -452,9 +576,10 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
         try {
             const body = { description: text, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
             const drawing = (await api.post('/processes/drafts', body, quiet)).data;
-            const flow = toFlow(drawing, choices);
-            setNodes(flow.nodes);
-            setEdges(flow.edges);
+            setGraph({
+                nodes: drawing.nodes.map(({ id, type, label, config }) => ({ id, type, label: label || '', config: config || {} })),
+                edges: drawing.edges.map(({ from, to, port, label }) => ({ from, to, port: port || 'next', ...(label ? { label } : {}) })),
+            });
             if (drawing.name) setName(drawing.name);
             if (drawing.description) setDescription(drawing.description);
             setNotes(drawing.notes || []);
@@ -471,7 +596,7 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
     const save = async () => {
         setSaving(true);
         try {
-            const body = { id: process.id || undefined, name, description, source: stale ? '' : source, ...fromFlow(nodes, edges) };
+            const body = { id: process.id || undefined, name, description, source: stale ? '' : source, ...graph };
             const saved = (await api.post('/processes', body, quiet)).data;
             toast.success(__('The process is saved.'));
             onSaved(saved);
@@ -514,42 +639,36 @@ function Editor({ process, choices, agents, canManage, onClose, onSaved }) {
                         <Notes notes={notes} />
                     </div>
                 )}
-                {canManage && !textOpen && (
-                    <div className="flex flex-col gap-1 p-3 w-44 border-e border-line-dimmed shrink-0">
-                        <span className="px-2 pb-1 text-xs text-content-dimmed">{__('Add a block')}</span>
-                        {Object.keys(BLOCKS).filter((kind) => kind !== 'start' && kind !== 'todo').map((kind) => (
-                            <button key={kind} type="button" className="flex gap-2 items-center px-2 py-1.5 text-sm rounded-lg text-start hover:bg-line-dimmed" onClick={() => add(kind)}>
-                                <i className={`ti ti-${BLOCKS[kind].icon} text-content-dimmed`}></i>
-                                <span>{blockTitle(kind)}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
-                <div className="min-w-0 grow process-canvas">
+                <div ref={canvas} className="relative min-w-0 grow process-canvas">
+                    {movingId && (
+                        <div className="flex absolute top-3 left-1/2 z-10 gap-3 items-center py-1.5 ps-4 pe-1.5 text-sm -translate-x-1/2 box">
+                            <i className="ti ti-arrows-move text-content-dimmed"></i>
+                            <span>{__('Pick a « + » to put “:name” there.', { ':name': byId[movingId]?.label || blockTitle(byId[movingId]?.type) })}</span>
+                            <button type="button" className="button button-sm button-outline" onClick={() => setMovingId(null)}>{p__('button', 'Cancel')}</button>
+                        </div>
+                    )}
                     <ReactFlow
-                        nodes={nodes}
-                        edges={shownEdges}
+                        nodes={flow.nodes}
+                        edges={flow.edges}
                         nodeTypes={nodeTypes}
-                        onNodesChange={canManage ? onNodesChange : undefined}
-                        onEdgesChange={canManage ? onEdgesChange : undefined}
-                        onConnect={canManage ? onConnect : undefined}
-                        onNodeClick={(event, node) => setSelectedId(node.id)}
-                        onPaneClick={() => setSelectedId(null)}
-                        nodesDraggable={canManage}
-                        nodesConnectable={canManage}
-                        deleteKeyCode={canManage ? ['Backspace', 'Delete'] : null}
-                        fitView
-                        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+                        onNodeClick={(event, node) => { closeAll(); if (node.type === 'card' && !movingId) setSelectedId(node.id); }}
+                        onPaneClick={() => { closeAll(); setSelectedId(null); }}
+                        nodesDraggable={false}
+                        nodesConnectable={false}
+                        elementsSelectable={false}
+                        deleteKeyCode={null}
+                        onInit={(instance) => { setView(instance); fit(instance, false); }}
                         minZoom={0.2}
+                        maxZoom={1.5}
                         proOptions={{ hideAttribution: true }}
                     >
                         <Background gap={20} />
-                        <Controls showInteractive={false} />
+                        <Controls showInteractive={false} onFitView={() => fit(view)} />
                     </ReactFlow>
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-80 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} onChange={change} onRemove={remove} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

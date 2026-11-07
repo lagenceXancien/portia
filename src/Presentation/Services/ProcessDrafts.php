@@ -24,6 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
+        'together',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -324,7 +325,11 @@ class ProcessDrafts
         $stepOf = static fn (array $node): array => (array) ($steps[(int) substr($node['id'], 1)] ?? []);
         // The blocks of a « first to come » go on, by default, to the block after the last of them (06/11).
         $afterRace = [];
+        $together = [];
         for ($index = 1; $index < $count; ++$index) {
+            if ($nodes[$index]['type'] === 'together') {
+                $together[] = (string) ($stepOf($nodes[$index])['id'] ?? '');
+            }
             $group = (string) ($stepOf($nodes[$index])['in_race'] ?? '');
             if ($group !== '') {
                 $afterRace[$group] = $nodes[$index + 1]['id'] ?? null;
@@ -339,12 +344,22 @@ class ProcessDrafts
             $following = array_key_exists((string) ($step['in_race'] ?? ''), $afterRace)
                 ? $afterRace[$step['in_race']]
                 : ($nodes[$index + 1]['id'] ?? null);
-            if ($node['type'] === 'race') {
+            // The blocks of « at the same time » end where they are: it goes on once they are all over (07/11).
+            if (in_array((string) ($step['in_race'] ?? ''), $together, true)) {
+                $following = null;
+            }
+            if (in_array($node['type'], ['race', 'together'], true)) {
                 foreach ((array) ($step['rivals'] ?? []) as $rival) {
                     $goal = $byKey[(string) $rival] ?? null;
                     if ($goal !== null) {
                         $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => 'next'];
                     }
+                }
+                $after = $node['type'] === 'together'
+                    ? $target((string) ($step['then'] ?? ''), $afterRace[(string) $step['id']] ?? null, $node['label'])
+                    : null;
+                if ($after !== null) {
+                    $edges[] = ['from' => $node['id'], 'to' => $after, 'port' => 'after'];
                 }
                 continue;
             }

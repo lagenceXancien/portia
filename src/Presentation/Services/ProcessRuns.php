@@ -331,7 +331,10 @@ class ProcessRuns
             if ($step['status'] !== 'active') {
                 continue;
             }
-            $port = $this->steps->outcome($run['payload']['nodes'][$nodeId], $step, [$folder, $taskFolder]);
+            $node = $run['payload']['nodes'][$nodeId];
+            $port = $node['type'] === ProcessTemplates::TOGETHER
+                ? self::allOver($run, $nodeId)
+                : $this->steps->outcome($node, $step, [$folder, $taskFolder]);
             if ($port !== null) {
                 $ended[$nodeId] = $port;
             }
@@ -402,7 +405,57 @@ class ProcessRuns
         }
         $run['payload']['steps'][$nodeId] += $started;
 
+        return $node['type'] === ProcessTemplates::TOGETHER
+            ? $this->fork($run, $nodeId, $folder, $taskFolder, $launcher)
+            : $run;
+    }
+
+    /** « At the same time » (07/11): its branches start, and it waits on them, still active. */
+    private function fork(
+        array $run,
+        string $nodeId,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        $branches = [];
+        foreach ($run['payload']['edges'] as $edge) {
+            if ($edge['from'] === $nodeId && $edge['port'] === 'next') {
+                $branches[] = $edge['to'];
+            }
+        }
+        $run['payload']['steps'][$nodeId]['branches'] = $branches;
+        foreach ($branches as $branch) {
+            $run = $this->activate($run, $branch, $folder, $taskFolder, $launcher);
+        }
+
         return $run;
+    }
+
+    /** « after » once no block of the branches, nor any that follows them, is still at work. */
+    private static function allOver(array $run, string $nodeId): ?string
+    {
+        $steps = $run['payload']['steps'];
+        $queue = (array) ($steps[$nodeId]['branches'] ?? []);
+        $seen = [$nodeId => true];
+        while ($queue !== []) {
+            $blockId = array_pop($queue);
+            if (isset($seen[$blockId])) {
+                continue;
+            }
+            $seen[$blockId] = true;
+            // A blocked branch keeps the whole run stopped: never go on past it.
+            if (in_array($steps[$blockId]['status'] ?? 'done', ['active', 'blocked'], true)) {
+                return null;
+            }
+            foreach ($run['payload']['edges'] as $edge) {
+                if ($edge['from'] === $blockId) {
+                    $queue[] = $edge['to'];
+                }
+            }
+        }
+
+        return 'after';
     }
 
     /**

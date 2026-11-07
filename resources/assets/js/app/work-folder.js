@@ -472,6 +472,8 @@ export function workFolderView() {
         if (item.node.type === 'client') return p__('process', 'Waiting for the client');
         if (item.node.type === 'agent') return p__('process', 'The Agent is working');
         if (item.node.type === 'wait') return p__('process', 'Waiting');
+        // « At the same time » (07/11): its blocks are under way.
+        if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
         return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
       }
       if (step.port === 'yes') return p__('process', 'Approved');

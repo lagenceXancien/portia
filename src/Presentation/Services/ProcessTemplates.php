@@ -23,13 +23,18 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race',
+        'race', 'together',
     ];
     /**
      * « The first to come » (06/11): its arrows all start at once; the first block among them to end
      * goes on, the others close. Two waits racing, for example: a signed document, or seven days.
      */
     public const RACE = 'race';
+    /**
+     * « At the same time » (07/11): its arrows all start at once; it goes on by « after » once every
+     * block they lead to, and all that follows them, is over.
+     */
+    public const TOGETHER = 'together';
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
     private const WAIT_EVENTS = [
@@ -343,6 +348,7 @@ class ProcessTemplates
                 array_keys($node['config']['options']),
             ),
             in_array($node['type'], self::GATES, true) => ['yes', 'no'],
+            $node['type'] === self::TOGETHER => ['next', 'after'],
             default => ['next'],
         };
     }
@@ -438,14 +444,19 @@ class ProcessTemplates
         self::assertLoopsThroughGates($nodes, $edges);
     }
 
-    /** « The first to come » races at least two blocks. */
+    /** « The first to come » races at least two blocks; « at the same time » starts at least two. */
     private static function assertRaces(array $nodes, array $edges): void
     {
         foreach ($nodes as $nodeId => $node) {
-            $leaving = array_filter($edges, static fn (array $edge): bool => $edge['from'] === $nodeId);
-            if ($node['type'] === self::RACE && count($leaving) < 2) {
+            $leaving = array_filter(
+                $edges,
+                static fn (array $edge): bool => $edge['from'] === $nodeId && $edge['port'] === 'next',
+            );
+            if (in_array($node['type'], [self::RACE, self::TOGETHER], true) && count($leaving) < 2) {
                 $message = __('Give “:label” at least two arrows: one for each thing it waits for.', [
-                    ':label' => $node['label'] !== '' ? $node['label'] : __('The first to come'),
+                    ':label' => $node['label'] !== '' ? $node['label'] : ($node['type'] === self::RACE
+                        ? __('The first to come')
+                        : __('At the same time')),
                 ]);
                 throw new ValidationException($message, 'edges');
             }

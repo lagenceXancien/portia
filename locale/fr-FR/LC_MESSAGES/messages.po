@@ -48623,3 +48623,68 @@ msgstr "interdit"
 
 msgid "Tells one or several people, in the bell and by e-mail, then goes on at once."
 msgstr "Prévient une ou plusieurs personnes, dans la cloche et par e-mail, puis continue aussitôt."
+
+msgctxt "process-block"
+msgid "At the same time"
+msgstr "En même temps"
+
+msgid "At the same time"
+msgstr "En même temps"
+
+msgid "Starts at once every block its arrows lead to. Its « Then » arrow goes on once they are all over."
+msgstr "Lance en même temps tous les blocs vers lesquels partent ses flèches. Sa flèche « Puis » continue quand ils sont tous finis."
+
+msgctxt "process"
+msgid "At once"
+msgstr "Ensemble"
+
+msgctxt "process"
+msgid "Then"
+msgstr "Puis"
+
+msgctxt "process-tag"
+msgid "wait for all"
+msgstr "attendre toutes"
+
+msgctxt "process"
+msgid "Waiting for all its blocks"
+msgstr "Attend la fin de tous ses blocs"
+
+msgctxt "button"
+msgid "Options"
+msgstr "Options"
+
+msgctxt "button"
+msgid "Put it here"
+msgstr "Le mettre ici"
+
+msgctxt "button"
+msgid "Add a block"
+msgstr "Ajouter un bloc"
+
+msgctxt "button"
+msgid "Go to a block…"
+msgstr "Aller à un bloc…"
+
+msgctxt "process"
+msgid "To set"
+msgstr "À régler"
+
+msgid "Launched on a folder"
+msgstr "Lancé sur un dossier"
+
+msgid "Go to “:name”"
+msgstr "Aller à « :name »"
+
+msgid "Its branches go with it: :count other blocks. Remove them all?"
+msgstr "Ses branches partent avec lui : :count autres blocs. Tout retirer ?"
+
+msgid "Pick a « + » to put “:name” there."
+msgstr "Choisissez un « + » pour y mettre « :name »."
+
+msgid "Each answer has its own branch in the drawing."
+msgstr "Chaque réponse a sa propre branche dans le dessin."
+
+msgctxt "process"
+msgid "Unnamed"
+msgstr "Sans nom"
