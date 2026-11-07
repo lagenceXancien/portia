@@ -524,6 +524,10 @@ test('At the same time starts its blocks together and goes on once they are all 
   await page.getByText(name).click({ timeout: 30000 });
   await expect(page.locator('.react-flow__node-card', { hasText: 'Production' })).toContainText('En même temps', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-dessin.png' });
+  // The same drawing in the dark theme (07/11): the colours are mixed from the theme's.
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
+  await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-sombre.png' });
+  await page.evaluate(() => { delete document.documentElement.dataset.mode; });
   await page.getByRole('button', { name: 'Voir en texte' }).click();
   await expect(page.locator('textarea')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
 

@@ -5,7 +5,7 @@
 // time » side by side, a « + » wherever a block may go, and « Go to » where an arrow leads back
 // to a block already drawn. The process itself (blocks and arrows) is unchanged: only its look.
 
-export const CARD = { width: 264, height: 100 };
+export const CARD = { width: 264, height: 92 };
 export const LEAF = { width: 220, height: 36 };
 const COLUMN = 300;
 const GAP = 64;

@@ -23,12 +23,12 @@ const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
 const newId = (kind) => kind + '-' + Math.random().toString(36).slice(2, 8);
 
-/** The colour of a block's icon, as its tag in the text (process-text.jsx). */
-const TONES = {
-    task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15',
-    client: 'text-teal-700 bg-teal-500/10', todo: 'text-failure bg-failure/10',
-};
+/** A block's icon on its colour (processes.css: one colour per family of blocks, as their tags in the text). */
+const KindIcon = ({ kind, small = false }) => (
+    <span className={`process-icon ${small ? 'process-icon-sm' : ''}`} data-kind={kind}>
+        <i className={`ti ti-${BLOCKS[kind].icon}`}></i>
+    </span>
+);
 
 /** A block in one line of words: who, how long, which answers. */
 function summary(node, choices, agents) {
@@ -75,22 +75,20 @@ function CardNode({ data }) {
     const kind = node.type;
     if (data.compact) {
         return (
-            <div className={`flex gap-2 justify-center items-center px-3 text-sm rounded-full box process-node-compact ${selected ? 'border-content' : ''}`}>
+            <div className={`process-pill text-sm ${selected ? 'process-selected' : ''}`} data-kind={kind}>
                 <Ends />
-                <i className={`ti ti-${BLOCKS[kind].icon} text-content-dimmed`}></i>
-                <span>{node.label || blockTitle(kind)}</span>
+                <KindIcon kind={kind} small />
+                <span className="font-medium">{node.label || blockTitle(kind)}</span>
                 {data.line && <span className="truncate text-content-dimmed">{data.line}</span>}
             </div>
         );
     }
     return (
-        <div className={`process-card box ${todo ? 'process-card-todo' : ''} ${selected ? 'border-content' : ''} ${moving ? 'opacity-50 border-dashed' : ''}`}>
+        <div className={`process-card ${todo ? 'process-card-todo' : ''} ${selected ? 'process-selected' : ''} ${moving ? 'process-moving' : ''}`} data-kind={todo ? 'todo' : kind}>
             <Ends />
-            <div className="flex gap-2 items-center px-3 pt-3 pb-2 process-card-head">
-                <span className={`flex justify-center items-center rounded-lg size-6 shrink-0 ${TONES[kind] || 'text-content-dimmed bg-line-dimmed'}`}>
-                    <i className={`ti ti-${BLOCKS[kind].icon} text-sm`}></i>
-                </span>
-                <span className="text-xs text-content-dimmed grow">{kind === 'todo' ? `${node.config.title} · ${blockTitle(kind)}` : blockTitle(kind)}</span>
+            <div className="flex gap-2.5 items-center px-3.5 pt-3 pb-1 process-card-head">
+                <KindIcon kind={todo ? 'todo' : kind} />
+                <span className="process-kind grow truncate">{kind === 'todo' ? `${node.config.title} · ${blockTitle(kind)}` : blockTitle(kind)}</span>
                 {canManage && kind !== 'start' && (
                     <div className="relative nodrag">
                         <button type="button" className="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.stopPropagation(); onMenu(); }}>
@@ -105,7 +103,7 @@ function CardNode({ data }) {
                     </div>
                 )}
             </div>
-            <div className="flex flex-col gap-0.5 px-3 pb-3 min-w-0">
+            <div className="flex flex-col gap-0.5 px-3.5 pb-3 min-w-0">
                 {/* Unnamed, the block reads as what it does: never its kind twice. */}
                 <span className={`text-sm font-medium truncate ${node.label || line ? '' : 'text-content-dimmed'}`}>{node.label || line || p__('process', 'Unnamed')}</span>
                 <span className={`text-xs truncate ${todo ? 'text-failure' : 'text-content-dimmed'}`}>{todo && kind !== 'todo' ? p__('process', 'To set') : (node.label && line) || ' '}</span>
@@ -124,7 +122,7 @@ function AddNode({ data }) {
             <Ends />
             <button
                 type="button"
-                className={`flex justify-center items-center rounded-full border size-7 bg-main ${moving ? 'border-content text-content' : 'border-line-dimmed text-content-dimmed hover:border-line hover:text-content'}`}
+                className={`process-add ${moving ? 'process-add-moving' : ''} ${open ? 'process-add-open' : ''}`}
                 aria-label={moving ? p__('button', 'Put it here') : p__('button', 'Add a block')}
                 onClick={(event) => { event.stopPropagation(); if (moving) onPlace(slot); else { setGoing(false); onOpen(); } }}
             >
@@ -134,7 +132,7 @@ function AddNode({ data }) {
                 {!going && kinds.map((kind) => (
                     <li key={kind} role="none">
                         <button type="button" className="menu-item" role="menuitem" onClick={() => onPick(slot, kind)}>
-                            <i className={`ti ti-${BLOCKS[kind].icon}`}></i><span className="truncate">{blockTitle(kind)}</span>
+                            <KindIcon kind={kind} small /><span className="truncate">{blockTitle(kind)}</span>
                         </button>
                     </li>
                 ))}
@@ -148,7 +146,7 @@ function AddNode({ data }) {
                 {going && nodes.filter((node) => node.type !== 'start' && node.id !== slot.from).map((node) => (
                     <li key={node.id} role="none">
                         <button type="button" className="menu-item" role="menuitem" onClick={() => onGoTo(slot, node.id)}>
-                            <i className={`ti ti-${BLOCKS[node.type].icon}`}></i><span className="truncate max-w-56">{node.label || blockTitle(node.type)}</span>
+                            <KindIcon kind={node.type} small /><span className="truncate max-w-56">{node.label || blockTitle(node.type)}</span>
                         </button>
                     </li>
                 ))}
@@ -160,7 +158,7 @@ function AddNode({ data }) {
 /** An arrow back to a block already drawn: « Go to “…” ». */
 function JumpNode({ data }) {
     return (
-        <div className="flex gap-1 items-center ps-3 pe-1 text-xs rounded-full box process-node-compact">
+        <div className="process-pill process-jump text-xs">
             <Ends />
             <button type="button" className="flex gap-1 items-center min-w-0 grow text-start" onClick={(event) => { event.stopPropagation(); data.onShow(); }}>
                 <i className="ti ti-corner-down-left text-content-dimmed"></i>
@@ -550,7 +548,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
         const edges = drawn.lines.filter((line) => shown.has(line.from) && shown.has(line.to)).map((line, index) => ({
             id: `line-${index}`, source: line.from, target: line.to, type: 'smoothstep',
             label: line.label && cardKey.has(line.from) ? portLabel(line.label, byId[line.from]) : undefined,
-            labelBgPadding: [6, 2], labelBgBorderRadius: 6,
+            labelBgPadding: [8, 3], labelBgBorderRadius: 999,
             className: line.dashed ? 'process-line-then' : 'process-line',
             selectable: false, focusable: false,
         }));
@@ -694,7 +692,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                         maxZoom={1.5}
                         proOptions={{ hideAttribution: true }}
                     >
-                        <Background gap={20} />
+                        <Background gap={22} size={1.4} color="var(--color-line)" />
                         <Controls showInteractive={false} onFitView={() => fit(view)} />
                     </ReactFlow>
                 </div>
