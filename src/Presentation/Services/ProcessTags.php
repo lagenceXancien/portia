@@ -54,6 +54,7 @@ final class ProcessTags
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
+        'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
     ];
@@ -82,7 +83,7 @@ final class ProcessTags
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
-    private const LATER_KEYS = ['etape du dossier', 'folder stage', 'avec', 'joindre', 'sur'];
+    private const LATER_KEYS = ['avec', 'joindre', 'sur'];
     private const ARROW = '(?:→|->)';
     /** How « Si » compares (07/11), as written, to how it is kept. */
     private const OPERATORS = [
@@ -106,6 +107,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
+            'stage' => '',
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -287,6 +289,7 @@ final class ProcessTags
             $read['then'] = $step['next'] ?? $read['then'];
             $read['ask'] = $step['ask'] ?? $read['ask'];
             $read['starts'] = $step['starts'] ?? $read['starts'];
+            $read['stage'] = $step['stage'] ?? $read['stage'];
 
             return null;
         }
@@ -437,6 +440,9 @@ final class ProcessTags
                 break;
             case 'launched_by':
                 $step['launched_by'] = $names;
+                break;
+            case 'stage':
+                $step['stage'] = mb_substr($value, 0, 60);
                 break;
             case 'next':
                 $step['next'] = $value;
