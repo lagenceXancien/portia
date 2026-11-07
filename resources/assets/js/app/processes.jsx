@@ -40,7 +40,7 @@ function summary(node, choices, agents) {
     const due = config.due_days ? days(config.due_days) : null;
     switch (node.type) {
     case 'start': return __('Launched on a folder');
-    case 'task': return [who, due].filter(Boolean).join(' · ');
+    case 'task': return [who && who + others, due].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
@@ -340,6 +340,14 @@ function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRe
             {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate' || kind === 'notify') && (
                 <WhoField who={config.who} choices={choices} roles={kind === 'designate' ? [] : roles} onChange={(who) => set({ who })} />
             )}
+            {['notify', 'task', 'choice', 'designate'].includes(kind) && (
+                <>
+                    <AmongField among={config.others || []} choices={choices} label={p__('label', 'And')} min={0} max={11} onChange={(others) => set({ others })} />
+                    {kind !== 'notify' && (config.others || []).length > 0 && (
+                        <p className="-mt-2 text-xs text-content-dimmed">{kind === 'task' ? __('Each one gets the task; the block ends once all of them are done.') : __('Each one gets the task; the first answer counts and closes the others.')}</p>
+                    )}
+                </>
+            )}
             {kind === 'approval' && (
                 <>
                     <div className="flex flex-col gap-2">
@@ -376,9 +384,6 @@ function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRe
                     <AmongField among={config.forbidden || []} choices={choices} label={p__('label', 'Never given to')} min={0} onChange={(forbidden) => set({ forbidden })} />
                     {(config.forbidden || []).length > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('Not even whoever launches may answer in their place.')}</p>}
                 </>
-            )}
-            {kind === 'notify' && (
-                <AmongField among={config.others || []} choices={choices} label={p__('label', 'And')} min={0} max={11} onChange={(others) => set({ others })} />
             )}
             {(kind === 'wait' || kind === 'client') && (
                 <>

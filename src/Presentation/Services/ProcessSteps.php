@@ -104,10 +104,9 @@ class ProcessSteps
             'approval' => isset($step['task_ids'])
                 ? $this->approvalOutcome((string) $node['config']['mode'], $step)
                 : $this->taskOutcome('approval', (string) ($step['task_id'] ?? '')),
-            'task', 'choice', 'designate' => $this->taskOutcome(
-                $node['type'],
-                (string) ($step['task_id'] ?? ''),
-            ),
+            'task', 'choice', 'designate' => isset($step['task_ids'])
+                ? $this->eachOutcome($node['type'], $step['task_ids'])
+                : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'client' => $this->clientOutcome($folders, (int) $step['started_at']),
             'wait' => isset($node['config']['event'])
@@ -166,7 +165,11 @@ class ProcessSteps
     private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
-        $assignee = $this->allowed($run, $node, [$node['config']['who']], $folder, $launcher)[0];
+        // An approval for one person keeps its « who » alone; its others are for the other modes.
+        $others = $node['type'] === 'approval' ? [] : (array) ($node['config']['others'] ?? []);
+        $whos = [$node['config']['who'], ...$others];
+        $people = count($whos) > 1 ? $this->everyone($run, $node, $whos, $folder, $launcher) : [];
+        $assignee = $people[0] ?? $this->allowed($run, $node, $whos, $folder, $launcher)[0];
         $kind = [];
         if ($node['type'] === 'choice') {
             $kind = ['process_options' => $node['config']['options']];
@@ -183,12 +186,52 @@ class ProcessSteps
                 $people,
             )];
         }
+        $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
+        // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
+        // designation takes the first answer and closes the others.
+        if ($people !== []) {
+            $taskIds = array_map(
+                fn (UserEntity $person): string => (string) $this
+                    ->giveTask($run, $node, $folder, $launcher, $person, $kind)
+                    ->getId(),
+                $people,
+            );
+
+            return [
+                'task_id' => $taskIds[0], 'task_ids' => $taskIds,
+                'assignee' => (string) $people[0]->getId(), 'assignees' => self::ids($people),
+                'assignee_name' => implode(', ', array_map(self::name(...), $people)),
+            ] + $candidates;
+        }
         $task = $this->giveTask($run, $node, $folder, $launcher, $assignee, $kind);
         $name = self::name($assignee);
 
         return [
             'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
-        ] + (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : []);
+        ] + $candidates;
+    }
+
+    /**
+     * Everyone behind several « who »: each name must reach someone, so that a person who cannot see the
+     * folder blocks the step rather than drops silently.
+     *
+     * @return non-empty-list<UserEntity>
+     */
+    private function everyone(
+        array $run,
+        array $node,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        foreach ($whos as $who) {
+            if ($this->people([$who], $folder, $launcher, $roles) === []) {
+                throw new RuntimeException('no_one');
+            }
+        }
+
+        return $this->allowed($run, $node, $whos, $folder, $launcher);
     }
 
     /**
@@ -197,15 +240,8 @@ class ProcessSteps
      */
     private function approvals(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
-        $roles = (array) ($run['payload']['roles'] ?? []);
         $whos = [$node['config']['who'], ...$node['config']['others']];
-        // Each name must reach someone: a person who cannot see the folder blocks the step, never drops silently.
-        foreach ($whos as $who) {
-            if ($this->people([$who], $folder, $launcher, $roles) === []) {
-                throw new RuntimeException('no_one');
-            }
-        }
-        $people = $this->allowed($run, $node, $whos, $folder, $launcher);
+        $people = $this->everyone($run, $node, $whos, $folder, $launcher);
         $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
         $taskIds = [];
         foreach ($given as $person) {
@@ -446,6 +482,32 @@ class ProcessSteps
             'designate' => $done && is_string($metadata['process_designated'] ?? null) ? 'next' : '!no_choice',
             default => $done ? 'yes' : 'no',
         };
+    }
+
+    /**
+     * A block given to several people (07/11): a task is done once all of theirs are closed; a choice or a
+     * designation follows the first answer given, and the tasks still open then close.
+     */
+    private function eachOutcome(string $type, array $taskIds): ?string
+    {
+        $answers = [];
+        foreach ($taskIds as $taskId) {
+            $answers[(string) $taskId] = $this->taskOutcome($type, (string) $taskId);
+        }
+        $given = array_values(array_filter(
+            $answers,
+            static fn (?string $answer): bool => $answer === '!task_missing'
+                || ($type !== 'task' && $answer !== null && $answer !== '!no_choice'),
+        ));
+        if ($given === []) {
+            return in_array(null, $answers, true) ? null : ($type === 'task' ? 'next' : '!no_choice');
+        }
+        foreach (array_keys($answers, null, true) as $taskId) {
+            $this->tasks->ofId(new Id((string) $taskId))->setStatus(WorkFolderTaskStatus::CANCELLED);
+        }
+        $this->tasks->flush();
+
+        return $given[0];
     }
 
     /**

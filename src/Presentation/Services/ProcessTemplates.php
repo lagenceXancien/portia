@@ -224,8 +224,10 @@ class ProcessTemplates
     private static function block(string $type, array $config, string $label): array
     {
         return match ($type) {
+            // Several people (07/11): a task for each of them.
             'task' => ['who' => self::who($config['who'] ?? null, $label)]
-                + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))],
+                + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
+                + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
@@ -315,7 +317,7 @@ class ProcessTemplates
             'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
             'among' => $among,
             'becomes' => $becomes,
-        ];
+        ] + self::others($config, $label);
     }
 
     /** A block given to a role needs a Designate block that names it. */
@@ -356,7 +358,7 @@ class ProcessTemplates
             'who' => self::who($config['who'] ?? null, $label),
             'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
             'options' => $options,
-        ];
+        ] + self::others($config, $label);
     }
 
     /** The ports an arrow may leave a block by. */
