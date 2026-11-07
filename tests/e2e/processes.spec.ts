@@ -67,6 +67,11 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
   await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  // Other scenarios save processes at the same time: pick this one by its name.
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
   await page.getByRole('button', { name: 'Lancer', exact: true }).click();
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run.getByText('Rédiger la proposition')).toBeVisible({ timeout: 30000 });
