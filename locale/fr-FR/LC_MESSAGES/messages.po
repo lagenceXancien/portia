@@ -48718,3 +48718,7 @@ msgstr "« :name » n’est ni un poste ni une personne de l’espace : retiré 
 
 msgid "No process is called “:name”: nothing starts at the end."
 msgstr "Aucun processus ne s’appelle « :name » : rien ne démarre à la fin."
+
+msgctxt "process"
+msgid "The launcher"
+msgstr "Le lanceur"
