@@ -29,6 +29,8 @@ final class ProcessTags
         'attendre' => 'wait', 'wait' => 'wait',
         'le premier qui arrive' => 'race', 'premier qui arrive' => 'race', 'le premier arrive' => 'race',
         'the first to come' => 'race', 'first to come' => 'race', 'first come' => 'race',
+        'en meme temps' => 'together', 'en parallele' => 'together',
+        'at the same time' => 'together', 'in parallel' => 'together',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -221,9 +223,11 @@ final class ProcessTags
         $ref = $head[2] ?? '';
         $label = trim($head[3] ?? '');
         $type = self::BLOCKS[self::plain($title)] ?? null;
-        if ($type === 'race') {
+        if ($type === 'race' || $type === 'together') {
             // The blocks inside may be split by « ; » too: read all that follows the first « : ».
-            return self::race($raw, $title, $ref, $then, (string) preg_replace('/^[^:\[]*:/u', '', $tag, 1), $read);
+            $inside = (string) preg_replace('/^[^:\[]*:/u', '', $tag, 1);
+
+            return self::race($type, $raw, [$title, $ref, $then], $inside, $read);
         }
         if (str_contains($tag, '[')) {
             $why = __('“:tag” holds other blocks: not built yet.', [':tag' => $title]);
@@ -295,15 +299,15 @@ final class ProcessTags
      * « The first to come » holds the blocks it waits for, each a tag of its own with its arrow (06/11):
      * `[Le premier qui arrive : [Attendre : un document ajouté] → #signe ; [Attendre : 7 jours] → #relance]`.
      * A block without an arrow goes on to the block written after the whole tag.
+     * « At the same time » (07/11) is written the same way, `[En même temps : attendre toutes [..] [..]]`:
+     * its blocks end where they are, and the block written after the tag waits for all of them.
+     * « attendre la première » makes it a « first to come ».
+     *
+     * @param array{0: string, 1: string, 2: string} $head the title, the mark and the arrow after the tag
      */
-    private static function race(
-        string $raw,
-        string $title,
-        string $ref,
-        string $then,
-        string $inside,
-        array &$read,
-    ): array {
+    private static function race(string $type, string $raw, array $head, string $inside, array &$read): array
+    {
+        [$title, $ref, $then] = $head;
         static $count = 0;
         $group = $ref !== '' ? $ref : 'race-' . ++$count;
         $label = '';
@@ -322,6 +326,11 @@ final class ProcessTags
             $child['in_race'] = $group;
             $children[] = $child;
         }
+        $waits = '/^\s*(?:attendre|wait for)\s*:?\s*(toutes?|tous|all|la premi[eè]re|le premier|the first)\b[\s;:]*/iu';
+        if ($type === 'together' && preg_match($waits, $label, $match)) {
+            $type = preg_match('/^(?:toutes?|tous|all)$/iu', $match[1]) ? 'together' : 'race';
+            $label = (string) preg_replace($waits, '', $label);
+        }
         if (count($children) < 2) {
             $why = __('“:tag” holds the blocks it waits for, at least two, each written as a tag inside it.', [
                 ':tag' => $title,
@@ -331,7 +340,8 @@ final class ProcessTags
         }
 
         return [
-            'id' => $group, 'type' => 'race', 'label' => self::unquote($label), 'then' => '', 'tag' => $raw,
+            'id' => $group, 'type' => $type, 'label' => self::unquote($label),
+            'then' => $type === 'together' ? $then : '', 'tag' => $raw,
             'rivals' => array_column($children, 'id'), 'children' => $children,
         ];
     }

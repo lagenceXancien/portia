@@ -575,6 +575,69 @@ final class ProcessesTest extends TestCase
         ]);
     }
 
+    /** 07/11: « at the same time » starts its blocks and goes on once they, and what follows them, are over. */
+    public function testAtTheSameTimeWaitsForEveryBranch(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $done = new \ArrayObject();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'task' => isset($done[$node['id']]) ? 'next' : null,
+            'end' => 'end',
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Recommandation',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('both', 'together'),
+                self::node('media', 'task'),
+                self::node('visuals', 'task'),
+                self::node('check', 'task'),
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'both'],
+                ['from' => 'both', 'to' => 'media', 'port' => 'next'],
+                ['from' => 'both', 'to' => 'visuals', 'port' => 'next'],
+                ['from' => 'visuals', 'to' => 'check'],
+                ['from' => 'both', 'to' => 'end', 'port' => 'after'],
+            ],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['media']['status']);
+        self::assertSame('active', $run['payload']['steps']['visuals']['status']);
+
+        // Both blocks over, but what follows the visuals is still at work: still waiting.
+        $done['media'] = $done['visuals'] = true;
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['payload']['steps']['both']['status']);
+        self::assertArrayNotHasKey('end', $run['payload']['steps']);
+
+        $done['check'] = true;
+        $run = $runs->advance($run);
+        self::assertSame('done', $run['status']);
+        self::assertSame(
+            ['start:next', 'media:next', 'visuals:next', 'check:next', 'both:after', 'end:end'],
+            array_map(
+                static fn (array $entry): string => $entry['node'] . ':' . $entry['port'],
+                $run['payload']['history'],
+            ),
+        );
+
+        // One block only: nothing to do at the same time.
+        $this->expectExceptionMessage('at least two arrows');
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Seul',
+            'nodes' => [self::node('start', 'start'), self::node('both', 'together'), self::node('end', 'end')],
+            'edges' => [
+                ['from' => 'start', 'to' => 'both'], ['from' => 'both', 'to' => 'end', 'port' => 'next'],
+                ['from' => 'both', 'to' => 'end', 'port' => 'after'],
+            ],
+        ]);
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

@@ -7,11 +7,12 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle } from './process-blocks.js';
 
-const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'client', 'notify', 'wait', 'race', 'end'];
+const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'client', 'notify', 'wait', 'race', 'together', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
     approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
+    together: 'text-content-dimmed bg-line-dimmed',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
 };
 
@@ -28,6 +29,7 @@ export function words() {
         message: p__('process-tag', 'message'),
         description: p__('process-tag', 'description'),
         for: p__('process-tag', 'for'),
+        waitAll: p__('process-tag', 'wait for all'),
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
         if: p__('process-tag', 'if'),
@@ -225,7 +227,7 @@ export function toText(process, choices, agents) {
     const order = [];
     const seen = new Set(['start']);
     const walk = (id) => {
-        const late = (edge) => (edge.port === 'no' ? 1 : 0) + (byId[edge.to]?.type === 'end' ? 2 : 0);
+        const late = (edge) => (edge.port === 'no' ? 1 : 0) + (byId[edge.to]?.type === 'end' ? 2 : 0) + (edge.port === 'after' ? 4 : 0);
         [...out(id)].sort((left, right) => late(left) - late(right)).forEach((edge) => {
             if (seen.has(edge.to) || !byId[edge.to]) return;
             seen.add(edge.to);
@@ -236,12 +238,14 @@ export function toText(process, choices, agents) {
     walk('start');
     nodes.forEach((node) => { if (!seen.has(node.id) && node.type !== 'start') order.push(node); });
 
-    // « The first to come » (06/11) holds the blocks it starts, written inside its tag, each with its arrow.
-    const inRace = new Set(order.filter((node) => node.type === 'race').flatMap((node) => out(node.id).map((edge) => edge.to)));
+    // « The first to come » (06/11) and « at the same time » (07/11) hold the blocks they start, written
+    // inside their tag, each with its arrow.
+    const holds = (node) => node.type === 'race' || node.type === 'together';
+    const inRace = new Set(order.filter(holds).flatMap((node) => out(node.id).filter((edge) => edge.port === 'next').map((edge) => edge.to)));
     const written = order.filter((node) => !inRace.has(node.id));
     const following = Object.fromEntries(written.map((node, index) => [node.id, written[index + 1]?.id]));
-    const jumpedTo = new Set(edges.filter((edge) => edge.from !== 'start' && byId[edge.from]?.type !== 'race'
-        && (edge.port !== 'next' || following[edge.from] !== edge.to || inRace.has(edge.from))).map((edge) => edge.to));
+    const jumpedTo = new Set(edges.filter((edge) => edge.from !== 'start' && !(holds(byId[edge.from] || {}) && edge.port === 'next')
+        && (!['next', 'after'].includes(edge.port) || following[edge.from] !== edge.to || inRace.has(edge.from))).map((edge) => edge.to));
     // A block not built yet is written back as it was typed: the marks its arrows name are kept.
     const preset = {};
     order.filter((node) => node.type === 'todo').forEach((node) => {
@@ -318,13 +322,16 @@ export function toText(process, choices, agents) {
         return `[${parts.join(' ; ')}]`;
     };
     written.forEach((node) => {
-        if (node.type !== 'race') {
+        if (!holds(node)) {
             lines.push(tagOf(node));
             return;
         }
-        lines.push(`[${blockTitle('race')}${mark[node.id] ? ' #' + mark[node.id] : ''} : ${node.label || ''}`);
-        out(node.id).forEach((edge) => { if (byId[edge.to]) lines.push('  ' + tagOf(byId[edge.to])); });
-        lines.push(']');
+        const label = node.type === 'together' ? [w.waitAll, node.label].filter(Boolean).join(' ; ') : node.label || '';
+        lines.push(`[${blockTitle(node.type)}${mark[node.id] ? ' #' + mark[node.id] : ''} : ${label}`);
+        out(node.id).forEach((edge) => { if (edge.port === 'next' && byId[edge.to]) lines.push('  ' + tagOf(byId[edge.to])); });
+        // « Then » leads elsewhere than the block written next: its mark follows the tag.
+        const then = out(node.id).find((edge) => edge.port === 'after');
+        lines.push(then && following[node.id] !== then.to && mark[then.to] ? `] → #${mark[then.to]}` : ']');
     });
     return lines.join('\n');
 }

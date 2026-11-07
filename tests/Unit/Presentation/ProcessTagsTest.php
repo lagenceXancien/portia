@@ -64,7 +64,7 @@ final class ProcessTagsTest extends TestCase
             [Choix : Quelle BU ? ; qui : @DGA ; si « Corporate » → #brief ; si « Pas de suite » → #stop]
             [Tâche #brief : Lire le brief ; avec : @SP ; relance : tous les 3 jours]
             [Validation : Les visuels ; type : 2 sur 3 ; qui : @BUM, @DGA]
-            [En même temps : attendre toutes
+            [Pour chaque : {candidat}
               [Tâche : Plan média]
               [Tâche : Visuels]
             ]
@@ -78,7 +78,7 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('choice', $nodes['Quelle BU ?']['type']);
         self::assertSame('task', $nodes['Lire le brief']['type']);
         self::assertSame('todo', $nodes['Les visuels']['type']);
-        self::assertSame('todo', $nodes['En même temps']['type']);
+        self::assertSame('todo', $nodes['Pour chaque']['type']);
         self::assertSame(2, count(array_keys($notes, 'todo', true)));
         // lancé par, avec: noted, left out (relance is read since 06/11).
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));
@@ -236,6 +236,50 @@ final class ProcessTagsTest extends TestCase
 
         // One block only is no race: kept in red.
         self::assertSame('todo', $this->drawn('[Le premier qui arrive : [Attendre : 2 jours]]')['nodes'][1]['type']);
+    }
+
+    /** 07/11, lot 3: « at the same time » starts its blocks; the block after the tag waits for all of them. */
+    public function testAtTheSameTimeWaitsForAllItsBlocks(): void
+    {
+        $text = <<<'TEXT'
+            [Processus : Recommandation]
+            [Tâche : Écrire la recommandation ; qui : @lanceur]
+            [En même temps : attendre toutes ; Production
+              [Tâche : Préparer le plan média ; qui : @lanceur]
+              [Tâche #visuels : Créer les visuels ; qui : @lanceur]
+            ]
+            [Validation : Les visuels ; qui : @lanceur ; si non → #visuels]
+            TEXT;
+
+        $kept = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($kept['nodes'], null, 'label');
+
+        self::assertSame('together', $nodes['Production']['type']);
+        $arrows = self::arrows($kept);
+        self::assertContains('Écrire la recommandation>Production:next', $arrows);
+        self::assertContains('Production>Préparer le plan média:next', $arrows);
+        self::assertContains('Production>Créer les visuels:next', $arrows);
+        self::assertContains('Production>Les visuels:after', $arrows);
+        self::assertNotContains('Préparer le plan média>Créer les visuels:next', $arrows);
+        self::assertNotContains('Créer les visuels>Les visuels:next', $arrows);
+        self::assertFalse(ProcessTemplates::hasTodo($kept));
+
+        // As the drawing is written back to text (process-text.test.js), read again the same way.
+        $back = self::arrows(ProcessTemplates::checked($this->drawn(implode("\n", [
+            '[Process : R]',
+            '[At the same time : wait for all ; Production',
+            '  [Task : A ; who : @launcher]',
+            '  [Task : B ; who : @launcher]',
+            ']',
+            '[Task : Relire ; who : @launcher]',
+        ]))));
+        self::assertContains('Production>Relire:after', $back);
+        self::assertContains('Production>A:next', $back);
+        self::assertNotContains('A>B:next', $back);
+
+        // « attendre la première » is a « first to come ».
+        $first = $this->drawn("[En même temps : attendre la première\n[Attendre : 2 jours]\n[Attendre : 7 jours]\n]");
+        self::assertSame('race', $first['nodes'][1]['type']);
     }
 
     /** 06/11, lot 2: a reminder, someone told when late, people forbidden, several people told. */

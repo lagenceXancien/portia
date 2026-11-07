@@ -429,6 +429,59 @@ test('The first to come goes on with the block that ends first and closes the ot
   expect(errors).toEqual([]);
 });
 
+// 07/11, lot 3: « at the same time » starts its blocks at once and goes on once they are all over.
+test('At the same time starts its blocks together and goes on once they are all done', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Production ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'both', type: 'together', label: 'Production', x: 300, y: 0 },
+      { id: 'media', type: 'task', label: 'Préparer le plan média', config: { who: launcher }, x: 600, y: 0 },
+      { id: 'visuals', type: 'task', label: 'Créer les visuels', config: { who: launcher }, x: 600, y: 150 },
+      { id: 'end', type: 'end', x: 900, y: 0 },
+    ],
+    edges: [
+      { from: 'start', to: 'both' }, { from: 'both', to: 'media', port: 'next' },
+      { from: 'both', to: 'visuals', port: 'next' }, { from: 'both', to: 'end', port: 'after' },
+    ],
+  });
+
+  // The drawing, then the same written as tags: the block holds the two it starts.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  await expect(page.locator('.react-flow__node', { hasText: 'Production' })).toContainText('En même temps', { timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-dessin.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(started.steps.media.status).toBe('active');
+  expect(started.steps.visuals.status).toBe('active');
+
+  // One block done: the run still waits for the other.
+  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.media.task_id}`, { status: 'done' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Attend la fin de tous ses blocs', { timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/20-en-meme-temps-dossier.png', fullPage: true });
+
+  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.visuals.task_id}`, { status: 'done' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await expect(page.locator('section', { hasText: 'Lancé le' }).first().getByText('Terminé')).toBeVisible({ timeout: 30000 });
+  const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(state.history.at(-2)).toMatchObject({ node: 'both', port: 'after' });
+  expect(errors).toEqual([]);
+});
+
 // 06/11, lot 2: a reminder, someone told when late, and people forbidden, set in the panel and in the text.
 test('A block forbidden to whoever launches is never given to them, and its reminder and lateness are set', async ({ page, baseURL }) => {
   const errors: string[] = [];

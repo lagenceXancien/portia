@@ -115,6 +115,35 @@ describe('process text', () => {
         expect(text).toContain('[Task #relancer : Relancer');
     });
 
+    it('writes « at the same time » with its blocks inside it, then the block that waits for them (lot 3)', () => {
+        const text = toText({
+            name: 'Recommandation',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'both', type: 'together', label: 'Production', config: {} },
+                { id: 'media', type: 'task', label: 'Plan média', config: { who: { type: 'launcher' } } },
+                { id: 'visuals', type: 'task', label: 'Visuels', config: { who: { type: 'launcher' } } },
+                { id: 'check', type: 'task', label: 'Relire', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'both', port: 'next' },
+                { from: 'both', to: 'check', port: 'after' },
+                { from: 'both', to: 'media', port: 'next' },
+                { from: 'both', to: 'visuals', port: 'next' },
+                { from: 'check', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        const lines = text.split('\n');
+        const at = lines.indexOf('[At the same time : wait for all ; Production');
+        expect(at).toBeGreaterThan(0);
+        expect(lines.slice(at + 1, at + 4)).toEqual([
+            '  [Task : Plan média ; who : @launcher]', '  [Task : Visuels ; who : @launcher]', ']',
+        ]);
+        expect(lines[at + 4]).toBe('[Task : Relire ; who : @launcher]');
+    });
+
     it('writes a reminder, who is told when late, the people forbidden, and several people told (lot 2)', () => {
         const text = toText({
             name: 'Poste',

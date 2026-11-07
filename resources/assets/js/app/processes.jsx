@@ -78,7 +78,17 @@ function BlockNode({ data, selected }) {
                     ))}
                 </div>
             )}
-            {!gate && data.kind !== 'end' && data.kind !== 'choice' && <Handle type="source" position={Position.Right} />}
+            {data.kind === 'together' && (
+                <>
+                    <Handle type="source" position={Position.Right} style={{ top: '35%' }} />
+                    <Handle id="after" type="source" position={Position.Right} style={{ top: '75%' }} />
+                    <div className="flex absolute top-0 flex-col justify-around h-full text-[10px] text-content-dimmed -end-12">
+                        <span>{p__('process', 'At once')}</span>
+                        <span>{p__('process', 'Then')}</span>
+                    </div>
+                </>
+            )}
+            {!gate && !['end', 'choice', 'together'].includes(data.kind) && <Handle type="source" position={Position.Right} />}
         </div>
     );
 }
@@ -87,6 +97,7 @@ const nodeTypes = { block: BlockNode };
 
 function edgeLabel(port, node) {
     if (port?.startsWith('option-')) return node?.data.config.options?.[Number(port.slice(7))];
+    if (port === 'after') return p__('process', 'Then');
     return port === 'yes' ? p__('process', 'Yes') : port === 'no' ? p__('process', 'No') : undefined;
 }
 
