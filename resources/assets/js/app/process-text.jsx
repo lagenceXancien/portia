@@ -29,6 +29,8 @@ export function words() {
         message: p__('process-tag', 'message'),
         description: p__('process-tag', 'description'),
         launchedBy: p__('process-tag', 'launched by'),
+        ask: p__('process-tag', 'ask at launch'),
+        yesNo: p__('process-tag', 'yes/no'),
         then: p__('process-tag', 'next process'),
         for: p__('process-tag', 'for'),
         waitAll: p__('process-tag', 'wait for all'),
@@ -277,6 +279,8 @@ export function toText(process, choices, agents) {
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);
+    const asked = (process.ask || []).filter((question) => question.label?.trim());
+    if (asked.length) head.push(`${w.ask} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
     lines.push(`[${head.join(' ; ')}]`, '');
     const tagOf = (node) => {
         if (node.type === 'todo') {

@@ -331,6 +331,8 @@ export function workFolderView() {
     me: null,
     loading: true,
     choice: '',
+    // The form of the process chosen (07/11), answered by question.
+    answers: {},
     busy: false,
     reasons: {},
 
@@ -352,12 +354,21 @@ export function workFolderView() {
       }
     },
 
+    questions() {
+      return this.processes.find((process) => process.id === this.choice)?.ask || [];
+    },
+
+    answered() {
+      return this.questions().every((question) => (question.type === 'yesno' ? ['yes', 'no'].includes(this.answers[question.label]) : (this.answers[question.label] || '').trim() !== ''));
+    },
+
     async launch() {
       if (!this.choice || this.busy) return;
       this.busy = true;
       try {
-        await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice }, { errorHandler: false });
+        await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice, answers: this.answers }, { errorHandler: false });
         toast.success(__('The process is launched.'));
+        this.answers = {};
         await this.load();
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
