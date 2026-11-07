@@ -15,7 +15,7 @@ import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, approvalModes, blockTitle, leadStarter, waitEvents, whoText } from './process-blocks.js';
+import { BLOCKS, approvalModes, blockTitle, conditionText, leadStarter, operators, waitEvents, whoText } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
 import { CARD, LEAF, copy, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
@@ -45,6 +45,7 @@ function summary(node, choices, agents) {
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
     case 'designate': return config.becomes ? '→ @' + config.becomes : '';
+    case 'if': return __('Decided alone, from the form');
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
     case 'client': return p__('process', 'Waiting for the client');
     case 'wait': {
@@ -325,6 +326,51 @@ function AskField({ ask, onChange }) {
     );
 }
 
+/** What « If » checks (07/11): an answer of the form at launch, how it compares, and to what. */
+function IfField({ config, ask, onChange }) {
+    const asked = ask.filter((question) => question.label.trim());
+    const same = (left, right) => (left || '').trim().toLowerCase() === (right || '').trim().toLowerCase();
+    const question = asked.find((one) => same(one.label, config.question));
+    const yesNo = question?.type === 'yesno';
+    const set = (changes) => onChange({ ...config, ...changes });
+    const yes = p__('process', 'Yes').toLowerCase();
+    const no = p__('process', 'No').toLowerCase();
+    if (!asked.length) {
+        return <p className="text-xs text-failure">{__('Add a question to the form of the start first: « If » checks its answer.')}</p>;
+    }
+    return (
+        <>
+            <div className="flex flex-col gap-2">
+                <label className="label">{p__('label', 'Checks')}</label>
+                <select
+                    className="input nodrag" value={question?.label || ''}
+                    onChange={(event) => {
+                        const chosen = asked.find((one) => one.label === event.target.value);
+                        set({ question: event.target.value, ...(chosen?.type === 'yesno' ? { op: '=', value: yes } : {}) });
+                    }}
+                >
+                    <option value="">{__('Choose…')}</option>
+                    {asked.map((one) => <option key={one.label} value={one.label}>{one.label}</option>)}
+                </select>
+            </div>
+            <div className="grid grid-cols-[7rem_1fr] gap-2">
+                <select className="input nodrag" aria-label={p__('label', 'Compared')} value={config.op || '='} onChange={(event) => set({ op: event.target.value })}>
+                    {Object.entries(operators()).filter(([op]) => !yesNo || op === '=' || op === '!=').map(([op, sign]) => <option key={op} value={op}>{sign}</option>)}
+                </select>
+                {yesNo ? (
+                    <select className="input nodrag" aria-label={p__('label', 'Value')} value={same(config.value, no) || same(config.value, 'no') ? no : yes} onChange={(event) => set({ value: event.target.value })}>
+                        <option value={yes}>{p__('process', 'Yes')}</option>
+                        <option value={no}>{p__('process', 'No')}</option>
+                    </select>
+                ) : (
+                    <input className="input nodrag" aria-label={p__('label', 'Value')} value={config.value || ''} maxLength={200} placeholder={__('e.g. 5 000 000')} onChange={(event) => set({ value: event.target.value })} />
+                )}
+            </div>
+            <p className="text-xs text-content-dimmed">{__('Decided alone at this point: « Yes » when the answer meets the condition, « No » otherwise. Numbers are compared as numbers.')}</p>
+        </>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
 function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
@@ -360,7 +406,8 @@ function BlockPanel({ node, choices, roles, agents, head, onHead, onChange, onRe
                     </div>
                 </>
             )}
-            {kind !== 'start' && kind !== 'end' && kind !== 'todo' && (
+            {kind === 'if' && head && <IfField config={config} ask={head.ask} onChange={(next) => onChange({ config: next, label: conditionText(next) })} />}
+            {!['start', 'end', 'todo', 'if'].includes(kind) && (
                 <div className="flex flex-col gap-2">
                     <label className="label">{p__('label', 'Name')}</label>
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />

@@ -668,3 +668,60 @@ test('The form at launch is filled in the folder, and its answers fill the block
   await page.screenshot({ path: 'test-results/processes/27-fiche-lancee.png', fullPage: true });
   expect(errors).toEqual([]);
 });
+
+// 07/11, lot 3: « If » decides alone from the form; only the way it chose runs.
+test('If decides from the form at launch, and only its way runs', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect si ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    ask: [{ label: 'Digital', type: 'yesno' }, { label: 'Budget', type: 'text' }],
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'si', type: 'if', config: { question: 'Digital', op: '=', value: 'oui' }, x: 0, y: 0 },
+      { id: 'plan', type: 'task', label: 'Plan média digital', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'print', type: 'task', label: 'Plan média print', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [
+      { from: 'start', to: 'si' }, { from: 'si', to: 'plan', port: 'yes' }, { from: 'si', to: 'print', port: 'no' },
+      { from: 'plan', to: 'end' }, { from: 'print', to: 'end' },
+    ],
+  });
+  expect(process.nodes.find((node: { id: string }) => node.id === 'si').label).toBe('{Digital} = oui');
+
+  // The card is named by its condition; its panel offers the questions of the form.
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const card = page.locator('.react-flow__node-card', { hasText: '{Digital} = oui' });
+  await expect(card).toContainText('Si', { timeout: 30000 });
+  await card.click();
+  await expect(page.locator('label', { hasText: /^Vérifie$/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/28-si-panneau.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Si : \{Digital\} = oui ; si oui → #\S+ ; si non → #\S+\]/);
+
+  // In the folder: « Oui » takes the digital way only.
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  await page.getByRole('radio', { name: 'Oui', exact: true }).click();
+  await page.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('6 000 000');
+  await page.getByRole('button', { name: 'Lancer', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Plan média digital', { timeout: 30000 });
+  await expect(run.locator('li', { hasText: '{Digital} = oui' })).toContainText('Oui');
+  await expect(run.locator('li', { hasText: 'Plan média print' })).toContainText('Pas encore atteinte');
+  await run.screenshot({ path: 'test-results/processes/29-si-lance.png' });
+  const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  expect(started.steps.si.port).toBe('yes');
+  expect(started.steps.print).toBeUndefined();
+  expect(errors).toEqual([]);
+});

@@ -31,6 +31,7 @@ final class ProcessTags
         'the first to come' => 'race', 'first to come' => 'race', 'first come' => 'race',
         'en meme temps' => 'together', 'en parallele' => 'together',
         'at the same time' => 'together', 'in parallel' => 'together',
+        'si' => 'if', 'if' => 'if',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -82,6 +83,11 @@ final class ProcessTags
     /** Settings planned for later lots: read as settings, noted, left out. */
     private const LATER_KEYS = ['etape du dossier', 'folder stage', 'avec', 'joindre', 'sur'];
     private const ARROW = '(?:→|->)';
+    /** How « Si » compares (07/11), as written, to how it is kept. */
+    private const OPERATORS = [
+        '=' => '=', '==' => '=', '!=' => '!=', '≠' => '!=', '<>' => '!=', '>=' => '>=', '≥' => '>=',
+        '<=' => '<=', '≤' => '<=', '>' => '>', '<' => '<', 'contient' => 'has', 'contains' => 'has',
+    ];
     /** A question of the form at launch answered yes or no: « digital oui/non ». */
     private const YES_NO = '#^(.+?)\s*\(?\s*(?:oui\s*/\s*non|yes\s*/\s*no)\s*\)?\s*\??$#iu';
 
@@ -285,7 +291,14 @@ final class ProcessTags
         if ($type === 'start') {
             return null;
         }
-        if ($type === 'choice') {
+        if ($type === 'if') {
+            // « If » (07/11): `[Si : {digital} = oui ; si oui → #a ; si non → #b]`; an answer without its
+            // arrow goes on to the block written next.
+            $step['condition'] = self::condition($step['label']);
+            $todo ??= $step['condition'] === null
+                ? __('“:tag” needs a condition, written {information} = value.', [':tag' => $title])
+                : null;
+        } elseif ($type === 'choice') {
             // A choice is its named answers (05/11): each « si « … » » is a button with its arrow.
             $step['branches'] = $branches;
             if (count($branches) < 2) {
@@ -580,6 +593,18 @@ final class ProcessTags
         }
 
         return $parts;
+    }
+
+    /** « {durée du contrat} ≥ 6 mois »: the information, how it is compared, and the value. */
+    private static function condition(string $text): ?array
+    {
+        $pattern = '/^\{\s*([^{}]{1,60}?)\s*\}\s*(==|!=|<>|>=|<=|[=≠≥≤<>]|contient|contains)\s*(.*)$/iu';
+        if (!preg_match($pattern, trim($text), $match)) {
+            return null;
+        }
+        $operator = self::OPERATORS[mb_strtolower($match[2])];
+
+        return ['question' => $match[1], 'op' => $operator, 'value' => self::unquote($match[3])];
     }
 
     private static function unquote(string $value): string
