@@ -369,6 +369,68 @@ final class ProcessesTest extends TestCase
         self::assertSame([], $next['queue']);
     }
 
+    /** 07/11, Yves: several people on a task, a choice or a designation each get a task of their own. */
+    public function testATaskAChoiceOrADesignationForSeveralPeopleGivesATaskToEach(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        [$other] = Fixtures::userAndWorkspace();
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('candidates')->willReturn([$owner, $other]);
+        $status = [];
+        $metadata = [];
+        $cancelled = [];
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('add')->willReturnSelf();
+        $tasks->method('ofId')->willReturnCallback(function (Id $taskId) use (&$status, &$metadata, &$cancelled) {
+            $key = (string) $taskId;
+            $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+            $task->method('getStatus')->willReturnCallback(static fn () => $status[$key]);
+            $task->method('getMetadata')->willReturnCallback(static fn () => $metadata[$key] ?? []);
+            $task->method('setStatus')->willReturnCallback(static function () use (&$cancelled, $key, $task) {
+                $cancelled[] = $key;
+
+                return $task;
+            });
+
+            return $task;
+        });
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class), $assignees,
+            $this->createMock(TaskNotices::class), $store, $this->createMock(EntityManagerInterface::class));
+        $others = ['others' => [['type' => 'user', 'id' => (string) $other->getId()]]];
+
+        $given = $steps->start(['id' => 'run-1', 'payload' => ['name' => 'Brief']], ['id' => 't', 'type' => 'task',
+            'label' => 'Lire le brief', 'config' => ['who' => ['type' => 'launcher'], 'due_days' => 0] + $others], $folder, $owner);
+        self::assertCount(2, $given['task_ids']);
+        self::assertSame([(string) $owner->getId(), (string) $other->getId()], $given['assignees']);
+        // The kept drawing keeps the others of a task.
+        self::assertSame($others['others'], ProcessTemplates::checked(['name' => 'Brief', 'nodes' => [
+            self::node('start', 'start'), self::node('t', 'task', ['who' => ['type' => 'launcher']] + $others), self::node('end', 'end'),
+        ], 'edges' => [['from' => 'start', 'to' => 't'], ['from' => 't', 'to' => 'end']]])['nodes'][1]['config']['others']);
+
+        $first = '00000000-0000-0000-0000-000000000001';
+        $second = '00000000-0000-0000-0000-000000000002';
+        $answer = static function (string $type, array $given, array $answers = []) use ($steps, $folder, &$status, &$metadata) {
+            $status = $given;
+            $metadata = $answers;
+
+            return $steps->outcome(['type' => $type, 'config' => []], ['task_ids' => array_keys($given)], [$folder]);
+        };
+        $done = WorkFolderTaskStatus::DONE;
+        $open = WorkFolderTaskStatus::TODO;
+        $closed = WorkFolderTaskStatus::CANCELLED;
+
+        // A task waits for everyone.
+        self::assertNull($answer('task', [$first => $done, $second => $open]));
+        self::assertSame('next', $answer('task', [$first => $done, $second => $closed]));
+        // A choice takes the first answer and closes the other task; a task closed by hand chose nothing.
+        self::assertSame('option-1', $answer('choice', [$first => $open, $second => $done], [$second => ['process_choice' => 1]]));
+        self::assertSame([$first], $cancelled);
+        self::assertNull($answer('choice', [$first => $closed, $second => $open]));
+        self::assertSame('!no_choice', $answer('choice', [$first => $closed, $second => $closed]));
+        self::assertSame('next', $answer('designate', [$first => $done, $second => $open], [$first => ['process_designated' => 'u']]));
+    }
+
     /** 06/11 on the recette: someone who cannot see the folder stops the step instead of being left out. */
     public function testAnApprovalStopsWhenOneOfItsPeopleCannotSeeTheFolder(): void
     {

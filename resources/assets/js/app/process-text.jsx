@@ -291,7 +291,7 @@ export function toText(process, choices, agents) {
         const several = node.type === 'approval' && config.mode && config.mode !== 'one';
         if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
         if (['task', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
-            const others = several || node.type === 'notify' ? config.others || [] : [];
+            const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
         if (node.type === 'designate') {

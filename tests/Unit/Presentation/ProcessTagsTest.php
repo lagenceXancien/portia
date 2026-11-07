@@ -76,6 +76,24 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('', $unknown['then']);
     }
 
+    /** 07/11: several people on a task, a choice or a designation: a task for each, never red. */
+    public function testSeveralPeopleOnATaskOrAChoiceGetATaskEach(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : Brief]
+            [Tâche : Lire le brief ; qui : @BUM, @Awa Koné]
+            [Choix : Quelle BU ? ; qui : @BUM, @Strategic Planner ; si « Corporate » → #fin ; si « Retail » → #fin]
+            [Fin #fin]
+            TEXT);
+        $nodes = array_column($drawing['nodes'], null, 'label');
+
+        self::assertSame('task', $nodes['Lire le brief']['type']);
+        self::assertSame([['type' => 'user', 'id' => 'user-awa']], $nodes['Lire le brief']['config']['others']);
+        self::assertSame('choice', $nodes['Quelle BU ?']['type']);
+        self::assertSame([['type' => 'position', 'id' => 'pos-sp']], $nodes['Quelle BU ?']['config']['others']);
+        self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -129,7 +147,8 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo($kept));
 
         self::assertSame('todo', $this->drawn('[Validation : X ; qui : @BUM, @lanceur]')['nodes'][1]['type']);
-        self::assertSame('todo', $this->drawn('[Tâche : X ; qui : @BUM, @lanceur]')['nodes'][1]['type']);
+        // Since 07/11 a task for several people gives a task to each.
+        self::assertSame('task', $this->drawn('[Tâche : X ; qui : @BUM, @lanceur]')['nodes'][1]['type']);
         // One person drops the others: nobody else is asked.
         $one = ProcessTemplates::checked(['name' => 'P', 'nodes' => [
             ['id' => 'start', 'type' => 'start'],
