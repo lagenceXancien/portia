@@ -152,6 +152,16 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
   const name = `Dessin automatique ${Date.now()}`;
   await page.getByPlaceholder('Nom du processus').fill(name);
 
+  // The « + » menu shows each block's name whole, and Échap closes it (07/11).
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).first().click();
+  await expect(page.getByRole('menuitem', { name: 'Le premier qui arrive' })).toBeVisible();
+  const cut = await page.locator('.process-canvas [role="menuitem"] span:last-child').evaluateAll((spans) => spans
+    .filter((span) => span.offsetParent && span.scrollWidth > span.clientWidth + 1).map((span) => span.textContent));
+  expect(cut).toEqual([]);
+  await page.screenshot({ path: 'test-results/processes/23-menu-des-blocs.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem', { name: 'Le premier qui arrive' })).toBeHidden();
+
   // The « + » between the start and the end: a task, named in the panel.
   await page.getByRole('button', { name: 'Ajouter un bloc' }).first().click();
   await page.getByRole('menuitem', { name: 'Tâche' }).click();
