@@ -50,18 +50,24 @@ class ProcessRuns
     ) {
     }
 
-    /** @param array<string, string> $answers the form filled at launch, by question; or those of the run before */
+    /**
+     * @param array<string, string> $answers the form filled at launch, by question; or those of the run before
+     * @param bool $alone started by an event of the folder (07/11): no one chose it, no form was filled
+     *
+     * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
+     */
     public function launch(
         string $processId,
         WorkFolderEntity $folder,
         UserEntity $launcher,
         int $chain = 0,
         array $answers = [],
+        bool $alone = false,
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $process = $this->templates->get($processId, $workspaceId)['payload'];
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
-        if ($chain === 0 && !$this->mayLaunch($process, $folder, $launcher)) {
+        if ($chain === 0 && !$alone && !$this->mayLaunch($process, $folder, $launcher)) {
             throw new ValidationException(__('This process is launched by other people.'), 'id');
         }
         if (in_array(ProcessTemplates::TODO, array_column($process['nodes'] ?? [], 'type'), true)) {
@@ -85,7 +91,8 @@ class ProcessRuns
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
-            'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0),
+            'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
+            'alone' => $alone,
         ];
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
@@ -93,6 +100,37 @@ class ProcessRuns
         $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
 
         return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+    }
+
+    /**
+     * An event of a folder (07/11): each process that starts on it is launched on that folder, by the person
+     * who created the folder. The event is heard once; a process that cannot start is left, and logged.
+     */
+    public function startAlone(array $event): void
+    {
+        $event['status'] = 'done';
+        $this->store->save($event);
+        try {
+            $folder = $this->folders->ofId(new Id((string) ($event['payload']['folder_id'] ?? '')));
+        } catch (Throwable) {
+            return;
+        }
+        $launcher = $folder->getOwner();
+        foreach ($launcher === null ? [] : $this->templates->all($event['workspace_id']) as $process) {
+            $starts = $process['starts'] ?? null;
+            $wanted = (string) ($starts['folder_type'] ?? '');
+            if (
+                !is_array($starts) || $starts['event'] !== ($event['payload']['type'] ?? null)
+                || ($wanted !== '' && $wanted !== $folder->getType()->value)
+            ) {
+                continue;
+            }
+            try {
+                $this->launch($process['id'], $folder, $launcher, alone: true);
+            } catch (Throwable $error) {
+                error_log('process ' . $process['id'] . ' did not start alone: ' . $error->getMessage());
+            }
+        }
     }
 
     /** Moves the run as far as it can go now, then saves it. */

@@ -819,6 +819,37 @@ final class ProcessesTest extends TestCase
         }
     }
 
+    /** 07/11: a process that starts alone is launched on the folder of the event, by whoever created it. */
+    public function testAProcessStartsAloneOnAnEventOfItsKind(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturn(null);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $simple = static fn (string $name, ?array $starts): array => [
+            'name' => $name, 'starts' => $starts, 'launched_by' => [['type' => 'user', 'id' => 'someone-else']],
+            'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
+        ];
+        $onProject = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
+        $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        $templates->save($workspaceId, (string) $owner->getId(), $simple('Document', ['event' => 'folder.document_added']));
+        $templates->save($workspaceId, (string) $owner->getId(), $simple('Main', ['event' => 'task.completed']));
+        $this->assertNull($templates->get($templates->all($workspaceId)[0]['id'], $workspaceId)['payload']['starts']);
+
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $event = $store->create('process_event', $workspaceId, (string) $owner->getId(), 'e1', [
+            'type' => 'folder.created', 'folder_id' => (string) $folder->getId(),
+        ]);
+        $runs->startAlone($event);
+
+        $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
+        $this->assertSame([$onProject['id']], array_column(array_column($started, 'payload'), 'process_id'));
+        $this->assertTrue($started[0]['payload']['alone']);
+        $this->assertSame((string) $owner->getId(), $started[0]['payload']['launcher_id']);
+        $this->assertSame('done', $store->get($event['id'])['status']);
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

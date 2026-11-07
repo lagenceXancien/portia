@@ -97,6 +97,26 @@ export function leadStarter(agents = []) {
     };
 }
 
+/** What starts a process alone (07/11), as « event|folder type »; empty: by hand. */
+export function startsChoices() {
+    return [
+        ['', __('By hand, from a folder')],
+        ['folder.created|client', __('When a client folder is created')],
+        ['folder.created|project', __('When a project is created')],
+        ['folder.created|', __('When a folder is created')],
+        ['folder.document_added|', __('When a document is added to the folder')],
+        ['meeting.transcribed|', __('When a meeting is transcribed')],
+    ];
+}
+
+export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.folder_type || ''}` : '');
+
+/** « When a client folder is created »: what starts it, in words; empty when launched by hand. */
+export function startsText(starts) {
+    const key = startsKey(starts);
+    return key ? Object.fromEntries(startsChoices())[key] || '' : '';
+}
+
 /** How « If » compares (07/11): the sign shown, as the server writes it. */
 export function operators() {
     return { '=': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤', has: __('contains') };
