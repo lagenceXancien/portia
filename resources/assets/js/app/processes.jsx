@@ -558,15 +558,18 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     }, [graph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others]);
 
     // The whole drawing in view, from its laid-out bounds: nothing on the canvas is measured.
-    const fit = (instance, animate = true) => {
+    // « See all » shows the whole drawing; on opening, a long one stays readable and starts from its top (07/11).
+    const fit = (instance, animate = true, whole = true) => {
         if (!instance || !flow.nodes.length) return;
         const right = Math.max(...flow.nodes.map((node) => node.position.x + node.width));
         const bottom = Math.max(...flow.nodes.map((node) => node.position.y + node.height));
         const left = Math.min(...flow.nodes.map((node) => node.position.x));
         const top = Math.min(...flow.nodes.map((node) => node.position.y));
         const box = canvas.current;
-        const zoom = Math.min(1, Math.max(0.2, Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2))));
-        instance.setCenter((left + right) / 2, (top + bottom) / 2, { zoom, duration: animate ? 250 : 0 });
+        const all = Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2));
+        const zoom = Math.min(1, Math.max(whole ? 0.2 : 0.75, all));
+        const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
+        instance.setCenter((left + right) / 2, y, { zoom, duration: animate ? 250 : 0 });
     };
 
     const change = (changes) => edit({
@@ -686,7 +689,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                         nodesConnectable={false}
                         elementsSelectable={false}
                         deleteKeyCode={null}
-                        onInit={(instance) => { setView(instance); fit(instance, false); }}
+                        onInit={(instance) => { setView(instance); fit(instance, false, false); }}
                         minZoom={0.2}
                         maxZoom={1.5}
                         proOptions={{ hideAttribution: true }}
