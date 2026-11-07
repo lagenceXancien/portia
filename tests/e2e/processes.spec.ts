@@ -178,6 +178,9 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
   await page.getByRole('menuitem', { name: 'Aller à un bloc…' }).click();
   await page.getByRole('menuitem', { name: 'Écrire la reco' }).click();
   await expect(page.getByText('Aller à « Écrire la reco »')).toBeVisible();
+  const cutJumps = await page.locator('.process-jump span.truncate').evaluateAll((spans) => spans
+    .filter((span) => span.scrollWidth > span.clientWidth + 1).map((span) => span.textContent));
+  expect(cutJumps).toEqual([]);
   await page.screenshot({ path: 'test-results/processes/21-dessin-automatique.png' });
 
   // A choice with no answers yet is « to set », hatched.
