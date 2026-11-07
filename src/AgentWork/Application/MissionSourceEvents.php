@@ -128,7 +128,8 @@ final class MissionSourceEvents
     /** An event a process may start on (07/11), heard once by the processes of the workspace. */
     private function processEvent(string $type, WorkFolderEntity $folder, string $target, string $version): void
     {
-        if (!in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING], true)) {
+        $heard = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
+        if (!in_array($type, $heard, true)) {
             return;
         }
         $workspace = $folder->getWorkspace();
