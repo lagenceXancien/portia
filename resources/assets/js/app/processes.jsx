@@ -33,7 +33,8 @@ const KindIcon = ({ kind, small = false }) => (
 /** A block in one line of words: who, how long, which answers. */
 function summary(node, choices, agents) {
     const config = node.config || {};
-    const who = whoText(config.who, choices);
+    // On a card, whoever launches is « the launcher », as « @lanceur » in the text: the line stays whole.
+    const who = config.who?.type === 'launcher' ? p__('process', 'The launcher') : whoText(config.who, choices);
     const days = (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count }));
     const others = (config.others || []).length ? ` +${config.others.length}` : '';
     const due = config.due_days ? days(config.due_days) : null;
@@ -105,8 +106,8 @@ function CardNode({ data }) {
             </div>
             <div className="flex flex-col gap-0.5 px-3.5 pb-3 min-w-0">
                 {/* Unnamed, the block reads as what it does: never its kind twice. */}
-                <span className={`text-sm font-medium truncate ${node.label || line ? '' : 'text-content-dimmed'}`}>{node.label || line || p__('process', 'Unnamed')}</span>
-                <span className={`text-xs truncate ${todo ? 'text-failure' : 'text-content-dimmed'}`}>{todo && kind !== 'todo' ? p__('process', 'To set') : (node.label && line) || ' '}</span>
+                <span className={`text-sm font-medium truncate ${node.label || line ? '' : 'text-content-dimmed'}`} title={node.label || line || undefined}>{node.label || line || p__('process', 'Unnamed')}</span>
+                <span className={`text-xs truncate ${todo ? 'text-failure' : 'text-content-dimmed'}`} title={(node.label && line) || undefined}>{todo && kind !== 'todo' ? p__('process', 'To set') : (node.label && line) || ' '}</span>
             </div>
         </div>
     );
@@ -128,11 +129,11 @@ function AddNode({ data }) {
             >
                 <i className={`ti ${moving ? 'ti-arrow-down-to-arc' : 'ti-plus'} text-sm`}></i>
             </button>
-            <ul className={`menu menu-b ${going ? '' : 'data-open:grid grid-cols-2 w-80'}`} role="menu" data-open={open || undefined} onClick={(event) => event.stopPropagation()}>
+            <ul className={`menu menu-b ${going ? '' : 'data-open:grid grid-cols-2 w-[27rem]'}`} role="menu" data-open={open || undefined} onClick={(event) => event.stopPropagation()}>
                 {!going && kinds.map((kind) => (
                     <li key={kind} role="none">
                         <button type="button" className="menu-item" role="menuitem" onClick={() => onPick(slot, kind)}>
-                            <KindIcon kind={kind} small /><span className="truncate">{blockTitle(kind)}</span>
+                            <KindIcon kind={kind} small /><span className="text-start leading-tight">{blockTitle(kind)}</span>
                         </button>
                     </li>
                 ))}
@@ -481,6 +482,17 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
         setPickerKey(null);
         setMenuId(null);
     };
+    // Échap closes an open « + » menu or block menu, then a move under way (07/11).
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.key !== 'Escape') return;
+            setPickerKey(null);
+            setMenuId(null);
+            setMovingId(null);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     const pick = (slot, kind) => {
         const id = newId(kind);
@@ -569,6 +581,22 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
         const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
         instance.setCenter((left + right) / 2, y, { zoom, duration: animate ? 250 : 0 });
     };
+
+    // The block chosen stays in sight once the panel has narrowed the drawing (07/11).
+    useEffect(() => {
+        if (!view || !selectedId) return undefined;
+        const frame = requestAnimationFrame(() => {
+            const card = flow.nodes.find((node) => node.id === selectedId);
+            const box = canvas.current;
+            if (!card || !box) return;
+            const { x, y, zoom } = view.getViewport();
+            const left = card.position.x * zoom + x;
+            const top = card.position.y * zoom + y;
+            const inside = left >= 0 && top >= 0 && left + card.width * zoom <= box.clientWidth && top + card.height * zoom <= box.clientHeight;
+            if (!inside) view.setCenter(card.position.x + card.width / 2, card.position.y + card.height / 2, { zoom, duration: 250 });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [selectedId, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const change = (changes) => edit({
         ...graph,
@@ -697,7 +725,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                     </ReactFlow>
                 </div>
                 {canManage && selected && (
-                    <div className="overflow-y-auto w-80 border-s border-line-dimmed shrink-0">
+                    <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
                         <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} head={{ launched_by: launchedBy, then, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
