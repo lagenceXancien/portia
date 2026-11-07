@@ -6,7 +6,7 @@
 // to a block already drawn. The process itself (blocks and arrows) is unchanged: only its look.
 
 export const CARD = { width: 264, height: 92 };
-export const LEAF = { width: 220, height: 36 };
+export const LEAF = { width: 280, height: 36 };
 const COLUMN = 300;
 const GAP = 64;
 
