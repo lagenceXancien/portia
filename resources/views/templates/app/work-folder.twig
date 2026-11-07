@@ -50,6 +50,14 @@
 
 			<h1 class="break-words" x-text="folder.name">{{ folder.name }}</h1>
 
+			{# Where the folder stands (07/11), set by its processes. #}
+			<div x-data="folderStage(folder.id)" x-show="stage" x-cloak>
+				<span class="badge" :title="stage ? '{{ __('Set by the process “:name”')|e('js') }}'.replace(':name', stage.process) : ''">
+					<i class="ti ti-flag-3"></i>
+					<span x-text="stage?.stage"></span>
+				</span>
+			</div>
+
 			<p class="text-sm text-content-dimmed line-clamp-2" x-text="folderContextText()"></p>
 		</div>
 

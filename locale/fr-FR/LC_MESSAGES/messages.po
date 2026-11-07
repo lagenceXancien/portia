@@ -48852,3 +48852,25 @@ msgstr "« :value » ne fait pas démarrer un processus : il se lance à la main
 
 msgid "Starting in one folder only is not built yet: it starts in every folder."
 msgstr "Démarrer dans un seul dossier n’est pas encore construit : il démarre dans tous les dossiers."
+
+msgctxt "label"
+msgid "Folder stage at launch"
+msgstr "Étape du dossier au lancement"
+
+msgctxt "label"
+msgid "Folder stage at the end"
+msgstr "Étape du dossier à la fin"
+
+msgctxt "label"
+msgid "Folder stage once done"
+msgstr "Étape du dossier, une fois terminé"
+
+msgid "e.g. Proposal sent (empty: unchanged)"
+msgstr "ex. Proposition envoyée (vide : inchangée)"
+
+msgctxt "process-tag"
+msgid "folder stage"
+msgstr "étape du dossier"
+
+msgid "Set by the process “:name”"
+msgstr "Posée par le processus « :name »"

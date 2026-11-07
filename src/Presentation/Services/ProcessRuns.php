@@ -33,6 +33,8 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 class ProcessRuns
 {
     public const KIND = 'process_run';
+    /** Where a folder stands (07/11), set by its processes: one record per folder. */
+    public const STAGE = 'folder_stage';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
     private const MAX_REPEATS = 20;
     /** Processes that start one another at their end (07/11): a chain this long is a loop, it stops. */
@@ -98,6 +100,7 @@ class ProcessRuns
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
         $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
+        $this->stage($run, (string) ($process['stage'] ?? ''));
 
         return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
     }
@@ -131,6 +134,39 @@ class ProcessRuns
                 error_log('process ' . $process['id'] . ' did not start alone: ' . $error->getMessage());
             }
         }
+    }
+
+    /** The stage of the run's folder (07/11): the last one a process set, with the process that set it. */
+    private function stage(array $run, string $stage): void
+    {
+        if ($stage === '') {
+            return;
+        }
+        $folderId = (string) $run['payload']['folder_id'];
+        $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
+        $key = 'folder-stage:' . $folderId;
+        $record = $this->store->create(
+            self::STAGE,
+            $run['workspace_id'],
+            $run['owner_id'],
+            $key,
+            $payload,
+            $folderId,
+            'active',
+        );
+        if ($record['payload'] !== $payload) {
+            $record['payload'] = $payload;
+            $this->store->save($record);
+        }
+    }
+
+    /** @return array{stage: string, process: string, at: int}|null where the folder stands, if a process said */
+    public function stageOf(WorkFolderEntity $folder): ?array
+    {
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $record = $this->store->byKey(self::STAGE, $workspaceId, 'folder-stage:' . $folder->getId());
+
+        return $record['payload'] ?? null;
     }
 
     /** Moves the run as far as it can go now, then saves it. */
@@ -491,6 +527,7 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['port'] = $port;
         $run['payload']['steps'][$nodeId]['ended_at'] = time();
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
+        $this->stage($run, (string) ($run['payload']['nodes'][$nodeId]['config']['stage'] ?? ''));
         $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === $port) {

@@ -79,6 +79,7 @@ class ProcessDrafts
             'then' => $read['then'],
             'ask' => $read['ask'],
             'starts' => $read['starts'],
+            'stage' => $read['stage'],
         ];
         $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
         $drawing = $this->shape($answer, $positions, $agents, $people, $processes);
@@ -135,6 +136,7 @@ class ProcessDrafts
             'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
+            'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
             'notes' => $this->notes,
         ];
     }
@@ -186,8 +188,11 @@ class ProcessDrafts
         array $agents,
         array $people,
     ): array {
+        $stage = mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60);
+
         return $this->block($type, $step, $label, $positions, $agents, $people)
-            + $this->followUps($type, $step, $label, $positions, $people);
+            + $this->followUps($type, $step, $label, $positions, $people)
+            + ($stage === '' ? [] : ['stage' => $stage]);
     }
 
     /** Reminder, lateness, people forbidden (06/11): only the ones written. */

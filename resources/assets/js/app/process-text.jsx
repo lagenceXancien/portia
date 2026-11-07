@@ -47,6 +47,7 @@ export function words() {
         every: p__('process-tag', 'every'),
         late: p__('process-tag', 'if late'),
         forbidden: p__('process-tag', 'forbidden'),
+        stage: p__('process-tag', 'folder stage'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
     };
@@ -279,6 +280,7 @@ export function toText(process, choices, agents) {
     if (process.description) head.push(`${w.description} : ${process.description}`);
     const alone = startsText(process.starts);
     if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
+    if (process.stage?.trim()) head.push(`${w.stage} : ${process.stage.trim()}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);
@@ -316,6 +318,7 @@ export function toText(process, choices, agents) {
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
         if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (config.stage?.trim()) parts.push(`${w.stage} : ${config.stage.trim()}`);
         if (node.type === 'wait') {
             const what = config.event
                 ? ({ 'folder.document_added': __('a document added'), 'meeting.transcribed': __('a meeting transcribed'), 'task.completed': __('a task completed'), 'folder.created': __('a folder created') })[config.event]

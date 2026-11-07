@@ -42,6 +42,9 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
 
         $viewer = (string) $request->getAttribute(UserEntity::class)->getId();
 
-        return new JsonResponse(['runs' => $this->runs->ofFolder($folder), 'processes' => $processes, 'me' => $viewer]);
+        return new JsonResponse([
+            'runs' => $this->runs->ofFolder($folder), 'processes' => $processes, 'me' => $viewer,
+            'stage' => $this->runs->stageOf($folder),
+        ]);
     }
 }
