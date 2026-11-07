@@ -638,6 +638,47 @@ final class ProcessesTest extends TestCase
         ]);
     }
 
+    public function testTheHeadSaysWhoLaunchesAndWhatFollows(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): string => $node['type'] === 'end' ? 'end' : 'next');
+        // Nobody of the position « Business Developer » here: the owner may not launch « Devis » by hand.
+        $steps->method('people')->willReturn([]);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $short = static fn (string $name, array $head = []): array => $head + [
+            'name' => $name,
+            'nodes' => [self::node('start', 'start'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'end']],
+        ];
+        $quote = $templates->save($workspaceId, (string) $owner->getId(), $short('Devis', [
+            'launched_by' => [['type' => 'position', 'id' => 'bd'], ['type' => 'launcher'], ['type' => 'position', 'id' => 'bd']],
+        ]));
+        $this->assertSame([['type' => 'position', 'id' => 'bd']], $quote['launched_by']);
+        $this->assertFalse($runs->mayLaunch($quote, $folder, $owner));
+        try {
+            $runs->launch($quote['id'], $folder, $owner);
+            $this->fail('A process launched by other people was launched.');
+        } catch (\Presentation\Validation\ValidationException) {
+        }
+
+        // « Prospect » then « Devis »: at its end, « Devis » starts on its own, even for someone who may not launch it.
+        $prospect = $templates->save($workspaceId, (string) $owner->getId(), $short('Prospect', ['then' => $quote['id']]));
+        $this->assertTrue($runs->mayLaunch($prospect, $folder, $owner));
+        $first = $runs->launch($prospect['id'], $folder, $owner);
+        $this->assertSame('done', $first['status']);
+        $this->assertNotEmpty($first['payload']['followed_by']);
+        $this->assertSame(['Devis', 'Prospect'], array_column($runs->ofFolder($folder), 'name'));
+
+        // A process never follows itself, and a loop of two stops after ten runs.
+        $prospect = $templates->save($workspaceId, (string) $owner->getId(), ['id' => $prospect['id']] + $short('Prospect', ['then' => $prospect['id']]));
+        $this->assertSame('', $prospect['then']);
+        $templates->save($workspaceId, (string) $owner->getId(), ['id' => $quote['id']] + $short('Devis', ['then' => $prospect['id']]));
+        $templates->save($workspaceId, (string) $owner->getId(), ['id' => $prospect['id']] + $short('Prospect', ['then' => $quote['id']]));
+        $runs->launch($prospect['id'], $folder, $owner);
+        $this->assertCount(2 + 11, $runs->ofFolder($folder));
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

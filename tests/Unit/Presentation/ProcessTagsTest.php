@@ -56,6 +56,26 @@ final class ProcessTagsTest extends TestCase
         self::assertCount(10, ProcessTemplates::checked($drawing)['nodes']);
     }
 
+    /** 07/11, lot 3: the head says who may launch the process and which one starts at its end. */
+    public function testTheHeadSaysWhoLaunchesAndWhatFollows(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : Prospect ; lancé par : @BUM, @Awa Koné, @Stagiaire ; suite : « Devis »]
+            [Tâche : Qualifier le prospect]
+            TEXT);
+
+        self::assertSame([['type' => 'position', 'id' => 'pos-bum'], ['type' => 'user', 'id' => 'user-awa']], $drawing['launched_by']);
+        self::assertSame('process-quote', $drawing['then']);
+        self::assertCount(1, array_filter($drawing['notes'], static fn (array $note): bool => str_contains($note['text'], 'Stagiaire')));
+        $kept = ProcessTemplates::checked($drawing);
+        self::assertSame('process-quote', $kept['then']);
+        self::assertCount(2, $kept['launched_by']);
+
+        $unknown = $this->drawn('[Processus : Prospect ; suite : Facture]' . "
+" . '[Tâche : Qualifier]');
+        self::assertSame('', $unknown['then']);
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -80,7 +100,7 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('todo', $nodes['Les visuels']['type']);
         self::assertSame('todo', $nodes['Pour chaque']['type']);
         self::assertSame(2, count(array_keys($notes, 'todo', true)));
-        // lancé par, avec: noted, left out (relance is read since 06/11).
+        // « Business Developer » is no position here, avec: noted, left out (relance is read since 06/11).
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));
 
         self::assertTrue(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
@@ -459,10 +479,14 @@ final class ProcessTagsTest extends TestCase
         $read = ProcessTags::read($text);
         $steps = array_values(array_filter(array_column($read['segments'], 'step')));
         $drawing = $drafts->shape(
-            ['name' => $read['name'], 'description' => $read['description'], 'steps' => $steps],
+            [
+                'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
+                'launched_by' => $read['launched_by'], 'then' => $read['then'],
+            ],
             self::POSITIONS,
             self::AGENTS,
             self::PEOPLE,
+            [['id' => 'process-quote', 'name' => 'Devis']],
         );
         $drawing['notes'] = [...$read['notes'], ...$drawing['notes']];
 

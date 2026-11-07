@@ -48678,3 +48678,43 @@ msgstr "Chaque réponse a sa propre branche dans le dessin."
 msgctxt "process"
 msgid "Unnamed"
 msgstr "Sans nom"
+
+msgctxt "process-tag"
+msgid "launched by"
+msgstr "lancé par"
+
+msgctxt "process-tag"
+msgid "next process"
+msgstr "suite"
+
+msgctxt "label"
+msgid "Launched by"
+msgstr "Lancé par"
+
+msgctxt "label"
+msgid "Then"
+msgstr "Ensuite"
+
+msgid "Launched by :who"
+msgstr "Lancé par :who"
+
+msgid "Only they see this process in a folder."
+msgstr "Eux seuls voient ce processus dans un dossier."
+
+msgid "Anyone who works on the folder may launch it."
+msgstr "Toute personne qui travaille sur le dossier peut le lancer."
+
+msgid "Nothing: it stops at its end"
+msgstr "Rien : il s’arrête à sa fin"
+
+msgid "This process starts on its own on the same folder once this one reaches its end."
+msgstr "Ce processus démarre tout seul sur le même dossier quand celui-ci arrive à sa fin."
+
+msgid "This process is launched by other people."
+msgstr "Ce processus est lancé par d’autres personnes."
+
+msgid "“:name” is not a position or a person of the workspace: left out of who launches."
+msgstr "« :name » n’est ni un poste ni une personne de l’espace : retiré de « lancé par »."
+
+msgid "No process is called “:name”: nothing starts at the end."
+msgstr "Aucun processus ne s’appelle « :name » : rien ne démarre à la fin."
