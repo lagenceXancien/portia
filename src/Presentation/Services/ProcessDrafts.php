@@ -210,7 +210,7 @@ class ProcessDrafts
         if (!empty($step['forbidden'])) {
             $kept['forbidden'] = array_map($who, array_slice((array) $step['forbidden'], 0, 12));
         }
-        if ($type === 'notify' && !empty($step['others'])) {
+        if (in_array($type, ['notify', 'task', 'choice', 'designate'], true) && !empty($step['others'])) {
             $kept['others'] = array_map($who, array_slice((array) $step['others'], 0, 11));
         }
 

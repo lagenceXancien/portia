@@ -167,6 +167,9 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
   await page.getByRole('menuitem', { name: 'Tâche' }).click();
   await page.locator('label', { hasText: /^Nom$/ }).locator('xpath=following-sibling::input').fill('Écrire la reco');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Écrire la reco' })).toBeVisible();
+  // A task may go to several people (07/11): « And » under « Who ».
+  await expect(page.locator('label', { hasText: /^Et aussi$/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/24-tache-plusieurs.png' });
 
   // Under it, an approval: « Yes » goes on to the end, « No » is left open…
   await page.getByRole('button', { name: 'Ajouter un bloc' }).nth(1).click();

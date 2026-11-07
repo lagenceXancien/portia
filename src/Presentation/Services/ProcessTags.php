@@ -354,7 +354,10 @@ final class ProcessTags
     /** Several people in « who »: told by a Notify block, or approving by a type (06/11). */
     private static function cannotHaveOthers(?string $type, array $step): bool
     {
-        return $type !== 'notify' && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
+        // 07/11: a task, a choice or a designation for several people gives a task to each.
+        $each = ['notify', 'task', 'choice', 'designate'];
+
+        return !in_array($type, $each, true) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
     }
 
     /** Reads one `key : value` into the step; returns why the block cannot run, if it cannot. */
