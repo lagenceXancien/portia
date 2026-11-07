@@ -21,6 +21,14 @@ final class AdvanceProcesses
 
     public function __invoke(): void
     {
+        // The events of folders first (07/11): the processes that start alone on them.
+        foreach ($this->store->due('process_event', 100) as $event) {
+            try {
+                $this->runs->startAlone($event);
+            } catch (\Throwable $error) {
+                error_log('process event ' . $event['id'] . ': ' . $error->getMessage());
+            }
+        }
         foreach ($this->store->due(ProcessRuns::KIND, 100) as $run) {
             try {
                 $this->runs->advance($run);

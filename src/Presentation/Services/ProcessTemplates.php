@@ -47,6 +47,8 @@ class ProcessTemplates
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING, RoutineEvents::TASK_COMPLETED,
         RoutineEvents::FOLDER_CREATED,
     ];
+    /** The events a process may start alone on (07/11): not a task completed, which processes make. */
+    public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
     /** A choice holds 2 to 8 named answers; an arrow leaves each by its port, option-0 to option-7. */
@@ -153,7 +155,26 @@ class ProcessTemplates
             'then' => $then === (string) ($input['id'] ?? '') ? '' : $then,
             // The form filled at launch (07/11): its answers fill the {information} of the blocks.
             'ask' => $ask,
+            // Starts alone (07/11): on an event of a folder, launched on that folder.
+            'starts' => self::starts($input['starts'] ?? null),
         ];
+    }
+
+    /**
+     * What starts the process alone (07/11): a folder created (a client, a project, or any), a document added
+     * to a folder, a meeting transcribed. Nothing: it is launched by hand.
+     *
+     * @return array{event: string, folder_type: string}|null
+     */
+    public static function starts(mixed $starts): ?array
+    {
+        $event = is_array($starts) ? (string) ($starts['event'] ?? '') : '';
+        if (!in_array($event, self::STARTS, true)) {
+            return null;
+        }
+        $type = (string) ($starts['folder_type'] ?? '');
+
+        return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : ''];
     }
 
     /** @return list<array{label: string, type: string}> up to 12 questions, each label once */

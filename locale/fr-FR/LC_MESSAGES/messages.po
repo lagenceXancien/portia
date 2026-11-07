@@ -48817,3 +48817,38 @@ msgstr "« :question » n’est pas demandé au lancement : ajoutez-le à la fic
 
 msgid "“:tag” needs a condition, written {information} = value."
 msgstr "« :tag » a besoin d’une condition, écrite {information} = valeur."
+
+msgid "By hand, from a folder"
+msgstr "À la main, depuis un dossier"
+
+msgid "When a client folder is created"
+msgstr "Quand un dossier client est créé"
+
+msgid "When a project is created"
+msgstr "Quand un projet est créé"
+
+msgid "When a folder is created"
+msgstr "Quand un dossier est créé"
+
+msgid "When a document is added to the folder"
+msgstr "Quand un document est ajouté au dossier"
+
+msgid "When a meeting is transcribed"
+msgstr "Quand une réunion est transcrite"
+
+msgctxt "label"
+msgid "Starts"
+msgstr "Démarre"
+
+msgid "It starts alone on that folder, for whoever created the folder. It may still be launched by hand."
+msgstr "Il démarre seul sur ce dossier, au nom de la personne qui a créé le dossier. On peut toujours le lancer à la main."
+
+msgctxt "process-tag"
+msgid "starts"
+msgstr "démarre"
+
+msgid "“:value” is not something a process starts on: it is launched by hand."
+msgstr "« :value » ne fait pas démarrer un processus : il se lance à la main."
+
+msgid "Starting in one folder only is not built yet: it starts in every folder."
+msgstr "Démarrer dans un seul dossier n’est pas encore construit : il démarre dans tous les dossiers."

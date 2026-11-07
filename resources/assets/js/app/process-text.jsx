@@ -5,7 +5,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, blockTitle } from './process-blocks.js';
+import { BLOCKS, blockTitle, startsText } from './process-blocks.js';
 
 const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'end'];
 const KIND_CLASS = {
@@ -29,6 +29,7 @@ export function words() {
         message: p__('process-tag', 'message'),
         description: p__('process-tag', 'description'),
         launchedBy: p__('process-tag', 'launched by'),
+        starts: p__('process-tag', 'starts'),
         ask: p__('process-tag', 'ask at launch'),
         yesNo: p__('process-tag', 'yes/no'),
         then: p__('process-tag', 'next process'),
@@ -276,6 +277,8 @@ export function toText(process, choices, agents) {
     const lines = [];
     const head = [`${w.process} : ${process.name || ''}`];
     if (process.description) head.push(`${w.description} : ${process.description}`);
+    const alone = startsText(process.starts);
+    if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);

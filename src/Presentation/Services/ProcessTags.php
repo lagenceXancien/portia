@@ -54,6 +54,7 @@ final class ProcessTags
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
+        'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
@@ -104,7 +105,7 @@ final class ProcessTags
     public static function read(string $text): array
     {
         $read = [
-            'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [],
+            'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -285,6 +286,7 @@ final class ProcessTags
             $read['launched_by'] = $step['launched_by'] ?? $read['launched_by'];
             $read['then'] = $step['next'] ?? $read['then'];
             $read['ask'] = $step['ask'] ?? $read['ask'];
+            $read['starts'] = $step['starts'] ?? $read['starts'];
 
             return null;
         }
@@ -381,7 +383,11 @@ final class ProcessTags
         return !in_array($type, $each, true) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
     }
 
-    /** Reads one `key : value` into the step; returns why the block cannot run, if it cannot. */
+    /**
+     * Reads one `key : value` into the step; returns why the block cannot run, if it cannot.
+     *
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+     */
     private static function setting(array &$step, string $key, string $value, string $title, array &$read): ?string
     {
         $written = trim($key);
@@ -437,6 +443,9 @@ final class ProcessTags
                 break;
             case 'ask':
                 $step['ask'] = self::questions($value);
+                break;
+            case 'starts':
+                $step['starts'] = self::starts($value, $read);
                 break;
             case 'for':
                 $step['wait_for'] = $value;
@@ -593,6 +602,36 @@ final class ProcessTags
         }
 
         return $parts;
+    }
+
+    /**
+     * « démarre : quand un dossier client est créé » (07/11): what starts the process alone. « à la main »:
+     * nothing. A folder named (« dans RH ») is not built yet: said, and every folder counts.
+     */
+    private static function starts(string $value, array &$read): ?array
+    {
+        $plain = self::plain($value);
+        $has = static fn (string $pattern): bool => preg_match('/\b(?:' . $pattern . ')/u', $plain) === 1;
+        if ($has('main|hand')) {
+            return null;
+        }
+        $starts = match (true) {
+            $has('document|fichier|file') => ['event' => 'folder.document_added', 'folder_type' => ''],
+            $has('reunion|meeting') => ['event' => 'meeting.transcribed', 'folder_type' => ''],
+            $has('dossier|folder|client|projet|project') => [
+                'event' => 'folder.created',
+                'folder_type' => $has('client') ? 'client' : ($has('projet|project') ? 'project' : ''),
+            ],
+            default => null,
+        };
+        if ($starts === null) {
+            $why = __('“:value” is not something a process starts on: it is launched by hand.', [':value' => $value]);
+            self::warn($read, $why);
+        } elseif ($has('dans|in')) {
+            self::warn($read, __('Starting in one folder only is not built yet: it starts in every folder.'));
+        }
+
+        return $starts;
     }
 
     /** « {durée du contrat} ≥ 6 mois »: the information, how it is compared, and the value. */
