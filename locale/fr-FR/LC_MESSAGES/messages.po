@@ -48613,3 +48613,29 @@ msgstr "interdit"
 
 msgid "Tells one or several people, in the bell and by e-mail, then goes on at once."
 msgstr "Prévient une ou plusieurs personnes, dans la cloche et par e-mail, puis continue aussitôt."
+
+msgctxt "process-block"
+msgid "At the same time"
+msgstr "En même temps"
+
+msgid "At the same time"
+msgstr "En même temps"
+
+msgid "Starts at once every block its arrows lead to. Its « Then » arrow goes on once they are all over."
+msgstr "Lance en même temps tous les blocs vers lesquels partent ses flèches. Sa flèche « Puis » continue quand ils sont tous finis."
+
+msgctxt "process"
+msgid "At once"
+msgstr "Ensemble"
+
+msgctxt "process"
+msgid "Then"
+msgstr "Puis"
+
+msgctxt "process-tag"
+msgid "wait for all"
+msgstr "attendre toutes"
+
+msgctxt "process"
+msgid "Waiting for all its blocks"
+msgstr "Attend la fin de tous ses blocs"
