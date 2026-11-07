@@ -13,7 +13,8 @@ use Throwable;
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
  * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
  * choice (a person picks one of named answers, 05/11), designate (a person picks who does what follows: that
- * person becomes a role later blocks give their work to, 05/11), notify, wait, end. Checked here before it is
+ * person becomes a role later blocks give their work to, 05/11), if (decides yes or no alone from an answer of
+ * the form at launch, 07/11), notify, wait, end. Checked here before it is
  * saved, so a launched run never meets a broken drawing.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
@@ -24,8 +25,12 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together',
+        'race', 'together', 'if',
     ];
+    /** « If » (07/11): yes or no, decided alone from an answer of the form at launch. */
+    public const IF = 'if';
+    /** How « If » compares the answer: equal, different, greater, at least, less, at most, contains. */
+    public const OPERATORS = ['=', '!=', '>', '>=', '<', '<=', 'has'];
     /**
      * « The first to come » (06/11): its arrows all start at once; the first block among them to end
      * goes on, the others close. Two waits racing, for example: a signed document, or seven days.
@@ -129,6 +134,8 @@ class ProcessTemplates
         }
         $nodes = self::nodes(is_array($input['nodes'] ?? null) ? $input['nodes'] : []);
         self::assertRoles($nodes);
+        $ask = self::questions($input['ask'] ?? null);
+        self::assertConditions($nodes, $ask);
         $edges = self::edges(is_array($input['edges'] ?? null) ? $input['edges'] : [], $nodes);
         self::assertShape($nodes, $edges);
         $then = mb_substr(trim((string) ($input['then'] ?? '')), 0, 64);
@@ -145,7 +152,7 @@ class ProcessTemplates
             'launched_by' => self::launchers($input['launched_by'] ?? null),
             'then' => $then === (string) ($input['id'] ?? '') ? '' : $then,
             // The form filled at launch (07/11): its answers fill the {information} of the blocks.
-            'ask' => self::questions($input['ask'] ?? null),
+            'ask' => $ask,
         ];
     }
 
@@ -195,6 +202,8 @@ class ProcessTemplates
             }
             $label = mb_substr(trim((string) ($node['label'] ?? '')), 0, 120);
             $config = self::config($type, is_array($node['config'] ?? null) ? $node['config'] : [], $label);
+            // « If » is named by its condition, as it is written in the text.
+            $label = $type === self::IF ? self::condition($config) : $label;
             $nodes[$nodeId] = [
                 'id' => $nodeId, 'type' => $type, 'label' => $label, 'config' => $config,
                 'x' => (float) ($node['x'] ?? 0), 'y' => (float) ($node['y'] ?? 0),
@@ -249,6 +258,7 @@ class ProcessTemplates
             'approval' => self::approvalConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
+            self::IF => self::ifConfig($config),
             'agent' => self::agentConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
@@ -338,6 +348,45 @@ class ProcessTemplates
         ] + self::others($config, $label);
     }
 
+    private static function ifConfig(array $config): array
+    {
+        $question = mb_substr(trim((string) ($config['question'] ?? ''), " \t\n{}"), 0, 60);
+        if ($question === '') {
+            throw new ValidationException(__('Choose the answer an « If » block checks.'), 'nodes');
+        }
+        $operator = in_array($config['op'] ?? null, self::OPERATORS, true) ? $config['op'] : '=';
+        $value = mb_substr(trim((string) ($config['value'] ?? '')), 0, 200);
+
+        return ['question' => $question, 'op' => $operator, 'value' => $value];
+    }
+
+    /** « {digital} = oui »: the condition of an « If » block, in words. */
+    public static function condition(array $config): string
+    {
+        $operator = ['!=' => '≠', '>=' => '≥', '<=' => '≤', 'has' => __('contains')][$config['op']] ?? $config['op'];
+
+        return mb_substr(trim('{' . $config['question'] . '} ' . $operator . ' ' . $config['value']), 0, 120);
+    }
+
+    /**
+     * An « If » block checks an answer of the form at launch: one that is asked.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess)
+     */
+    private static function assertConditions(array $nodes, array $ask): void
+    {
+        $asked = array_map(static fn (array $question): string => ProcessTags::plain($question['label']), $ask);
+        foreach ($nodes as $node) {
+            $question = $node['type'] === self::IF ? ProcessTags::plain($node['config']['question']) : null;
+            if ($question !== null && !in_array($question, $asked, true)) {
+                $message = __('“:question” is not asked at launch: add it to the form of the start.', [
+                    ':question' => $node['config']['question'],
+                ]);
+                throw new ValidationException($message, 'nodes');
+            }
+        }
+    }
+
     /** A block given to a role needs a Designate block that names it. */
     private static function assertRoles(array $nodes): void
     {
@@ -387,7 +436,7 @@ class ProcessTemplates
                 static fn (int $index): string => 'option-' . $index,
                 array_keys($node['config']['options']),
             ),
-            in_array($node['type'], self::GATES, true) => ['yes', 'no'],
+            in_array($node['type'], [...self::GATES, self::IF], true) => ['yes', 'no'],
             $node['type'] === self::TOGETHER => ['next', 'after'],
             default => ['next'],
         };

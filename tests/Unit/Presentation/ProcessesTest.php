@@ -780,6 +780,45 @@ final class ProcessesTest extends TestCase
         $this->assertSame([['label' => 'nom du prospect', 'type' => 'text', 'value' => 'Orange']], $quoteRun['payload']['answers']);
     }
 
+    /** 07/11: « If » compares an answer of the form: numbers as numbers, words without accents, yes / no. */
+    public function testIfDecidesFromTheFormAtLaunch(): void
+    {
+        $answers = [
+            ['label' => 'Digital', 'type' => 'yesno', 'value' => 'yes'],
+            ['label' => 'Budget', 'type' => 'text', 'value' => '6 500 000 FCFA'],
+            ['label' => 'Secteur', 'type' => 'text', 'value' => 'Télécoms et médias'],
+        ];
+        $if = static fn (string $question, string $op, string $value): string => ProcessSteps::decided(
+            ['question' => $question, 'op' => $op, 'value' => $value],
+            $answers,
+        );
+        $this->assertSame('yes', $if('digital', '=', 'Oui'));
+        $this->assertSame('no', $if('Digital', '=', 'non'));
+        $this->assertSame('yes', $if('Budget', '>=', '5 000 000'));
+        $this->assertSame('no', $if('Budget', '<', '5000000'));
+        $this->assertSame('yes', $if('Secteur', 'has', 'telecoms'));
+        $this->assertSame('yes', $if('Secteur', '!=', 'banque'));
+        $this->assertSame('no', $if('Secteur', '>', '3'));
+        $this->assertSame('no', $if('Inconnu', '=', 'oui'));
+
+        try {
+            ProcessTemplates::checked([
+                'name' => 'P', 'ask' => [['label' => 'Digital', 'type' => 'yesno']],
+                'nodes' => [
+                    self::node('start', 'start'),
+                    ['id' => 'if', 'type' => 'if', 'config' => ['question' => 'budget', 'op' => '>', 'value' => '1']],
+                    self::node('end', 'end'),
+                ],
+                'edges' => [
+                    ['from' => 'start', 'to' => 'if'], ['from' => 'if', 'to' => 'end', 'port' => 'yes'],
+                    ['from' => 'if', 'to' => 'end', 'port' => 'no'],
+                ],
+            ]);
+            $this->fail('An « If » on a question not asked was saved.');
+        } catch (ValidationException) {
+        }
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

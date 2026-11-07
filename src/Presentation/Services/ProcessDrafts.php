@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together',
+        'together', 'if',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -268,6 +268,7 @@ class ProcessDrafts
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            'if' => (array) ($step['condition'] ?? []),
             // Or an event of the folder, as the editor offers (27/10).
             'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
                 ? ['event' => $step['event']]
@@ -427,10 +428,12 @@ class ProcessDrafts
                 }
                 continue;
             }
-            $ports = in_array($node['type'], ProcessTemplates::GATES, true) ? ['yes', 'no'] : ['next'];
-            foreach ($ports as $port) {
+            $gate = in_array($node['type'], [...ProcessTemplates::GATES, ProcessTemplates::IF], true);
+            foreach ($gate ? ['yes', 'no'] : ['next'] as $port) {
                 $named = (string) ($step[$port === 'next' ? 'then' : $port] ?? '');
-                $goal = $target($named, $port === 'no' ? null : $following, $node['label']);
+                // An « If » goes on to the next block by the answer it was not given an arrow for.
+                $onward = $port === 'no' && $node['type'] !== ProcessTemplates::IF ? null : $following;
+                $goal = $target($named, $onward, $node['label']);
                 if ($goal !== null && $goal !== $node['id']) {
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }

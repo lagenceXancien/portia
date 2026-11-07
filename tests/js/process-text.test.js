@@ -211,4 +211,21 @@ describe('process text', () => {
         }, choices, agents);
         expect(text.split('\n')[0]).toBe('[Process : Prospect ; ask at launch : nom du prospect, digital yes/no]');
     });
+
+    it('writes « If » with its condition and both arrows (07/11)', () => {
+        const text = toText({
+            name: 'Prospect', ask: [{ label: 'digital', type: 'yesno' }],
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'if', type: 'if', label: '{digital} = yes', config: { question: 'digital', op: '=', value: 'yes' } },
+                { id: 'plan', type: 'task', label: 'Media plan', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'if', port: 'next' }, { from: 'if', to: 'plan', port: 'yes' },
+                { from: 'if', to: 'e', port: 'no' }, { from: 'plan', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+        expect(text).toMatch(/\[If : \{digital\} = yes ; if yes → #(\S+) ; if no → #(\S+)\]/);
+    });
 });
