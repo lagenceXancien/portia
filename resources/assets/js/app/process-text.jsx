@@ -7,10 +7,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle } from './process-blocks.js';
 
-const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'client', 'notify', 'wait', 'race', 'together', 'end'];
+const KINDS = ['task', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', client: 'text-teal-700 bg-teal-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
     together: 'text-content-dimmed bg-line-dimmed',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',

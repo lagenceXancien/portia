@@ -487,6 +487,8 @@ export function workFolderView() {
         if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
         return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
       }
+      // « If » (07/11): the answer it found.
+      if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
       if (step.port === 'yes') return p__('process', 'Approved');
       if (step.port === 'no') return p__('process', 'Refused');
       return p__('process', 'Done');

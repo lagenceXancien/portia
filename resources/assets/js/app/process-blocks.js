@@ -11,6 +11,8 @@ export const BLOCKS = {
     approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
     designate: { icon: 'user-check', help: () => __('A person picks who does what follows, among the people you name. The blocks given to the role then go to that person.') },
+    // 07/11: yes or no, decided alone from an answer of the form at launch.
+    if: { icon: 'git-branch', help: () => __('Decides alone, from an answer of the form at launch: « Yes » or « No », each with its own arrow.') },
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
     notify: { icon: 'bell', help: () => __('Tells one or several people, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
@@ -31,6 +33,7 @@ export function blockTitle(kind) {
         approval: p__('process-block', 'Approval'),
         choice: p__('process-block', 'Choice'),
         designate: p__('process-block', 'Designate'),
+        if: p__('process-block', 'If'),
         client: p__('process-block', 'Client’s answer'),
         notify: p__('process-block', 'Notify'),
         wait: p__('process-block', 'Wait'),
@@ -92,6 +95,17 @@ export function leadStarter(agents = []) {
             { from: 'kickoff', to: 'end', port: 'next' },
         ],
     };
+}
+
+/** How « If » compares (07/11): the sign shown, as the server writes it. */
+export function operators() {
+    return { '=': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤', has: __('contains') };
+}
+
+/** « {digital} = oui »: the condition of an « If » block, its name on the card and in the text. */
+export function conditionText(config) {
+    if (!config?.question) return '';
+    return `{${config.question}} ${operators()[config.op] || '='} ${config.value || ''}`.trim();
 }
 
 /** How several people answer an approval (06/11): its short name, and what it does. */

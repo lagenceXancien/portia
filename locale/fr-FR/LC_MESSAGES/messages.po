@@ -48768,3 +48768,42 @@ msgstr "oui/non"
 
 msgid "Answer “:label” to launch the process."
 msgstr "Répondez à « :label » pour lancer le processus."
+
+msgctxt "process-block"
+msgid "If"
+msgstr "Si"
+
+msgid "Decides alone, from an answer of the form at launch: « Yes » or « No », each with its own arrow."
+msgstr "Décide seul, d’après une réponse de la fiche du lancement : « Oui » ou « Non », chacun avec sa flèche."
+
+msgid "contains"
+msgstr "contient"
+
+msgid "Decided alone, from the form"
+msgstr "Décidé seul, d’après la fiche"
+
+msgid "Add a question to the form of the start first: « If » checks its answer."
+msgstr "Ajoutez d’abord une question à la fiche de la carte Départ : « Si » vérifie sa réponse."
+
+msgctxt "label"
+msgid "Checks"
+msgstr "Vérifie"
+
+msgctxt "label"
+msgid "Compared"
+msgstr "Comparaison"
+
+msgid "e.g. 5 000 000"
+msgstr "ex. 5 000 000"
+
+msgid "Decided alone at this point: « Yes » when the answer meets the condition, « No » otherwise. Numbers are compared as numbers."
+msgstr "Décidé seul à cet endroit : « Oui » si la réponse remplit la condition, « Non » sinon. Les nombres sont comparés comme des nombres."
+
+msgid "Choose the answer an « If » block checks."
+msgstr "Choisissez la réponse que vérifie le bloc « Si »."
+
+msgid "“:question” is not asked at launch: add it to the form of the start."
+msgstr "« :question » n’est pas demandé au lancement : ajoutez-le à la fiche de la carte Départ."
+
+msgid "“:tag” needs a condition, written {information} = value."
+msgstr "« :tag » a besoin d’une condition, écrite {information} = valeur."

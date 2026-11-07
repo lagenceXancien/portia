@@ -109,6 +109,37 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('Appeler {nom du prospect}', array_column($drawing['nodes'], 'label')[1]);
     }
 
+    /** 07/11: « Si » decides alone from the form; an answer without its arrow goes on to the next block. */
+    public function testIfIsReadWithItsConditionAndArrows(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : Prospect ; au lancement, demander : digital oui/non, budget]
+            [Si : {digital} = oui ; si non → #fin]
+            [Tâche : Plan média digital]
+            [Si : {budget} ≥ 5 000 000 ; si oui → #comite]
+            [Fin #fin]
+            [Validation #comite : Comité ; qui : @lanceur ; si oui → #fin ; si non → #fin]
+            TEXT);
+
+        $checked = ProcessTemplates::checked($drawing);
+        $nodes = array_column($checked['nodes'], null, 'type');
+        $ifs = array_values(array_filter($checked['nodes'], static fn (array $node): bool => $node['type'] === 'if'));
+        self::assertSame(['question' => 'digital', 'op' => '=', 'value' => 'oui'], $ifs[0]['config']);
+        self::assertSame('{digital} = oui', $ifs[0]['label']);
+        self::assertSame(['question' => 'budget', 'op' => '>=', 'value' => '5 000 000'], $ifs[1]['config']);
+        $from = static fn (string $nodeId): array => array_column(array_filter(
+            $checked['edges'],
+            static fn (array $edge): bool => $edge['from'] === $nodeId,
+        ), 'to', 'port');
+        $task = $nodes['task']['id'];
+        $end = $nodes['end']['id'];
+        self::assertSame(['yes' => $task, 'no' => $end], $from($ifs[0]['id']));
+        self::assertSame(['yes' => $nodes['approval']['id'], 'no' => $end], $from($ifs[1]['id']));
+
+        $bad = $this->drawn("[Si : digital oui]\n[Fin]");
+        self::assertSame('todo', $bad['nodes'][1]['type']);
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {

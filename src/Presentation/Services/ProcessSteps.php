@@ -37,9 +37,15 @@ use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.StaticAccess)
  * @SuppressWarnings(PHPMD.TooManyMethods)
+ * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  */
 class ProcessSteps
 {
+    /** How « If » reads a yes / no value (07/11). */
+    private const YES_NO_WORDS = [
+        'oui' => 'yes', 'vrai' => 'yes', 'true' => 'yes', 'non' => 'no', 'faux' => 'no', 'false' => 'no',
+    ];
+
     /** The port a chain approval answers while people are still to come: not an arrow, the next task. */
     public const PASS_ON = '~pass_on';
 
@@ -90,6 +96,7 @@ class ProcessSteps
             'task', 'choice', 'designate' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
+            'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
             'wait' => isset($node['config']['event'])
                 ? []
                 : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
@@ -103,6 +110,10 @@ class ProcessSteps
      */
     public static function filled(array $node, array $answers): array
     {
+        // An « If » shows its condition as written: « {digital} = oui » stays legible.
+        if ($node['type'] === 'if') {
+            return $node;
+        }
         $values = [];
         foreach ($answers as $answer) {
             $value = (string) $answer['value'];
@@ -129,6 +140,49 @@ class ProcessSteps
         return $node;
     }
 
+    /**
+     * « If » (07/11): yes when the answer given at launch meets the condition. Numbers are compared as
+     * numbers (« 5 000 000 », « 6 mois »); words, accents and case aside; a yes / no answer by oui, non,
+     * yes or no. An answer not given is empty.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
+    public static function decided(array $config, array $answers): string
+    {
+        $given = '';
+        foreach ($answers as $answer) {
+            if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $config['question'])) {
+                $given = (string) $answer['value'];
+            }
+        }
+        $wanted = ProcessTags::plain((string) $config['value']);
+        $wanted = self::YES_NO_WORDS[$wanted] ?? $wanted;
+        $left = self::number($given);
+        $right = self::number((string) $config['value']);
+        $numbers = $left !== null && $right !== null;
+        $same = $numbers ? $left === $right : ProcessTags::plain($given) === $wanted;
+        $met = match ($config['op']) {
+            '=' => $same,
+            '!=' => !$same,
+            '>' => $numbers && $left > $right,
+            '>=' => $numbers && $left >= $right,
+            '<' => $numbers && $left < $right,
+            '<=' => $numbers && $left <= $right,
+            'has' => $wanted !== '' && str_contains(ProcessTags::plain($given), $wanted),
+            default => false,
+        };
+
+        return $met ? 'yes' : 'no';
+    }
+
+    /** « 5 000 000 », « 6 mois », « 12,5 »: the number written first, if any. */
+    private static function number(string $text): ?float
+    {
+        $text = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{202F}](?=\d)/u', '', $text);
+
+        return preg_match('/-?\d+(?:[.,]\d+)?/', $text, $match) ? (float) str_replace(',', '.', $match[0]) : null;
+    }
+
     /** $folders: the run's folder, then the one its tasks go in when they differ. */
     public function outcome(array $node, array $step, array $folders): ?string
     {
@@ -145,6 +199,7 @@ class ProcessSteps
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
+            'if' => $step['result'] ?? 'no',
             'end' => 'end',
             default => 'next',
         };

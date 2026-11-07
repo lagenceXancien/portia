@@ -15,14 +15,14 @@ const FORKS = ['race', 'together'];
 
 /** The way a block mostly goes on: the arrow an inserted block takes over. */
 export function mainPort(type) {
-    if (type === 'approval' || type === 'client') return 'yes';
+    if (type === 'approval' || type === 'client' || type === 'if') return 'yes';
     if (type === 'choice') return 'option-0';
     if (type === 'together') return 'after';
     return 'next';
 }
 
 /** True when a block may be moved or copied alone: it has a single way on. */
-export const isLinear = (type) => !['approval', 'client', 'choice', 'race', 'together', 'start', 'end'].includes(type);
+export const isLinear = (type) => !['approval', 'client', 'if', 'choice', 'race', 'together', 'start', 'end'].includes(type);
 
 /** The ways out of a block, in order: each with where it leads, if anywhere. */
 export function slotsOf(node, edges) {
@@ -33,7 +33,7 @@ function ways(node, edges) {
     const out = edges.filter((edge) => edge.from === node.id);
     const to = (port) => out.find((edge) => edge.port === port)?.to ?? null;
     if (node.type === 'end') return [];
-    if (node.type === 'approval' || node.type === 'client') {
+    if (node.type === 'approval' || node.type === 'client' || node.type === 'if') {
         return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }];
     }
     if (node.type === 'choice') {
@@ -188,6 +188,7 @@ export function blankConfig(kind) {
         notify: launcher,
         choice: { ...launcher, options: ['', ''] },
         designate: { ...launcher, among: [{ type: 'launcher' }], becomes: '' },
+        if: { question: '', op: '=', value: '' },
     }[kind] || {};
 }
 
@@ -284,6 +285,7 @@ export function unfinished(node) {
     case 'agent': return !config.agent_id;
     case 'choice': return (config.options || []).filter((option) => option.trim()).length < 2 || nobody(config.who);
     case 'designate': return !config.becomes || nobody(config.who);
+    case 'if': return !config.question;
     case 'task': case 'approval': case 'notify': return nobody(config.who);
     default: return false;
     }
