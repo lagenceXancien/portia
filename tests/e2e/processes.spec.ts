@@ -1237,3 +1237,31 @@ test('A step is added to a running folder only, before a step not reached yet', 
   expect(model.data.find((item: { id: string }) => item.id === process.id).nodes).toHaveLength(4);
   expect(errors).toEqual([]);
 });
+
+test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Propose ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'laptop', type: 'task', label: 'Commander un ordinateur', config: { who: launcher, optional: true }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'laptop' }, { from: 'laptop', to: 'end' }],
+  });
+  for (const index of [1, 2]) {
+    const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name} ${index}`, type: 'client' });
+    const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+    await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/skip`, { node: 'laptop' });
+  }
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Ce que Portia propose' }).click();
+  await expect(page.getByTestId('process-suggestions')).toContainText('« Commander un ordinateur » a été passée dans 2 dossiers sur 2', { timeout: 30000 });
+  await page.screenshot({ path: 'test-results/processes/54-portia-propose.png' });
+  expect(errors).toEqual([]);
+});
