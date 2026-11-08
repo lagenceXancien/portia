@@ -99,6 +99,17 @@
 							</template>
 						</div>
 					</template>
+					{# Optional and on-demand steps (08/11). #}
+					<template x-if="run.status === 'active' && item.node.config?.optional && item.step?.status === 'active'">
+						<div class="ps-8">
+							<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'skip')">{{ p__('button', 'Skip this step') }}</button>
+						</div>
+					</template>
+					<template x-if="run.status === 'active' && item.node.config?.on_demand && !item.step">
+						<div class="ps-8">
+							<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, item.asked ? 'unask' : 'ask')" x-text="item.asked ? '{{ p__('button', 'No longer needed') }}' : '{{ p__('button', 'Ask for this step') }}'"></button>
+						</div>
+					</template>
 					{# « Client presentation » (08/11): made from the folder, sent by a person. #}
 					<template x-if="run.status === 'active' && item.node.type === 'present' && item.step?.status === 'active'">
 						<div class="ps-8">

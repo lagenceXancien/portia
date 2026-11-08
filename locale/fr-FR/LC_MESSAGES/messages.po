@@ -49117,3 +49117,73 @@ msgstr "La tâche a été fermée, mais aucune présentation n’a été envoyé
 msgctxt "button"
 msgid "Prepare the presentation"
 msgstr "Préparer la présentation"
+
+msgid "This step can no longer be skipped."
+msgstr "Cette étape ne peut plus être passée."
+
+msgid "This step is already reached."
+msgstr "Cette étape est déjà atteinte."
+
+msgid "A marker in the process, such as « Interviews over ». Reached, it is ticked; nothing to do."
+msgstr "Un repère dans le processus, comme « Entretiens terminés ». Atteint, il est coché ; rien à faire."
+
+msgctxt "process-block"
+msgid "Milestone"
+msgstr "Jalon"
+
+msgctxt "process"
+msgid "optional"
+msgstr "facultative"
+
+msgctxt "process"
+msgid "on demand"
+msgstr "à la demande"
+
+msgid "Optional: may be skipped in the folder"
+msgstr "Facultative : peut être passée dans le dossier"
+
+msgid "On demand: left out unless asked for in the folder"
+msgstr "À la demande : laissée de côté sauf si on la demande dans le dossier"
+
+msgctxt "process-tag"
+msgid "optional"
+msgstr "facultatif"
+
+msgctxt "process-tag"
+msgid "on demand"
+msgstr "à la demande"
+
+msgctxt "process-tag"
+msgid "yes"
+msgstr "oui"
+
+msgctxt "process"
+msgid "Asked for"
+msgstr "Demandée"
+
+msgctxt "process"
+msgid "On demand: not asked for"
+msgstr "À la demande : pas demandée"
+
+msgctxt "process"
+msgid "Not asked for: left out"
+msgstr "Pas demandée : laissée de côté"
+
+msgid "Skipped by :name"
+msgstr "Passée par :name"
+
+msgctxt "process"
+msgid "Reached"
+msgstr "Atteint"
+
+msgctxt "button"
+msgid "Skip this step"
+msgstr "Passer cette étape"
+
+msgctxt "button"
+msgid "No longer needed"
+msgstr "Plus besoin"
+
+msgctxt "button"
+msgid "Ask for this step"
+msgstr "Demander cette étape"

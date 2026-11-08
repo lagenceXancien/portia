@@ -36,6 +36,7 @@ final class ProcessTags
         'reunion' => 'meeting', 'meeting' => 'meeting',
         'document' => 'document', 'deposer' => 'document',
         'dossier' => 'folder', 'folder' => 'folder',
+        'jalon' => 'milestone', 'milestone' => 'milestone',
         'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
         'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
@@ -62,6 +63,8 @@ final class ProcessTags
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
         'phase' => 'phase',
+        'facultatif' => 'optional', 'facultative' => 'optional', 'optional' => 'optional',
+        'a la demande' => 'on_demand', 'on demand' => 'on_demand',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
@@ -72,7 +75,7 @@ final class ProcessTags
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
         'seulement si', 'only if',
-        'facultatif', 'optional', 'quand', 'when',
+        'quand', 'when',
     ];
     /** The approval types (06/11): one person, one after the other, everyone, the first answer. */
     private const APPROVAL_TYPES = [
@@ -547,6 +550,11 @@ final class ProcessTags
                 break;
             case 'phase':
                 $step['phase'] = mb_substr($value, 0, 60);
+                break;
+            case 'optional':
+            case 'on_demand':
+                // « facultatif : oui », « à la demande : oui » (08/11).
+                $step[$key] = !preg_match('/^(non|no)\b/u', self::plain($value));
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));

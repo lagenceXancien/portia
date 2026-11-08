@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -217,6 +217,11 @@ class ProcessDrafts
                 '“:label” has no due date: « if late » is left out.',
                 [':label' => $label],
             )];
+        }
+        foreach (['optional', 'on_demand'] as $flag) {
+            if (!empty($step[$flag])) {
+                $kept[$flag] = true;
+            }
         }
         if (!empty($step['forbidden'])) {
             $kept['forbidden'] = array_map($who, array_slice((array) $step['forbidden'], 0, 12));
@@ -600,6 +605,8 @@ class ProcessDrafts
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
             - "present": a person sends a presentation of the folder to the client for review; it goes on once sent. Add "position".
             - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
+            - "milestone": a marker such as « Interviews over »; nothing to do.
+            A working block may add "optional": true (it can be skipped) or "on_demand": true (only if asked for).
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").

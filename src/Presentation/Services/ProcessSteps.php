@@ -191,6 +191,10 @@ class ProcessSteps
     /** $folders: the run's folder, then the one its tasks go in when they differ. */
     public function outcome(array $node, array $step, array $folders): ?string
     {
+        // Skipped by hand, or on demand and never asked for (08/11).
+        if (isset($step['skipped']) || !empty($step['not_asked'])) {
+            return 'next';
+        }
         $folder = $folders[0];
         return match ($node['type']) {
             'approval' => isset($step['task_ids'])

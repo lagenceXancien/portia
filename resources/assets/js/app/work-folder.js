@@ -408,6 +408,20 @@ export function workFolderView() {
       }
     },
 
+    /** Optional and on-demand steps (08/11): skipped, or asked for before they are reached. */
+    async adapt(run, nodeId, action) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** « Client presentation » (08/11): a presentation of this folder, opened to be prepared and sent. */
     present() {
       if (this.busy) return;
@@ -456,6 +470,7 @@ export function workFolderView() {
       return grouped.map((node, index, nodes) => ({
         node,
         step: run.steps[node.id] || null,
+        asked: (run.asked || []).includes(node.id),
         phase: heading(node) !== heading(nodes[index - 1]) ? heading(node) : '',
       }));
     },
@@ -524,7 +539,12 @@ export function workFolderView() {
 
     stateLabel(item) {
       const step = item.step;
+      if (!step && item.node.config?.on_demand) {
+        return item.asked ? p__('process', 'Asked for') : p__('process', 'On demand: not asked for');
+      }
       if (!step) return p__('process', 'Not reached');
+      if (step.not_asked) return p__('process', 'Not asked for: left out');
+      if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });
       if (step.status === 'blocked') return this.reason(step.reason);
       // Another block of a « first to come » ended first (06/11).
       if (step.status === 'skipped') return p__('process', 'No longer needed');
@@ -545,6 +565,7 @@ export function workFolderView() {
       }
       // « If » (07/11): the answer it found.
       if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
+      if (item.node.type === 'milestone') return p__('process', 'Reached');
       // « Folder » (08/11): what it made.
       if (item.node.type === 'folder') {
         const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
