@@ -65,8 +65,50 @@
 		{% include "/snippets/filters.twig" %}
 	</div>
 
+	{# The board by stage (08/11): a column per stage, in the order of the processes. #}
+	<template x-if="view === 'stages'">
+		<div class="flex flex-col gap-3">
+			<template x-if="!isLoading && !board.stages.length">
+				{% include "sections/empty.twig" with {
+					title: p__('heading', 'No stage yet'),
+					message: __('Give a process a « Folder stage », at launch or on a block: its folders then line up here.'),
+					reset: __('No folders match your search.')
+				} %}
+			</template>
+			<div class="flex overflow-x-auto gap-3 pb-2 scrollbar-hairline" x-show="isLoading || board.stages.length">
+				<template x-if="isLoading">
+					<div class="w-72 h-40 rounded-xl loading shrink-0"></div>
+				</template>
+				<template x-for="column in isLoading ? [] : columns()" :key="column.stage">
+					<section class="flex flex-col gap-2 p-2 w-72 rounded-xl shrink-0 bg-line-super-dimmed" :aria-label="column.stage">
+						<div class="flex gap-2 justify-between items-center px-2 pt-1">
+							<span class="text-xs font-semibold tracking-wide uppercase line-clamp-1" x-text="column.stage"></span>
+							<span class="badge" x-text="column.folders.length"></span>
+						</div>
+						<template x-for="folder in column.folders" :key="folder.id">
+							<a :href="folder.href" class="flex flex-col gap-2 p-3 text-sm box hover:border-line">
+								<div class="flex gap-3 items-center min-w-0">
+									<x-avatar :icon="{ client: 'building', team: 'building-community' }[folder.type] || 'folder'"></x-avatar>
+									<div class="min-w-0">
+										<div class="line-clamp-1" x-text="folder.name"></div>
+										<div class="text-xs text-content-dimmed line-clamp-1" x-text="folder.path !== folder.name ? folder.path : ''"></div>
+									</div>
+								</div>
+								<div class="flex gap-2 justify-between items-center text-xs text-content-dimmed">
+									<span class="line-clamp-1" x-text="folder.process"></span>
+									<x-time class="whitespace-nowrap shrink-0" :datetime="folder.at" data-type="date"></x-time>
+								</div>
+							</a>
+						</template>
+						<p class="px-2 py-4 text-xs text-center text-content-dimmed" x-show="!column.folders.length">{{ __('No folder at this stage.') }}</p>
+					</section>
+				</template>
+			</div>
+		</div>
+	</template>
+
 	{# List #}
-	<div class="flex flex-col gap-1">
+	<div class="flex flex-col gap-1" x-show="view !== 'stages'">
 		<template x-if="!isLoading && folders.length === 0">
 			{% include "sections/empty.twig" with {
 				title: p__('heading', 'No folders found'),

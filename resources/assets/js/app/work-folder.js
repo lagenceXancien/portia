@@ -771,6 +771,8 @@ export function workFolderView() {
     selectedFolderId: null,
     selectedFolder: null,
     view: 'tree',
+    // The board by stage (08/11): the stages in order, and where each folder stands.
+    board: { stages: [], folders: {} },
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -828,6 +830,17 @@ export function workFolderView() {
       }
 
       const requestId = ++this.fetchRequestId;
+
+      if (this.view === 'stages') {
+        this.isLoading = true;
+        return api.get('/work-folders/stages')
+          .then((response) => {
+            if (requestId === this.fetchRequestId) this.board = response.data;
+          })
+          .finally(() => {
+            if (requestId === this.fetchRequestId) this.isLoading = false;
+          });
+      }
 
       if (reset) {
         this.isLoading = true;
@@ -950,6 +963,12 @@ export function workFolderView() {
           description: __('Most recently active folders, newest first.'),
         },
         {
+          id: 'stages',
+          label: __('By stage'),
+          icon: 'ti ti-layout-kanban',
+          description: __('Where each folder stands, as its processes set it. The columns follow the order of the processes.'),
+        },
+        {
           id: 'shared_with_me',
           label: __('Shared with me'),
           icon: 'ti ti-user-share',
@@ -1000,12 +1019,23 @@ export function workFolderView() {
         return 'tree';
       }
 
-      const views = ['tree', 'actionable', 'recent', 'shared_with_me', 'trash'];
+      const views = ['tree', 'actionable', 'recent', 'stages', 'shared_with_me', 'trash'];
       return views.includes(view) ? view : 'tree';
     },
 
     viewFromLegacyType(type) {
       return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
+    },
+
+    /** The board's columns: each stage with the folders standing there, the latest moved first. */
+    columns() {
+      const named = Object.fromEntries(this.rootFolders.map((folder) => [folder.id, folder]));
+      const query = this.query.trim().toLowerCase();
+      const placed = Object.entries(this.board.folders || {})
+        .filter(([id]) => named[id] && (!query || named[id].path.toLowerCase().includes(query)))
+        .map(([id, where]) => ({ ...named[id], ...where, href: `/app/work-folders/${id}`, at: new Date(where.at * 1000).toISOString() }))
+        .sort((left, right) => right.at.localeCompare(left.at));
+      return (this.board.stages || []).map((stage) => ({ stage, folders: placed.filter((folder) => folder.stage === stage) }));
     },
 
     hasChildren(folder) {
