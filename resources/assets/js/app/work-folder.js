@@ -418,15 +418,22 @@ export function workFolderView() {
         order.push(current);
         run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
       }
-      return order
+      const listed = order
         .map((id) => run.nodes.find((node) => node.id === id))
-        .filter((node) => node && node.type !== 'start' && node.type !== 'end')
-        // The name of its phase (07/11) on the first block of each run of the same phase.
-        .map((node, index, nodes) => ({
-          node,
-          step: run.steps[node.id] || null,
-          phase: node.config?.phase && node.config.phase !== nodes[index - 1]?.config?.phase ? node.config.phase : '',
-        }));
+        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+      // « For each » (08/11): the blocks of one item kept together.
+      const grouped = [];
+      listed.forEach((node) => {
+        if (grouped.includes(node)) return;
+        grouped.push(...(node.item ? listed.filter((one) => one.each === node.each && one.item === node.item) : [node]));
+      });
+      // The name of its phase (07/11), or the item it is for, on the first block of each run of them.
+      const heading = (node) => node?.item || node?.config?.phase || '';
+      return grouped.map((node, index, nodes) => ({
+        node,
+        step: run.steps[node.id] || null,
+        phase: heading(node) !== heading(nodes[index - 1]) ? heading(node) : '',
+      }));
     },
 
     icon(node) {
@@ -434,6 +441,7 @@ export function workFolderView() {
     },
 
     title(node) {
+      if (node.type === 'each') return `${blockTitle('each')} : ${node.label}`;
       return node.label || blockTitle(node.type);
     },
 
@@ -502,6 +510,9 @@ export function workFolderView() {
         if (item.node.type === 'wait') return p__('process', 'Waiting');
         // « At the same time » (07/11): its blocks are under way.
         if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
+        if (item.node.type === 'each') {
+          return __(':started of :count started', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length });
+        }
         return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
       }
       // « If » (07/11): the answer it found.

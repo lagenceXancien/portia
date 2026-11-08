@@ -25,8 +25,14 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if',
+        'race', 'together', 'if', 'each',
     ];
+    /**
+     * « For each » (08/11): the blocks of its « next » arrow, repeated for each item of a list answered at
+     * launch, at the same time or one after the other; it goes on by « after » once they are all over.
+     */
+    public const EACH = 'each';
+    public const EACH_MODES = ['together', 'one_by_one'];
     /** « If » (07/11): yes or no, decided alone from an answer of the form at launch. */
     public const IF = 'if';
     /** How « If » compares the answer: equal, different, greater, at least, less, at most, contains. */
@@ -227,6 +233,7 @@ class ProcessTemplates
             $config = self::config($type, is_array($node['config'] ?? null) ? $node['config'] : [], $label);
             // « If » is named by its condition, as it is written in the text.
             $label = $type === self::IF ? self::condition($config) : $label;
+            $label = $type === self::EACH ? '{' . $config['list'] . '}' : $label;
             $nodes[$nodeId] = [
                 'id' => $nodeId, 'type' => $type, 'label' => $label, 'config' => $config,
                 'x' => (float) ($node['x'] ?? 0), 'y' => (float) ($node['y'] ?? 0),
@@ -287,6 +294,7 @@ class ProcessTemplates
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
             self::IF => self::ifConfig($config),
+            self::EACH => self::eachConfig($config),
             'agent' => self::agentConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
@@ -388,6 +396,17 @@ class ProcessTemplates
         return ['question' => $question, 'op' => $operator, 'value' => $value];
     }
 
+    private static function eachConfig(array $config): array
+    {
+        $list = mb_substr(trim((string) ($config['list'] ?? ''), " \t\n{}"), 0, 60);
+        if ($list === '') {
+            throw new ValidationException(__('Choose the list a « For each » block goes through.'), 'nodes');
+        }
+        $mode = in_array($config['mode'] ?? null, self::EACH_MODES, true) ? $config['mode'] : 'together';
+
+        return ['list' => $list, 'mode' => $mode];
+    }
+
     /** « {digital} = oui »: the condition of an « If » block, in words. */
     public static function condition(array $config): string
     {
@@ -405,10 +424,14 @@ class ProcessTemplates
     {
         $asked = array_map(static fn (array $question): string => ProcessTags::plain($question['label']), $ask);
         foreach ($nodes as $node) {
-            $question = $node['type'] === self::IF ? ProcessTags::plain($node['config']['question']) : null;
+            $question = match ($node['type']) {
+                self::IF => ProcessTags::plain($node['config']['question']),
+                self::EACH => ProcessTags::plain($node['config']['list']),
+                default => null,
+            };
             if ($question !== null && !in_array($question, $asked, true)) {
                 $message = __('“:question” is not asked at launch: add it to the form of the start.', [
-                    ':question' => $node['config']['question'],
+                    ':question' => $node['config']['question'] ?? $node['config']['list'],
                 ]);
                 throw new ValidationException($message, 'nodes');
             }
@@ -465,7 +488,7 @@ class ProcessTemplates
                 array_keys($node['config']['options']),
             ),
             in_array($node['type'], [...self::GATES, self::IF], true) => ['yes', 'no'],
-            $node['type'] === self::TOGETHER => ['next', 'after'],
+            in_array($node['type'], [self::TOGETHER, self::EACH], true) => ['next', 'after'],
             default => ['next'],
         };
     }
@@ -558,6 +581,7 @@ class ProcessTemplates
             throw new ValidationException(__('A process needs an end.'), 'nodes');
         }
         self::assertRaces($nodes, $edges);
+        self::assertBodies($nodes, $edges);
         self::assertLoopsThroughGates($nodes, $edges);
     }
 
@@ -578,6 +602,71 @@ class ProcessTemplates
                 throw new ValidationException($message, 'edges');
             }
         }
+    }
+
+    /**
+     * What « For each » repeats (08/11): the blocks its « next » arrow leads to, closed on themselves. Nothing
+     * else leads into them, they lead nowhere else, hold no End and no other « For each ».
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
+    private static function assertBodies(array $nodes, array $edges): void
+    {
+        foreach ($nodes as $nodeId => $node) {
+            if ($node['type'] !== self::EACH) {
+                continue;
+            }
+            $body = self::body($nodeId, $edges);
+            if ($body === []) {
+                $message = __('Give “:label” the blocks it repeats, on its first arrow.', [':label' => $node['label']]);
+                throw new ValidationException($message, 'edges');
+            }
+            foreach ($body as $blockId) {
+                if (in_array($nodes[$blockId]['type'], ['end', self::EACH], true)) {
+                    $message = __('The blocks “:label” repeats hold no End and no other « For each ».', [
+                        ':label' => $node['label'],
+                    ]);
+                    throw new ValidationException($message, 'nodes');
+                }
+            }
+            foreach ($edges as $edge) {
+                $inside = in_array($edge['to'], $body, true);
+                $from = in_array($edge['from'], $body, true) || ($edge['from'] === $nodeId && $edge['port'] === 'next');
+                if ($inside !== $from) {
+                    $message = __(
+                        'The blocks “:label” repeats lead only to one another; what follows goes on its « Then » arrow.',
+                        [':label' => $node['label']],
+                    );
+                    throw new ValidationException($message, 'edges');
+                }
+            }
+        }
+    }
+
+    /** @return list<string> the blocks a « For each » repeats: all its « next » arrow leads to */
+    public static function body(string $nodeId, array $edges): array
+    {
+        $queue = [];
+        foreach ($edges as $edge) {
+            if ($edge['from'] === $nodeId && $edge['port'] === 'next') {
+                $queue[] = $edge['to'];
+            }
+        }
+        $body = [];
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            if ($current === $nodeId || in_array($current, $body, true)) {
+                continue;
+            }
+            $body[] = $current;
+            foreach ($edges as $edge) {
+                if ($edge['from'] === $current) {
+                    $queue[] = $edge['to'];
+                }
+            }
+        }
+
+        return $body;
     }
 
     /** @return array<string, true> */

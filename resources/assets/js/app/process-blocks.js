@@ -20,6 +20,8 @@ export const BLOCKS = {
     race: { icon: 'run', help: () => __('Starts at once every block its arrows lead to. The first one to end goes on; the others close.') },
     // 07/11: several blocks at once, then « Then » once they are all over.
     together: { icon: 'git-fork', help: () => __('Starts at once every block its arrows lead to. Its « Then » arrow goes on once they are all over.') },
+    // 08/11: the same blocks for each item of a list answered at launch.
+    each: { icon: 'repeat', help: () => __('Repeats the blocks of its first arrow for each item of a list answered at launch: at the same time, or one after the other. Its « Then » arrow goes on once they are all over.') },
     end: { icon: 'flag', help: () => __('The process ends here.') },
     // Written as a tag the engine cannot run yet (05/11): kept, in red, launching refused.
     todo: { icon: 'hammer', help: () => __('This block is not built yet. Change it in the text, or remove it, before launching the process.') },
@@ -39,6 +41,7 @@ export function blockTitle(kind) {
         wait: p__('process-block', 'Wait'),
         race: p__('process-block', 'The first to come'),
         together: p__('process-block', 'At the same time'),
+        each: p__('process-block', 'For each'),
         end: p__('process-block', 'End'),
         todo: p__('process-block', 'Not built yet'),
     }[kind] || kind;
@@ -126,6 +129,11 @@ export function operators() {
 export function conditionText(config) {
     if (!config?.question) return '';
     return `{${config.question}} ${operators()[config.op] || '='} ${config.value || ''}`.trim();
+}
+
+/** How « For each » goes through its list (08/11). */
+export function eachModes() {
+    return { together: __('All at the same time'), one_by_one: __('One after the other') };
 }
 
 /** How several people answer an approval (06/11): its short name, and what it does. */
