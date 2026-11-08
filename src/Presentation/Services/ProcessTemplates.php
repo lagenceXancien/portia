@@ -8,6 +8,7 @@ use AgentWork\Application\RoutineEvents;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Validation\ValidationException;
 use Throwable;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
@@ -189,8 +190,46 @@ class ProcessTemplates
             return null;
         }
         $type = (string) ($starts['folder_type'] ?? '');
+        // Only in one folder (08/11): « RH / Fiches de poste », its names from the top, as they are shown.
+        $inside = mb_substr(trim((string) ($starts['in'] ?? ''), " \t\n/"), 0, 120);
 
-        return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : ''];
+        return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : '']
+            + ($inside === '' ? [] : ['in' => $inside]);
+    }
+
+    /** Whether a process that starts alone starts on this event of this folder (07/11, 08/11). */
+    public static function startsOn(mixed $starts, string $event, WorkFolderEntity $folder): bool
+    {
+        $wanted = is_array($starts) ? (string) ($starts['folder_type'] ?? '') : '';
+
+        return is_array($starts) && ($starts['event'] ?? '') === $event
+            && ($wanted === '' || $wanted === $folder->getType()->value)
+            && self::inside($folder, (string) ($starts['in'] ?? ''), $event === RoutineEvents::FOLDER_CREATED);
+    }
+
+    /**
+     * Whether the event happened in the folder written (08/11): « RH / Fiches de poste » met along the names
+     * from the top, there or above. A folder created is « in » its parents only. Nothing written: anywhere.
+     */
+    private static function inside(WorkFolderEntity $folder, string $path, bool $created): bool
+    {
+        $wanted = array_values(array_filter(array_map(
+            static fn (string $name): string => mb_strtolower(trim($name)),
+            explode('/', $path),
+        )));
+        $chain = array_map(
+            static fn (WorkFolderEntity $one): string => mb_strtolower(trim($one->getName())),
+            $created ? $folder->getAncestors() : [...$folder->getAncestors(), $folder],
+        );
+        $length = count($wanted);
+        $last = count($chain) - $length;
+        for ($from = 0; $length > 0 && $from <= $last; ++$from) {
+            if (array_slice($chain, $from, $length) === $wanted) {
+                return true;
+            }
+        }
+
+        return $length === 0;
     }
 
     /** @return list<array{label: string, type: string}> up to 12 questions, each label once */

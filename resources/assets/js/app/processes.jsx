@@ -448,13 +448,20 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                             className="input nodrag" value={startsKey(head.starts)}
                             onChange={(event) => {
                                 const [what, type] = event.target.value.split('|');
-                                onHead({ starts: what ? { event: what, folder_type: type || '' } : null });
+                                onHead({ starts: what ? { event: what, folder_type: type || '', ...(head.starts?.in ? { in: head.starts.in } : {}) } : null });
                             }}
                         >
                             {startsChoices().map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                         </select>
                         {head.starts && <p className="text-xs text-content-dimmed">{__('It starts alone on that folder, for whoever created the folder. It may still be launched by hand.')}</p>}
                     </div>
+                    {head.starts && (
+                        <div className="flex flex-col gap-2">
+                            <label className="label">{p__('label', 'Only in the folder')}</label>
+                            <input className="input nodrag" value={head.starts.in || ''} maxLength={120} placeholder={__('e.g. HR / Job descriptions (empty: anywhere)')} onChange={(event) => onHead({ starts: { ...head.starts, in: event.target.value } })} />
+                            <p className="text-xs text-content-dimmed">{__('Its name, or its path from the top with « / ». Its subfolders count too.')}</p>
+                        </div>
+                    )}
                     <StageField label={p__('label', 'Folder stage at launch')} value={head.stage} onChange={(stage) => onHead({ stage })} />
                     <AmongField
                         label={p__('label', 'Launched by')} among={head.launched_by} choices={choices} min={0} anyone={false}

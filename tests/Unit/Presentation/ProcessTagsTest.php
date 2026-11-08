@@ -154,7 +154,9 @@ final class ProcessTagsTest extends TestCase
 
         $drawing = $this->drawn("[Processus : P ; démarre : quand un document arrive dans RH / Fiches]\n[Tâche : Lire]");
         self::assertSame('folder.document_added', ProcessTemplates::checked($drawing)['starts']['event']);
-        self::assertContains('warn', array_column($drawing['notes'], 'level'));
+        // 08/11: « dans … » is built: kept, no warning.
+        self::assertSame('RH / Fiches', ProcessTemplates::checked($drawing)['starts']['in']);
+        self::assertNotContains('warn', array_column($drawing['notes'], 'level'));
     }
 
     /** 07/11: « étape du dossier » in the head is set at launch; on a block, once the block is over. */
@@ -251,6 +253,17 @@ final class ProcessTagsTest extends TestCase
         $client = array_column($checked['nodes'], null, 'label')['L\'offre'];
         self::assertSame('client', $client['type']);
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
+    }
+
+    /** 08/11: « démarre : quand un document arrive dans RH / Fiches de poste » keeps the folder. */
+    public function testStartingInOneFolderIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Fiche ; démarre : quand un document arrive dans RH / Fiches de poste]
+            [Tâche : Relire la fiche ; qui : @lanceur]
+            [Fin]
+            TEXT));
+        self::assertSame(['event' => 'folder.document_added', 'folder_type' => '', 'in' => 'RH / Fiches de poste'], $checked['starts']);
     }
 
     /** 08/11: « dès que 2 sont finis » is read on a « Pour chaque ». */
