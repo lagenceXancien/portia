@@ -251,7 +251,7 @@ test('A process written with tags is drawn as written, with what Portia understo
     `[Processus : ${name}]`,
     '[Tâche #dossier : Créer le dossier ; qui : @lanceur ; délai : 1 jour]',
     '[Désigner : Qui mène la reco ? ; qui : @lanceur ; parmi : @lanceur ; devient : @responsable reco]',
-    '[Réunion : Éclaircir le brief ; qui : @lanceur]',
+    '[Jalon : Brief éclairci]',
     '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
     '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; avec : @lanceur]',
     '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
@@ -263,16 +263,16 @@ test('A process written with tags is drawn as written, with what Portia understo
   for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
     await expect(page.locator('.react-flow__node-card', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
-  // Lot 2: a choice and a designation are built; « Réunion » is not yet.
+  // Lot 2: a choice and a designation are built; « Jalon » is not yet.
   await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).toContainText('→ @responsable reco');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).not.toContainText('Pas encore construit');
-  await expect(page.locator('.react-flow__node-card', { hasText: 'Éclaircir le brief' })).toContainText('Pas encore construit');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Brief éclairci' })).toContainText('Pas encore construit');
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
   await expect(page.getByText('8 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Le bloc « Réunion » n’est pas encore construit.' })).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Le bloc « Jalon » n’est pas encore construit.' })).toBeVisible();
   await expect(page.getByText('Le réglage « avec » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
@@ -947,5 +947,50 @@ test('The board by stage lines up the folders where their processes left them', 
   await expect(page.locator(`section[aria-label="${quote}"]`)).toContainText(`Orange ${stamp}`, { timeout: 30000 });
   await expect(page.locator('section[aria-label="Sans étape"]')).toContainText(`Wave ${stamp}`);
   await page.screenshot({ path: 'test-results/processes/39-tableau-a-la-main.png' });
+  expect(errors).toEqual([]);
+});
+
+// 08/11, lot 4: a meeting to hold and a document to bring, each a task the folder brings to an end.
+test('Meeting and Document wait for the folder, a meeting held elsewhere is closed by hand', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Brief ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'meet', type: 'meeting', label: 'Éclaircir le brief', config: { who: launcher, due_days: 3 }, x: 0, y: 0 },
+      { id: 'doc', type: 'document', label: 'Le brief signé', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'meet' }, { from: 'meet', to: 'doc' }, { from: 'doc', to: 'end' }],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const card = page.getByTestId('rf__node-meet');
+  await expect(card).toContainText('Réunion', { timeout: 30000 });
+  await expect(page.getByTestId('rf__node-doc')).toContainText('Document');
+  await card.click();
+  await expect(page.getByText('Une personne tient une réunion.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/40-reunion-document-dessin.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Réunion : Éclaircir le brief ; qui : @lanceur ; délai : 3 jours\]\n\[Document : Le brief signé ; qui : @lanceur\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const shown = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(shown).toContainText('en attente de la transcription de la réunion', { timeout: 30000 });
+
+  // Held outside Portia: its task closed by hand, the document is awaited next.
+  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.meet.task_id}`, { status: 'done' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await expect(page.locator('section', { hasText: 'Lancé le' }).first()).toContainText('en attente du document', { timeout: 30000 });
+  await page.locator('section', { hasText: 'Lancé le' }).first().screenshot({ path: 'test-results/processes/41-reunion-document-dossier.png' });
   expect(errors).toEqual([]);
 });

@@ -33,6 +33,8 @@ final class ProcessTags
         'at the same time' => 'together', 'in parallel' => 'together',
         'si' => 'if', 'if' => 'if',
         'pour chaque' => 'each', 'for each' => 'each',
+        'reunion' => 'meeting', 'meeting' => 'meeting',
+        'document' => 'document', 'deposer' => 'document',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -56,6 +58,7 @@ final class ProcessTags
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
         'phase' => 'phase',
+        'compte rendu' => 'report', 'report' => 'report',
         'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
@@ -473,7 +476,7 @@ final class ProcessTags
     private static function cannotHaveOthers(?string $type, array $step): bool
     {
         // 07/11: a task, a choice or a designation for several people gives a task to each.
-        $each = ['notify', 'task', 'choice', 'designate'];
+        $each = ['notify', 'task', 'choice', 'designate', 'meeting', 'document'];
 
         return !in_array($type, $each, true) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
     }
@@ -538,6 +541,9 @@ final class ProcessTags
                 break;
             case 'phase':
                 $step['phase'] = mb_substr($value, 0, 60);
+                break;
+            case 'report':
+                // A meeting's report is written on its own once it is transcribed (08/11).
                 break;
             case 'next':
                 $step['next'] = $value;

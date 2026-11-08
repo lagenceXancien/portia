@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each',
+        'together', 'if', 'each', 'meeting', 'document',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -221,7 +221,7 @@ class ProcessDrafts
         if (!empty($step['forbidden'])) {
             $kept['forbidden'] = array_map($who, array_slice((array) $step['forbidden'], 0, 12));
         }
-        if (in_array($type, ['notify', 'task', 'choice', 'designate'], true) && !empty($step['others'])) {
+        if (in_array($type, ['notify', 'task', 'choice', 'designate', 'meeting', 'document'], true) && !empty($step['others'])) {
             $kept['others'] = array_map($who, array_slice((array) $step['others'], 0, 11));
         }
 
@@ -239,7 +239,7 @@ class ProcessDrafts
         $named = (string) ($step['who'] ?? $step['position'] ?? '');
 
         return match ($type) {
-            'task' => [
+            'task', 'meeting', 'document' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
             ],
@@ -586,6 +586,8 @@ class ProcessDrafts
               [["answer", "id of the step to go to"], ...], at least two.
             - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
+            - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
+            - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").
