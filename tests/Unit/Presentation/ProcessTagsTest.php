@@ -192,6 +192,34 @@ final class ProcessTagsTest extends TestCase
         self::assertCount(5, $checked['nodes']);
     }
 
+    /** 08/11: « Pour chaque » repeats the blocks it holds, one after the other, then goes on by « Then ». */
+    public function testForEachHoldsTheBlocksItRepeats(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Entretiens ; au lancement, demander : candidats]
+            [Pour chaque : {candidats} ; à la suite
+              [Tâche : Appeler {candidats} ; qui : @lanceur]
+              [Tâche : Noter {candidats} ; qui : @lanceur]
+            ]
+            [Fin]
+            TEXT));
+        $byLabel = array_column($checked['nodes'], 'id', 'label');
+        $each = $checked['nodes'][1];
+        self::assertSame(['each', '{candidats}', ['list' => 'candidats', 'mode' => 'one_by_one']], [
+            $each['type'], $each['label'], $each['config'],
+        ]);
+        $arrows = array_map(
+            static fn (array $edge): string => $edge['from'] . ' ' . $edge['port'] . ' ' . $edge['to'],
+            $checked['edges'],
+        );
+        $call = $byLabel['Appeler {candidats}'];
+        $note = $byLabel['Noter {candidats}'];
+        self::assertContains($each['id'] . ' next ' . $call, $arrows);
+        self::assertContains($call . ' next ' . $note, $arrows);
+        self::assertContains($each['id'] . ' after ' . $byLabel[''], $arrows);
+        self::assertCount(0, array_filter($checked['edges'], static fn (array $edge): bool => $edge['from'] === $note));
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -200,10 +228,7 @@ final class ProcessTagsTest extends TestCase
             [Choix : Quelle BU ? ; qui : @DGA ; si « Corporate » → #brief ; si « Pas de suite » → #stop]
             [Tâche #brief : Lire le brief ; avec : @SP ; relance : tous les 3 jours]
             [Validation : Les visuels ; type : 2 sur 3 ; qui : @BUM, @DGA]
-            [Pour chaque : {candidat}
-              [Tâche : Plan média]
-              [Tâche : Visuels]
-            ]
+            [Réunion : Entretien]
             [Fin #stop]
             TEXT;
 
@@ -214,7 +239,7 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('choice', $nodes['Quelle BU ?']['type']);
         self::assertSame('task', $nodes['Lire le brief']['type']);
         self::assertSame('todo', $nodes['Les visuels']['type']);
-        self::assertSame('todo', $nodes['Pour chaque']['type']);
+        self::assertSame('todo', $nodes['Entretien']['type']);
         self::assertSame(2, count(array_keys($notes, 'todo', true)));
         // « Business Developer » is no position here, avec: noted, left out (relance is read since 06/11).
         self::assertGreaterThanOrEqual(3, count(array_keys($notes, 'warn', true)));

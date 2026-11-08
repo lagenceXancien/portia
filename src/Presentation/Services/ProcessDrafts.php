@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if',
+        'together', 'if', 'each',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -278,6 +278,7 @@ class ProcessDrafts
             ],
             'agent' => $this->agent($step, $label, $agents),
             'if' => (array) ($step['condition'] ?? []),
+            'each' => ['list' => (string) ($step['list'] ?? ''), 'mode' => (string) ($step['mode'] ?? 'together')],
             // Or an event of the folder, as the editor offers (27/10).
             'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
                 ? ['event' => $step['event']]
@@ -368,6 +369,8 @@ class ProcessDrafts
      * Each step leads to the next one unless it names where it goes; a yes / no step names
      * both (« yes » and « no »), the « no » usually going back to an earlier step. A block not
      * built yet keeps its named answers as labelled arrows.
+     *
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
     private function edges(array $nodes, array $steps): array
     {
@@ -392,7 +395,7 @@ class ProcessDrafts
             if ($nodes[$index]['type'] === 'together') {
                 $together[] = (string) ($stepOf($nodes[$index])['id'] ?? '');
             }
-            $group = (string) ($stepOf($nodes[$index])['in_race'] ?? '');
+            $group = (string) ($stepOf($nodes[$index])['in_race'] ?? $stepOf($nodes[$index])['in_each'] ?? '');
             if ($group !== '') {
                 $afterRace[$group] = $nodes[$index + 1]['id'] ?? null;
             }
@@ -409,6 +412,24 @@ class ProcessDrafts
             // The blocks of « at the same time » end where they are: it goes on once they are all over (07/11).
             if (in_array((string) ($step['in_race'] ?? ''), $together, true)) {
                 $following = null;
+            }
+            // The blocks of « for each » follow one another, and the last ends there (08/11).
+            $each = (string) ($step['in_each'] ?? '');
+            if ($each !== '') {
+                $following = ($nodes[$index + 1]['id'] ?? null) === ($afterRace[$each] ?? null)
+                    ? null
+                    : ($nodes[$index + 1]['id'] ?? null);
+            }
+            if ($node['type'] === 'each') {
+                $first = $byKey[(string) (($step['body'] ?? [])[0] ?? '')] ?? null;
+                if ($first !== null) {
+                    $edges[] = ['from' => $node['id'], 'to' => $first, 'port' => 'next'];
+                }
+                $after = $target((string) ($step['then'] ?? ''), $afterRace[(string) $step['id']] ?? null, $node['label']);
+                if ($after !== null) {
+                    $edges[] = ['from' => $node['id'], 'to' => $after, 'port' => 'after'];
+                }
+                continue;
             }
             if (in_array($node['type'], ['race', 'together'], true)) {
                 foreach ((array) ($step['rivals'] ?? []) as $rival) {

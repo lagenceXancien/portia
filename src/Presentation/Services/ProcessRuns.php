@@ -26,6 +26,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  * Branches run side by side; a block reached again (a « no » looping back) starts again.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.StaticAccess)
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  * @SuppressWarnings(PHPMD.TooManyMethods)
@@ -37,6 +38,8 @@ class ProcessRuns
     public const STAGE = 'folder_stage';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
     private const MAX_REPEATS = 20;
+    /** « For each » (08/11) goes through this many items at most. */
+    private const MAX_ITEMS = 20;
     /** Processes that start one another at their end (07/11): a chain this long is a loop, it stops. */
     private const MAX_CHAIN = 10;
 
@@ -486,7 +489,7 @@ class ProcessRuns
                 continue;
             }
             $node = $run['payload']['nodes'][$nodeId];
-            $port = $node['type'] === ProcessTemplates::TOGETHER
+            $port = in_array($node['type'], [ProcessTemplates::TOGETHER, ProcessTemplates::EACH], true)
                 ? self::allOver($run, $nodeId)
                 : $this->steps->outcome($node, $step, [$folder, $taskFolder]);
             if ($port !== null) {
@@ -497,6 +500,7 @@ class ProcessRuns
         return $ended;
     }
 
+    /** @SuppressWarnings(PHPMD.CyclomaticComplexity) */
     private function leave(
         array $run,
         string $nodeId,
@@ -522,6 +526,11 @@ class ProcessRuns
             $run['payload']['steps'][$nodeId] = $passed + $run['payload']['steps'][$nodeId];
 
             return $run;
+        }
+        // « For each », one after the other (08/11): the next item starts once the last one is over.
+        $step = $run['payload']['steps'][$nodeId];
+        if ($port === 'after' && isset($step['items']) && $step['started'] < count($step['items'])) {
+            return $this->repeat($run, $nodeId, $folder, $taskFolder, $launcher);
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;
@@ -560,9 +569,93 @@ class ProcessRuns
         }
         $run['payload']['steps'][$nodeId] += $started;
 
-        return $node['type'] === ProcessTemplates::TOGETHER
-            ? $this->fork($run, $nodeId, $folder, $taskFolder, $launcher)
-            : $run;
+        return match ($node['type']) {
+            ProcessTemplates::TOGETHER => $this->fork($run, $nodeId, $folder, $taskFolder, $launcher),
+            ProcessTemplates::EACH => $this->repeat($this->items($run, $nodeId), $nodeId, $folder, $taskFolder, $launcher),
+            default => $run,
+        };
+    }
+
+    /**
+     * « For each » reached (08/11): the items of its list, as answered at launch. The blocks it repeats are
+     * kept aside on the block the first time, and no longer reached from it: only their copies run.
+     */
+    private function items(array $run, string $nodeId): array
+    {
+        $node = $run['payload']['nodes'][$nodeId];
+        if (!isset($node['body'])) {
+            $edges = $run['payload']['edges'];
+            $node['body'] = ProcessTemplates::body($nodeId, $edges);
+            $node['entries'] = array_values(array_column(array_filter(
+                $edges,
+                static fn (array $edge): bool => $edge['from'] === $nodeId && $edge['port'] === 'next',
+            ), 'to'));
+            $run['payload']['nodes'][$nodeId] = $node;
+            $run['payload']['edges'] = array_values(array_filter(
+                $edges,
+                static fn (array $edge): bool => $edge['from'] !== $nodeId || $edge['port'] !== 'next',
+            ));
+        }
+        $list = '';
+        foreach ((array) ($run['payload']['answers'] ?? []) as $answer) {
+            if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $node['config']['list'])) {
+                $list = (string) $answer['value'];
+            }
+        }
+        $items = array_values(array_unique(array_filter(array_map(
+            'trim',
+            preg_split('/\R|[,;]/u', $list) ?: [],
+        ), static fn (string $item): bool => $item !== '')));
+        $run['payload']['steps'][$nodeId] += [
+            'items' => array_slice($items, 0, self::MAX_ITEMS), 'started' => 0, 'branches' => [],
+        ];
+
+        return $run;
+    }
+
+    /**
+     * The next items of a « For each »: all of them at once, or the next one alone. Each gets a copy of
+     * the blocks, its {list} written as the item, joined to the block by an arrow « each » never followed.
+     */
+    private function repeat(
+        array $run,
+        string $nodeId,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        $node = $run['payload']['nodes'][$nodeId];
+        $step = $run['payload']['steps'][$nodeId];
+        $last = $node['config']['mode'] === 'one_by_one' ? $step['started'] + 1 : count($step['items']);
+        $last = min($last, count($step['items']));
+        $entries = [];
+        for ($index = $step['started']; $index < $last; ++$index) {
+            $suffix = '~' . $step['count'] . '.' . ($index + 1);
+            $answers = [['label' => $node['config']['list'], 'type' => 'text', 'value' => $step['items'][$index]]];
+            foreach ($node['body'] as $blockId) {
+                $copy = ProcessSteps::filled($run['payload']['nodes'][$blockId], $answers);
+                $run['payload']['nodes'][$blockId . $suffix] = [
+                    'id' => $blockId . $suffix, 'item' => $step['items'][$index], 'each' => $nodeId,
+                ] + $copy;
+            }
+            foreach ($run['payload']['edges'] as $edge) {
+                if (in_array($edge['from'], $node['body'], true)) {
+                    $run['payload']['edges'][] = ['from' => $edge['from'] . $suffix, 'to' => $edge['to'] . $suffix]
+                        + $edge;
+                }
+            }
+            foreach ($node['entries'] as $entry) {
+                $run['payload']['edges'][] = ['from' => $nodeId, 'to' => $entry . $suffix, 'port' => 'each'];
+                $entries[] = $entry . $suffix;
+            }
+        }
+        $run['payload']['steps'][$nodeId]['started'] = $last;
+        $run['payload']['steps'][$nodeId]['branches'] = $entries;
+        foreach ($entries as $entry) {
+            $run = $this->activate($run, $entry, $folder, $taskFolder, $launcher);
+        }
+
+        return $run;
     }
 
     /** « At the same time » (07/11): its branches start, and it waits on them, still active. */

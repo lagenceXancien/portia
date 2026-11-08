@@ -272,4 +272,29 @@ describe('process text', () => {
         expect(lines[open + 3]).toBe(']');
         expect(lines[open + 4]).toMatch(/^\[End/);
     });
+
+    it('writes the blocks « For each » repeats inside it, one after the other (08/11)', () => {
+        const who = { type: 'launcher' };
+        const text = toText({
+            name: 'Interviews', ask: [{ label: 'candidates', type: 'text' }],
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'x', type: 'each', label: '{candidates}', config: { list: 'candidates', mode: 'one_by_one' } },
+                { id: 'c', type: 'task', label: 'Call {candidates}', config: { who } },
+                { id: 'n', type: 'task', label: 'Note {candidates}', config: { who } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'x', port: 'next' }, { from: 'x', to: 'c', port: 'next' }, { from: 'c', to: 'n', port: 'next' },
+                { from: 'x', to: 'e', port: 'after' },
+            ],
+        }, choices, agents);
+        const lines = text.split('\n');
+        const open = lines.indexOf('[For each : {candidates} ; one after the other');
+        expect(open).toBeGreaterThan(0);
+        expect(lines[open + 1]).toBe('  [Task : Call {candidates} ; who : @launcher]');
+        expect(lines[open + 2]).toBe('  [Task : Note {candidates} ; who : @launcher]');
+        expect(lines[open + 3]).toBe(']');
+        expect(lines[open + 4]).toMatch(/^\[End/);
+    });
 });

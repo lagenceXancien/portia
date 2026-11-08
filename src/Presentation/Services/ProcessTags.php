@@ -32,6 +32,7 @@ final class ProcessTags
         'en meme temps' => 'together', 'en parallele' => 'together',
         'at the same time' => 'together', 'in parallel' => 'together',
         'si' => 'if', 'if' => 'if',
+        'pour chaque' => 'each', 'for each' => 'each',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -271,6 +272,7 @@ final class ProcessTags
         return null;
     }
 
+    /** @SuppressWarnings(PHPMD.ExcessiveMethodLength) */
     private static function step(string $tag, string $then, array &$read): ?array
     {
         $raw = '[' . $tag . ']' . ($then !== '' ? ' → #' . $then : '');
@@ -282,6 +284,11 @@ final class ProcessTags
         $ref = $head[2] ?? '';
         $label = trim($head[3] ?? '');
         $type = self::BLOCKS[self::plain($title)] ?? null;
+        if ($type === 'each') {
+            $inside = (string) preg_replace('/^[^:\[]*:/u', '', $tag, 1);
+
+            return self::each($raw, [$title, $ref, $then], $inside, $read);
+        }
         if ($type === 'race' || $type === 'together') {
             // The blocks inside may be split by « ; » too: read all that follows the first « : ».
             $inside = (string) preg_replace('/^[^:\[]*:/u', '', $tag, 1);
@@ -415,6 +422,50 @@ final class ProcessTags
             'id' => $group, 'type' => $type, 'label' => self::unquote($label),
             'then' => $type === 'together' ? $then : '', 'tag' => $raw,
             'rivals' => array_column($children, 'id'), 'children' => $children,
+        ];
+    }
+
+    /**
+     * « For each » (08/11): `[Pour chaque : {candidats} ; en même temps [..] [..]]`. The blocks inside follow
+     * one another for each item; « à la suite » takes the items one after the other.
+     *
+     * @param array{0: string, 1: string, 2: string} $head the title, the mark and the arrow after the tag
+     */
+    private static function each(string $raw, array $head, string $inside, array &$read): array
+    {
+        [$title, $ref, $then] = $head;
+        static $count = 0;
+        $group = $ref !== '' ? $ref : 'each-' . ++$count;
+        $words = '';
+        $children = [];
+        foreach (self::pieces($inside) as $piece) {
+            if (isset($piece['prose'])) {
+                $words .= $children === [] ? $piece['prose'] : '';
+                continue;
+            }
+            $child = self::step($piece['tag'], $piece['then'], $read);
+            if ($child === null) {
+                continue;
+            }
+            unset($child['children']);
+            $child['id'] = $child['id'] !== '' ? $child['id'] : $group . '-' . count($children);
+            $child['in_each'] = $group;
+            $children[] = $child;
+        }
+        $list = preg_match('/\{([^{}\n]{1,60})\}/u', $words, $match) ? trim($match[1]) : '';
+        if ($list === '' || $children === []) {
+            $why = __('“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it.', [
+                ':tag' => $title,
+            ]);
+
+            return self::todo($raw, $title, $ref, $then, [], $why, $read, trim($words, " \t\n;"));
+        }
+        $inTurn = preg_match('/suite|l.un apr[eè]s l.autre|one after|in turn|one by one/iu', $words) === 1;
+
+        return [
+            'id' => $group, 'type' => 'each', 'label' => '{' . $list . '}', 'then' => $then, 'tag' => $raw,
+            'list' => $list, 'mode' => $inTurn ? 'one_by_one' : 'together',
+            'body' => array_column($children, 'id'), 'children' => $children,
         ];
     }
 

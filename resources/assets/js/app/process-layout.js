@@ -17,12 +17,12 @@ const FORKS = ['race', 'together'];
 export function mainPort(type) {
     if (type === 'approval' || type === 'client' || type === 'if') return 'yes';
     if (type === 'choice') return 'option-0';
-    if (type === 'together') return 'after';
+    if (type === 'together' || type === 'each') return 'after';
     return 'next';
 }
 
 /** True when a block may be moved or copied alone: it has a single way on. */
-export const isLinear = (type) => !['approval', 'client', 'if', 'choice', 'race', 'together', 'start', 'end'].includes(type);
+export const isLinear = (type) => !['approval', 'client', 'if', 'choice', 'race', 'together', 'each', 'start', 'end'].includes(type);
 
 /** The ways out of a block, in order: each with where it leads, if anywhere. */
 export function slotsOf(node, edges) {
@@ -39,6 +39,8 @@ function ways(node, edges) {
     if (node.type === 'choice') {
         return (node.config?.options || []).map((option, index) => ({ port: `option-${index}`, to: to(`option-${index}`), option }));
     }
+    // « For each » (08/11): the blocks it repeats, beside, then « Then ».
+    if (node.type === 'each') return [{ port: 'next', to: to('next'), branch: true }, { port: 'after', to: to('after'), after: true }];
     const nexts = out.filter((edge) => edge.port === 'next');
     if (FORKS.includes(node.type) || nexts.length > 1) {
         // Each branch, then always one more « + » to add a branch; never fewer than two for a fork.
@@ -189,6 +191,7 @@ export function blankConfig(kind) {
         choice: { ...launcher, options: ['', ''] },
         designate: { ...launcher, among: [{ type: 'launcher' }], becomes: '' },
         if: { question: '', op: '=', value: '' },
+        each: { list: '', mode: 'together' },
     }[kind] || {};
 }
 
@@ -286,6 +289,7 @@ export function unfinished(node) {
     case 'choice': return (config.options || []).filter((option) => option.trim()).length < 2 || nobody(config.who);
     case 'designate': return !config.becomes || nobody(config.who);
     case 'if': return !config.question;
+    case 'each': return !config.list;
     case 'task': case 'approval': case 'notify': return nobody(config.who);
     default: return false;
     }

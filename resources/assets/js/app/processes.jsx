@@ -15,7 +15,7 @@ import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, approvalModes, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText } from './process-blocks.js';
+import { BLOCKS, approvalModes, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
 import { CARD, LEAF, copy, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
@@ -46,6 +46,7 @@ function summary(node, choices, agents) {
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
     case 'designate': return config.becomes ? '→ @' + config.becomes : '';
     case 'if': return __('Decided alone, from the form');
+    case 'each': return eachModes()[config.mode] || '';
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
     case 'client': return p__('process', 'Waiting for the client');
     case 'wait': {
@@ -387,6 +388,35 @@ function IfField({ config, ask, onChange }) {
     );
 }
 
+/** What « For each » goes through (08/11): a question of the form at launch, and at what pace. */
+function EachField({ config, ask, onChange }) {
+    const asked = ask.filter((question) => question.label.trim() && question.type !== 'yesno');
+    const same = (left, right) => (left || '').trim().toLowerCase() === (right || '').trim().toLowerCase();
+    const question = asked.find((one) => same(one.label, config.list));
+    const set = (changes) => onChange({ ...config, ...changes });
+    if (!asked.length) {
+        return <p className="text-xs text-failure">{__('Add a question to the form of the start first: « For each » goes through its answer.')}</p>;
+    }
+    return (
+        <>
+            <div className="flex flex-col gap-2">
+                <label className="label">{p__('label', 'Goes through')}</label>
+                <select className="input nodrag" value={question?.label || ''} onChange={(event) => set({ list: event.target.value })}>
+                    <option value="">{__('Choose…')}</option>
+                    {asked.map((one) => <option key={one.label} value={one.label}>{one.label}</option>)}
+                </select>
+                <p className="text-xs text-content-dimmed">{__('Answered as a list: one item per line, or separated by commas. Write {:name} in the blocks it repeats: it becomes the item.', { ':name': question?.label || __('the question') })}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+                <label className="label">{p__('label', 'Pace')}</label>
+                <select className="input nodrag" value={config.mode || 'together'} onChange={(event) => set({ mode: event.target.value })}>
+                    {Object.entries(eachModes()).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}
+                </select>
+            </div>
+        </>
+    );
+}
+
 /** The settings of the chosen block, beside the canvas. */
 function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, onChange, onRemove, onRemoveOption }) {
     const { kind, label, config } = node.data;
@@ -436,8 +466,9 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     </div>
                 </>
             )}
+            {kind === 'each' && head && <EachField config={config} ask={head.ask} onChange={(next) => onChange({ config: next, label: next.list ? `{${next.list}}` : '' })} />}
             {kind === 'if' && head && <IfField config={config} ask={head.ask} onChange={(next) => onChange({ config: next, label: conditionText(next) })} />}
-            {!['start', 'end', 'todo', 'if'].includes(kind) && (
+            {!['start', 'end', 'todo', 'if', 'each'].includes(kind) && (
                 <div className="flex flex-col gap-2">
                     <label className="label">{p__('label', 'Name')}</label>
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />

@@ -48893,3 +48893,55 @@ msgstr "Un délai ou un réglage pour toute une phase n’est pas encore constru
 
 msgid "The phase “:name” holds no block: left out."
 msgstr "La phase « :name » ne contient aucun bloc : laissée de côté."
+
+msgid "Repeats the blocks of its first arrow for each item of a list answered at launch: at the same time, or one after the other. Its « Then » arrow goes on once they are all over."
+msgstr "Répète les blocs de sa première flèche pour chaque élément d’une liste répondue au lancement : en même temps, ou l’un après l’autre. Sa flèche « Puis » continue quand tout est fini."
+
+msgctxt "process-block"
+msgid "For each"
+msgstr "Pour chaque"
+
+msgid "All at the same time"
+msgstr "Tous en même temps"
+
+msgid "One after the other"
+msgstr "L’un après l’autre"
+
+msgid "Add a question to the form of the start first: « For each » goes through its answer."
+msgstr "Ajoutez d’abord une question à la fiche du départ : « Pour chaque » parcourt sa réponse."
+
+msgctxt "label"
+msgid "Goes through"
+msgstr "Parcourt"
+
+msgid "Answered as a list: one item per line, or separated by commas. Write {:name} in the blocks it repeats: it becomes the item."
+msgstr "Répondue en liste : un élément par ligne, ou séparés par des virgules. Écrivez {:name} dans les blocs répétés : il devient l’élément."
+
+msgid "the question"
+msgstr "la question"
+
+msgctxt "process-tag"
+msgid "at the same time"
+msgstr "en même temps"
+
+msgctxt "process-tag"
+msgid "one after the other"
+msgstr "à la suite"
+
+msgid ":started of :count started"
+msgstr ":started sur :count lancés"
+
+msgid "Choose the list a « For each » block goes through."
+msgstr "Choisissez la liste que parcourt le bloc « Pour chaque »."
+
+msgid "Give “:label” the blocks it repeats, on its first arrow."
+msgstr "Donnez à « :label » les blocs qu’il répète, sur sa première flèche."
+
+msgid "The blocks “:label” repeats hold no End and no other « For each »."
+msgstr "Les blocs que répète « :label » ne contiennent ni Fin ni autre « Pour chaque »."
+
+msgid "The blocks “:label” repeats lead only to one another; what follows goes on its « Then » arrow."
+msgstr "Les blocs que répète « :label » ne mènent qu’entre eux ; la suite part de sa flèche « Puis »."
+
+msgid "“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it."
+msgstr "« :tag » a besoin d’une {liste} répondue au lancement, et des blocs qu’il répète écrits à l’intérieur."

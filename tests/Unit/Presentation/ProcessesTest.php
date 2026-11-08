@@ -883,6 +883,51 @@ final class ProcessesTest extends TestCase
         $this->assertSame(['stage' => 'Devis', 'process' => 'Prospect'], array_slice($runs->stageOf($folder), 0, 2));
     }
 
+    /**
+     * 08/11: « For each » copies its blocks for each item of the list answered at launch, with the item in
+     * their name: all at once, or one after the other; it goes on once they are all over.
+     */
+    public function testForEachRepeatsItsBlocksForEachItem(): void
+    {
+        foreach (['together' => 2, 'one_by_one' => 1] as $mode => $atOnce) {
+            [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+            $done = [];
+            $steps->method('start')->willReturn([]);
+            $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$done): ?string {
+                return match ($node['type']) {
+                    'end' => 'end',
+                    'task' => in_array($node['label'], $done, true) ? 'next' : null,
+                    default => 'next',
+                };
+            });
+            $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+                'name' => 'Entretiens', 'ask' => [['label' => 'Candidats', 'type' => 'text']],
+                'nodes' => [
+                    self::node('start', 'start'),
+                    ['id' => 'each', 'type' => 'each', 'config' => ['list' => 'candidats', 'mode' => $mode]],
+                    ['id' => 'call', 'type' => 'task', 'label' => 'Appeler {candidats}', 'config' => ['who' => ['type' => 'launcher']]],
+                    self::node('end', 'end'),
+                ],
+                'edges' => [
+                    ['from' => 'start', 'to' => 'each'], ['from' => 'each', 'to' => 'call', 'port' => 'next'],
+                    ['from' => 'each', 'to' => 'end', 'port' => 'after'],
+                ],
+            ]);
+            $run = $runs->launch($process['id'], $folder, $owner, answers: ['Candidats' => "Awa, Kofi\nAwa"]);
+            $active = static fn (array $run): array => array_values(array_map(
+                static fn (string $nodeId): string => $run['payload']['nodes'][$nodeId]['label'],
+                array_keys(array_filter($run['payload']['steps'], static fn (array $step): bool => $step['status'] === 'active')),
+            ));
+            $this->assertSame(array_slice(['{candidats}', 'Appeler Awa', 'Appeler Kofi'], 0, 1 + $atOnce), $active($run), $mode);
+
+            $done[] = 'Appeler Awa';
+            $run = $runs->advance($run);
+            $this->assertSame(['{candidats}', 'Appeler Kofi'], $active($run), $mode);
+            $done[] = 'Appeler Kofi';
+            $this->assertSame('done', $runs->advance($run)['status'], $mode);
+        }
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {
