@@ -987,6 +987,40 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: Portia proposes from what happened on the folders, never below two of them. */
+    public function testPortiaProposesFromTheFoldersTheProcessRanOn(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $workspace = (string) $folder->getWorkspace()->getId();
+        $suggestions = new \Presentation\Services\ProcessSuggestions($store);
+        $run = static fn (array $steps, array $nodes = []): array => $store->create(
+            ProcessRuns::KIND,
+            $workspace,
+            (string) $owner->getId(),
+            bin2hex(random_bytes(6)),
+            [
+                'process_id' => 'p1',
+                'nodes' => $nodes + [
+                    'laptop' => ['id' => 'laptop', 'type' => 'task', 'label' => 'Ordinateur', 'config' => ['optional' => true]],
+                    'reco' => ['id' => 'reco', 'type' => 'task', 'label' => 'Reco', 'config' => ['due_days' => 1]],
+                ],
+                'steps' => $steps,
+            ],
+        );
+        $late = ['status' => 'done', 'started_at' => 0, 'ended_at' => 3 * 86400];
+        $run(['laptop' => ['status' => 'done', 'skipped' => ['by' => 'A']], 'reco' => $late]);
+        self::assertSame([], $suggestions->forProcess('p1', $workspace));
+
+        $added = ['x' => ['id' => 'x', 'type' => 'task', 'label' => 'Appeler', 'added' => ['by' => 'A'], 'config' => []]];
+        $run(['laptop' => ['status' => 'done', 'skipped' => ['by' => 'B']], 'reco' => $late + ['count' => 2]], $added);
+        $run(['laptop' => ['status' => 'done'], 'reco' => ['status' => 'done', 'started_at' => 0, 'ended_at' => 60]], $added);
+        $kinds = array_column($suggestions->forProcess('p1', $workspace), 'kind');
+        sort($kinds);
+        self::assertSame(['added', 'back', 'late', 'skipped'], $kinds);
+        self::assertSame([], $suggestions->forProcess('other', $workspace));
+    }
+
     /** 08/11: a step added to one folder's run, before a step not reached yet; the model stays as drawn. */
     public function testAStepIsAddedToARunningFolderOnly(): void
     {

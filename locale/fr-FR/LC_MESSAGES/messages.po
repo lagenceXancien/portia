@@ -49238,3 +49238,28 @@ msgstr "La personne qui a lancé"
 
 msgid "Me"
 msgstr "Moi"
+
+msgid "“:step” was skipped in :count folders out of :total: take it out of the process?"
+msgstr "« :step » a été passée dans :count dossiers sur :total : la retirer du processus ?"
+
+msgid "“:step” was asked for in :count folders out of :total: make it a usual step?"
+msgstr "« :step » a été demandée dans :count dossiers sur :total : en faire une étape habituelle ?"
+
+msgid "“:step” came back in :count folders out of :total: say better what is expected the first time?"
+msgstr "« :step » est revenue dans :count dossiers sur :total : mieux dire ce qui est attendu dès la première fois ?"
+
+msgid "“:step” took longer than its :due days in :count folders out of :total: give it more time?"
+msgstr "« :step » a dépassé ses :due jours dans :count dossiers sur :total : lui donner plus de temps ?"
+
+msgid "“:step” stopped the process in :count folders out of :total: look at who it is given to."
+msgstr "« :step » a arrêté le processus dans :count dossiers sur :total : vérifier à qui elle est donnée."
+
+msgid "“:step” was added by hand in :count folders: draw it in the process?"
+msgstr "« :step » a été ajoutée à la main dans :count dossiers : la dessiner dans le processus ?"
+
+msgctxt "button"
+msgid "What Portia proposes"
+msgstr "Ce que Portia propose"
+
+msgid "Not enough folders yet: Portia proposes once the process has run on at least two."
+msgstr "Pas encore assez de dossiers : Portia propose dès que le processus a tourné sur au moins deux."
