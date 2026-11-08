@@ -381,6 +381,43 @@ class ProcessRuns
         return $this->advance($run);
     }
 
+    /** An optional step skipped by hand (08/11): its tasks closed, the process goes on. */
+    public function skip(array $run, string $nodeId, UserEntity $person): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if (
+            $run['status'] !== 'active' || ($step['status'] ?? '') !== 'active'
+            || empty($run['payload']['nodes'][$nodeId]['config']['optional'])
+        ) {
+            throw new ValidationException(__('This step can no longer be skipped.'), 'node');
+        }
+        $run['payload']['steps'][$nodeId]['skipped'] = ['by' => self::nameOf($person), 'at' => time()];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+
+        return $run;
+    }
+
+    /** An « on demand » step asked for before it is reached (08/11), or no longer. */
+    public function ask(array $run, string $nodeId, bool $asked): array
+    {
+        if (
+            $run['status'] !== 'active' || empty($run['payload']['nodes'][$nodeId]['config']['on_demand'])
+            || isset($run['payload']['steps'][$nodeId])
+        ) {
+            throw new ValidationException(__('This step is already reached.'), 'node');
+        }
+        $list = array_values(array_diff((array) ($run['payload']['asked'] ?? []), [$nodeId]));
+        $run['payload']['asked'] = $asked ? [...$list, $nodeId] : $list;
+
+        return $this->store->save($run);
+    }
+
+    private static function nameOf(UserEntity $person): string
+    {
+        return trim($person->getFirstName()->value . ' ' . $person->getLastName()->value);
+    }
+
     /** A task given by a run changed: the run moves on at once. Its trouble is never the task's. */
     public function taskChanged(WorkFolderTaskEntity $task): void
     {
@@ -442,7 +479,7 @@ class ProcessRuns
                 static fn (array $node): array => ProcessSteps::filled($node, (array) ($payload['answers'] ?? [])),
                 $payload['nodes'],
             )),
-            'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [],
+            'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
             'steps' => (object) $payload['steps'], 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
         ];
@@ -629,6 +666,12 @@ class ProcessRuns
             return $this->block($run, $nodeId, 'loop_limit', $taskFolder, $launcher);
         }
         $node = $run['payload']['nodes'][$nodeId];
+        // « On demand » (08/11): left out unless someone asked for it in the folder.
+        if (!empty($node['config']['on_demand']) && !in_array($nodeId, (array) ($run['payload']['asked'] ?? []), true)) {
+            $run['payload']['steps'][$nodeId]['not_asked'] = true;
+
+            return $run;
+        }
         try {
             $started = in_array($node['type'], ['agent', 'folder'], true)
                 ? $this->steps->start($run, $node, $folder, $launcher)

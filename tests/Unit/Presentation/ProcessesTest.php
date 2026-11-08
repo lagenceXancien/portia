@@ -979,6 +979,55 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: an optional step is skipped by hand; an on-demand one is left out unless asked for. */
+    public function testOptionalAndOnDemandSteps(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step): ?string {
+            if (isset($step['skipped']) || !empty($step['not_asked'])) {
+                return 'next';
+            }
+
+            return match ($node['type']) {
+                'end' => 'end',
+                'start', 'milestone' => 'next',
+                default => null,
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Arrivée',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('laptop', 'task', ['who' => ['type' => 'launcher'], 'optional' => true]),
+                self::node('extra', 'task', ['who' => ['type' => 'launcher'], 'on_demand' => true]),
+                self::node('mark', 'milestone'),
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'laptop'], ['from' => 'laptop', 'to' => 'extra'],
+                ['from' => 'extra', 'to' => 'mark'], ['from' => 'mark', 'to' => 'end'],
+            ],
+        ]);
+        self::assertTrue($process['nodes'][1]['config']['optional']);
+        self::assertTrue($process['nodes'][2]['config']['on_demand']);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['laptop']['status']);
+
+        $asked = $runs->ask($run, 'extra', true);
+        self::assertSame(['extra'], $asked['payload']['asked']);
+        $run = $runs->ask($asked, 'extra', false);
+        $run = $runs->skip($run, 'laptop', $owner);
+        self::assertSame('done', $run['payload']['steps']['laptop']['status']);
+        self::assertArrayHasKey('skipped', $run['payload']['steps']['laptop']);
+        self::assertTrue($run['payload']['steps']['extra']['not_asked']);
+        self::assertSame('done', $run['payload']['steps']['mark']['status']);
+        self::assertSame('done', $run['status']);
+
+        $this->expectException(ValidationException::class);
+        $runs->skip($run, 'laptop', $owner);
+    }
+
     /** 08/11: « Client presentation » goes on once a presentation of the folder is sent for review. */
     public function testTheClientPresentationGoesOnOnceSent(): void
     {

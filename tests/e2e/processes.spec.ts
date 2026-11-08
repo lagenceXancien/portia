@@ -251,7 +251,7 @@ test('A process written with tags is drawn as written, with what Portia understo
     `[Processus : ${name}]`,
     '[Tâche #dossier : Créer le dossier ; qui : @lanceur ; délai : 1 jour]',
     '[Désigner : Qui mène la reco ? ; qui : @lanceur ; parmi : @lanceur ; devient : @responsable reco]',
-    '[Jalon : Brief éclairci]',
+    '[Sous-processus : Brief éclairci]',
     '[Choix : Quelle BU ? ; si « Corporate » → #reco ; si « Pas de suite » → #stop]',
     '[Tâche #reco : Écrire la recommandation ; qui : @lanceur ; délai : 3 semaines ; avec : @lanceur]',
     '[Validation : Valider la reco ; qui : @lanceur ; si non → #reco]',
@@ -263,7 +263,7 @@ test('A process written with tags is drawn as written, with what Portia understo
   for (const label of ['Créer le dossier', 'Écrire la recommandation', 'Valider la reco', '2 jours']) {
     await expect(page.locator('.react-flow__node-card', { hasText: label })).toBeVisible({ timeout: 30000 });
   }
-  // Lot 2: a choice and a designation are built; « Jalon » is not yet.
+  // Lot 2: a choice and a designation are built; « Sous-processus » is not yet.
   await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).toContainText('Pas de suite');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Quelle BU ?' })).not.toContainText('Pas encore construit');
   await expect(page.locator('.react-flow__node-card', { hasText: 'Qui mène la reco ?' })).toContainText('→ @responsable reco');
@@ -272,7 +272,7 @@ test('A process written with tags is drawn as written, with what Portia understo
   await expect(page.getByPlaceholder('Nom du processus')).toHaveValue(name);
   await expect(page.getByText('Ce que Portia a compris')).toBeVisible();
   await expect(page.getByText('8 blocs lus dans les balises, 0 dessinés par l’IA à partir des phrases.')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Le bloc « Jalon » n’est pas encore construit.' })).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Le bloc « Sous-processus » n’est pas encore construit.' })).toBeVisible();
   await expect(page.getByText('Le réglage « avec » de « Tâche » n’est pas encore construit : laissé de côté.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
@@ -1128,5 +1128,47 @@ test('The Client presentation block waits for a presentation sent, prepared from
   await run.screenshot({ path: 'test-results/processes/47-presentation-client.png' });
   await run.getByRole('button', { name: 'Préparer la présentation' }).click();
   await expect(page).toHaveURL(/\/app\/presentations\//, { timeout: 30000 });
+  expect(errors).toEqual([]);
+});
+
+test('An optional step is skipped and an on-demand one asked for in the folder; a milestone is ticked', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Arrivée ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'laptop', type: 'task', label: 'Commander un ordinateur', config: { who: launcher, optional: true }, x: 0, y: 0 },
+      { id: 'crm', type: 'task', label: 'Former au CRM', config: { who: launcher, on_demand: true }, x: 0, y: 0 },
+      { id: 'mark', type: 'milestone', label: 'Accueil fini', x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'laptop' }, { from: 'laptop', to: 'crm' }, { from: 'crm', to: 'mark' }, { from: 'mark', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-laptop')).toContainText('facultative', { timeout: 30000 });
+  await expect(page.getByTestId('rf__node-crm')).toContainText('à la demande');
+  await expect(page.getByTestId('rf__node-mark')).toContainText('Jalon');
+  await page.getByTestId('rf__node-laptop').click();
+  await expect(page.getByLabel('Facultative : peut être passée dans le dossier')).toBeChecked();
+  await page.screenshot({ path: 'test-results/processes/48-facultatif-dessin.png' });
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('À la demande : pas demandée', { timeout: 30000 });
+  await run.getByRole('button', { name: 'Demander cette étape' }).click();
+  await expect(run).toContainText('Demandée', { timeout: 30000 });
+  await run.screenshot({ path: 'test-results/processes/49-facultatif-dossier.png' });
+  await run.getByRole('button', { name: 'Passer cette étape' }).click();
+  await expect(run).toContainText('Passée par', { timeout: 30000 });
+  await expect(run.getByRole('button', { name: 'Passer cette étape' })).toHaveCount(0);
+  await run.screenshot({ path: 'test-results/processes/50-facultatif-passee.png' });
   expect(errors).toEqual([]);
 });
