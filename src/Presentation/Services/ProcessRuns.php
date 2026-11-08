@@ -145,31 +145,49 @@ class ProcessRuns
         if ($stage === '') {
             return;
         }
-        $folderId = (string) $run['payload']['folder_id'];
         $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
-        $key = 'folder-stage:' . $folderId;
-        $record = $this->store->create(
-            self::STAGE,
-            $run['workspace_id'],
-            $run['owner_id'],
-            $key,
+        $this->placed($run['workspace_id'], $run['owner_id'], (string) $run['payload']['folder_id'], $payload);
+    }
+
+    /**
+     * The stage of a folder set by hand (08/11), from the board: until a process sets another. Empty: none.
+     *
+     * @return array{stage: string, process: string, by: string, at: int}|null
+     */
+    public function setStage(WorkFolderEntity $folder, UserEntity $person, string $stage): ?array
+    {
+        $payload = [
+            'stage' => mb_substr(trim($stage), 0, 60), 'process' => '',
+            'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
+        ];
+        $this->placed(
+            (string) $folder->getWorkspace()->getId(),
+            (string) $person->getId(),
+            (string) $folder->getId(),
             $payload,
-            $folderId,
-            'active',
         );
+
+        return $this->stageOf($folder);
+    }
+
+    /** The one record that says where a folder stands, created or rewritten. */
+    private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
+    {
+        $key = 'folder-stage:' . $folderId;
+        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $payload, $folderId, 'active');
         if ($record['payload'] !== $payload) {
             $record['payload'] = $payload;
             $this->store->save($record);
         }
     }
 
-    /** @return array{stage: string, process: string, at: int}|null where the folder stands, if a process said */
+    /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */
     public function stageOf(WorkFolderEntity $folder): ?array
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $record = $this->store->byKey(self::STAGE, $workspaceId, 'folder-stage:' . $folder->getId());
 
-        return $record['payload'] ?? null;
+        return ($record['payload']['stage'] ?? '') === '' ? null : $record['payload'];
     }
 
     /**
@@ -182,7 +200,9 @@ class ProcessRuns
     {
         $folders = [];
         foreach ($this->store->list(self::STAGE, $workspaceId, null, 500) as $record) {
-            $folders[(string) $record['parent_id']] = $record['payload'];
+            if (($record['payload']['stage'] ?? '') !== '') {
+                $folders[(string) $record['parent_id']] = $record['payload'];
+            }
         }
         $stages = ProcessTemplates::stages($this->templates->all($workspaceId));
         foreach ($folders as $where) {
