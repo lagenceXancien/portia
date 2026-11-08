@@ -26,8 +26,13 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each',
+        'race', 'together', 'if', 'each', 'meeting', 'document',
     ];
+    /**
+     * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
+     * transcribed, or a document. A meeting held outside Portia ends it by hand; a document must come.
+     */
+    public const HELD = ['meeting' => RoutineEvents::MEETING, 'document' => RoutineEvents::FOLDER_DOCUMENT];
     /**
      * « For each » (08/11): the blocks of its « next » arrow, repeated for each item of a list answered at
      * launch, at the same time or one after the other; it goes on by « after » once they are all over.
@@ -68,7 +73,7 @@ class ProcessTemplates
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
-    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE];
+    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document'];
 
     public function __construct(private MissionStore $store)
     {
@@ -288,7 +293,7 @@ class ProcessTemplates
     {
         return match ($type) {
             // Several people (07/11): a task for each of them.
-            'task' => ['who' => self::who($config['who'] ?? null, $label)]
+            'task', 'meeting', 'document' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),

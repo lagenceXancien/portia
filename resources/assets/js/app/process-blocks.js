@@ -7,6 +7,9 @@ import { __, p__ } from '../base/translate';
 export const BLOCKS = {
     start: { icon: 'player-play', help: () => __('Where the process begins, once launched on a folder.') },
     task: { icon: 'checkbox', help: () => __('A task given to a person. The process goes on when it is done.') },
+    // 08/11: a task the folder's meeting transcript, or a document, brings to an end.
+    meeting: { icon: 'calendar-event', help: () => __('A person holds a meeting. The process goes on once its transcript is in the folder, from Meetings; a meeting held elsewhere is closed by hand.') },
+    document: { icon: 'file-upload', help: () => __('A person attaches a document to the folder, from its Documents. The process goes on once it is there; a task closed without one stops it.') },
     agent: { icon: 'sparkles', help: () => __('An Agent works on the folder with this instruction. The process goes on when it has finished.') },
     approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
@@ -31,6 +34,8 @@ export function blockTitle(kind) {
     return {
         start: p__('process-block', 'Start'),
         task: p__('process-block', 'Task'),
+        meeting: p__('process-block', 'Meeting'),
+        document: p__('process-block', 'Document'),
         agent: p__('process-block', 'Agent'),
         approval: p__('process-block', 'Approval'),
         choice: p__('process-block', 'Choice'),

@@ -40,7 +40,7 @@ function summary(node, choices, agents) {
     const due = config.due_days ? days(config.due_days) : null;
     switch (node.type) {
     case 'start': return __('Launched on a folder');
-    case 'task': return [who && who + others, due].filter(Boolean).join(' · ');
+    case 'task': case 'meeting': case 'document': return [who && who + others, due].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
@@ -474,14 +474,14 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />
                 </div>
             )}
-            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate' || kind === 'notify') && (
+            {['task', 'meeting', 'document', 'approval', 'choice', 'designate', 'notify'].includes(kind) && (
                 <WhoField who={config.who} choices={choices} roles={kind === 'designate' ? [] : roles} onChange={(who) => set({ who })} />
             )}
-            {['notify', 'task', 'choice', 'designate'].includes(kind) && (
+            {['notify', 'task', 'meeting', 'document', 'choice', 'designate'].includes(kind) && (
                 <>
                     <AmongField among={config.others || []} choices={choices} label={p__('label', 'And')} min={0} max={11} onChange={(others) => set({ others })} />
                     {kind !== 'notify' && (config.others || []).length > 0 && (
-                        <p className="-mt-2 text-xs text-content-dimmed">{kind === 'task' ? __('Each one gets the task; the block ends once all of them are done.') : __('Each one gets the task; the first answer counts and closes the others.')}</p>
+                        <p className="-mt-2 text-xs text-content-dimmed">{['task', 'meeting', 'document'].includes(kind) ? __('Each one gets the task; the block ends once all of them are done.') : __('Each one gets the task; the first answer counts and closes the others.')}</p>
                     )}
                 </>
             )}
@@ -510,7 +510,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     </div>
                 </>
             )}
-            {(kind === 'task' || kind === 'approval' || kind === 'choice' || kind === 'designate') && (
+            {['task', 'meeting', 'document', 'approval', 'choice', 'designate'].includes(kind) && (
                 <>
                     <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0, ...(value ? {} : { late_who: null }) })} />
                     {config.due_days > 0 && (
