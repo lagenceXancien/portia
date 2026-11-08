@@ -6,6 +6,7 @@ namespace Cron\Infrastructure\Listeners;
 
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Services\ProcessRuns;
+use Presentation\Services\ProcessTemplates;
 
 /**
  * Each minute, the processes under way move on (trou n°13): a task done, an Agent finished,
@@ -27,6 +28,14 @@ final class AdvanceProcesses
                 $this->runs->startAlone($event);
             } catch (\Throwable $error) {
                 error_log('process event ' . $event['id'] . ': ' . $error->getMessage());
+            }
+        }
+        // The processes on their date (08/11).
+        foreach ($this->store->due(ProcessTemplates::SCHEDULE_KIND, 50) as $record) {
+            try {
+                $this->runs->startScheduled($record);
+            } catch (\Throwable $error) {
+                error_log('process schedule ' . $record['id'] . ': ' . $error->getMessage());
             }
         }
         foreach ($this->store->due(ProcessRuns::KIND, 100) as $run) {

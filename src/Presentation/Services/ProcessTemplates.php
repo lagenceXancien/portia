@@ -63,6 +63,9 @@ class ProcessTemplates
         RoutineEvents::FOLDER_CREATED,
     ];
     /** The events a process may start alone on (07/11): not a task completed, which processes make. */
+    /** Starts alone on a date (08/11), once or every week or month, on the folder written. */
+    public const SCHEDULE = 'schedule';
+    public const SCHEDULE_KIND = 'process_schedule';
     public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
@@ -118,12 +121,16 @@ class ProcessTemplates
         if (!empty($input['id'])) {
             $row = $this->get((string) $input['id'], $workspaceId);
             $row['payload'] = $payload + ['updated_by' => $userId];
+            $row = $this->store->save($row);
+            $this->schedule($row);
 
-            return self::view($this->store->save($row));
+            return self::view($row);
         }
         $key = 'process:' . bin2hex(random_bytes(8));
+        $row = $this->store->create(self::KIND, $workspaceId, $userId, $key, $payload, null, 'active');
+        $this->schedule($row);
 
-        return self::view($this->store->create(self::KIND, $workspaceId, $userId, $key, $payload, null, 'active'));
+        return self::view($row);
     }
 
     public function delete(string $processId, string $workspaceId): void
@@ -190,6 +197,9 @@ class ProcessTemplates
     public static function starts(mixed $starts): ?array
     {
         $event = is_array($starts) ? (string) ($starts['event'] ?? '') : '';
+        if ($event === self::SCHEDULE) {
+            return self::scheduled($starts);
+        }
         if (!in_array($event, self::STARTS, true)) {
             return null;
         }
@@ -199,6 +209,65 @@ class ProcessTemplates
 
         return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : '']
             + ($inside === '' ? [] : ['in' => $inside]);
+    }
+
+    /** « Le 01/12/2026, sur RH / Paie », « chaque mois à partir du … » (08/11): the date, the rhythm, the folder. */
+    private static function scheduled(array $starts): array
+    {
+        $date = (string) ($starts['at'] ?? '');
+        $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
+        $valid = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $part) === 1
+            && checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
+        if (!$valid || $folder === '') {
+            throw new ValidationException(__('Say the date and the folder the process starts on.'), 'starts');
+        }
+        $every = in_array($starts['every'] ?? '', ['week', 'month'], true) ? $starts['every'] : '';
+
+        return ['event' => self::SCHEDULE, 'folder_type' => '', 'at' => $date, 'every' => $every, 'on' => $folder];
+    }
+
+    /** The next launch of a schedule (08/11): its date at 8 a.m., then each week or month, never in the past. */
+    public static function nextLaunch(array $starts, int $after): ?int
+    {
+        $when = (int) strtotime($starts['at'] . ' 08:00');
+        if ($starts['every'] === '') {
+            return $when > $after ? $when : null;
+        }
+        $step = $starts['every'] === 'week' ? '+1 week' : '+1 month';
+        while ($when <= $after) {
+            $when = (int) strtotime($step, $when);
+        }
+
+        return $when;
+    }
+
+    /** The record the cron reads to launch a process on its date (08/11): kept in step with the process. */
+    private function schedule(array $row): void
+    {
+        $starts = $row['payload']['starts'] ?? null;
+        $wanted = is_array($starts) && ($starts['event'] ?? '') === self::SCHEDULE;
+        foreach ($this->store->list(self::SCHEDULE_KIND, $row['workspace_id'], null, 500) as $record) {
+            if (($record['payload']['process_id'] ?? '') === $row['id'] && $record['status'] !== 'done') {
+                $record['status'] = 'done';
+                $this->store->save($record);
+            }
+        }
+        $next = $wanted ? self::nextLaunch($starts, time() - 60) : null;
+        if ($next === null) {
+            return;
+        }
+        $key = 'process-schedule:' . $row['id'] . ':' . bin2hex(random_bytes(4));
+        $record = $this->store->create(
+            self::SCHEDULE_KIND,
+            $row['workspace_id'],
+            $row['owner_id'],
+            $key,
+            ['process_id' => $row['id'], 'starts' => $starts],
+            null,
+            'pending',
+        );
+        $record['next_at'] = $next;
+        $this->store->save($record);
     }
 
     /** @return list<array{name: string, due_days: int, late_who?: array}> the phases with a deadline */

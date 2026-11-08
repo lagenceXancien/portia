@@ -139,6 +139,53 @@ class ProcessRuns
         }
     }
 
+    /**
+     * A process on its date (08/11): launched on the folder written, for whoever owns it; then its next date,
+     * or done. A folder not found is said in the log, and tried again at the next date.
+     */
+    public function startScheduled(array $record): void
+    {
+        $starts = (array) ($record['payload']['starts'] ?? []);
+        $next = ProcessTemplates::nextLaunch($starts, time());
+        $record['status'] = $next === null ? 'done' : 'pending';
+        $record['next_at'] = $next ?? time();
+        $this->store->save($record);
+        $folder = $this->folderAt($record['workspace_id'], (string) ($starts['on'] ?? ''));
+        $launcher = $folder?->getOwner() ?? $folder?->getWorkspace()->getOwner();
+        if ($folder === null || $launcher === null) {
+            error_log('process schedule ' . $record['id'] . ': no folder « ' . ($starts['on'] ?? '') . ' »');
+
+            return;
+        }
+        $this->launch((string) $record['payload']['process_id'], $folder, $launcher, alone: true);
+    }
+
+    /** The folder written « RH / Paie »: its name, and those above it when written. */
+    private function folderAt(string $workspaceId, string $path): ?WorkFolderEntity
+    {
+        $names = array_values(array_filter(array_map(
+            static fn (string $name): string => mb_strtolower(trim($name)),
+            explode('/', $path),
+        )));
+        $last = array_pop($names);
+        if ($last === null) {
+            return null;
+        }
+        $found = $this->folders->filterByWorkspace(new Id($workspaceId))->filterNotTrashed()->search($last);
+        foreach ($found as $folder) {
+            $above = array_map(
+                static fn (WorkFolderEntity $one): string => mb_strtolower(trim($one->getName())),
+                $folder->getAncestors(),
+            );
+            $tail = $names === [] ? [] : array_slice($above, -count($names));
+            if (mb_strtolower(trim($folder->getName())) === $last && $tail === $names) {
+                return $folder;
+            }
+        }
+
+        return null;
+    }
+
     /** The stage of the run's folder (07/11): the last one a process set, with the process that set it. */
     private function stage(array $run, string $stage): void
     {

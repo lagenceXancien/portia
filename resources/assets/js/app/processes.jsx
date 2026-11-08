@@ -450,6 +450,10 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                             className="input nodrag" value={startsKey(head.starts)}
                             onChange={(event) => {
                                 const [what, type] = event.target.value.split('|');
+                                if (what === 'schedule') {
+                                    onHead({ starts: { event: 'schedule', folder_type: '', at: new Date().toISOString().slice(0, 10), every: '', on: '' } });
+                                    return;
+                                }
                                 onHead({ starts: what ? { event: what, folder_type: type || '', ...(head.starts?.in ? { in: head.starts.in } : {}) } : null });
                             }}
                         >
@@ -457,7 +461,30 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         </select>
                         {head.starts && <p className="text-xs text-content-dimmed">{__('It starts alone on that folder, for whoever created the folder. It may still be launched by hand.')}</p>}
                     </div>
-                    {head.starts && (
+                    {head.starts?.event === 'schedule' && (
+                        <>
+                            <div className="grid grid-cols-2 gap-2">
+                                <div className="flex flex-col gap-2">
+                                    <label className="label">{p__('label', 'Date')}</label>
+                                    <input type="date" className="input nodrag" value={head.starts.at || ''} onChange={(event) => onHead({ starts: { ...head.starts, at: event.target.value } })} />
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="label">{p__('label', 'Again')}</label>
+                                    <select className="input nodrag" value={head.starts.every || ''} onChange={(event) => onHead({ starts: { ...head.starts, every: event.target.value } })}>
+                                        <option value="">{__('Once')}</option>
+                                        <option value="week">{__('Every week')}</option>
+                                        <option value="month">{__('Every month')}</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <label className="label">{p__('label', 'On the folder')}</label>
+                                <input className="input nodrag" value={head.starts.on || ''} maxLength={120} placeholder={__('e.g. HR / Payroll')} onChange={(event) => onHead({ starts: { ...head.starts, on: event.target.value } })} />
+                                <p className="text-xs text-content-dimmed">{__('Its name, or its path from the top with « / ». It starts at 8 a.m., for whoever owns the folder.')}</p>
+                            </div>
+                        </>
+                    )}
+                    {head.starts && head.starts.event !== 'schedule' && (
                         <div className="flex flex-col gap-2">
                             <label className="label">{p__('label', 'Only in the folder')}</label>
                             <input className="input nodrag" value={head.starts.in || ''} maxLength={120} placeholder={__('e.g. HR / Job descriptions (empty: anywhere)')} onChange={(event) => onHead({ starts: { ...head.starts, in: event.target.value } })} />

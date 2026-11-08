@@ -858,6 +858,42 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: a process on a date: its schedule kept with it, launched on the folder written, then next month. */
+    public function testAProcessStartsOnItsDate(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturn(null);
+        $folders = (new \ReflectionProperty($runs, 'folders'))->getValue($runs);
+        $folders->method('filterByWorkspace')->willReturnSelf();
+        $folders->method('filterNotTrashed')->willReturnSelf();
+        $folders->method('search')->willReturnSelf();
+        $folders->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$folder]));
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $starts = ['event' => 'schedule', 'at' => date('Y-m-d', time() - 86400), 'every' => 'month', 'on' => ' site '];
+        $process = $templates->save($workspaceId, (string) $owner->getId(), [
+            'name' => 'Paie', 'starts' => $starts,
+            'nodes' => [self::node('start', 'start'), self::node('pay', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'pay'], ['from' => 'pay', 'to' => 'end']],
+        ]);
+        self::assertSame('site', $process['starts']['on']);
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $schedules = $store->list(ProcessTemplates::SCHEDULE_KIND, $workspaceId);
+        self::assertCount(1, $schedules);
+        self::assertGreaterThan(time(), $schedules[0]['next_at']);
+
+        $schedules[0]['next_at'] = time() - 1;
+        $runs->startScheduled($schedules[0]);
+        $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
+        self::assertSame([$process['id']], array_column(array_column($started, 'payload'), 'process_id'));
+        self::assertGreaterThan(time(), $store->get($schedules[0]['id'])['next_at']);
+        self::assertSame('pending', $store->get($schedules[0]['id'])['status']);
+
+        // Launched by hand again: the old schedule is done, a new one kept.
+        $templates->save($workspaceId, (string) $owner->getId(), ['id' => $process['id'], 'starts' => null] + $process);
+        self::assertSame(['done'], array_column($store->list(ProcessTemplates::SCHEDULE_KIND, $workspaceId), 'status'));
+    }
+
     /** 08/11: a phase late as a whole tells its « late_who » once, while a step of it still waits. */
     public function testALatePhaseIsToldOnce(): void
     {

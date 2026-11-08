@@ -1413,3 +1413,30 @@ test('A phase folds into one card on the drawing and opens again on a click', as
   await expect(page.getByTestId('rf__node-brief')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('A process starts on a date, once or every month, on the folder written', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Paie ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    starts: { event: 'schedule', at: '2026-12-01', every: 'month', on: 'RH / Paie' },
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'pay', type: 'task', label: 'Préparer la paie', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'pay' }, { from: 'pay', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-start')).toContainText('Chaque mois à partir du 01/12/2026, sur RH / Paie', { timeout: 30000 });
+  await page.getByTestId('rf__node-start').click();
+  await expect(page.getByPlaceholder('ex. RH / Paie')).toHaveValue('RH / Paie');
+  await page.screenshot({ path: 'test-results/processes/61-date-fixe.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/démarre : chaque mois à partir du 01\/12\/2026, sur RH \/ Paie/);
+  expect(errors).toEqual([]);
+});
