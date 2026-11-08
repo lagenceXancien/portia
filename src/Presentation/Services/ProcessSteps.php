@@ -459,6 +459,15 @@ class ProcessSteps
         return $kept;
     }
 
+    /** A phase late (08/11): its « late_who » told, once. */
+    public function phaseLate(array $run, array $phase, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        $this->tellAll($run, [$phase['late_who']], $folder, $launcher, static fn (): string => __(
+            'The phase “:phase” of the process “:name” is late.',
+            [':phase' => $phase['name'], ':name' => (string) $run['payload']['name']],
+        ));
+    }
+
     /** Who a reminder goes to: « remind_who », else the people the step waits for, else whoever launched. */
     private static function reminded(array $config, array $step): array
     {

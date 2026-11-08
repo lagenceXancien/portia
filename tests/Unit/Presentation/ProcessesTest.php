@@ -858,6 +858,39 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: a phase late as a whole tells its « late_who » once, while a step of it still waits. */
+    public function testALatePhaseIsToldOnce(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'start' => 'next',
+            default => null,
+        });
+        $steps->method('followUp')->willReturn([]);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Reco',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('write', 'task', ['who' => ['type' => 'launcher'], 'phase' => 'Recommandation']),
+                self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'end']],
+            'phases' => [
+                ['name' => 'recommandation', 'due_days' => 2, 'late_who' => ['type' => 'launcher']],
+                ['name' => 'Nulle part', 'due_days' => 3],
+            ],
+        ]);
+        self::assertSame([['name' => 'Recommandation', 'due_days' => 2, 'late_who' => ['type' => 'launcher', 'id' => null]]], $process['phases']);
+        $steps->expects(self::once())->method('phaseLate');
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $run = $runs->advance($run);
+        $run['payload']['steps']['write']['started_at'] = time() - 3 * 86400;
+        $run = $runs->advance($run);
+        self::assertArrayHasKey('recommandation', $run['payload']['phases_told']);
+        $runs->advance($run);
+    }
+
     /** 08/11: « Ask » takes answers on the way; « If » after it decides with them. */
     public function testAnAskStepFeedsTheBlocksAfterIt(): void
     {

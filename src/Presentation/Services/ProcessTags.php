@@ -123,7 +123,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
-            'stage' => '',
+            'stage' => '', 'phases' => [],
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -241,8 +241,9 @@ final class ProcessTags
                 continue;
             }
             $name = trim($match[1]);
-            if (trim($match[2] ?? '', " \t\n;") !== '') {
-                self::warn($read, __('A deadline or a setting for a whole phase is not built yet: left out.'));
+            $settings = trim($match[2] ?? '', " \t\n;");
+            if ($settings !== '') {
+                self::phaseSettings($name, $settings, $read);
             }
             $inner = self::phased(self::pieces($match[3] ?? ''), $read);
             $last = null;
@@ -264,6 +265,27 @@ final class ProcessTags
         }
 
         return $out;
+    }
+
+    /** A phase's « délai » and « si retard » (08/11); any other setting is left out, and said. */
+    private static function phaseSettings(string $name, string $settings, array &$read): void
+    {
+        $phase = ['name' => $name, 'due_days' => 0];
+        foreach (array_filter(array_map('trim', explode(';', $settings))) as $setting) {
+            [$key, $value] = array_map('trim', array_pad(explode(':', $setting, 2), 2, ''));
+            $key = self::KEYS[self::plain($key)] ?? '';
+            if ($key === 'due') {
+                $phase['due_days'] = (self::duration($value) ?? [0])[0];
+            } elseif ($key === 'late') {
+                $whom = (string) preg_replace('/^' . self::ARROW . '/u', '', $value);
+                $phase['late_who'] = self::launched([trim(ltrim(trim($whom), '@'))])[0];
+            } else {
+                self::warn($read, __('The setting “:key” of a phase is not built yet: left out.', [':key' => $setting]));
+            }
+        }
+        if ($phase['due_days'] > 0) {
+            $read['phases'][] = $phase;
+        }
     }
 
     /** Where the tag opened at $start closes, nested tags and « quoted text » aside. */

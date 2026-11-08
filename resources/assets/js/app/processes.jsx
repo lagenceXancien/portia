@@ -643,6 +643,18 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     <p className="text-xs text-content-dimmed">{__('Blocks with the same phase are grouped under its name, in the folder and in the text.')}</p>
                 </div>
             )}
+            {kind !== 'start' && kind !== 'todo' && head && config.phase?.trim() && (() => {
+                // The deadline of the whole phase (08/11), shared by its blocks.
+                const key = config.phase.trim().toLowerCase();
+                const rule = (head.phases || []).find((one) => one.name.trim().toLowerCase() === key) || { name: config.phase.trim(), due_days: 0 };
+                const put = (changes) => onHead({ phases: [...(head.phases || []).filter((one) => one.name.trim().toLowerCase() !== key), { ...rule, ...changes }] });
+                return (
+                    <>
+                        <NumberField label={__('Deadline of the whole phase (days, 0 = none)')} value={rule.due_days || 0} max={365} onChange={(value) => put({ due_days: value ?? 0 })} />
+                        {rule.due_days > 0 && <OptionalWho who={rule.late_who} choices={choices} roles={roles} label={p__('label', 'If the phase is late, tell')} nobody={__('No one')} onChange={(late_who) => put({ late_who })} />}
+                    </>
+                );
+            })()}
             {kind !== 'start' && kind !== 'todo' && (
                 <StageField
                     label={kind === 'end' ? p__('label', 'Folder stage at the end') : p__('label', 'Folder stage once done')}
@@ -692,6 +704,8 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     const [starts, setStarts] = useState(process.starts || null);
     const [stage, setStage] = useState(process.stage || '');
     const [ask, setAsk] = useState(process.ask || []);
+    // A deadline for a whole phase (08/11).
+    const [phaseRules, setPhaseRules] = useState(process.phases || []);
     const others = useMemo(() => processes.filter((other) => other.id !== process.id), [processes, process.id]);
     const onHead = (changes) => {
         setStale(true);
@@ -700,6 +714,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
         if ('starts' in changes) setStarts(changes.starts);
         if ('stage' in changes) setStage(changes.stage);
         if ('ask' in changes) setAsk(changes.ask);
+        if ('phases' in changes) setPhaseRules(changes.phases);
     };
     const [selectedId, setSelectedId] = useState(null);
     const [menuId, setMenuId] = useState(null);
@@ -863,7 +878,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, ...graph }, { ...choices, processes }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes }, agents));
         setTextOpen(!textOpen);
     };
 
@@ -885,6 +900,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
             setThen(drawing.then || '');
             setStarts(drawing.starts || null);
             setStage(drawing.stage || '');
+            setPhaseRules(drawing.phases || []);
             setNotes(drawing.notes || []);
             setSource(text);
             setStale(false);
@@ -899,7 +915,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     const save = async () => {
         setSaving(true);
         try {
-            const body = { id: process.id || undefined, name, description, launched_by: launchedBy, then, starts, stage: stage.trim(), ask: ask.filter((question) => question.label.trim()), source: stale ? '' : source, ...graph };
+            const body = { id: process.id || undefined, name, description, launched_by: launchedBy, then, starts, stage: stage.trim(), phases: phaseRules, ask: ask.filter((question) => question.label.trim()), source: stale ? '' : source, ...graph };
             const saved = (await api.post('/processes', body, quiet)).data;
             toast.success(__('The process is saved.'));
             onSaved(saved);
@@ -986,7 +1002,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>
