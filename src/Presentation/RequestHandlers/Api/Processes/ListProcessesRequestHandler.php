@@ -14,6 +14,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** The processes, whether the viewer may draw them, and who a block can be given to. */
@@ -24,6 +26,7 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         private ProcessTemplates $templates,
         private WorkspaceAccessControl $access,
         private AgentAudience $audience,
+        private WorkFolderRepositoryInterface $folders,
     ) {
     }
 
@@ -41,11 +44,19 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
             ];
         }
 
+        // The teams a « Folder » block may put its folder in (08/11).
+        $teams = [];
+        foreach ($this->folders->filterByWorkspace($workspace)->filterByType(WorkFolderType::TEAM)->filterNotTrashed() as $team) {
+            $teams[] = $team->getName();
+        }
+        sort($teams);
+
         return new JsonResponse([
             'data' => $this->templates->all((string) $workspace->getId()),
             'can_manage' => $this->access->canManageWorkspace($user, $workspace),
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],
             'people' => array_values($people),
+            'teams' => array_values(array_unique($teams)),
         ]);
     }
 }
