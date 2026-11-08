@@ -49003,3 +49003,23 @@ msgstr "Chez :name : en attente du document"
 
 msgid "The task was closed but no document came into the folder."
 msgstr "La tâche a été fermée, mais aucun document n’est arrivé dans le dossier."
+
+msgid "The client answered outside Portia? Note it here."
+msgstr "Le client a répondu en dehors de Portia ? Notez-le ici."
+
+msgid "What the client said (optional)"
+msgstr "Ce que le client a dit (facultatif)"
+
+msgctxt "button"
+msgid "Approved"
+msgstr "Approuvée"
+
+msgctxt "button"
+msgid "Changes asked"
+msgstr "Modifications demandées"
+
+msgid "Approved, noted by :name"
+msgstr "Approuvée, notée par :name"
+
+msgid "Changes asked, noted by :name"
+msgstr "Modifications demandées, notées par :name"

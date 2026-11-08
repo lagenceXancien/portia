@@ -196,7 +196,8 @@ class ProcessSteps
                 : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'meeting', 'document' => $this->heldOutcome($node['type'], $step, $folders),
-            'client' => $this->clientOutcome($folders, (int) $step['started_at']),
+            // An answer received outside Portia (08/11) counts as the client's own.
+            'client' => $step['answer']['port'] ?? $this->clientOutcome($folders, (int) $step['started_at']),
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),

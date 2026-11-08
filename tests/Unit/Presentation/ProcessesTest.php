@@ -979,6 +979,38 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: the client's answer received outside Portia, noted on the step, moves it on by yes or no. */
+    public function testTheClientAnswerNotedByHandMovesTheStepOn(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'client' => $step['answer']['port'] ?? null,
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Offre',
+            'nodes' => [self::node('start', 'start'), self::node('review', 'client'), self::node('won', 'end'), self::node('lost', 'end')],
+            'edges' => [
+                ['from' => 'start', 'to' => 'review'], ['from' => 'review', 'to' => 'won', 'port' => 'yes'],
+                ['from' => 'review', 'to' => 'lost', 'port' => 'no'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $this->assertSame('active', $run['payload']['steps']['review']['status']);
+
+        $run = $runs->clientAnswered($run, 'review', $owner, false, ' Trop cher ');
+        $this->assertSame('no', $run['payload']['steps']['review']['port']);
+        $this->assertSame('Trop cher', $run['payload']['steps']['review']['answer']['note']);
+        $this->assertSame('done', $run['payload']['steps']['lost']['status']);
+
+        $this->expectException(ValidationException::class);
+        $runs->clientAnswered($run, 'review', $owner, true, '');
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {
