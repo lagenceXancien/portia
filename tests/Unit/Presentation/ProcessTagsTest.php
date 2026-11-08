@@ -290,6 +290,20 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo($checked));
     }
 
+    /** 08/11: « démarre : chaque mois à partir du 01/12/2026, sur RH / Paie ». */
+    public function testStartingOnADateIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Paie ; démarre : chaque mois à partir du 01/12/2026, sur RH / Paie]
+            [Tâche : Préparer la paie ; qui : @lanceur]
+            [Fin]
+            TEXT));
+        self::assertSame(
+            ['event' => 'schedule', 'folder_type' => '', 'at' => '2026-12-01', 'every' => 'month', 'on' => 'RH / Paie'],
+            $checked['starts'],
+        );
+    }
+
     /** 08/11: « démarre : quand un document arrive dans RH / Fiches de poste » keeps the folder. */
     public function testStartingInOneFolderIsRead(): void
     {

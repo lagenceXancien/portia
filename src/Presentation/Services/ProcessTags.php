@@ -800,6 +800,25 @@ final class ProcessTags
         if ($has('main|hand')) {
             return null;
         }
+        // On a date (08/11): « le 01/12/2026, sur RH / Paie », « chaque mois à partir du 01/12/2026, sur Paie ».
+        $date = preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})#', $value, $day) === 1
+            ? sprintf('%04d-%02d-%02d', $day[3], $day[2], $day[1])
+            : (preg_match('/\d{4}-\d{2}-\d{2}/', $value, $iso) === 1 ? $iso[0] : null);
+        $every = $has('chaque mois|tous les mois|every month')
+            ? 'month'
+            : ($has('chaque semaine|toutes les semaines|every week') ? 'week' : null);
+        if ($date !== null || $every !== null) {
+            if (preg_match('/\b(?:sur|on)\s+(.+)$/iu', $value, $target) !== 1) {
+                self::warn($read, __('“:value” says no folder (« sur … »): it is launched by hand.', [':value' => $value]));
+
+                return null;
+            }
+
+            return [
+                'event' => 'schedule', 'at' => $date ?? date('Y-m-d'), 'every' => $every ?? '',
+                'on' => trim($target[1], " \t\n/«»\"'"),
+            ];
+        }
         $starts = match (true) {
             $has('document|fichier|file') => ['event' => 'folder.document_added', 'folder_type' => ''],
             $has('reunion|meeting') => ['event' => 'meeting.transcribed', 'folder_type' => ''],

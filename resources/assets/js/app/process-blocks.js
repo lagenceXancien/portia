@@ -125,6 +125,7 @@ export function startsChoices() {
         ['folder.created|', __('When a folder is created')],
         ['folder.document_added|', __('When a document is added to the folder')],
         ['meeting.transcribed|', __('When a meeting is transcribed')],
+        ['schedule|', __('On a date, or every week or month')],
     ];
 }
 
@@ -132,6 +133,14 @@ export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.
 
 /** « When a client folder is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
+    if (starts?.event === 'schedule') {
+        // On a date (08/11), written as the server reads it back.
+        const date = (starts.at || '').split('-').reverse().join('/');
+        const folder = (starts.on || '').trim();
+        if (starts.every === 'week') return __('Every week from :date, on :folder', { ':date': date, ':folder': folder });
+        if (starts.every === 'month') return __('Every month from :date, on :folder', { ':date': date, ':folder': folder });
+        return __('On :date, on :folder', { ':date': date, ':folder': folder });
+    }
     const key = startsKey(starts);
     const text = key ? Object.fromEntries(startsChoices())[key] || '' : '';
     // Only in one folder (08/11).
