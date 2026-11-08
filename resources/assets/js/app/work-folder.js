@@ -408,6 +408,28 @@ export function workFolderView() {
       }
     },
 
+    // A step added before another, on this folder only (08/11).
+    adding: null,
+
+    startAdding(run, nodeId) {
+      this.adding = { run: run.id, node: nodeId, label: '', who: 'me', due_days: 0 };
+    },
+
+    async addStep(run) {
+      if (this.busy || !this.adding?.label.trim()) return;
+      this.busy = true;
+      try {
+        const { node, label, who, due_days } = this.adding;
+        await api.post(`/processes/runs/${run.id}/add`, { node, label, who, due_days: Number(due_days) || 0 }, { errorHandler: false });
+        this.adding = null;
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** Optional and on-demand steps (08/11): skipped, or asked for before they are reached. */
     async adapt(run, nodeId, action) {
       if (this.busy) return;
@@ -542,6 +564,7 @@ export function workFolderView() {
       if (!step && item.node.config?.on_demand) {
         return item.asked ? p__('process', 'Asked for') : p__('process', 'On demand: not asked for');
       }
+      if (!step && item.node.added) return __('Added to this folder by :name', { ':name': item.node.added.by });
       if (!step) return p__('process', 'Not reached');
       if (step.not_asked) return p__('process', 'Not asked for: left out');
       if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });

@@ -398,6 +398,48 @@ class ProcessRuns
         return $run;
     }
 
+    /**
+     * A task added to this folder's run only (08/11), before a step not reached yet: the arrows that led
+     * to it lead to the new task, which leads to it. The process drawn stays as it was.
+     */
+    public function addStep(array $run, string $beforeId, UserEntity $person, string $label, bool $mine, int $dueDays): array
+    {
+        if (
+            $run['status'] !== 'active' || !isset($run['payload']['nodes'][$beforeId])
+            || isset($run['payload']['steps'][$beforeId])
+            || $run['payload']['nodes'][$beforeId]['type'] === 'start'
+        ) {
+            throw new ValidationException(__('A step can only be added before a step not reached yet.'), 'node');
+        }
+        $who = $mine ? ['type' => 'user', 'id' => (string) $person->getId()] : ['type' => 'launcher'];
+        // The new block checked as any block drawn, alone between a start and an end.
+        $checked = ProcessTemplates::checked([
+            'name' => (string) $run['payload']['name'],
+            'nodes' => [
+                ['id' => 's', 'type' => 'start'],
+                ['id' => 'added', 'type' => 'task', 'label' => $label, 'config' => ['who' => $who, 'due_days' => $dueDays]],
+                ['id' => 'e', 'type' => 'end'],
+            ],
+            'edges' => [['from' => 's', 'to' => 'added'], ['from' => 'added', 'to' => 'e']],
+        ]);
+        $node = $checked['nodes'][1];
+        if (trim((string) $node['label']) === '') {
+            throw new ValidationException(__('Name the step to add.'), 'label');
+        }
+        $nodeId = 'added-' . bin2hex(random_bytes(4));
+        $node['id'] = $nodeId;
+        $node['added'] = ['by' => self::nameOf($person), 'at' => time()];
+        $run['payload']['nodes'][$nodeId] = $node;
+        foreach ($run['payload']['edges'] as $index => $edge) {
+            if ($edge['to'] === $beforeId) {
+                $run['payload']['edges'][$index]['to'] = $nodeId;
+            }
+        }
+        $run['payload']['edges'][] = ['from' => $nodeId, 'to' => $beforeId, 'port' => 'next'];
+
+        return $this->store->save($run);
+    }
+
     /** An « on demand » step asked for before it is reached (08/11), or no longer. */
     public function ask(array $run, string $nodeId, bool $asked): array
     {

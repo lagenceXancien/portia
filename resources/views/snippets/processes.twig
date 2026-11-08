@@ -99,6 +99,28 @@
 							</template>
 						</div>
 					</template>
+					{# A step added before one not reached yet, on this folder only (08/11). #}
+					<template x-if="run.status === 'active' && !item.step && item.node.type !== 'start'">
+						<div class="ps-8">
+							<template x-if="!(adding && adding.run === run.id && adding.node === item.node.id)">
+								<button type="button" class="text-xs text-content-dimmed hover:text-content" @click="startAdding(run, item.node.id)">
+									<i class="ti ti-plus"></i> {{ __('Add a step before') }}
+								</button>
+							</template>
+							<template x-if="adding && adding.run === run.id && adding.node === item.node.id">
+								<div class="flex flex-wrap items-center gap-2">
+									<input type="text" class="input grow" maxlength="120" placeholder="{{ __('What must be done') }}" x-model="adding.label" @keydown.enter.prevent="addStep(run)">
+									<select class="input w-auto" x-model="adding.who">
+										<option value="me">{{ __('Me') }}</option>
+										<option value="launcher">{{ __('Whoever launched') }}</option>
+									</select>
+									<input type="number" class="input w-24" min="0" max="365" x-model="adding.due_days" title="{{ __('Due in (days, 0 = no date)') }}">
+									<button type="button" class="button button-sm" :disabled="busy || !adding.label.trim()" @click="addStep(run)">{{ p__('button', 'Add') }}</button>
+									<button type="button" class="button button-sm button-outline" @click="adding = null">{{ p__('button', 'Cancel') }}</button>
+								</div>
+							</template>
+						</div>
+					</template>
 					{# Optional and on-demand steps (08/11). #}
 					<template x-if="run.status === 'active' && item.node.config?.optional && item.step?.status === 'active'">
 						<div class="ps-8">

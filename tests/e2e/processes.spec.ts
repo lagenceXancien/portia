@@ -1203,3 +1203,37 @@ test('A step that opens when an event comes waits for it in the folder', async (
   await run.screenshot({ path: 'test-results/processes/51-ouvre-quand.png' });
   expect(errors).toEqual([]);
 });
+
+test('A step is added to a running folder only, before a step not reached yet', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Ajout ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'brief', type: 'task', label: 'Lire le brief', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'reco', type: 'task', label: 'Écrire la reco', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'reco' }, { from: 'reco', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Écrire la reco', { timeout: 30000 });
+  await run.getByRole('button', { name: 'Ajouter une étape avant' }).first().click();
+  await run.getByPlaceholder('Ce qu’il faut faire').fill('Appeler le client');
+  await run.screenshot({ path: 'test-results/processes/52-ajout-etape.png' });
+  await run.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(run).toContainText('Appeler le client', { timeout: 30000 });
+  await expect(run).toContainText('Ajoutée à ce dossier par');
+  await run.screenshot({ path: 'test-results/processes/53-ajout-etape-fait.png' });
+  const model = await (await page.request.get('/api/processes')).json();
+  expect(model.data.find((item: { id: string }) => item.id === process.id).nodes).toHaveLength(4);
+  expect(errors).toEqual([]);
+});
