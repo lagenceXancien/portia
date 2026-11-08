@@ -987,6 +987,41 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: a step added to one folder's run, before a step not reached yet; the model stays as drawn. */
+    public function testAStepIsAddedToARunningFolderOnly(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $over = [];
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$over): ?string {
+            return match (true) {
+                $node['type'] === 'end' => 'end',
+                $node['type'] === 'start', in_array($node['id'], $over, true) => 'next',
+                default => null,
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Brief',
+            'nodes' => [self::node('start', 'start'), self::node('brief', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'brief'], ['from' => 'brief', 'to' => 'end']],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $run = $runs->addStep($run, 'end', $owner, 'Appeler le client', true, 2);
+        $added = array_values(array_filter($run['payload']['nodes'], static fn (array $node): bool => isset($node['added'])))[0];
+        self::assertSame('Appeler le client', $added['label']);
+        self::assertSame(['type' => 'user', 'id' => (string) $owner->getId()], $added['config']['who']);
+        self::assertSame(2, $added['config']['due_days']);
+
+        $over[] = 'brief';
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['payload']['steps'][$added['id']]['status']);
+        self::assertArrayNotHasKey('end', $run['payload']['steps']);
+        self::assertCount(3, $templates->get($process['id'], (string) $folder->getWorkspace()->getId())['payload']['nodes']);
+
+        $this->expectException(ValidationException::class);
+        $runs->addStep($run, 'brief', $owner, 'Trop tard', true, 0);
+    }
+
     /** 08/11: a step that opens when an event comes waits for it, then its work starts. */
     public function testAStepOpensWhenItsEventComes(): void
     {

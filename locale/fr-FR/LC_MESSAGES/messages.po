@@ -49217,3 +49217,24 @@ msgstr "quand"
 
 msgid "Opens when: :event"
 msgstr "S’ouvre quand : :event"
+
+msgid "A step can only be added before a step not reached yet."
+msgstr "Une étape ne s’ajoute qu’avant une étape pas encore atteinte."
+
+msgid "Name the step to add."
+msgstr "Nommez l’étape à ajouter."
+
+msgid "Added to this folder by :name"
+msgstr "Ajoutée à ce dossier par :name"
+
+msgid "Add a step before"
+msgstr "Ajouter une étape avant"
+
+msgid "What must be done"
+msgstr "Ce qu’il faut faire"
+
+msgid "Whoever launched"
+msgstr "La personne qui a lancé"
+
+msgid "Me"
+msgstr "Moi"
