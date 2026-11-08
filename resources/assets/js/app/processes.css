@@ -38,6 +38,7 @@
 .process-canvas [data-kind='choice'] { --accent: #ea580c; }
 .process-canvas [data-kind='designate'] { --accent: #c2410c; }
 .process-canvas [data-kind='if'] { --accent: #db2777; }
+.process-canvas [data-kind='each'] { --accent: #4f46e5; }
 .process-canvas [data-kind='client'] { --accent: #0d9488; }
 .process-canvas [data-kind='notify'] { --accent: #0284c7; }
 .process-canvas [data-kind='wait'] { --accent: #64748b; }

@@ -847,3 +847,54 @@ test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
   await run.screenshot({ path: 'test-results/processes/34-phase-dossier.png' });
   expect(errors).toEqual([]);
 });
+
+// 08/11, lot 3: « For each » repeats its blocks for each item of a list answered at launch.
+test('For each repeats its blocks for each item of the list', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Entretiens ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    ask: [{ label: 'Candidats', type: 'text' }],
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'each', type: 'each', config: { list: 'Candidats', mode: 'together' }, x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler {candidats}', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'note', type: 'task', label: 'Noter {candidats}', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [
+      { from: 'start', to: 'each' }, { from: 'each', to: 'call', port: 'next' }, { from: 'call', to: 'note' },
+      { from: 'each', to: 'end', port: 'after' },
+    ],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const card = page.getByTestId('rf__node-each');
+  await expect(card).toContainText('Pour chaque', { timeout: 30000 });
+  await card.click();
+  await expect(page.locator('label', { hasText: /^Parcourt$/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/35-pour-chaque-dessin.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps\n {2}\[Tâche[^\n]*Appeler \{candidats\}[^\n]*\n {2}\[Tâche[^\n]*Noter \{candidats\}[^\n]*\n\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  await page.locator('label', { hasText: /^Candidats$/ }).locator('xpath=following-sibling::input').fill('Awa, Kofi');
+  await page.getByRole('button', { name: 'Lancer', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Appeler Awa', { timeout: 30000 });
+  await expect(run).toContainText('Appeler Kofi');
+  await expect(run).toContainText('Pour chaque : Awa, Kofi');
+  await expect(run.locator('li span.uppercase', { hasText: /^(Awa|Kofi)$/ })).toHaveCount(2);
+  await run.screenshot({ path: 'test-results/processes/36-pour-chaque-dossier.png' });
+  expect(errors).toEqual([]);
+});
