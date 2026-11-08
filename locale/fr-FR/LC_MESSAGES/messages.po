@@ -49349,3 +49349,35 @@ msgstr "Déplier « :name »"
 
 msgid "Fold “:name”"
 msgstr "Replier « :name »"
+
+msgid "Say the date and the folder the process starts on."
+msgstr "Dites la date et le dossier sur lequel le processus démarre."
+
+msgid "“:value” says no folder (« sur … »): it is launched by hand."
+msgstr "« :value » ne dit pas de dossier (« sur … ») : il se lance à la main."
+
+msgid "On a date, or every week or month"
+msgstr "À une date, ou chaque semaine ou chaque mois"
+
+msgid "Every week from :date, on :folder"
+msgstr "Chaque semaine à partir du :date, sur :folder"
+
+msgid "Every month from :date, on :folder"
+msgstr "Chaque mois à partir du :date, sur :folder"
+
+msgid "On :date, on :folder"
+msgstr "Le :date, sur :folder"
+
+msgctxt "label"
+msgid "Again"
+msgstr "Recommencer"
+
+msgctxt "label"
+msgid "On the folder"
+msgstr "Sur le dossier"
+
+msgid "e.g. HR / Payroll"
+msgstr "ex. RH / Paie"
+
+msgid "Its name, or its path from the top with « / ». It starts at 8 a.m., for whoever owns the folder."
+msgstr "Son nom, ou son chemin depuis le haut avec « / ». Il démarre à 8 h, pour la personne à qui appartient le dossier."
