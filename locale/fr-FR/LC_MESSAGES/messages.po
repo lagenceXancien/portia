@@ -49100,3 +49100,20 @@ msgstr "L’équipe écrite dans le bloc n’existe plus."
 
 msgid "The folder could not be put in the team: only a client folder goes in a team, by someone who may move it."
 msgstr "Le dossier n’a pas pu être rangé dans l’équipe : seul un dossier client s’y range, par quelqu’un qui peut le déplacer."
+
+msgid "A person sends a presentation of the folder to the client for review. The process goes on once it is sent; nothing leaves on its own."
+msgstr "Une personne envoie au client une présentation du dossier, pour avis. Le processus continue une fois l’envoi fait ; rien ne part tout seul."
+
+msgctxt "process-block"
+msgid "Client presentation"
+msgstr "Présentation client"
+
+msgid "With :name: waiting for the presentation to be sent"
+msgstr "Chez :name : en attente de l’envoi de la présentation"
+
+msgid "The task was closed but no presentation was sent to the client."
+msgstr "La tâche a été fermée, mais aucune présentation n’a été envoyée au client."
+
+msgctxt "button"
+msgid "Prepare the presentation"
+msgstr "Préparer la présentation"

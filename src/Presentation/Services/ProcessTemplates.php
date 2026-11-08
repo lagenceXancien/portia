@@ -26,7 +26,7 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present',
     ];
     /**
      * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
@@ -73,7 +73,7 @@ class ProcessTemplates
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
-    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document'];
+    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present'];
 
     public function __construct(private MissionStore $store)
     {
@@ -293,7 +293,7 @@ class ProcessTemplates
     {
         return match ($type) {
             // Several people (07/11): a task for each of them.
-            'task', 'meeting', 'document' => ['who' => self::who($config['who'] ?? null, $label)]
+            'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),

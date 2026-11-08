@@ -188,6 +188,7 @@ export function blankConfig(kind) {
         task: launcher,
         meeting: launcher,
         document: launcher,
+        present: launcher,
         approval: launcher,
         notify: launcher,
         choice: { ...launcher, options: ['', ''] },
@@ -292,7 +293,7 @@ export function unfinished(node) {
     case 'designate': return !config.becomes || nobody(config.who);
     case 'if': return !config.question;
     case 'each': return !config.list;
-    case 'task': case 'meeting': case 'document': case 'approval': case 'notify': return nobody(config.who);
+    case 'task': case 'meeting': case 'document': case 'present': case 'approval': case 'notify': return nobody(config.who);
     default: return false;
     }
 }
