@@ -40,6 +40,7 @@ function summary(node, choices, agents) {
     const due = config.due_days ? days(config.due_days) : null;
     switch (node.type) {
     case 'start': return __('Launched on a folder');
+    case 'ask': return [who, (config.questions || []).map((question) => question.label).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
     case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, due].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
@@ -310,11 +311,11 @@ function OptionalWho({ who, choices, roles, label, nobody, onChange }) {
 }
 
 /** The form filled at launch (07/11): its questions, each answered with words or yes / no. */
-function AskField({ ask, onChange }) {
+function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
     const set = (index, changes) => onChange(ask.map((question, at) => (at === index ? { ...question, ...changes } : question)));
     return (
         <div className="flex flex-col gap-2">
-            <label className="label">{p__('label', 'Asked at launch')}</label>
+            <label className="label">{label}</label>
             {ask.map((question, index) => (
                 <div key={index} className="flex gap-2 items-center">
                     <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
@@ -479,15 +480,16 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     </div>
                 </>
             )}
-            {kind === 'each' && head && <EachField config={config} ask={head.ask} onChange={(next) => onChange({ config: next, label: next.list ? `{${next.list}}` : '' })} />}
-            {kind === 'if' && head && <IfField config={config} ask={head.ask} onChange={(next) => onChange({ config: next, label: conditionText(next) })} />}
+            {kind === 'each' && head && <EachField config={config} ask={head.asked || head.ask} onChange={(next) => onChange({ config: next, label: next.list ? `{${next.list}}` : '' })} />}
+            {kind === 'if' && head && <IfField config={config} ask={head.asked || head.ask} onChange={(next) => onChange({ config: next, label: conditionText(next) })} />}
             {!['start', 'end', 'todo', 'if', 'each'].includes(kind) && (
                 <div className="flex flex-col gap-2">
                     <label className="label">{p__('label', 'Name')}</label>
                     <input className="input nodrag" value={label} maxLength={120} onChange={(event) => onChange({ label: event.target.value })} />
                 </div>
             )}
-            {['task', 'meeting', 'document', 'present', 'approval', 'choice', 'designate', 'notify'].includes(kind) && (
+            {kind === 'ask' && <AskField ask={config.questions || []} label={p__('label', 'Questions asked')} onChange={(questions) => set({ questions })} />}
+            {['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'notify'].includes(kind) && (
                 <WhoField who={config.who} choices={choices} roles={kind === 'designate' ? [] : roles} onChange={(who) => set({ who })} />
             )}
             {['notify', 'task', 'meeting', 'document', 'present', 'choice', 'designate'].includes(kind) && (
@@ -523,7 +525,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     </div>
                 </>
             )}
-            {['task', 'meeting', 'document', 'present', 'approval', 'choice', 'designate'].includes(kind) && (
+            {['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate'].includes(kind) && (
                 <>
                     <NumberField label={__('Due in (days, 0 = no date)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0, ...(value ? {} : { late_who: null }) })} />
                     {config.due_days > 0 && (
@@ -984,7 +986,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, starts, stage, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

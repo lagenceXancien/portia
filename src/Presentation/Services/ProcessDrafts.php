@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -285,6 +285,11 @@ class ProcessDrafts
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            'ask' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'questions' => (array) ($step['questions'] ?? []),
+            ],
             'folder' => [
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
@@ -611,6 +616,7 @@ class ProcessDrafts
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
             - "present": a person sends a presentation of the folder to the client for review; it goes on once sent. Add "position".
             - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
+            - "ask": a person answers "questions" on the way (list of {"label","type":"text"|"yesno"}); later blocks use them like those of the start. Add "position".
             - "milestone": a marker such as « Interviews over »; nothing to do.
             A working block may add "when": one of the events above, to open only once it comes in the folder.
             A working block may add "optional": true (it can be skipped) or "on_demand": true (only if asked for).

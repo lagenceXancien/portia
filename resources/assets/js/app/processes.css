@@ -43,6 +43,7 @@
 .process-canvas [data-kind='document'] { --accent: #65a30d; }
 .process-canvas [data-kind='folder'] { --accent: #a16207; }
 .process-canvas [data-kind='milestone'] { --accent: #6b7280; }
+.process-canvas [data-kind='ask'] { --accent: #c026d3; }
 .process-canvas [data-kind='present'] { --accent: #0d9488; }
 .process-canvas [data-kind='client'] { --accent: #0d9488; }
 .process-canvas [data-kind='notify'] { --accent: #0284c7; }

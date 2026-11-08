@@ -1320,3 +1320,40 @@ test('A process that starts alone may start only in one folder', async ({ page, 
   await expect(page.locator('textarea')).toHaveValue(/démarre : quand un document est ajouté au dossier dans RH \/ Fiches de poste/);
   expect(errors).toEqual([]);
 });
+
+test('An Ask step is answered in the folder and its answers go on', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Demander ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'ask', type: 'ask', label: 'Le budget', config: { who: launcher, questions: [{ label: 'Budget', type: 'text' }] }, x: 0, y: 0 },
+      { id: 'write', type: 'task', label: 'Écrire l’offre à {budget}', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'ask' }, { from: 'ask', to: 'write' }, { from: 'write', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-ask')).toContainText('Demander', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Demander : Le budget ; qui : @lanceur ; questions : Budget\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('en attente des réponses', { timeout: 30000 });
+  await run.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('20 000 €');
+  await run.screenshot({ path: 'test-results/processes/57-demander.png' });
+  await run.getByRole('button', { name: 'Envoyer les réponses' }).click();
+  await expect(run).toContainText('Répondu par', { timeout: 30000 });
+  await expect(run).toContainText('Écrire l’offre à 20 000 €');
+  await run.screenshot({ path: 'test-results/processes/58-demander-repondu.png' });
+  expect(errors).toEqual([]);
+});

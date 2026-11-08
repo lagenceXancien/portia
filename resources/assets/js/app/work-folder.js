@@ -430,6 +430,20 @@ export function workFolderView() {
       }
     },
 
+    /** The answers of an « Ask » step (08/11). */
+    async fillAsked(run, nodeId, values) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${run.id}/fill`, { node: nodeId, answers: values }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** Optional and on-demand steps (08/11): skipped, or asked for before they are reached. */
     async adapt(run, nodeId, action) {
       if (this.busy) return;
@@ -583,6 +597,7 @@ export function workFolderView() {
         // 08/11: what the folder must get for the block to end.
         if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
         if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
+        if (item.node.type === 'ask') return __('With :name: waiting for the answers', { ':name': step.assignee_name || '' });
         if (item.node.type === 'present') return __('With :name: waiting for the presentation to be sent', { ':name': step.assignee_name || '' });
         if (item.node.type === 'each' && item.node.config?.enough > 0) {
           return __(':started of :count started, goes on once :enough are over', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length, ':enough': item.node.config.enough });
@@ -595,6 +610,7 @@ export function workFolderView() {
       // « If » (07/11): the answer it found.
       if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
       if (item.node.type === 'milestone') return p__('process', 'Reached');
+      if (item.node.type === 'ask' && step.filled) return __('Answered by :name', { ':name': step.filled.by });
       // « Folder » (08/11): what it made.
       if (item.node.type === 'folder') {
         const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
@@ -626,6 +642,7 @@ export function workFolderView() {
         loop_limit: __('This step came back too many times.'),
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
+        no_answer: __('The task was closed without the answers.'),
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),

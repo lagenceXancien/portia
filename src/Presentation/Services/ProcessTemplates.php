@@ -27,7 +27,7 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
     ];
     /** The blocks a run may skip or leave out (08/11): those with one way on. */
     public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
@@ -76,7 +76,9 @@ class ProcessTemplates
     private const MAX_NODES = 60;
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
-    private const ANSWERED = ['task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present'];
+    private const ANSWERED = [
+        'task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present', 'ask',
+    ];
 
     public function __construct(private MissionStore $store)
     {
@@ -350,6 +352,8 @@ class ProcessTemplates
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
             'client' => self::clientConfig($config),
+            // « Ask » (08/11): questions answered on the way, by a person, like those of the start.
+            'ask' => self::askConfig($config, $label),
             'folder' => self::folderConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
@@ -484,6 +488,12 @@ class ProcessTemplates
      */
     private static function assertConditions(array $nodes, array $ask): void
     {
+        // The questions of the start, and those asked on the way (08/11).
+        foreach ($nodes as $node) {
+            if ($node['type'] === 'ask') {
+                $ask = [...$ask, ...$node['config']['questions']];
+            }
+        }
         $asked = array_map(static fn (array $question): string => ProcessTags::plain($question['label']), $ask);
         foreach ($nodes as $node) {
             $question = match ($node['type']) {
@@ -568,6 +578,20 @@ class ProcessTemplates
         $silent = (string) ($config['silent'] ?? '');
 
         return ['due_days' => $due] + (in_array($silent, ['yes', 'no'], true) ? ['silent' => $silent] : []);
+    }
+
+    private static function askConfig(array $config, string $label): array
+    {
+        $questions = self::questions($config['questions'] ?? null);
+        if ($questions === []) {
+            throw new ValidationException(__('Write the questions “:label” asks.', [':label' => $label]), 'nodes');
+        }
+
+        return [
+            'who' => self::who($config['who'] ?? null, $label),
+            'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'questions' => $questions,
+        ];
     }
 
     /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in. */

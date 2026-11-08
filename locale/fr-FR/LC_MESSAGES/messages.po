@@ -49292,3 +49292,34 @@ msgstr "Son nom, ou son chemin depuis le haut avec « / ». Ses sous-dossiers co
 
 msgid ":when in :folder"
 msgstr ":when dans :folder"
+
+msgid "Write the questions “:label” asks."
+msgstr "Écrivez les questions que pose « :label »."
+
+msgid "A person answers questions on the way. Later blocks use the answers like those of the start: « If », « For each », {question}."
+msgstr "Une personne répond à des questions en cours de route. Les blocs suivants s’en servent comme de celles du départ : « Si », « Pour chaque », {question}."
+
+msgctxt "process-block"
+msgid "Ask"
+msgstr "Demander"
+
+msgctxt "label"
+msgid "Questions asked"
+msgstr "Questions posées"
+
+msgctxt "process-tag"
+msgid "questions"
+msgstr "questions"
+
+msgid "With :name: waiting for the answers"
+msgstr "Chez :name : en attente des réponses"
+
+msgid "Answered by :name"
+msgstr "Répondu par :name"
+
+msgid "The task was closed without the answers."
+msgstr "La tâche a été fermée sans les réponses."
+
+msgctxt "button"
+msgid "Send the answers"
+msgstr "Envoyer les réponses"

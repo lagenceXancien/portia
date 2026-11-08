@@ -255,6 +255,23 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « Demander » asks on the way; a « Pour chaque » after it may go through its answer. */
+    public function testAskIsReadAndFeedsForEach(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Entretiens]
+            [Demander : Les candidats retenus ; qui : @lanceur ; questions : Candidats]
+            [Pour chaque : {Candidats}
+              [Tâche : Voir {Candidats} ; qui : @lanceur]
+            ]
+            [Fin]
+            TEXT));
+        $ask = array_column($checked['nodes'], null, 'label')['Les candidats retenus'];
+        self::assertSame('ask', $ask['type']);
+        self::assertSame([['label' => 'Candidats', 'type' => 'text']], $ask['config']['questions']);
+        self::assertFalse(ProcessTemplates::hasTodo($checked));
+    }
+
     /** 08/11: « démarre : quand un document arrive dans RH / Fiches de poste » keeps the folder. */
     public function testStartingInOneFolderIsRead(): void
     {
