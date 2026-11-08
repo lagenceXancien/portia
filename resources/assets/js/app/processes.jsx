@@ -660,6 +660,19 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     const [textOpen, setTextOpen] = useState(Boolean(process.notes?.length));
     const [text, setText] = useState(process.notes?.length ? process.source || '' : '');
     const [redrawing, setRedrawing] = useState(false);
+    // What Portia proposes (08/11), read from the folders the process ran on.
+    const [suggestions, setSuggestions] = useState(null);
+    const openSuggestions = async () => {
+        if (suggestions) {
+            setSuggestions(null);
+            return;
+        }
+        try {
+            setSuggestions((await api.get(`/processes/${process.id}/suggestions`, {}, { errorHandler: false })).data.data || []);
+        } catch (error) {
+            toast.error(errorText(error));
+        }
+    };
     const [name, setName] = useState(process.name || '');
     const [description, setDescription] = useState(process.description || '');
     // The head (07/11): who may launch it, and the process that follows it.
@@ -897,12 +910,27 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 <button type="button" className={`button button-sm button-outline shrink-0 ${textOpen ? 'border-content' : ''}`} onClick={openText}>
                     <i className="ti ti-file-text"></i> {p__('button', 'See as text')}
                 </button>
+                {process.id && (
+                    <button type="button" className={`button button-sm button-outline shrink-0 ${suggestions ? 'border-content' : ''}`} onClick={openSuggestions}>
+                        <i className="ti ti-bulb"></i> {p__('button', 'What Portia proposes')}
+                    </button>
+                )}
                 {canManage && (
                     <button type="button" className="button button-sm shrink-0" disabled={saving} onClick={save}>
                         {saving ? __('Saving…') : p__('button', 'Save')}
                     </button>
                 )}
             </div>
+            {suggestions && (
+                <div className="flex flex-col gap-2 px-4 py-3 border-b border-line-dimmed" data-testid="process-suggestions">
+                    {suggestions.length === 0 && <p className="text-sm text-content-dimmed">{__('Not enough folders yet: Portia proposes once the process has run on at least two.')}</p>}
+                    {suggestions.map((item, index) => (
+                        <p key={index} className="flex gap-2 items-start text-sm">
+                            <i className="ti ti-bulb text-content-dimmed mt-0.5"></i>{item.text}
+                        </p>
+                    ))}
+                </div>
+            )}
             <div className="flex min-h-0 grow">
                 {textOpen && (
                     <div className="flex overflow-y-auto flex-col gap-4 p-4 w-[30rem] max-w-[50%] border-e border-line-dimmed shrink-0">
