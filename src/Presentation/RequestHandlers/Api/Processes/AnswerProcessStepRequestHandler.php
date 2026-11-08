@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|client|skip|ask|unask|cancel:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|client|skip|ask|unask|add|cancel:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -48,6 +48,20 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             return new JsonResponse($this->runs->view($this->runs->cancel($run)));
         }
         $nodeId = (string) ($body['node'] ?? '');
+        if ($action === 'add') {
+            // A step added to this folder's run only (08/11), by whoever may work in the folder.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $run = $this->runs->addStep(
+                $run,
+                $nodeId,
+                $user,
+                (string) ($body['label'] ?? ''),
+                ($body['who'] ?? '') === 'me',
+                (int) ($body['due_days'] ?? 0),
+            );
+
+            return new JsonResponse($this->runs->view($run));
+        }
         if (in_array($action, ['skip', 'ask', 'unask'], true)) {
             // Optional and on-demand steps (08/11): by whoever may work in the folder.
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
