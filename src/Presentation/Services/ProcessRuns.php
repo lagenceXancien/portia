@@ -126,11 +126,7 @@ class ProcessRuns
         $launcher = $folder->getOwner();
         foreach ($launcher === null ? [] : $this->templates->all($event['workspace_id']) as $process) {
             $starts = $process['starts'] ?? null;
-            $wanted = (string) ($starts['folder_type'] ?? '');
-            if (
-                !is_array($starts) || $starts['event'] !== ($event['payload']['type'] ?? null)
-                || ($wanted !== '' && $wanted !== $folder->getType()->value)
-            ) {
+            if (!ProcessTemplates::startsOn($starts, (string) ($event['payload']['type'] ?? ''), $folder)) {
                 continue;
             }
             try {

@@ -1293,3 +1293,30 @@ test('For each goes on once enough items are over, as drawn and written', async 
   await expect(page.locator('textarea')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps ; dès que 2 sont finis\n/);
   expect(errors).toEqual([]);
 });
+
+test('A process that starts alone may start only in one folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Fiche ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    starts: { event: 'folder.document_added', in: 'RH / Fiches de poste' },
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'read', type: 'task', label: 'Relire la fiche', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'read' }, { from: 'read', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-start')).toContainText('Quand un document est ajouté au dossier dans RH / Fiches de poste', { timeout: 30000 });
+  await page.getByTestId('rf__node-start').click();
+  await expect(page.getByPlaceholder('ex. RH / Fiches de poste (vide : partout)')).toHaveValue('RH / Fiches de poste');
+  await page.screenshot({ path: 'test-results/processes/56-demarre-dans.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/démarre : quand un document est ajouté au dossier dans RH \/ Fiches de poste/);
+  expect(errors).toEqual([]);
+});

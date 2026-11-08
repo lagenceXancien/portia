@@ -128,7 +128,9 @@ export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.
 /** « When a client folder is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
     const key = startsKey(starts);
-    return key ? Object.fromEntries(startsChoices())[key] || '' : '';
+    const text = key ? Object.fromEntries(startsChoices())[key] || '' : '';
+    // Only in one folder (08/11).
+    return text && starts.in?.trim() ? __(':when in :folder', { ':when': text, ':folder': starts.in.trim() }) : text;
 }
 
 /** How « If » compares (07/11): the sign shown, as the server writes it. */
