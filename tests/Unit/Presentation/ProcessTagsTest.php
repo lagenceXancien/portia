@@ -220,6 +220,19 @@ final class ProcessTagsTest extends TestCase
         self::assertCount(0, array_filter($checked['edges'], static fn (array $edge): bool => $edge['from'] === $note));
     }
 
+    /** 08/11: « si pas de réponse » says the way on once the client's delay is over. */
+    public function testTheClientSilenceIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Offre]
+            [Avis du client : L'offre ; délai : 5 jours ; si pas de réponse : modifications demandées ; si retard : @lanceur]
+            [Fin]
+            TEXT));
+        $client = array_column($checked['nodes'], null, 'label')['L\'offre'];
+        self::assertSame('client', $client['type']);
+        self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
+    }
+
     /** 08/11: « Réunion » and « Document » are tasks the folder's meeting or document ends. */
     public function testMeetingAndDocumentAreRead(): void
     {

@@ -979,6 +979,56 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: no answer from the client by the due date: the step goes on by the way written for it. */
+    public function testTheClientSilenceGoesOnByTheWayWrittenForIt(): void
+    {
+        $repository = $this->createMock(\Doctrine\ORM\EntityRepository::class);
+        $repository->method('findBy')->willReturn([]);
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->willReturn($repository);
+        [$runs, , $folder] = $this->engine();
+        $real = new ProcessSteps(
+            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            (new \ReflectionProperty($runs, 'store'))->getValue($runs),
+            $entityManager,
+        );
+        $client = ['type' => 'client', 'config' => ['due_days' => 3, 'silent' => 'no']];
+        self::assertNull($real->outcome($client, ['started_at' => time() - 86400], [$folder]));
+        self::assertSame(
+            ProcessSteps::SILENT . 'no',
+            $real->outcome($client, ['started_at' => time() - 4 * 86400], [$folder]),
+        );
+        $waiting = ['type' => 'client', 'config' => ['due_days' => 3]];
+        self::assertNull($real->outcome($waiting, ['started_at' => time() - 4 * 86400], [$folder]));
+
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): string => match ($node['type']) {
+            'end' => 'end',
+            'client' => ProcessSteps::SILENT . 'no',
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Offre',
+            'nodes' => [
+                self::node('start', 'start'), self::node('review', 'client', ['due_days' => 3, 'silent' => 'no']),
+                self::node('won', 'end'), self::node('lost', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'review'], ['from' => 'review', 'to' => 'won', 'port' => 'yes'],
+                ['from' => 'review', 'to' => 'lost', 'port' => 'no'],
+            ],
+        ]);
+        self::assertSame(['due_days' => 3, 'silent' => 'no'], $process['nodes'][1]['config']);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertTrue($run['payload']['steps']['review']['silent']);
+        self::assertSame('no', $run['payload']['steps']['review']['port']);
+        self::assertSame('done', $run['payload']['steps']['lost']['status']);
+    }
+
     /** 08/11: the client's answer received outside Portia, noted on the step, moves it on by yes or no. */
     public function testTheClientAnswerNotedByHandMovesTheStepOn(): void
     {

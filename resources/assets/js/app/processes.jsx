@@ -48,7 +48,7 @@ function summary(node, choices, agents) {
     case 'if': return __('Decided alone, from the form');
     case 'each': return eachModes()[config.mode] || '';
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
-    case 'client': return p__('process', 'Waiting for the client');
+    case 'client': return [p__('process', 'Waiting for the client'), due].filter(Boolean).join(' · ');
     case 'wait': {
         if (config.event) return Object.fromEntries(waitEvents())[config.event] || '';
         const hours = config.hours ? (config.hours === 1 ? __('1 hour') : __(':count hours', { ':count': config.hours })) : null;
@@ -520,6 +520,24 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     {config.remind_days > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
                     <AmongField among={config.forbidden || []} choices={choices} label={p__('label', 'Never given to')} min={0} onChange={(forbidden) => set({ forbidden })} />
                     {(config.forbidden || []).length > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('Not even whoever launches may answer in their place.')}</p>}
+                </>
+            )}
+            {kind === 'client' && (
+                <>
+                    <NumberField label={__('Answer awaited within (days, 0 = no limit)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0, ...(value ? {} : { late_who: null, silent: '' }) })} />
+                    {config.due_days > 0 && (
+                        <div className="flex flex-col gap-2">
+                            <label className="label">{p__('label', 'If no answer by then')}</label>
+                            <select className="input nodrag" value={config.silent || ''} onChange={(event) => set({ silent: event.target.value })}>
+                                <option value="">{__('Keep waiting')}</option>
+                                <option value="yes">{__('Go on as approved')}</option>
+                                <option value="no">{__('Go on as changes asked')}</option>
+                            </select>
+                        </div>
+                    )}
+                    {config.due_days > 0 && (
+                        <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={__('No one')} onChange={(late_who) => set({ late_who })} />
+                    )}
                 </>
             )}
             {(kind === 'wait' || kind === 'client') && (

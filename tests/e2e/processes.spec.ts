@@ -1032,3 +1032,33 @@ test('The client answer received outside Portia is noted in the folder', async (
   await run.screenshot({ path: 'test-results/processes/43-avis-note.png' });
   expect(errors).toEqual([]);
 });
+
+test('The client answer awaited within a delay says the way on without it', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Relance ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'review', type: 'client', label: 'L’offre', config: { due_days: 5, silent: 'no' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'review' }, { from: 'review', to: 'end', port: 'yes' }, { from: 'review', to: 'end', port: 'no' }],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const card = page.getByTestId('rf__node-review');
+  await expect(card).toContainText('5 jours', { timeout: 30000 });
+  await card.click();
+  const silent = page.locator('label', { hasText: 'Sans réponse à cette date' }).locator('..').locator('select');
+  await expect(silent).toHaveValue('no');
+  await silent.selectOption('yes');
+  await page.screenshot({ path: 'test-results/processes/44-avis-sans-reponse.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Avis du client : L’offre ; délai : 5 jours ; si pas de réponse : approuvée/);
+  expect(errors).toEqual([]);
+});
