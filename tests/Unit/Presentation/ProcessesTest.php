@@ -979,6 +979,39 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: « Client presentation » goes on once a presentation of the folder is sent for review. */
+    public function testTheClientPresentationGoesOnOnceSent(): void
+    {
+        $sent = $this->createMock(\ClientPresentation\Domain\Entities\ClientPresentationEntity::class);
+        $sent->method('getMetadata')->willReturn(['review' => ['changed_at' => date(DATE_ATOM)]]);
+        $presentations = [];
+        $repository = $this->createMock(\Doctrine\ORM\EntityRepository::class);
+        $repository->method('findBy')->willReturnCallback(static function () use (&$presentations): array {
+            return $presentations;
+        });
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->willReturn($repository);
+        $task = $this->createMock(WorkFolderTaskEntity::class);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->expects(self::once())->method('setStatus')->with(WorkFolderTaskStatus::DONE);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        [$runs, , $folder] = $this->engine();
+        $real = new ProcessSteps(
+            $tasks,
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            (new \ReflectionProperty($runs, 'store'))->getValue($runs),
+            $entityManager,
+        );
+        $present = ['type' => 'present', 'config' => []];
+        $step = ['started_at' => time() - 60, 'task_ids' => ['01a1bc9c-97e2-713d-b85e-701071a28810']];
+        self::assertNull($real->outcome($present, $step, [$folder]));
+        $presentations = [$sent];
+        self::assertSame('next', $real->outcome($present, $step, [$folder]));
+    }
+
     /** 08/11: no answer from the client by the due date: the step goes on by the way written for it. */
     public function testTheClientSilenceGoesOnByTheWayWrittenForIt(): void
     {
