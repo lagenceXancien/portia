@@ -49336,3 +49336,16 @@ msgstr "Délai de toute la phase (jours, 0 = aucun)"
 msgctxt "label"
 msgid "If the phase is late, tell"
 msgstr "Si la phase est en retard, prévenir"
+
+msgctxt "process-block"
+msgid "Phase"
+msgstr "Phase"
+
+msgid ":count blocks folded: click to unfold"
+msgstr ":count blocs repliés : cliquez pour déplier"
+
+msgid "Unfold “:name”"
+msgstr "Déplier « :name »"
+
+msgid "Fold “:name”"
+msgstr "Replier « :name »"

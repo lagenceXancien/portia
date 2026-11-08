@@ -12,6 +12,8 @@ export const BLOCKS = {
     document: { icon: 'file-upload', help: () => __('A person attaches a document to the folder, from its Documents. The process goes on once it is there; a task closed without one stops it.') },
     present: { icon: 'presentation', help: () => __('A person sends a presentation of the folder to the client for review. The process goes on once it is sent; nothing leaves on its own.') },
     ask: { icon: 'forms', help: () => __('A person answers questions on the way. Later blocks use the answers like those of the start: « If », « For each », {question}.') },
+    // A phase folded on the drawing (08/11): not a block of the process.
+    phase: { icon: 'layers-subtract', help: () => '' },
     milestone: { icon: 'flag-3', help: () => __('A marker in the process, such as « Interviews over ». Reached, it is ticked; nothing to do.') },
     folder: { icon: 'folders', help: () => __('Acts on the folder: makes its subfolders, puts it in a team, sets its stage.') },
     agent: { icon: 'sparkles', help: () => __('An Agent works on the folder with this instruction. The process goes on when it has finished.') },
@@ -43,6 +45,7 @@ export function blockTitle(kind) {
         present: p__('process-block', 'Client presentation'),
         folder: p__('process-block', 'Folder'),
         milestone: p__('process-block', 'Milestone'),
+        phase: p__('process-block', 'Phase'),
         ask: p__('process-block', 'Ask'),
         agent: p__('process-block', 'Agent'),
         approval: p__('process-block', 'Approval'),

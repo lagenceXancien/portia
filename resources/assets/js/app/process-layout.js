@@ -298,3 +298,37 @@ export function unfinished(node) {
     default: return false;
     }
 }
+
+/**
+ * A phase folded on the drawing (08/11): its blocks shown as one card, to read a long process phase by phase.
+ * Only a phase that runs straight (one way out) folds; null otherwise. The process itself is never changed.
+ */
+export function fold(process, name) {
+    const key = name.trim().toLowerCase();
+    const inside = new Set(process.nodes.filter((node) => (node.config?.phase || '').trim().toLowerCase() === key).map((node) => node.id));
+    if (!inside.size) return null;
+    const leaving = process.edges.filter((edge) => inside.has(edge.from) && !inside.has(edge.to));
+    const straight = process.nodes.every((node) => !inside.has(node.id) || isLinear(node.type))
+        && leaving.length <= 1 && leaving.every((edge) => edge.port === 'next');
+    if (!straight) return null;
+    const id = `fold:${key}`;
+    const edges = [];
+    const seen = new Set();
+    for (const edge of process.edges) {
+        if (inside.has(edge.from) && inside.has(edge.to)) continue;
+        const next = { ...edge, from: inside.has(edge.from) ? id : edge.from, to: inside.has(edge.to) ? id : edge.to };
+        const mark = `${next.from}|${next.to}|${next.port}`;
+        if (!seen.has(mark)) {
+            seen.add(mark);
+            edges.push(next);
+        }
+    }
+    const first = process.nodes.find((node) => inside.has(node.id));
+    return {
+        nodes: process.nodes.flatMap((node) => {
+            if (!inside.has(node.id)) return [node];
+            return node === first ? [{ id, type: 'phase', label: first.config.phase.trim(), config: { count: inside.size } }] : [];
+        }),
+        edges,
+    };
+}

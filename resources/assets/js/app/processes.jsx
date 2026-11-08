@@ -17,7 +17,7 @@ import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { CARD, LEAF, copy, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
+import { CARD, LEAF, copy, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -50,6 +50,7 @@ function summary(node, choices, agents) {
     case 'each': return [eachModes()[config.mode] || '', config.enough > 0 && __('once :count are over', { ':count': config.enough })].filter(Boolean).join(' · ');
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
     case 'folder': return [(config.subfolders || []).join(', '), config.team && '→ ' + config.team].filter(Boolean).join(' · ');
+    case 'phase': return __(':count blocks folded: click to unfold', { ':count': config.count });
     case 'client': return [p__('process', 'Waiting for the client'), due].filter(Boolean).join(' · ');
     case 'wait': {
         if (config.event) return Object.fromEntries(waitEvents())[config.event] || '';
@@ -774,8 +775,15 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
         if (action === 'remove') removeNode(id);
     };
 
+    // Phases folded on the drawing (08/11), by name: the process itself is never changed.
+    const [folded, setFolded] = useState([]);
+    const foldable = useMemo(() => [...new Set(graph.nodes.map((node) => (node.config?.phase || '').trim()).filter(Boolean))]
+        .filter((name) => fold(graph, name)), [graph]);
+    const shownGraph = useMemo(() => folded.reduce((current, name) => fold(current, name) || current, graph), [graph, folded]);
+    const toggleFold = (name) => setFolded((list) => (list.includes(name) ? list.filter((one) => one !== name) : [...list, name]));
+
     const flow = useMemo(() => {
-        const drawn = layout(graph);
+        const drawn = layout(shownGraph);
         const cardKey = new Set(drawn.cards.map((card) => card.id));
         const nodes = [
             ...drawn.cards.map((card) => ({
@@ -785,12 +793,12 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
                 data: {
                     node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.length && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : adaptive(summary(card.node, choices, agents), card.node.config), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
-                    selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage,
+                    selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage: canManage && card.node.type !== 'phase',
                     onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
                     onAct: (action) => act(card.id, action),
                 },
             })),
-            ...(canManage ? drawn.adds : []).map((add) => ({
+            ...(canManage ? drawn.adds.filter((add) => !String(add.slot.from).startsWith('fold:')) : []).map((add) => ({
                 id: add.key, type: 'add', position: { x: add.x, y: add.y }, zIndex: pickerKey === add.key ? 10 : 1, width: 28, height: 28, handles: handles(28, 28),
                 data: {
                     slot: add.slot, nodes: graph.nodes, open: pickerKey === add.key, moving: Boolean(movingId),
@@ -806,7 +814,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
             ...drawn.jumps.map((jump) => ({
                 id: jump.key, type: 'jump', position: { x: jump.x, y: jump.y }, width: LEAF.width, height: LEAF.height, handles: handles(LEAF.width, LEAF.height),
                 data: {
-                    name: byId[jump.to]?.label || blockTitle(byId[jump.to]?.type), canManage,
+                    name: byId[jump.to]?.label || shownGraph.nodes.find((one) => one.id === jump.to)?.label || blockTitle(byId[jump.to]?.type), canManage,
                     onShow: () => setSelectedId(jump.to),
                     onRemove: () => edit(removeArrow(graph, jump.from, jump.port, jump.to)),
                 },
@@ -822,7 +830,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
             selectable: false, focusable: false,
         }));
         return { nodes, edges };
-    }, [graph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others, ask, starts, stage]);
+    }, [graph, shownGraph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others, ask, starts, stage]);
 
     // The whole drawing in view, from its laid-out bounds: nothing on the canvas is measured.
     // « See all » shows the whole drawing; on opening, a long one stays readable and starts from its top (07/11).
@@ -974,6 +982,16 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                     </div>
                 )}
                 <div ref={canvas} className="relative min-w-0 grow process-canvas">
+                    {foldable.length > 0 && !movingId && (
+                        <div className="flex absolute top-3 z-10 flex-wrap gap-1.5 items-center start-3" data-testid="process-folds">
+                            {foldable.map((name) => (
+                                <button key={name} type="button" className={`button button-sm button-outline ${folded.includes(name) ? 'border-content' : ''}`} onClick={() => toggleFold(name)}>
+                                    <i className={`ti ${folded.includes(name) ? 'ti-fold-down' : 'ti-fold'}`}></i>
+                                    {folded.includes(name) ? __('Unfold “:name”', { ':name': name }) : __('Fold “:name”', { ':name': name })}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {movingId && (
                         <div className="flex absolute top-3 left-1/2 z-10 gap-3 items-center py-1.5 ps-4 pe-1.5 text-sm -translate-x-1/2 box">
                             <i className="ti ti-arrows-move text-content-dimmed"></i>
@@ -985,7 +1003,15 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                         nodes={flow.nodes}
                         edges={flow.edges}
                         nodeTypes={nodeTypes}
-                        onNodeClick={(event, node) => { closeAll(); if (node.type === 'card' && !movingId) setSelectedId(node.id); }}
+                        onNodeClick={(event, node) => {
+                            closeAll();
+                            // A folded phase opens again on a click (08/11).
+                            if (node.id.startsWith('fold:')) {
+                                setFolded((list) => list.filter((one) => `fold:${one.trim().toLowerCase()}` !== node.id));
+                                return;
+                            }
+                            if (node.type === 'card' && !movingId) setSelectedId(node.id);
+                        }}
                         onPaneClick={() => { closeAll(); setSelectedId(null); }}
                         nodesDraggable={false}
                         nodesConnectable={false}
