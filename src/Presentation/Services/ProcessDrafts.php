@@ -277,6 +277,11 @@ class ProcessDrafts
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            // How long the client's answer is awaited, and the way on without it (08/11).
+            'client' => [
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'silent' => (string) ($step['silent'] ?? ''),
+            ],
             'if' => (array) ($step['condition'] ?? []),
             'each' => ['list' => (string) ($step['list'] ?? ''), 'mode' => (string) ($step['mode'] ?? 'together')],
             // Or an event of the folder, as the editor offers (27/10).
@@ -581,7 +586,7 @@ class ProcessDrafts
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
               When several people approve, add "others" (more positions) and "mode": "chain" (one after the
               other), "all" (everyone must approve) or "first" (the first answer decides).
-            - "client": wait for the client's answer to a presentation. Add "yes" and "no".
+            - "client": wait for the client's answer to a presentation. Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.
             - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of

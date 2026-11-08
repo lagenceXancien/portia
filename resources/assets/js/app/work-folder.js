@@ -536,6 +536,10 @@ export function workFolderView() {
       // « If » (07/11): the answer it found.
       if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
       // Noted by hand (08/11): say who.
+      // No answer in time (08/11): the way written for it.
+      if (item.node.type === 'client' && step.silent) {
+        return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
+      }
       if (item.node.type === 'client' && step.answer) {
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })

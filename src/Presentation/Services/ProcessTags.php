@@ -53,6 +53,7 @@ final class ProcessTags
         'devient' => 'becomes', 'becomes' => 'becomes',
         'relance' => 'remind', 'relancer' => 'remind', 'reminder' => 'remind', 'remind' => 'remind',
         'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
+        'si pas de reponse' => 'silent', 'sans reponse' => 'silent', 'if no answer' => 'silent',
         'lance par' => 'launched_by', 'launched by' => 'launched_by',
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
@@ -65,7 +66,7 @@ final class ProcessTags
     ];
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
-        'seulement si', 'only if', 'si pas de reponse', 'if no answer',
+        'seulement si', 'only if',
         'facultatif', 'optional', 'quand', 'when',
     ];
     /** The approval types (06/11): one person, one after the other, everyone, the first answer. */
@@ -574,6 +575,20 @@ final class ProcessTags
                 $whom = trim(ltrim(trim((string) $whom), '@'));
                 if ($whom !== '') {
                     $step['remind_who'] = self::launched([$whom])[0];
+                }
+                break;
+            case 'silent':
+                // « si pas de réponse : approuvée / modifications demandées / attendre » (08/11).
+                $said = self::plain($value);
+                $step['silent'] = match (true) {
+                    (bool) preg_match('/^(oui|yes|approuve|accept)/u', $said) => 'yes',
+                    (bool) preg_match('/^(non|no\b|modif|refus|change)/u', $said) => 'no',
+                    (bool) preg_match('/^(attendre|wait)/u', $said) => '',
+                    default => null,
+                };
+                if ($step['silent'] === null) {
+                    unset($step['silent']);
+                    self::warn($read, __('“:value” is not a way on: the client is waited for.', [':value' => $value]));
                 }
                 break;
             case 'late':
