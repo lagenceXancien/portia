@@ -858,6 +858,49 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: « Ask » takes answers on the way; « If » after it decides with them. */
+    public function testAnAskStepFeedsTheBlocksAfterIt(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'if'
+            ? ['result' => ProcessSteps::decided($node['config'], (array) $run['payload']['answers'])]
+            : []);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node, array $step): ?string => match ($node['type']) {
+            'end' => 'end',
+            'ask' => isset($step['filled']) ? 'next' : null,
+            'if' => $step['result'],
+            'task' => null,
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Brief',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('budget', 'ask', ['who' => ['type' => 'launcher'], 'questions' => [['label' => 'Budget validé', 'type' => 'yesno']]]),
+                self::node('check', 'if', ['question' => 'Budget validé', 'op' => '=', 'value' => 'oui']),
+                self::node('go', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'budget'], ['from' => 'budget', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'go', 'port' => 'yes'], ['from' => 'check', 'to' => 'end', 'port' => 'no'],
+                ['from' => 'go', 'to' => 'end'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['budget']['status']);
+        try {
+            $runs->fill($run, 'budget', $owner, []);
+            self::fail('An answer is missing.');
+        } catch (ValidationException) {
+        }
+        $run = $runs->fill($run, 'budget', $owner, ['budget validé' => 'yes']);
+        self::assertSame([['label' => 'Budget validé', 'type' => 'yesno', 'value' => 'yes']], $run['payload']['answers']);
+        self::assertSame('active', $run['payload']['steps']['go']['status']);
+
+        $this->expectException(ValidationException::class);
+        ProcessTemplates::checked(['name' => 'P', 'nodes' => [self::node('start', 'start'), self::node('a', 'ask', ['who' => ['type' => 'launcher']]), self::node('end', 'end')], 'edges' => [['from' => 'start', 'to' => 'a'], ['from' => 'a', 'to' => 'end']]]);
+    }
+
     /** 08/11: a process that starts alone only in one folder, written by its path from the top. */
     public function testAProcessStartsAloneOnlyInItsFolder(): void
     {

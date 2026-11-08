@@ -30,6 +30,7 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  * @SuppressWarnings(PHPMD.TooManyMethods)
+ * @SuppressWarnings(PHPMD.ExcessiveClassLength)
  */
 class ProcessRuns
 {
@@ -377,6 +378,32 @@ class ProcessRuns
         ];
 
         return $this->advance($run);
+    }
+
+    /**
+     * The answers of an « Ask » step (08/11): kept with those of the start, a question answered again
+     * replaced; its task done, the process goes on with them.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function fill(array $run, string $nodeId, UserEntity $person, array $values): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        $node = $run['payload']['nodes'][$nodeId] ?? [];
+        if ($run['status'] !== 'active' || ($node['type'] ?? '') !== 'ask' || ($step['status'] ?? '') !== 'active') {
+            throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
+        }
+        $given = self::answered((array) $node['config']['questions'], $values, true);
+        $labels = array_map('mb_strtolower', array_column($given, 'label'));
+        $run['payload']['answers'] = [...array_values(array_filter(
+            (array) ($run['payload']['answers'] ?? []),
+            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
+        )), ...$given];
+        $run['payload']['steps'][$nodeId]['filled'] = ['by' => self::nameOf($person), 'at' => time()];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
+
+        return $run;
     }
 
     /** An optional step skipped by hand (08/11): its tasks closed, the process goes on. */
@@ -963,7 +990,7 @@ class ProcessRuns
         return $run;
     }
 
-    private function closeTasks(array $taskIds): void
+    private function closeTasks(array $taskIds, WorkFolderTaskStatus $status = WorkFolderTaskStatus::CANCELLED): void
     {
         foreach ($taskIds as $taskId) {
             try {
@@ -972,7 +999,7 @@ class ProcessRuns
                 continue;
             }
             if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
-                $task->setStatus(WorkFolderTaskStatus::CANCELLED);
+                $task->setStatus($status);
             }
         }
         $this->tasks->flush();

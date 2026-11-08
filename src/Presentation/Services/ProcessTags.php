@@ -37,6 +37,7 @@ final class ProcessTags
         'document' => 'document', 'deposer' => 'document',
         'dossier' => 'folder', 'folder' => 'folder',
         'jalon' => 'milestone', 'milestone' => 'milestone',
+        'demander' => 'ask', 'ask' => 'ask', 'question' => 'ask',
         'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
         'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
@@ -66,6 +67,7 @@ final class ProcessTags
         'facultatif' => 'optional', 'facultative' => 'optional', 'optional' => 'optional',
         'a la demande' => 'on_demand', 'on demand' => 'on_demand',
         'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
+        'questions' => 'questions',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
@@ -487,7 +489,7 @@ final class ProcessTags
     private static function cannotHaveOthers(?string $type, array $step): bool
     {
         // 07/11: a task, a choice or a designation for several people gives a task to each.
-        $each = ['notify', 'task', 'choice', 'designate', 'meeting', 'document', 'present'];
+        $each = ['notify', 'task', 'choice', 'designate', 'meeting', 'document', 'present', 'ask'];
 
         return !in_array($type, $each, true) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
     }
@@ -571,6 +573,10 @@ final class ProcessTags
                     unset($step['when']);
                     self::warn($read, __('“:value” is not an event of the folder: the step opens at once.', [':value' => $value]));
                 }
+                break;
+            case 'questions':
+                // « questions : Candidats, budget validé oui/non » (08/11).
+                $step['questions'] = self::questions($value);
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));

@@ -7,9 +7,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle, startsText } from './process-blocks.js';
 
-const KINDS = ['task', 'meeting', 'document', 'present', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
+const KINDS = ['task', 'meeting', 'document', 'present', 'ask', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
 const KIND_CLASS = {
-    task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', folder: 'text-yellow-800 bg-yellow-500/15', present: 'text-teal-700 bg-teal-500/10', milestone: 'text-gray-700 bg-gray-500/10', agent: 'text-purple-600 bg-purple-500/10',
+    task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', folder: 'text-yellow-800 bg-yellow-500/15', present: 'text-teal-700 bg-teal-500/10', milestone: 'text-gray-700 bg-gray-500/10', ask: 'text-fuchsia-700 bg-fuchsia-500/10', agent: 'text-purple-600 bg-purple-500/10',
     approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
     together: 'text-content-dimmed bg-line-dimmed', each: 'text-indigo-700 bg-indigo-500/10',
@@ -51,6 +51,7 @@ export function words() {
         late: p__('process-tag', 'if late'),
         silent: p__('process-tag', 'if no answer'),
         subfolders: p__('process-tag', 'subfolders'),
+        questions: p__('process-tag', 'questions'),
         optional: p__('process-tag', 'optional'),
         onDemand: p__('process-tag', 'on demand'),
         when: p__('process-tag', 'when'),
@@ -327,7 +328,7 @@ export function toText(process, choices, agents) {
         const parts = [title];
         const several = node.type === 'approval' && config.mode && config.mode !== 'one';
         if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
-        if (['task', 'meeting', 'document', 'present', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
+        if (['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
             const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
@@ -347,6 +348,10 @@ export function toText(process, choices, agents) {
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
         if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (node.type === 'ask') {
+            const asked = (config.questions || []).filter((question) => question.label?.trim());
+            if (asked.length) parts.push(`${w.questions} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
+        }
         if (node.type === 'folder') {
             const names = (config.subfolders || []).map((name) => name.trim()).filter(Boolean);
             if (names.length) parts.push(`${w.subfolders} : ${names.join(', ')}`);
