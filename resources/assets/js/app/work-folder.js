@@ -510,6 +510,9 @@ export function workFolderView() {
         if (item.node.type === 'wait') return p__('process', 'Waiting');
         // « At the same time » (07/11): its blocks are under way.
         if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
+        // 08/11: what the folder must get for the block to end.
+        if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
+        if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
         if (item.node.type === 'each') {
           return __(':started of :count started', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length });
         }
@@ -531,6 +534,7 @@ export function workFolderView() {
         task_missing: __('The step’s task was deleted.'),
         loop_limit: __('This step came back too many times.'),
         no_choice: __('The task was closed without picking an answer.'),
+        no_document: __('The task was closed but no document came into the folder.'),
       }[code] || __('The process stopped here.');
     },
 

@@ -93,7 +93,7 @@ class ProcessSteps
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
                 ? $this->task($run, $node, $folder, $launcher)
                 : $this->approvals($run, $node, $folder, $launcher),
-            'task', 'choice', 'designate' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'meeting', 'document' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
@@ -195,6 +195,7 @@ class ProcessSteps
                 ? $this->eachOutcome($node['type'], $step['task_ids'])
                 : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
+            'meeting', 'document' => $this->heldOutcome($node['type'], $step, $folders),
             'client' => $this->clientOutcome($folders, (int) $step['started_at']),
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
@@ -702,6 +703,37 @@ class ProcessSteps
         }
 
         return null;
+    }
+
+    /**
+     * « Meeting » or « Document » (08/11): over once the folder gets a meeting transcribed, or a document,
+     * since the step began; its tasks then close as done. Tasks closed by hand: a meeting was held elsewhere
+     * and the process goes on; a document never came and the process stops.
+     */
+    private function heldOutcome(string $type, array $step, array $folders): ?string
+    {
+        $taskIds = (array) ($step['task_ids'] ?? [$step['task_id'] ?? '']);
+        if ($this->eventOutcome(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']) === 'next') {
+            foreach ($taskIds as $taskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id((string) $taskId));
+                } catch (Throwable) {
+                    continue;
+                }
+                if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                    $task->setStatus(WorkFolderTaskStatus::DONE);
+                }
+            }
+            $this->tasks->flush();
+
+            return 'next';
+        }
+        $closed = $this->eachOutcome('task', $taskIds);
+        if ($closed === 'next' && $type === 'document') {
+            return '!no_document';
+        }
+
+        return $closed;
     }
 
     private function clientOutcome(array $folders, int $since): ?string

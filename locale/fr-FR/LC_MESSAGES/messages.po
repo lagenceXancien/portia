@@ -48970,3 +48970,26 @@ msgstr "Sans étape"
 
 msgid "The stage didn’t change: you may not have the right to edit this folder."
 msgstr "L’étape n’a pas changé : vous n’avez peut-être pas le droit de modifier ce dossier."
+
+msgid "A person holds a meeting. The process goes on once its transcript is in the folder, from Meetings; a meeting held elsewhere is closed by hand."
+msgstr "Une personne tient une réunion. Le processus continue quand sa transcription arrive dans le dossier, depuis Réunions ; une réunion tenue ailleurs se ferme à la main."
+
+msgid "A person attaches a document to the folder, from its Documents. The process goes on once it is there; a task closed without one stops it."
+msgstr "Une personne joint un document au dossier, depuis ses Documents. Le processus continue quand il y est ; une tâche fermée sans document l’arrête."
+
+msgctxt "process-block"
+msgid "Meeting"
+msgstr "Réunion"
+
+msgctxt "process-block"
+msgid "Document"
+msgstr "Document"
+
+msgid "With :name: waiting for the meeting’s transcript"
+msgstr "Chez :name : en attente de la transcription de la réunion"
+
+msgid "With :name: waiting for the document"
+msgstr "Chez :name : en attente du document"
+
+msgid "The task was closed but no document came into the folder."
+msgstr "La tâche a été fermée, mais aucun document n’est arrivé dans le dossier."

@@ -939,6 +939,46 @@ final class ProcessesTest extends TestCase
         }
     }
 
+    /**
+     * 08/11: « Meeting » goes on once the folder gets a meeting transcribed, closing its task; a meeting held
+     * elsewhere ends it by hand. « Document » waits for a document: a task closed without one stops it.
+     */
+    public function testMeetingAndDocumentEndWithTheFolderOrByHand(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $status = WorkFolderTaskStatus::TODO;
+        $task = $this->createMock(WorkFolderTaskEntity::class);
+        $task->method('getStatus')->willReturnCallback(static function () use (&$status): WorkFolderTaskStatus {
+            return $status;
+        });
+        $task->expects($this->once())->method('setStatus')->with(WorkFolderTaskStatus::DONE)->willReturnSelf();
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        $steps = new ProcessSteps(
+            $tasks,
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            $store,
+            $this->createMock(EntityManagerInterface::class),
+        );
+        $step = ['started_at' => time() - 5, 'task_id' => '0190f0c4-3b1e-7c2a-9d3e-111111111111'];
+        $meeting = self::node('brief', 'meeting', ['who' => ['type' => 'launcher']]);
+        $document = self::node('signed', 'document', ['who' => ['type' => 'launcher']]);
+
+        self::assertNull($steps->outcome($meeting, $step, [$folder]));
+        $store->create('trigger_event', (string) $folder->getWorkspace()->getId(), (string) $owner->getId(), 'm1', [
+            'type' => 'meeting.transcribed', 'folder_id' => (string) $folder->getId(), 'folders' => [(string) $folder->getId()],
+        ]);
+        self::assertNull($steps->outcome($document, $step, [$folder]));
+        self::assertSame('next', $steps->outcome($meeting, $step, [$folder]));
+
+        $status = WorkFolderTaskStatus::DONE;
+        self::assertSame('!no_document', $steps->outcome($document, $step, [$folder]));
+        self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
+    }
+
     /** The real steps, on the engine's store, with these people and notices. */
     private function steps(ProcessRuns $runs, TaskAssignee $assignees, ?TaskNotices $notices = null): ProcessSteps
     {

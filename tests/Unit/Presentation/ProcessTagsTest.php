@@ -220,6 +220,22 @@ final class ProcessTagsTest extends TestCase
         self::assertCount(0, array_filter($checked['edges'], static fn (array $edge): bool => $edge['from'] === $note));
     }
 
+    /** 08/11: « Réunion » and « Document » are tasks the folder's meeting or document ends. */
+    public function testMeetingAndDocumentAreRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Brief]
+            [Réunion : Éclaircir le brief ; qui : @lanceur ; compte rendu : automatique ; délai : 3 jours]
+            [Document : Le brief signé ; qui : @lanceur]
+            [Fin]
+            TEXT));
+        $nodes = array_column($checked['nodes'], null, 'label');
+        self::assertSame('meeting', $nodes['Éclaircir le brief']['type']);
+        self::assertSame(3, $nodes['Éclaircir le brief']['config']['due_days']);
+        self::assertSame('document', $nodes['Le brief signé']['type']);
+        self::assertSame('launcher', $nodes['Le brief signé']['config']['who']['type']);
+    }
+
     /** A block or setting not built yet is drawn in red, kept with its text: never dropped in silence. */
     public function testWhatIsNotBuiltYetIsKeptInRedAndSaid(): void
     {
@@ -228,7 +244,7 @@ final class ProcessTagsTest extends TestCase
             [Choix : Quelle BU ? ; qui : @DGA ; si « Corporate » → #brief ; si « Pas de suite » → #stop]
             [Tâche #brief : Lire le brief ; avec : @SP ; relance : tous les 3 jours]
             [Validation : Les visuels ; type : 2 sur 3 ; qui : @BUM, @DGA]
-            [Réunion : Entretien]
+            [Jalon : Entretien]
             [Fin #stop]
             TEXT;
 
@@ -608,7 +624,7 @@ final class ProcessTagsTest extends TestCase
 
     public function testAProcessWithARedBlockIsNotLaunched(): void
     {
-        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Réunion : Éclaircir le brief ; qui : @BUM]"));
+        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Jalon : Brief éclairci]"));
 
         self::assertTrue(ProcessTemplates::hasTodo($kept));
         $this->expectException(ValidationException::class);
