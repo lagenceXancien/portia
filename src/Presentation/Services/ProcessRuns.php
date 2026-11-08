@@ -418,6 +418,23 @@ class ProcessRuns
         return trim($person->getFirstName()->value . ' ' . $person->getLastName()->value);
     }
 
+    /** The work of a step begins: its tasks given, its Agent asked, its folder changed. */
+    private function work(
+        array $run,
+        string $nodeId,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        $node = $run['payload']['nodes'][$nodeId];
+        $started = in_array($node['type'], ['agent', 'folder'], true)
+            ? $this->steps->start($run, $node, $folder, $launcher)
+            : $this->steps->start($run, $node, $taskFolder, $launcher);
+        $run['payload']['steps'][$nodeId] += $started;
+
+        return $run;
+    }
+
     /** A task given by a run changed: the run moves on at once. Its trouble is never the task's. */
     public function taskChanged(WorkFolderTaskEntity $task): void
     {
@@ -618,6 +635,15 @@ class ProcessRuns
         if (str_starts_with($port, '!')) {
             return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
         }
+        if ($port === ProcessSteps::OPEN) {
+            $run['payload']['steps'][$nodeId]['opened'] = time();
+            $run['payload']['steps'][$nodeId]['started_at'] = time();
+            try {
+                return $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
+            } catch (RuntimeException $error) {
+                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+            }
+        }
         if (str_starts_with($port, ProcessSteps::SILENT)) {
             $run['payload']['steps'][$nodeId]['silent'] = true;
             $port = substr($port, strlen(ProcessSteps::SILENT));
@@ -672,14 +698,15 @@ class ProcessRuns
 
             return $run;
         }
+        // « Opens when » (08/11): its work starts once the folder's event comes.
+        if (!empty($node['config']['when'])) {
+            return $run;
+        }
         try {
-            $started = in_array($node['type'], ['agent', 'folder'], true)
-                ? $this->steps->start($run, $node, $folder, $launcher)
-                : $this->steps->start($run, $node, $taskFolder, $launcher);
+            $run = $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
         } catch (RuntimeException $error) {
             return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
         }
-        $run['payload']['steps'][$nodeId] += $started;
 
         return match ($node['type']) {
             ProcessTemplates::TOGETHER => $this->fork($run, $nodeId, $folder, $taskFolder, $launcher),

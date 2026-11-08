@@ -18,6 +18,9 @@ const KIND_CLASS = {
 
 const plain = (text) => (text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").trim();
 
+/** An event of the folder, as a tag writes it. */
+const eventWords = () => ({ 'folder.document_added': __('a document added'), 'meeting.transcribed': __('a meeting transcribed'), 'task.completed': __('a task completed'), 'folder.created': __('a folder created') });
+
 /** The words a tag is read with, in the person's language: the same the server reads. */
 export function words() {
     return {
@@ -50,6 +53,7 @@ export function words() {
         subfolders: p__('process-tag', 'subfolders'),
         optional: p__('process-tag', 'optional'),
         onDemand: p__('process-tag', 'on demand'),
+        when: p__('process-tag', 'when'),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
@@ -349,10 +353,11 @@ export function toText(process, choices, agents) {
         }
         if (config.optional) parts.push(`${w.optional} : ${w.yesWord}`);
         if (config.on_demand) parts.push(`${w.onDemand} : ${w.yesWord}`);
+        if (config.when) parts.push(`${w.when} : ${eventWords()[config.when]}`);
         if (config.stage?.trim()) parts.push(`${w.stage} : ${config.stage.trim()}`);
         if (node.type === 'wait') {
             const what = config.event
-                ? ({ 'folder.document_added': __('a document added'), 'meeting.transcribed': __('a meeting transcribed'), 'task.completed': __('a task completed'), 'folder.created': __('a folder created') })[config.event]
+                ? eventWords()[config.event]
                 : config.hours ? w.hours((config.days || 0) * 24 + config.hours) : w.days(config.days || 1);
             parts.push(`${w.for} : ${what}`);
         }

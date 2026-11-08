@@ -10,7 +10,7 @@ import {
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
-import { BLOCKS, blockTitle } from './process-blocks.js';
+import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -548,6 +548,9 @@ export function workFolderView() {
       if (step.status === 'blocked') return this.reason(step.reason);
       // Another block of a « first to come » ended first (06/11).
       if (step.status === 'skipped') return p__('process', 'No longer needed');
+      if (step.status === 'active' && item.node.config?.when && !step.opened) {
+        return __('Opens when: :event', { ':event': (Object.fromEntries(waitEvents())[item.node.config.when] || '').toLowerCase() });
+      }
       if (step.status === 'active') {
         if (item.node.type === 'client') return p__('process', 'Waiting for the client');
         if (item.node.type === 'agent') return p__('process', 'The Agent is working');
