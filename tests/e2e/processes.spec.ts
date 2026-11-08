@@ -1440,3 +1440,38 @@ test('A process starts on a date, once or every month, on the folder written', a
   await expect(page.locator('textarea')).toHaveValue(/démarre : chaque mois à partir du 01\/12\/2026, sur RH \/ Paie/);
   expect(errors).toEqual([]);
 });
+
+test('A Document block made from an Editor model opens it from the folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Modèle ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'brief', type: 'document', label: 'Le brief', config: { who: launcher, template: 'brief' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-brief')).toContainText('depuis un modèle', { timeout: 30000 });
+  await page.getByTestId('rf__node-brief').click();
+  await expect(page.locator('label', { hasText: 'Créé depuis le modèle' }).locator('..').locator('select')).toHaveValue('brief');
+  await page.screenshot({ path: 'test-results/processes/62-document-modele.png' });
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  const open = run.getByRole('link', { name: 'Ouvrir le document' });
+  await expect(open).toBeVisible({ timeout: 30000 });
+  await run.screenshot({ path: 'test-results/processes/63-document-modele-dossier.png' });
+  await open.click();
+  await expect(page).toHaveURL(/\/app\/editor\//, { timeout: 30000 });
+  expect(errors).toEqual([]);
+});

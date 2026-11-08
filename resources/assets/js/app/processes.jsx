@@ -41,7 +41,7 @@ function summary(node, choices, agents) {
     switch (node.type) {
     case 'start': return __('Launched on a folder');
     case 'ask': return [who, (config.questions || []).map((question) => question.label).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-    case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, due].filter(Boolean).join(' · ');
+    case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, due, node.type === 'document' && config.template && __('from a model')].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
@@ -582,6 +582,17 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     </select>
                 </div>
             )}
+            {kind === 'document' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Made from the model')}</label>
+                    <select className="input nodrag" value={config.template || ''} onChange={(event) => set({ template: event.target.value })}>
+                        <option value="">{__('None: the person brings the document')}</option>
+                        {(choices.templates || []).map((template) => <option key={template.key} value={template.key}>{template.title}</option>)}
+                        {config.template && !(choices.templates || []).some((template) => template.key === config.template) && <option value={config.template}>{config.template}</option>}
+                    </select>
+                    {config.template && <p className="text-xs text-content-dimmed">{__('The document is made in the folder from the model when the block starts; the task opens it, and once done ends the block.')}</p>}
+                </div>
+            )}
             {kind === 'folder' && (
                 <>
                     <div className="flex flex-col gap-2">
@@ -711,6 +722,13 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
     const [textOpen, setTextOpen] = useState(Boolean(process.notes?.length));
     const [text, setText] = useState(process.notes?.length ? process.source || '' : '');
     const [redrawing, setRedrawing] = useState(false);
+    // The Editor's models (08/11), for a « Document » made from one.
+    const [templates, setTemplates] = useState([]);
+    useEffect(() => {
+        api.get('/editor/documents/templates', {}, { errorHandler: false })
+            .then((response) => setTemplates((response.data.data || []).map(({ key, title }) => ({ key, title }))))
+            .catch(() => setTemplates([]));
+    }, []);
     // What Portia proposes (08/11), read from the folders the process ran on.
     const [suggestions, setSuggestions] = useState(null);
     const openSuggestions = async () => {
@@ -913,7 +931,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
         setTextOpen(!textOpen);
     };
 
@@ -1055,7 +1073,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 </div>
                 {canManage && selected && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel node={selected} choices={choices} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
+                        <BlockPanel node={selected} choices={{ ...choices, templates }} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={{ launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others }} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} />
                     </div>
                 )}
             </div>

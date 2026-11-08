@@ -52,6 +52,7 @@ export function words() {
         silent: p__('process-tag', 'if no answer'),
         subfolders: p__('process-tag', 'subfolders'),
         questions: p__('process-tag', 'questions'),
+        template: p__('process-tag', 'model'),
         optional: p__('process-tag', 'optional'),
         onDemand: p__('process-tag', 'on demand'),
         when: p__('process-tag', 'when'),
@@ -348,6 +349,10 @@ export function toText(process, choices, agents) {
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
         if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (node.type === 'document' && config.template) {
+            const model = (choices.templates || []).find((template) => template.key === config.template);
+            parts.push(`${w.template} : ${model?.title || config.template}`);
+        }
         if (node.type === 'ask') {
             const asked = (config.questions || []).filter((question) => question.label?.trim());
             if (asked.length) parts.push(`${w.questions} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
