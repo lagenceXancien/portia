@@ -49313,3 +49313,16 @@ msgstr "La tâche a été fermée sans les réponses."
 msgctxt "button"
 msgid "Send the answers"
 msgstr "Envoyer les réponses"
+
+msgid "The phase “:phase” of the process “:name” is late."
+msgstr "La phase « :phase » du processus « :name » est en retard."
+
+msgid "The setting “:key” of a phase is not built yet: left out."
+msgstr "Le réglage « :key » d’une phase n’est pas encore construit : laissé de côté."
+
+msgid "Deadline of the whole phase (days, 0 = none)"
+msgstr "Délai de toute la phase (jours, 0 = aucun)"
+
+msgctxt "label"
+msgid "If the phase is late, tell"
+msgstr "Si la phase est en retard, prévenir"

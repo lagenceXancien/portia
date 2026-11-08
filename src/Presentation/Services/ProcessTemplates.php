@@ -176,6 +176,8 @@ class ProcessTemplates
             'starts' => self::starts($input['starts'] ?? null),
             // The stage of the folder (07/11): set at launch; a block may change it once it is over.
             'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
+            // A deadline for a whole phase (08/11), and who is told once it is late.
+            'phases' => self::phases($input['phases'] ?? null, $nodes),
         ];
     }
 
@@ -197,6 +199,30 @@ class ProcessTemplates
 
         return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : '']
             + ($inside === '' ? [] : ['in' => $inside]);
+    }
+
+    /** @return list<array{name: string, due_days: int, late_who?: array}> the phases with a deadline */
+    public static function phases(mixed $phases, array $nodes): array
+    {
+        $named = [];
+        foreach ($nodes as $node) {
+            $name = trim((string) ($node['config']['phase'] ?? ''));
+            if ($name !== '') {
+                $named[mb_strtolower($name)] = $name;
+            }
+        }
+        $kept = [];
+        foreach (array_slice(is_array($phases) ? $phases : [], 0, 20) as $phase) {
+            $key = mb_strtolower(trim((string) ($phase['name'] ?? '')));
+            $due = max(0, min(365, (int) ($phase['due_days'] ?? 0)));
+            if ($due === 0 || !isset($named[$key]) || isset($kept[$key])) {
+                continue;
+            }
+            $kept[$key] = ['name' => $named[$key], 'due_days' => $due]
+                + (empty($phase['late_who']) ? [] : ['late_who' => self::who($phase['late_who'], $named[$key])]);
+        }
+
+        return array_values($kept);
     }
 
     /** Whether a process that starts alone starts on this event of this folder (07/11, 08/11). */
