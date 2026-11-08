@@ -720,6 +720,10 @@ class ProcessSteps
                 return null;
             }
             $payload = $event['payload'];
+            // The project a run makes for its tasks is no folder « created inside » for it (08/11).
+            if (in_array((string) ($payload['source']['id'] ?? ''), $ids, true)) {
+                continue;
+            }
             if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
                 return 'next';
             }

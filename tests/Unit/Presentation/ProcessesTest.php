@@ -136,6 +136,14 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($wait, ['started_at' => $since], [$folder]));
         self::assertNull($steps->outcome($wait, ['started_at' => time() + 60], [$folder]));
 
+        // 08/11: the project the run made for its tasks is not a folder « created inside » for it.
+        $created = ['event' => 'folder.created'];
+        $store->create('trigger_event', $workspace, (string) $owner->getId(), 'own', [
+            'type' => 'folder.created', 'folder_id' => 'client', 'folders' => [(string) $folder->getId()],
+            'source' => ['type' => 'work_folder', 'id' => (string) $folder->getId()],
+        ]);
+        self::assertNull($steps->outcome(['type' => 'wait', 'config' => $created], ['started_at' => $since], [$folder]));
+
         $drawing['nodes'][1]['config'] = ['event' => 'mission.succeeded'];
         $this->expectException(ValidationException::class);
         ProcessTemplates::checked($drawing);
