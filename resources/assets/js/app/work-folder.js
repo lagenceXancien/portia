@@ -408,6 +408,21 @@ export function workFolderView() {
       }
     },
 
+    /** The client's answer received outside Portia (08/11), with what they said. */
+    async clientAnswered(run, nodeId, answer) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const note = (this.reasons[run.id + nodeId] || '').trim();
+        await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer, note }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** The blocks in the order of the drawing, from the start along its arrows. */
     steps(run) {
       const order = [];
@@ -520,6 +535,12 @@ export function workFolderView() {
       }
       // « If » (07/11): the answer it found.
       if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
+      // Noted by hand (08/11): say who.
+      if (item.node.type === 'client' && step.answer) {
+        return step.port === 'yes'
+          ? __('Approved, noted by :name', { ':name': step.answer.by })
+          : __('Changes asked, noted by :name', { ':name': step.answer.by });
+      }
       if (step.port === 'yes') return p__('process', 'Approved');
       if (step.port === 'no') return p__('process', 'Refused');
       return p__('process', 'Done');
