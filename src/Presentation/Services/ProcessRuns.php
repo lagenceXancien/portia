@@ -562,7 +562,10 @@ class ProcessRuns
         return $ended;
     }
 
-    /** @SuppressWarnings(PHPMD.CyclomaticComplexity) */
+    /**
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     */
     private function leave(
         array $run,
         string $nodeId,
@@ -577,6 +580,10 @@ class ProcessRuns
         }
         if (str_starts_with($port, '!')) {
             return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
+        }
+        if (str_starts_with($port, ProcessSteps::SILENT)) {
+            $run['payload']['steps'][$nodeId]['silent'] = true;
+            $port = substr($port, strlen(ProcessSteps::SILENT));
         }
         if ($port === ProcessSteps::PASS_ON) {
             $node = $run['payload']['nodes'][$nodeId];

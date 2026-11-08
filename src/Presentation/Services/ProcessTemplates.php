@@ -276,7 +276,7 @@ class ProcessTemplates
             }
         }
         $due = (int) ($config['due_days'] ?? 0);
-        if (in_array($type, self::ANSWERED, true) && !empty($config['late_who']) && $due > 0) {
+        if (in_array($type, [...self::ANSWERED, 'client'], true) && !empty($config['late_who']) && $due > 0) {
             $kept['late_who'] = self::who($config['late_who'], $label);
         }
         if (in_array($type, self::ANSWERED, true) && !empty($config['forbidden'])) {
@@ -297,6 +297,7 @@ class ProcessTemplates
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
+            'client' => self::clientConfig($config),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
             self::IF => self::ifConfig($config),
@@ -497,6 +498,21 @@ class ProcessTemplates
             in_array($node['type'], [self::TOGETHER, self::EACH], true) => ['next', 'after'],
             default => ['next'],
         };
+    }
+
+    /**
+     * The client's answer (08/11): awaited « due_days » at most; past it, « silent » says the way on
+     * (« yes » or « no »), or nothing and it keeps waiting while « late_who » is told.
+     */
+    private static function clientConfig(array $config): array
+    {
+        $due = max(0, min(365, (int) ($config['due_days'] ?? 0)));
+        if ($due === 0) {
+            return [];
+        }
+        $silent = (string) ($config['silent'] ?? '');
+
+        return ['due_days' => $due] + (in_array($silent, ['yes', 'no'], true) ? ['silent' => $silent] : []);
     }
 
     private static function agentConfig(array $config, string $label): array

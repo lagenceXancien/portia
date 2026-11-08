@@ -49013,3 +49013,40 @@ msgstr "Approuvée, notée par :name"
 
 msgid "Changes asked, noted by :name"
 msgstr "Modifications demandées, notées par :name"
+
+msgid "“:value” is not a way on: the client is waited for."
+msgstr "« :value » n’est pas une suite possible : on attend le client."
+
+msgid "Answer awaited within (days, 0 = no limit)"
+msgstr "Réponse attendue sous (jours, 0 = sans limite)"
+
+msgctxt "label"
+msgid "If no answer by then"
+msgstr "Sans réponse à cette date"
+
+msgid "Keep waiting"
+msgstr "Continuer d’attendre"
+
+msgid "Go on as approved"
+msgstr "Continuer comme « Approuvée »"
+
+msgid "Go on as changes asked"
+msgstr "Continuer comme « Modifications demandées »"
+
+msgctxt "process-tag"
+msgid "if no answer"
+msgstr "si pas de réponse"
+
+msgctxt "process-tag"
+msgid "approved"
+msgstr "approuvée"
+
+msgctxt "process-tag"
+msgid "changes asked"
+msgstr "modifications demandées"
+
+msgid "No answer in time: goes on as approved"
+msgstr "Pas de réponse à temps : suite comme « Approuvée »"
+
+msgid "No answer in time: goes on as changes asked"
+msgstr "Pas de réponse à temps : suite comme « Modifications demandées »"

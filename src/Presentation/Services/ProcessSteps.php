@@ -48,6 +48,8 @@ class ProcessSteps
 
     /** The port a chain approval answers while people are still to come: not an arrow, the next task. */
     public const PASS_ON = '~pass_on';
+    /** The client's answer never came in time (08/11): the step goes on by the port that follows. */
+    public const SILENT = '~silent:';
 
     public function __construct(
         private WorkFolderTaskRepositoryInterface $tasks,
@@ -197,7 +199,9 @@ class ProcessSteps
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
             'meeting', 'document' => $this->heldOutcome($node['type'], $step, $folders),
             // An answer received outside Portia (08/11) counts as the client's own.
-            'client' => $step['answer']['port'] ?? $this->clientOutcome($folders, (int) $step['started_at']),
+            'client' => $step['answer']['port']
+                ?? $this->clientOutcome($folders, (int) $step['started_at'])
+                ?? self::silence($node['config'], $step),
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
@@ -735,6 +739,15 @@ class ProcessSteps
         }
 
         return $closed;
+    }
+
+    /** No answer from the client by the due date (08/11): the way written for it, if any. */
+    private static function silence(array $config, array $step): ?string
+    {
+        $due = (int) ($config['due_days'] ?? 0) * 86400;
+        $silent = (string) ($config['silent'] ?? '');
+
+        return $due > 0 && $silent !== '' && time() >= (int) $step['started_at'] + $due ? self::SILENT . $silent : null;
     }
 
     private function clientOutcome(array $folders, int $since): ?string

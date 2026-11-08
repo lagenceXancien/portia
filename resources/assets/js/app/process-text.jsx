@@ -46,6 +46,8 @@ export function words() {
         remind: p__('process-tag', 'reminder'),
         every: p__('process-tag', 'every'),
         late: p__('process-tag', 'if late'),
+        silent: p__('process-tag', 'if no answer'),
+        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
         phase: p__('process-tag', 'Phase'),
@@ -327,6 +329,7 @@ export function toText(process, choices, agents) {
         // Reminder, lateness and people forbidden (06/11).
         if (config.remind_days) parts.push(`${w.remind} : ${w.every} ${w.days(config.remind_days)}` + (config.remind_who ? ` → ${named(config.remind_who)}` : ''));
         if (config.late_who && config.due_days) parts.push(`${w.late} : → ${named(config.late_who)}`);
+        if (node.type === 'client' && config.due_days && config.silent) parts.push(`${w.silent} : ${w.silentWays[config.silent]}`);
         if (config.forbidden?.length) parts.push(`${w.forbidden} : ${config.forbidden.map(named).join(', ')}`);
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);
