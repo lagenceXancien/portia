@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copy, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
+import { copy, fold, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
 
 const node = (id, type, config = {}) => ({ id, type, label: id, config });
 const loop = {
@@ -88,5 +88,34 @@ describe('the gestures', () => {
         expect(unfinished(node('a', 'agent'))).toBe(true);
         expect(unfinished(node('t', 'task', { who: { type: 'position', id: null } }))).toBe(true);
         expect(unfinished(node('t', 'task', { who: { type: 'launcher' } }))).toBe(false);
+    });
+});
+
+// 08/11: a straight phase folds into one card; one with two ways out does not; the process is untouched.
+describe('fold', () => {
+    const node = (id, type, phase) => ({ id, type, label: id, config: phase ? { phase } : {} });
+    const process = {
+        nodes: [node('start', 'start'), node('a', 'task', 'Reco'), node('b', 'task', 'Reco'), node('c', 'task'), node('end', 'end')],
+        edges: [
+            { from: 'start', to: 'a', port: 'next' }, { from: 'a', to: 'b', port: 'next' },
+            { from: 'b', to: 'c', port: 'next' }, { from: 'c', to: 'end', port: 'next' },
+        ],
+    };
+
+    it('shows a straight phase as one card', () => {
+        const folded = fold(process, ' reco ');
+        expect(folded.nodes.map((one) => one.id)).toEqual(['start', 'fold:reco', 'c', 'end']);
+        expect(folded.nodes[1]).toMatchObject({ type: 'phase', label: 'Reco', config: { count: 2 } });
+        expect(folded.edges).toEqual([
+            { from: 'start', to: 'fold:reco', port: 'next' }, { from: 'fold:reco', to: 'c', port: 'next' },
+            { from: 'c', to: 'end', port: 'next' },
+        ]);
+        expect(process.nodes).toHaveLength(5);
+    });
+
+    it('leaves a phase with a yes / no inside it', () => {
+        const branching = { ...process, nodes: process.nodes.map((one) => (one.id === 'b' ? { ...one, type: 'approval' } : one)) };
+        expect(fold(branching, 'Reco')).toBeNull();
+        expect(fold(process, 'Nowhere')).toBeNull();
     });
 });

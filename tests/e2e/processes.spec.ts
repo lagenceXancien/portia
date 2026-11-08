@@ -1384,3 +1384,32 @@ test('A whole phase has a deadline, set on one of its blocks and written on the 
   await expect(page.locator('textarea')).toHaveValue(/\[Phase : Recommandation ; délai : 10 jours ; si retard : → @lanceur\n/);
   expect(errors).toEqual([]);
 });
+
+test('A phase folds into one card on the drawing and opens again on a click', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Replier ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'brief', type: 'task', label: 'Lire le brief', config: { who: launcher, phase: 'Brief' }, x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler le client', config: { who: launcher, phase: 'Brief' }, x: 0, y: 0 },
+      { id: 'reco', type: 'task', label: 'Écrire la reco', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'call' }, { from: 'call', to: 'reco' }, { from: 'reco', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await page.getByTestId('process-folds').getByRole('button', { name: 'Replier « Brief »' }).click({ timeout: 30000 });
+  const folded = page.getByTestId('rf__node-fold:brief');
+  await expect(folded).toContainText('2 blocs repliés');
+  await expect(page.getByTestId('rf__node-brief')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/processes/60-phase-repliee.png' });
+  await folded.click();
+  await expect(page.getByTestId('rf__node-brief')).toBeVisible();
+  expect(errors).toEqual([]);
+});
