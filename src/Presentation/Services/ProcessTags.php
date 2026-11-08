@@ -784,8 +784,9 @@ final class ProcessTags
         if ($starts === null) {
             $why = __('“:value” is not something a process starts on: it is launched by hand.', [':value' => $value]);
             self::warn($read, $why);
-        } elseif ($has('dans|in')) {
-            self::warn($read, __('Starting in one folder only is not built yet: it starts in every folder.'));
+        } elseif (preg_match('/\b(?:dans|in)\s+(.+)$/iu', $value, $inside) === 1) {
+            // « quand un document arrive dans RH / Fiches de poste » (08/11).
+            $starts['in'] = trim($inside[1], " \t\n/«»\"'");
         }
 
         return $starts;

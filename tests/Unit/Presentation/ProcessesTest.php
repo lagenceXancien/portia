@@ -858,6 +858,34 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: a process that starts alone only in one folder, written by its path from the top. */
+    public function testAProcessStartsAloneOnlyInItsFolder(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturn(null);
+        $workspace = $folder->getWorkspace();
+        $hr = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'RH', $owner);
+        $jobs = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Fiches de poste', $owner))->setParent($hr);
+        $folder->setParent($jobs);
+        $workspaceId = (string) $workspace->getId();
+        $simple = static fn (string $name, string $inside): array => [
+            'name' => $name, 'starts' => ['event' => 'folder.document_added', 'in' => $inside],
+            'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
+        ];
+        $wanted = $templates->save($workspaceId, (string) $owner->getId(), $simple('Fiche', ' rh / FICHES de poste /'));
+        $templates->save($workspaceId, (string) $owner->getId(), $simple('Compta', 'Compta'));
+        self::assertSame('rh / FICHES de poste', $wanted['starts']['in']);
+
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $runs->startAlone($store->create('process_event', $workspaceId, (string) $owner->getId(), 'e1', [
+            'type' => 'folder.document_added', 'folder_id' => (string) $folder->getId(),
+        ]));
+        $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
+        self::assertSame([$wanted['id']], array_column(array_column($started, 'payload'), 'process_id'));
+    }
+
     /** 07/11: the folder's stage is set at launch, then by each block that says one, once it is over. */
     public function testTheFolderStageFollowsTheProcess(): void
     {

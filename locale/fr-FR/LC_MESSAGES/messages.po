@@ -49269,3 +49269,16 @@ msgstr "dès que :count sont finis"
 
 msgid ":started of :count started, goes on once :enough are over"
 msgstr ":started sur :count lancés, continue dès que :enough sont finis"
+
+msgctxt "label"
+msgid "Only in the folder"
+msgstr "Seulement dans le dossier"
+
+msgid "e.g. HR / Job descriptions (empty: anywhere)"
+msgstr "ex. RH / Fiches de poste (vide : partout)"
+
+msgid "Its name, or its path from the top with « / ». Its subfolders count too."
+msgstr "Son nom, ou son chemin depuis le haut avec « / ». Ses sous-dossiers comptent aussi."
+
+msgid ":when in :folder"
+msgstr ":when dans :folder"
