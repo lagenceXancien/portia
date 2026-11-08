@@ -48864,3 +48864,22 @@ msgstr "étape du dossier"
 
 msgid "Set by the process “:name”"
 msgstr "Posée par le processus « :name »"
+
+msgid "Phase “:name”"
+msgstr "Phase « :name »"
+
+msgid "e.g. Recommendation (empty: none)"
+msgstr "ex. Recommandation (vide : aucune)"
+
+msgid "Blocks with the same phase are grouped under its name, in the folder and in the text."
+msgstr "Les blocs de la même phase sont regroupés sous son nom, dans le dossier et dans le texte."
+
+msgctxt "process-tag"
+msgid "Phase"
+msgstr "Phase"
+
+msgid "A deadline or a setting for a whole phase is not built yet: left out."
+msgstr "Un délai ou un réglage pour toute une phase n’est pas encore construit : laissé de côté."
+
+msgid "The phase “:name” holds no block: left out."
+msgstr "La phase « :name » ne contient aucun bloc : laissée de côté."

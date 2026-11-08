@@ -226,3 +226,6 @@
     stroke: var(--color-line-dimmed);
     stroke-width: 1;
 }
+
+/* The phase a block belongs to (07/11): beside its kind, quieter. */
+.process-phase { text-transform: none; letter-spacing: normal; color: var(--color-content-dimmed); font-weight: 500; }

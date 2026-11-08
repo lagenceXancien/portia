@@ -804,3 +804,46 @@ test('The folder stage is set by the process and shown on the folder', async ({ 
   await page.screenshot({ path: 'test-results/processes/32-etape-dossier.png' });
   expect(errors).toEqual([]);
 });
+
+// 07/11, lot 3: a phase groups blocks under a name, on the cards, in the text and in the folder.
+test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect phase ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'write', type: 'task', label: 'Écrire la reco', config: { who: launcher, phase: 'Recommandation' }, x: 0, y: 0 },
+      { id: 'check', type: 'task', label: 'Relire la reco', config: { who: launcher, phase: 'Recommandation' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'write' }, { from: 'write', to: 'check' }, { from: 'check', to: 'end' }],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByText(name).click({ timeout: 30000 });
+  const card = page.locator('.react-flow__node-card', { hasText: 'Écrire la reco' });
+  await expect(card.locator('.process-phase')).toHaveText(/Recommandation/, { timeout: 30000 });
+  await card.click();
+  await expect(page.locator('label', { hasText: /^Phase$/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/33-phase-dessin.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Phase : Recommandation\n {2}\[Tâche[^\n]*Écrire la reco[^\n]*\n {2}\[Tâche[^\n]*Relire la reco[^\n]*\n\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
+    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  await page.getByRole('button', { name: 'Lancer', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Écrire la reco', { timeout: 30000 });
+  await expect(run.locator('li span.uppercase', { hasText: 'Recommandation' })).toHaveCount(1);
+  await run.screenshot({ path: 'test-results/processes/34-phase-dossier.png' });
+  expect(errors).toEqual([]);
+});

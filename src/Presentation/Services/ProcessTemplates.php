@@ -239,9 +239,11 @@ class ProcessTemplates
     private static function config(string $type, array $config, string $label): array
     {
         $stage = $type === 'start' ? '' : mb_substr(trim((string) ($config['stage'] ?? '')), 0, 60);
+        // The phase it belongs to (07/11): a name shared by the blocks it groups.
+        $phase = $type === 'start' ? '' : mb_substr(trim((string) ($config['phase'] ?? '')), 0, 60);
 
         return self::block($type, $config, $label) + self::followUps($type, $config, $label)
-            + ($stage === '' ? [] : ['stage' => $stage]);
+            + ($stage === '' ? [] : ['stage' => $stage]) + ($phase === '' ? [] : ['phase' => $phase]);
     }
 
     /**

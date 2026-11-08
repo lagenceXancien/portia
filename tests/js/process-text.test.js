@@ -247,4 +247,29 @@ describe('process text', () => {
         expect(text.split('\n')[0]).toBe('[Process : Prospect ; folder stage : New lead]');
         expect(text).toContain('[End ; folder stage : Quote]');
     });
+
+    it('writes the blocks of a phase inside it (07/11)', () => {
+        const who = { type: 'launcher' };
+        const text = toText({
+            name: 'Prospect',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'q', type: 'task', label: 'Qualify', config: { who } },
+                { id: 'r', type: 'task', label: 'Write', config: { who, phase: 'Reco' } },
+                { id: 'a', type: 'approval', label: 'Check', config: { who, phase: 'Reco' } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'q', port: 'next' }, { from: 'q', to: 'r', port: 'next' }, { from: 'r', to: 'a', port: 'next' },
+                { from: 'a', to: 'e', port: 'yes' }, { from: 'a', to: 'r', port: 'no' },
+            ],
+        }, choices, agents);
+        const lines = text.split('\n');
+        const open = lines.indexOf('[Phase : Reco');
+        expect(open).toBeGreaterThan(0);
+        expect(lines[open + 1]).toMatch(/^ {2}\[Task #\S+ : Write/);
+        expect(lines[open + 2]).toMatch(/^ {2}\[Approval : Check/);
+        expect(lines[open + 3]).toBe(']');
+        expect(lines[open + 4]).toMatch(/^\[End/);
+    });
 });

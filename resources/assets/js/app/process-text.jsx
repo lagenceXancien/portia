@@ -48,6 +48,7 @@ export function words() {
         late: p__('process-tag', 'if late'),
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
+        phase: p__('process-tag', 'Phase'),
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
     };
@@ -336,7 +337,24 @@ export function toText(process, choices, agents) {
         });
         return `[${parts.join(' ; ')}]`;
     };
+    // A phase (07/11) holds the blocks written one after the other with its name.
+    let phase = '';
+    const close = () => { if (phase) lines.push(']'); phase = ''; };
     written.forEach((node) => {
+        const own = (node.config?.phase || '').trim();
+        if (own !== phase) {
+            close();
+            if (own) lines.push(`[${w.phase} : ${own}`);
+            phase = own;
+        }
+        const before = lines.length;
+        write(node);
+        if (phase) for (let index = before; index < lines.length; index += 1) lines[index] = '  ' + lines[index];
+    });
+    close();
+    return lines.join('\n');
+
+    function write(node) {
         if (!holds(node)) {
             lines.push(tagOf(node));
             return;
@@ -347,6 +365,5 @@ export function toText(process, choices, agents) {
         // « Then » leads elsewhere than the block written next: its mark follows the tag.
         const then = out(node.id).find((edge) => edge.port === 'after');
         lines.push(then && following[node.id] !== then.to && mark[then.to] ? `] → #${mark[then.to]}` : ']');
-    });
-    return lines.join('\n');
+    }
 }
