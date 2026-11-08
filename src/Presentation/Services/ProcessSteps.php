@@ -96,7 +96,7 @@ class ProcessSteps
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
                 ? $this->task($run, $node, $folder, $launcher)
                 : $this->approvals($run, $node, $folder, $launcher),
-            'task', 'choice', 'designate', 'meeting', 'document' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'meeting', 'document', 'present' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -200,7 +200,7 @@ class ProcessSteps
                 ? $this->eachOutcome($node['type'], $step['task_ids'])
                 : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
-            'meeting', 'document' => $this->heldOutcome($node['type'], $step, $folders),
+            'meeting', 'document', 'present' => $this->heldOutcome($node['type'], $step, $folders),
             // An answer received outside Portia (08/11) counts as the client's own.
             'client' => $step['answer']['port']
                 ?? $this->clientOutcome($folders, (int) $step['started_at'])
@@ -721,7 +721,11 @@ class ProcessSteps
     private function heldOutcome(string $type, array $step, array $folders): ?string
     {
         $taskIds = (array) ($step['task_ids'] ?? [$step['task_id'] ?? '']);
-        if ($this->eventOutcome(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']) === 'next') {
+        // « Client presentation » (08/11): over once a presentation of the folder is sent for the client's review.
+        $arrived = $type === 'present'
+            ? $this->presentationSent($folders, (int) $step['started_at'])
+            : $this->eventOutcome(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']) === 'next';
+        if ($arrived) {
             foreach ($taskIds as $taskId) {
                 try {
                     $task = $this->tasks->ofId(new Id((string) $taskId));
@@ -737,8 +741,8 @@ class ProcessSteps
             return 'next';
         }
         $closed = $this->eachOutcome('task', $taskIds);
-        if ($closed === 'next' && $type === 'document') {
-            return '!no_document';
+        if ($closed === 'next' && $type !== 'meeting') {
+            return $type === 'document' ? '!no_document' : '!no_presentation';
         }
 
         return $closed;
@@ -751,6 +755,27 @@ class ProcessSteps
         $silent = (string) ($config['silent'] ?? '');
 
         return $due > 0 && $silent !== '' && time() >= (int) $step['started_at'] + $due ? self::SILENT . $silent : null;
+    }
+
+    /** A presentation of the folder sent for the client's review since then (08/11), whatever came of it. */
+    private function presentationSent(array $folders, int $since): bool
+    {
+        $sent = [
+            ClientPresentationEntity::REVIEW_REQUESTED, ClientPresentationEntity::REVIEW_APPROVED,
+            ClientPresentationEntity::REVIEW_CHANGES_REQUESTED,
+        ];
+        foreach ($folders as $folder) {
+            $found = $this->entityManager->getRepository(ClientPresentationEntity::class)
+                ->findBy(['folder' => $folder, 'reviewStatus' => $sent], null, 50);
+            foreach ($found as $presentation) {
+                $changedAt = strtotime((string) ($presentation->getMetadata()['review']['changed_at'] ?? '')) ?: 0;
+                if ($changedAt >= $since) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function clientOutcome(array $folders, int $since): ?string

@@ -1102,3 +1102,31 @@ test('The Folder block makes the subfolders and puts the client in a team', asyn
   expect(moved.parent?.id).toBe(team.id);
   expect(errors).toEqual([]);
 });
+
+test('The Client presentation block waits for a presentation sent, prepared from the folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Présentation ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'show', type: 'present', label: 'Présenter l’offre', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'show' }, { from: 'show', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('en attente de l’envoi de la présentation', { timeout: 30000 });
+  await run.screenshot({ path: 'test-results/processes/47-presentation-client.png' });
+  await run.getByRole('button', { name: 'Préparer la présentation' }).click();
+  await expect(page).toHaveURL(/\/app\/presentations\//, { timeout: 30000 });
+  expect(errors).toEqual([]);
+});

@@ -36,6 +36,8 @@ final class ProcessTags
         'reunion' => 'meeting', 'meeting' => 'meeting',
         'document' => 'document', 'deposer' => 'document',
         'dossier' => 'folder', 'folder' => 'folder',
+        'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
+        'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -480,7 +482,7 @@ final class ProcessTags
     private static function cannotHaveOthers(?string $type, array $step): bool
     {
         // 07/11: a task, a choice or a designation for several people gives a task to each.
-        $each = ['notify', 'task', 'choice', 'designate', 'meeting', 'document'];
+        $each = ['notify', 'task', 'choice', 'designate', 'meeting', 'document', 'present'];
 
         return !in_array($type, $each, true) && ($type !== 'approval' || ($step['mode'] ?? 'one') === 'one');
     }

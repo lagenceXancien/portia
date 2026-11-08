@@ -253,6 +253,19 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « Présentation client » is a task a presentation sent to the client ends. */
+    public function testTheClientPresentationIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Offre]
+            [Présentation client : L'offre ; qui : @lanceur ; délai : 2 jours]
+            [Fin]
+            TEXT));
+        $present = array_column($checked['nodes'], null, 'label')["L'offre"];
+        self::assertSame('present', $present['type']);
+        self::assertSame(2, $present['config']['due_days']);
+    }
+
     /** 08/11: « Réunion » and « Document » are tasks the folder's meeting or document ends. */
     public function testMeetingAndDocumentAreRead(): void
     {

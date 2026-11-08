@@ -408,6 +408,15 @@ export function workFolderView() {
       }
     },
 
+    /** « Client presentation » (08/11): a presentation of this folder, opened to be prepared and sent. */
+    present() {
+      if (this.busy) return;
+      this.busy = true;
+      api.post(`/work-folders/${folderId}/presentations`, {})
+        .then((response) => { window.location.href = `/app/presentations/${response.data.id}`; })
+        .catch(() => { this.busy = false; });
+    },
+
     /** The client's answer received outside Portia (08/11), with what they said. */
     async clientAnswered(run, nodeId, answer) {
       if (this.busy) return;
@@ -528,6 +537,7 @@ export function workFolderView() {
         // 08/11: what the folder must get for the block to end.
         if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
         if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
+        if (item.node.type === 'present') return __('With :name: waiting for the presentation to be sent', { ':name': step.assignee_name || '' });
         if (item.node.type === 'each') {
           return __(':started of :count started', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length });
         }
@@ -566,6 +576,7 @@ export function workFolderView() {
         loop_limit: __('This step came back too many times.'),
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
+        no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
         team_refused: __('The folder could not be put in the team: only a client folder goes in a team, by someone who may move it.'),
