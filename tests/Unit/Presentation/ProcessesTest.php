@@ -886,6 +886,12 @@ final class ProcessesTest extends TestCase
         $board = $runs->board($workspaceId);
         $this->assertSame(['Nouveau prospect', 'Recommandation', 'Devis'], $board['stages']);
         $this->assertSame('Devis', $board['folders'][(string) $folder->getId()]['stage']);
+
+        // 08/11: set by hand from the board, then cleared: the folder leaves the board.
+        $this->assertSame('Recommandation', $runs->setStage($folder, $owner, ' Recommandation ')['stage']);
+        $this->assertSame('', $runs->stageOf($folder)['process']);
+        $this->assertNull($runs->setStage($folder, $owner, ''));
+        $this->assertSame([], $runs->board($workspaceId)['folders']);
     }
 
     /**

@@ -932,5 +932,20 @@ test('The board by stage lines up the folders where their processes left them', 
   await expect(page.getByRole('button', { name: 'Par étape' })).toHaveAttribute('aria-pressed', 'true');
   await leads.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/processes/37-tableau-etapes.png' });
+
+  // 08/11: moved by hand, from the arrows' menu, then by dragging; « No stage » holds the clients without one.
+  const orange = leads.locator('.box', { hasText: `Orange ${stamp}` });
+  await orange.getByRole('button', { name: 'Changer d’étape' }).click();
+  await page.screenshot({ path: 'test-results/processes/38-tableau-menu.png' });
+  await page.locator('.menu[data-open]').getByRole('button', { name: quote }).click();
+  await expect(quotes).toContainText(`Orange ${stamp}`);
+  await expect(quotes.locator('.box', { hasText: `Orange ${stamp}` })).toContainText('À la main');
+  const none = page.locator('section[aria-label="Sans étape"]');
+  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(none);
+  await expect(none).toContainText(`Wave ${stamp}`);
+  await page.reload();
+  await expect(page.locator(`section[aria-label="${quote}"]`)).toContainText(`Orange ${stamp}`, { timeout: 30000 });
+  await expect(page.locator('section[aria-label="Sans étape"]')).toContainText(`Wave ${stamp}`);
+  await page.screenshot({ path: 'test-results/processes/39-tableau-a-la-main.png' });
   expect(errors).toEqual([]);
 });
