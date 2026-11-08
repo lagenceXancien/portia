@@ -26,8 +26,10 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone',
     ];
+    /** The blocks a run may skip or leave out (08/11): those with one way on. */
+    public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
     /**
      * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
      * transcribed, or a document. A meeting held outside Portia ends it by hand; a document must come.
@@ -262,10 +264,16 @@ class ProcessTemplates
     /**
      * What a block does besides its own work (06/11): a reminder every few days while it waits, someone
      * told once it is late, and the people never given it (« forbidden »). Only the settings given are kept.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     private static function followUps(string $type, array $config, string $label): array
     {
         $kept = [];
+        // « Optional » (skipped by hand) and « on demand » (left out unless asked for), 08/11.
+        if (in_array($type, self::ADAPTIVE, true)) {
+            $kept += array_filter(['optional' => !empty($config['optional']), 'on_demand' => !empty($config['on_demand'])]);
+        }
         if (in_array($type, [...self::ANSWERED, 'wait', 'client'], true)) {
             $days = max(0, min(30, (int) ($config['remind_days'] ?? 0)));
             if ($days > 0) {

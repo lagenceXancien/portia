@@ -253,6 +253,23 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « facultatif », « à la demande » and « Jalon » are read. */
+    public function testOptionalOnDemandAndMilestoneAreRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Arrivée]
+            [Tâche : Commander un ordinateur ; qui : @lanceur ; facultatif : oui]
+            [Tâche : Former au CRM ; qui : @lanceur ; à la demande : oui]
+            [Jalon : Entretiens terminés]
+            [Fin]
+            TEXT));
+        $nodes = array_column($checked['nodes'], null, 'label');
+        self::assertTrue($nodes['Commander un ordinateur']['config']['optional']);
+        self::assertTrue($nodes['Former au CRM']['config']['on_demand']);
+        self::assertSame('milestone', $nodes['Entretiens terminés']['type']);
+        self::assertFalse(ProcessTemplates::hasTodo($checked));
+    }
+
     /** 08/11: « Présentation client » is a task a presentation sent to the client ends. */
     public function testTheClientPresentationIsRead(): void
     {
@@ -290,7 +307,7 @@ final class ProcessTagsTest extends TestCase
             [Choix : Quelle BU ? ; qui : @DGA ; si « Corporate » → #brief ; si « Pas de suite » → #stop]
             [Tâche #brief : Lire le brief ; avec : @SP ; relance : tous les 3 jours]
             [Validation : Les visuels ; type : 2 sur 3 ; qui : @BUM, @DGA]
-            [Jalon : Entretien]
+            [Sous-processus : Entretien]
             [Fin #stop]
             TEXT;
 
@@ -670,7 +687,7 @@ final class ProcessTagsTest extends TestCase
 
     public function testAProcessWithARedBlockIsNotLaunched(): void
     {
-        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Jalon : Brief éclairci]"));
+        $kept = ProcessTemplates::checked($this->drawn("[Processus : P]\n[Sous-processus : Brief éclairci]"));
 
         self::assertTrue(ProcessTemplates::hasTodo($kept));
         $this->expectException(ValidationException::class);

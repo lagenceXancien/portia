@@ -60,6 +60,9 @@ function summary(node, choices, agents) {
     }
 }
 
+/** Optional or on demand (08/11), said on the card. */
+const adaptive = (line, config) => [line, config?.optional && p__('process', 'optional'), config?.on_demand && p__('process', 'on demand')].filter(Boolean).join(' · ');
+
 /** A card's line with the folder stage it sets (07/11), flagged. */
 const withStage = (line, stage) => [line, stage?.trim() && '⚑ ' + stage.trim()].filter(Boolean).join(' · ');
 
@@ -523,6 +526,18 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     {(config.forbidden || []).length > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('Not even whoever launches may answer in their place.')}</p>}
                 </>
             )}
+            {['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'].includes(kind) && (
+                <div className="flex flex-col gap-2">
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" className="checkbox nodrag" checked={!!config.optional} onChange={(event) => set({ optional: event.target.checked })} />
+                        {__('Optional: may be skipped in the folder')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" className="checkbox nodrag" checked={!!config.on_demand} onChange={(event) => set({ on_demand: event.target.checked })} />
+                        {__('On demand: left out unless asked for in the folder')}
+                    </label>
+                </div>
+            )}
             {kind === 'folder' && (
                 <>
                     <div className="flex flex-col gap-2">
@@ -725,7 +740,7 @@ function Editor({ process, processes = [], choices, agents, canManage, onClose, 
                 width: card.compact ? LEAF.width : CARD.width, height: card.compact ? LEAF.height : CARD.height,
                 handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
                 data: {
-                    node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.length && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : summary(card.node, choices, agents), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
+                    node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.length && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : adaptive(summary(card.node, choices, agents), card.node.config), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
                     selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage,
                     onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
                     onAct: (action) => act(card.id, action),
