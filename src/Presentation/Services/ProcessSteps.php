@@ -98,7 +98,7 @@ class ProcessSteps
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
                 ? $this->task($run, $node, $folder, $launcher)
                 : $this->approvals($run, $node, $folder, $launcher),
-            'task', 'choice', 'designate', 'meeting', 'document', 'present' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'meeting', 'document', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -215,6 +215,12 @@ class ProcessSteps
                 ? $this->eachOutcome($node['type'], $step['task_ids'])
                 : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
+            // Answered in the folder (08/11); its task closed without the answers stops it.
+            'ask' => isset($step['filled']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_answer'
+                    : null
+            ),
             'meeting', 'document', 'present' => $this->heldOutcome($node['type'], $step, $folders),
             // An answer received outside Portia (08/11) counts as the client's own.
             'client' => $step['answer']['port']
