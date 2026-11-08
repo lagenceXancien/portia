@@ -473,10 +473,12 @@ final class ProcessTags
             return self::todo($raw, $title, $ref, $then, [], $why, $read, trim($words, " \t\n;"));
         }
         $inTurn = preg_match('/suite|l.un apr[eè]s l.autre|one after|in turn|one by one/iu', $words) === 1;
+        // « dès que 3 sont finis » (08/11): the process goes on once so many items are over.
+        $enough = preg_match('/(?:d[eè]s que|as soon as|once)\s+(\d+)/iu', $words, $found) === 1 ? (int) $found[1] : 0;
 
         return [
             'id' => $group, 'type' => 'each', 'label' => '{' . $list . '}', 'then' => $then, 'tag' => $raw,
-            'list' => $list, 'mode' => $inTurn ? 'one_by_one' : 'together',
+            'list' => $list, 'mode' => $inTurn ? 'one_by_one' : 'together', 'enough' => $enough,
             'body' => array_column($children, 'id'), 'children' => $children,
         ];
     }

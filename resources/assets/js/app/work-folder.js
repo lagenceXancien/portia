@@ -584,6 +584,9 @@ export function workFolderView() {
         if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
         if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
         if (item.node.type === 'present') return __('With :name: waiting for the presentation to be sent', { ':name': step.assignee_name || '' });
+        if (item.node.type === 'each' && item.node.config?.enough > 0) {
+          return __(':started of :count started, goes on once :enough are over', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length, ':enough': item.node.config.enough });
+        }
         if (item.node.type === 'each') {
           return __(':started of :count started', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length });
         }

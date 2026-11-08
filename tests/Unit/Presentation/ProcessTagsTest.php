@@ -253,6 +253,20 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « dès que 2 sont finis » is read on a « Pour chaque ». */
+    public function testForEachEnoughIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Entretiens ; au lancement, demander : Candidats]
+            [Pour chaque : {Candidats} ; dès que 2 sont finis
+              [Tâche : Voir {Candidats} ; qui : @lanceur]
+            ]
+            [Fin]
+            TEXT));
+        $each = array_values(array_filter($checked['nodes'], static fn (array $node): bool => $node['type'] === 'each'))[0];
+        self::assertSame(2, $each['config']['enough']);
+    }
+
     /** 08/11: « quand : document ajouté » opens a step on an event of the folder. */
     public function testAStepThatOpensWhenIsRead(): void
     {

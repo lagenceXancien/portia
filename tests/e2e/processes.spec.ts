@@ -1265,3 +1265,31 @@ test('Portia proposes from the folders a process ran on', async ({ page, baseURL
   await page.screenshot({ path: 'test-results/processes/54-portia-propose.png' });
   expect(errors).toEqual([]);
 });
+
+test('For each goes on once enough items are over, as drawn and written', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Assez ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    ask: [{ label: 'Candidats', type: 'text' }],
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'each', type: 'each', config: { list: 'Candidats', mode: 'together', enough: 2 }, x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Voir {candidats}', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'each' }, { from: 'each', to: 'call', port: 'next' }, { from: 'each', to: 'end', port: 'after' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-each')).toContainText('dès que 2 sont finis', { timeout: 30000 });
+  await page.getByTestId('rf__node-each').click();
+  await expect(page.getByText('Les éléments encore ouverts sont alors fermés.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/55-pour-chaque-assez.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps ; dès que 2 sont finis\n/);
+  expect(errors).toEqual([]);
+});
