@@ -77,33 +77,61 @@
 			</template>
 			<div class="flex overflow-x-auto gap-3 pb-2 scrollbar-hairline" x-show="isLoading || board.stages.length">
 				<template x-if="isLoading">
-					<div class="w-72 h-40 rounded-xl loading shrink-0"></div>
+					<div class="w-64 h-40 rounded-xl loading shrink-0"></div>
 				</template>
-				<template x-for="column in isLoading ? [] : columns()" :key="column.stage">
-					<section class="flex flex-col gap-2 p-2 w-72 rounded-xl shrink-0 bg-line-super-dimmed" :aria-label="column.stage">
+				{# Each column takes a card dropped on it (08/11): its folder moves to that stage. #}
+				<template x-for="column in isLoading ? [] : columns()" :key="column.key">
+					<section
+						class="flex flex-col gap-2 p-2 w-64 rounded-xl border border-transparent transition-colors shrink-0 bg-line-super-dimmed"
+						:class="dropOn === column.key ? 'border-line bg-line-dimmed' : null"
+						:aria-label="column.label"
+						@dragover.prevent="dropOn = column.key"
+						@dragleave.self="dropOn = null"
+						@drop.prevent="dropOn = null; placeFolder(dragging, column.stage)">
 						<div class="flex gap-2 justify-between items-center px-2 pt-1">
-							<span class="text-xs font-semibold tracking-wide uppercase line-clamp-1" x-text="column.stage"></span>
+							<span class="text-xs font-semibold tracking-wide uppercase line-clamp-1" :class="column.stage ? null : 'text-content-dimmed'" x-text="column.label"></span>
 							<span class="badge" x-text="column.folders.length"></span>
 						</div>
 						<template x-for="folder in column.folders" :key="folder.id">
-							<a :href="folder.href" class="flex flex-col gap-2 p-3 text-sm box hover:border-line">
+							<div class="flex relative flex-col gap-2 p-3 text-sm cursor-grab box hover:border-line" draggable="true"
+								:class="dragging === folder.id ? 'opacity-50' : null"
+								@dragstart="dragging = folder.id; $event.dataTransfer.effectAllowed = 'move'"
+								@dragend="dragging = null; dropOn = null">
+								<a :href="folder.href" class="absolute top-0 left-0 w-full h-full" :aria-label="folder.name" draggable="false"></a>
 								<div class="flex gap-3 items-center min-w-0">
 									<x-avatar :icon="{ client: 'building', team: 'building-community' }[folder.type] || 'folder'"></x-avatar>
-									<div class="min-w-0">
+									<div class="min-w-0 grow">
 										<div class="line-clamp-1" x-text="folder.name"></div>
 										<div class="text-xs text-content-dimmed line-clamp-1" x-text="folder.path !== folder.name ? folder.path : ''"></div>
 									</div>
+									{# The same move without dragging: the menu of the stages, outside the scrolling row. #}
+									<button type="button" class="flex relative z-10 justify-center items-center rounded-md size-7 shrink-0 text-content-dimmed hover:text-content hover:bg-intermediate" :aria-label="`{{ p__('button', 'Change stage')|e('js') }}`" :aria-expanded="stageMenu?.folderId === folder.id ? 'true' : 'false'" @click.stop="openStageMenu(folder.id, column.stage, $el)">
+										<i class="ti ti-arrows-exchange" aria-hidden="true"></i>
+									</button>
 								</div>
-								<div class="flex gap-2 justify-between items-center text-xs text-content-dimmed">
-									<span class="line-clamp-1" x-text="folder.process"></span>
+								<div class="flex gap-2 justify-between items-center text-xs text-content-dimmed" x-show="column.stage">
+									<span class="line-clamp-1" x-text="folder.process || (folder.by ? `{{ __('By hand')|e('js') }} · ${folder.by}` : `{{ __('By hand')|e('js') }}`)"></span>
 									<x-time class="whitespace-nowrap shrink-0" :datetime="folder.at" data-type="date"></x-time>
 								</div>
-							</a>
+							</div>
 						</template>
-						<p class="px-2 py-4 text-xs text-center text-content-dimmed" x-show="!column.folders.length">{{ __('No folder at this stage.') }}</p>
+						<p class="px-2 py-4 text-xs text-center text-content-dimmed" x-show="!column.folders.length" x-text="column.stage ? `{{ __('No folder at this stage.')|e('js') }}` : `{{ __('Every client has a stage.')|e('js') }}`"></p>
 					</section>
 				</template>
 			</div>
+			<div class="menu" @scroll.window="stageMenu = null" :style="stageMenu ? `position: fixed; margin: 0; right: auto; bottom: auto; width: 14rem; top: ${stageMenu.top}px; left: ${stageMenu.left}px` : ''" :data-open="stageMenu ? '' : null" @click.outside="stageMenu = null" @keydown.escape.window="stageMenu = null">
+				<ul>
+					<template x-for="other in stageMenu ? columns().filter((one) => one.stage !== stageMenu.stage) : []" :key="other.key">
+						<li>
+							<button type="button" class="menu-item" @click="placeFolder(stageMenu.folderId, other.stage); stageMenu = null">
+								<i class="ti ti-arrow-right" aria-hidden="true"></i>
+								<span x-text="other.label"></span>
+							</button>
+						</li>
+					</template>
+				</ul>
+			</div>
+			<p class="px-3 text-xs text-content-dimmed" x-show="!isLoading && board.stages.length">{{ __('Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again.') }}</p>
 		</div>
 	</template>
 

@@ -48951,3 +48951,22 @@ msgstr "Donnez à un processus une « Étape du dossier », au lancement ou sur 
 
 msgid "No folder at this stage."
 msgstr "Aucun dossier à cette étape."
+
+msgctxt "button"
+msgid "Change stage"
+msgstr "Changer d’étape"
+
+msgid "By hand"
+msgstr "À la main"
+
+msgid "Every client has a stage."
+msgstr "Tous les clients ont une étape."
+
+msgid "Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again."
+msgstr "Glissez un dossier dans une autre colonne, ou utilisez ses flèches, pour changer son étape à la main. Un processus qui avance la repose ensuite."
+
+msgid "No stage"
+msgstr "Sans étape"
+
+msgid "The stage didn’t change: you may not have the right to edit this folder."
+msgstr "L’étape n’a pas changé : vous n’avez peut-être pas le droit de modifier ce dossier."

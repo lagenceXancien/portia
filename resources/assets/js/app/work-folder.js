@@ -773,6 +773,10 @@ export function workFolderView() {
     view: 'tree',
     // The board by stage (08/11): the stages in order, and where each folder stands.
     board: { stages: [], folders: {} },
+    // The card being dragged on the board, and the column under it (08/11).
+    dragging: null,
+    dropOn: null,
+    stageMenu: null,
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -1035,7 +1039,46 @@ export function workFolderView() {
         .filter(([id]) => named[id] && (!query || named[id].path.toLowerCase().includes(query)))
         .map(([id, where]) => ({ ...named[id], ...where, href: `/app/work-folders/${id}`, at: new Date(where.at * 1000).toISOString() }))
         .sort((left, right) => right.at.localeCompare(left.at));
-      return (this.board.stages || []).map((stage) => ({ stage, folders: placed.filter((folder) => folder.stage === stage) }));
+      // Clients with no stage yet come first (08/11): where a new lead starts.
+      const waiting = this.rootFolders
+        .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && (!query || folder.path.toLowerCase().includes(query)))
+        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}` }));
+      return [
+        { key: '', stage: '', label: __('No stage'), folders: waiting },
+        ...(this.board.stages || []).map((stage) => ({ key: 'stage:' + stage, stage, label: stage, folders: placed.filter((folder) => folder.stage === stage) })),
+      ];
+    },
+
+    /** The stages a card may go to, under its arrows; fixed to the screen so the scrolling row never cuts it. */
+    openStageMenu(folderId, stage, button) {
+      if (this.stageMenu?.folderId === folderId) {
+        this.stageMenu = null;
+        return;
+      }
+      const box = button.getBoundingClientRect();
+      this.stageMenu = { folderId, stage, top: box.bottom + 4, left: Math.max(8, Math.min(box.right - 224, window.innerWidth - 232)) };
+    },
+
+    /** A folder moved to another column, by hand (08/11): shown at once, put back if the server refuses. */
+    async placeFolder(folderId, stage) {
+      if (!folderId || (this.board.folders?.[folderId]?.stage || '') === stage) return;
+      const before = this.board.folders[folderId];
+      const folders = { ...this.board.folders };
+      if (stage) folders[folderId] = { stage, process: '', by: '', at: Math.floor(Date.now() / 1000) };
+      else delete folders[folderId];
+      this.board = { ...this.board, folders };
+      try {
+        const response = await api.post(`/work-folders/${folderId}/stage`, { stage }, { errorHandler: false });
+        const placed = { ...this.board.folders };
+        if (response.data.stage) placed[folderId] = response.data.stage;
+        this.board = { ...this.board, folders: placed };
+      } catch (error) {
+        const back = { ...this.board.folders };
+        if (before) back[folderId] = before;
+        else delete back[folderId];
+        this.board = { ...this.board, folders: back };
+        toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
+      }
     },
 
     hasChildren(folder) {
