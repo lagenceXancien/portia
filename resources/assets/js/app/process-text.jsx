@@ -7,9 +7,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle, startsText } from './process-blocks.js';
 
-const KINDS = ['task', 'meeting', 'document', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
+const KINDS = ['task', 'meeting', 'document', 'folder', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
 const KIND_CLASS = {
-    task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', agent: 'text-purple-600 bg-purple-500/10',
+    task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', folder: 'text-yellow-800 bg-yellow-500/15', agent: 'text-purple-600 bg-purple-500/10',
     approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
     together: 'text-content-dimmed bg-line-dimmed', each: 'text-indigo-700 bg-indigo-500/10',
@@ -47,6 +47,8 @@ export function words() {
         every: p__('process-tag', 'every'),
         late: p__('process-tag', 'if late'),
         silent: p__('process-tag', 'if no answer'),
+        subfolders: p__('process-tag', 'subfolders'),
+        team: p__('process-tag', 'put in'),
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
@@ -337,6 +339,11 @@ export function toText(process, choices, agents) {
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
         if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (node.type === 'folder') {
+            const names = (config.subfolders || []).map((name) => name.trim()).filter(Boolean);
+            if (names.length) parts.push(`${w.subfolders} : ${names.join(', ')}`);
+            if (config.team) parts.push(`${w.team} : ${config.team}`);
+        }
         if (config.stage?.trim()) parts.push(`${w.stage} : ${config.stage.trim()}`);
         if (node.type === 'wait') {
             const what = config.event

@@ -535,11 +535,17 @@ export function workFolderView() {
       }
       // « If » (07/11): the answer it found.
       if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
-      // Noted by hand (08/11): say who.
+      // « Folder » (08/11): what it made.
+      if (item.node.type === 'folder') {
+        const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
+        const team = step.team ? __('Put in :team', { ':team': step.team }) : '';
+        return [made, team].filter(Boolean).join(' · ') || p__('process', 'Done');
+      }
       // No answer in time (08/11): the way written for it.
       if (item.node.type === 'client' && step.silent) {
         return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
       }
+      // Noted by hand (08/11): say who.
       if (item.node.type === 'client' && step.answer) {
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })
@@ -560,6 +566,9 @@ export function workFolderView() {
         loop_limit: __('This step came back too many times.'),
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
+        folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
+        team_missing: __('The team written in the block no longer exists.'),
+        team_refused: __('The folder could not be put in the team: only a client folder goes in a team, by someone who may move it.'),
       }[code] || __('The process stopped here.');
     },
 

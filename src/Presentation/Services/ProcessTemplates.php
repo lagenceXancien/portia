@@ -26,7 +26,7 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder',
     ];
     /**
      * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
@@ -298,6 +298,7 @@ class ProcessTemplates
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
             'client' => self::clientConfig($config),
+            'folder' => self::folderConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
             self::IF => self::ifConfig($config),
@@ -513,6 +514,24 @@ class ProcessTemplates
         $silent = (string) ($config['silent'] ?? '');
 
         return ['due_days' => $due] + (in_array($silent, ['yes', 'no'], true) ? ['silent' => $silent] : []);
+    }
+
+    /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in. */
+    private static function folderConfig(array $config, string $label): array
+    {
+        $subfolders = [];
+        foreach (array_slice((array) ($config['subfolders'] ?? []), 0, self::MAX_CANDIDATES) as $name) {
+            $name = mb_substr(trim((string) $name), 0, 60);
+            if ($name !== '' && !in_array(mb_strtolower($name), array_map('mb_strtolower', $subfolders), true)) {
+                $subfolders[] = $name;
+            }
+        }
+        $team = mb_substr(trim((string) ($config['team'] ?? '')), 0, 60);
+        if ($subfolders === [] && $team === '' && trim((string) ($config['stage'] ?? '')) === '') {
+            throw new ValidationException(__('Say what “:label” does to the folder.', [':label' => $label]), 'nodes');
+        }
+
+        return ['subfolders' => $subfolders, 'team' => $team];
     }
 
     private static function agentConfig(array $config, string $label): array

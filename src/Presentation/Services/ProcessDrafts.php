@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document',
+        'together', 'if', 'each', 'meeting', 'document', 'folder',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -277,6 +277,11 @@ class ProcessDrafts
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            'folder' => [
+                'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
+                'team' => (string) ($step['team'] ?? ''),
+                'stage' => (string) ($step['stage'] ?? ''),
+            ],
             // How long the client's answer is awaited, and the way on without it (08/11).
             'client' => [
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
@@ -593,6 +598,7 @@ class ProcessDrafts
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
+            - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
               "meeting.transcribed", "folder.document_added" or "folder.created").

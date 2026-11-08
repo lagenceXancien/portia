@@ -1062,3 +1062,43 @@ test('The client answer awaited within a delay says the way on without it', asyn
   await expect(page.locator('textarea')).toHaveValue(/\[Avis du client : L’offre ; délai : 5 jours ; si pas de réponse : approuvée/);
   expect(errors).toEqual([]);
 });
+
+test('The Folder block makes the subfolders and puts the client in a team', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Dossier ${Date.now()}`;
+  const team = await api(page, baseURL, 'post', '/api/work-folders', { name: `Équipe ${name}`, type: 'team' });
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'prepare', type: 'folder', label: 'Préparer le dossier', config: { subfolders: ['Brief', 'Budget'], team: team.name }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'prepare' }, { from: 'prepare', to: 'end' }],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  const card = page.getByTestId('rf__node-prepare');
+  await expect(card).toContainText('Brief, Budget', { timeout: 30000 });
+  await card.click();
+  await expect(page.locator('label', { hasText: 'Ranger dans l’équipe' }).locator('..').locator('select')).toHaveValue(team.name);
+  await page.screenshot({ path: 'test-results/processes/45-bloc-dossier.png' });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget ; ranger dans : Équipe/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('Sous-dossiers créés : Brief, Budget', { timeout: 30000 });
+  await expect(run).toContainText(`Rangé dans Équipe ${name}`);
+  await run.screenshot({ path: 'test-results/processes/46-bloc-dossier-fait.png' });
+  const moved = await (await page.request.get(`/api/work-folders/${client.id}`)).json();
+  expect(moved.parent?.id).toBe(team.id);
+  expect(errors).toEqual([]);
+});
