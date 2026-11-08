@@ -255,6 +255,24 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « [Phase : X ; délai : 10 jours ; si retard : @lanceur …] » keeps the phase's deadline. */
+    public function testAPhaseDeadlineIsRead(): void
+    {
+        $drawing = $this->drawn(<<<'TEXT'
+            [Processus : Reco]
+            [Phase : Recommandation ; délai : 10 jours ; si retard : → @lanceur
+              [Tâche : Écrire la reco ; qui : @lanceur]
+            ]
+            [Fin]
+            TEXT);
+        $checked = ProcessTemplates::checked($drawing);
+        self::assertSame(
+            [['name' => 'Recommandation', 'due_days' => 10, 'late_who' => ['type' => 'launcher', 'id' => null]]],
+            $checked['phases'],
+        );
+        self::assertNotContains('warn', array_column($drawing['notes'], 'level'));
+    }
+
     /** 08/11: « Demander » asks on the way; a « Pour chaque » after it may go through its answer. */
     public function testAskIsReadAndFeedsForEach(): void
     {
@@ -759,7 +777,7 @@ final class ProcessTagsTest extends TestCase
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
-                'starts' => $read['starts'], 'stage' => $read['stage'],
+                'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
             ],
             self::POSITIONS,
             self::AGENTS,

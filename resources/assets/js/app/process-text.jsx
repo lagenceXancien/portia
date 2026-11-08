@@ -385,7 +385,10 @@ export function toText(process, choices, agents) {
         const own = (node.config?.phase || '').trim();
         if (own !== phase) {
             close();
-            if (own) lines.push(`[${w.phase} : ${own}`);
+            // Its deadline and who is told (08/11).
+            const rule = (process.phases || []).find((one) => one.name.trim().toLowerCase() === own.toLowerCase());
+            const settings = rule?.due_days ? ` ; ${w.due} : ${w.days(rule.due_days)}` + (rule.late_who ? ` ; ${w.late} : → ${named(rule.late_who)}` : '') : '';
+            if (own) lines.push(`[${w.phase} : ${own}${settings}`);
             phase = own;
         }
         const before = lines.length;

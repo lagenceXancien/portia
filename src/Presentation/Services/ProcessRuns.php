@@ -98,6 +98,7 @@ class ProcessRuns
             'process_id' => $processId, 'name' => $process['name'], 'folder_id' => (string) $folder->getId(),
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
+            'phases' => (array) ($process['phases'] ?? []),
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
@@ -597,6 +598,7 @@ class ProcessRuns
     /** Reminders and lateness of the steps still waiting (06/11): their trouble never stops the run. */
     private function followUps(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
     {
+        $run = $this->latePhases($run, $taskFolder, $launcher);
         foreach ($run['payload']['steps'] as $nodeId => $step) {
             if ($step['status'] !== 'active') {
                 continue;
@@ -607,6 +609,36 @@ class ProcessRuns
                     + $step;
             } catch (Throwable $error) {
                 error_log('process follow-up ' . $run['id'] . ': ' . $error->getMessage());
+            }
+        }
+
+        return $run;
+    }
+
+    /**
+     * A phase with a deadline (08/11): from its first step reached, once its days are over and a step of it
+     * still waits, « late_who » is told, once.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
+    private function latePhases(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    {
+        foreach ((array) ($run['payload']['phases'] ?? []) as $phase) {
+            $name = mb_strtolower($phase['name']);
+            if (empty($phase['late_who']) || isset($run['payload']['phases_told'][$name])) {
+                continue;
+            }
+            $began = null;
+            $waiting = false;
+            foreach ($run['payload']['steps'] as $nodeId => $step) {
+                if (mb_strtolower(trim((string) ($run['payload']['nodes'][$nodeId]['config']['phase'] ?? ''))) === $name) {
+                    $began = min($began ?? PHP_INT_MAX, (int) ($step['started_at'] ?? time()));
+                    $waiting = $waiting || $step['status'] === 'active';
+                }
+            }
+            if ($began !== null && $waiting && time() >= $began + 86400 * (int) $phase['due_days']) {
+                $this->steps->phaseLate($run, $phase, $taskFolder, $launcher);
+                $run['payload']['phases_told'][$name] = time();
             }
         }
 
