@@ -898,3 +898,39 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
   await run.screenshot({ path: 'test-results/processes/36-pour-chaque-dossier.png' });
   expect(errors).toEqual([]);
 });
+
+// 08/11, lot 4: the folders lined up by the stage their processes set.
+test('The board by stage lines up the folders where their processes left them', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const lead = `Nouveau prospect ${stamp}`;
+  const quote = `Devis ${stamp}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name: `Prospect tableau ${stamp}`, stage: lead,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'qualify', type: 'task', label: 'Qualifier', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', config: { stage: quote }, x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'qualify' }, { from: 'qualify', to: 'end' }],
+  });
+  const first = await api(page, baseURL, 'post', '/api/work-folders', { name: `Orange ${stamp}`, type: 'client' });
+  const second = await api(page, baseURL, 'post', '/api/work-folders', { name: `Wave ${stamp}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${first.id}/processes`, { process_id: process.id });
+  const run = await api(page, baseURL, 'post', `/api/work-folders/${second.id}/processes`, { process_id: process.id });
+  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.qualify.task_id}`, { status: 'done' });
+
+  await page.goto('/app/work-folders?view=stages');
+  const leads = page.locator(`section[aria-label="${lead}"]`);
+  const quotes = page.locator(`section[aria-label="${quote}"]`);
+  await expect(leads).toContainText(`Orange ${stamp}`, { timeout: 30000 });
+  await expect(quotes).toContainText(`Wave ${stamp}`);
+  await expect(leads).not.toContainText(`Wave ${stamp}`);
+  await expect(page.getByRole('button', { name: 'Par étape' })).toHaveAttribute('aria-pressed', 'true');
+  await leads.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/processes/37-tableau-etapes.png' });
+  expect(errors).toEqual([]);
+});

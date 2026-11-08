@@ -48945,3 +48945,19 @@ msgstr "Les blocs que répète « :label » ne mènent qu’entre eux ; la suite
 
 msgid "“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it."
 msgstr "« :tag » a besoin d’une {liste} répondue au lancement, et des blocs qu’il répète écrits à l’intérieur."
+
+msgid "By stage"
+msgstr "Par étape"
+
+msgid "Where each folder stands, as its processes set it. The columns follow the order of the processes."
+msgstr "Où en est chaque dossier, d’après ses processus. Les colonnes suivent l’ordre des processus."
+
+msgctxt "heading"
+msgid "No stage yet"
+msgstr "Pas encore d’étape"
+
+msgid "Give a process a « Folder stage », at launch or on a block: its folders then line up here."
+msgstr "Donnez à un processus une « Étape du dossier », au lancement ou sur un bloc : ses dossiers se rangent alors ici."
+
+msgid "No folder at this stage."
+msgstr "Aucun dossier à cette étape."

@@ -25235,15 +25235,15 @@
                 }
             }
         },
-        "/work-folders/task-title": {
-            "post": {
-                "summary": "Suggest Task Title",
+        "/work-folders/stages": {
+            "get": {
+                "summary": "List Folder Stages",
                 "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-968c2f4c0134a4c8",
+                "operationId": "route-9643796db31f9847",
                 "tags": [
                     "Route inventory"
                 ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SuggestTaskTitleRequestHandler",
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListFolderStagesRequestHandler",
                 "x-avatawork-generated": true,
                 "security": [
                     {
@@ -25303,13 +25303,13 @@
         },
         "/library/transcriptions/{id}/passages/remove": {
             "post": {
-                "summary": "Meeting Passages",
+                "summary": "Remove Meeting Passage",
                 "description": "Route synchronized from the application. Response schema review is tracked separately.",
                 "operationId": "route-04230b2c62a973da",
                 "tags": [
                     "Route inventory"
                 ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\MeetingPassagesRequestHandler",
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\RemoveMeetingPassageRequestHandler",
                 "x-avatawork-generated": true,
                 "security": [
                     {
@@ -25324,6 +25324,34 @@
                         "schema": {
                             "type": "string"
                         }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/task-title": {
+            "post": {
+                "summary": "Suggest Task Title",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-968c2f4c0134a4c8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SuggestTaskTitleRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
                     }
                 ],
                 "responses": {
@@ -29910,8 +29938,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 479,
-        "generated_operation_count": 440,
+        "operation_count": 480,
+        "generated_operation_count": 441,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
