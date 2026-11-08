@@ -188,11 +188,13 @@ class ProcessDrafts
         array $agents,
         array $people,
     ): array {
-        $stage = mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60);
+        $kept = array_filter([
+            'stage' => mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60),
+            'phase' => mb_substr(trim((string) ($step['phase'] ?? '')), 0, 60),
+        ], static fn (string $value): bool => $value !== '');
 
         return $this->block($type, $step, $label, $positions, $agents, $people)
-            + $this->followUps($type, $step, $label, $positions, $people)
-            + ($stage === '' ? [] : ['stage' => $stage]);
+            + $this->followUps($type, $step, $label, $positions, $people) + $kept;
     }
 
     /** Reminder, lateness, people forbidden (06/11): only the ones written. */

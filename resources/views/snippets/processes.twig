@@ -77,6 +77,9 @@
 			<template x-for="item in steps(run)" :key="item.node.id">
 				<li class="flex flex-col gap-2 px-3 py-2 rounded-lg"
 					:class="{ 'bg-line-super-dimmed': item.step?.status === 'active', 'opacity-60': !item.step }">
+					<template x-if="item.phase">
+						<span class="text-xs font-semibold tracking-wide uppercase text-content-dimmed" x-text="item.phase"></span>
+					</template>
 					<div class="flex gap-3 items-center">
 						<i class="text-lg" :class="item.step?.status === 'done' ? 'ti ti-circle-check text-success' : (item.step?.status === 'blocked' ? 'ti ti-alert-triangle text-failure' : icon(item.node))"></i>
 						<span class="grow min-w-0 break-words" x-text="title(item.node)"></span>

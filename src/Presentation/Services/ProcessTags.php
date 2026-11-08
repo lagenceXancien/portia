@@ -54,6 +54,7 @@ final class ProcessTags
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
+        'phase' => 'phase',
         'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
@@ -111,7 +112,7 @@ final class ProcessTags
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
-        foreach (self::pieces($text) as $piece) {
+        foreach (self::phased(self::pieces($text), $read) as $piece) {
             if (isset($piece['prose'])) {
                 $prose .= $piece['prose'];
                 continue;
@@ -208,6 +209,46 @@ final class ProcessTags
         $pieces[] = ['prose' => $prose];
 
         return $pieces;
+    }
+
+    /**
+     * « Phase » (07/11): `[Phase : Recommandation [Tâche : …] [Validation : …]]` groups blocks under a name.
+     * It is not a block: each block it holds is read on its own, with « phase : Recommandation ». A phase
+     * inside another keeps its own name.
+     */
+    private static function phased(array $pieces, array &$read): array
+    {
+        $out = [];
+        foreach ($pieces as $piece) {
+            $tag = $piece['tag'] ?? '';
+            if (!preg_match('/^\s*phase\s*:\s*([^\[;]*)(;[^\[]*)?(\[.*)?$/isu', $tag, $match)) {
+                $out[] = $piece;
+                continue;
+            }
+            $name = trim($match[1]);
+            if (trim($match[2] ?? '', " \t\n;") !== '') {
+                self::warn($read, __('A deadline or a setting for a whole phase is not built yet: left out.'));
+            }
+            $inner = self::phased(self::pieces($match[3] ?? ''), $read);
+            $last = null;
+            foreach ($inner as $index => $one) {
+                if (isset($one['tag'])) {
+                    $own = str_contains($one['tag'], '[') || preg_match('/;\s*phase\s*:/iu', $one['tag']) === 1;
+                    if ($name !== '' && !$own) {
+                        $inner[$index]['tag'] .= ' ; phase : ' . $name;
+                    }
+                    $last = $index;
+                }
+            }
+            if ($last === null) {
+                self::warn($read, __('The phase “:name” holds no block: left out.', [':name' => $name]));
+            } elseif ($piece['then'] !== '' && $inner[$last]['then'] === '') {
+                $inner[$last]['then'] = $piece['then'];
+            }
+            array_push($out, ...$inner);
+        }
+
+        return $out;
     }
 
     /** Where the tag opened at $start closes, nested tags and « quoted text » aside. */
@@ -443,6 +484,9 @@ final class ProcessTags
                 break;
             case 'stage':
                 $step['stage'] = mb_substr($value, 0, 60);
+                break;
+            case 'phase':
+                $step['phase'] = mb_substr($value, 0, 60);
                 break;
             case 'next':
                 $step['next'] = $value;
