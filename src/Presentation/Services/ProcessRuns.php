@@ -172,6 +172,28 @@ class ProcessRuns
         return $record['payload'] ?? null;
     }
 
+    /**
+     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order the
+     * processes set them, and the folders under each.
+     *
+     * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
+     */
+    public function board(string $workspaceId): array
+    {
+        $folders = [];
+        foreach ($this->store->list(self::STAGE, $workspaceId, null, 500) as $record) {
+            $folders[(string) $record['parent_id']] = $record['payload'];
+        }
+        $stages = ProcessTemplates::stages($this->templates->all($workspaceId));
+        foreach ($folders as $where) {
+            if (!in_array($where['stage'], $stages, true)) {
+                $stages[] = $where['stage'];
+            }
+        }
+
+        return ['stages' => $stages, 'folders' => $folders];
+    }
+
     /** Moves the run as far as it can go now, then saves it. */
     public function advance(array $run): array
     {

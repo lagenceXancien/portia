@@ -19,6 +19,7 @@ use Throwable;
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.TooManyMethods)
+ * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  */
 class ProcessTemplates
 {
@@ -669,7 +670,33 @@ class ProcessTemplates
         return $body;
     }
 
-    /** @return array<string, true> */
+    /**
+     * The folder stages the processes set (08/11), each once: a process's stage at launch, then those of its
+     * blocks, in the order its arrows reach them.
+     *
+     * @return list<string>
+     */
+    public static function stages(array $processes): array
+    {
+        $stages = [];
+        foreach ($processes as $process) {
+            $nodes = array_column((array) ($process['nodes'] ?? []), null, 'id');
+            $start = array_key_first(array_filter($nodes, static fn (array $node): bool => $node['type'] === 'start'));
+            $found = [(string) ($process['stage'] ?? '')];
+            foreach (array_keys($start === null ? [] : self::reachable((string) $start, $process['edges'] ?? [])) as $nodeId) {
+                $found[] = (string) ($nodes[$nodeId]['config']['stage'] ?? '');
+            }
+            foreach ($found as $stage) {
+                if ($stage !== '' && !in_array($stage, $stages, true)) {
+                    $stages[] = $stage;
+                }
+            }
+        }
+
+        return $stages;
+    }
+
+    /** @return array<string, true> in the order they are reached */
     private static function reachable(string $start, array $edges): array
     {
         $reached = [$start => true];

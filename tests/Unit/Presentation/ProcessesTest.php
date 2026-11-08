@@ -881,6 +881,11 @@ final class ProcessesTest extends TestCase
         $done = true;
         $runs->advance($run);
         $this->assertSame(['stage' => 'Devis', 'process' => 'Prospect'], array_slice($runs->stageOf($folder), 0, 2));
+
+        // 08/11: the board by stage, in the order the process sets them.
+        $board = $runs->board($workspaceId);
+        $this->assertSame(['Nouveau prospect', 'Recommandation', 'Devis'], $board['stages']);
+        $this->assertSame('Devis', $board['folders'][(string) $folder->getId()]['stage']);
     }
 
     /**
