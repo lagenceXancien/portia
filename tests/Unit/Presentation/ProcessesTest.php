@@ -947,6 +947,49 @@ final class ProcessesTest extends TestCase
         }
     }
 
+    /** 08/11: « For each » goes on once so many items are over; the ones still open are closed. */
+    public function testForEachGoesOnOnceEnoughAreOver(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $done = [];
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$done): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'task' => in_array($node['label'], $done, true) ? 'next' : null,
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Entretiens', 'ask' => [['label' => 'Candidats', 'type' => 'text']],
+            'nodes' => [
+                self::node('start', 'start'),
+                ['id' => 'each', 'type' => 'each', 'config' => ['list' => 'candidats', 'mode' => 'together', 'enough' => 2]],
+                ['id' => 'call', 'type' => 'task', 'label' => 'Voir {candidats}', 'config' => ['who' => ['type' => 'launcher']]],
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'each'], ['from' => 'each', 'to' => 'call', 'port' => 'next'],
+                ['from' => 'each', 'to' => 'end', 'port' => 'after'],
+            ],
+        ]);
+        self::assertSame(2, $process['nodes'][1]['config']['enough']);
+        $run = $runs->launch($process['id'], $folder, $owner, answers: ['Candidats' => 'Awa, Kofi, Ama']);
+        $done[] = 'Voir Awa';
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['status']);
+        $done[] = 'Voir Kofi';
+        $run = $runs->advance($run);
+        self::assertSame('done', $run['status']);
+        $statuses = [];
+        foreach ($run['payload']['nodes'] as $nodeId => $node) {
+            if (($node['each'] ?? '') === 'each') {
+                $statuses[$node['label']] = $run['payload']['steps'][$nodeId]['status'];
+            }
+        }
+        self::assertSame(['Voir Awa' => 'done', 'Voir Kofi' => 'done', 'Voir Ama' => 'skipped'], $statuses);
+    }
+
     /**
      * 08/11: « Meeting » goes on once the folder gets a meeting transcribed, closing its task; a meeting held
      * elsewhere ends it by hand. « Document » waits for a document: a task closed without one stops it.

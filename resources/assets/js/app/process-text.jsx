@@ -60,6 +60,7 @@ export function words() {
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
         phase: p__('process-tag', 'Phase'),
+        enough: (count) => p__('process-tag', 'once :count are over').replace(':count', count),
         eachModes: { together: p__('process-tag', 'at the same time'), one_by_one: p__('process-tag', 'one after the other') },
         days: (count) => (count === 1 ? __('1 day') : __(':count days', { ':count': count })),
         hours: (count) => (count === 1 ? __('1 hour') : __(':count hours', { ':count': count })),
@@ -396,7 +397,7 @@ export function toText(process, choices, agents) {
         }
         const label = {
             together: [w.waitAll, node.label].filter(Boolean).join(' ; '),
-            each: `{${node.config?.list || ''}} ; ${w.eachModes[node.config?.mode] || w.eachModes.together}`,
+            each: `{${node.config?.list || ''}} ; ${w.eachModes[node.config?.mode] || w.eachModes.together}` + (node.config?.enough > 0 ? ` ; ${w.enough(node.config.enough)}` : ''),
         }[node.type] ?? (node.label || '');
         lines.push(`[${blockTitle(node.type)}${mark[node.id] ? ' #' + mark[node.id] : ''} : ${label}`);
         if (node.type === 'each') bodies[node.id].forEach((one) => lines.push('  ' + tagOf(one)));

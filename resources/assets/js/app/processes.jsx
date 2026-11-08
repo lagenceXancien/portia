@@ -46,7 +46,7 @@ function summary(node, choices, agents) {
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
     case 'designate': return config.becomes ? '→ @' + config.becomes : '';
     case 'if': return __('Decided alone, from the form');
-    case 'each': return eachModes()[config.mode] || '';
+    case 'each': return [eachModes()[config.mode] || '', config.enough > 0 && __('once :count are over', { ':count': config.enough })].filter(Boolean).join(' · ');
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
     case 'folder': return [(config.subfolders || []).join(', '), config.team && '→ ' + config.team].filter(Boolean).join(' · ');
     case 'client': return [p__('process', 'Waiting for the client'), due].filter(Boolean).join(' · ');
@@ -417,6 +417,8 @@ function EachField({ config, ask, onChange }) {
                     {Object.entries(eachModes()).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}
                 </select>
             </div>
+            <NumberField label={__('Goes on once this many are over (0 = all)')} value={config.enough ?? 0} max={20} onChange={(value) => set({ enough: value ?? 0 })} />
+            {config.enough > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The items still open are then closed.')}</p>}
         </>
     );
 }

@@ -424,8 +424,10 @@ class ProcessTemplates
             throw new ValidationException(__('Choose the list a « For each » block goes through.'), 'nodes');
         }
         $mode = in_array($config['mode'] ?? null, self::EACH_MODES, true) ? $config['mode'] : 'together';
+        // Goes on once so many items are over (08/11), the others closed; 0: once all of them are.
+        $enough = max(0, min(20, (int) ($config['enough'] ?? 0)));
 
-        return ['list' => $list, 'mode' => $mode];
+        return ['list' => $list, 'mode' => $mode] + ($enough > 0 ? ['enough' => $enough] : []);
     }
 
     /** « {digital} = oui »: the condition of an « If » block, in words. */

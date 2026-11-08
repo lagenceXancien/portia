@@ -36,6 +36,8 @@ class ProcessRuns
     public const KIND = 'process_run';
     /** Where a folder stands (07/11), set by its processes: one record per folder. */
     public const STAGE = 'folder_stage';
+    /** « For each » reached its number of items over (08/11): the others close, the process goes on. */
+    private const ENOUGH = '~enough';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
     private const MAX_REPEATS = 20;
     /** « For each » (08/11) goes through this many items at most. */
@@ -647,9 +649,12 @@ class ProcessRuns
                 continue;
             }
             $node = $run['payload']['nodes'][$nodeId];
-            $port = in_array($node['type'], [ProcessTemplates::TOGETHER, ProcessTemplates::EACH], true)
-                ? self::allOver($run, $nodeId)
-                : $this->steps->outcome($node, $step, [$folder, $taskFolder]);
+            $port = match (true) {
+                $node['type'] === ProcessTemplates::EACH && self::enoughOver($run, $nodeId) => self::ENOUGH,
+                in_array($node['type'], [ProcessTemplates::TOGETHER, ProcessTemplates::EACH], true)
+                    => self::allOver($run, $nodeId),
+                default => $this->steps->outcome($node, $step, [$folder, $taskFolder]),
+            };
             if ($port !== null) {
                 $ended[$nodeId] = $port;
             }
@@ -701,9 +706,17 @@ class ProcessRuns
 
             return $run;
         }
+        if ($port === self::ENOUGH) {
+            $run = $this->closeItems($run, $nodeId);
+            $run['payload']['steps'][$nodeId]['enough_reached'] = true;
+            $port = 'after';
+        }
         // « For each », one after the other (08/11): the next item starts once the last one is over.
         $step = $run['payload']['steps'][$nodeId];
-        if ($port === 'after' && isset($step['items']) && $step['started'] < count($step['items'])) {
+        if (
+            $port === 'after' && isset($step['items']) && $step['started'] < count($step['items'])
+            && empty($step['enough_reached'])
+        ) {
             return $this->repeat($run, $nodeId, $folder, $taskFolder, $launcher);
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
@@ -885,6 +898,45 @@ class ProcessRuns
         }
 
         return 'after';
+    }
+
+    /** The items of a « For each » over (08/11): something done for them, nothing still open. */
+    private static function enoughOver(array $run, string $nodeId): bool
+    {
+        $enough = (int) ($run['payload']['nodes'][$nodeId]['config']['enough'] ?? 0);
+        if ($enough < 1) {
+            return false;
+        }
+        $suffix = '~' . (int) ($run['payload']['steps'][$nodeId]['count'] ?? 1) . '.';
+        $items = [];
+        foreach ($run['payload']['nodes'] as $blockId => $block) {
+            $step = $run['payload']['steps'][$blockId] ?? null;
+            $from = strrpos((string) $blockId, $suffix);
+            if (($block['each'] ?? '') !== $nodeId || $step === null || $from === false) {
+                continue;
+            }
+            $item = substr((string) $blockId, $from);
+            $items[$item] = ($items[$item] ?? true) && !in_array($step['status'], ['active', 'blocked'], true);
+        }
+
+        return count(array_filter($items)) >= $enough;
+    }
+
+    /** The items of a « For each » still open once enough are over: their steps skipped, tasks closed. */
+    private function closeItems(array $run, string $nodeId): array
+    {
+        foreach ($run['payload']['nodes'] as $blockId => $block) {
+            $step = $run['payload']['steps'][$blockId] ?? [];
+            if (($block['each'] ?? '') !== $nodeId || ($step['status'] ?? '') !== 'active') {
+                continue;
+            }
+            $run['payload']['steps'][$blockId]['status'] = 'skipped';
+            $run['payload']['steps'][$blockId]['ended_at'] = time();
+            $run['payload']['history'][] = ['node' => $blockId, 'port' => 'skipped', 'at' => time()];
+            $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+        }
+
+        return $run;
     }
 
     /**
