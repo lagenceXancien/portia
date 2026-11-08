@@ -296,7 +296,10 @@ class ProcessDrafts
                 'silent' => (string) ($step['silent'] ?? ''),
             ],
             'if' => (array) ($step['condition'] ?? []),
-            'each' => ['list' => (string) ($step['list'] ?? ''), 'mode' => (string) ($step['mode'] ?? 'together')],
+            'each' => [
+                'list' => (string) ($step['list'] ?? ''), 'mode' => (string) ($step['mode'] ?? 'together'),
+                'enough' => (int) ($step['enough'] ?? 0),
+            ],
             // Or an event of the folder, as the editor offers (27/10).
             'wait' => in_array($step['event'] ?? '', self::WAIT_EVENTS, true)
                 ? ['event' => $step['event']]

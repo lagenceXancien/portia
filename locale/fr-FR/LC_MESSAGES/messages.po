@@ -49253,3 +49253,19 @@ msgstr "Ce que Portia propose"
 
 msgid "Not enough folders yet: Portia proposes once the process has run on at least two."
 msgstr "Pas encore assez de dossiers : Portia propose dès que le processus a tourné sur au moins deux."
+
+msgid "Goes on once this many are over (0 = all)"
+msgstr "Continue dès que ce nombre est fini (0 = tous)"
+
+msgid "The items still open are then closed."
+msgstr "Les éléments encore ouverts sont alors fermés."
+
+msgid "once :count are over"
+msgstr "dès que :count sont finis"
+
+msgctxt "process-tag"
+msgid "once :count are over"
+msgstr "dès que :count sont finis"
+
+msgid ":started of :count started, goes on once :enough are over"
+msgstr ":started sur :count lancés, continue dès que :enough sont finis"
