@@ -979,6 +979,49 @@ final class ProcessesTest extends TestCase
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
     }
 
+    /** 08/11: a step that opens when an event comes waits for it, then its work starts. */
+    public function testAStepOpensWhenItsEventComes(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $came = false;
+        $started = [];
+        $steps->method('start')->willReturnCallback(static function (array $run, array $node) use (&$started): array {
+            $started[] = $node['id'];
+
+            return [];
+        });
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step) use (&$came): ?string {
+            if (isset($node['config']['when']) && !isset($step['opened'])) {
+                return $came ? ProcessSteps::OPEN : null;
+            }
+
+            return match ($node['type']) {
+                'end' => 'end',
+                'start' => 'next',
+                default => null,
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Devis',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('sign', 'task', ['who' => ['type' => 'launcher'], 'when' => 'folder.document_added']),
+                self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'sign'], ['from' => 'sign', 'to' => 'end']],
+        ]);
+        self::assertSame('folder.document_added', $process['nodes'][1]['config']['when']);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['sign']['status']);
+        self::assertNotContains('sign', $started);
+
+        $came = true;
+        $run = $runs->advance($run);
+        self::assertContains('sign', $started);
+        self::assertArrayHasKey('opened', $run['payload']['steps']['sign']);
+        self::assertSame('active', $run['payload']['steps']['sign']['status']);
+    }
+
     /** 08/11: an optional step is skipped by hand; an on-demand one is left out unless asked for. */
     public function testOptionalAndOnDemandSteps(): void
     {

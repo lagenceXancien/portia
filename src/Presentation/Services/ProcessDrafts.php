@@ -218,6 +218,9 @@ class ProcessDrafts
                 [':label' => $label],
             )];
         }
+        if (in_array($step['when'] ?? '', self::WAIT_EVENTS, true)) {
+            $kept['when'] = $step['when'];
+        }
         foreach (['optional', 'on_demand'] as $flag) {
             if (!empty($step[$flag])) {
                 $kept[$flag] = true;
@@ -606,6 +609,7 @@ class ProcessDrafts
             - "present": a person sends a presentation of the folder to the client for review; it goes on once sent. Add "position".
             - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "milestone": a marker such as « Interviews over »; nothing to do.
+            A working block may add "when": one of the events above, to open only once it comes in the folder.
             A working block may add "optional": true (it can be skipped) or "on_demand": true (only if asked for).
             - "notify": tell a person. Add "position" and "message".
             - "wait": wait some days (add "days"), or an event of the folder (add "event": "task.completed",
