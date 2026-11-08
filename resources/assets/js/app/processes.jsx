@@ -48,6 +48,7 @@ function summary(node, choices, agents) {
     case 'if': return __('Decided alone, from the form');
     case 'each': return eachModes()[config.mode] || '';
     case 'agent': return agents.find((agent) => agent.id === config.agent_id)?.name || '';
+    case 'folder': return [(config.subfolders || []).join(', '), config.team && '→ ' + config.team].filter(Boolean).join(' · ');
     case 'client': return [p__('process', 'Waiting for the client'), due].filter(Boolean).join(' · ');
     case 'wait': {
         if (config.event) return Object.fromEntries(waitEvents())[config.event] || '';
@@ -522,6 +523,23 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     {(config.forbidden || []).length > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('Not even whoever launches may answer in their place.')}</p>}
                 </>
             )}
+            {kind === 'folder' && (
+                <>
+                    <div className="flex flex-col gap-2">
+                        <label className="label">{p__('label', 'Subfolders')}</label>
+                        <input className="input nodrag" value={(config.subfolders || []).join(', ')} placeholder={__('e.g. Brief, Budget, Administrative')} onChange={(event) => set({ subfolders: event.target.value.split(',').map((name) => name.trimStart()) })} />
+                        <p className="text-xs text-content-dimmed">{__('Separated by commas. A subfolder already there is kept.')}</p>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <label className="label">{p__('label', 'Put in the team')}</label>
+                        <select className="input nodrag" value={config.team || ''} onChange={(event) => set({ team: event.target.value })}>
+                            <option value="">{__('None')}</option>
+                            {[...new Set([...(choices.teams || []), config.team].filter(Boolean))].map((team) => <option key={team} value={team}>{team}</option>)}
+                        </select>
+                        {config.team && <p className="text-xs text-content-dimmed">{__('Only a client folder goes in a team. Who sees it changes as when it is moved by hand.')}</p>}
+                    </div>
+                </>
+            )}
             {kind === 'client' && (
                 <>
                     <NumberField label={__('Answer awaited within (days, 0 = no limit)')} value={config.due_days ?? 0} max={365} onChange={(value) => set({ due_days: value ?? 0, ...(value ? {} : { late_who: null, silent: '' }) })} />
@@ -959,7 +977,7 @@ function ProcessesRoot() {
             .catch(() => setAgents([]));
     }, [state.can_manage]);
 
-    const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [] }), [state.positions, state.people]);
+    const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [] }), [state.positions, state.people, state.teams]);
 
     const removeProcess = async (process) => {
         if (!window.confirm(__('Remove “:name”? The runs already launched go on.', { ':name': process.name }))) return;

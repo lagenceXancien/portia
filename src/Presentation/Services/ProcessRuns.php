@@ -630,7 +630,7 @@ class ProcessRuns
         }
         $node = $run['payload']['nodes'][$nodeId];
         try {
-            $started = $node['type'] === 'agent'
+            $started = in_array($node['type'], ['agent', 'folder'], true)
                 ? $this->steps->start($run, $node, $folder, $launcher)
                 : $this->steps->start($run, $node, $taskFolder, $launcher);
         } catch (RuntimeException $error) {

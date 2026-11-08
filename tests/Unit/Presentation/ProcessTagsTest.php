@@ -220,6 +220,26 @@ final class ProcessTagsTest extends TestCase
         self::assertCount(0, array_filter($checked['edges'], static fn (array $edge): bool => $edge['from'] === $note));
     }
 
+    /** 08/11: « Dossier » makes its subfolders and puts the folder in a team; it must do something. */
+    public function testTheFolderBlockIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Prospect]
+            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes ; étape du dossier : Brief]
+            [Fin]
+            TEXT));
+        $folder = array_column($checked['nodes'], null, 'label')['Préparer le dossier'];
+        self::assertSame('folder', $folder['type']);
+        self::assertSame(['Brief', 'Budget'], $folder['config']['subfolders']);
+        self::assertSame('Ventes', $folder['config']['team']);
+        self::assertSame('Brief', $folder['config']['stage']);
+
+        $this->expectException(ValidationException::class);
+        ProcessTemplates::checked($this->drawn("[Processus : Vide]
+[Dossier : Rien]
+[Fin]"));
+    }
+
     /** 08/11: « si pas de réponse » says the way on once the client's delay is over. */
     public function testTheClientSilenceIsRead(): void
     {

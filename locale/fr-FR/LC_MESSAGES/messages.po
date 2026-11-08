@@ -49060,3 +49060,53 @@ msgstr "Pas de réponse à temps : suite comme « Approuvée »"
 
 msgid "No answer in time: goes on as changes asked"
 msgstr "Pas de réponse à temps : suite comme « Modifications demandées »"
+
+msgid "Say what “:label” does to the folder."
+msgstr "Dites ce que « :label » fait au dossier."
+
+msgid "Acts on the folder: makes its subfolders, puts it in a team, sets its stage."
+msgstr "Agit sur le dossier : crée ses sous-dossiers, le range dans une équipe, change son étape."
+
+msgctxt "process-block"
+msgid "Folder"
+msgstr "Dossier"
+
+msgctxt "label"
+msgid "Subfolders"
+msgstr "Sous-dossiers"
+
+msgid "e.g. Brief, Budget, Administrative"
+msgstr "ex. Brief, Budget, Administratif"
+
+msgid "Separated by commas. A subfolder already there is kept."
+msgstr "Séparés par des virgules. Un sous-dossier déjà là est gardé."
+
+msgctxt "label"
+msgid "Put in the team"
+msgstr "Ranger dans l’équipe"
+
+msgid "Only a client folder goes in a team. Who sees it changes as when it is moved by hand."
+msgstr "Seul un dossier client se range dans une équipe. Qui le voit change comme lors d’un déplacement à la main."
+
+msgctxt "process-tag"
+msgid "subfolders"
+msgstr "sous-dossiers"
+
+msgctxt "process-tag"
+msgid "put in"
+msgstr "ranger dans"
+
+msgid "Subfolders made: :names"
+msgstr "Sous-dossiers créés : :names"
+
+msgid "Put in :team"
+msgstr "Rangé dans :team"
+
+msgid "Whoever launched may not add subfolders to this folder."
+msgstr "La personne qui a lancé ne peut pas ajouter de sous-dossiers à ce dossier."
+
+msgid "The team written in the block no longer exists."
+msgstr "L’équipe écrite dans le bloc n’existe plus."
+
+msgid "The folder could not be put in the team: only a client folder goes in a team, by someone who may move it."
+msgstr "Le dossier n’a pas pu être rangé dans l’équipe : seul un dossier client s’y range, par quelqu’un qui peut le déplacer."

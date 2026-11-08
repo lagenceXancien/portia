@@ -60,6 +60,7 @@ class ProcessSteps
         private EntityManagerInterface $entityManager,
         private ?MissionService $missions = null,
         private ?AgentDefinitions $agents = null,
+        private ?ProcessFolders $folderWork = null,
     ) {
     }
 
@@ -98,6 +99,8 @@ class ProcessSteps
             'task', 'choice', 'designate', 'meeting', 'document' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
+            'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
+                ?? throw new RuntimeException('folder_forbidden'),
             'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
             'wait' => isset($node['config']['event'])
                 ? []

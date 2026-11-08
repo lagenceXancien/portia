@@ -35,6 +35,7 @@ final class ProcessTags
         'pour chaque' => 'each', 'for each' => 'each',
         'reunion' => 'meeting', 'meeting' => 'meeting',
         'document' => 'document', 'deposer' => 'document',
+        'dossier' => 'folder', 'folder' => 'folder',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -59,6 +60,8 @@ final class ProcessTags
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
         'ask at launch' => 'ask', 'at launch, ask' => 'ask',
         'phase' => 'phase',
+        'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
+        'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
         'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
@@ -542,6 +545,12 @@ final class ProcessTags
                 break;
             case 'phase':
                 $step['phase'] = mb_substr($value, 0, 60);
+                break;
+            case 'subfolders':
+                $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));
+                break;
+            case 'team':
+                $step['team'] = trim(ltrim(trim($value), '@'));
                 break;
             case 'report':
                 // A meeting's report is written on its own once it is transcribed (08/11).
