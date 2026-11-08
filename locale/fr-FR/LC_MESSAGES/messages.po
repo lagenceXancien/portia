@@ -49197,3 +49197,23 @@ msgstr "Plus besoin"
 msgctxt "button"
 msgid "Ask for this step"
 msgstr "Demander cette étape"
+
+msgid "“:value” is not an event of the folder: the step opens at once."
+msgstr "« :value » n’est pas un événement du dossier : l’étape s’ouvre tout de suite."
+
+msgid "opens when: :event"
+msgstr "s’ouvre quand : :event"
+
+msgctxt "label"
+msgid "Opens when"
+msgstr "S’ouvre quand"
+
+msgid "At once, when reached"
+msgstr "Tout de suite, dès qu’elle est atteinte"
+
+msgctxt "process-tag"
+msgid "when"
+msgstr "quand"
+
+msgid "Opens when: :event"
+msgstr "S’ouvre quand : :event"

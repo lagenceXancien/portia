@@ -273,6 +273,11 @@ class ProcessTemplates
         // « Optional » (skipped by hand) and « on demand » (left out unless asked for), 08/11.
         if (in_array($type, self::ADAPTIVE, true)) {
             $kept += array_filter(['optional' => !empty($config['optional']), 'on_demand' => !empty($config['on_demand'])]);
+            // « Opens when » (08/11): the step waits for an event of the folder before its work starts.
+            $when = (string) ($config['when'] ?? '');
+            if (in_array($when, self::WAIT_EVENTS, true)) {
+                $kept['when'] = $when;
+            }
         }
         if (in_array($type, [...self::ANSWERED, 'wait', 'client'], true)) {
             $days = max(0, min(30, (int) ($config['remind_days'] ?? 0)));

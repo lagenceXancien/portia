@@ -1172,3 +1172,34 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   await run.screenshot({ path: 'test-results/processes/50-facultatif-passee.png' });
   expect(errors).toEqual([]);
 });
+
+test('A step that opens when an event comes waits for it in the folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Devis ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'prod', type: 'task', label: 'Lancer la production', config: { who: launcher, when: 'folder.document_added' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'prod' }, { from: 'prod', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-prod')).toContainText('s’ouvre quand : un document ajouté au dossier', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Tâche : Lancer la production ; qui : @lanceur ; quand : un document ajouté\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('S’ouvre quand : un document ajouté au dossier', { timeout: 30000 });
+  await run.screenshot({ path: 'test-results/processes/51-ouvre-quand.png' });
+  expect(errors).toEqual([]);
+});

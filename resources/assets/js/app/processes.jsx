@@ -61,7 +61,7 @@ function summary(node, choices, agents) {
 }
 
 /** Optional or on demand (08/11), said on the card. */
-const adaptive = (line, config) => [line, config?.optional && p__('process', 'optional'), config?.on_demand && p__('process', 'on demand')].filter(Boolean).join(' · ');
+const adaptive = (line, config) => [line, config?.optional && p__('process', 'optional'), config?.on_demand && p__('process', 'on demand'), config?.when && __('opens when: :event', { ':event': (Object.fromEntries(waitEvents())[config.when] || '').toLowerCase() })].filter(Boolean).join(' · ');
 
 /** A card's line with the folder stage it sets (07/11), flagged. */
 const withStage = (line, stage) => [line, stage?.trim() && '⚑ ' + stage.trim()].filter(Boolean).join(' · ');
@@ -536,6 +536,11 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         <input type="checkbox" className="checkbox nodrag" checked={!!config.on_demand} onChange={(event) => set({ on_demand: event.target.checked })} />
                         {__('On demand: left out unless asked for in the folder')}
                     </label>
+                    <label className="label mt-1">{p__('label', 'Opens when')}</label>
+                    <select className="input nodrag" value={config.when || ''} onChange={(event) => set({ when: event.target.value })}>
+                        <option value="">{__('At once, when reached')}</option>
+                        {waitEvents().map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    </select>
                 </div>
             )}
             {kind === 'folder' && (

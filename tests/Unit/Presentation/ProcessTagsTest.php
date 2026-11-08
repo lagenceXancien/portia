@@ -253,6 +253,18 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /** 08/11: « quand : document ajouté » opens a step on an event of the folder. */
+    public function testAStepThatOpensWhenIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Devis]
+            [Tâche : Lancer la production ; qui : @lanceur ; quand : un document ajouté]
+            [Fin]
+            TEXT));
+        $task = array_column($checked['nodes'], null, 'label')['Lancer la production'];
+        self::assertSame('folder.document_added', $task['config']['when']);
+    }
+
     /** 08/11: « facultatif », « à la demande » and « Jalon » are read. */
     public function testOptionalOnDemandAndMilestoneAreRead(): void
     {

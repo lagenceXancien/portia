@@ -65,6 +65,7 @@ final class ProcessTags
         'phase' => 'phase',
         'facultatif' => 'optional', 'facultative' => 'optional', 'optional' => 'optional',
         'a la demande' => 'on_demand', 'on demand' => 'on_demand',
+        'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
@@ -75,7 +76,6 @@ final class ProcessTags
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
         'seulement si', 'only if',
-        'quand', 'when',
     ];
     /** The approval types (06/11): one person, one after the other, everyone, the first answer. */
     private const APPROVAL_TYPES = [
@@ -555,6 +555,20 @@ final class ProcessTags
             case 'on_demand':
                 // « facultatif : oui », « à la demande : oui » (08/11).
                 $step[$key] = !preg_match('/^(non|no)\b/u', self::plain($value));
+                break;
+            case 'when':
+                // « quand : document ajouté » (08/11): an event of the folder opens the step.
+                $step['when'] = null;
+                foreach (self::EVENTS as $word => $event) {
+                    if (preg_match('/\b' . $word . '/u', self::plain($value))) {
+                        $step['when'] = $event;
+                        break;
+                    }
+                }
+                if ($step['when'] === null) {
+                    unset($step['when']);
+                    self::warn($read, __('“:value” is not an event of the folder: the step opens at once.', [':value' => $value]));
+                }
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));

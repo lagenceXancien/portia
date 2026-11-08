@@ -50,6 +50,8 @@ class ProcessSteps
     public const PASS_ON = '~pass_on';
     /** The client's answer never came in time (08/11): the step goes on by the port that follows. */
     public const SILENT = '~silent:';
+    /** The event an « opens when » step waited for came (08/11): its work starts now. */
+    public const OPEN = '~open';
 
     public function __construct(
         private WorkFolderTaskRepositoryInterface $tasks,
@@ -188,7 +190,11 @@ class ProcessSteps
         return preg_match('/-?\d+(?:[.,]\d+)?/', $text, $match) ? (float) str_replace(',', '.', $match[0]) : null;
     }
 
-    /** $folders: the run's folder, then the one its tasks go in when they differ. */
+    /**
+     * $folders: the run's folder, then the one its tasks go in when they differ.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
     public function outcome(array $node, array $step, array $folders): ?string
     {
         // Skipped by hand, or on demand and never asked for (08/11).
@@ -196,6 +202,11 @@ class ProcessSteps
             return 'next';
         }
         $folder = $folders[0];
+        if (isset($node['config']['when']) && !isset($step['opened'])) {
+            return $this->eventOutcome($node['config']['when'], $folders, (int) $step['started_at']) === 'next'
+                ? self::OPEN
+                : null;
+        }
         return match ($node['type']) {
             'approval' => isset($step['task_ids'])
                 ? $this->approvalOutcome((string) $node['config']['mode'], $step)
