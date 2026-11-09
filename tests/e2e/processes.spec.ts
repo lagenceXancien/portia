@@ -158,7 +158,9 @@ test('A new process can start from the lead-to-kick-off model, which asks for it
   await page.screenshot({ path: 'test-results/processes/7-modele-prospect.png' });
 
   // This bench has no Agent that may work alone: saving says which block needs one.
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  // Lot 5 (09/11): the model is kept as a draft at once; publishing says which block needs an Agent.
+  await expect(page.getByTestId('process-state')).toContainText('Brouillon enregistré, pas encore publié', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Publier' }).click();
   await expect(page.getByText('Choisissez l’Agent et sa consigne pour « Préparer la note de découverte ».')).toBeVisible({ timeout: 30000 });
   expect(errors).toEqual([]);
 });
@@ -233,8 +235,8 @@ test('An empty drawing is built with the « + »: a block on the line, a yes / n
   }
   await page.screenshot({ path: 'test-results/processes/22-entete-processus.png' });
 
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Le processus est enregistré.')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Publier' }).click();
+  await expect(page.getByText('Le processus est publié.')).toBeVisible({ timeout: 30000 });
   const saved = (await (await page.request.get('/api/processes')).json()).data.find((process: { name: string }) => process.name === name);
   const arrows = saved.edges.map((edge: { from: string; to: string; port: string }) => {
     const label = (id: string) => saved.nodes.find((node: { id: string }) => node.id === id).type;
@@ -296,8 +298,8 @@ test('A process written with tags is drawn as written, with what Portia understo
   await page.screenshot({ path: 'test-results/processes/9-dessin-balises.png' });
 
   // Saved with its red block and its text.
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Le processus est enregistré.')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Publier' }).click();
+  await expect(page.getByText('Le processus est publié.')).toBeVisible({ timeout: 30000 });
   const saved = (await (await page.request.get('/api/processes')).json()).data.find((item: { name: string }) => item.name === name);
   expect(saved.source).toContain('[Choix : Quelle BU ?');
   expect(saved.edges.filter((edge: { label?: string }) => edge.label).map((edge: { label: string }) => edge.label).sort()).toEqual(['Corporate', 'Pas de suite']);
@@ -312,8 +314,8 @@ test('A process written with tags is drawn as written, with what Portia understo
   expect((await launch.json()).message).toBe('Ce Processus contient encore des blocs pas encore construits, en rouge. Remplacez-les ou retirez-les avant de le lancer.');
 
   // Reopened after saving, « See as text » shows the text it was written with.
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Choix : Quelle BU \?/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Choix : Quelle BU \?/);
   expect(errors).toEqual([]);
 });
 
@@ -511,8 +513,8 @@ test('The first to come goes on with the block that ends first and closes the ot
   await page.getByText(name).click({ timeout: 30000 });
   await expect(page.locator('.react-flow__node-card', { hasText: 'Promesse ou relance' })).toContainText('Le premier qui arrive', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/16-premier-qui-arrive-dessin.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Le premier qui arrive : Promesse ou relance\n {2}\[Tâche : Recevoir la promesse signée/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Le premier qui arrive : Promesse ou relance\n {2}\[Tâche : Recevoir la promesse signée/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -568,8 +570,8 @@ test('At the same time starts its blocks together and goes on once they are all 
   await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
   await page.screenshot({ path: 'test-results/processes/19-en-meme-temps-sombre.png' });
   await page.evaluate(() => { delete document.documentElement.dataset.mode; });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -617,11 +619,13 @@ test('A block forbidden to whoever launches is never given to them, and its remi
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
   await page.locator('.react-flow__node-card', { hasText: 'Ouvrir le poste' }).click({ timeout: 30000 });
+  // Lot 5 (09/11): the settings seldom changed are folded, their value in sight.
+  await expect(page.getByRole('button', { name: /^Jamais confié à/ })).toContainText('Le lanceur');
+  await page.getByRole('button', { name: /^Si ça traîne/ }).click();
   await expect(page.getByText('Si retard, prévenir')).toBeVisible();
-  await expect(page.getByText('Jamais confié à')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/18-relance-retard-interdit.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/relance : tous les 3 jours ; si retard : → @lanceur ; interdit : @lanceur/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/relance : tous les 3 jours ; si retard : → @lanceur ; interdit : @lanceur/);
 
   // Only the launcher could take it, and the launcher is forbidden: the run stops and says why.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
@@ -659,8 +663,9 @@ test('The form at launch is filled in the folder, and its answers fill the block
   await page.locator('.react-flow__node-card', { hasText: 'Départ' }).click();
   await expect(page.locator('input[value="Nom du prospect"]')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/25-fiche-depart.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/au lancement, demander : Nom du prospect, Digital oui\/non\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  // The settings of the process stay open beside the text: the text is the one in monospace.
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/au lancement, demander : Nom du prospect, Digital oui\/non\]/);
 
   // In the folder: the form, then the launch; the task is named from the answer.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
@@ -720,8 +725,8 @@ test('If decides from the form at launch, and only its way runs', async ({ page,
   await card.click();
   await expect(page.locator('label', { hasText: /^Vérifie$/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/28-si-panneau.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Si : \{Digital\} = oui ; si oui → #\S+ ; si non → #\S+\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Si : \{Digital\} = oui ; si oui → #\S+ ; si non → #\S+\]/);
 
   // In the folder: « Oui » takes the digital way only.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
@@ -767,11 +772,11 @@ test('A process that starts alone shows what starts it', async ({ page, baseURL 
   const start = page.locator('.react-flow__node-card', { hasText: 'Départ' });
   await expect(start).toContainText('Quand un dossier client est créé', { timeout: 30000 });
   await start.click();
-  await expect(page.locator('label', { hasText: /^Démarre$/ })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Démarre' }).getByRole('radio', { name: 'Sur un événement' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Il démarre seul sur ce dossier')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/30-demarre-seul.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Processus : [^\]]*démarre : quand un dossier client est créé/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Processus : [^\]]*démarre : quand un dossier client est créé/);
   // It would start on every client the next scenarios create: removed.
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
@@ -801,10 +806,10 @@ test('The folder stage is set by the process and shown on the folder', async ({ 
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
   await page.locator('.react-flow__node-card', { hasText: 'Écrire la recommandation' }).click({ timeout: 30000 });
-  await expect(page.locator('label', { hasText: /^Étape du dossier, une fois terminé$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Étape du dossier, une fois terminé/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/31-etape-bloc.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  const text = page.locator('textarea');
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  const text = page.locator('textarea.font-mono');
   await expect(text).toHaveValue(/étape du dossier : Nouveau prospect/);
   await expect(text).toHaveValue(/Écrire la recommandation[^\]]*étape du dossier : Recommandation\]/);
 
@@ -847,10 +852,10 @@ test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
   const card = page.locator('.react-flow__node-card', { hasText: 'Écrire la reco' });
   await expect(card.locator('.process-phase')).toHaveText(/Recommandation/, { timeout: 30000 });
   await card.click();
-  await expect(page.locator('label', { hasText: /^Phase$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Phase/ })).toContainText('Recommandation');
   await page.screenshot({ path: 'test-results/processes/33-phase-dessin.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Phase : Recommandation\n {2}\[Tâche[^\n]*Écrire la reco[^\n]*\n {2}\[Tâche[^\n]*Relire la reco[^\n]*\n\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Phase : Recommandation\n {2}\[Tâche[^\n]*Écrire la reco[^\n]*\n {2}\[Tâche[^\n]*Relire la reco[^\n]*\n\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
@@ -897,8 +902,8 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
   await card.click();
   await expect(page.locator('label', { hasText: /^Parcourt$/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/35-pour-chaque-dessin.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps\n {2}\[Tâche[^\n]*Appeler \{candidats\}[^\n]*\n {2}\[Tâche[^\n]*Noter \{candidats\}[^\n]*\n\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps\n {2}\[Tâche[^\n]*Appeler \{candidats\}[^\n]*\n {2}\[Tâche[^\n]*Noter \{candidats\}[^\n]*\n\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
@@ -996,8 +1001,8 @@ test('Meeting and Document wait for the folder, a meeting held elsewhere is clos
   await card.click();
   await expect(page.getByText('Une personne tient une réunion.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/40-reunion-document-dessin.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Réunion : Éclaircir le brief ; qui : @lanceur ; délai : 3 jours\]\n\[Document : Le brief signé ; qui : @lanceur\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Réunion : Éclaircir le brief ; qui : @lanceur ; délai : 3 jours\]\n\[Document : Le brief signé ; qui : @lanceur\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -1078,8 +1083,8 @@ test('The client answer awaited within a delay says the way on without it', asyn
   await expect(silent).toHaveValue('no');
   await silent.selectOption('yes');
   await page.screenshot({ path: 'test-results/processes/44-avis-sans-reponse.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Avis du client : L’offre ; délai : 5 jours ; si pas de réponse : approuvée/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Avis du client : L’offre ; délai : 5 jours ; si pas de réponse : approuvée/);
   expect(errors).toEqual([]);
 });
 
@@ -1107,8 +1112,8 @@ test('The Folder block makes the subfolders and puts the client in a team', asyn
   await card.click();
   await expect(page.locator('label', { hasText: 'Ranger dans l’équipe' }).locator('..').locator('select')).toHaveValue(team.name);
   await page.screenshot({ path: 'test-results/processes/45-bloc-dossier.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget ; ranger dans : Équipe/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget ; ranger dans : Équipe/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -1174,7 +1179,7 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   await expect(page.getByTestId('rf__node-crm')).toContainText('à la demande');
   await expect(page.getByTestId('rf__node-mark')).toContainText('Jalon');
   await page.getByTestId('rf__node-laptop').click();
-  await expect(page.getByLabel('Facultative : peut être passée dans le dossier')).toBeChecked();
+  await expect(page.getByLabel(/^Facultative/)).toBeChecked();
   await page.screenshot({ path: 'test-results/processes/48-facultatif-dessin.png' });
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
@@ -1211,8 +1216,8 @@ test('A step that opens when an event comes waits for it in the folder', async (
   await page.goto('/app/processes');
   await page.getByText(name, { exact: true }).click({ timeout: 30000 });
   await expect(page.getByTestId('rf__node-prod')).toContainText('s’ouvre quand : un document ajouté au dossier', { timeout: 30000 });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Tâche : Lancer la production ; qui : @lanceur ; quand : un document ajouté\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Tâche : Lancer la production ; qui : @lanceur ; quand : un document ajouté\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -1482,6 +1487,72 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
   expect(errors).toEqual([]);
 });
 
+// Lot 5 de la refonte (09/11) : l'éditeur garde un brouillon tout seul ; les lancements suivent la version publiée.
+test('The editor keeps a draft by itself, runs keep the published version until « Publish », and the « + » menu is sorted in families', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Brouillon ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler le prospect', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'call' }, { from: 'call', to: 'end' }],
+  });
+  const read = async () => (await (await page.request.get('/api/processes')).json()).data.find((one: { id: string }) => one.id === process.id);
+  const kinds = (nodes: { type: string }[]) => nodes.map((node) => node.type).sort();
+
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('process-state')).toContainText('Publié', { timeout: 30000 });
+  await expect(page.getByRole('button', { name: 'Publier' })).toBeDisabled();
+
+  // The « + » menu: the blocks in families, a line each, found by typing.
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).nth(1).click();
+  const menu = page.locator('.process-canvas .menu[data-open]');
+  await expect(menu.getByText('Des personnes font')).toBeVisible();
+  await expect(menu.getByText('Quelqu’un décide')).toBeVisible();
+  await expect(menu.getByText('Une personne fait quelque chose')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/96-menu-familles.png' });
+  await menu.getByPlaceholder('Ajouter un bloc…').fill('tache');
+  await expect(menu.getByRole('menuitem', { name: 'Tâche', exact: true })).toBeVisible();
+  await expect(menu.getByText('Quelqu’un décide')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await page.locator('#process-block-name').fill('Relancer le prospect');
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Relancer le prospect' })).toBeVisible();
+  // The deadline in pills, the settings seldom changed folded with their value.
+  await page.getByRole('radiogroup', { name: 'À rendre' }).getByRole('radio', { name: '2 jours' }).click();
+  await expect(page.getByRole('button', { name: /^Si ça traîne/ })).toContainText('Rien');
+  await page.screenshot({ path: 'test-results/processes/97-reglages-bloc.png' });
+
+  // Kept as a draft by itself: the version published, the one runs use, has not changed.
+  await expect(page.getByTestId('process-state')).toHaveText(/Brouillon enregistré/, { timeout: 30000 });
+  let kept = await read();
+  expect(kinds(kept.nodes)).toEqual(['end', 'start', 'task']);
+  expect(kinds(kept.draft.nodes)).toEqual(['end', 'start', 'task', 'task']);
+
+  // The process's own settings have their panel, out of the start.
+  await page.getByRole('button', { name: 'Réglages du processus' }).click();
+  const settings = page.getByTestId('process-settings');
+  await expect(settings.getByRole('radio', { name: 'À la main' })).toHaveAttribute('aria-checked', 'true');
+  await expect(settings.getByText('Toute personne qui travaille sur le dossier peut le lancer.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/98-reglages-processus.png' });
+
+  // « Publish »: the draft becomes the version runs use.
+  await page.getByRole('button', { name: 'Publier' }).click();
+  await expect(page.getByText('Le processus est publié.')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('process-state')).toContainText('Publié');
+  kept = await read();
+  expect(kinds(kept.nodes)).toEqual(['end', 'start', 'task', 'task']);
+  expect(kept.nodes.find((node: { label: string }) => node.label === 'Relancer le prospect').config.due_days).toBe(2);
+  expect(kept.draft).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -1533,8 +1604,8 @@ test('For each goes on once enough items are over, as drawn and written', async 
   await page.getByTestId('rf__node-each').click();
   await expect(page.getByText('Les éléments encore ouverts sont alors fermés.')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/55-pour-chaque-assez.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps ; dès que 2 sont finis\n/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps ; dès que 2 sont finis\n/);
   expect(errors).toEqual([]);
 });
 
@@ -1560,8 +1631,8 @@ test('A process that starts alone may start only in one folder', async ({ page, 
   await page.getByTestId('rf__node-start').click();
   await expect(page.getByPlaceholder('ex. RH / Fiches de poste (vide : partout)')).toHaveValue('RH / Fiches de poste');
   await page.screenshot({ path: 'test-results/processes/56-demarre-dans.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/démarre : quand un document est ajouté au dossier dans RH \/ Fiches de poste/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/démarre : quand un document est ajouté au dossier dans RH \/ Fiches de poste/);
   expect(errors).toEqual([]);
 });
 
@@ -1584,8 +1655,8 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   await page.goto('/app/processes');
   await page.getByText(name, { exact: true }).click({ timeout: 30000 });
   await expect(page.getByTestId('rf__node-ask')).toContainText('Demander', { timeout: 30000 });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Demander : Le budget ; qui : @lanceur ; questions : Budget\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Demander : Le budget ; qui : @lanceur ; questions : Budget\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
@@ -1621,11 +1692,14 @@ test('A whole phase has a deadline, set on one of its blocks and written on the 
   await page.goto('/app/processes');
   await page.getByText(name, { exact: true }).click({ timeout: 30000 });
   await page.getByTestId('rf__node-write').click({ timeout: 30000 });
-  await expect(page.locator('label', { hasText: 'Délai de toute la phase (jours, 0 = aucun)' })).toBeVisible();
-  await expect(page.locator('label', { hasText: 'Si la phase est en retard, prévenir' })).toBeVisible();
+  // Lot 5 (09/11): in the folded « Phase », the deadline in pills (10 days: typed) and who is told.
+  await page.getByRole('button', { name: /^Phase/ }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Délai de toute la phase' }).getByRole('radio', { name: 'Autre' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('spinbutton', { name: 'Délai de toute la phase' })).toHaveValue('10');
+  await expect(page.getByRole('radiogroup', { name: 'Si la phase est en retard, prévenir' }).getByRole('radio', { name: 'Quelqu’un' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: 'test-results/processes/59-phase-delai.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Phase : Recommandation ; délai : 10 jours ; si retard : → @lanceur\n/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Phase : Recommandation ; délai : 10 jours ; si retard : → @lanceur\n/);
   expect(errors).toEqual([]);
 });
 
@@ -1685,8 +1759,8 @@ test('A process starts on a date, once or every month, on the folder written', a
   await date.click();
   await page.locator('.menu[data-open="true"]').getByText('15', { exact: true }).click();
   await page.screenshot({ path: 'test-results/processes/61-date-fixe.png' });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/démarre : chaque mois à partir du 15\/12\/2026, sur RH \/ Paie/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/démarre : chaque mois à partir du 15\/12\/2026, sur RH \/ Paie/);
   expect(errors).toEqual([]);
 });
 
@@ -1743,8 +1817,8 @@ test('A meeting is planned a few days after its block starts, written and shown 
   await page.goto('/app/processes');
   await page.getByText(name, { exact: true }).click({ timeout: 30000 });
   await expect(page.getByTestId('rf__node-kick')).toContainText('dans 2 jours à 16 h', { timeout: 30000 });
-  await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/\[Réunion : Lancement ; qui : @lanceur ; quand : dans 2 jours à 16 h\]/);
+  await page.getByRole('button', { name: 'Texte', exact: true }).click();
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Réunion : Lancement ; qui : @lanceur ; quand : dans 2 jours à 16 h\]/);
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });

@@ -56,6 +56,39 @@ final class ProcessesTest extends TestCase
         );
     }
 
+    /** Lot 5 (09/11): the draft is kept unchecked; runs use the version published until « Publish ». */
+    public function testRunsUseThePublishedVersionWhileTheDraftIsKept(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'end' ? 'end' : 'next');
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $userId = (string) $owner->getId();
+
+        // Never published: listed for whoever draws it, never launched.
+        $draft = $templates->saveDraft($workspaceId, $userId, ['name' => 'Brouillon', 'nodes' => [['id' => 'start', 'type' => 'start']]]);
+        self::assertFalse($draft['published']);
+        self::assertSame([], $templates->all($workspaceId));
+        self::assertSame(['Brouillon'], array_column($templates->all($workspaceId, true), 'name'));
+        try {
+            $runs->launch($draft['id'], $folder, $owner);
+            self::fail('A process never published was launched.');
+        } catch (\Presentation\Validation\ValidationException) {
+        }
+
+        // Published, then drawn again: the run takes the published blocks; the draft waits beside them.
+        $published = $templates->save($workspaceId, $userId, ['id' => $draft['id']] + self::drawing());
+        self::assertTrue($published['published']);
+        self::assertArrayNotHasKey('draft', $published);
+        $edited = $templates->saveDraft($workspaceId, $userId, ['id' => $draft['id'], 'name' => 'Brief v2', 'nodes' => 'not a list']);
+        self::assertSame('Brief', $edited['name']);
+        self::assertSame(['name' => 'Brief v2', 'nodes' => []], array_intersect_key($edited['draft'], ['name' => 1, 'nodes' => 1]));
+        self::assertArrayNotHasKey('draft', $templates->all($workspaceId)[0]);
+
+        $run = $runs->launch($draft['id'], $folder, $owner);
+        self::assertSame('Brief', $run['payload']['name']);
+        self::assertArrayHasKey('check', $run['payload']['steps']);
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {
