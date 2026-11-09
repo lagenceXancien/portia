@@ -56,6 +56,26 @@ final class ProcessesTest extends TestCase
         );
     }
 
+    /** Lot 6 (09/11): the list says on how many folders a process runs now, and when it was last launched. */
+    public function testTheListCountsTheFoldersAProcessRunsOnAndItsLastLaunch(): void
+    {
+        $run = static fn (string $process, string $folder, string $status, int $at): array => [
+            'status' => $status, 'created_at' => $at, 'payload' => ['process_id' => $process, 'folder_id' => $folder],
+        ];
+
+        self::assertSame(
+            ['p1' => ['running' => 2, 'last_run_at' => 300], 'p2' => ['running' => 0, 'last_run_at' => 50]],
+            ProcessRuns::countRuns([
+                $run('p1', 'a', 'active', 100),
+                $run('p1', 'a', 'blocked', 300),
+                $run('p1', 'b', 'active', 200),
+                $run('p1', 'c', 'done', 250),
+                $run('p2', 'a', 'stopped', 50),
+                ['status' => 'active', 'created_at' => 10, 'payload' => []],
+            ]),
+        );
+    }
+
     /** Lot 5 (09/11): the draft is kept unchecked; runs use the version published until « Publish ». */
     public function testRunsUseThePublishedVersionWhileTheDraftIsKept(): void
     {

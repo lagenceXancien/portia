@@ -1553,6 +1553,64 @@ test('The editor keeps a draft by itself, runs keep the published version until 
   expect(errors).toEqual([]);
 });
 
+// Lot 6 de la refonte (09/11) : la liste dit comment chaque processus démarre, où il tourne, quand il a été lancé.
+test('The list of processes says how each one starts, where it runs and when it was last launched, and creates in a window', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const name = `Liste ${stamp}`;
+  // It starts alone only in a folder no other scenario makes.
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    starts: { event: 'folder.created', folder_type: 'client', in: `Nulle part ${stamp}` },
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'call', type: 'task', label: 'Appeler le prospect', config: { who: launcher, phase: 'Avant-vente' }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'call' }, { from: 'call', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+
+  await page.goto('/app/processes');
+  await page.getByPlaceholder('Rechercher…').fill(name, { timeout: 30000 });
+  const row = page.getByTestId('process-row').filter({ hasText: name });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('1 bloc · 1 phase');
+  await expect(row).toContainText('Client créé');
+  await expect(row.getByTitle('Quand un dossier client est créé dans Nulle part')).toBeVisible();
+  await expect(row).toContainText('1 dossier');
+  await expect(row).toContainText('Aujourd\'hui');
+  await page.getByRole('tab', { name: 'En cours' }).click();
+  await expect(row).toBeVisible();
+  await page.getByRole('tab', { name: 'Démarrent seuls' }).click();
+  await expect(row).toBeVisible();
+  await page.getByPlaceholder('Rechercher…').fill('');
+  await page.screenshot({ path: 'test-results/processes/99-liste-processus.png' });
+
+  // A new process: an empty drawing, the model or a description, in a V5 window that Échap closes.
+  await page.getByRole('button', { name: 'Nouveau processus' }).click();
+  const window = page.getByRole('dialog', { name: 'Nouveau processus' });
+  await expect(window).toBeVisible();
+  await expect(window.getByRole('button', { name: /Dessin vide/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/100-nouveau-processus.png' });
+  await page.keyboard.press('Escape');
+  await expect(window).toBeHidden();
+
+  // Its settings say where it runs.
+  await row.click();
+  await page.getByRole('button', { name: 'Réglages du processus' }).click();
+  await expect(page.getByTestId('process-settings')).toContainText('1 dossier');
+
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
+  expect(removed.ok()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

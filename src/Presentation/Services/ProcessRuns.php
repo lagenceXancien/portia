@@ -243,6 +243,47 @@ class ProcessRuns
      *
      * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
      */
+    /**
+     * Where each process runs and when it was last launched (lot 6 of the redesign, 09/11): the list of the
+     * processes says it in its « Running » and « Last launch » columns.
+     *
+     * @return array<string, array{running: int, last_run_at: ?int}>
+     */
+    public function figures(string $workspaceId): array
+    {
+        // ponytail: the 500 latest runs; a process last launched before them reads as never launched.
+        return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500));
+    }
+
+    /**
+     * The folders each process runs on now, and its latest launch.
+     *
+     * @param iterable<array<string, mixed>> $runs
+     * @return array<string, array{running: int, last_run_at: ?int}>
+     */
+    public static function countRuns(iterable $runs): array
+    {
+        $folders = [];
+        $last = [];
+        foreach ($runs as $run) {
+            $processId = (string) ($run['payload']['process_id'] ?? '');
+            if ($processId === '') {
+                continue;
+            }
+            $folders[$processId] ??= [];
+            if (in_array($run['status'] ?? '', ['active', 'blocked'], true)) {
+                $folders[$processId][(string) ($run['payload']['folder_id'] ?? $run['parent_id'] ?? '')] = true;
+            }
+            $last[$processId] = max($last[$processId] ?? 0, (int) ($run['created_at'] ?? 0));
+        }
+        $out = [];
+        foreach ($folders as $processId => $under) {
+            $out[$processId] = ['running' => count($under), 'last_run_at' => $last[$processId] ?: null];
+        }
+
+        return $out;
+    }
+
     public function board(string $workspaceId): array
     {
         $folders = [];

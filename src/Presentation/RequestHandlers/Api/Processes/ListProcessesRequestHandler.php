@@ -9,6 +9,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\ProcessRuns;
 use Presentation\Services\ProcessTemplates;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -27,6 +28,7 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         private WorkspaceAccessControl $access,
         private AgentAudience $audience,
         private WorkFolderRepositoryInterface $folders,
+        private ProcessRuns $runs,
     ) {
     }
 
@@ -54,8 +56,15 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         // Their drafts (lot 5, 09/11) only for whoever draws them.
         $canManage = $this->access->canManageWorkspace($user, $workspace);
 
+        // Lot 6 (09/11): where each one runs now, and when it was last launched.
+        $figures = $this->runs->figures((string) $workspace->getId());
+        $processes = array_map(
+            static fn (array $process): array => $process + ($figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null]),
+            $this->templates->all((string) $workspace->getId(), $canManage),
+        );
+
         return new JsonResponse([
-            'data' => $this->templates->all((string) $workspace->getId(), $canManage),
+            'data' => $processes,
             'can_manage' => $canManage,
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],
             'people' => array_values($people),
