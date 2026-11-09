@@ -255,7 +255,7 @@ class ProcessDrafts
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'template' => (string) ($step['template'] ?? ''),
-            ],
+            ] + (isset($step['meet']) ? ['meet' => $step['meet']] : []),
             // By one person, or by several in turn, all, or the first to answer (06/11).
             'approval' => [
                 'who' => $this->who($named, $label, $positions, $people),

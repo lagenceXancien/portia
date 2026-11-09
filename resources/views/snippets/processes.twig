@@ -156,6 +156,14 @@
 							<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, item.asked ? 'unask' : 'ask')" x-text="item.asked ? '{{ p__('button', 'No longer needed') }}' : '{{ p__('button', 'Ask for this step') }}'"></button>
 						</div>
 					</template>
+					{# The meeting came (08/11): its decided tasks are made from its page, as in Meetings. #}
+					<template x-if="item.node.type === 'meeting' && item.step?.meeting_id">
+						<div class="ps-8">
+							<a class="button button-sm button-outline" :href="`/app/transcriber/${item.step.meeting_id}`">
+								<i class="ti ti-list-check"></i>{{ p__('button', 'Create the tasks decided') }}
+							</a>
+						</div>
+					</template>
 					{# « Document » made from a model (08/11): opened from its step. #}
 					<template x-if="run.status === 'active' && item.node.type === 'document' && item.step?.document_id && item.step?.status === 'active'">
 						<div class="ps-8">

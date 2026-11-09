@@ -290,6 +290,20 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo($checked));
     }
 
+    /** 08/11: « quand : dans 2 jours à 16 h » plans a meeting; « quand » elsewhere still waits for an event. */
+    public function testAMeetingDateIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Lancement]
+            [Réunion : Lancement ; qui : @lanceur ; quand : dans 2 jours à 16 h]
+            [Réunion : Point ; qui : @lanceur ; quand : demain]
+            [Fin]
+            TEXT));
+        $nodes = array_column($checked['nodes'], null, 'label');
+        self::assertSame(['days' => 2, 'hour' => 16], $nodes['Lancement']['config']['meet']);
+        self::assertSame(['days' => 1, 'hour' => 10], $nodes['Point']['config']['meet']);
+    }
+
     /** 08/11: « modèle : Brief de projet » makes the document from an Editor model. */
     public function testADocumentModelIsRead(): void
     {
