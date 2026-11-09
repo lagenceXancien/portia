@@ -82,7 +82,13 @@
 					</template>
 					<div class="flex gap-3 items-center">
 						<i class="text-lg" :class="item.step?.status === 'done' ? 'ti ti-circle-check text-success' : (item.step?.status === 'blocked' ? 'ti ti-alert-triangle text-failure' : icon(item.node))"></i>
-						<span class="grow min-w-0 break-words" x-text="title(item.node)"></span>
+						{# A step with a task opens it in the card on the right (lot 1, 09/11). #}
+						<template x-if="stepTask(item)">
+							<button type="button" class="grow min-w-0 break-words text-start hover:underline" data-testid="process-step-task" @click="openStepTask(item)" x-text="title(item.node)"></button>
+						</template>
+						<template x-if="!stepTask(item)">
+							<span class="grow min-w-0 break-words" x-text="title(item.node)"></span>
+						</template>
 						<span class="text-xs text-end text-content-dimmed" x-text="stateLabel(item)"></span>
 					</div>
 					<template x-if="canChoose(run, item)">

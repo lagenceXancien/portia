@@ -1259,6 +1259,79 @@ test('A step is added to a running folder only, before a step not reached yet', 
   expect(errors).toEqual([]);
 });
 
+// Lot 1 de la refonte (09/11) : une tâche s'ouvre dans la même fiche à droite, depuis Mes tâches,
+// la liste d'un dossier ou une étape de processus ; la liste reste à l'écran.
+test('A task opens in the card on the right, from My tasks, a folder and a process step', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Fiche ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'quote', type: 'task', label: 'Préparer le devis', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'check', type: 'approval', label: 'Valider le devis', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'quote' }, { from: 'quote', to: 'check' }, { from: 'check', to: 'end', port: 'yes' }, { from: 'check', to: 'quote', port: 'no' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+
+  // From « Mes tâches »: the card opens on the right, the list stays.
+  await page.goto('/app/tasks');
+  const card = page.getByTestId('task-pane');
+  await page.locator('li', { hasText: 'Préparer le devis' }).filter({ hasText: name }).getByText('Préparer le devis').click();
+  await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
+  await expect(card.getByTestId('task-pane-process')).toContainText(name);
+  await expect(page).toHaveURL(/\/app\/tasks$/);
+  await page.screenshot({ path: 'test-results/processes/70-fiche-mes-taches.png' });
+
+  // Ticked in the card: the process opens the approval, which the list shows at once.
+  await card.getByRole('button', { name: 'Terminer' }).click();
+  const approval = page.locator('li', { hasText: 'Valider le devis' }).filter({ hasText: name });
+  await expect(approval).toBeVisible({ timeout: 30000 });
+
+  // The approval answered in the card.
+  await approval.getByText('Valider le devis').click();
+  await expect(card.locator('#task-pane-title')).toHaveValue('Valider le devis', { timeout: 30000 });
+  await expect(card.getByTestId('task-pane-answer')).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/71-fiche-decision.png' });
+  await card.getByRole('button', { name: 'Approuver' }).click();
+  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30000 });
+  await expect(card.getByTestId('task-pane-answer')).toHaveCount(0, { timeout: 30000 });
+  await expect(approval).toHaveCount(0, { timeout: 30000 });
+
+  // From a process step, in the folder's « Processes » tab.
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await page.getByTestId('process-step-task').filter({ hasText: 'Préparer le devis' }).first().click();
+  await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
+
+  // From the project's tasks: the card, and the folder still on screen.
+  await page.getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 30000 });
+  const folderUrl = page.url();
+  await page.getByRole('button', { name: /^Tâches/ }).click();
+  await page.getByRole('button', { name: 'Terminées' }).click();
+  await page.locator('li', { hasText: 'Valider le devis' }).getByText('Valider le devis').click();
+  await expect(card.locator('#task-pane-title')).toHaveValue('Valider le devis', { timeout: 30000 });
+  expect(page.url()).toBe(folderUrl);
+  await page.screenshot({ path: 'test-results/processes/72-fiche-dossier.png' });
+
+  // A property changed in the card is saved at once.
+  await card.locator('#task-pane-description').fill('Envoyé au client le 9 novembre.');
+  await card.locator('#task-pane-title').click();
+  const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  await expect.poll(async () => {
+    const tasks = (await (await page.request.get(`/api/work-folders/${run.task_folder_id}/tasks?limit=50`)).json()).data ?? [];
+    return tasks.find((task: { title: string }) => task.title === 'Valider le devis')?.description;
+  }, { timeout: 15000 }).toBe('Envoyé au client le 9 novembre.');
+  expect(errors).toEqual([]);
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

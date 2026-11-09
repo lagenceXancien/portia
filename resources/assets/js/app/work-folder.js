@@ -9,7 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
-import { taskOrigin, withTaskOrigin } from './meeting-report.js';
+import { answerStep, openTaskCard, processKind } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 
 const blankFolder = () => ({
@@ -166,6 +166,15 @@ const blankItem = () => ({
 });
 
 const memoryItemTypes = ['note', 'artifact'];
+
+// `?panel=processes` opens a folder's tab directly (the task card's process badge, 09/11).
+const FOLDER_PANELS = ['tasks', 'tracking', 'processes', 'documents', 'canvas', 'memory', 'links', 'consumption', 'watches'];
+
+export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
+  const panel = new URLSearchParams(search || '').get('panel');
+
+  return FOLDER_PANELS.includes(panel) ? panel : fallback;
+}
 
 const blankTask = () => ({
   title: '',
@@ -350,6 +359,22 @@ export function workFolderView() {
 
     init() {
       this.load();
+      // A step answered or ticked in the task card moves the run on (lot 1, 09/11).
+      window.addEventListener('task-changed', (event) => {
+        if (event.detail?.task?.metadata?.process_run) this.load();
+      });
+    },
+
+    // The task behind a step, opened in the card on the right (lot 1, 09/11).
+    stepTask(item) {
+      return item.step?.task_id || (item.step?.task_ids || []).find(Boolean) || '';
+    },
+
+    openStepTask(item) {
+      const id = this.stepTask(item);
+      if (id) {
+        openTaskCard({ id });
+      }
     },
 
     async load() {
@@ -782,9 +807,18 @@ export function workFolderView() {
     loading: true,
     reasons: {},
     busy: false,
+    // The task open in the card on the right (lot 1, 09/11).
+    openTaskId: null,
 
     init() {
       this.load();
+      // What the card saved or answered: read the list again, a step may have opened the next one.
+      window.addEventListener('task-changed', () => this.load());
+      window.addEventListener('sidebar-change', (event) => {
+        if (!event.detail?.open || event.detail?.key !== 'task') {
+          this.openTaskId = null;
+        }
+      });
     },
 
     // Read again after each answer: a process's step that closes can open the next one, for me too.
@@ -798,6 +832,11 @@ export function workFolderView() {
         });
     },
 
+    openTask(task) {
+      this.openTaskId = task.id;
+      openTaskCard({ id: task.id, task });
+    },
+
     complete(task) {
       api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
         .then(() => {
@@ -808,68 +847,39 @@ export function workFolderView() {
     },
 
     isChoice(task) {
-      return task.metadata?.process_kind === 'choice' && Boolean(task.metadata?.process_run);
-    },
-
-    async choose(task, option) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        const body = { node: task.metadata.process_node, option };
-        await api.post(`/processes/runs/${task.metadata.process_run}/choose`, body, { errorHandler: false });
-        this.tasks = this.tasks.filter((current) => current.id !== task.id);
-        toast.success(__('Answered. The process follows this answer.'));
-        this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
+      return processKind(task) === 'choice';
     },
 
     isDesignate(task) {
-      return task.metadata?.process_kind === 'designate' && Boolean(task.metadata?.process_run);
-    },
-
-    async designate(task, person) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        const body = { node: task.metadata.process_node, person };
-        await api.post(`/processes/runs/${task.metadata.process_run}/designate`, body, { errorHandler: false });
-        this.tasks = this.tasks.filter((current) => current.id !== task.id);
-        toast.success(__('Done. The blocks of this role go to the person you chose.'));
-        this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
+      return processKind(task) === 'designate';
     },
 
     isApproval(task) {
-      return task.metadata?.process_kind === 'approval' && Boolean(task.metadata?.process_run);
+      return processKind(task) === 'approval';
+    },
+
+    choose(task, option) {
+      return this.respond(task, 'choose', { option });
+    },
+
+    designate(task, person) {
+      return this.respond(task, 'designate', { person });
     },
 
     /** Yes or no on a process's approval (trou n°13), as in the folder's « Processes » tab. */
-    async answer(task, action) {
+    answer(task, action) {
+      return this.respond(task, action, { reason: (this.reasons[task.id] || '').trim() });
+    },
+
+    // The same calls as the task card (js/app/task-pane.js).
+    async respond(task, action, extra) {
       if (this.busy) return;
-      const reason = (this.reasons[task.id] || '').trim();
-      if (action === 'refuse' && reason === '') {
-        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
-        return;
-      }
       this.busy = true;
-      try {
-        const body = { node: task.metadata.process_node, reason };
-        await api.post(`/processes/runs/${task.metadata.process_run}/${action}`, body, { errorHandler: false });
+      const done = await answerStep(task, action, extra);
+      this.busy = false;
+      if (done) {
         this.tasks = this.tasks.filter((current) => current.id !== task.id);
-        toast.success(action === 'approve' ? __('Approved.') : __('Refused. The process follows the refusal arrow.'));
         this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
       }
     },
 
@@ -2025,7 +2035,6 @@ export function workFolderView() {
     taskDueTouched: false,
     taskPriorityTouched: false,
     taskModel: blankTask(),
-    taskEditModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
     monthlyBudget: '',
 
@@ -2035,13 +2044,12 @@ export function workFolderView() {
     },
     taskComposerOpen: false,
     taskMenu: null,
-    taskEditOrigin: null,
     taskFilter: 'open',
     // Who a task can be given to: members who see this folder (trou n°8).
     taskAssignees: [],
     taskAssigneesRequest: null,
     // Projects and subfolders show above the tabs; the tabs hold the work.
-    activePanel: initialFolder?.type === 'project' ? 'tasks' : 'tracking',
+    activePanel: panelFromAddress(initialFolder?.type === 'project' ? 'tasks' : 'tracking'),
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -2087,7 +2095,8 @@ export function workFolderView() {
     currentLink: null,
     currentLinkCategoryId: null,
     currentTaskForLink: null,
-    currentTask: null,
+    // The task open in the card on the right (lot 1, 09/11), for its row to show it.
+    openTaskId: null,
     currentPerson: null,
     loading: {
       items: true,
@@ -2106,6 +2115,7 @@ export function workFolderView() {
     },
 
     init() {
+      this.listenToTaskCard();
       if (this.watchEnabled) {
         this.fetchWatches();
       }
@@ -3205,14 +3215,14 @@ export function workFolderView() {
         });
     },
 
-    fetchTasks() {
+    fetchTasks({ quiet = false } = {}) {
       if (this.folder.type !== 'project') {
         this.tasks = [];
         this.loading.tasks = false;
         return;
       }
 
-      this.loading.tasks = true;
+      this.loading.tasks = !quiet;
       api.get(this.endpoint('tasks'), { limit: 50 })
         .then((response) => {
           this.tasks = response.data.data || [];
@@ -3422,66 +3432,44 @@ export function workFolderView() {
       return this.payload(payload);
     },
 
-    openEditTask(task) {
+    // What the task card says (lot 1, 09/11): a task saved, the card closed, a tab to show.
+    listenToTaskCard() {
+      if (typeof window === 'undefined' || !window.addEventListener) {
+        return;
+      }
+      window.addEventListener('task-changed', (event) => this.taskChanged(event.detail?.task));
+      window.addEventListener('sidebar-change', (event) => {
+        if (!event.detail?.open || event.detail?.key !== 'task') {
+          this.openTaskId = null;
+        }
+      });
+      window.addEventListener('folder-panel', (event) => {
+        if (event.detail?.panel) {
+          this.activePanel = event.detail.panel;
+        }
+      });
+    },
+
+    // A task opens in the card of the right panel (lot 1, 09/11): the list stays in view.
+    openTask(task) {
       if (!task?.id) {
         return;
       }
-
-      const origin = taskOrigin(task.description);
-      this.currentTask = task;
-      this.taskMenu = null;
-      this.taskEditOrigin = origin.link;
-      this.taskEditModel = {
-        title: task.title || '',
-        description: origin.text,
-        status: task.status || 'todo',
-        priority: task.priority || 'normal',
-        due_at: this.dateInputValue(task.due_at),
-        remind_at: this.dateInputValue(task.remind_at),
-        assignee_id: task.assignee?.id || '',
-      };
-      this.fetchTaskAssignees();
-      window.modal.open('work-folder-task-edit');
+      this.openTaskId = task.id;
+      openTaskCard({ id: task.id, task });
     },
 
-    taskEditAssigneeName() {
-      const person = this.taskAssignees.find((candidate) => candidate.id === this.taskEditModel.assignee_id);
-
-      return person ? person.name || person.email : '';
-    },
-
-    saveTask() {
-      if (this.isProcessing || !this.currentTask?.id) {
+    // What the card saved: the row follows; a process's step may have opened the next one.
+    taskChanged(task) {
+      if (!task?.id) {
         return;
       }
-
-      const payload = {
-        title: String(this.taskEditModel.title || '').trim(),
-        description: withTaskOrigin(this.taskEditOrigin, this.taskEditModel.description),
-        status: this.taskEditModel.status || 'todo',
-        priority: this.taskEditModel.priority || 'normal',
-        due_at: this.taskEditModel.due_at || '',
-        remind_at: this.taskEditModel.remind_at || '',
-        assignee_id: this.taskEditModel.assignee_id || null,
-      };
-
-      if (!payload.title) {
-        toast.error(__('The task title is required.'));
-        return;
+      if (this.tasks.some((current) => current.id === task.id)) {
+        this.tasks = this.tasks.map((current) => current.id === task.id ? { ...current, ...task } : current);
       }
-
-      this.isProcessing = true;
-      api.patch(`/work-folder-tasks/${this.currentTask.id}`, payload)
-        .then((response) => {
-          this.tasks = this.tasks.map((task) => task.id === response.data.id ? response.data : task);
-          this.currentTask = null;
-          this.taskEditModel = blankTask();
-          window.modal.close('work-folder-task-edit');
-          toast.success(__('Task updated.'));
-        })
-        .finally(() => {
-          this.isProcessing = false;
-        });
+      if (task.metadata?.process_run) {
+        this.fetchTasks({ quiet: true });
+      }
     },
 
     parseTaskTitle(value) {
@@ -3719,7 +3707,7 @@ export function workFolderView() {
         .then((response) => {
           this.tasks = this.tasks.map((current) => current.id === task.id ? response.data : current);
           // A process's step that closes can open the next one in this folder (09/11): read the list again.
-          if (task.metadata?.process_run) this.fetchTasks();
+          if (task.metadata?.process_run) this.fetchTasks({ quiet: true });
         });
     },
 

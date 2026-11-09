@@ -230,6 +230,10 @@ const alpineComponentLoaders = [
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
+        names: ['taskPane'],
+        load: () => import('./task-pane.js').then(({ taskPaneView }) => taskPaneView()),
+    },
+    {
         names: ['montageDrafts'],
         load: () => import('./montage-drafts.js').then(({ montageDraftsView }) => montageDraftsView()),
     },
