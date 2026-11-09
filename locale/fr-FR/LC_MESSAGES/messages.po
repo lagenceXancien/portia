@@ -49884,3 +49884,15 @@ msgstr "Document ajouté"
 
 msgid "Meeting transcribed"
 msgstr "Réunion transcrite"
+
+msgid "Reason if refused"
+msgstr "Raison si vous refusez"
+
+msgid "On :date"
+msgstr "Le :date"
+
+msgid "Every week from :date"
+msgstr "Chaque semaine à partir du :date"
+
+msgid "Every month from :date"
+msgstr "Chaque mois à partir du :date"

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { dueGroup, filterChoices, folderPath, matches, todayDate } from '../../resources/assets/js/app/my-tasks.js';
+import { dueGroup, filterChoices, folderPath, matches, stepLabel, todayDate } from '../../resources/assets/js/app/my-tasks.js';
 
 const at = (text) => new Date(text).getTime() / 1000;
 
@@ -48,5 +48,14 @@ describe('my tasks by moment (lot 2, 09/11)', () => {
     it('writes today as a due date is sent', () => {
         expect(todayDate(new Date('2026-11-09T23:30:00'))).toBe('2026-11-09');
         expect(todayDate(new Date('2026-01-05T08:00:00'))).toBe('2026-01-05');
+    });
+
+    // Recette 09/11: a process's project bears its name; the process is said only when it adds something.
+    it('names the process only when its folder does not already', () => {
+        const task = (folder, parent, process) => ({ folder_name: folder, folder_parent_name: parent, metadata: { process_name: process } });
+        expect(stepLabel(task('Essai X', 'Client', 'Essai X'))).toBe('');
+        expect(stepLabel(task('Lancement', 'Café Aurore', 'Nouveau prospect'))).toBe('Nouveau prospect');
+        expect(stepLabel(task('Lancement', 'nouveau prospect ', 'Nouveau prospect'))).toBe('');
+        expect(stepLabel({ folder_name: 'Personnel' })).toBe('');
     });
 });

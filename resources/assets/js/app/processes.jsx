@@ -148,7 +148,7 @@ function AddNode({ data }) {
     }, [open]);
     const allowed = (kind) => kind !== 'end' || slot.to === null;
     const families = blockFamilies()
-        .map(([title, kinds]) => [title, kinds.filter((kind) => allowed(kind) && (!query.trim() || plain(`${blockTitle(kind)} ${blockHint(kind)}`).includes(plain(query.trim()))))])
+        .map(([title, kinds]) => [title, kinds.filter((kind) => allowed(kind) && (!query.trim() || plain(`${blockTitle(kind)} ${blockHint(kind)} ${BLOCKS[kind].help()}`).includes(plain(query.trim()))))])
         .filter(([, kinds]) => kinds.length);
     const first = families[0]?.[1][0];
     return (
@@ -1139,7 +1139,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                 width: card.compact ? LEAF.width : CARD.width, height: card.compact ? LEAF.height : CARD.height,
                 handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
                 data: {
-                    node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.length && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : adaptive(summary(card.node, choices, agents), card.node.config), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
+                    node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.some((who) => whoText(who, choices)) && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).filter(Boolean).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : adaptive(summary(card.node, choices, agents), card.node.config), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
                     selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage: canManage && card.node.type !== 'phase',
                     onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
                     onAct: (action) => act(card.id, action),
@@ -1193,6 +1193,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
         instance.setCenter((left + right) / 2, y, { zoom, duration: animate ? 250 : 0 });
     };
+
+    // Recette 09/11: the text and a panel side by side left the drawing out of sight; it is fitted again.
+    useEffect(() => {
+        if (!view) return undefined;
+        const frame = requestAnimationFrame(() => fit(view, true, false));
+        return () => cancelAnimationFrame(frame);
+    }, [textOpen, settingsOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The block chosen stays in sight once the panel has narrowed the drawing (07/11).
     useEffect(() => {

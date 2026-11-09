@@ -107,9 +107,18 @@ class ProcessRuns
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
         $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
-        $this->stage($run, (string) ($process['stage'] ?? ''));
+        // Seen on the recette (09/11): the cron took the run between its creation and its first step, found no
+        // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
+        $lease = $this->store->claim($run['id'], 120);
+        try {
+            $this->stage($run, (string) ($process['stage'] ?? ''));
 
-        return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+            return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+        } finally {
+            if ($lease !== null) {
+                $this->store->release($run['id'], $lease);
+            }
+        }
     }
 
     /**
@@ -305,7 +314,8 @@ class ProcessRuns
     /** Moves the run as far as it can go now, then saves it. */
     public function advance(array $run): array
     {
-        if ($run['status'] !== 'active') {
+        // A run with no step yet is still being launched (09/11): its launch moves it, never the cron.
+        if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
             return $run;
         }
         [$folder, $taskFolder, $launcher] = $this->context($run);
