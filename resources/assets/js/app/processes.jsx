@@ -235,6 +235,106 @@ function portLabel(port, node) {
     return { yes: p__('process', 'Yes'), no: p__('process', 'No'), after: p__('process', 'Then') }[port];
 }
 
+const foldersText = (count) => (count === 1 ? __('1 folder') : __(':count folders', { ':count': count }));
+
+/** A process as the list shows it (lot 6): its blocks (a draft's own), its phases, how it starts. */
+function listed(process) {
+    const nodes = (process.published === false ? process.draft?.nodes : process.nodes) || [];
+    const blocks = nodes.filter((node) => !['start', 'end'].includes(node.type)).length;
+    const phases = new Set(nodes.map((node) => (node.config?.phase || '').trim().toLowerCase()).filter(Boolean)).size;
+    const starts = process.starts;
+    // In a few words in its column, as a sentence when pointed at.
+    const short = !starts ? __('By hand') : starts.event === 'schedule'
+        ? ({ week: __('Every week'), month: __('Every month') }[starts.every] || (starts.at || '').split('-').reverse().join('/'))
+        : {
+            'folder.created|client': __('Client created'),
+            'folder.created|project': __('Project created'),
+            'folder.created|': __('Folder created'),
+            'folder.document_added|': __('Document added'),
+            'meeting.transcribed|': __('Meeting transcribed'),
+        }[startsKey(starts)] || startsText(starts);
+    return {
+        meta: [blocks === 1 ? __('1 block') : __(':count blocks', { ':count': blocks }), phases && (phases === 1 ? __('1 phase') : __(':count phases', { ':count': phases }))].filter(Boolean).join(' · '),
+        how: !starts ? 'hand' : starts.event === 'schedule' ? 'schedule' : 'event',
+        starts: short,
+        said: startsText(starts) || __('By hand, from a folder'),
+    };
+}
+
+/** « Today », or the day and month: the last launch of a process. */
+function launchedText(seconds) {
+    if (!seconds) return null;
+    const date = new Date(seconds * 1000);
+    if (date.toDateString() === new Date().toDateString()) return __('Today');
+    return date.toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-repeat' };
+
+/**
+ * A new process (lot 6, 09/11), in a V5 window: an empty drawing, the model, or a description the AI draws.
+ */
+function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, onEmpty, onModel, onClose }) {
+    const ref = useRef(null);
+    useEffect(() => {
+        const element = ref.current;
+        if (!open || !element) return undefined;
+        const away = (event) => { if (event.target === element) onClose(); };
+        const escape = (event) => { if (event.key === 'Escape') onClose(); };
+        element.addEventListener('click', away);
+        window.addEventListener('keydown', escape);
+        return () => {
+            element.removeEventListener('click', away);
+            window.removeEventListener('keydown', escape);
+        };
+    }, [open, onClose]);
+    const choice = 'flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line';
+    return (
+        <modal-element ref={ref} class={`group/modal ${open ? 'open' : ''}`}>
+            <div className="flex flex-col gap-5 modal" role="dialog" aria-modal="true" aria-labelledby="process-create-title">
+                <div className="flex gap-4 justify-between items-start">
+                    <div className="flex flex-col gap-1">
+                        <h2 id="process-create-title">{p__('heading', 'New process')}</h2>
+                        <p className="text-sm text-content-dimmed">{__('Start from an empty drawing or from a model, or describe it and the AI draws it.')}</p>
+                    </div>
+                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Close')} onClick={onClose}>
+                        <i className="text-lg ti ti-x"></i>
+                    </button>
+                </div>
+                <div className="grid gap-2">
+                    <button type="button" className={choice} onClick={onEmpty}>
+                        <i className="text-xl ti ti-square-plus text-content-dimmed"></i>
+                        <span className="flex flex-col gap-1">
+                            <span className="font-medium">{p__('process-starter', 'Empty drawing')}</span>
+                            <span className="text-xs text-content-dimmed">{__('A start and an end: add the blocks yourself.')}</span>
+                        </span>
+                    </button>
+                    <button type="button" className={choice} onClick={onModel}>
+                        <i className="text-xl ti ti-user-plus text-content-dimmed"></i>
+                        <span className="flex flex-col gap-1">
+                            <span className="font-medium">{p__('process-starter', 'From a new lead to the project’s kick-off')}</span>
+                            <span className="text-xs text-content-dimmed">{__('Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project.')}</span>
+                        </span>
+                    </button>
+                </div>
+                <div className="flex flex-col gap-2">
+                    <label className="label" htmlFor="process-brief">{__('Or describe it, and the AI draws it')}</label>
+                    <TagEditor
+                        id="process-brief" rows={5} value={brief} onChange={onBrief} choices={choices} agents={agents}
+                        placeholder={__('For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told.')}
+                    />
+                    <div className="flex gap-3 justify-end items-center">
+                        {drawing && <span className="text-xs text-content-dimmed">{__('The AI is drawing the process…')}</span>}
+                        <button type="button" className="button button-sm" disabled={drawing || brief.trim() === ''} onClick={onDraw}>
+                            <i className="ti ti-sparkles"></i> {p__('button', 'Draw it')}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </modal-element>
+    );
+}
+
 const blank = () => ({
     name: '',
     description: '',
@@ -664,10 +764,10 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                 <DaysField label={p__('label', 'Due in')} none={__('No date')} value={config.due_days} onChange={(value) => set({ due_days: value, ...(value ? {} : { late_who: null }) })} />
             )}
             {kind === 'meeting' && (
-                <div className="grid grid-cols-2 gap-2">
-                    <NumberField label={__('Planned in (days, empty = no date)')} value={config.meet?.days} max={60} onChange={(value) => set({ meet: value === null || value === undefined ? undefined : { days: value, hour: config.meet?.hour ?? 10 } })} />
-                    {config.meet && <NumberField label={__('At (hour)')} value={config.meet.hour ?? 10} max={23} onChange={(value) => set({ meet: { ...config.meet, hour: value ?? 10 } })} />}
-                </div>
+                <>
+                    <DaysField label={p__('label', 'Planned in')} none={__('No date')} max={60} value={config.meet?.days} onChange={(value) => set({ meet: value ? { days: value, hour: config.meet?.hour ?? 10 } : undefined })} />
+                    {config.meet && <div className="w-32"><NumberField label={__('At (hour)')} value={config.meet.hour ?? 10} max={23} onChange={(value) => set({ meet: { ...config.meet, hour: value ?? 10 } })} /></div>}
+                </>
             )}
             {kind === 'document' && (
                 <div className="flex flex-col gap-2">
@@ -821,7 +921,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
  * The settings of the whole process (lot 5, 09/11), out of the « Start » block: what it is for, how it
  * starts, who may launch it, what is asked at launch, the stage it sets, and the process that follows.
  */
-function ProcessPanel({ head, description, choices, onDescription, onHead, onClose }) {
+function ProcessPanel({ head, description, choices, running = 0, onDescription, onHead, onClose }) {
     const starts = head.starts;
     const how = !starts ? 'hand' : starts.event === 'schedule' ? 'schedule' : 'event';
     const events = startsChoices().filter(([value]) => value && !value.startsWith('schedule'));
@@ -888,6 +988,14 @@ function ProcessPanel({ head, description, choices, onDescription, onHead, onClo
                     {head.processes.map((other) => <option key={other.id} value={other.id}>{other.name}</option>)}
                 </select>
                 <p className="text-xs text-content-dimmed">{__('This process starts on its own on the same folder once this one reaches its end.')}</p>
+            </div>
+            <div className="flex flex-col gap-1 pt-3 border-t border-line-dimmed">
+                <span className="label">{p__('label', 'Right now')}</span>
+                <span className="flex gap-2 items-center">
+                    <span className={`size-2 rounded-full ${running ? 'bg-success' : 'bg-line'}`} aria-hidden="true"></span>
+                    {running ? foldersText(running) : __('Runs on no folder')}
+                </span>
+                <p className="text-xs text-content-dimmed">{__('A change published applies to the next launches; the runs under way keep their version.')}</p>
             </div>
         </div>
     );
@@ -1360,7 +1468,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                 )}
                 {canManage && !selected && settingsOpen && (
                     <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <ProcessPanel head={head} description={description} choices={choices} onDescription={(value) => { setStale(true); setDescription(value); }} onHead={onHead} onClose={() => setSettingsOpen(false)} />
+                        <ProcessPanel head={head} description={description} choices={choices} running={kept.running || 0} onDescription={(value) => { setStale(true); setDescription(value); }} onHead={onHead} onClose={() => setSettingsOpen(false)} />
                     </div>
                 )}
             </div>
@@ -1422,6 +1530,32 @@ function ProcessesRoot() {
         }
     };
 
+    // Lot 6 (09/11): how each one starts, where it runs, when it was last launched; found by name or state.
+    const [query, setQuery] = useState('');
+    const [view, setView] = useState('all');
+    const [menuId, setMenuId] = useState(null);
+    const drafts = state.data.filter((process) => process.published === false).length;
+    const views = [
+        ['all', __('All')],
+        ['running', __('Running')],
+        ['alone', __('Start alone')],
+        ...(drafts ? [['drafts', __('Drafts')]] : []),
+    ];
+    const shown = state.data.filter((process) => {
+        if (query.trim() && !plain(`${process.name} ${process.description || ''}`).includes(plain(query.trim()))) return false;
+        if (view === 'running') return process.running > 0;
+        if (view === 'alone') return Boolean(process.starts);
+        if (view === 'drafts') return process.published === false;
+        return true;
+    });
+    useEffect(() => {
+        if (!menuId) return undefined;
+        const away = () => setMenuId(null);
+        window.addEventListener('click', away);
+        return () => window.removeEventListener('click', away);
+    }, [menuId]);
+    const closeWindow = useCallback(() => setStarting(false), []);
+
     if (open) {
         return (
             <Editor
@@ -1435,49 +1569,38 @@ function ProcessesRoot() {
     // The page does not scroll (the drawing fills it): the list scrolls on its own (09/11).
     return (
         <div className="overflow-y-auto h-full" data-testid="processes-list">
-            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-4xl lg:p-8">
+            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-5xl lg:p-8">
                 <div className="flex flex-wrap gap-4 justify-between items-start">
                     <div className="flex flex-col gap-1">
                         <h1>{p__('heading', 'Processes')}</h1>
                         <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab.')}</p>
                     </div>
                     {state.can_manage && (
-                        <button type="button" className="button button-sm" onClick={() => setStarting(!starting)}>
+                        <button type="button" className="button button-sm" onClick={() => setStarting(true)}>
                             <i className="ti ti-plus"></i> {p__('button', 'New process')}
                         </button>
                     )}
                 </div>
-                {starting && (
-                    <div className="flex flex-col gap-4 p-4 box">
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            <button type="button" className="flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line" onClick={() => setOpen(blank())}>
-                                <i className="text-xl ti ti-square-plus text-content-dimmed"></i>
-                                <span className="flex flex-col gap-1">
-                                    <span className="font-medium">{p__('process-starter', 'Empty drawing')}</span>
-                                    <span className="text-xs text-content-dimmed">{__('A start and an end: add the blocks yourself.')}</span>
-                                </span>
-                            </button>
-                            <button type="button" className="flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line" onClick={() => setOpen(leadStarter(agents))}>
-                                <i className="text-xl ti ti-user-plus text-content-dimmed"></i>
-                                <span className="flex flex-col gap-1">
-                                    <span className="font-medium">{p__('process-starter', 'From a new lead to the project’s kick-off')}</span>
-                                    <span className="text-xs text-content-dimmed">{__('Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project.')}</span>
-                                </span>
-                            </button>
+                {state.can_manage && (
+                    <CreateWindow
+                        open={starting} brief={brief} drawing={drawing} choices={choices} agents={agents}
+                        onBrief={setBrief} onDraw={draw} onClose={closeWindow}
+                        onEmpty={() => { setStarting(false); setOpen(blank()); }}
+                        onModel={() => { setStarting(false); setOpen(leadStarter(agents)); }}
+                    />
+                )}
+                {!state.loading && state.data.length > 0 && (
+                    <div className="flex flex-wrap gap-3 items-center p-2 box">
+                        <div className="flex gap-2 items-center px-2 min-w-48 grow">
+                            <i className="ti ti-search text-content-dimmed" aria-hidden="true"></i>
+                            <input className="p-0 text-sm bg-transparent border-0 grow focus:ring-0" value={query} placeholder={__('Search…')} aria-label={__('Search…')} onChange={(event) => setQuery(event.target.value)} />
                         </div>
-                        <div className="flex flex-col gap-2">
-                            <label className="label" htmlFor="process-brief">{__('Or describe it, and the AI draws it')}</label>
-                            <TagEditor
-                                id="process-brief" rows={6} value={brief} onChange={setBrief} choices={choices} agents={agents}
-                                placeholder={__('For instance: when a client signs, the project manager opens the project, an Agent drafts the schedule, the director approves it, then the client is told.')}
-                            />
-                            <div className="flex gap-3 justify-end items-center">
-                                {drawing && <span className="text-xs text-content-dimmed">{__('The AI is drawing the process…')}</span>}
-                                <button type="button" className="button button-sm" disabled={drawing || brief.trim() === ''} onClick={draw}>
-                                    <i className="ti ti-sparkles"></i> {p__('button', 'Draw it')}
-                                </button>
-                            </div>
+                        <div className="tabs tabs-sm" role="tablist">
+                            {views.map(([key, text]) => (
+                                <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>{text}</button>
+                            ))}
                         </div>
+                        <span className="pe-2 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
                     </div>
                 )}
                 {state.loading && <div className="h-16 box loading"></div>}
@@ -1490,26 +1613,61 @@ function ProcessesRoot() {
                         </span>
                     </div>
                 )}
-                <ul className="flex flex-col gap-1 text-sm">
-                    {state.data.map((process) => (
-                        <li key={process.id} className="flex gap-3 items-center p-3 box hover:border-line">
-                            <i className="text-xl ti ti-sitemap text-content-dimmed"></i>
-                            <button type="button" className="flex flex-col gap-1 min-w-0 text-start grow" onClick={() => setOpen(process)}>
-                                <span className="flex flex-wrap gap-2 items-center font-medium break-words">
-                                    {process.name || p__('process', 'Unnamed')}
-                                    {process.published === false ? <span className="badge">{__('Draft')}</span> : process.draft && <span className="badge">{__('Changes not published')}</span>}
-                                </span>
-                                {process.description && <span className="text-xs text-content-dimmed">{process.description}</span>}
-                                <span className="text-xs text-content-dimmed">{__(':count blocks', { ':count': process.nodes.length })}</span>
-                            </button>
-                            {state.can_manage && (
-                                <button type="button" className="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-line-dimmed" aria-label={p__('button', 'Remove')} onClick={() => removeProcess(process)}>
-                                    <i className="ti ti-trash"></i>
-                                </button>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                {!state.loading && state.data.length > 0 && (
+                    <div className="flex flex-col gap-1 text-sm">
+                        <div className="hidden gap-4 px-3 text-xs md:grid md:grid-cols-12 text-content-dimmed">
+                            <span className="col-span-5">{p__('label', 'Process')}</span>
+                            <span className="col-span-3">{p__('label', 'Starts')}</span>
+                            <span className="col-span-2">{p__('label', 'Running')}</span>
+                            <span className="col-span-2">{p__('label', 'Last launch')}</span>
+                        </div>
+                        {shown.length === 0 && <p className="p-6 text-center box text-content-dimmed">{__('No process matches.')}</p>}
+                        <ul className="flex flex-col gap-1">
+                            {shown.map((process) => {
+                                const row = listed(process);
+                                const last = launchedText(process.last_run_at);
+                                return (
+                                    // The whole row opens the process; its name is the button the keyboard reaches.
+                                    <li key={process.id} className="gap-4 items-center p-3 cursor-pointer md:grid md:grid-cols-12 box hover:border-line" data-testid="process-row" onClick={() => setOpen(process)}>
+                                        <div className="flex gap-3 items-center min-w-0 md:col-span-5">
+                                            <span className="flex justify-center items-center rounded-full size-9 shrink-0 bg-line-super-dimmed"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
+                                            <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
+                                                <span className="flex flex-wrap gap-2 items-center font-medium">
+                                                    <span className="truncate">{process.name || p__('process', 'Unnamed')}</span>
+                                                    {process.published === false ? <span className="badge">{__('Draft')}</span> : process.draft && <span className="badge">{__('Changes not published')}</span>}
+                                                </span>
+                                                <span className="text-xs text-content-dimmed">{row.meta}</span>
+                                            </button>
+                                        </div>
+                                        <div className="flex gap-2 items-center mt-2 min-w-0 md:mt-0 md:col-span-3" title={row.said}>
+                                            <i className={`ti ti-${STARTS_ICON[row.how]} text-content-dimmed`} aria-hidden="true"></i>
+                                            <span className="truncate">{row.starts}</span>
+                                        </div>
+                                        <div className="hidden md:block md:col-span-2">
+                                            {process.running > 0 ? (
+                                                <span className="flex gap-2 items-center"><span className="rounded-full size-2 bg-success" aria-hidden="true"></span>{foldersText(process.running)}</span>
+                                            ) : <span className="text-content-dimmed">—</span>}
+                                        </div>
+                                        <div className="hidden justify-between items-center md:flex md:col-span-2">
+                                            <span className={last ? '' : 'text-content-dimmed'}>{last || __('Never launched')}</span>
+                                            {state.can_manage && (
+                                                <div className="relative" onClick={(event) => event.stopPropagation()}>
+                                                    <button type="button" className="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.nativeEvent.stopImmediatePropagation(); setMenuId(menuId === process.id ? null : process.id); }}>
+                                                        <i className="text-xl ti ti-dots-vertical"></i>
+                                                    </button>
+                                                    <ul className="menu" role="menu" data-open={menuId === process.id || undefined}>
+                                                        <li role="none"><button type="button" className="menu-item" role="menuitem" onClick={() => setOpen(process)}><i className="ti ti-pencil"></i><span>{p__('button', 'Edit')}</span></button></li>
+                                                        <li role="none"><button type="button" className="menu-item text-failure" role="menuitem" onClick={() => { setMenuId(null); removeProcess(process); }}><i className="ti ti-trash"></i><span>{p__('button', 'Remove')}</span></button></li>
+                                                    </ul>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                )}
             </div>
         </div>
     );
