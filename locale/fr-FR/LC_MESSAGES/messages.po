@@ -49381,3 +49381,24 @@ msgstr "ex. RH / Paie"
 
 msgid "Its name, or its path from the top with « / ». It starts at 8 a.m., for whoever owns the folder."
 msgstr "Son nom, ou son chemin depuis le haut avec « / ». Il démarre à 8 h, pour la personne à qui appartient le dossier."
+
+msgctxt "label"
+msgid "Made from the model"
+msgstr "Créé depuis le modèle"
+
+msgid "None: the person brings the document"
+msgstr "Aucun : la personne apporte le document"
+
+msgid "The document is made in the folder from the model when the block starts; the task opens it, and once done ends the block."
+msgstr "Le document est créé dans le dossier depuis le modèle quand le bloc démarre ; la tâche l’ouvre, et une fois faite termine le bloc."
+
+msgid "from a model"
+msgstr "depuis un modèle"
+
+msgctxt "process-tag"
+msgid "model"
+msgstr "modèle"
+
+msgctxt "button"
+msgid "Open the document"
+msgstr "Ouvrir le document"

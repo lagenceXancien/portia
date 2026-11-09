@@ -156,6 +156,14 @@
 							<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, item.asked ? 'unask' : 'ask')" x-text="item.asked ? '{{ p__('button', 'No longer needed') }}' : '{{ p__('button', 'Ask for this step') }}'"></button>
 						</div>
 					</template>
+					{# « Document » made from a model (08/11): opened from its step. #}
+					<template x-if="run.status === 'active' && item.node.type === 'document' && item.step?.document_id && item.step?.status === 'active'">
+						<div class="ps-8">
+							<a class="button button-sm button-outline" :href="`/app/editor/${item.step.document_id}`">
+								<i class="ti ti-file-text"></i>{{ p__('button', 'Open the document') }}
+							</a>
+						</div>
+					</template>
 					{# « Client presentation » (08/11): made from the folder, sent by a person. #}
 					<template x-if="run.status === 'active' && item.node.type === 'present' && item.step?.status === 'active'">
 						<div class="ps-8">

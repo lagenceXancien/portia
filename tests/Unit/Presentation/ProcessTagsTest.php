@@ -290,6 +290,17 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo($checked));
     }
 
+    /** 08/11: « modèle : Brief de projet » makes the document from an Editor model. */
+    public function testADocumentModelIsRead(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Brief]
+            [Document : Le brief ; qui : @lanceur ; modèle : « Brief de projet »]
+            [Fin]
+            TEXT));
+        self::assertSame('Brief de projet', array_column($checked['nodes'], null, 'label')['Le brief']['config']['template']);
+    }
+
     /** 08/11: « démarre : chaque mois à partir du 01/12/2026, sur RH / Paie ». */
     public function testStartingOnADateIsRead(): void
     {

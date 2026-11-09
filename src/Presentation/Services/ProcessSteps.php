@@ -8,6 +8,7 @@ use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Content;
@@ -53,6 +54,7 @@ class ProcessSteps
     /** The event an « opens when » step waited for came (08/11): its work starts now. */
     public const OPEN = '~open';
 
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
     public function __construct(
         private WorkFolderTaskRepositoryInterface $tasks,
         private LibraryItemRepositoryInterface $documents,
@@ -63,6 +65,7 @@ class ProcessSteps
         private ?MissionService $missions = null,
         private ?AgentDefinitions $agents = null,
         private ?ProcessFolders $folderWork = null,
+        private ?DocumentTemplates $documentTemplates = null,
     ) {
     }
 
@@ -98,7 +101,10 @@ class ProcessSteps
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
                 ? $this->task($run, $node, $folder, $launcher)
                 : $this->approvals($run, $node, $folder, $launcher),
-            'task', 'choice', 'designate', 'meeting', 'document', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
+            'document' => isset($node['config']['template'])
+                ? $this->task($run, $node, $folder, $launcher) + $this->drafted($node, $folder, $launcher)
+                : $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'meeting', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -459,6 +465,33 @@ class ProcessSteps
         return $kept;
     }
 
+    /**
+     * « Document » from an Editor model (08/11): the document made in the folder from the model, for the task
+     * to open. A model no longer there leaves the task alone.
+     */
+    private function drafted(array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $wanted = mb_strtolower(trim((string) $node['config']['template']));
+        foreach ($this->documentTemplates?->all() ?? [] as $template) {
+            if ($wanted !== mb_strtolower($template['key']) && $wanted !== mb_strtolower($template['title'])) {
+                continue;
+            }
+            $formatter = new EditorDocumentFormatter();
+            $value = $formatter->normalizeEditorValue(['blocks' => $template['blocks']]);
+            $title = $node['label'] !== '' ? $node['label'] : $template['title'];
+            $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+            $document->setContent(new Content($formatter->editorValueToMarkdown($value)));
+            $document->setEditorValue($value);
+            $document->setWorkFolder($folder)->addMeta('work_folder_name', $folder->getName());
+            $this->documents->add($document);
+            $this->entityManager->flush();
+
+            return ['document_id' => (string) $document->getId()];
+        }
+
+        return [];
+    }
+
     /** A phase late (08/11): its « late_who » told, once. */
     public function phaseLate(array $run, array $phase, WorkFolderEntity $folder, UserEntity $launcher): void
     {
@@ -751,10 +784,16 @@ class ProcessSteps
      * « Meeting » or « Document » (08/11): over once the folder gets a meeting transcribed, or a document,
      * since the step began; its tasks then close as done. Tasks closed by hand: a meeting was held elsewhere
      * and the process goes on; a document never came and the process stops.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     private function heldOutcome(string $type, array $step, array $folders): ?string
     {
         $taskIds = (array) ($step['task_ids'] ?? [$step['task_id'] ?? '']);
+        // Made from a model (08/11): the document is there from the start; the task, done, ends the block.
+        if (isset($step['document_id'])) {
+            return $this->eachOutcome('task', $taskIds);
+        }
         // « Client presentation » (08/11): over once a presentation of the folder is sent for the client's review.
         $arrived = $type === 'present'
             ? $this->presentationSent($folders, (int) $step['started_at'])

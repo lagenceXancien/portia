@@ -444,6 +444,10 @@ class ProcessTemplates
             // Several people (07/11): a task for each of them.
             'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
+                // « Document » from an Editor model (08/11): its key, or its title as written in a tag.
+                + ($type === 'document' && trim((string) ($config['template'] ?? '')) !== ''
+                    ? ['template' => mb_substr(trim((string) $config['template']), 0, 80)]
+                    : [])
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
             'client' => self::clientConfig($config),
