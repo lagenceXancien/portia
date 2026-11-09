@@ -120,6 +120,19 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
 });
 
 // Trou n°13, lot 4 : « Nouveau processus » propose un dessin vide, le modèle prospect, ou l'IA.
+test('The list of processes scrolls on its own, inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto('/app/processes');
+  const list = page.getByTestId('processes-list');
+  await expect(list).toBeVisible({ timeout: 30000 });
+  const box = await list.evaluate((element) => ({
+    overflow: getComputedStyle(element).overflowY,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(box.overflow).toBe('auto');
+  expect(box.bottom).toBeLessThanOrEqual(500);
+});
+
 test('A new process can start from the lead-to-kick-off model, which asks for its Agent before it is saved', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
