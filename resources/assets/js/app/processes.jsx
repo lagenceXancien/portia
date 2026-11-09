@@ -234,6 +234,22 @@ function WhoField({ who, choices, roles = [], label = p__('label', 'Who'), anyon
     );
 }
 
+// The app's calendar, never the browser's (09/11): « Y-m-d » kept, the picker speaks in UTC-midnight seconds.
+function DateField({ value, onChange }) {
+    const ref = useRef(null);
+    useEffect(() => {
+        const element = ref.current;
+        const changed = () => {
+            const seconds = Number(element.getValue());
+            onChange(seconds ? new Date(seconds * 1000).toISOString().slice(0, 10) : '');
+        };
+        element.addEventListener('change', changed);
+        return () => element.removeEventListener('change', changed);
+    }, [onChange]);
+
+    return <x-datepicker ref={ref} class="block nodrag" placeholder={__('Choose a date')} data-value={value ? String(Date.parse(`${value}T00:00:00Z`) / 1000) : ''} />;
+}
+
 function NumberField({ label, value, min = 0, max, onChange }) {
     return (
         <div className="flex flex-col gap-2">
@@ -466,7 +482,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="flex flex-col gap-2">
                                     <label className="label">{p__('label', 'Date')}</label>
-                                    <input type="date" className="input nodrag" value={head.starts.at || ''} onChange={(event) => onHead({ starts: { ...head.starts, at: event.target.value } })} />
+                                    <DateField value={head.starts.at || ''} onChange={(at) => onHead({ starts: { ...head.starts, at } })} />
                                 </div>
                                 <div className="flex flex-col gap-2">
                                     <label className="label">{p__('label', 'Again')}</label>
